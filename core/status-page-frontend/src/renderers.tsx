@@ -14,6 +14,7 @@ import {
   StatusGlyph,
   statusKindStyles,
   type MentionResolver,
+  getDisplayIntlZone,
 } from "@checkstack/ui";
 import type { StatusOrNeutral } from "@checkstack/common";
 import { useSlotExtensions } from "@checkstack/frontend-api";
@@ -338,7 +339,11 @@ const GroupStatusRenderer: React.FC<RendererProps> = ({ data, label }) => {
 };
 
 const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    timeZone: getDisplayIntlZone(),
+  });
 
 const UptimeRenderer: React.FC<RendererProps> = ({ data, label }) => {
   const parsed = UptimeDtoSchema.safeParse(data);

@@ -1,7 +1,11 @@
 import React, { useMemo } from "react";
-import { format } from "date-fns";
 import { cn } from "../../utils";
 import { formatMetricUnitValue } from "../../formatting/metric-unit";
+import {
+  formatChartTimestamp,
+  timeZoneLabel,
+} from "../../formatting/time-zone";
+import { useTimeZonePreference } from "../../hooks/useTimeZonePreference";
 import {
   dedupeTickLabels,
   formatTickNumber,
@@ -75,7 +79,7 @@ export interface TimeSeriesChartProps {
    * axis (e.g. 99.987% in the tooltip over 99.99% ticks). Defaults to `formatY`.
    */
   formatTooltipY?: (value: number) => string;
-  /** Format an x (ms epoch) for the hover tooltip. Defaults to "MMM d, HH:mm". */
+  /** Format an x (ms epoch) for the hover tooltip. Defaults to "MMM d, HH:mm ZONE" in the user's time zone. */
   formatX?: (x: number) => string;
   /** Target number of y intervals (the nice ticks land on 3-6). Defaults to 4. */
   yTicks?: number;
@@ -137,7 +141,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   referenceLine,
   formatY,
   formatTooltipY,
-  formatX = (x) => format(new Date(x), "MMM d, HH:mm"),
+  formatX = (x) => formatChartTimestamp({ t: x }),
   yTicks = 4,
   zeroFloor = true,
   integerTicks = false,
@@ -145,6 +149,9 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   ariaLabel,
   className,
 }) => {
+
+  // Re-derive the time axis when the user changes their display time zone.
+  const timeZone = useTimeZonePreference();
 
   // Draw at the container's real pixel width so nothing is stretched. Until
   // the first measurement lands the SVG stays unrendered (the wrapper reserves
@@ -224,6 +231,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
       from: xDomain.min,
       to: xDomain.max,
       maxTicks: Math.max(2, Math.floor(box.width / X_TICK_PX)),
+      preference: timeZone,
     }).map((tick) => ({
       ...tick,
       x: scaleLinear({
@@ -243,6 +251,10 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
       secondaryProjected,
       yTickMarks,
       xTickMarks,
+      zoneLabel: timeZoneLabel({
+        t: (xDomain.min + xDomain.max) / 2,
+        preference: timeZone,
+      }),
       primaryDots: isolatedPoints({ projected: primaryProjected }),
       secondaryDots: isolatedPoints({ projected: secondaryProjected }),
       bandTop: healthyBand ? yFor(healthyBand.to) : null,
@@ -260,6 +272,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
     integerTicks,
     viewW,
     formatY,
+    timeZone,
   ]);
 
   const description = useMemo(() => {
@@ -444,6 +457,17 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
         })}
       </g>
 
+      {/* axis title: the zone the time ticks are in */}
+      <text
+        x={geom.box.left - 6}
+        y={height - 4}
+        textAnchor="end"
+        fontSize={10}
+        fill="hsl(var(--muted-foreground))"
+      >
+        {geom.zoneLabel}
+      </text>
+
       {/* dashed reference line (e.g. SLO target) */}
       {geom.refY !== null && referenceLine && (
         <g>
@@ -457,17 +481,6 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
             strokeDasharray="4 4"
             opacity={0.7}
           />
-          {referenceLine.label && (
-            <text
-              x={geom.box.left + geom.box.width}
-              y={geom.refY - 4}
-              textAnchor="end"
-              fontSize={10}
-              fill={toneVar[referenceLine.tone ?? "warn"]}
-            >
-              {referenceLine.label}
-            </text>
-          )}
         </g>
       )}
 
@@ -529,6 +542,24 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
           fill="hsl(var(--chart-1))"
         />
       ))}
+
+      {/* reference label on top of the series, with a halo so a line running
+          along the target never makes it unreadable */}
+      {geom.refY !== null && referenceLine?.label && (
+        <text
+          x={geom.box.left + geom.box.width - 2}
+          y={Math.max(geom.box.top + 9, geom.refY - 4)}
+          textAnchor="end"
+          fontSize={10}
+          fill={toneVar[referenceLine.tone ?? "warn"]}
+          stroke="hsl(var(--card))"
+          strokeWidth={3}
+          paintOrder="stroke"
+          strokeLinejoin="round"
+        >
+          {referenceLine.label}
+        </text>
+      )}
 
       {/* hover crosshair + point marker */}
       {hoverMarker !== null && (

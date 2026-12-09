@@ -10,7 +10,8 @@ import { triggerSyncForProvider, scheduleSyncForProvider, cancelSyncForProvider 
 import * as schema from "./schema";
 import { recordDeletion } from "./sync/reconciler";
 import { listProvenanceEvents } from "./sync/provenance-events";
-import { eq, and, asc, count } from "drizzle-orm";
+import { validateManifest } from "./manifest/validate-manifest";
+import { eq, and, asc, count, inArray } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -385,6 +386,82 @@ export const createGitOpsRouter = ({
     return kindRegistry.describeKinds();
   });
 
+  const getKind = os.getKind.handler(async ({ input }) => {
+    const described = kindRegistry.describeKind({
+      kind: input.kind,
+      apiVersion: input.apiVersion,
+    });
+    if (!described) {
+      const known = kindRegistry
+        .getKinds()
+        .map((definition) => definition.kind)
+        .toSorted();
+      throw new ORPCError("NOT_FOUND", {
+        message: `Unknown kind "${input.kind}". Registered kinds: ${known.join(", ")}.`,
+      });
+    }
+    return described;
+  });
+
+  const getKindVariant = os.getKindVariant.handler(async ({ input }) => {
+    const described = kindRegistry.describeKind({ kind: input.kind });
+    const variant = described?.specSchemaDocumentation.find(
+      (candidate) =>
+        candidate.fieldPath === input.fieldPath &&
+        candidate.variantId === input.variantId,
+    );
+    if (!variant) {
+      throw new ORPCError("NOT_FOUND", {
+        message: `Kind "${input.kind}" has no variant "${input.variantId}" for field "${input.fieldPath}". List them with getKind.`,
+      });
+    }
+    return variant;
+  });
+
+  // Read-only: looks at provenance and secret NAMES, writes nothing.
+  const validateManifestHandler = os.validateManifest.handler(
+    async ({ input }) => {
+      const secretCache = new Map<string, boolean>();
+      return validateManifest({
+        content: input.content,
+        kindRegistry,
+        lookupProvenance: async ({ keys }) => {
+          if (keys.length === 0) return [];
+          const names = [...new Set(keys.map((k) => k.name))];
+          const wanted = new Set(keys.map((k) => `${k.kind}::${k.name}`));
+          const rows = await db
+            .select()
+            .from(schema.provenance)
+            .where(inArray(schema.provenance.entityName, names));
+          return rows
+            .filter((row) => wanted.has(`${row.kind}::${row.entityName}`))
+            .map((row) => ({
+              kind: row.kind,
+              entityId: row.entityId,
+              entityName: row.entityName,
+              status: row.status,
+              lastSyncHash: row.lastSyncHash,
+              providerId: row.providerId,
+              repository: row.repository,
+              filePath: row.filePath,
+            }));
+        },
+        secretExists: async ({ name }) => {
+          const cached = secretCache.get(name);
+          if (cached !== undefined) return cached;
+          let exists = true;
+          try {
+            await secretResolver.resolveSecret({ name });
+          } catch {
+            exists = false;
+          }
+          secretCache.set(name, exists);
+          return exists;
+        },
+      });
+    },
+  );
+
   // ─── Build Router ────────────────────────────────────────────────────
 
   return os.router({
@@ -401,6 +478,9 @@ export const createGitOpsRouter = ({
     dismissOrphan,
     resolveSecret,
     listKinds,
+    getKind,
+    getKindVariant,
+    validateManifest: validateManifestHandler,
   });
 };
 

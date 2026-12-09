@@ -40,6 +40,9 @@
       "path": "./core/anomaly-frontend"
     },
     {
+      "path": "./core/api-docs-backend"
+    },
+    {
       "path": "./core/api-docs-common"
     },
     {

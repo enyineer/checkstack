@@ -43,6 +43,8 @@ export interface RunAsServiceAccountPickerProps {
   disabled?: boolean;
   /** Show the inline "required" validation hint. */
   showError?: boolean;
+  /** Called when the user opens and leaves the picker (marks it touched). */
+  onTouched?: () => void;
 }
 
 /**
@@ -62,7 +64,7 @@ export interface RunAsServiceAccountPickerProps {
  */
 export const RunAsServiceAccountPicker: React.FC<
   RunAsServiceAccountPickerProps
-> = ({ value, onValueChange, disabled, showError }) => {
+> = ({ value, onValueChange, disabled, showError, onTouched }) => {
   const authClient = usePluginClient(AuthApi);
   const { data: applications = [], isLoading } =
     authClient.getBindableApplications.useQuery({});
@@ -76,6 +78,9 @@ export const RunAsServiceAccountPicker: React.FC<
         <Select
           value={value || undefined}
           onValueChange={onValueChange}
+          onOpenChange={(open) => {
+            if (!open) onTouched?.();
+          }}
           disabled={disabled || hasNoApplications || isLoading}
         >
           <SelectTrigger

@@ -1,4 +1,5 @@
 import type { DashboardUnit } from "@checkstack/dashboards-common";
+import { formatChartTimeSpan, formatChartTimestamp } from "@checkstack/ui";
 
 /** Units offered in the options editors. */
 export const UNIT_OPTIONS: ReadonlyArray<{ id: DashboardUnit; label: string }> =
@@ -139,36 +140,15 @@ export function formatValue({
   }
 }
 
-/** Axis tick time label, coarser for longer ranges. */
-export function formatTimeTick({
-  t,
-  spanMs,
-}: {
-  t: number;
-  spanMs: number;
-}): string {
-  const d = new Date(t);
-  if (spanMs <= 2 * 86_400_000) {
-    return d.toLocaleTimeString(undefined, {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
-/** Full timestamp for tooltips. */
+/**
+ * Full timestamp for tooltips and tables, in the user's display time zone
+ * (Settings > Appearance), with the zone shown: "Jun 15, 14:30:05 CEST".
+ */
 export function formatTimestamp(t: number): string {
-  return new Date(t).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+  return formatChartTimestamp({ t, seconds: true });
 }
 
-/** A bucket's time span for tooltips, e.g. "Dec 5, 10:20 - 10:30". */
+/** A bucket's time span for tooltips, e.g. "Dec 5, 10:20 - 10:30 CET". */
 export function formatTimeSpan({
   from,
   to,
@@ -176,13 +156,5 @@ export function formatTimeSpan({
   from: number;
   to: number;
 }): string {
-  const start = new Date(from);
-  const end = new Date(to);
-  const time = (d: Date) =>
-    d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  const day = (d: Date) =>
-    d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  return start.toDateString() === end.toDateString()
-    ? `${day(start)}, ${time(start)} - ${time(end)}`
-    : `${day(start)} ${time(start)} - ${day(end)} ${time(end)}`;
+  return formatChartTimeSpan({ from, to });
 }

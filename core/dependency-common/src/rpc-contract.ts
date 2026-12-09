@@ -120,6 +120,21 @@ export const dependencyContract = {
 
   /** Create a new dependency with cycle detection */
   createDependency: proc({
+    docs: {
+      summary: "Create a dependency from one system to another",
+      sideEffects: [
+        "Stores the edge and fires the dependency created trigger for automations.",
+        "Broadcasts realtime dependency and warning signals so the map and warnings refresh.",
+      ],
+      notes: [
+        "You need manage on both systems, because the edge inherits access through both.",
+        "Cycles and duplicate edges are rejected with BAD_REQUEST.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "The target system does not exist." },
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -150,6 +165,20 @@ export const dependencyContract = {
 
   /** Update an existing dependency */
   updateDependency: proc({
+    docs: {
+      summary: "Change a dependency's description or settings",
+      sideEffects: [
+        "Stores the change and fires the dependency updated trigger.",
+        "Broadcasts realtime dependency and warning signals.",
+      ],
+      notes: [
+        "`systemId` must be the dependency's source system.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No dependency has this id, or it does not belong to that source system." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -169,6 +198,18 @@ export const dependencyContract = {
 
   /** Delete a dependency */
   deleteDependency: proc({
+    docs: {
+      summary: "Delete a dependency",
+      sideEffects: [
+        "Deletes the edge and fires the dependency deleted trigger.",
+        "Broadcasts realtime dependency and warning signals.",
+      ],
+      notes: [
+        "`systemId` must be the dependency's source system.",
+        "Returns `success: false` when it does not exist.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -202,6 +243,13 @@ export const dependencyContract = {
 
   /** Get saved node positions for the dependency map canvas */
   getNodePositions: proc({
+    docs: {
+      summary: "Read the caller's saved node layout for the dependency map",
+      description: "Per-user canvas coordinates; UI plumbing with no meaning outside the map view.",
+      notes: [
+        "Layout is per user, not per dependency.",
+      ],
+    },
     ai: {
       exclude:
         "Per-user canvas layout coordinates for the dependency map; UI plumbing with no meaning outside the map view.",
@@ -215,6 +263,16 @@ export const dependencyContract = {
 
   /** Save node positions for the dependency map canvas */
   saveNodePositions: proc({
+    docs: {
+      summary: "Save the caller's node layout for the dependency map",
+      sideEffects: [
+        "Stores the caller's node coordinates.",
+      ],
+      notes: [
+        "At most 5000 positions per call.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Per-user canvas layout coordinates for the dependency map; UI plumbing with no meaning outside the map view.",

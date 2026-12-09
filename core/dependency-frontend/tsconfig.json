@@ -35,6 +35,9 @@
       "path": "../signal-frontend"
     },
     {
+      "path": "../tips-common"
+    },
+    {
       "path": "../triage-common"
     },
     {

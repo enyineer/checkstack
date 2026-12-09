@@ -1,0 +1,146 @@
+---
+title: Digests, threads and interactive buttons
+description: How quiet hours and digests, threaded updates and chat acknowledge buttons work, and how a strategy or domain plugin takes part.
+---
+
+External delivery has three optional capabilities on top of `strategy.send`: holding notifications for a digest, threading follow-ups under the first message, and interactive buttons that call back into Checkstack. This page describes the contracts and the storage behind them. For the base strategy contract see [Notification strategies](/checkstack/developer-guide/backend/notifications/strategies/).
+
+## Where the state lives
+
+All of it is durable Postgres state in `notification-backend`'s schema, so every pod decides the same way and a restart loses nothing.
+
+| Table | Purpose |
+|-------|---------|
+| `notification_user_delivery_settings` | One row per user: time zone, quiet-hours window, critical bypass |
+| `notification_channel_delivery_prefs` | Per (user, channel): `instant`, `hourly` or `daily`, daily time, respect quiet hours |
+| `notification_digest_items` | Held notifications with `release_at`, a claim token and lease, and a delivered marker |
+| `notification_thread_messages` | The external message id per (thread key, channel, recipient) |
+| `notification_interaction_actions` | Server-side button handles (a UUID that fits Telegram's 64 byte `callback_data`) |
+| `notification_channel_identities` | Chat user id to Checkstack user, created by the confirm-link flow |
+| `notification_channel_link_requests` | Pending link confirmations (15 minutes) |
+| `notification_interaction_replays` | Seen signed deliveries, so a replay does nothing |
+
+## Quiet hours and digests
+
+`notifyForSubscription` still inserts the in-app rows immediately. For each external channel `decideDelivery` (a pure function in `delivery-schedule.ts`) returns either `send` or `hold` with a `releaseAt`:
+
+- Quiet hours hold non-critical notifications until the window ends, evaluated in the user's IANA time zone.
+- `hourly` and `daily` channels hold until the next boundary.
+- `critical` importance bypasses both when `criticalBypass` is on.
+
+A hold inserts a `notification_digest_items` row. A recurring job (`notification-digest-flush`, every minute, competing consumers) calls `flushDueDigests`:
+
+```ts
+// claim: one statement, rows locked with FOR UPDATE SKIP LOCKED
+UPDATE notification_digest_items SET claimed_at = $now, claim_token = $token
+WHERE id IN (SELECT id FROM ... WHERE delivered_at IS NULL AND release_at <= $now
+             AND (claimed_at IS NULL OR claimed_at < $now - lease)
+             ORDER BY release_at LIMIT $n FOR UPDATE SKIP LOCKED)
+RETURNING *;
+```
+
+Two pods therefore receive disjoint sets, and settling (`finish`, `releaseForRetry`) only acts on rows still carrying the caller's claim token, so a pod that stalled past the lease cannot settle rows another pod took over. One digest is delivered per (user, channel). A failed digest is released with exponential backoff and abandoned after three attempts. The one unavoidable window is a crash between the chat platform accepting the message and `finish`; the lease then makes the items due again.
+
+### Rendering a digest natively
+
+A strategy implements the optional `sendDigest` to render a `NotificationDigest` its own way. Without it the platform sends a plain-text digest through `send`.
+
+```ts
+sendDigest: async ({ digest, contact, strategyConfig, userConfig, logger }) => {
+  // digest.reason: "quiet-hours-ended" | "hourly" | "daily"
+  // digest.items: up to 25 payloads, digest.totalCount: all held items
+  const rich = toRichDigest({ digest });
+  return postToChannel(contact, renderBlocks(rich));
+},
+```
+
+`toRichDigest` in `notification-backend` produces a bounded, http(s)-only model that every built-in renderer uses.
+
+## Threads
+
+A caller opts in by passing `thread: { event }` (`start`, `update` or `resolve`) next to a `collapseKey` on `notifyForSubscription`. The platform looks up the stored root for (collapse key, channel, recipient) and puts it on the payload:
+
+```ts
+interface NotificationThreadContext {
+  event: "start" | "update" | "resolve";
+  root?: { externalId: string; meta?: Record<string, string> };
+}
+```
+
+A strategy that can thread replies to `root`, and on `resolve` marks or edits the original. After a successful send it returns `threadRoot` in its `NotificationDeliveryResult` so the platform stores it. If the original is gone (the API says so), the strategy sends a fresh message and returns the new root. Strategies that cannot thread ignore `thread`; the platform has already ensured an update without a stored root becomes a new root.
+
+Incident and maintenance pass `thread` from their lifecycle: created starts, updated and reopened update, resolved or completed resolves.
+
+## Interactive buttons
+
+A caller passes `acknowledge: { actionId, params }`. The `actionId` names an action a domain plugin registered; `triage-backend` registers `triage.acknowledge` (params: `{ systemIds }`).
+
+```ts
+import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/backend-api";
+
+env
+  .getExtensionPoint(notificationAcknowledgeActionExtensionPoint)
+  .registerAction(
+    {
+      id: "triage.acknowledge", // must be "<pluginId>.<name>"
+      paramsSchema: z.object({ systemIds: z.array(z.string()).min(1) }),
+      execute: async ({ params, userId, rpcClient }) => {
+        await rpcClient.forPlugin(TriageApi).acknowledgeSystem({ systemId: params.systemIds[0]! });
+        return { status: "done", message: "Acknowledged." };
+      },
+    },
+    pluginMetadata,
+  );
+```
+
+For each recipient on a channel whose strategy exposes `interactions` the platform stores a handle row and puts only the handle on the payload (`interactive.acknowledge.actionId`). Params never travel through the chat platform.
+
+### The callback
+
+Chat platforms call `POST /api/notification/interactions/<strategyQualifiedId>`. The handler runs in this order, and the order is the security design:
+
+1. The strategy's `interactions.handle` verifies the platform signature (Slack signing secret and 5 minute skew, Discord Ed25519 public key, Telegram secret token header) and returns either a direct response or a parsed acknowledge request.
+2. The signed delivery's `replayKey` is recorded; a repeat replies "already processed" and does nothing.
+3. The handle must exist, be unexpired and belong to this channel.
+4. The clicker's chat user id is mapped through `notification_channel_identities`. An unmapped clicker gets a private reply with a link request URL (`/settings/notifications?linkChannel=<id>`); only a signed-in user can confirm it through `confirmChatLink`, and an identity already linked to another user is refused.
+5. The action runs with `rpcClientAsUser(userId)`.
+
+`rpcClientAsUser` (a core service) mints a short-lived token that carries only the user id. The receiving `authenticate` resolves the user's current roles, access rules and teams through `auth.enrichUserPrincipal` and returns a real `user` principal, never a trusted `service`. The called procedure's own `access` and `instanceAccess` therefore apply, team inheritance included. If the user no longer exists or the lookup fails, the call is unauthenticated.
+
+```ts
+const asUser = await rpcClientAsUser(identity.userId);
+await asUser.forPlugin(TriageApi).acknowledgeSystem({ systemId });
+```
+
+### Implementing `interactions` in a strategy
+
+```ts
+interactions: {
+  isEnabled: ({ strategyConfig }) => Boolean(strategyConfig.signingSecret),
+  handle: async ({ request, strategyConfig, now }) => {
+    if (!verifySignature({ request, secret: strategyConfig.signingSecret, now })) {
+      return { kind: "respond", response: { status: 401, body: "invalid signature" } };
+    }
+    const click = parseClick(request.rawBody);
+    return {
+      kind: "acknowledge",
+      actionId: click.actionId,
+      actor: { externalUserId: click.userId, displayName: click.userName },
+      replayKey: `myplatform:${click.deliveryId}`,
+      reply: (outcome) => ({ status: 200, body: JSON.stringify(toEphemeral(outcome)) }),
+    };
+  },
+},
+```
+
+Always verify against `request.rawBody` (the exact bytes), reject stale timestamps, and make `replayKey` unique per signed delivery. A `followUp` on the response is posted asynchronously to an https URL after the SSRF guard.
+
+## AI parity
+
+The schedule and linked accounts are available to the assistant and MCP clients: `notification.getMyDeliverySchedule`, `notification.setMyDeliverySchedule`, `notification.listMyChatAccounts` and `notification.unlinkMyChatAccount`, with an `ai` guidance section. Confirming a link is deliberately excluded: binding a chat account is an identity decision the signed-in person makes in the browser.
+
+## Related
+
+- [Delivery attempts](/checkstack/developer-guide/backend/notifications/delivery/)
+- [Set quiet hours and digests](/checkstack/user-guide/guides/quiet-hours-and-digests/)
+- [Acknowledge incidents from chat](/checkstack/user-guide/guides/acknowledge-from-chat/)

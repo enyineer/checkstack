@@ -114,6 +114,10 @@ export default createBackendPlugin({
 | `specSchema` | `z.ZodType<TSpec>` | Zod schema for the `spec` section |
 | `reconcile` | `(params) => Promise<{ entityId }>` | Create/update handler |
 | `delete` | `(params) => Promise<void>` | Optional cleanup handler |
+| `docs` | `KindDocs` | Self-documentation shown in the Kind registry, the docs and to AI agents (see [Documenting a kind](#documenting-a-kind)) |
+| `validate` | `(params) => KindSpecIssue[]` | Optional semantic checks that need live data; shared by sync and the validator |
+
+`registerKind(definition, pluginMetadata)` takes your plugin metadata as the second argument. The registry groups kinds by the plugin's `title` and links each kind to its owner.
 
 ### Reconcile Parameters
 
@@ -179,6 +183,10 @@ kindRegistry.registerKindExtension({
 | `namespace` | `string` | Unique namespace under `spec` (convention: your plugin ID) |
 | `specSchema` | `z.ZodType<TExtensionSpec>` | Zod schema for the extension fields (should be `.optional()`) |
 | `reconcile` | `(params) => Promise<void>` | Called with the base kind's `entityId` |
+| `docs` | `KindExtensionDocs` | Summary, description and an example of the namespace |
+| `validate` | `(params) => KindSpecIssue[]` | Optional semantic checks of the namespace |
+
+`registerKindExtension(definition, pluginMetadata)` also takes the plugin metadata.
 
 ### Extension Registration Order
 
@@ -367,13 +375,74 @@ reconcile: async ({ entity, context }) => {
 }
 ```
 
+## Documenting a kind
+
+A kind explains itself. Put the documentation on the definition, in the same module as the schema, so the Kind registry, the generated JSON Schemas, the docs and the AI tools all read one source. Add `.describe()` to every field of the spec schema: those descriptions become the field reference.
+
+```typescript
+import type { KindDocs } from "@checkstack/gitops-common";
+
+export const widgetDocs: KindDocs = {
+  summary: "A widget: one sentence on what the kind represents.",
+  description: "What it is and how it relates to other kinds (markdown).",
+  whenToUse: "When to declare one, and when not to.",
+  examples: [{ title: "Full example", yaml: "apiVersion: checkstack.io/v1alpha1\nkind: Widget\n..." }],
+  minimalExample: "apiVersion: checkstack.io/v1alpha1\nkind: Widget\n...",
+  references: [{ field: "spec.ownerRef", kind: "Owner", description: "Resolved by name." }],
+  dependsOn: ["Owner"],
+  secrets: "How secrets are referenced, if the kind takes any.",
+  onApply: { update: "What a changed manifest does.", delete: "What removing it does." },
+  notes: ["Gotchas worth knowing."],
+};
+
+kindRegistry.registerKind(
+  { apiVersion: CHECKSTACK_API_VERSION, kind: "Widget", specSchema, docs: widgetDocs, reconcile, delete },
+  pluginMetadata,
+);
+```
+
+Keep the schema and docs as exported constants apart from the `reconcile` code, so a test can register them without services. Every example must validate: the repository test `scripts/gitops-kind-docs.test.ts` assembles the real registry and runs `validateKindDocs` over every kind and extension, so an example that drifts from its schema fails CI.
+
+### Semantic checks with `validate`
+
+A schema cannot express "this strategy exists" or "a system cannot depend on itself". Add an optional `validate` hook on the kind or the extension that returns issues with a path and a fix. The reconciler runs it on every sync and the manifest validator runs the same function, so the two cannot disagree. A thrown error becomes an issue.
+
+```typescript
+validate: ({ entity, extensionSpec }) =>
+  extensionSpec.flatMap((entry, index) =>
+    entry.targetRef.name === entity.metadata.name
+      ? [{ path: `[${index}].targetRef.name`, message: "A system cannot depend on itself.", fix: "Point targetRef at the upstream system." }]
+      : [],
+  ),
+```
+
+## Validating manifests
+
+`gitops.validateManifest` checks manifest text with the rules of a real sync and reports every problem at once, each with a path, a line, a message and a fix: YAML syntax, the envelope, unknown kind or `apiVersion`, the merged spec schema, your `validate` hooks, secret templates, references (defined in the text, already synced or missing), duplicates, dependency cycles and the apply order. It is read-only and also tells what a sync would do per document (create, update or unchanged). Fields the schema does not know are reported as warnings, because a sync drops them.
+
+The procedure needs only `gitops.kinds.read`, a default rule, so team-scoped managers who write manifests for their own objects can use it without a global GitOps rule. The same tool is available to AI agents together with `gitops.listKinds`, `gitops.getKind` and `gitops.getKindVariant`; the guidance section "Writing GitOps files" tells an agent to discover, draft and validate in that order.
+
+## JSON Schemas for editors
+
+GitOps publishes the JSON Schema of every kind over plain HTTP (not RPC, so never versioned and public, because the YAML language server cannot send credentials):
+
+| URL | Content |
+|-----|---------|
+| `/api/gitops/v1/schemas/index.json` | Every published schema |
+| `/api/gitops/v1/schemas/checkstack.json` | A document of any kind (use it for multi-document files) |
+| `/api/gitops/v1/schemas/<Kind>.json` | One kind, including the extension namespaces installed on the instance |
+
+Add a modeline at the top of a file (the Kind registry shows the exact line per kind) and VS Code with the YAML extension validates and completes while you type:
+
+```yaml
+# yaml-language-server: $schema=https://checkstack.example.com/api/gitops/v1/schemas/checkstack.json
+```
+
+The schemas are closed (`additionalProperties: false`), so a typo is flagged in the editor. Polymorphic config variants (a strategy or action config) are not part of the editor schema; they are listed in the Kind registry.
+
 ## Kind Registry Browser
 
-The **Kind registry** page (**Settings > Platform > Developer tools > Kind registry**, `/settings/developer/kind-registry`) provides a live view of all registered kinds, their base spec schemas, extensions, and auto-generated YAML examples. This is useful for:
-
-- Discovering what entity kinds are available
-- Understanding the full spec schema (base + extensions)
-- Copying YAML examples as a starting point
+The **Kind registry** page (**Settings > Platform > Developer tools > Kind registry**, `/settings/developer/kind-registry`) is the live reference for every kind registered on the instance. It has an overview (repository layout, multi-document files, apply order, secrets, drift and orphans), a searchable list of kinds grouped by plugin, a page per kind (about, fields, examples, extensions, variants, editor setup) with deep links such as `?kind=System&tab=fields`, and a **Validate YAML** panel that calls `gitops.validateManifest`.
 
 Access is controlled by the `gitops.kinds.read` access rule (granted to all authenticated users by default).
 

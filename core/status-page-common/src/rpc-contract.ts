@@ -72,6 +72,16 @@ export const statusPageContract = {
     .output(StatusPageSchema.nullable()),
 
   createStatusPage: proc({
+    docs: {
+      summary: "Create a status page as a draft",
+      sideEffects: [
+        "Creates the page and writes an owning-team grant for the creator's team.",
+      ],
+      notes: [
+        "The page is not public until you call `publishStatusPage`.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -97,6 +107,19 @@ export const statusPageContract = {
     .output(StatusPageSchema),
 
   updateStatusPage: proc({
+    docs: {
+      summary: "Change a status page's settings or draft layout",
+      sideEffects: [
+        "Stores the change; layout edits go to the draft, which only goes live when you publish.",
+      ],
+      notes: [
+        "A page inherits access through every system its widgets show, so without the global manage rule you may only add systems you can manage.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No status page has this id." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -139,6 +162,18 @@ export const statusPageContract = {
    * see) and emits an audit event (the deliberate public-exposure record).
    */
   publishStatusPage: proc({
+    docs: {
+      summary: "Publish the draft layout as the live status page",
+      sideEffects: [
+        "Snapshots the draft layout as the published layout and stamps the publish time.",
+        "Emits the `statuspage.page.published` hook with every resource the page now exposes, and refreshes cached system references.",
+      ],
+      notes: [
+        "You need access to every system the draft shows.",
+        "Publishing again replaces the live snapshot.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -162,6 +197,14 @@ export const statusPageContract = {
     .output(StatusPageSchema),
 
   unpublishStatusPage: proc({
+    docs: {
+      summary: "Take a status page offline",
+      sideEffects: [
+        "Clears the published snapshot so the page stops being served; the draft is kept.",
+        "Refreshes cached system references.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -176,6 +219,13 @@ export const statusPageContract = {
     .output(StatusPageSchema),
 
   deleteStatusPage: proc({
+    docs: {
+      summary: "Delete a status page and its subscribers",
+      sideEffects: [
+        "Removes every subscriber, which invalidates their pending verify and unsubscribe tokens, then deletes the page.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -199,6 +249,20 @@ export const statusPageContract = {
    * pages.
    */
   setCustomDomain: proc({
+    docs: {
+      summary: "Attach a custom domain to a status page and get the DNS record to add",
+      sideEffects: [
+        "Stores the domain as unverified and generates a DNS TXT verification token, returned on the page.",
+      ],
+      notes: [
+        "The domain serves traffic only after `verifyCustomDomain` succeeds, the page is published and the page is public.",
+        "Reserved domains are rejected.",
+      ],
+      errors: [
+        { code: "CONFLICT", when: "Another status page already uses this domain." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -220,6 +284,19 @@ export const statusPageContract = {
    * Idempotent; safe to call repeatedly while DNS propagates.
    */
   verifyCustomDomain: proc({
+    docs: {
+      summary: "Check the DNS TXT record and mark the custom domain verified",
+      sideEffects: [
+        "Marks the domain verified when the expected TXT record is found.",
+      ],
+      notes: [
+        "DNS changes can take a few minutes to propagate; retry shortly if it fails.",
+      ],
+      errors: [
+        { code: "BAD_REQUEST", when: "No custom domain is set, or the expected TXT record was not found." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -237,6 +314,16 @@ export const statusPageContract = {
 
   /** Remove the page's custom domain (it stops routing immediately). */
   removeCustomDomain: proc({
+    docs: {
+      summary: "Remove a status page's custom domain",
+      sideEffects: [
+        "Clears the domain and its verification.",
+      ],
+      notes: [
+        "A removed domain may keep serving the page for up to about a minute per pod because host lookups are cached.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -343,6 +430,10 @@ export const statusPageContract = {
    * simply absent, indistinguishable from one that never existed.
    */
   resolvePublicMentions: proc({
+    docs: {
+      summary: "Resolve which cross-references a published page can link (public)",
+      description: "Echoes back only the references the page actually publishes, with no titles or statuses, so an internal-only incident referenced from a public update stays plain text.",
+    },
     ai: {
       exclude:
         "UI plumbing for the public renderer, which only echoes which cross-references a published page surfaces so mentions become links.",
@@ -385,6 +476,19 @@ export const statusPageContract = {
    * all systems the page surfaces.
    */
   subscribeToStatusPage: proc({
+    docs: {
+      summary: "Subscribe an email address to a published status page (public)",
+      description: "Anonymous visitor flow. Always answers the same way so a prober cannot learn which pages exist or accept subscribers.",
+      sideEffects: [
+        "For a published page that accepts subscriptions, stores the subscriber and, when verification is required, sends a verification email; otherwise activates it immediately.",
+        "Re-subscribing an active address only updates its categories and systems.",
+      ],
+      notes: [
+        "Subject to the page's hourly new-subscriber quota.",
+        "Choose categories and systems to limit what the subscriber receives.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Anonymous visitor flow that sends a verification email to an arbitrary address and deliberately returns a constant response; an operator reviews or removes subscribers through the page admin tools instead.",
@@ -406,6 +510,16 @@ export const statusPageContract = {
 
   /** Confirm a subscription via its verification token. Constant-time response. */
   verifyStatusPageSubscription: proc({
+    docs: {
+      summary: "Confirm a subscription with the token from the verification email (public)",
+      sideEffects: [
+        "Marks the subscriber verified so it starts receiving updates.",
+      ],
+      notes: [
+        "The token is single-purpose and arrives by email only.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Consumes a one-time verification token delivered by email to the subscriber; the token is credential material that an operator never holds.",
@@ -420,6 +534,16 @@ export const statusPageContract = {
 
   /** Unsubscribe via the token embedded in every email. Constant-time response. */
   unsubscribeFromStatusPage: proc({
+    docs: {
+      summary: "Unsubscribe with the token embedded in every status email (public)",
+      sideEffects: [
+        "Removes the subscriber so it no longer receives updates.",
+      ],
+      notes: [
+        "Constant-time response whether or not the token matched.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Consumes the unsubscribe token embedded in subscriber emails (credential material); operators remove subscribers with {{tool:statuspage.deleteStatusPageSubscriber}}.",

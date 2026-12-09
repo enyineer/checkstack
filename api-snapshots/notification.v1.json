@@ -1,6 +1,39 @@
 {
   "pluginId": "notification",
   "procedures": {
+    "confirmChatLink": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "linked",
+              "expired",
+              "linked-to-other-user"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      }
+    },
     "deleteNotification": {
       "input": {
         "properties": {
@@ -35,9 +68,70 @@
       "operationType": "mutation",
       "output": {}
     },
+    "getChatLinkRequest": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "channelName": {
+                "type": "string"
+              },
+              "displayName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expiresAt": {},
+              "externalUserId": {
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              "strategyId": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "strategyId",
+              "channelName",
+              "externalUserId",
+              "displayName",
+              "expiresAt"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
     "getDeliveryAttempts": {
       "input": {
         "properties": {
+          "from": {},
           "limit": {
             "maximum": 100,
             "minimum": 1,
@@ -52,7 +146,20 @@
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
-          }
+          },
+          "status": {
+            "enum": [
+              "success",
+              "failure"
+            ],
+            "type": "string"
+          },
+          "strategyQualifiedId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {}
         },
         "type": "object"
       },
@@ -119,6 +226,22 @@
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
+          },
+          "statusCounts": {
+            "additionalProperties": false,
+            "properties": {
+              "failure": {
+                "type": "number"
+              },
+              "success": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "success",
+              "failure"
+            ],
+            "type": "object"
           },
           "total": {
             "maximum": 9007199254740991,
@@ -306,6 +429,97 @@
           "type": "object"
         },
         "type": "array"
+      }
+    },
+    "getMyDeliverySchedule": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "channels": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "dailyAt": {
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "mode": {
+                  "enum": [
+                    "instant",
+                    "hourly",
+                    "daily"
+                  ],
+                  "type": "string"
+                },
+                "pendingCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "respectQuietHours": {
+                  "type": "boolean"
+                },
+                "strategyId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "strategyId",
+                "mode",
+                "dailyAt",
+                "respectQuietHours",
+                "displayName",
+                "pendingCount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "quietHours": {
+            "additionalProperties": false,
+            "properties": {
+              "criticalBypass": {
+                "type": "boolean"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "end": {
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "start": {
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "timeZone": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "enabled",
+              "timeZone",
+              "start",
+              "end",
+              "criticalBypass"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "quietHours",
+          "channels"
+        ],
+        "type": "object"
       }
     },
     "getMySubscriptionStatus": {
@@ -910,6 +1124,44 @@
         "type": "array"
       }
     },
+    "listMyChatAccounts": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "channelName": {
+              "type": "string"
+            },
+            "displayName": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "externalUserId": {
+              "type": "string"
+            },
+            "linkedAt": {},
+            "strategyId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "strategyId",
+            "channelName",
+            "externalUserId",
+            "displayName",
+            "linkedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
     "listNotificationResources": {
       "input": {
         "properties": {
@@ -1055,6 +1307,27 @@
     "notifyForSubscription": {
       "input": {
         "properties": {
+          "acknowledge": {
+            "properties": {
+              "actionId": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "params": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "actionId",
+              "params"
+            ],
+            "type": "object"
+          },
           "action": {
             "properties": {
               "label": {
@@ -1189,6 +1462,22 @@
             "maxItems": 500,
             "minItems": 1,
             "type": "array"
+          },
+          "thread": {
+            "properties": {
+              "event": {
+                "enum": [
+                  "start",
+                  "update",
+                  "resolve"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "event"
+            ],
+            "type": "object"
           }
         },
         "required": [
@@ -1612,6 +1901,167 @@
         "type": "object"
       }
     },
+    "setMyDeliverySchedule": {
+      "input": {
+        "properties": {
+          "channels": {
+            "items": {
+              "properties": {
+                "dailyAt": {
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                  "type": "string"
+                },
+                "mode": {
+                  "enum": [
+                    "instant",
+                    "hourly",
+                    "daily"
+                  ],
+                  "type": "string"
+                },
+                "respectQuietHours": {
+                  "type": "boolean"
+                },
+                "strategyId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "strategyId",
+                "mode",
+                "dailyAt",
+                "respectQuietHours"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "quietHours": {
+            "properties": {
+              "criticalBypass": {
+                "type": "boolean"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "end": {
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "start": {
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "timeZone": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "enabled",
+              "timeZone",
+              "start",
+              "end",
+              "criticalBypass"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "channels": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "dailyAt": {
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "mode": {
+                  "enum": [
+                    "instant",
+                    "hourly",
+                    "daily"
+                  ],
+                  "type": "string"
+                },
+                "pendingCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "respectQuietHours": {
+                  "type": "boolean"
+                },
+                "strategyId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "strategyId",
+                "mode",
+                "dailyAt",
+                "respectQuietHours",
+                "displayName",
+                "pendingCount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "quietHours": {
+            "additionalProperties": false,
+            "properties": {
+              "criticalBypass": {
+                "type": "boolean"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "end": {
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "start": {
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "timeZone": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "enabled",
+              "timeZone",
+              "start",
+              "end",
+              "criticalBypass"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "quietHours",
+          "channels"
+        ],
+        "type": "object"
+      }
+    },
     "setNotificationResourceParents": {
       "input": {
         "properties": {
@@ -1746,6 +2196,29 @@
         },
         "required": [
           "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "unlinkMyChatAccount": {
+      "input": {
+        "properties": {
+          "externalUserId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "externalUserId"
         ],
         "type": "object"
       },

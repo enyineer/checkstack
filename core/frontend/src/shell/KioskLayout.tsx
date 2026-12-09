@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AppMark, ThemeProvider, cn, useNow } from "@checkstack/ui";
+import { AppMark, ThemeProvider, cn, useNow, getDisplayIntlZone } from "@checkstack/ui";
 import { FreshnessMarker } from "./FreshnessMarker";
 
 /** Cursor hides after this long without pointer movement. */
@@ -34,6 +34,7 @@ function KioskClock(): React.ReactElement {
       className="numeric text-lg font-bold text-foreground"
     >
       {now.toLocaleTimeString(undefined, {
+        timeZone: getDisplayIntlZone(),
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",

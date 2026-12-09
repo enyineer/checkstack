@@ -24,6 +24,7 @@ import {
   closePanelParams,
   matchesShortcut,
   togglePanelParams,
+  DOCKED_PANEL_CLASS,
 } from "./right-panel.logic";
 
 type PanelEntry = SlotExtensionEntry<typeof ShellRightPanelSlot>;
@@ -182,14 +183,16 @@ function OpenPanel({
           if (!open) close();
         }}
       >
-        <SheetContent className="flex flex-col p-0">
+        <SheetContent className="flex w-full max-w-full flex-col p-0 sm:max-w-md">
           <SheetHeader className="border-b border-border px-4 py-3">
             <SheetTitle className="text-base">{label}</SheetTitle>
             <SheetDescription className="sr-only">
               {label} panel
             </SheetDescription>
           </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+            {body}
+          </div>
         </SheetContent>
       </Sheet>
     );
@@ -198,7 +201,7 @@ function OpenPanel({
   return (
     <aside
       aria-label={label}
-      className="flex w-[380px] shrink-0 flex-col border-l border-border bg-surface"
+      className={DOCKED_PANEL_CLASS}
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
         <h2 className="text-sm font-bold text-foreground">{label}</h2>

@@ -44,6 +44,9 @@
       "path": "../test-utils-frontend"
     },
     {
+      "path": "../tips-common"
+    },
+    {
       "path": "../tracestream-common"
     },
     {

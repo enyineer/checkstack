@@ -1,5 +1,13 @@
-import { parseAllDocuments } from "yaml";
+import {
+  LineCounter,
+  parseAllDocuments,
+  isMap,
+  isNode,
+  isScalar,
+  type Document,
+} from "yaml";
 import { entityEnvelopeSchema } from "@checkstack/gitops-common";
+import type { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 import type { EntityEnvelope } from "@checkstack/gitops-common";
 
@@ -32,6 +40,127 @@ export interface ParseResult {
 }
 
 /**
+ * One document of a YAML text, parsed and checked against the entity envelope,
+ * with the detail a validator needs (zod issues, line numbers). The sync uses
+ * the same function through {@link parseEntityDocuments}, so a validator and a
+ * real sync can never disagree about what is a valid document.
+ */
+export interface ParsedDocument {
+  /** 0-based position of the document in the text. */
+  documentIndex: number;
+  /** 1-based line the document starts on. */
+  line: number;
+  /** YAML-level syntax errors (the document is unusable when non-empty). */
+  yamlErrors: Array<{ message: string; line?: number }>;
+  /** The raw value of the document (`undefined` for an empty or broken one). */
+  raw: unknown;
+  /** True for an empty document (for example a trailing `---`). */
+  empty: boolean;
+  /** Result of validating `raw` against the entity envelope. */
+  envelope:
+    | { success: true; entity: EntityEnvelope }
+    | { success: false; issues: z.core.$ZodIssue[] }
+    | undefined;
+  /** SHA-256 hex hash of the raw YAML source of this document. */
+  contentHash: string;
+  /** Resolve the 1-based line of a path inside the document, when known. */
+  lineOfPath: (path: ReadonlyArray<string | number>) => number | undefined;
+}
+
+/**
+ * Parses a YAML string (potentially multi-document) into per-document detail.
+ * Never throws.
+ */
+export function parseDocumentsDetailed(params: {
+  content: string;
+}): { documents: ParsedDocument[]; fatalError?: string } {
+  const { content } = params;
+  const lineCounter = new LineCounter();
+  let docs: Array<Document.Parsed>;
+  try {
+    docs = parseAllDocuments(content, { lineCounter }) as Array<Document.Parsed>;
+  } catch (error) {
+    return {
+      documents: [],
+      fatalError: `Failed to parse YAML: ${extractErrorMessage(error, "Unknown error")}`,
+    };
+  }
+
+  const documents: ParsedDocument[] = [];
+  for (const [i, doc] of docs.entries()) {
+    const startOffset = doc.range?.[0] ?? 0;
+    const line = lineCounter.linePos(startOffset).line;
+    const endOffset = doc.range?.[1] ?? content.length;
+    const lastLine = lineCounter.linePos(Math.max(startOffset, endOffset - 1)).line;
+    const lineOfPath = (path: ReadonlyArray<string | number>) => {
+      try {
+        // Point at the KEY of a mapping entry (`spec:`), not at the first line
+        // of its value, so "missing field" findings land on the parent key.
+        const parentPath = path.slice(0, -1);
+        const last = path.at(-1);
+        const parent = path.length > 0 ? doc.getIn([...parentPath], true) : undefined;
+        let node: unknown;
+        if (isMap(parent) && typeof last === "string") {
+          const pair = parent.items.find(
+            (item) => isScalar(item.key) && item.key.value === last,
+          );
+          node = pair?.key;
+        } else {
+          node = doc.getIn([...path], true);
+        }
+        const offset = isNode(node) ? node.range?.[0] : undefined;
+        if (offset === undefined) return;
+        return Math.min(lineCounter.linePos(offset).line, lastLine);
+      } catch {
+        return;
+      }
+    };
+    const contentHash = computeHash({
+      input: extractDocumentSource({ content, documentIndex: i }),
+    });
+    const base = { documentIndex: i, line, contentHash, lineOfPath };
+
+    if (doc.errors.length > 0) {
+      documents.push({
+        ...base,
+        yamlErrors: doc.errors.map((e) => ({
+          message: e.message,
+          line: e.linePos?.[0]?.line,
+        })),
+        raw: undefined,
+        empty: false,
+        envelope: undefined,
+      });
+      continue;
+    }
+
+    const raw = doc.toJSON();
+    if (raw === null || raw === undefined) {
+      documents.push({
+        ...base,
+        yamlErrors: [],
+        raw: undefined,
+        empty: true,
+        envelope: undefined,
+      });
+      continue;
+    }
+
+    const result = entityEnvelopeSchema.safeParse(raw);
+    documents.push({
+      ...base,
+      yamlErrors: [],
+      raw,
+      empty: false,
+      envelope: result.success
+        ? { success: true, entity: result.data }
+        : { success: false, issues: result.error.issues },
+    });
+  }
+  return { documents };
+}
+
+/**
  * Parses a YAML string (potentially multi-document) into entity envelopes.
  * Never throws — all parse/validation errors are collected in `errors`.
  *
@@ -39,56 +168,41 @@ export interface ParseResult {
  * @returns Parsed entities and any errors encountered
  */
 export function parseEntityDocuments(params: { content: string }): ParseResult {
-  const { content } = params;
   const entities: ParsedEntity[] = [];
   const errors: ParseError[] = [];
 
-  let docs: ReturnType<typeof parseAllDocuments>;
-  try {
-    docs = parseAllDocuments(content);
-  } catch (error) {
-    errors.push({
-      documentIndex: 0,
-      message: `Failed to parse YAML: ${extractErrorMessage(error, "Unknown error")}`,
-    });
+  const { documents, fatalError } = parseDocumentsDetailed(params);
+  if (fatalError !== undefined) {
+    errors.push({ documentIndex: 0, message: fatalError });
     return { entities, errors };
   }
 
-  for (const [i, doc] of docs.entries()) {
-    // Check for YAML-level parse errors
-    if (doc.errors.length > 0) {
+  for (const doc of documents) {
+    if (doc.yamlErrors.length > 0) {
       errors.push({
-        documentIndex: i,
-        message: `YAML parse error: ${doc.errors.map((e) => e.message).join("; ")}`,
+        documentIndex: doc.documentIndex,
+        message: `YAML parse error: ${doc.yamlErrors.map((e) => e.message).join("; ")}`,
       });
       continue;
     }
-
-    const raw = doc.toJSON();
-
     // Skip null/empty documents (e.g., trailing `---`)
-    if (raw === null || raw === undefined) {
-      continue;
-    }
+    if (doc.empty || doc.envelope === undefined) continue;
 
-    // Validate against entity envelope schema
-    const result = entityEnvelopeSchema.safeParse(raw);
-    if (!result.success) {
-      const issues = result.error.issues
+    if (!doc.envelope.success) {
+      const issues = doc.envelope.issues
         .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
         .join("; ");
       errors.push({
-        documentIndex: i,
+        documentIndex: doc.documentIndex,
         message: `Validation error: ${issues}`,
       });
       continue;
     }
 
-    // Compute content hash from the raw YAML source for this document
-    const docSource = extractDocumentSource({ content, documentIndex: i });
-    const contentHash = computeHash({ input: docSource });
-
-    entities.push({ entity: result.data, contentHash });
+    entities.push({
+      entity: doc.envelope.entity,
+      contentHash: doc.contentHash,
+    });
   }
 
   return { entities, errors };

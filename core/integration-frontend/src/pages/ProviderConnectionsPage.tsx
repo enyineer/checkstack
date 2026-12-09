@@ -43,6 +43,7 @@ import {
   listSecretFieldKeys,
   type FieldErrorMap,
   type LucideIconName,
+  formatDate,
 } from "@checkstack/ui";
 import { usePluginClient, useBreadcrumbLabel } from "@checkstack/frontend-api";
 import {
@@ -307,7 +308,7 @@ export const ProviderConnectionsPage = () => {
       header: "Created",
       sortValue: (conn) => new Date(conn.createdAt).getTime(),
       cellClassName: "text-xs text-muted-foreground",
-      cell: (conn) => new Date(conn.createdAt).toLocaleDateString(),
+      cell: (conn) => formatDate(conn.createdAt),
     },
     {
       id: "status",
@@ -444,7 +445,7 @@ export const ProviderConnectionsPage = () => {
                         {conn.name}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {new Date(conn.createdAt).toLocaleDateString()}
+                        {formatDate(conn.createdAt)}
                       </span>
                     </div>
                   </div>

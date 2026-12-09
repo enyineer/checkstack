@@ -53,6 +53,7 @@ import {
   reconcileAutomation,
   deleteAutomationEntity,
 } from "./gitops-kinds";
+import { automationKindDocs } from "./gitops-kind-docs";
 import { registerAutomationGitOpsDocumentation } from "./gitops-docs";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 
@@ -146,6 +147,8 @@ import { aiAnalyzeAction, aiAnalysisArtifactType } from "./ai-action";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
 import { automationRunsCounter } from "./usage-counter";
 import * as schema from "./schema";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { automationTourContribution } from "@checkstack/automation-common";
 
 /**
  * Internal env stash used to thread registries / stores from `register()`
@@ -156,6 +159,8 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(automationTourContribution);
     // Opt-in anonymous usage reporting (see usage-reporting-backend).
     automationRunsCounter.current = env
       .getExtensionPoint(usageMetricsExtensionPoint)
@@ -323,6 +328,7 @@ export default createBackendPlugin({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "Automation",
       specSchema: AutomationDefinitionSchema,
+      docs: automationKindDocs,
       reconcile: async ({ entity, existingEntityId, context }) => {
         if (!gitopsDb) throw new Error("Automation database not initialized");
         return reconcileAutomation(gitopsDb, {
@@ -338,7 +344,7 @@ export default createBackendPlugin({
           logger: context.logger,
         });
       },
-    });
+    }, pluginMetadata);
 
     // Register the GitOps spec-schema documentation PROVIDER for the
     // `Automation` kind HERE in register() (not afterPluginsReady). It is a
@@ -948,6 +954,7 @@ export type {
   ActionExecutionContext,
   ActionRunScope,
   ActionResult,
+  DryRunReport,
   ArtifactTypeRef,
   RegisteredTrigger,
   RegisteredAction,
@@ -957,6 +964,13 @@ export type {
 } from "./action-types";
 
 export { makeEntityDrivenTriggerSetup } from "./entity-driven-trigger";
+export {
+  dryRunPlan,
+  dryRunProblems,
+  redactHeaders,
+  redactSecretsInText,
+  REDACTED,
+} from "./dry-run";
 
 export type { ArtifactStore, PersistedArtifact } from "./artifact-store";
 export type { TriggerRegistry } from "./trigger-registry";

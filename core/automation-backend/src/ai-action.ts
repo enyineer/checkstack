@@ -27,8 +27,10 @@ import {
   type AiSkill,
 } from "@checkstack/ai-common";
 import { AuthApi } from "@checkstack/auth-common";
+import { IntegrationApi } from "@checkstack/integration-common";
 
 import type { ActionDefinition, ActionRunScope } from "./action-types";
+import { dryRunPlan, dryRunProblems } from "./dry-run";
 
 /**
  * Fully-qualified id of the OpenAI-compatible integration provider (owned by
@@ -253,6 +255,58 @@ export const aiAnalyzeAction: ActionDefinition<
   // artifact in scope under that double-prefixed key and breaks the documented
   // reference `artifacts.<actionId>.analysis.data.<field>`.
   produces: "analysis",
+  // Never calls the model (an outbound request that costs money and lets the
+  // agent act through tools). It validates the service account, the AI
+  // connection and the skill, and shows the prompt, the output fields and the
+  // run context the agent WOULD receive.
+  dryRun: async ({ config, scope, rpcClient, getService, runAs }) => {
+    const problems: string[] = [];
+    if (!runAs) {
+      problems.push(
+        "The AI action requires the automation to have a service account (runAs).",
+      );
+    }
+    const connection = await rpcClient
+      .forPlugin(IntegrationApi)
+      .getConnection({ id: config.connectionId })
+      .catch(() => null);
+    if (!connection) {
+      problems.push(
+        `AI connection ${config.connectionId} was not found or the service account may not read it.`,
+      );
+    } else if (connection.providerId !== AI_CONNECTION_PROVIDER_ID) {
+      problems.push(
+        `Connection "${connection.name}" is not an OpenAI-compatible AI connection (provider ${connection.providerId}).`,
+      );
+    }
+    let skill: AiSkill | undefined;
+    if (config.skillId) {
+      const skillResolver = await getService(aiSkillResolverRef);
+      skill = await skillResolver.resolve(config.skillId);
+      if (!skill) {
+        problems.push(`AI skill "${config.skillId}" was not found.`);
+      }
+    }
+    const seed = composeSkillSeed({ config, skill });
+    if (!seed.prompt) {
+      problems.push(
+        "The AI action needs a prompt: set `prompt`, or choose a skill that provides a starter prompt.",
+      );
+    }
+    if (problems.length > 0) return dryRunProblems({ problems });
+    return dryRunPlan({
+      summary: `Would run an AI agent on connection "${connection?.name}" (up to ${config.maxSteps ?? 12} tool rounds) as service account ${runAs}. The model was not called.`,
+      payload: {
+        connectionId: config.connectionId,
+        model: config.model ?? "(connection default)",
+        maxSteps: config.maxSteps ?? 12,
+        systemPrompt: seed.systemPrompt ?? "(default)",
+        prompt: seed.prompt,
+        outputFields: seed.outputFields,
+        untrustedContext: buildAgentRunContext(scope),
+      },
+    });
+  },
   execute: async ({ config, scope, logger, rpcClient, getService, runAs }) => {
     if (!runAs) {
       return {

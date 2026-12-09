@@ -56,6 +56,8 @@ import { pushSourceType } from "./ingest/push/source-type";
 import { createLogDeriveTap } from "./ingest/derive-tap";
 import { getIngestCounters } from "./ingest";
 import { registerApi } from "./api/setup";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { logstreamTourContribution } from "@checkstack/logstream-common";
 
 /**
  * Log stream backend plugin. Thin orchestration: it builds the shared storage,
@@ -67,6 +69,8 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(logstreamTourContribution);
     // Describe this plugin's dashboard building blocks to AI agents.
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerDataSource(logsDataSourceSpec, pluginMetadata);

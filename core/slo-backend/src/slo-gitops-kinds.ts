@@ -10,8 +10,10 @@ import {
   DependencyExclusionModeSchema,
   BurnRateThresholdsSchema,
   SloWindowDaysSchema,
+  pluginMetadata,
 } from "@checkstack/slo-common";
 import type { SloService } from "./service";
+import { sloKindDocs } from "./slo-gitops-docs";
 
 interface SloGitOpsKindsDeps {
   /** Lazy accessor — populated during init(), invoked at reconcile time. */
@@ -28,14 +30,48 @@ interface SloGitOpsKindsDeps {
  * covers the system's aggregate availability across all of its healthchecks.
  */
 const sloSpecSchema = z.object({
-  systemRef: entityRefSchema,
-  healthcheckRef: entityRefSchema.optional(),
-  target: z.number().min(0).max(100),
-  windowDays: SloWindowDaysSchema,
-  dependencyExclusion: DependencyExclusionModeSchema.optional(),
-  excludedDependencyRefs: z.array(entityRefSchema).optional(),
-  excludeMaintenanceWindows: z.boolean().optional(),
-  burnRateThresholds: BurnRateThresholdsSchema.optional(),
+  systemRef: entityRefSchema.describe(
+    "The system the SLO is for: { kind: System, name: <metadata.name> }. Fixed when the SLO is created.",
+  ),
+  healthcheckRef: entityRefSchema
+    .optional()
+    .describe(
+      "Narrow the SLO to one health check on the system: { kind: Healthcheck, name }. Omit to cover the system's overall availability. Fixed when the SLO is created.",
+    ),
+  target: z
+    .number()
+    .min(0)
+    .max(100)
+    .describe("Availability target in percent, for example 99.9."),
+  windowDays: SloWindowDaysSchema.describe(
+    "Rolling window in days the target is measured over (1 to 3650).",
+  ),
+  dependencyExclusion: DependencyExclusionModeSchema.optional().describe(
+    "strict (default) counts all downtime; self-only ignores downtime attributed to upstream dependencies.",
+  ),
+  excludedDependencyRefs: z
+    .array(entityRefSchema)
+    .optional()
+    .describe(
+      "Upstream systems whose downtime is never counted against this SLO: [{ kind: System, name }].",
+    ),
+  excludeMaintenanceWindows: z
+    .boolean()
+    .optional()
+    .describe("Subtract downtime inside planned maintenance windows (default false)."),
+  burnRateThresholds: BurnRateThresholdsSchema.extend({
+    warningPercent: BurnRateThresholdsSchema.shape.warningPercent.describe(
+      "Percent of the error budget spent at which the SLO warns (default 50).",
+    ),
+    criticalPercent: BurnRateThresholdsSchema.shape.criticalPercent.describe(
+      "Percent of the error budget spent at which the SLO is critical (default 80).",
+    ),
+    fastBurnMultiplier: BurnRateThresholdsSchema.shape.fastBurnMultiplier.describe(
+      "A burn rate this many times faster than sustainable counts as a fast burn (default 5).",
+    ),
+  })
+    .optional()
+    .describe("When the SLO warns about spending its error budget."),
 });
 
 type SloSpec = z.infer<typeof sloSpecSchema>;
@@ -70,6 +106,7 @@ export function buildSloKind(
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "SLO",
     specSchema: sloSpecSchema,
+    docs: sloKindDocs,
 
     reconcile: async ({
       entity,
@@ -174,5 +211,5 @@ export function registerSloGitOpsKinds({
 }: SloGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKind(buildSloKind(deps));
+  kindRegistry.registerKind(buildSloKind(deps), pluginMetadata);
 }

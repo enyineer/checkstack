@@ -407,6 +407,16 @@ function AutoTile({
         className="w-full"
       />
     );
+  } else if (tile.kind === "distribution" && tile.slices !== undefined) {
+    footer = (
+      <DistributionBar
+        slices={tile.slices}
+        showLegend={false}
+        height={10}
+        ariaLabel={`${tile.label} distribution over the loaded window`}
+        className="w-full"
+      />
+    );
   } else if (tile.kind === "category" && tile.categoryCells !== undefined) {
     footer = (
       <CategoryRibbon

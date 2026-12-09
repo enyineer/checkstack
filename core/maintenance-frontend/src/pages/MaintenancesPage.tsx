@@ -60,6 +60,7 @@ import {
   formatWindowRange,
   systemFilterFromSearch,
 } from "./maintenancesIndex.logic";
+import { maintenanceContract } from "@checkstack/maintenance-common";
 
 /**
  * Lifecycle status facet. Labels come from the same presenter the detail page
@@ -439,6 +440,7 @@ const MaintenancesPageContent: React.FC = () => {
           <Tip
             plugin={maintenancePluginMetadata}
             id="windows.create"
+            gate={{ procedure: maintenanceContract.createMaintenance }}
             title="Tell Checkstack about expected downtime"
             description="A maintenance window marks a period where you expect a system to be partly or fully unavailable. Checkstack shows the system as under maintenance on the status page, holds back notifications and can exclude the window from SLO error budgets."
             side="bottom"

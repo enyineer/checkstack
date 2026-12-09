@@ -287,8 +287,11 @@ function createSelectMockDb({
     const thenable = {
       where: mock(() => {
         recorder.whereCalls += 1;
-        return Promise.resolve(branchData(branch));
+        const settled = Promise.resolve(branchData(branch));
+        // The count query groups by status after filtering.
+        return Object.assign(settled, { groupBy: mock(() => settled) });
       }),
+      groupBy: mock(() => Promise.resolve(branchData(branch))),
       then: (
         onFulfilled?: (value: unknown) => unknown,
         onRejected?: (reason: unknown) => unknown,
@@ -312,6 +315,7 @@ function createSelectMockDb({
     const fromReturn = {
       orderBy: mock(() => orderByReturn),
       where: offsetReturn.where,
+      groupBy: offsetReturn.groupBy,
       then: offsetReturn.then,
     };
     return { from: mock(() => fromReturn) };

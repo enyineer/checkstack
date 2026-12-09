@@ -72,3 +72,4 @@ export const SLO_STATUS_CHANGED = createSignal({
 export * from "./dashboard-data-source";
 export * from "./slo-objectives-frame";
 export * from "./status-kind";
+export * from "./tour";

@@ -16,6 +16,8 @@ import { ConditionEditor } from "./ConditionEditor";
 import { defaultForKind } from "./condition-kind";
 import { ItemSheet } from "./ItemSheet";
 import { useConditionIssues } from "./editor-validation";
+import { conditionKey } from "./validation-visibility";
+import { useCardErrorVisibility } from "./validation-visibility-context";
 import { summarizeCondition } from "./item-summary";
 
 /**
@@ -108,9 +110,14 @@ const ConditionCard: React.FC<{
   const issues = useConditionIssues(index);
   const [sheetOpen, setSheetOpen] = React.useState(false);
 
-  React.useEffect(() => {
-    if (issues.length > 0) setSheetOpen(true);
-  }, [issues.length]);
+  const { visible: showErrors, touch } = useCardErrorVisibility({
+    key: conditionKey({ index }),
+  });
+  // Leaving the sheet counts as touching the card.
+  const handleSheetOpenChange = (open: boolean) => {
+    setSheetOpen(open);
+    if (!open) touch();
+  };
 
   const summary = summarizeCondition(value);
   const title = `Condition ${index + 1}`;
@@ -137,11 +144,11 @@ const ConditionCard: React.FC<{
         icon="Funnel"
         onOpenSheet={() => setSheetOpen(true)}
         actions={menuItems}
-        errors={issues}
+        errors={showErrors ? issues : undefined}
       />
       <ItemSheet
         open={sheetOpen}
-        onOpenChange={setSheetOpen}
+        onOpenChange={handleSheetOpenChange}
         title={title}
         description="Pre-run condition"
       >

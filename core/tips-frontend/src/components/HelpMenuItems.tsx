@@ -7,6 +7,8 @@ import {
   useToast,
 } from "@checkstack/ui";
 import { useResetAllTips } from "../hooks/useResetAllTips";
+import { TourErrorBoundary } from "../tour/TourErrorBoundary";
+import { TourHelpMenuSection } from "../tour/TourHelpMenuSection";
 
 /**
  * A one-line legend that teaches the two in-app coaching conventions so they
@@ -63,12 +65,15 @@ export const HelpMenuItems = () => {
 
   const onReplayTips = () => {
     resetAll();
-    toast.success("Tips restored. They'll show again as you navigate.");
+    toast.success("Tips restored and the tour restarted.");
   };
 
   return (
     <>
       <DropdownMenuLabel>Help</DropdownMenuLabel>
+      <TourErrorBoundary label="help menu">
+        <TourHelpMenuSection />
+      </TourErrorBoundary>
       <DropdownMenuItem
         className="col-span-full"
         icon={<BookOpen className="h-4 w-4" />}
@@ -88,7 +93,7 @@ export const HelpMenuItems = () => {
         // a two-column grid, and a lone item would leave an empty cell beside it.
         className="col-span-full"
         icon={<RotateCcw className="h-4 w-4" />}
-        description="Restore dismissed concept tips"
+        description="Restore dismissed tips and restart the tour"
         onClick={onReplayTips}
         closeOnClick={!isResetting}
       >

@@ -14,6 +14,26 @@ export {
   type HealthyBand,
   type ReferenceLineSpec,
 } from "./TimeSeriesChart";
+export {
+  MultiSeriesChart,
+  type MultiSeriesChartProps,
+  type PlotSeries,
+  type PlotBand,
+  type PlotLine,
+} from "./MultiSeriesChart";
+export {
+  SeriesLegend,
+  type SeriesLegendProps,
+  type SeriesLegendItem,
+} from "./SeriesLegend";
+export {
+  assignSeriesStyles,
+  seriesStyle,
+  SERIES_TOKEN_ORDER,
+  SERIES_DASHES,
+  type SeriesStyle,
+} from "./chart-palette";
+export { nextHiddenSet, downsampleM4 } from "./multi-series.logic";
 export { Sparkline, type SparklineProps, type SparklineTone } from "./Sparkline";
 export {
   RequestWaterfall,

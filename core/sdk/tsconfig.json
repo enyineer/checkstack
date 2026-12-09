@@ -12,6 +12,9 @@
       "path": "../anomaly-common"
     },
     {
+      "path": "../api-docs-common"
+    },
+    {
       "path": "../auth-common"
     },
     {

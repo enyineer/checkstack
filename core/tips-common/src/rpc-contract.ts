@@ -5,6 +5,7 @@ import {
 } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
+import { tourContract } from "./tour-contract";
 
 /**
  * Fully-qualified tip identifier — the wire format used in RPC payloads and
@@ -136,7 +137,7 @@ export const tipsContract = {
     ai: {
       effect: "mutate",
       description:
-        "Bring back dismissed tips for the current user: the given tip ids, or all of them when none are given (replays onboarding).",
+        "Bring back dismissed tips for the current user: the given tip ids, or all of them when none are given (replays onboarding, including the welcome tour).",
     },
     operationType: "mutation",
     userType: "user",
@@ -154,6 +155,9 @@ export const tipsContract = {
       }),
     )
     .output(z.void()),
+
+  // Welcome tour (see tour-contract.ts): same storage and dismissal model.
+  ...tourContract,
 };
 
 export type TipsContract = typeof tipsContract;

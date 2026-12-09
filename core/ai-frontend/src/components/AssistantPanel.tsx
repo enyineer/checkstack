@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import { Maximize2, MapPin, X } from "lucide-react";
 import {
@@ -10,6 +10,11 @@ import {
 import { aiAccess, aiRoutes } from "@checkstack/ai-common";
 import { resolveRoute } from "@checkstack/common";
 import { Button, cn, focusRing } from "@checkstack/ui";
+import {
+  clearAssistantRequest,
+  getPendingAssistantRequest,
+  subscribeAssistantRequests,
+} from "../lib/assistant-request";
 import { AssistantConversation } from "./AssistantConversation";
 import {
   PANEL_CONVERSATION_KEY,
@@ -48,6 +53,18 @@ export function AssistantPanel({ onClose }: ShellRightPanelContext) {
   const accessApi = useApi(accessApiRef);
   const { allowed, loading } = accessApi.useAccess(aiAccess.chatUse);
   const page = usePageContext();
+  const pendingRequest = useSyncExternalStore(
+    subscribeAssistantRequests,
+    getPendingAssistantRequest,
+  );
+  // The composer has the text once this render committed; free the slot.
+  useEffect(() => {
+    if (pendingRequest) clearAssistantRequest({ id: pendingRequest.id });
+  }, [pendingRequest]);
+  const [prefill, setPrefill] = useState(pendingRequest);
+  if (pendingRequest && pendingRequest.id !== prefill?.id) {
+    setPrefill(pendingRequest);
+  }
   const [includePage, setIncludePage] = useState(true);
   const [initialConversationId] = useState(readPanelConversation);
   const [conversationId, setConversationId] = useState(initialConversationId);
@@ -112,6 +129,7 @@ export function AssistantPanel({ onClose }: ShellRightPanelContext) {
         onConversationChange={onConversationChange}
         pageContext={pageContext}
         composerAccessory={chip}
+        prefill={prefill}
       />
       <div className="flex shrink-0 justify-end border-t border-border bg-surface p-2">
         <Button asChild size="sm" variant="ghost" onClick={onClose}>

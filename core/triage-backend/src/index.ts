@@ -1,12 +1,14 @@
 import {
   createBackendPlugin,
   coreServices,
+  notificationAcknowledgeActionExtensionPoint,
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { createCachedScope } from "@checkstack/cache-utils";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { authHooks } from "@checkstack/auth-backend";
+import { createTriageAcknowledgeAction } from "./acknowledge-action";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   pluginMetadata,
@@ -39,6 +41,8 @@ import { createTriageAckStore } from "./ack-store";
 import { createSystemAccessResolver } from "./gate";
 import { createTriageRouter } from "./router";
 import { buildTriageGuidance } from "./guidance";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { triageTourContribution } from "@checkstack/triage-common";
 
 /** One `TRIAGE_ISSUES_CHANGED` per second at most, per pod. */
 const SIGNAL_DEBOUNCE_MS = 1000;
@@ -82,6 +86,8 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(triageTourContribution);
     env.registerAccessRules(triageAccessRules);
     env.registerCapabilities(Object.values(triageCapabilities));
 
@@ -237,6 +243,12 @@ export default createBackendPlugin({
           {},
           { jobId: SWEEP_JOB_ID, cronPattern: SWEEP_CRON },
         );
+
+        // The Acknowledge button on incident chat messages runs this as the
+        // clicking user (so the procedure's own access rules apply).
+        env
+          .getExtensionPoint(notificationAcknowledgeActionExtensionPoint)
+          .registerAction(createTriageAcknowledgeAction(), pluginMetadata);
 
         const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildTriageGuidance()) {

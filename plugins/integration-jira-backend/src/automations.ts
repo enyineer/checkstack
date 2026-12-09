@@ -8,23 +8,37 @@
  * incident-resolve" showcase flow.
  */
 import { z } from "zod";
+import { configString, Versioned, type Logger } from "@checkstack/backend-api";
 import {
-  configString,
-  Versioned,
-  type Logger,
-} from "@checkstack/backend-api";
-import type {
-  ActionDefinition,
-  ArtifactTypeDefinition,
+  dryRunPlan,
+  dryRunProblems,
+  redactHeaders,
+  type ActionDefinition,
+  type ArtifactTypeDefinition,
 } from "@checkstack/automation-backend";
 import {
   connectionStoreRef,
   type ConnectionStore,
 } from "@checkstack/integration-backend";
 import { extractErrorMessage, qualifyAccessRuleId } from "@checkstack/common";
-import { jiraAccess, pluginMetadata } from "@checkstack/integration-jira-common";
+import {
+  jiraAccess,
+  pluginMetadata,
+} from "@checkstack/integration-jira-common";
 
-import { createJiraClientFromConfig } from "./jira-client";
+import {
+  buildSearchJql,
+  createJiraClientFromConfig,
+  DEFAULT_SEARCH_MAX_RESULTS,
+} from "./jira-client";
+import {
+  buildCommentRequest,
+  buildCreateIssueRequest,
+  buildSearchRequest,
+  buildTransitionRequest,
+  type JiraRequestPlan,
+} from "./jira-requests";
+import type { JiraAuthMode } from "./provider";
 import { buildAdditionalFields } from "./additional-fields";
 import type { JiraConnectionConfig } from "./provider";
 import { JIRA_RESOLVERS, JIRA_PROVIDER_QUALIFIED_ID } from "./provider";
@@ -214,9 +228,9 @@ export const jiraSearchIssuesConfigSchema = z
     connectionId: configString({
       "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
     })
-    .min(1)
-    .max(128)
-    .describe("Jira connection"),
+      .min(1)
+      .max(128)
+      .describe("Jira connection"),
     projectKey: configString({
       "x-options-resolver": JIRA_RESOLVERS.PROJECT_OPTIONS,
       "x-depends-on": ["connectionId"],
@@ -252,14 +266,13 @@ export const jiraSearchIssuesConfigSchema = z
       .describe("Raw JQL, ANDed with the structured filters above"),
   })
   .superRefine((data, ctx) => {
-    const hasStructured =
-      [
-        data.projectKey,
-        data.status,
-        data.statusCategory,
-        data.labels,
-        data.summaryContains,
-      ].some((v) => typeof v === "string" && v.trim().length > 0);
+    const hasStructured = [
+      data.projectKey,
+      data.status,
+      data.statusCategory,
+      data.labels,
+      data.summaryContains,
+    ].some((v) => typeof v === "string" && v.trim().length > 0);
     const hasJql = typeof data.jql === "string" && data.jql.trim().length > 0;
     if (!hasStructured && !hasJql) {
       ctx.addIssue({
@@ -299,15 +312,99 @@ async function loadJiraClient(
   connectionStore: ConnectionStore,
   logger: Logger,
 ) {
-  const connection = await connectionStore.getConnectionWithCredentials(
-    connectionId,
-  );
+  const connection =
+    await connectionStore.getConnectionWithCredentials(connectionId);
   if (!connection) {
     return { error: `Jira connection not found: ${connectionId}` as const };
   }
   const config = connection.config as JiraConnectionConfig;
   return { client: createJiraClientFromConfig(config, logger), config };
 }
+
+/**
+ * Names of the search filters that were configured but rendered to an empty
+ * string. A broadened search could match unrelated issues, so both `execute`
+ * and `dryRun` refuse it.
+ */
+function findEmptySearchFilter(
+  config: z.infer<typeof jiraSearchIssuesConfigSchema>,
+): string | undefined {
+  const entry = (
+    [
+      ["projectKey", config.projectKey],
+      ["status", config.status],
+      ["statusCategory", config.statusCategory],
+      ["labels", config.labels],
+      ["summaryContains", config.summaryContains],
+      ["jql", config.jql],
+    ] as const
+  ).find(([, value]) => typeof value === "string" && value.trim().length === 0);
+  return entry?.[0];
+}
+
+function emptySearchFilterMessage(name: string): string {
+  return `Search filter "${name}" rendered to an empty value. Refusing to run a broadened search that could match unrelated issues. Check the template (e.g. the referenced trigger field may be missing).`;
+}
+
+/**
+ * Dry-run connection check. Reads the REDACTED connection (no credential
+ * resolution, no network): it must exist, belong to the Jira provider and carry
+ * a base URL. Returns the non-secret bits the request builders need.
+ */
+async function loadDryRunConnection({
+  connectionId,
+  connectionStore,
+}: {
+  connectionId: string;
+  connectionStore: ConnectionStore;
+}): Promise<
+  | { name: string; baseUrl: string; authMode: JiraAuthMode }
+  | { problem: string }
+> {
+  const connection = await connectionStore.getConnection(connectionId);
+  if (!connection) {
+    return { problem: `Jira connection not found: ${connectionId}` };
+  }
+  if (connection.providerId !== JIRA_PROVIDER_QUALIFIED_ID) {
+    return {
+      problem: `Connection "${connection.name}" is not a Jira connection (provider ${connection.providerId}).`,
+    };
+  }
+  const config = connection.configPreview as Partial<JiraConnectionConfig>;
+  if (!config.baseUrl) {
+    return {
+      problem: `Jira connection "${connection.name}" has no base URL configured.`,
+    };
+  }
+  return {
+    name: connection.name,
+    baseUrl: config.baseUrl,
+    authMode: config.authMode ?? "cloud",
+  };
+}
+
+/** The request as a dry run shows it: credentials never leave the store. */
+function describeJiraRequest({
+  plan,
+}: {
+  plan: JiraRequestPlan;
+}): Record<string, unknown> {
+  return {
+    method: plan.method,
+    url: plan.url,
+    headers: redactHeaders({
+      headers: {
+        Authorization: "<connection credentials>",
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+    }),
+    body: plan.body,
+  };
+}
+
+const MISSING_ISSUE_KEY =
+  "No issueKey provided and no upstream jira.issue artifact in scope";
 
 // ─── Actions ───────────────────────────────────────────────────────────
 
@@ -329,12 +426,47 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     category: "Jira",
     icon: "Ticket",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
-    requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, jiraAccess.createIssue)],
+    requiredAccessRules: [
+      qualifyAccessRuleId(pluginMetadata, jiraAccess.createIssue),
+    ],
     config: new Versioned({
       version: 1,
       schema: jiraCreateIssueConfigSchema,
     }),
     produces: "issue",
+    // No network: the live-field coercion of fieldMappings needs Jira, so the
+    // mappings are listed raw and checked when the step runs for real.
+    dryRun: async ({ config, getService }) => {
+      const connectionStore = await getService(connectionStoreRef);
+      const connection = await loadDryRunConnection({
+        connectionId: config.connectionId,
+        connectionStore,
+      });
+      if ("problem" in connection) {
+        return dryRunProblems({ problems: [connection.problem] });
+      }
+      const plan = buildCreateIssueRequest({
+        authMode: connection.authMode,
+        baseUrl: connection.baseUrl,
+        projectKey: config.projectKey,
+        issueTypeId: config.issueTypeId,
+        summary: config.summary,
+        description: config.description,
+        priorityId: config.priorityId,
+      });
+      const mappings = config.fieldMappings ?? [];
+      return dryRunPlan({
+        summary:
+          `Would create a Jira issue "${config.summary}" in project ${config.projectKey} via connection "${connection.name}". Nothing was sent.` +
+          (mappings.length > 0
+            ? ` ${mappings.length} additional field mapping(s) are validated against Jira's live fields only when the step runs for real.`
+            : ""),
+        payload: {
+          ...describeJiraRequest({ plan }),
+          unresolvedFieldMappings: mappings,
+        },
+      });
+    },
     execute: async ({ config, logger, getService }) => {
       const connectionStore = await getService(connectionStoreRef);
       const loaded = await loadJiraClient(
@@ -359,7 +491,10 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
             config.projectKey,
             config.issueTypeId,
           );
-          const coerced = buildAdditionalFields({ mappings, fields: fieldMeta });
+          const coerced = buildAdditionalFields({
+            mappings,
+            fields: fieldMeta,
+          });
           if (coerced.errors.length > 0) {
             return {
               success: false,
@@ -421,20 +556,48 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     category: "Jira",
     icon: "ArrowRightLeft",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
-    requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, jiraAccess.transitionIssue)],
+    requiredAccessRules: [
+      qualifyAccessRuleId(pluginMetadata, jiraAccess.transitionIssue),
+    ],
     config: new Versioned({
       version: 1,
       schema: jiraTransitionIssueConfigSchema,
     }),
     consumes: ["issue"],
     produces: "issue",
+    // No network: whether the transition is available on the issue is only
+    // known to Jira, so that check happens when the step runs for real.
+    dryRun: async ({ config, consumedArtifacts, getService }) => {
+      const problems: string[] = [];
+      const issueKey = resolveIssueKey(config.issueKey, consumedArtifacts);
+      if (!issueKey) problems.push(MISSING_ISSUE_KEY);
+      const connectionStore = await getService(connectionStoreRef);
+      const connection = await loadDryRunConnection({
+        connectionId: config.connectionId,
+        connectionStore,
+      });
+      if ("problem" in connection) problems.push(connection.problem);
+      if (problems.length > 0 || !issueKey || "problem" in connection) {
+        return dryRunProblems({ problems });
+      }
+      const plan = buildTransitionRequest({
+        authMode: connection.authMode,
+        baseUrl: connection.baseUrl,
+        issueKey,
+        transitionId: config.transitionId,
+        comment: config.comment,
+      });
+      return dryRunPlan({
+        summary: `Would apply transition ${config.transitionId} to ${issueKey} via connection "${connection.name}". Nothing was sent; whether the transition is available is checked when the step runs for real.`,
+        payload: describeJiraRequest({ plan }),
+      });
+    },
     execute: async ({ config, consumedArtifacts, logger, getService }) => {
       const issueKey = resolveIssueKey(config.issueKey, consumedArtifacts);
       if (!issueKey) {
         return {
           success: false,
-          error:
-            "No issueKey provided and no upstream jira.issue artifact in scope",
+          error: MISSING_ISSUE_KEY,
         };
       }
       const connectionStore = await getService(connectionStoreRef);
@@ -491,19 +654,44 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     category: "Jira",
     icon: "MessageSquare",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
-    requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, jiraAccess.addComment)],
+    requiredAccessRules: [
+      qualifyAccessRuleId(pluginMetadata, jiraAccess.addComment),
+    ],
     config: new Versioned({
       version: 1,
       schema: jiraAddCommentConfigSchema,
     }),
     consumes: ["issue"],
+    dryRun: async ({ config, consumedArtifacts, getService }) => {
+      const problems: string[] = [];
+      const issueKey = resolveIssueKey(config.issueKey, consumedArtifacts);
+      if (!issueKey) problems.push(MISSING_ISSUE_KEY);
+      const connectionStore = await getService(connectionStoreRef);
+      const connection = await loadDryRunConnection({
+        connectionId: config.connectionId,
+        connectionStore,
+      });
+      if ("problem" in connection) problems.push(connection.problem);
+      if (problems.length > 0 || !issueKey || "problem" in connection) {
+        return dryRunProblems({ problems });
+      }
+      const plan = buildCommentRequest({
+        authMode: connection.authMode,
+        baseUrl: connection.baseUrl,
+        issueKey,
+        body: config.body,
+      });
+      return dryRunPlan({
+        summary: `Would post a comment on ${issueKey} via connection "${connection.name}". Nothing was sent.`,
+        payload: describeJiraRequest({ plan }),
+      });
+    },
     execute: async ({ config, consumedArtifacts, logger, getService }) => {
       const issueKey = resolveIssueKey(config.issueKey, consumedArtifacts);
       if (!issueKey) {
         return {
           success: false,
-          error:
-            "No issueKey provided and no upstream jira.issue artifact in scope",
+          error: MISSING_ISSUE_KEY,
         };
       }
       const connectionStore = await getService(connectionStoreRef);
@@ -545,12 +733,48 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     category: "Jira",
     icon: "Search",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
-    requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, jiraAccess.searchIssues)],
+    requiredAccessRules: [
+      qualifyAccessRuleId(pluginMetadata, jiraAccess.searchIssues),
+    ],
     config: new Versioned({
       version: 1,
       schema: jiraSearchIssuesConfigSchema,
     }),
     produces: "issue_search",
+    // Searching is read-only but still a call to Jira, which a dry run never
+    // makes: it shows the JQL and request instead of the matches.
+    dryRun: async ({ config, getService }) => {
+      const problems: string[] = [];
+      const emptyFilter = findEmptySearchFilter(config);
+      if (emptyFilter) problems.push(emptySearchFilterMessage(emptyFilter));
+      const connectionStore = await getService(connectionStoreRef);
+      const connection = await loadDryRunConnection({
+        connectionId: config.connectionId,
+        connectionStore,
+      });
+      if ("problem" in connection) problems.push(connection.problem);
+      if (problems.length > 0 || "problem" in connection) {
+        return dryRunProblems({ problems });
+      }
+      const jql = buildSearchJql({
+        jql: config.jql,
+        projectKey: config.projectKey,
+        status: config.status,
+        statusCategory: config.statusCategory,
+        labels: config.labels,
+        summaryContains: config.summaryContains,
+      });
+      const plan = buildSearchRequest({
+        authMode: connection.authMode,
+        baseUrl: connection.baseUrl,
+        jql,
+        maxResults: DEFAULT_SEARCH_MAX_RESULTS,
+      });
+      return dryRunPlan({
+        summary: `Would search Jira with JQL: ${jql}. Nothing was sent, so no matches are shown.`,
+        payload: { jql, ...describeJiraRequest({ plan }) },
+      });
+    },
     execute: async ({ config, logger, getService }) => {
       const connectionStore = await getService(connectionStoreRef);
       const loaded = await loadJiraClient(
@@ -567,23 +791,9 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
       // when `systemName` is absent) would otherwise be silently dropped,
       // collapsing the search to "every ticket in the project" and acting on an
       // arbitrary unrelated issue. Fail loudly instead of broadening the search.
-      const emptyFilter = (
-        [
-          ["projectKey", config.projectKey],
-          ["status", config.status],
-          ["statusCategory", config.statusCategory],
-          ["labels", config.labels],
-          ["summaryContains", config.summaryContains],
-          ["jql", config.jql],
-        ] as const
-      ).find(
-        ([, value]) => typeof value === "string" && value.trim().length === 0,
-      );
+      const emptyFilter = findEmptySearchFilter(config);
       if (emptyFilter) {
-        return {
-          success: false,
-          error: `Search filter "${emptyFilter[0]}" rendered to an empty value. Refusing to run a broadened search that could match unrelated issues. Check the template (e.g. the referenced trigger field may be missing).`,
-        };
+        return { success: false, error: emptySearchFilterMessage(emptyFilter) };
       }
       try {
         const result = await client.searchIssues({
@@ -634,4 +844,3 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     searchIssuesAction as ActionDefinition<unknown, unknown>,
   ];
 }
-

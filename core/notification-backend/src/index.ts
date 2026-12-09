@@ -21,6 +21,9 @@ import {
 } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { extractErrorMessage } from "@checkstack/common";
 
 import * as schema from "./schema";
 import { createNotificationRouter } from "./router";
@@ -47,6 +50,18 @@ import {
   notificationTriggers,
 } from "./automations";
 import { notificationHooks } from "./hooks";
+import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/backend-api";
+import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
+import {
+  createDigestStore,
+  createScheduleStore,
+  createThreadStore,
+} from "./delivery-stores";
+import { createInteractionStore } from "./interaction-stores";
+import { createExternalDelivery } from "./external-delivery";
+import { createInteractionsHandler } from "./interactions-handler";
+import { flushDueDigests, pruneDeliveryState } from "./digest-flush";
+import { buildNotificationGuidance } from "./guidance";
 import type { DispatchAttemptHookSink } from "./delivery-attempts";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -122,10 +137,18 @@ export {
 } from "./strategy-registry";
 
 import { createNotificationStrategyRegistry } from "./strategy-registry";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { notificationTourContribution } from "@checkstack/notification-common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+const getBaseUrl = (): string | undefined => process.env.BASE_URL;
+
+const DIGEST_FLUSH_QUEUE = "notification-digest-flush";
+const DIGEST_FLUSH_JOB_ID = "notification-digest-flush";
+const DIGEST_FLUSH_WORKER_GROUP = "notification-digest-flush-worker";
 
 // Set in `init`, read by `afterPluginsReady`'s user-cleanup hook. Module-scoped
 // holder bridges init() -> afterPluginsReady() (mirrors healthcheck-backend's
@@ -136,6 +159,8 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(notificationTourContribution);
     // Create the strategy registry
     const strategyRegistry = createNotificationStrategyRegistry();
 
@@ -143,6 +168,14 @@ export default createBackendPlugin({
     // plugin contributes a sink via `notificationAudienceExtensionPoint`; the
     // dispatch path invokes them once per `notifyForSubscription`.
     const audienceRegistry = createNotificationAudienceRegistry();
+
+    // What an "Acknowledge" button does, contributed by the owning domain plugin
+    // (triage acknowledges a system's problems).
+    const acknowledgeActions = createAcknowledgeActionRegistry();
+    env.registerExtensionPoint(
+      notificationAcknowledgeActionExtensionPoint,
+      acknowledgeActions.extensionPoint,
+    );
 
     // Register static access rules
     env.registerAccessRules(notificationAccessRules);
@@ -196,6 +229,8 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
         cacheManager: coreServices.cacheManager,
         auth: coreServices.auth,
+        queueManager: coreServices.queueManager,
+        rpcClientAsUser: coreServices.rpcClientAsUser,
       },
       init: async ({
         logger,
@@ -206,6 +241,8 @@ export default createBackendPlugin({
         signalService,
         cacheManager,
         auth,
+        queueManager,
+        rpcClientAsUser,
       }) => {
         logger.debug("🔔 Initializing Notification Backend...");
 
@@ -225,6 +262,27 @@ export default createBackendPlugin({
 
         const cache = createNotificationCache({ cacheManager, logger });
 
+        // Durable state behind quiet hours / digests, threads and buttons. All
+        // of it lives in Postgres, so every pod decides the same way.
+        const scheduleStore = createScheduleStore({ db });
+        const digestStore = createDigestStore({ db });
+        const threadStore = createThreadStore({ db });
+        const interactionStore = createInteractionStore({ db });
+        const externalDelivery = createExternalDelivery({
+          database: db,
+          logger,
+          strategyRegistry,
+          strategyService,
+          rpcApi: rpcClient,
+          schedule: scheduleStore,
+          digests: digestStore,
+          threads: threadStore,
+          interactions: interactionStore,
+          acknowledgeActions,
+          getDispatchHookSink: () => dispatchHookSinkRef.current,
+          getBaseUrl,
+        });
+
         // Create and register the notification router with strategy registry
         const router = createNotificationRouter({
           database: db,
@@ -238,8 +296,77 @@ export default createBackendPlugin({
           getAudienceSinks: () => audienceRegistry.list(),
           getResourceAccessResolver: (targetTypeId) =>
             resourceAccessRegistry.get(targetTypeId),
+          scheduleStore,
+          digestStore,
+          threadStore,
+          interactionStore,
+          acknowledgeActions,
+          externalDelivery,
         });
         rpc.registerRouter(router, notificationContract);
+
+        // Buttons on chat messages call back here:
+        // POST /api/notification/interactions/<strategyQualifiedId>. Each
+        // strategy verifies its platform's signature; the platform maps the
+        // clicker to a linked user and runs the action AS that user.
+        rpc.registerHttpHandler(
+          createInteractionsHandler({
+            strategyRegistry,
+            strategyService,
+            interactions: interactionStore,
+            acknowledgeActions,
+            rpcClientAsUser,
+            logger,
+            getBaseUrl,
+          }),
+          "/interactions",
+        );
+
+        // Digest flush: every minute ONE pod (competing consumers) claims the
+        // due held notifications and delivers one digest per (user, channel).
+        // Claims are row locks in Postgres, so even overlapping ticks never
+        // deliver an item twice. See `flushDueDigests`.
+        const digestQueue =
+          queueManager.getQueue<Record<string, never>>(DIGEST_FLUSH_QUEUE);
+        await digestQueue.consume(
+          async () => {
+            const now = new Date();
+            try {
+              const flushed = await flushDueDigests({
+                store: digestStore,
+                deliver: (args) => externalDelivery.deliverDigest(args),
+                logger,
+                now,
+                claimToken: randomUUID(),
+              });
+              if (flushed.claimed > 0) {
+                logger.debug(
+                  `[digest] flushed ${flushed.digestsDelivered} digest(s), dropped ${flushed.digestsDropped}, failed ${flushed.digestsFailed}`,
+                );
+              }
+              await pruneDeliveryState({
+                digests: digestStore,
+                interactions: interactionStore,
+                threads: threadStore,
+                now,
+              });
+            } catch (error) {
+              logger.warn(
+                `[digest] flush failed: ${extractErrorMessage(error)}`,
+              );
+            }
+          },
+          { consumerGroup: DIGEST_FLUSH_WORKER_GROUP, maxRetries: 0 },
+        );
+        await digestQueue.scheduleRecurring(
+          {},
+          { jobId: DIGEST_FLUSH_JOB_ID, cronPattern: "* * * * *" },
+        );
+
+        const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildNotificationGuidance()) {
+          guidance.contribute(section, pluginMetadata);
+        }
 
         // Register OAuth callback handler for strategy OAuth flows
         const oauthHandler = createOAuthCallbackHandler({
@@ -357,6 +484,23 @@ export default createBackendPlugin({
             await db
               .delete(schema.notifications)
               .where(eq(schema.notifications.userId, userId));
+            // Delivery schedule, held digest items, thread roots, linked chat
+            // accounts and unused button handles of the user.
+            await db
+              .delete(schema.notificationUserDeliverySettings)
+              .where(eq(schema.notificationUserDeliverySettings.userId, userId));
+            await db
+              .delete(schema.notificationChannelDeliveryPrefs)
+              .where(eq(schema.notificationChannelDeliveryPrefs.userId, userId));
+            await db
+              .delete(schema.notificationDigestItems)
+              .where(eq(schema.notificationDigestItems.userId, userId));
+            await db
+              .delete(schema.notificationThreadMessages)
+              .where(eq(schema.notificationThreadMessages.userId, userId));
+            await createInteractionStore({ db }).deleteIdentitiesOfUser({
+              userId,
+            });
             logger.debug(`Cleaned up notifications for user: ${userId}`);
           },
           { mode: "work-queue", workerGroup: "user-cleanup" }
@@ -386,3 +530,16 @@ export {
   RICH_MAX_SUBJECTS,
   type RichNotification,
 } from "./rich-message";
+
+// Acknowledge button actions (domain plugins contribute what a click does).
+// (The extension point itself lives in @checkstack/backend-api so domain
+// plugins need not depend on this package.)
+
+// Shared digest model + fallback for strategies' `sendDigest()`.
+export {
+  toRichDigest,
+  buildDigestPlainPayload,
+  DIGEST_MAX_ITEMS,
+  type RichDigest,
+  type RichDigestItem,
+} from "./rich-digest";

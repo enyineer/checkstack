@@ -10,6 +10,7 @@ import {
   SettingsPageLayout,
   SettingsSection,
   useToast,
+  formatDateTime,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -210,7 +211,7 @@ function LastReportSection(): React.ReactElement {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-foreground">
-                {new Date(last.data.sentAt).toLocaleString()}
+                {formatDateTime(last.data.sentAt)}
               </span>
               <Badge variant="outline">
                 {formatReportStatus({ status: last.data.status })}

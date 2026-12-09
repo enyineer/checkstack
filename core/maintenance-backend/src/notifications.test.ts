@@ -314,3 +314,43 @@ describe("notifyAffectedSystems does not leak the mention scheme", () => {
     expect(payload?.body ?? "").toContain("Checkout errors");
   });
 });
+
+describe("maintenance notification threads", () => {
+  let mockCatalogClient: ReturnType<typeof createMockCatalogClient>;
+  let mockNotificationClient: ReturnType<typeof createMockNotificationClient>;
+  let mockLogger: ReturnType<typeof createMockLogger>;
+
+  beforeEach(() => {
+    mockCatalogClient = createMockCatalogClient();
+    mockNotificationClient = createMockNotificationClient();
+    mockLogger = createMockLogger();
+  });
+
+  describe("thread events", () => {
+    const cases = [
+      ["created", "start"],
+      ["updated", "update"],
+      ["started", "update"],
+      ["completed", "resolve"],
+    ] as const;
+    for (const [action, event] of cases) {
+      it(`${action} is thread event ${event} and has no acknowledge button`, async () => {
+        await notifyAffectedSystems({
+          catalogClient: mockCatalogClient as never,
+          notificationClient: mockNotificationClient as never,
+          logger: mockLogger as never,
+          maintenanceId: "maint-1",
+          maintenanceTitle: "DB Upgrade",
+          systemIds: ["sys-1"],
+          action,
+        });
+        const call = (
+          mockNotificationClient.notifyForSubscription.mock
+            .calls[0] as unknown[]
+        )[0] as { thread: { event: string }; acknowledge?: unknown };
+        expect(call.thread.event).toBe(event);
+        expect(call.acknowledge).toBeUndefined();
+      });
+    }
+  });
+});

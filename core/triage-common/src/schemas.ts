@@ -323,3 +323,14 @@ export const GetMyTasksOutputSchema = z.object({
   sourceLabels: z.record(z.string(), z.string()).optional(),
 });
 export type GetMyTasksOutput = z.infer<typeof GetMyTasksOutputSchema>;
+
+/** Notification "Acknowledge" button action contributed by triage-backend. */
+export const TRIAGE_ACKNOWLEDGE_ACTION_ID = "triage.acknowledge";
+
+/** Params a notification attaches to its Acknowledge button. */
+export const TriageAcknowledgeActionParamsSchema = z.object({
+  systemIds: z.array(SystemIdInput).min(1).max(50),
+});
+export type TriageAcknowledgeActionParams = z.infer<
+  typeof TriageAcknowledgeActionParamsSchema
+>;

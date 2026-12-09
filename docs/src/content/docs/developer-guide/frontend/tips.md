@@ -8,13 +8,17 @@ and **empty-state coaching**. The goal is to make the product self-explanatory
 to new users without falling back to a fragile multi-step overlay tour that
 breaks the moment a plugin renames a route or is disabled.
 
+Tips are the point-of-use half. The orientation half, a per-person welcome tour
+that says what each user can do, is built from chapters each plugin contributes;
+see [Adding a tour chapter](/checkstack/developer-guide/frontend/tour-chapters/).
+
 ## Packages
 
 | Package | Type | Purpose |
 | --- | --- | --- |
-| `@checkstack/tips-common` | common | RPC contract (`tipsContract`), zod schemas, `TipsApi` client definition. |
-| `@checkstack/tips-backend` | backend | Postgres-backed dismissal store, scoped per user. |
-| `@checkstack/tips-frontend` | frontend | `<Tip>`, `<TipBanner>`, `useTipState` hook. |
+| `@checkstack/tips-common` | common | RPC contract (`tipsContract`), zod schemas, `TipsApi` client definition, the tour chapter model (`defineTourChapter`). |
+| `@checkstack/tips-backend` | backend | Postgres-backed dismissal store and tour progress, scoped per user. |
+| `@checkstack/tips-frontend` | frontend | `<Tip>`, `<TipBanner>`, `useTipState` hook, the tour panel, Home card and prompt. |
 
 The dismissal table (`user_tip_dismissal`) has a composite primary key on
 `(user_id, tip_id)`, so dismissing the same tip twice is a no-op. When a user
@@ -108,6 +112,43 @@ of a blank view:
   actions={<Button onClick={onCreate}>Create your first check</Button>}
 />
 ```
+
+## Who a tip is for: the `gate` prop
+
+A tip that suggests something ("add a system", "connect a channel") must not be
+shown to someone who cannot do it. Every `<Tip>` and `<TipBanner>` therefore
+declares a `gate`, and a repository test (`tip-gate-audit.test.ts`) fails when a
+usage has none.
+
+```tsx
+import { TipBanner } from "@checkstack/tips-frontend";
+import { catalogContract } from "@checkstack/catalog-common";
+
+<TipBanner
+  plugin={pluginMetadata}
+  id="welcome"
+  // Shown with the action to anyone who may create a system: the global rule
+  // OR a team creator grant. Everyone else gets the read-only wording.
+  gate={{ procedure: catalogContract.createSystem }}
+  readOnly={{ description: "Systems are what you monitor." }}
+  title="Welcome to Checkstack"
+  description="Add a system, then attach a health check to it."
+  action={{ label: "Open systems", onClick: openSystems }}
+/>
+```
+
+| Gate | Meaning |
+| --- | --- |
+| `{ procedure }` | The verdict of calling that procedure (`accessApi.useProcedureAccess`). Use the procedure the tip's action would call. |
+| `{ procedure, surface: true }` | May the person use the feature on any object (`accessApi.useUsableAccess`); for tips about a page or concept. |
+| `{ open: reason }` | Deliberately for everyone, such as a tip that only explains a concept. The reason is mandatory. |
+
+Both procedure gates are derived from the contract and include the team path
+(team grants, creator grants, system inheritance), exactly like the buttons they
+describe. Never gate a tip on a bare global `useAccess(rule)`: a team-scoped
+manager holds no global rule. When the verdict is false the tip is hidden, or
+shows the `readOnly` wording (no action) when you provide one. The wrapped
+element of a `<Tip>` always renders; only the lightbulb is gated.
 
 ## Tip ID conventions
 

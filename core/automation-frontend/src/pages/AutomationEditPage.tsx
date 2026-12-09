@@ -2,7 +2,10 @@ import React from "react";
 import { HelpLabel } from "../editor/HelpLabel";
 import { findTemplatePlaceholders } from "../editor/template-placeholders";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { History as HistoryIcon, Play, Save } from "lucide-react";
+import { History as HistoryIcon, Play, Save, Sparkles } from "lucide-react";
+import { useOpenAssistant } from "@checkstack/ai-frontend";
+import { buildAskAssistantRequest } from "../editor/ask-assistant";
+import { EventCheckDialog } from "../components/EventCheckDialog";
 import {
   usePluginClient,
   accessApiRef,
@@ -61,6 +64,7 @@ import { assignDefaultTriggerIds } from "../editor/trigger-helpers";
 import { computeYamlMarkers } from "../editor/yaml-markers";
 import { partitionIssues } from "../editor/editor-validation";
 import { AutomationGroupCombobox } from "../components/AutomationGroupCombobox";
+import { AutomationNameField } from "../components/AutomationNameField";
 import { RunAsServiceAccountPicker } from "../components/RunAsServiceAccountPicker";
 import { SaveBlockersSummary } from "../components/SaveBlockersSummary";
 import { RunNowDialog } from "../components/RunNowDialog";
@@ -68,6 +72,12 @@ import {
   summarizeBlockingIssues,
   type BlockingIssue,
 } from "../editor/blocking-issues";
+import { FIELD_KEYS } from "../editor/validation-visibility";
+import {
+  ValidationVisibilityProvider,
+  useValidationVisibilityState,
+} from "../editor/validation-visibility-context";
+import { focusBlocker } from "../editor/focus-blocker";
 
 const STARTER_DEFINITION: AutomationDefinition = {
   name: "New automation",
@@ -114,6 +124,8 @@ const AutomationEditContent: React.FC = () => {
   const client = usePluginClient(AutomationApi);
   const accessApi = useApi(accessApiRef);
   const toast = useToast();
+  const openAssistant = useOpenAssistant();
+  const [eventCheckOpen, setEventCheckOpen] = React.useState(false);
   const navigate = useNavigate();
 
   // Surface gate: the caller may reach this create/edit page when they hold the
@@ -422,6 +434,13 @@ const AutomationEditContent: React.FC = () => {
 
   const handleSave = async () => {
     setOwnerTeamError(null);
+    // A save attempt reveals every error; if something blocks, take the user
+    // to the first problem instead of silently doing nothing.
+    visibility.markSubmitted();
+    if (blockers.length > 0) {
+      handleResolveBlocker(blockers[0]!);
+      return;
+    }
     const committed = commitActiveTab();
     if (!committed) return;
 
@@ -520,8 +539,10 @@ const AutomationEditContent: React.FC = () => {
       ? "A service account is required"
       : undefined;
   const isSaving = createMutation.isPending || updateMutation.isPending;
-  const canSave =
-    !nameError && !runAsError && allIssues.length === 0 && !isSaving;
+  // Field-level errors stay quiet until the field was touched or a save was
+  // attempted (see `validation-visibility.ts`).
+  const visibility = useValidationVisibilityState();
+  const showRunAsError = !!runAsError && visibility.isVisible(FIELD_KEYS.runAs);
 
   // Explain WHY Save is disabled: a flat, ordered list of blockers shown in a
   // popover next to the button, each linking to the offending field/section.
@@ -538,18 +559,19 @@ const AutomationEditContent: React.FC = () => {
   // Resolve a blocker: bring its surface into view and focus the field.
   // Definition issues attach to the visual editor (their inline markers live
   // there), so we ensure that tab is active.
+  // Focus happens in an effect so the revealed errors have rendered first.
+  const [focusRequest, setFocusRequest] = React.useState<
+    BlockingIssue | undefined
+  >();
   const handleResolveBlocker = React.useCallback((blocker: BlockingIssue) => {
-    if (blocker.target.kind === "definition") {
-      setTab("visual");
-      return;
-    }
-    const elementId = blocker.target.field === "name" ? "name" : "runAs";
-    const element = document.querySelector(`#${elementId}`);
-    if (element instanceof HTMLElement) {
-      element.scrollIntoView({ block: "center" });
-      element.focus();
-    }
+    if (blocker.target.kind === "definition") setTab("visual");
+    setFocusRequest(blocker);
   }, []);
+  React.useEffect(() => {
+    if (!focusRequest) return;
+    focusBlocker({ blocker: focusRequest });
+    setFocusRequest(undefined);
+  }, [focusRequest]);
 
   // Unsaved-changes guard: native prompt on tab close / refresh and an in-app
   // confirm on navigation while there are pending edits.
@@ -558,6 +580,7 @@ const AutomationEditContent: React.FC = () => {
   });
 
   return (
+    <ValidationVisibilityProvider controller={visibility}>
     <PageLayout
       title={isNew ? "New automation" : name || "Edit automation"}
       subtitle={isNew ? "Wire a trigger to one or more actions" : undefined}
@@ -577,6 +600,13 @@ const AutomationEditContent: React.FC = () => {
                   Runs
                 </Button>
               </Link>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEventCheckOpen(true)}
+              >
+                Check an event
+              </Button>
               {manualRunMutation.allowed && (
                 <Button
                   variant="outline"
@@ -592,14 +622,31 @@ const AutomationEditContent: React.FC = () => {
           )}
           {canManage && (
             <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const committed = commitActiveTab() ?? definition;
+                  openAssistant(
+                    buildAskAssistantRequest({
+                      definition: { ...committed, name },
+                      automationId: isNew ? undefined : automationId,
+                    }),
+                  );
+                }}
+              >
+                <Sparkles className="mr-1 h-4 w-4" />
+                Ask the assistant to change this
+              </Button>
               <SaveBlockersSummary
                 blockers={blockers}
                 onResolve={handleResolveBlocker}
+                submitted={visibility.submitted}
               />
               <Button
                 size="sm"
                 onClick={handleSave}
-                disabled={!canSave || validateMutation.isPending}
+                disabled={isSaving || validateMutation.isPending}
               >
                 <Save className="mr-1 h-4 w-4" />
                 Save
@@ -627,27 +674,18 @@ const AutomationEditContent: React.FC = () => {
                 <CardTitle className="text-base">Metadata</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 p-4">
-                <div className="space-y-1">
-                  <HelpLabel helpId="automation.name" htmlFor="name" className="text-sm">Name</HelpLabel>
-                  <Input
-                    id="name"
-                    // Land focus in the first field when opening a fresh editor so
-                    // keyboard-first users can type immediately.
-                    autoFocus={isNew}
-                    value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      markDirty();
-                    }}
-                    disabled={!canManage}
-                    placeholder="Open Jira issue when incident fires"
-                    aria-invalid={nameError ? true : undefined}
-                    className={nameError ? "border-destructive" : undefined}
-                  />
-                  {nameError && (
-                    <p className="text-xs text-destructive">{nameError}</p>
-                  )}
-                </div>
+                <AutomationNameField
+                  value={name}
+                  onChange={(next) => {
+                    setName(next);
+                    markDirty();
+                  }}
+                  error={nameError}
+                  showError={visibility.isVisible(FIELD_KEYS.name)}
+                  onTouched={() => visibility.markTouched(FIELD_KEYS.name)}
+                  disabled={!canManage}
+                  autoFocus={isNew}
+                />
                 <div className="space-y-1">
                   <Label htmlFor="description">Description</Label>
                   <Input
@@ -684,7 +722,8 @@ const AutomationEditContent: React.FC = () => {
                     markDirty();
                   }}
                   disabled={!canManage}
-                  showError={!!runAsError}
+                  showError={showRunAsError}
+                  onTouched={() => visibility.markTouched(FIELD_KEYS.runAs)}
                 />
                 {/* Owning team — shown only when creating a new automation */}
                 {isNew && (
@@ -853,6 +892,13 @@ const AutomationEditContent: React.FC = () => {
         cancelText="Keep editing"
         variant="warning"
       />
+      {automationId && !isNew && (
+        <EventCheckDialog
+          open={eventCheckOpen}
+          onOpenChange={setEventCheckOpen}
+          automationId={automationId}
+        />
+      )}
       {automationId && runNowTriggers && (
         <RunNowDialog
           open
@@ -868,6 +914,7 @@ const AutomationEditContent: React.FC = () => {
         />
       )}
     </PageLayout>
+    </ValidationVisibilityProvider>
   );
 };
 

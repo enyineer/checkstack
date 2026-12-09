@@ -9,69 +9,7 @@ import { parseRunNowPayload } from "../pages/run-now.logic";
  * filter expression against an example without running anything.
  */
 
-interface SchemaNode {
-  type?: string | string[];
-  properties?: Record<string, SchemaNode>;
-  items?: SchemaNode;
-  enum?: unknown[];
-  default?: unknown;
-  examples?: unknown[];
-  format?: string;
-  anyOf?: SchemaNode[];
-  oneOf?: SchemaNode[];
-}
-
-const MAX_DEPTH = 3;
-
-function sampleNode(node: SchemaNode | undefined, depth: number): unknown {
-  if (!node) return null;
-  if (node.default !== undefined) return node.default;
-  if (node.examples && node.examples.length > 0) return node.examples[0];
-  if (node.enum && node.enum.length > 0) return node.enum[0];
-  const variant = node.anyOf?.find((v) => v.type !== "null") ?? node.oneOf?.[0];
-  if (variant) return sampleNode(variant, depth);
-  const type = Array.isArray(node.type)
-    ? node.type.find((t) => t !== "null")
-    : node.type;
-  switch (type) {
-    case "object": {
-      if (depth >= MAX_DEPTH) return {};
-      const out: Record<string, unknown> = {};
-      for (const [key, child] of Object.entries(node.properties ?? {})) {
-        out[key] = sampleNode(child, depth + 1);
-      }
-      return out;
-    }
-    case "array": {
-      return depth >= MAX_DEPTH ? [] : [sampleNode(node.items, depth + 1)];
-    }
-    case "string": {
-      return node.format === "date-time" ? "2026-01-01T12:00:00.000Z" : "example";
-    }
-    case "number":
-    case "integer": {
-      return 1;
-    }
-    case "boolean": {
-      return true;
-    }
-    default: {
-      return null;
-    }
-  }
-}
-
-/**
- * An example payload with EVERY field filled (enum -> first member, string ->
- * "example", number -> 1, boolean -> true), so a filter has something to match.
- * Unlike the Run now skeleton this is not limited to required fields.
- */
-export function sampleEventPayload(schema: unknown): Record<string, unknown> {
-  const value = sampleNode(schema as SchemaNode | undefined, 0);
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
+export { sampleEventPayload } from "@checkstack/automation-common";
 
 /** Short display text for a sample leaf value. */
 export function formatSampleValue(value: unknown): string {

@@ -17,6 +17,9 @@
       "path": "../frontend-api"
     },
     {
+      "path": "../tips-common"
+    },
+    {
       "path": "../triage-common"
     },
     {

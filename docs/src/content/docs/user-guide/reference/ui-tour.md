@@ -160,7 +160,7 @@ Settings collects everything you configure rather than operate, in three section
 
 ### Appearance
 
-**Settings > Personal > Appearance** (`/settings/appearance`): theme (light, dark, system), density and reduced motion.
+**Settings > Personal > Appearance** (`/settings/appearance`): theme (light, dark, system), density, time zone and reduced motion.
 
 ### Teams and access, Sign-in
 

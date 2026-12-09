@@ -743,6 +743,6 @@ async function resolvePartitionKey(
  * within a single automation are the operator's responsibility (the
  * editor surfaces the `id` field as soon as a duplicate appears).
  */
-function deriveTriggerId(trigger: Trigger): string {
+export function deriveTriggerId(trigger: Trigger): string {
   return trigger.event.replaceAll(/[^a-z0-9]+/gi, "_").toLowerCase();
 }

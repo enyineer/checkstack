@@ -209,9 +209,15 @@ With `concurrency_scope: context_key` the mode applies per context (per system, 
 
 **Check a filter before you save.** Under a trigger filter, **Test with a sample event** shows an example payload built from the event's fields. Edit it and the editor tells you at once whether the trigger would fire. Nothing runs and nothing is sent. Conditions are bare expressions, so if you paste `{{ }}` into one the field says so and offers **Remove them for me**.
 
-**Edit visually or as YAML.** The editor has a **Visual** builder and a **YAML** tab that edit the same definition. Problems show as a red badge on the affected card and as **issues blocking** next to **Save**.
+**Edit visually or as YAML.** The editor has a **Visual** builder and a **YAML** tab that edit the same definition. A new draft starts calm: next to **Save** a neutral "things to finish before saving" list shows what is still missing, and fields only turn red after you edit and leave them. Press **Save** to reveal every problem at once (the list switches to "issues to fix", the affected cards get a red badge, and focus jumps to the first one).
 
-**Ask the assistant.** The chat [assistant](/checkstack/user-guide/) can propose an automation for you. It looks up real service accounts, connections, and integration fields before drafting, and validates the result, so you review a working automation on a confirm card.
+**Ask the assistant.** The chat [assistant](/checkstack/user-guide/) can propose an automation for you. It looks up real service accounts, connections, and integration fields before drafting, and validates the result, so you review a working automation on a confirm card. **Describe it to the assistant** on the empty state, and **Ask the assistant to change this** in the editor, open the Assistant panel with the prompt already typed (and, in the editor, your current draft attached as YAML). Nothing is sent until you press send.
+
+**See example values.** The **fx** picker and `{{` completion show an example next to each variable, and the picker names where they come from: *from last run at ...* for an automation that already ran (secret-looking values are shown as `[redacted]`), or *built from the trigger's schema (not real data)* for a new one.
+
+**Test one step.** Open a step and use **Test this step** below its settings. It runs as the automation's service account against fake data you can edit (the trigger payload and earlier step outputs, pre-filled from the last run). **Preview inputs** shows exactly what the step would receive and runs nothing. **Dry run** simulates the step: it checks the target exists and that the service account may act on it, then shows a summary and the exact request, payload or before/after change the step would use. Nothing is written or sent, no external service is contacted, and secrets are hidden. Every step supports it except the script steps (**Run shell command** and **Run script**), which have their own test panel; the button is disabled for a step that cannot be simulated. **Run for real...** first shows the rendered inputs and asks you to confirm, because the step has real side effects. Save the automation first: the test needs its service account.
+
+Steps with a dry run: Log message, Notify user, AI analysis (the model is not called), Update system metadata, Create / Resolve / Update status / Add update on an incident, Schedule / Update / Add update / Set system / Clear system maintenance, Send notification, Add / Remove dependency, Run now / Enable / Disable a health-check assignment, Send webhook, Post to Teams or Webex, and the Jira steps (create issue, transition, comment, search). Jira dry runs cannot check what only Jira knows (for example whether a transition is available on an issue), and the dry run says so.
 
 **Test.**
 
@@ -220,9 +226,12 @@ With `concurrency_scope: context_key` the mode applies per context (per system, 
 
 **Debug.** The **Automations** list shows each automation's **Last run** (status and when), so a failing one stands out. **Runs** on an automation lists its runs, each labelled with its trigger and what it was about (*Jira issue lifecycle · OPS-42 · closed*). The **Runs** tab of the Automations page (`/automations/runs`) lists every automation's runs in one place, filterable by outcome, so you can find all failed runs at once. It needs the global automation read permission; team members use each automation's own **Runs**. A run's page shows:
 
+- a **What happened** panel: the run in plain words, with the trigger that fired, whether its filter matched (with the actual values), which condition stopped the run, and for each failed step the reason and a suggested fix. **Explain with the assistant** opens the assistant with the run as context, and **Check this event** re-checks the run's event against the automation's triggers,
 - the trigger payload it started with,
 - every step by name and position (*Resolve incident · Step 1 › branch 3 › step 1*) with its status, attempts, and error message,
 - the artifacts it produced.
+
+**It did not fire.** On an automation, **Check an event** tests an event against its triggers and conditions without running anything. It uses the automation's most recent real event (or an example built from the trigger's schema if it never ran), and you can paste another payload. It says which trigger accepts or rejects the event, and for a filter that does not match, which part fails and the value the event actually had. Dwell (`for`) and count windows depend on history, so they are named but not simulated.
 
 A template's placeholders (`REPLACE_...`) and other problems are listed next to **Save** as plain sentences, for example *Trigger 1: Project key: Replace the template placeholder REPLACE_PROJECT with a real value.*
 

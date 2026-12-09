@@ -16,6 +16,8 @@ import {
 } from "@checkstack/dashboards-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { builtinVisualizations } from "./visualizations/builtins";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { dashboardsTourContribution } from "@checkstack/dashboards-common";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -73,6 +75,7 @@ export default createFrontendPlugin({
   ],
   apis: [],
   extensions: [
+    tourChaptersExtension({ id: "dashboards.tour", contribution: dashboardsTourContribution }),
     // Built-in panel types go through the same slot third-party plugins use.
     ...builtinVisualizations,
     // "N dashboards" on the Explore landing card.

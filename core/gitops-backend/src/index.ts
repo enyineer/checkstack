@@ -15,6 +15,7 @@ import {
   gitopsKindRegistrySection,
 } from "@checkstack/gitops-common";
 import { resolveRoute } from "@checkstack/common";
+import type { PluginMetadata } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import type {
   EntityKindDefinition,
@@ -23,6 +24,9 @@ import type {
 } from "@checkstack/gitops-common";
 import { createEntityKindRegistry } from "./kind-registry";
 import { createGitOpsRouter } from "./router";
+import { createSchemasHandler } from "./schemas-handler";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { buildGitopsGuidance } from "./ai/guidance";
 import { setupSyncWorker } from "./sync/sync-worker";
 import { bindSyncEventListener } from "./sync/provenance-events";
 import { gitopsHooks } from "./hooks";
@@ -34,6 +38,8 @@ import {
 import { createGitOpsSecretReferenceContributor } from "./secret-usage-contributor";
 import { invalidateProvenanceForSecret } from "./secret-invalidation";
 import * as schema from "./schema";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { gitopsTourContribution } from "@checkstack/gitops-common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Extension Points
@@ -69,8 +75,16 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(gitopsTourContribution);
     // Create the kind registry
     const kindRegistry = createEntityKindRegistry();
+
+    // How to write GitOps files well (discover -> read -> draft -> validate).
+    const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+    for (const section of buildGitopsGuidance()) {
+      aiGuidance.contribute(section, pluginMetadata);
+    }
 
     // Register access rules
     env.registerAccessRules(gitopsAccessRules);
@@ -79,13 +93,17 @@ export default createBackendPlugin({
     // Register the Entity Kind Extension Point
     // Other plugins call this to register their entity kinds and extensions
     env.registerExtensionPoint(entityKindExtensionPoint, {
-      registerKind<TSpec>(definition: EntityKindDefinition<TSpec>) {
-        kindRegistry.registerKind(definition);
+      registerKind<TSpec>(
+        definition: EntityKindDefinition<TSpec>,
+        pluginMetadata?: PluginMetadata,
+      ) {
+        kindRegistry.registerKind(definition, pluginMetadata);
       },
       registerKindExtension<TExtensionSpec>(
         definition: EntityKindExtensionDefinition<TExtensionSpec>,
+        pluginMetadata?: PluginMetadata,
       ) {
-        kindRegistry.registerKindExtension(definition);
+        kindRegistry.registerKindExtension(definition, pluginMetadata);
       },
       registerSpecSchemaDocumentation(params) {
         kindRegistry.registerSpecSchemaDocumentation(params);
@@ -130,6 +148,12 @@ export default createBackendPlugin({
           secretResolver,
         });
         rpc.registerRouter(router, gitopsContract);
+        // JSON Schemas of the kinds at a stable URL, for editor validation
+        // (`/api/gitops/v1/schemas/<Kind>.json`). A plain HTTP route: never versioned.
+        rpc.registerHttpHandler(
+          createSchemasHandler({ kindRegistry }),
+          "/v1/schemas",
+        );
 
         // Register the "GitOps" and "Kind Registry" navigation commands in the
         // command palette so both sidebar destinations are reachable from Cmd+K.
@@ -217,6 +241,14 @@ export default createBackendPlugin({
 });
 
 export { gitopsHooks } from "./hooks";
+export {
+  validateKindDocs,
+  type KindDocsProblem,
+} from "./manifest/validate-kind-docs";
+export {
+  createEntityKindRegistry,
+  type InternalEntityKindRegistry,
+} from "./kind-registry";
 
 // Re-export types for consumer plugins
 export type {

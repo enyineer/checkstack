@@ -380,6 +380,8 @@ export default tseslint.config(
       "**/plugin-loader.ts",
       "**/plugin-registry.ts",
       "**/SignalProvider.tsx",
+      // The tour error boundary logs the failure it hides.
+      "**/TourErrorBoundary.tsx",
       "**/runtime-config.tsx",
     ],
     rules: {

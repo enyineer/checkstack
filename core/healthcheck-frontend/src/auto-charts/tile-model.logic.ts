@@ -5,8 +5,11 @@
  * the legacy per-type Recharts renderers live here, pinned by tests.
  */
 
-import { format } from "date-fns";
-import { formatMetricUnitValue } from "@checkstack/ui";
+import {
+  formatChartTimeSpan,
+  formatMetricUnitValue,
+  formatShare,
+} from "@checkstack/ui";
 import type {
   CategoryCell,
   DistributionSlice,
@@ -105,10 +108,11 @@ export interface TileBucket {
 }
 
 function timeLabel(bucket: TileBucket): string {
-  return `${format(new Date(bucket.bucketStart), "MMM d, HH:mm")} - ${format(
-    new Date(bucket.bucketEnd),
-    "HH:mm",
-  )}`;
+  // In the user's display time zone, with the zone named.
+  return formatChartTimeSpan({
+    from: new Date(bucket.bucketStart).getTime(),
+    to: new Date(bucket.bucketEnd).getTime(),
+  });
 }
 
 function bucketValues({
@@ -443,7 +447,7 @@ export function buildTileModels({
         }
         base.latestText =
           slices.length > 1 && total > 0
-            ? `${top.label} · ${Math.round((top.value / total) * 100)}%`
+            ? `${top.label} · ${formatShare({ fraction: top.value / total })}`
             : top.label;
         base.slices = slices;
         base.expandable = true;
@@ -463,10 +467,13 @@ export function buildTileModels({
         if (cells.length === 0) break;
         const latest = cells.at(-1)?.status === "ok";
         const trueCount = cells.filter((c) => c.status === "ok").length;
-        const rate = Math.round((trueCount / cells.length) * 100);
         const mixed = trueCount > 0 && trueCount < cells.length;
+        // The share of the CURRENT answer: "Yes · 98% of the time".
+        const latestShare = formatShare({
+          fraction: (latest ? trueCount : cells.length - trueCount) / cells.length,
+        });
         base.latestText = mixed
-          ? `${latest ? "Yes" : "No"} · ${rate}% yes`
+          ? `${latest ? "Yes" : "No"} · ${latestShare} of the time`
           : latest
             ? "Yes"
             : "No";

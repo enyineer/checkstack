@@ -14,6 +14,8 @@ import {
   triageRoutes,
   wallLinksSettingsPage,
 } from "@checkstack/triage-common";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { triageTourContribution } from "@checkstack/triage-common";
 
 /**
  * Home (`/`): the triage queue, the Home sidebar badge and the live favicon.
@@ -52,6 +54,7 @@ export const triagePlugin = createFrontendPlugin({
     pages: [{ descriptor: wallLinksSettingsPage, sectionLayout: "stack" }],
   },
   extensions: [
+    tourChaptersExtension({ id: "triage.tour", contribution: triageTourContribution }),
     createSlotExtension(HomeViewSlot, {
       id: "triage.home-view",
       metadata: {

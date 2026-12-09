@@ -40,6 +40,8 @@ import { summarizeAction, withArtifactReference } from "./item-summary";
 import { ItemSheet } from "./ItemSheet";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
 import { useActionIssues } from "./editor-validation";
+import { actionKey } from "./validation-visibility";
+import { useCardErrorVisibility } from "./validation-visibility-context";
 import {
   ConditionGuardActionBody,
   DelayActionBody,
@@ -152,6 +154,14 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
 
   const enabledValue = value.enabled !== false;
   const issues = useActionIssues(path);
+  const { visible: showErrors, touch } = useCardErrorVisibility({
+    key: actionKey({ id: stableId }),
+  });
+  // Leaving the sheet counts as touching the card.
+  const handleSheetOpenChange = (open: boolean) => {
+    setSheetOpen(open);
+    if (!open) touch();
+  };
   // `id` auto-fills on blur, so it isn't a meaningful "advanced was
   // customised" signal; open the metadata disclosure only when the operator
   // set a description or flipped the failure behaviour.
@@ -201,11 +211,11 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         onOpenSheet={() => setSheetOpen(true)}
         actions={menuItems}
         dragHandleProps={disabled ? undefined : dragHandleProps}
-        errors={issues}
+        errors={showErrors ? issues : undefined}
       />
       <ItemSheet
         open={sheetOpen}
-        onOpenChange={setSheetOpen}
+        onOpenChange={handleSheetOpenChange}
         title={title}
         description={meta.label}
       >

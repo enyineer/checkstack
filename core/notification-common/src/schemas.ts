@@ -237,10 +237,11 @@ export type DeliveryAttempt = z.infer<typeof DeliveryAttemptSchema>;
 
 /**
  * Input shape for `getDeliveryAttempts`. Extends the canonical
- * `PaginationInput` with an optional `notificationId` filter — when
- * supplied, results are scoped to that notification; otherwise the
- * caller gets every attempt across the system (newest first), useful
- * for admin "recent failures" dashboards.
+ * `PaginationInput` with optional filters, all applied server-side before
+ * paging: `notificationId` (one notification), `strategyQualifiedId` (one
+ * channel), `status` (success / failure) and a `from` / `to` time range.
+ * Without filters the caller gets every attempt across the system (newest
+ * first), useful for admin "recent failures" dashboards.
  */
 export const ListDeliveryAttemptsInputSchema = CanonicalPaginationInput.extend({
   notificationId: z
@@ -248,7 +249,121 @@ export const ListDeliveryAttemptsInputSchema = CanonicalPaginationInput.extend({
     .uuid()
     .optional()
     .describe("Only attempts for this notification."),
+  strategyQualifiedId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      "Only attempts through this delivery channel, e.g. `notification-slack.slack`. Find ids with notification.getDeliveryStrategies.",
+    ),
+  status: DeliveryAttemptStatusSchema.optional().describe(
+    "Only attempts with this outcome.",
+  ),
+  from: z.coerce
+    .date()
+    .optional()
+    .describe("Only attempts at or after this time (RFC 3339)."),
+  to: z.coerce
+    .date()
+    .optional()
+    .describe("Only attempts before this time (RFC 3339)."),
 });
 export type ListDeliveryAttemptsInput = z.infer<
   typeof ListDeliveryAttemptsInputSchema
 >;
+
+// ─── Delivery schedule: quiet hours and digests ──────────────────────────────
+
+export const DeliveryModeSchema = z.enum(["instant", "hourly", "daily"]);
+export type DeliveryMode = z.infer<typeof DeliveryModeSchema>;
+
+/** `HH:MM`, 24 h. */
+export const TimeOfDaySchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24 h HH:MM, e.g. 07:30");
+
+/** An IANA time zone name, e.g. `Europe/Berlin`. */
+export const TimeZoneSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .refine(
+    (value) => {
+      try {
+        new Intl.DateTimeFormat("en-US", { timeZone: value });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "Unknown time zone; use an IANA name such as Europe/Berlin" },
+  );
+
+export const QuietHoursSchema = z.object({
+  enabled: z
+    .boolean()
+    .describe("Hold non-critical notifications on your external channels during the window."),
+  timeZone: TimeZoneSchema.describe(
+    "IANA time zone the window is evaluated in, e.g. Europe/Berlin.",
+  ),
+  start: TimeOfDaySchema.describe("Window start (inclusive), local time."),
+  end: TimeOfDaySchema.describe(
+    "Window end (exclusive), local time. Earlier than the start means the window spans midnight.",
+  ),
+  criticalBypass: z
+    .boolean()
+    .describe(
+      "Deliver critical notifications immediately, even during quiet hours and on digest channels.",
+    ),
+});
+export type QuietHours = z.infer<typeof QuietHoursSchema>;
+
+export const ChannelScheduleSchema = z.object({
+  strategyId: ResourceIdSchema.describe(
+    "Delivery strategy id, from notification.getUserDeliveryChannels.",
+  ),
+  mode: DeliveryModeSchema.describe(
+    "instant: deliver right away. hourly / daily: collect notifications and deliver one digest.",
+  ),
+  dailyAt: TimeOfDaySchema.describe(
+    "Local time the daily digest goes out (only used when mode is daily).",
+  ),
+  respectQuietHours: z
+    .boolean()
+    .describe("Whether quiet hours also apply to this channel."),
+});
+export type ChannelSchedule = z.infer<typeof ChannelScheduleSchema>;
+
+export const DeliveryScheduleSchema = z.object({
+  quietHours: QuietHoursSchema,
+  channels: z.array(
+    ChannelScheduleSchema.extend({
+      displayName: z.string(),
+      /** Notifications currently held for the next digest of this channel. */
+      pendingCount: z.number().int().min(0),
+    }),
+  ),
+});
+export type DeliverySchedule = z.infer<typeof DeliveryScheduleSchema>;
+
+// ─── Linked chat accounts (identity behind interactive buttons) ──────────────
+
+export const LinkedChatAccountSchema = z.object({
+  strategyId: ResourceIdSchema,
+  channelName: z.string(),
+  externalUserId: z.string(),
+  displayName: z.string().nullable(),
+  linkedAt: z.coerce.date(),
+});
+export type LinkedChatAccount = z.infer<typeof LinkedChatAccountSchema>;
+
+export const ChatLinkRequestSchema = z.object({
+  id: ResourceIdSchema,
+  strategyId: ResourceIdSchema,
+  channelName: z.string(),
+  externalUserId: z.string(),
+  displayName: z.string().nullable(),
+  expiresAt: z.coerce.date(),
+});
+export type ChatLinkRequest = z.infer<typeof ChatLinkRequestSchema>;

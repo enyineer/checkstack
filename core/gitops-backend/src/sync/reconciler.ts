@@ -7,6 +7,7 @@ import type { InternalEntityKindRegistry } from "../kind-registry";
 import type { SecretStore } from "../secret-resolver";
 import type { DiscoveredFile, Scraper, FetchFn } from "../scrapers/types";
 import { parseEntityDocuments } from "./document-parser";
+import { runKindValidation } from "../manifest/kind-validation";
 import { sortEntitiesByDependency, type CollectedEntity } from "./sort-entities";
 import { resolveSecretsBySchema } from "../secret-resolver";
 import * as schema from "../schema";
@@ -313,6 +314,24 @@ async function reconcileEntity(params: {
     // Unchanged and synced — skip reconciliation
     result.unchanged++;
     return;
+  }
+
+  // Semantic checks the kind (and its extensions) declare. The manifest
+  // validator runs the very same function, so the two cannot disagree.
+  const semanticIssues = await runKindValidation({
+    kindRegistry,
+    entity,
+    existingEntityId:
+      existing && !existing.entityId.startsWith("pending-")
+        ? existing.entityId
+        : undefined,
+  });
+  if (semanticIssues.length > 0) {
+    throw new Error(
+      `Spec validation failed: ${semanticIssues
+        .map((i) => (i.path ? `${i.path}: ${i.message}` : i.message))
+        .join("; ")}`,
+    );
   }
 
   // Call base kind reconciler with raw spec (secrets NOT pre-resolved).

@@ -14,6 +14,9 @@ import {
   deletionPolicySchema,
 } from "./provenance-types";
 import { z } from "zod";
+import { kindDescriptionSchema, kindVariantSchema } from "./kind-description";
+import { manifestValidationResultSchema } from "./manifest-validation";
+import { projectKindForAi, projectKindListForAi } from "./kind-ai-projection";
 
 const kindSchema = z
   .string()
@@ -89,6 +92,10 @@ export const gitopsContract = {
    * says whether more exist than were returned.
    */
   listSyncedProvenance: proc({
+    docs: {
+      summary: "Bulk-list which entities are managed by GitOps (for editor lock indicators)",
+      description: "Public-facing bulk lookup that powers the lock icons in editors. Agents page through `gitops.listProvenance` instead.",
+    },
     ai: {
       exclude:
         "Bulk lookup that powers editor lock indicators; agents page through {{tool:gitops.listProvenance}} instead.",
@@ -311,6 +318,10 @@ export const gitopsContract = {
 
   /** Resolve a secret by name. Used internally by the reconciliation engine. */
   resolveSecret: proc({
+    docs: {
+      summary: "Resolve a GitOps secret by name to its value (service only)",
+      description: "Backend-to-backend call used while applying synced entities that reference a secret.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -322,45 +333,98 @@ export const gitopsContract = {
   // KIND REGISTRY (browsing)
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /** List all registered entity kinds with their spec schemas and extensions. */
+  /** List all registered entity kinds with their docs, spec schemas and extensions. */
   listKinds: proc({
     ai: {
       effect: "read",
       description:
-        "List the entity kinds that can be managed from a repository, with their metadata and spec JSON schemas and extensions. Use this to author a valid manifest.",
+        "List the entity kinds that can be written in a GitOps manifest (System, Healthcheck, SLO, ...): one short row per kind with the plugin that owns it, a one-line summary, the kinds it depends on and the extension namespaces it accepts. This is the first step of writing a manifest; read a kind in full with {{tool:gitops.getKind}}, then check the draft with {{tool:gitops.validateManifest}}.",
+      projectResult: projectKindListForAi,
     },
     operationType: "query",
     userType: "authenticated",
     access: [gitopsAccess.kinds.read],
-  }).output(
-    z.array(
+  }).output(z.array(kindDescriptionSchema)),
+
+  /** One kind in full: docs, examples, JSON Schemas, extensions. */
+  getKind: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Read one GitOps kind in full: what it represents, when to use it, a complete and a minimal example manifest, the JSON Schema of metadata, spec and each extension namespace, how its references to other kinds resolve, which kinds must exist first, how secrets are referenced and what a sync does with it. Pass the kind name from {{tool:gitops.listKinds}}. Polymorphic fields (a strategy config, an action config) list their variants here; read one with {{tool:gitops.getKindVariant}}. Check a draft with {{tool:gitops.validateManifest}}.",
+      projectResult: projectKindForAi,
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [gitopsAccess.kinds.read],
+  })
+    .input(
       z.object({
-        apiVersion: z.string(),
-        kind: z.string(),
-        metadataSchema: z.record(z.string(), z.unknown()),
-        specSchema: z.record(z.string(), z.unknown()),
-        extensions: z.array(
-          z.object({
-            namespace: z.string(),
-            specSchema: z.record(z.string(), z.unknown()),
-          }),
-        ),
-        specSchemaDocumentation: z.array(
-          z.object({
-            fieldPath: z.string(),
-            variantId: z.string().optional(),
-            label: z.string(),
-            description: z.string().optional(),
-            specSchema: z.record(z.string(), z.unknown()),
-            conditions: z.array(z.object({
-              fieldPath: z.string(),
-              variantIds: z.array(z.string()),
-            })).optional(),
-          }),
-        ),
+        kind: kindSchema.describe("Kind name, for example System. Case-sensitive."),
+        apiVersion: z
+          .string()
+          .max(100)
+          .optional()
+          .describe("apiVersion of the kind; defaults to the only registered version."),
       }),
-    ),
-  ),
+    )
+    .output(kindDescriptionSchema),
+
+  /** The JSON Schema of one variant of a polymorphic field of a kind. */
+  getKindVariant: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Read the JSON Schema of one variant of a polymorphic field of a GitOps kind, for example the config of one health check strategy (fieldPath config) or of one automation action (fieldPath actions[].config). Get the fieldPath and variantId values from the variants list of {{tool:gitops.getKind}}.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [gitopsAccess.kinds.read],
+  })
+    .input(
+      z.object({
+        kind: kindSchema.describe("Kind name, from gitops.listKinds."),
+        fieldPath: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Field the variant documents, from the variants list of gitops.getKind."),
+        variantId: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Variant id, from the variants list of gitops.getKind."),
+      }),
+    )
+    .output(kindVariantSchema),
+
+  /** Validate manifest text against the live registry. Read-only. */
+  validateManifest: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check GitOps manifest YAML (one or more documents separated by ---) with the same rules a real sync applies, without writing anything. Returns EVERY problem at once, each with the document, the path, a message and a fix, plus what a sync would do per document (create, update, unchanged), which references resolve, which secrets exist and the order documents are applied in. Always call this on a draft before committing it; draft from {{tool:gitops.getKind}}.",
+    },
+    // A mutation only because the manifest text is too large for a query string.
+    operationType: "mutation",
+    userType: "authenticated",
+    // An authoring aid: anyone who can write a manifest (a global manager or a
+    // team-scoped one) must be able to check it, so it needs only the default
+    // `kinds.read` rule - NOT `provider.read` (which team managers lack). It
+    // returns nothing `provenance.read` (also a default) does not already show,
+    // and never a secret value.
+    access: [gitopsAccess.kinds.read],
+  })
+    .input(
+      z.object({
+        content: z
+          .string()
+          .min(1)
+          .max(1_000_000)
+          .describe("Manifest YAML. May contain several documents separated by ---."),
+      }),
+    )
+    .output(manifestValidationResultSchema),
 };
 
 export type GitOpsContract = typeof gitopsContract;

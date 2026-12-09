@@ -54,7 +54,7 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
         <Input
           className="font-mono text-xs"
           value={value}
-          placeholder="payments-api or {{ trigger.payload.system }}"
+          placeholder="e.g. payments-api or {{ trigger.payload.system }}"
           onChange={(event) => onChange(event.target.value)}
           disabled={disabled}
         />

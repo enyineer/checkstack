@@ -199,6 +199,17 @@ export const telemetryContract = {
    * stops verifying immediately; the new one is shown ONCE.
    */
   rotateWebhookSecret: proc({
+    docs: {
+      summary: "Mint a new webhook signing secret for a telemetry source",
+      sideEffects: [
+        "Replaces the source's signing secret; senders using the old secret are rejected.",
+      ],
+      notes: [
+        "The new secret is returned once in plaintext and cannot be read again.",
+        "Needs the global credential manage rule; team grants do not apply.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Returns a newly minted webhook signing secret in plaintext. Credential material must not enter a model context or transcript; rotate it in the UI.",
@@ -220,6 +231,17 @@ export const telemetryContract = {
    * shown ONCE.
    */
   rotatePushToken: proc({
+    docs: {
+      summary: "Mint a new bearer push token for a telemetry source",
+      sideEffects: [
+        "Replaces the source's push token; senders using the old token are rejected.",
+      ],
+      notes: [
+        "The new token is returned once in plaintext and cannot be read again.",
+        "Needs the global credential manage rule; team grants do not apply.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Returns a newly minted bearer push token in plaintext. Credential material must not enter a model context or transcript; rotate it in the UI.",

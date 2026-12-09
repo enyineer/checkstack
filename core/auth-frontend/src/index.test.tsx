@@ -325,6 +325,64 @@ describe("AuthAccessApi", () => {
     });
   });
 
+  describe("useUsableAccess (team-aware 'is this relevant to me')", () => {
+    const createProc = proc({ create: { teamIdParam: "teamId", idField: "id" } });
+    const operateProc = proc({ idParam: "id" });
+
+    const asUser = ({ rules }: { rules: string[] }) =>
+      (useAccessRules as ReturnType<typeof mock>).mockReturnValue({
+        accessRules: rules,
+        loading: false,
+        isAuthenticated: true,
+      });
+
+    beforeEach(() => {
+      canCreateQueryResult = { data: undefined, isLoading: false };
+      accessibleTypesQueryResult = { data: undefined, isLoading: false };
+    });
+
+    it("global rule holder: allowed without a team grant", () => {
+      asUser({ rules: ["test.test.manage"] });
+      expect(accessApi.useUsableAccess(operateProc)).toEqual({
+        loading: false,
+        allowed: true,
+      });
+    });
+
+    it("team grant holder only: allowed through any-object team access", () => {
+      asUser({ rules: [] });
+      accessibleTypesQueryResult = {
+        data: { types: ["test.test"] },
+        isLoading: false,
+      };
+      expect(accessApi.useUsableAccess(operateProc)).toEqual({
+        loading: false,
+        allowed: true,
+      });
+      expect(lastAccessibleTypesQueryInput).toMatchObject({ action: "manage" });
+    });
+
+    it("neither: denied", () => {
+      asUser({ rules: [] });
+      accessibleTypesQueryResult = {
+        data: { types: ["other.thing"] },
+        isLoading: false,
+      };
+      canCreateQueryResult = { data: { allowed: false }, isLoading: false };
+      expect(accessApi.useUsableAccess(operateProc).allowed).toBe(false);
+      expect(accessApi.useUsableAccess(createProc).allowed).toBe(false);
+    });
+
+    it("team creator grant: a create procedure is usable", () => {
+      asUser({ rules: [] });
+      canCreateQueryResult = { data: { allowed: true }, isLoading: false };
+      expect(accessApi.useUsableAccess(createProc)).toEqual({
+        loading: false,
+        allowed: true,
+      });
+    });
+  });
+
   describe("useProcedureAccess (parentScope gate)", () => {
     // "Test things for system X": own rule test.test.read/manage + access to X.
     const readForSystem: ProcedureWithMeta = {

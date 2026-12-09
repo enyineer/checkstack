@@ -56,6 +56,8 @@ import { registerHealthIntegration } from "./health/setup";
 import { registerMaintenance } from "./health/maintenance";
 import { registerApi } from "./api/setup";
 import { buildMetricstreamGuidance } from "./ai/guidance";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { metricstreamTourContribution } from "@checkstack/metricstream-common";
 
 /**
  * Metric stream backend plugin. Thin orchestration: it builds the shared
@@ -75,6 +77,8 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(metricstreamTourContribution);
     // Describe this plugin's dashboard building blocks to AI agents.
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerDataSource(metricDataSourceSpec, pluginMetadata);

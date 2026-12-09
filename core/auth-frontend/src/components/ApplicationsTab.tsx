@@ -25,6 +25,7 @@ import {
   DialogFooter,
   useToast,
   toastError,
+  formatDate,
 } from "@checkstack/ui";
 import { Plus, Trash2, RotateCcw, Copy } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -467,7 +468,7 @@ const ApplicationLastUsed: React.FC<{
 }> = ({ lastUsedAt }) =>
   lastUsedAt ? (
     <span className="text-sm whitespace-nowrap">
-      {new Date(lastUsedAt).toLocaleDateString()}
+      {formatDate(lastUsedAt)}
     </span>
   ) : (
     <span className="text-xs text-muted-foreground">Never</span>

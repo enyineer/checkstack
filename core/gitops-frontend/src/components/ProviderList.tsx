@@ -6,7 +6,7 @@ import {
 } from "@checkstack/frontend-api";
 import {
   GitOpsApi,
-  gitopsAccess,
+  gitopsContract,
   pluginMetadata as gitopsPluginMetadata,
 } from "@checkstack/gitops-common";
 import { Tip } from "@checkstack/tips-frontend";
@@ -52,8 +52,8 @@ export const ProviderList = () => {
   const accessApi = useApi(accessApiRef);
   const toast = useToast();
 
-  const { allowed: canManage } = accessApi.useAccess(
-    gitopsAccess.provider.manage,
+  const { allowed: canManage } = accessApi.useProcedureAccess(
+    gitopsContract.createProvider,
   );
 
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -313,6 +313,7 @@ export const ProviderList = () => {
               <Tip
                 plugin={gitopsPluginMetadata}
                 id="providers.create"
+                gate={{ procedure: gitopsContract.createProvider }}
                 title="Manage Checkstack from Git"
                 description="Connect a GitHub or GitLab repository and Checkstack will sync your YAML descriptors - systems, groups, health checks - into the platform. Reviews happen as PRs, history lives in commits, and rollbacks are a `git revert` away."
                 side="bottom"

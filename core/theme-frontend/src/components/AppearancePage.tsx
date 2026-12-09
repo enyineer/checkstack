@@ -1,6 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   SettingsPageLayout,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   SettingsSection,
   Toggle,
   cn,
@@ -16,6 +21,7 @@ import {
 import { ThemeApi } from "@checkstack/theme-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { ThemeModeSelector } from "./ThemeModeSelector";
+import { buildTimeZoneOptions } from "./time-zone-options.logic";
 import { useUiPreferences } from "../hooks/useUiPreferences";
 
 const DENSITIES = [
@@ -24,7 +30,7 @@ const DENSITIES = [
 ] as const;
 
 /**
- * Settings > Personal > Appearance: theme, density and reduce motion, saved
+ * Settings > Personal > Appearance: theme, density, time zone and reduce motion, saved
  * to the account so they follow you across devices. Sections contributed by
  * other plugins (tips) render after the own sections.
  */
@@ -32,12 +38,14 @@ export function AppearancePage() {
   const showTheme = useSettingsSectionShown("theme");
   const showDensity = useSettingsSectionShown("density");
   const showMotion = useSettingsSectionShown("motion");
+  const showTimeZone = useSettingsSectionShown("time-zone");
 
   return (
     <SettingsPageLayout title="Appearance">
       <div className="space-y-6">
         {showTheme && <ThemeSection />}
         {showDensity && <DensitySection />}
+        {showTimeZone && <TimeZoneSection />}
         {showMotion && <MotionSection />}
         <SettingsContributedSections pageId="appearance" />
       </div>
@@ -145,6 +153,44 @@ function MotionSection() {
           aria-label="Reduce motion"
         />
       </label>
+    </SettingsSection>
+  );
+}
+
+function TimeZoneSection() {
+  const { timeZone, setTimeZone } = useUiPreferences();
+  const options = useMemo(
+    () =>
+      buildTimeZoneOptions({
+        supported:
+          typeof Intl.supportedValuesOf === "function"
+            ? Intl.supportedValuesOf("timeZone")
+            : [],
+        localZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        current: timeZone,
+      }),
+    [timeZone],
+  );
+  return (
+    <SettingsSection
+      id="time-zone"
+      title="Time zone"
+      description="The zone used for chart axes, tooltips and timestamps. The zone is always shown next to charts."
+    >
+      <div id="field-time-zone" className="max-w-sm">
+        <Select value={timeZone} onValueChange={setTimeZone}>
+          <SelectTrigger aria-label="Time zone">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="max-h-72">
+            {options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
     </SettingsSection>
   );
 }

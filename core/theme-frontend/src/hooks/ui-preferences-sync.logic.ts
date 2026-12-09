@@ -69,6 +69,8 @@ export const planUiPreferencesSync = ({
   const serverValues: UiPreferences = {
     density: server.density,
     reduceMotion: server.reduceMotion,
+    // Always the server's: the time zone has no pre-server cache to import.
+    timeZone: server.timeZone,
   };
   if (server.saved || alreadyImported) return { apply: serverValues };
 

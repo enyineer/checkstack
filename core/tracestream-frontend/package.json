@@ -39,6 +39,7 @@
     "@checkstack/logstream-common": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*",
     "@checkstack/telemetry-frontend": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "@checkstack/tracestream-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "@tanstack/react-query": "^5.100.14",

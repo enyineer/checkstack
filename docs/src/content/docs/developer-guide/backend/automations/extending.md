@@ -193,6 +193,51 @@ actions.registerAction(
 );
 ```
 
+### Adding a dry run to an action
+
+An action declares an optional `dryRun` so the editor's **Test this step** panel, the assistant and `automation.testStep` can show what the step would do without doing it. A dry run follows five rules:
+
+1. **No writes and no outbound side effects.** Do not write to a store, send a notification, enqueue a job or emit a hook.
+2. **No network.** Never call an external service, not even a read-only endpoint. Describe the request instead. Read-only calls to the platform itself (your own service, or `rpcClient` as the service account) are fine, and they also prove the service account may read the target.
+3. **Validate against live state.** Check that the target (system, incident, issue key, connection) exists and is usable, and report every problem at once with `dryRunProblems`.
+4. **Return the plan.** Use `dryRunPlan({ summary, payload })`. The payload is the exact request, input or `before`/`after` diff the real run would use, with secrets redacted (`redactHeaders`, `redactSecretsInText`).
+5. **Share the plan with `execute`.** Extract one pure `plan` / `buildRequest` function and call it from both `execute` and `dryRun`, so the preview can never drift from the real call.
+
+```ts
+import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend";
+
+// One builder, used by execute AND dryRun.
+export function buildPostRequest({ config, token }: { config: PostConfig; token: string }) {
+  return {
+    method: "POST" as const,
+    url: `${API_BASE}/messages`,
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: { roomId: config.roomId, markdown: config.markdown },
+  };
+}
+
+const action: ActionDefinition<PostConfig, MessageArtifact> = {
+  // ...
+  dryRun: async ({ config, getService }) => {
+    const connection = await (await getService(connectionStoreRef)).getConnection(config.connectionId);
+    if (!connection) {
+      return dryRunProblems({ problems: [`Connection not found: ${config.connectionId}`] });
+    }
+    const request = buildPostRequest({ config, token: "<token of the connection>" });
+    return dryRunPlan({
+      summary: `Would post a message to ${config.roomId}. Nothing was sent.`,
+      payload: { ...request, headers: redactHeaders({ headers: request.headers }) },
+    });
+  },
+  execute: async ({ config /* ... */ }) => { /* uses buildPostRequest too */ },
+};
+```
+
+A failed dry run returns `success: false` with the joined problems as `error`; the panel also lists them under the summary. Test each action for the expected summary and payload, that the write or `fetch` mock is never called, that secrets are redacted, and that a missing target or connection is reported.
+
+> [!NOTE]
+> Actions that run user code (`integration-script.run_shell` and `run_script`) declare no `dryRun`: the editor hides the generic **Test this step** panel for them and offers a sandboxed script test instead. Notification acknowledge actions (the Acknowledge button on a chat message) are not automation actions and have no dry run.
+
 ### Evolving a config (migrate-then-validate)
 
 Action and trigger configs are stored UNVERSIONED, nested raw in the

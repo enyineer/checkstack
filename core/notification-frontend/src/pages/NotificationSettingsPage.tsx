@@ -21,6 +21,8 @@ import {
   type UserDeliveryChannel,
 } from "../components/UserChannelCard";
 import { NotificationSubscriptionsSection } from "../components/NotificationSubscriptionsSection";
+import { DeliveryScheduleSection } from "../components/DeliveryScheduleSection";
+import { ChatAccountsSection } from "../components/ChatAccountsSection";
 
 /**
  * Settings > Personal > Notifications: how you are reached (your channels)
@@ -29,6 +31,8 @@ import { NotificationSubscriptionsSection } from "../components/NotificationSubs
  */
 export const NotificationSettingsPage = () => {
   const showChannels = useSettingsSectionShown("channels");
+  const showSchedule = useSettingsSectionShown("schedule");
+  const showChatAccounts = useSettingsSectionShown("chat-accounts");
   const showSubscriptions = useSettingsSectionShown("subscriptions");
 
   return (
@@ -37,10 +41,13 @@ export const NotificationSettingsPage = () => {
         <TipBanner
           plugin={notificationPluginMetadata}
           id="settings.intro"
+          gate={{ open: "Personal settings: every signed-in user may do what it explains." }}
           title="Two pieces fit together: channels and subscriptions"
           description="A channel is how you'd like to be reached (Slack DM, email, Telegram, etc.). A subscription is what you want to be reached about (a system group, a specific incident severity). Connect at least one channel, then subscribe from a system, group or incident."
         />
         {showChannels && <UserChannelsSection />}
+        {showSchedule && <DeliveryScheduleSection />}
+        {showChatAccounts && <ChatAccountsSection />}
         {showSubscriptions && <NotificationSubscriptionsSection />}
       </div>
     </SettingsPageLayout>

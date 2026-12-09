@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React from "react";
 import { TimeSeriesChart } from "../../src/components/charts";
-import { formatMetricUnitValue } from "../../src/formatting";
+import {
+  formatMetricUnitValue,
+  getTimeZonePreference,
+  setTimeZonePreference,
+} from "../../src/formatting";
 import {
   availabilitySeries,
   denseSeries,
@@ -278,4 +282,25 @@ export const LowPower: Story = {
       />
     </LowPowerScope>
   ),
+};
+
+/** Time zone set to UTC: the axis title (bottom left) and the tooltip name the zone. */
+export const UtcTimeZone: Story = {
+  decorators: [
+    (Story) => {
+      const [ready, setReady] = React.useState(false);
+      React.useLayoutEffect(() => {
+        const previous = getTimeZonePreference();
+        setTimeZonePreference({ preference: "utc" });
+        setReady(true);
+        return () => setTimeZonePreference({ preference: previous });
+      }, []);
+      return ready ? <Story /> : <></>;
+    },
+  ],
+  args: {
+    primary: { id: "p50", label: "p50 latency", points: p50 },
+    formatY: formatMs,
+    height: 240,
+  },
 };

@@ -23,6 +23,7 @@ import {
   SystemMultiSelect,
   Checkbox,
   cn,
+  formatDateTime,
 } from "@checkstack/ui";
 import {
   ArrowUp,
@@ -1389,7 +1390,7 @@ export const StatusPageBuilderPage: React.FC = () => {
         title={title || "Status page"}
         subtitle={
           page.published
-            ? `Published${page.publishedAt ? ` · ${new Date(page.publishedAt).toLocaleString()}` : ""}${dirty ? " · unsaved changes" : ""}`
+            ? `Published${page.publishedAt ? ` · ${formatDateTime(page.publishedAt)}` : ""}${dirty ? " · unsaved changes" : ""}`
             : dirty
               ? "Draft · unsaved changes"
               : "Draft · not yet public"

@@ -70,6 +70,7 @@ import {
   incidentDisplayId,
   systemFilterFromSearch,
 } from "./incidentsIndex.logic";
+import { incidentContract } from "@checkstack/incident-common";
 
 /**
  * In-app deep-link to the Incidents concept page (same-origin Starlight build
@@ -515,6 +516,7 @@ const IncidentsPageContent: React.FC = () => {
           <Tip
             plugin={incidentPluginMetadata}
             id="report"
+            gate={{ procedure: incidentContract.createIncident }}
             title="Incidents are deliberate, not automatic"
             description={
               <>
@@ -540,6 +542,7 @@ const IncidentsPageContent: React.FC = () => {
         <TipBanner
           plugin={incidentPluginMetadata}
           id="config.intro"
+          gate={{ procedure: incidentContract.createIncident }}
           title="What an incident is here"
           description={
             <>

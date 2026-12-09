@@ -55,6 +55,7 @@ import {
   useInitOnceForKey,
   cn,
   formatBytes,
+  formatDateTime,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -430,7 +431,7 @@ const SettingsContent: React.FC = () => {
             <span className="text-xs text-muted-foreground">Last run:</span>
             <Badge variant="secondary">
               {auditState?.lastRunAt
-                ? new Date(auditState.lastRunAt).toLocaleString()
+                ? formatDateTime(auditState.lastRunAt)
                 : "never"}
             </Badge>
             {auditState && auditState.total > 0 && (
@@ -914,7 +915,7 @@ const SettingsContent: React.FC = () => {
                   <span className="text-muted-foreground">Last run:</span>
                   <Badge variant="secondary">
                     {blobGc?.lastRunAt
-                      ? new Date(blobGc.lastRunAt).toLocaleString()
+                      ? formatDateTime(blobGc.lastRunAt)
                       : "never"}
                   </Badge>
                   {blobGc && blobGc.lastRunAt && (

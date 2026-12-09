@@ -5,8 +5,9 @@ import {
   type EntityKindRegistry,
   type ReconcileContext,
 } from "@checkstack/gitops-common";
-import { ImpactTypeSchema } from "@checkstack/dependency-common";
+import { ImpactTypeSchema, pluginMetadata } from "@checkstack/dependency-common";
 import type { DependencyService } from "./services/dependency-service";
+import { systemDependenciesExtensionDocs } from "./dependency-gitops-docs";
 
 interface DependencyGitOpsKindsDeps {
   /** Lazy accessor — populated during init(), invoked at reconcile time. */
@@ -24,16 +25,27 @@ interface DependencyGitOpsKindsDeps {
 
 const systemRefSchema = z
   .object({
-    kind: z.literal("System"),
-    name: z.string().min(1),
+    kind: z.literal("System").describe("Always System."),
+    name: z.string().min(1).describe("metadata.name of the upstream System."),
   })
   .describe("Reference to the upstream System this system depends on.");
 
 const dependencyEntrySchema = z.object({
   targetRef: systemRefSchema,
-  impactType: ImpactTypeSchema.optional().default("degraded"),
-  transitive: z.boolean().optional().default(false),
-  label: z.string().optional(),
+  impactType: ImpactTypeSchema.optional()
+    .default("degraded")
+    .describe(
+      "How much the dependency matters: informational, degraded (default) or critical.",
+    ),
+  transitive: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("Also follow the dependency's own dependencies (default false)."),
+  label: z
+    .string()
+    .optional()
+    .describe("Short note on what the dependency is for, shown on the map."),
 });
 
 const systemDependenciesExtensionSchema = z
@@ -55,6 +67,21 @@ export function buildSystemDependenciesExtension(
     kind: "System",
     namespace: "dependencies",
     specSchema: systemDependenciesExtensionSchema,
+    docs: systemDependenciesExtensionDocs,
+
+    // A system cannot depend on itself; catch it before the sync does.
+    validate: ({ entity, extensionSpec }) =>
+      (Array.isArray(extensionSpec) ? extensionSpec : []).flatMap((entry, index) =>
+        entry.targetRef.name === entity.metadata.name
+          ? [
+              {
+                path: `[${index}].targetRef.name`,
+                message: `A system cannot depend on itself ("${entry.targetRef.name}").`,
+                fix: "Point targetRef at the upstream system this one depends on.",
+              },
+            ]
+          : [],
+      ),
 
     reconcile: async ({
       extensionSpec,
@@ -169,5 +196,8 @@ export function registerDependencyGitOpsKinds({
 }: DependencyGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKindExtension(buildSystemDependenciesExtension(deps));
+  kindRegistry.registerKindExtension(
+    buildSystemDependenciesExtension(deps),
+    pluginMetadata,
+  );
 }

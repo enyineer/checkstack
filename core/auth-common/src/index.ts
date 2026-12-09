@@ -23,3 +23,4 @@ export * from "./role-model";
 export * from "./role-schemas";
 export * from "./guest-presets";
 export * from "./explain-access";
+export * from "./tour";

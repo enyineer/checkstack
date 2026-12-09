@@ -200,6 +200,27 @@ export function createMetricstreamService({
     return rows.map((r) => r.id);
   }
 
+  /** The unit registered for a metric name (null when it has none). */
+  async function readMetricUnit({
+    streamId,
+    metricName,
+  }: {
+    streamId: string;
+    metricName: string;
+  }): Promise<string | null> {
+    const [row] = await db
+      .select({ unit: metricNames.unit })
+      .from(metricNames)
+      .where(
+        and(
+          eq(metricNames.streamId, streamId),
+          eq(metricNames.name, metricName),
+        ),
+      )
+      .limit(1);
+    return row?.unit ?? null;
+  }
+
   const singleStream: Omit<MetricstreamService, keyof MetricMultiStreamReads> = {
     ...systemLinkOps,
 
@@ -474,7 +495,11 @@ export function createMetricstreamService({
         to: input.to,
         explicit: input.grain,
       });
-      if (seriesIds.length === 0) return { grain, points: [], exemplars: [] };
+      const unit = await readMetricUnit({
+        streamId: input.streamId,
+        metricName: input.metricName,
+      });
+      if (seriesIds.length === 0) return { grain, unit, points: [], exemplars: [] };
 
       // Union the matching series' recent exemplars over the window - the chart's
       // click-through-to-trace markers. Independent of the bucket aggregation, so
@@ -495,7 +520,7 @@ export function createMetricstreamService({
           to: input.to,
           grain: "minute",
         });
-        return { grain, points, exemplars };
+        return { grain, unit, points, exemplars };
       }
 
       // Hour grain: coarse part from the hourly tier, recent fine part folded
@@ -534,7 +559,7 @@ export function createMetricstreamService({
           : [];
         return mergeMetricPoints(coarsePoints, finePoints);
       });
-      return { grain: "hour", points, exemplars };
+      return { grain: "hour", unit, points, exemplars };
     },
 
     async listImportantEvents({ streamId, cursor, limit }) {

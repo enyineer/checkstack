@@ -26,6 +26,7 @@
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
     "@checkstack/slo-common": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "@checkstack/tips-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "@tanstack/react-query": "^5.100.14",
@@ -39,6 +40,7 @@
     "typescript": "^5.0.0",
     "@types/react": "^19.0.0",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@checkstack/scripts": "workspace:*",
+    "@storybook/react": "^10.5.9"
   }
 }

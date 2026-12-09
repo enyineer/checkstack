@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router";
 import { FilePlus2, LayoutTemplate, Sparkles, Workflow } from "lucide-react";
 import { automationRoutes } from "@checkstack/automation-common";
-import { aiRoutes } from "@checkstack/ai-common";
+import { useOpenAssistant } from "@checkstack/ai-frontend";
 import { resolveRoute } from "@checkstack/common";
 import { Button, EmptyState } from "@checkstack/ui";
 
@@ -26,6 +26,7 @@ export const AutomationsEmptyState: React.FC<AutomationsEmptyStateProps> = ({
   systemFilter,
   canCreate,
 }) => {
+  const openAssistant = useOpenAssistant();
   if (systemFilter) {
     return (
       <EmptyState
@@ -64,11 +65,13 @@ export const AutomationsEmptyState: React.FC<AutomationsEmptyStateProps> = ({
               Start from a template
             </Link>
           </Button>
-          <Button asChild size="sm" variant="outline">
-            <Link to={resolveRoute(aiRoutes.routes.chat)}>
-              <Sparkles className="mr-1 h-4 w-4" />
-              Describe it to the assistant
-            </Link>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => openAssistant({ prompt: ASSISTANT_EXAMPLE_PROMPT })}
+          >
+            <Sparkles className="mr-1 h-4 w-4" />
+            Describe it to the assistant
           </Button>
           <Button asChild size="sm" variant="ghost">
             <Link to={resolveRoute(automationRoutes.routes.createBlank)}>

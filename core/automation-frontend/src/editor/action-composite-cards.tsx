@@ -323,8 +323,8 @@ export const RepeatActionBody: React.FC<{
             }}
             placeholder={
               kind === "for_each"
-                ? "{{ trigger.payload.items }}"
-                : "{{ var.done == false }}"
+                ? "e.g. {{ trigger.payload.items }}"
+                : "e.g. {{ var.done == false }}"
             }
             completionProvider={completionProvider}
             disabled={disabled}

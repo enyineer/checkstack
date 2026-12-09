@@ -1,3 +1,4 @@
+import { getDisplayIntlZone } from "@checkstack/ui";
 import type { StatusKind } from "@checkstack/common";
 import { resolveSystemStatus } from "@checkstack/triage-common";
 import type { SystemSituation } from "@checkstack/catalog-common";
@@ -183,7 +184,11 @@ function reachFact(situation: SystemSituation | undefined): BannerFact | null {
 }
 
 const defaultFormatTime = (date: Date) =>
-  date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  date.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: getDisplayIntlZone(),
+  });
 
 /**
  * Build the outage banner: shown for down, degraded and maintenance only.

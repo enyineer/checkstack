@@ -113,6 +113,17 @@ export const navigationContract = {
   }).output(z.array(NavItemSchema)),
 
   recordVisit: proc({
+    docs: {
+      summary: "Record a page or object visit for the caller's Recent list",
+      description: "UI telemetry the app shell sends on every navigation.",
+      sideEffects: [
+        "Adds or refreshes the item in the caller's own Recent history.",
+      ],
+      notes: [
+        "Per-user and capped to the most recent items.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "UI telemetry the app shell records on every navigation to fill the Recent list; it is not a user action an agent should take.",
@@ -149,6 +160,10 @@ export const navigationContract = {
     .output(NavPreferencesSchema),
 
   getFindabilityStatus: proc({
+    docs: {
+      summary: "Tell the app shell whether to collect findability counters",
+      description: "Lets the shell skip counting when findability telemetry is off. Agents read the full settings with `navigation.getFindabilitySettings`.",
+    },
     ai: {
       exclude:
         "Tells the app shell whether to collect findability counters; agents read the full settings with navigation.getFindabilitySettings.",
@@ -159,6 +174,16 @@ export const navigationContract = {
   }).output(FindabilityStatusSchema),
 
   recordFindability: proc({
+    docs: {
+      summary: "Record a batch of findability counters from the app shell",
+      sideEffects: [
+        "Adds the batched counters while findability telemetry is on.",
+      ],
+      notes: [
+        "Returns `accepted` to say whether the batch was taken.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "UI telemetry the app shell sends in batches while findability telemetry is on; it is not a user action an agent should take.",

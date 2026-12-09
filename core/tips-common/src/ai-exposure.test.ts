@@ -13,9 +13,12 @@ const procedures: ProcedureMap = tipsContract;
 const EXPECTED_EFFECTS: Record<string, "read" | "mutate" | "destructive"> = {
   "listDismissed": "read",
   "dismiss": "mutate",
-  "reset": "mutate"
+  "reset": "mutate",
+  "listMyChapters": "read",
+  "markChapter": "mutate",
+  "resetTour": "mutate",
 };
-const EXPECTED_EXCLUDED: string[] = [];
+const EXPECTED_EXCLUDED: string[] = ["getMyTour", "recordBaseline"];
 
 const exposableKeys = Object.keys(procedures).filter((key) =>
   isAiExposureRequired({ userType: procedures[key]["~orpc"].meta.userType }),

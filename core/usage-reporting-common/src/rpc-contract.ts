@@ -33,6 +33,17 @@ export const usageReportingContract = {
   }).output(UsageReportingStatusSchema),
 
   setLevel: proc({
+    docs: {
+      summary: "Choose what anonymous usage data this instance shares",
+      sideEffects: [
+        "Stores the decision (off, basic, usage or errors) and applies the level to the usage recorder right away.",
+      ],
+      notes: [
+        "This is a consent decision, so agents never call it.",
+        "Refused when the environment fixes the level.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Consent is a human decision: an agent must never choose, change or withdraw what usage data this instance shares. The settings page and consent dialog are the only way to set the level; agents can read the status and preview the report to explain it.",
@@ -72,6 +83,16 @@ export const usageReportingContract = {
   }).output(LastReportOutputSchema),
 
   recordUiEvents: proc({
+    docs: {
+      summary: "Record a batch of page-view counters from the app shell",
+      sideEffects: [
+        "Adds the counters to the pending usage report.",
+      ],
+      notes: [
+        "A no-op unless the level is usage or errors; events are validated against a closed vocabulary.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Batched page-view counters the app shell sends while usage reporting is at the usage level; it is not a user action an agent should take.",
@@ -84,6 +105,16 @@ export const usageReportingContract = {
     .output(RecordAcceptedOutputSchema),
 
   recordClientErrors: proc({
+    docs: {
+      summary: "Record a batch of frontend error fingerprints from the app shell",
+      sideEffects: [
+        "Adds the fingerprints to the pending usage report.",
+      ],
+      notes: [
+        "A no-op unless the level is errors; fingerprints are validated against a closed vocabulary.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Batched frontend error fingerprints the app shell sends while usage reporting is at the errors level; it is not a user action an agent should take.",

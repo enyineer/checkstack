@@ -9,5 +9,7 @@ export const userThemePreference = pgTable("user_theme_preference", {
   // `saved: false` (lets the frontend import a legacy localStorage value once).
   density: text("density"), // 'comfortable' | 'compact'
   reduceMotion: boolean("reduce_motion"),
+  // Display time zone: 'local' | 'utc' | IANA zone id. NULL = never saved.
+  timeZone: text("time_zone"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

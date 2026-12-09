@@ -6,6 +6,8 @@ import {
   automationResourceTypes,
 } from "@checkstack/automation-common";
 import { Workflow } from "lucide-react";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { automationTourContribution } from "@checkstack/automation-common";
 
 // Run presentation helpers other plugins' automation surfaces reuse (e.g. the
 // catalog system hub's Automations tab), so they never re-implement them.
@@ -49,6 +51,7 @@ export {
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
+  extensions: [tourChaptersExtension({ id: "automation.tour", contribution: automationTourContribution })],
   routes: [
     {
       route: automationRoutes.routes.list,

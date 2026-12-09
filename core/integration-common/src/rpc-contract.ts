@@ -131,6 +131,20 @@ export const integrationContract = {
 
   /** Create a new provider connection */
   createConnection: proc({
+    docs: {
+      summary: "Create a site-wide connection to an external provider",
+      sideEffects: [
+        "Validates the config against the provider's connection schema and stores the connection, with credentials kept out of every read.",
+      ],
+      notes: [
+        "The response carries a redacted preview; credentials are never returned.",
+        "Invalid config is rejected with each field issue and its path.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No provider has this id." },
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -145,6 +159,20 @@ export const integrationContract = {
 
   /** Update a provider connection */
   updateConnection: proc({
+    docs: {
+      summary: "Change a connection's name or config",
+      sideEffects: [
+        "Stores the update to the connection.",
+      ],
+      notes: [
+        "The final merged config (existing values overlaid by your patch) is validated like a create.",
+        "The response carries a redacted preview.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No connection has this id." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -160,6 +188,19 @@ export const integrationContract = {
 
   /** Delete a provider connection */
   deleteConnection: proc({
+    docs: {
+      summary: "Delete a connection",
+      sideEffects: [
+        "Deletes the connection and its stored credentials.",
+      ],
+      notes: [
+        "Entities that reference the connection are not changed here; check where it is used before deleting.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No connection has this id." },
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -179,6 +220,12 @@ export const integrationContract = {
 
   /** Test a saved connection */
   testConnection: proc({
+    docs: {
+      summary: "Test a saved connection with its stored credentials",
+      notes: [
+        "Returns `success: false` with a message instead of throwing when the connection or provider is missing or the provider test fails.",
+      ],
+    },
     ai: {
       effect: "read",
       description:
@@ -245,6 +292,10 @@ export const integrationContract = {
   // ==========================================================================
 
   listLegacySubscriptions: proc({
+    docs: {
+      summary: "List the legacy webhook subscriptions awaiting migration (service only)",
+      description: "One-time migration support: the automation backend reads the old `webhook_subscriptions` rows at boot and translates them into automations. Removed once the legacy table is dropped.",
+    },
     operationType: "query",
     userType: "service",
     access: [],

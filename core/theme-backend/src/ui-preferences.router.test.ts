@@ -10,6 +10,7 @@ interface Row {
   theme: string;
   density: string | null;
   reduceMotion: boolean | null;
+  timeZone: string | null;
 }
 
 /** Pull the bound user id out of `eq(userThemePreference.userId, id)`. */
@@ -35,7 +36,13 @@ const createFakeDb = () => {
           limit: async () => {
             const row = rows.get(userIdFromCondition(condition));
             return row
-              ? [{ density: row.density, reduceMotion: row.reduceMotion }]
+              ? [
+                  {
+                    density: row.density,
+                    reduceMotion: row.reduceMotion,
+                    timeZone: row.timeZone,
+                  },
+                ]
               : [];
           },
         }),
@@ -47,12 +54,13 @@ const createFakeDb = () => {
           userId: string;
           density?: string;
           reduceMotion?: boolean;
+          timeZone?: string;
         }>,
       ) => ({
         onConflictDoUpdate: ({
           set,
         }: {
-          set: { density?: string; reduceMotion?: boolean };
+          set: { density?: string; reduceMotion?: boolean; timeZone?: string };
         }) => ({
           returning: async () => {
             const [value] = values;
@@ -62,15 +70,23 @@ const createFakeDb = () => {
                   ...existing,
                   density: set.density ?? existing.density,
                   reduceMotion: set.reduceMotion ?? existing.reduceMotion,
+                  timeZone: set.timeZone ?? existing.timeZone,
                 }
               : {
                   userId: value.userId,
                   theme: "system",
                   density: value.density ?? null,
                   reduceMotion: value.reduceMotion ?? null,
+                  timeZone: value.timeZone ?? null,
                 };
             rows.set(value.userId, next);
-            return [{ density: next.density, reduceMotion: next.reduceMotion }];
+            return [
+              {
+                density: next.density,
+                reduceMotion: next.reduceMotion,
+                timeZone: next.timeZone,
+              },
+            ];
           },
         }),
       }),
@@ -104,6 +120,7 @@ describe("theme router: ui preferences", () => {
     expect(result).toEqual({
       density: "comfortable",
       reduceMotion: false,
+      timeZone: "local",
       saved: false,
     });
   });
@@ -118,13 +135,19 @@ describe("theme router: ui preferences", () => {
     expect(written).toEqual({
       density: "compact",
       reduceMotion: true,
+      timeZone: "local",
       saved: true,
     });
 
     const read = await call(router.getUiPreferences, undefined, {
       context: contextFor("alice"),
     });
-    expect(read).toEqual({ density: "compact", reduceMotion: true, saved: true });
+    expect(read).toEqual({
+      density: "compact",
+      reduceMotion: true,
+      timeZone: "local",
+      saved: true,
+    });
   });
 
   it("a partial update leaves the other field unchanged", async () => {
@@ -143,6 +166,7 @@ describe("theme router: ui preferences", () => {
     expect(result).toEqual({
       density: "compact",
       reduceMotion: false,
+      timeZone: "local",
       saved: true,
     });
   });
@@ -157,6 +181,7 @@ describe("theme router: ui preferences", () => {
     expect(result).toEqual({
       density: "comfortable",
       reduceMotion: true,
+      timeZone: "local",
       saved: true,
     });
   });
@@ -175,9 +200,47 @@ describe("theme router: ui preferences", () => {
     expect(bob).toEqual({
       density: "comfortable",
       reduceMotion: false,
+      timeZone: "local",
       saved: false,
     });
     expect([...rows.keys()]).toEqual(["alice"]);
+  });
+
+  it("stores the time zone per user, shared by a partial update", async () => {
+    const { router, contextFor } = setup();
+    const context = contextFor("alice");
+    const written = await call(
+      router.setUiPreferences,
+      { timeZone: "Europe/Berlin" },
+      { context },
+    );
+    expect(written).toEqual({
+      density: "comfortable",
+      reduceMotion: false,
+      timeZone: "Europe/Berlin",
+      saved: true,
+    });
+    const after = await call(
+      router.setUiPreferences,
+      { density: "compact" },
+      { context },
+    );
+    expect(after.timeZone).toBe("Europe/Berlin");
+    const bob = await call(router.getUiPreferences, undefined, {
+      context: contextFor("bob"),
+    });
+    expect(bob.timeZone).toBe("local");
+  });
+
+  it("rejects an unknown time zone", async () => {
+    const { router, contextFor } = setup();
+    await expect(
+      call(
+        router.setUiPreferences,
+        { timeZone: "Nowhere/Land" },
+        { context: contextFor("alice") },
+      ),
+    ).rejects.toThrow();
   });
 
   it("rejects an empty update", async () => {

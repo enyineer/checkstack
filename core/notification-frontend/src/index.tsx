@@ -14,6 +14,12 @@ import {
 import { Bell, Send } from "lucide-react";
 import { NotificationPreferencesMenuItem } from "./components/NotificationPreferencesMenuItem";
 import { NotificationBell } from "./components/NotificationBell";
+import {
+  FIRST_STEPS_CHAPTER_ID,
+  tourChaptersExtension,
+} from "@checkstack/tips-common";
+import { useHasConnectedChannel } from "./first-steps-done";
+import { notificationTourContribution } from "@checkstack/notification-common";
 
 // Plugin-extensible kind registry — domain frontends call `registerSubjectKind`
 // at module load to bind their kinds (e.g., "catalog.system") to icon + label.
@@ -101,6 +107,13 @@ export const notificationPlugin = createFrontendPlugin({
     ],
   },
   extensions: [
+    tourChaptersExtension({
+      id: "notification.tour",
+      contribution: notificationTourContribution,
+      stepDone: {
+        [`${FIRST_STEPS_CHAPTER_ID}/connect-channel`]: useHasConnectedChannel,
+      },
+    }),
     createSlotExtension(TopBarActionsSlot, {
       id: "notification.topbar.bell",
       metadata: { position: "notifications" },

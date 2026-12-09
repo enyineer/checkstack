@@ -15,7 +15,8 @@
   "dependencies": {
     "@checkstack/common": "workspace:*",
     "@orpc/contract": "^1.15.7",
-    "zod": "^4.0.0"
+    "zod": "^4.0.0",
+    "@checkstack/frontend-api": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",

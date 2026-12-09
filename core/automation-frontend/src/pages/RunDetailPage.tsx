@@ -42,6 +42,7 @@ import {
 import { formatDistanceToNow } from "date-fns";
 import { RunStatusPill } from "./run-status-pill";
 import { formatDuration } from "./run-duration";
+import { RunExplanationCard } from "../components/RunExplanationCard";
 
 const noop = (): void => {
   return;
@@ -213,6 +214,12 @@ const RunDetailContent: React.FC = () => {
               </AlertDescription>
             </Alert>
           )}
+
+          <RunExplanationCard
+            automationId={automationId}
+            runId={runId}
+            runStatus={query.data.run.status}
+          />
 
           <Card>
             <CardHeader className="border-b">

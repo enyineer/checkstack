@@ -168,3 +168,4 @@ export * from "./dashboard-data-sources";
 export * from "./health-status-frame";
 export * from "./health-metrics-frame";
 export * from "./status-kind";
+export * from "./tour";

@@ -67,7 +67,7 @@ Home-style widgets that show data have a wall form:
 A panel shows **Not available on wall screens** when it cannot be drawn from data on the server:
 
 - Panels of a data source that has no wall reader. Health status, health metrics, SLO objectives, metric streams, logs and traces have one.
-- The **Welcome** widget, which holds personal tips and the getting-started checklist of a signed-in user.
+- The **Welcome** widget, which holds personal tips for a signed-in user (the first-run guidance is the [welcome tour](/checkstack/user-guide/concepts/welcome-tour/)).
 - The **Recent activity** widget, a live feed of check runs that a browser receives while it is open and that has no history to read.
 - Widgets contributed by other plugins that do not offer a wall form.
 

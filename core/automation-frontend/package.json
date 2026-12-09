@@ -16,10 +16,11 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@checkstack/ai-common": "workspace:*",
+    "@checkstack/ai-frontend": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/auth-frontend": "workspace:*",
     "@checkstack/automation-common": "workspace:*",
-    "@checkstack/ai-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/gitops-frontend": "workspace:*",
@@ -28,6 +29,7 @@
     "@checkstack/secrets-frontend": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
     "@checkstack/template-engine": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^8.0.0",

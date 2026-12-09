@@ -127,6 +127,8 @@ import { createHealthCheckCache } from "./cache";
 import { createHeartbeatReader } from "./heartbeat";
 import { createCachedScope } from "@checkstack/cache-utils";
 import { inArray, ilike } from "drizzle-orm";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { healthcheckTourContribution } from "@checkstack/healthcheck-common";
 
 // Store emitHook reference for use during Phase 2 init
 let storedEmitHook: EmitHookFn | undefined;
@@ -149,6 +151,8 @@ let healthEntityService: HealthCheckService | undefined;
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(healthcheckTourContribution);
     // Opt-in anonymous usage reporting: contribute bucketed sizes (see
     // usage-reporting-backend). Inert unless an admin opted in.
     const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);

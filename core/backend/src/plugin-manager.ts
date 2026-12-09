@@ -236,6 +236,8 @@ export class PluginManager {
       pluginRpcRouters: this.pluginRpcRouters,
       pluginHttpHandlers: this.pluginHttpHandlers,
       pluginContractRegistry: this.pluginContractRegistry,
+      getPluginTitle: (pluginId) =>
+        this.pluginMetadataRegistry.get(pluginId)?.title,
     });
     this.collectorRegistry = registries.collectorRegistry;
     this.wsStore = registries.wsStore;
@@ -373,6 +375,13 @@ export class PluginManager {
    */
   getAllContracts(): Map<string, AnyContractRouter> {
     return new Map(this.pluginContractRegistry);
+  }
+
+  /** Display titles of the registered plugins (`pluginId -> title`), for the API reference. */
+  getPluginTitles(): Map<string, string> {
+    return new Map(
+      [...this.pluginMetadataRegistry].map(([id, meta]) => [id, meta.title ?? id]),
+    );
   }
 
   /**

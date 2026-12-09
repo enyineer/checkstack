@@ -31,9 +31,9 @@
   "dependencies": {
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/command-backend": "workspace:*",
     "@checkstack/cache-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",
+    "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/ingest-utils": "workspace:*",
     "@checkstack/queue-api": "workspace:*",
@@ -43,6 +43,7 @@
     "@checkstack/secrets-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*",
+    "@checkstack/tips-backend": "workspace:*",
     "@orpc/client": "1.15.0",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.1",

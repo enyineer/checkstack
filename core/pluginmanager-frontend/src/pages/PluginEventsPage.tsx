@@ -8,6 +8,7 @@ import {
   EmptyState,
   ListEmptyState,
   StatusBadge,
+  formatDateTime,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -62,8 +63,8 @@ const PluginEventsPageContent: React.FC = () => {
       header: "When",
       cellClassName: "font-mono text-xs text-muted-foreground tabular-nums",
       sortValue: (e) => new Date(e.createdAt).getTime(),
-      searchValue: (e) => new Date(e.createdAt).toLocaleString(),
-      cell: (e) => new Date(e.createdAt).toLocaleString(),
+      searchValue: (e) => formatDateTime(e.createdAt),
+      cell: (e) => formatDateTime(e.createdAt),
     },
     {
       id: "plugin",
@@ -162,7 +163,7 @@ const PluginEventsPageContent: React.FC = () => {
                 {e.action} - <code className="text-xs">{e.phase}</code>
               </div>
               <div className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
-                {new Date(e.createdAt).toLocaleString()}
+                {formatDateTime(e.createdAt)}
               </div>
               <div className="mt-1 text-xs text-muted-foreground">
                 Instance: {e.instanceId}

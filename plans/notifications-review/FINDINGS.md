@@ -33,9 +33,9 @@ Scope: in-app notifications (inbox, bell, subscriptions) and the external channe
 
 All renderers are pure functions with payload, escaping and truncation tests.
 
-## 4. Remaining proposals
+## 4. Remaining proposals (done)
 
-- Digest / quiet hours for external channels.
-- Slack interactive acknowledge buttons.
-- Thread replies for incident updates (needs stored message ids).
-- Delivery-attempts filter by channel and status.
+- Done: digest and quiet hours for external channels. Per user, with a time zone; hourly and daily digest modes per channel; critical bypass; durable Postgres state and a claim-based flush job (exactly once across pods); native digest rendering per channel. Settings > Personal > Notifications > Delivery schedule.
+- Done: interactive Acknowledge buttons for Slack, Discord and Telegram (Teams cannot: Graph chats carry no action buttons). Signatures verified (Slack signing secret, Discord Ed25519 public key, Telegram secret token), replays rejected, clicker mapped through a confirmed account link, action run as that user through the real `triage.acknowledge` procedure path.
+- Done: thread replies for incident and maintenance updates. External message id stored per (thread, channel, recipient); Slack bot mode and Telegram reply, Discord references and edits the original, SMTP uses In-Reply-To and References, Teams prefixes the title; fallback to a new message when the original is gone.
+- Done: delivery attempts filter by channel, status and time range, server-side before paging, with indexes.

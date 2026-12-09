@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  DOCKED_PANEL_CLASS,
   PANEL_PARAM,
   closePanelParams,
   matchesShortcut,
@@ -71,5 +72,13 @@ describe("matchesShortcut", () => {
     expect(
       matchesShortcut({ shortcut: "mod+j", event: key({ metaKey: true, key: "k" }) }),
     ).toBe(false);
+  });
+});
+
+describe("DOCKED_PANEL_CLASS", () => {
+  it("is full width below sm and capped to its container, never a fixed 380px overflow", () => {
+    expect(DOCKED_PANEL_CLASS).toContain("max-sm:w-full");
+    expect(DOCKED_PANEL_CLASS).toContain("max-sm:inset-0");
+    expect(DOCKED_PANEL_CLASS).toContain("max-w-full");
   });
 });

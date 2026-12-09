@@ -65,6 +65,8 @@ import {
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { registerDependencyGitOpsKinds } from "./dependency-gitops-kinds";
 import { createDependencyTriageSource } from "./triage-source";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { dependencyTourContribution } from "@checkstack/dependency-common";
 
 // =============================================================================
 // Plugin Definition
@@ -84,6 +86,8 @@ let dependencyServiceRef: DependencyService | undefined;
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(dependencyTourContribution);
     env.registerAccessRules(dependencyAccessRules);
     env.registerCapabilities(Object.values(dependencyCapabilities));
     env.registerSubscriptionSpecs([

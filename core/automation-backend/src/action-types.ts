@@ -200,6 +200,17 @@ export interface RegisteredTrigger<TPayload = unknown, TConfig = unknown>
 
 // ─── Actions ───────────────────────────────────────────────────────────────
 
+/** What a dry run reports instead of performing the action. */
+export interface DryRunReport {
+  /** One or two sentences: what would happen if the step ran for real. */
+  summary: string;
+  /**
+   * The exact request, payload or entity diff that would be sent or written
+   * (secrets redacted). Omit for steps with nothing structured to show.
+   */
+  payload?: unknown;
+}
+
 /**
  * Result returned by an action's `execute` callback.
  *
@@ -212,6 +223,13 @@ export interface RegisteredTrigger<TPayload = unknown, TConfig = unknown>
  */
 export interface ActionResult<TArtifact = unknown> {
   success: boolean;
+  /**
+   * Only set by an action's `dryRun`: a readable summary of what `execute`
+   * would do plus the exact payload/request/diff it would send. Surfaced by the
+   * editor's "Test this step" panel and the assistant. Build it with
+   * `dryRunPlan` / `dryRunProblems` from `dry-run.ts`.
+   */
+  dryRun?: DryRunReport;
   /** Produced artifact data; validated against the action's `produces` type. */
   artifact?: TArtifact;
   /** External system identifier — exposed in run-step logs for audit. */
@@ -387,6 +405,20 @@ export interface ActionDefinition<
    * is satisfied by an exact match or the `"*"` admin wildcard.
    */
   requiredAccessRules?: string[];
+
+  /**
+   * Optional side-effect-free simulation of `execute`, used by the editor's
+   * "test this step" and the assistant. Declaring it is what makes an action
+   * `supportsDryRun`: it receives the same rendered context as `execute` but
+   * MUST NOT change anything outside the platform (no external calls that
+   * write, no notifications). Return what `execute` would have returned
+   * (success, artifact) plus an explanatory `error` on failure. Actions with
+   * side effects and no dry run can only be previewed (rendered inputs) or
+   * executed after an explicit confirmation.
+   */
+  dryRun?: (
+    context: ActionExecutionContext<TConfig>,
+  ) => Promise<ActionResult<TArtifact>>;
 
   /**
    * Run the action.

@@ -8,7 +8,12 @@ import {
 import {
   AnomalySettingsSchema,
   AnomalyFieldConfigSchema,
+  pluginMetadata,
 } from "@checkstack/anomaly-common";
+import {
+  healthcheckAnomalyExtensionDocs,
+  systemAnomalyExtensionDocs,
+} from "./anomaly-gitops-docs";
 import type { CollectorRegistry } from "@checkstack/backend-api";
 import type { AnomalyService } from "./service";
 
@@ -39,7 +44,22 @@ const healthcheckRefSchema = z
 // Declares the *template-level* AnomalySettings for a Healthcheck. GitOps is
 // the source of truth, so the entire AnomalySettings record is replaced.
 
-const healthcheckAnomalyExtensionSchema = AnomalySettingsSchema.optional();
+const healthcheckAnomalyExtensionSchema = AnomalySettingsSchema.extend({
+  enabled: AnomalySettingsSchema.shape.enabled.describe(
+    "Turn anomaly detection for this check on or off (default true).",
+  ),
+  baselineWindow: AnomalySettingsSchema.shape.baselineWindow.describe(
+    "How far back the baseline of normal behaviour looks, for example 7d (default 7d).",
+  ),
+  notify: AnomalySettingsSchema.shape.notify.describe(
+    "Notify subscribers when an anomaly is confirmed (default true).",
+  ),
+  fieldOverrides: AnomalySettingsSchema.shape.fieldOverrides.describe(
+    "Per result field overrides, keyed by the field name (for example responseTimeMs).",
+  ),
+})
+  .optional()
+  .describe("Anomaly detection defaults for this health check.");
 type HealthcheckAnomalyExtension = z.infer<
   typeof healthcheckAnomalyExtensionSchema
 >;
@@ -52,6 +72,7 @@ export function buildHealthcheckAnomalyExtension(
     kind: "Healthcheck",
     namespace: "anomaly",
     specSchema: healthcheckAnomalyExtensionSchema,
+    docs: healthcheckAnomalyExtensionDocs,
 
     reconcile: async ({
       extensionSpec,
@@ -79,10 +100,16 @@ export function buildHealthcheckAnomalyExtension(
 
 const systemAnomalyEntrySchema = z.object({
   healthcheckRef: healthcheckRefSchema,
-  enabled: z.boolean().optional(),
-  baselineWindow: z.string().optional(),
-  notify: z.boolean().optional(),
-  fieldOverrides: z.record(z.string(), AnomalyFieldConfigSchema).optional(),
+  enabled: z.boolean().optional().describe("Override: turn detection on or off for this system."),
+  baselineWindow: z
+    .string()
+    .optional()
+    .describe("Override: baseline window for this system, for example 7d."),
+  notify: z.boolean().optional().describe("Override: notify on confirmed anomalies for this system."),
+  fieldOverrides: z
+    .record(z.string(), AnomalyFieldConfigSchema)
+    .optional()
+    .describe("Override: per result field settings, keyed by the field name."),
 });
 
 const systemAnomalyExtensionSchema = z.array(systemAnomalyEntrySchema).optional();
@@ -97,6 +124,7 @@ export function buildSystemAnomalyExtension(
     kind: "System",
     namespace: "anomaly",
     specSchema: systemAnomalyExtensionSchema,
+    docs: systemAnomalyExtensionDocs,
 
     reconcile: async ({
       extensionSpec,
@@ -229,6 +257,12 @@ export function registerAnomalyGitOpsKinds({
 }: AnomalyGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKindExtension(buildHealthcheckAnomalyExtension(deps));
-  kindRegistry.registerKindExtension(buildSystemAnomalyExtension(deps));
+  kindRegistry.registerKindExtension(
+    buildHealthcheckAnomalyExtension(deps),
+    pluginMetadata,
+  );
+  kindRegistry.registerKindExtension(
+    buildSystemAnomalyExtension(deps),
+    pluginMetadata,
+  );
 }

@@ -181,6 +181,12 @@ jobs:
         if: success() || failure()
         run: bun run check:ia 2>&1 | tee -a "$OUT"
 
+      # Every listed route is in a welcome-tour chapter or exempted with a
+      # reason; every chapter anchor exists (docs: developer-guide/frontend/tour-chapters).
+      - name: Welcome tour covers every route
+        if: success() || failure()
+        run: bun run check:tour 2>&1 | tee -a "$OUT"
+
       # Platform packages never depend on domain packages
       # (.claude/rules/dependencies.md).
       - name: Platform packages do not depend on domain packages
@@ -191,6 +197,12 @@ jobs:
       - name: Every procedure declares its AI exposure
         if: success() || failure()
         run: bun run check:ai-exposure 2>&1 | tee -a "$OUT"
+
+      # Every procedure has an API summary (meta.docs / meta.ai.description) so
+      # the API reference, OpenAPI and MCP tools explain every endpoint.
+      - name: Every procedure is documented
+        if: success() || failure()
+        run: bun run check:api-docs 2>&1 | tee -a "$OUT"
 
       # No breaking change inside a released contract version. `--base` also
       # compares against the target branch's snapshots, so a PR cannot hide a

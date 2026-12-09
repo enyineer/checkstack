@@ -209,6 +209,7 @@ const SatelliteListPageContent: React.FC = () => {
     <Tip
       plugin={satellitePluginMetadata}
       id="create"
+      gate={{ procedure: SatelliteApi.contract.createSatellite }}
       title="Run checks from anywhere"
       description="A satellite is a small Checkstack agent you deploy somewhere this server can't reach directly - another region, a customer site, an air-gapped network. Once registered, you can pin specific health checks to it."
       side="bottom"

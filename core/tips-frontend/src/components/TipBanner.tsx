@@ -3,6 +3,7 @@ import { Button, cn } from "@checkstack/ui";
 import type { PluginMetadata } from "@checkstack/common";
 import { Lightbulb, X } from "lucide-react";
 import { useTipState } from "../hooks/useTipState";
+import { TipGateResolver, type TipGate } from "./TipGateResolver";
 
 export interface TipBannerProps {
   /**
@@ -28,6 +29,22 @@ export interface TipBannerProps {
   actionHint?: React.ReactNode;
   icon?: React.ReactNode;
   className?: string;
+  /**
+   * Who the banner is for. REQUIRED when the banner has an `action` (enforced
+   * by the tip-gate audit test) and whenever the text suggests something the
+   * reader may not be allowed to do. When the verdict is false the banner is
+   * hidden, or shows `readOnly` text when given. See {@link TipGate}.
+   */
+  gate?: TipGate;
+  /**
+   * What a reader without the gate's access sees instead: no action, wording
+   * for someone who can look but not change. Omit to hide the banner from them.
+   */
+  readOnly?: {
+    title?: string;
+    description?: React.ReactNode;
+    actionHint?: React.ReactNode;
+  };
 }
 
 /**
@@ -36,7 +53,7 @@ export interface TipBannerProps {
  * which makes it appropriate for "first-time on this page" coaching where
  * there's no ongoing UI element to attach to.
  */
-export const TipBanner: React.FC<TipBannerProps> = ({
+const TipBannerBody: React.FC<Omit<TipBannerProps, "gate" | "readOnly">> = ({
   plugin,
   id,
   title,
@@ -106,3 +123,33 @@ export const TipBanner: React.FC<TipBannerProps> = ({
     </div>
   );
 };
+
+/**
+ * The public banner: applies the optional `gate` (see {@link TipGate}) and then
+ * renders the banner. Without a verdict yet, or when the reader may not do what
+ * the banner suggests, nothing is rendered (unless `readOnly` text is given).
+ */
+export const TipBanner: React.FC<TipBannerProps> = ({
+  gate,
+  readOnly,
+  ...rest
+}) => (
+  <TipGateResolver gate={gate}>
+    {({ allowed, loading }) => {
+      if (loading) return <></>;
+      if (allowed) return <TipBannerBody {...rest} />;
+      if (readOnly) {
+        return (
+          <TipBannerBody
+            {...rest}
+            title={readOnly.title ?? rest.title}
+            description={readOnly.description ?? rest.description}
+            actionHint={readOnly.actionHint ?? rest.actionHint}
+            action={undefined}
+          />
+        );
+      }
+      return <></>;
+    }}
+  </TipGateResolver>
+);

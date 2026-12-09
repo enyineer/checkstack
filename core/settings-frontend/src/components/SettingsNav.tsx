@@ -72,6 +72,7 @@ export function SettingsNav({
                   <li key={page.id}>
                     <Link
                       to={resolveSettingsPath({ page })}
+                      data-tour={`nav:settings:${page.id}`}
                       aria-current={current ? "page" : undefined}
                       className={cn(
                         "flex h-[30px] items-center gap-2 rounded px-2 text-sm",

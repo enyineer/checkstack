@@ -92,6 +92,62 @@ export interface NotificationPayload {
    * Examples: "password-reset", "healthcheck.alert", "maintenance.reminder"
    */
   type: string;
+  /**
+   * Threading context, set by the platform for notifications that belong to a
+   * thread (an incident's timeline). Strategies that can reply in a thread
+   * (Slack `thread_ts`, Telegram `reply_to_message_id`, email `In-Reply-To`)
+   * post this message as a follow-up of {@link NotificationThreadContext.root}
+   * and report the root they established through
+   * {@link NotificationDeliveryResult.threadRoot}. Strategies without a thread
+   * concept ignore it and send a normal message.
+   */
+  thread?: NotificationThreadContext;
+  /**
+   * Interactive controls to render on the message. Only set when the strategy
+   * declares {@link NotificationStrategy.interactions} and the platform can
+   * map clicks back to Checkstack users. Strategies without interactivity
+   * ignore it.
+   */
+  interactive?: NotificationInteractive;
+}
+
+/**
+ * A message the strategy previously sent on this channel to this recipient,
+ * identified by whatever the channel needs to address it again.
+ */
+export interface NotificationThreadRef {
+  /** Channel-native message id (Slack `ts`, Telegram `message_id`, email `Message-ID`). */
+  externalId: string;
+  /**
+   * Extra coordinates the channel needs to address the message (Slack
+   * `channel`, Discord `channelId` / `guildId`). String values only; stored as
+   * is and handed back on the next send.
+   */
+  meta?: Record<string, string>;
+}
+
+/** Where a message sits in its thread. */
+export interface NotificationThreadContext {
+  /**
+   * `start`: no root exists yet, this message becomes the root.
+   * `update`: a follow-up of `root`.
+   * `resolve`: the closing follow-up of `root`; strategies that can edit or
+   * mark the root (Discord edit, Telegram edit) do so.
+   */
+  event: "start" | "update" | "resolve";
+  /** The thread root previously stored for this (thread, channel, recipient). */
+  root?: NotificationThreadRef;
+}
+
+/** Interactive controls rendered by strategies that support them. */
+export interface NotificationInteractive {
+  /**
+   * An "Acknowledge" button. `actionId` is the opaque, server-stored handle the
+   * button carries back (a UUID, 36 chars, safe for Telegram's 64-byte
+   * `callback_data`). It is NOT a credential: the clicker is identified by the
+   * channel's verified signature and authorized as that Checkstack user.
+   */
+  acknowledge?: { actionId: string; label?: string };
 }
 
 /**
@@ -102,6 +158,14 @@ export interface NotificationDeliveryResult {
   success: boolean;
   /** Strategy-specific external message ID for tracking */
   externalId?: string;
+  /**
+   * The thread root this send established (or re-established after the stored
+   * root turned out to be gone). The platform stores it per (thread, channel,
+   * recipient) and passes it back as `notification.thread.root` on the next
+   * message of the same thread. Leave undefined when the message was a reply to
+   * an existing root, or when the channel has no thread concept.
+   */
+  threadRoot?: NotificationThreadRef;
   /** Error message if send failed */
   error?: string;
   /** For rate limiting or retry logic (milliseconds) */
@@ -138,6 +202,143 @@ export interface NotificationSendContext<
   layoutConfig: TLayoutConfig | undefined;
   /** Logger for strategy to log errors and diagnostics */
   logger: Logger;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Digests
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/** Why a digest is being delivered. */
+export type NotificationDigestReason =
+  | "quiet-hours-ended"
+  | "hourly"
+  | "daily";
+
+/**
+ * Notifications held for a recipient and delivered together as ONE message.
+ * `items` are the held notifications (capped by the platform); `totalCount` is
+ * the true number held, so renderers can say "and 14 more".
+ */
+export interface NotificationDigest {
+  reason: NotificationDigestReason;
+  /** Held notifications, oldest first, at most the platform cap. */
+  items: NotificationPayload[];
+  /** How many notifications were held in total (>= items.length). */
+  totalCount: number;
+  /** Highest importance among ALL held notifications. */
+  importance: "info" | "warning" | "critical";
+  /** When the oldest held notification was created (ISO 8601). */
+  windowStart: string;
+  /** When the digest was assembled (ISO 8601). */
+  windowEnd: string;
+  /** Absolute link to the in-app inbox, when the platform base URL is known. */
+  inboxUrl?: string;
+}
+
+/** Context passed to a strategy's optional `sendDigest()`. */
+export interface NotificationDigestSendContext<
+  TConfig,
+  TUserConfig = undefined,
+  TLayoutConfig = undefined
+> {
+  user: NotificationSendContext<TConfig, TUserConfig, TLayoutConfig>["user"];
+  contact: string;
+  digest: NotificationDigest;
+  strategyConfig: TConfig;
+  userConfig: TUserConfig | undefined;
+  layoutConfig: TLayoutConfig | undefined;
+  logger: Logger;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Interactions (buttons that call back into Checkstack)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/** A raw inbound HTTP request from a chat platform. The body is the EXACT bytes received (signatures cover them). */
+export interface NotificationInteractionRequest {
+  method: string;
+  url: string;
+  headers: Headers;
+  rawBody: string;
+}
+
+/** A response the platform returns to the chat platform. */
+export interface NotificationInteractionHttpResponse {
+  status: number;
+  headers?: Record<string, string>;
+  body: string;
+  /**
+   * After answering, POST this JSON body to `url` (Slack's `response_url`,
+   * which is how a `block_actions` request is answered). The platform sends it
+   * through its SSRF-guarded egress, only for `https` URLs.
+   */
+  followUp?: { url: string; body: unknown };
+}
+
+/** The person who clicked, as the chat platform identified them. */
+export interface NotificationInteractionActor {
+  /** Stable platform user id (Slack `U123`, Discord user id, Telegram user id). */
+  externalUserId: string;
+  displayName?: string;
+}
+
+/** What happened when the platform tried to apply the clicked action. */
+export type NotificationInteractionOutcome =
+  | { status: "done"; message: string }
+  | { status: "already-done"; message: string }
+  | { status: "unlinked"; message: string; linkUrl: string }
+  | { status: "forbidden"; message: string }
+  | { status: "expired"; message: string }
+  | { status: "failed"; message: string };
+
+/**
+ * Result of verifying and parsing an inbound interaction request. Verification
+ * (signature, timestamp freshness) happens inside the strategy, which owns the
+ * platform's scheme; an unverified request is always a `respond` with 401.
+ */
+export type NotificationInteractionParseResult =
+  | {
+      /** A reply that needs no Checkstack action: handshake, ping, rejection. */
+      kind: "respond";
+      response: NotificationInteractionHttpResponse;
+    }
+  | {
+      kind: "acknowledge";
+      /** The `actionId` the clicked button carried. */
+      actionId: string;
+      actor: NotificationInteractionActor;
+      /**
+       * Unique key of this signed delivery (Slack timestamp+signature, Discord
+       * interaction id, Telegram update id). The platform stores it and rejects
+       * a second request with the same key (replay protection).
+       */
+      replayKey: string;
+      /** Render the platform-native reply for the outcome (an ephemeral message). */
+      reply: (
+        outcome: NotificationInteractionOutcome,
+      ) => NotificationInteractionHttpResponse;
+    };
+
+/** Inbound-interaction support of a strategy (buttons that call Checkstack). */
+export interface NotificationInteractionHandler<TConfig = unknown> {
+  /**
+   * Verify the request's authenticity and parse it. MUST reject (401) anything
+   * whose signature does not verify against `strategyConfig`, and anything
+   * older than the replay window. MUST NOT throw on malformed input; return a
+   * `respond` with 400 instead.
+   */
+  handle(args: {
+    request: NotificationInteractionRequest;
+    strategyConfig: TConfig;
+    now: Date;
+    logger: Logger;
+  }): Promise<NotificationInteractionParseResult>;
+  /**
+   * Whether the channel is set up for buttons (its signing secret / public key
+   * is configured). The platform only renders buttons for strategies that
+   * report `true`.
+   */
+  isEnabled(args: { strategyConfig: TConfig }): boolean;
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -345,6 +546,23 @@ export interface NotificationStrategy<
   send(
     context: NotificationSendContext<TConfig, TUserConfig, TLayoutConfig>
   ): Promise<NotificationDeliveryResult>;
+
+  /**
+   * Deliver several held notifications as ONE native digest message (a Discord
+   * embed list, Slack blocks, a Telegram list, an email section, a Teams card).
+   * Optional: without it the platform folds the items into a single plain
+   * notification and calls `send()`.
+   */
+  sendDigest?(
+    context: NotificationDigestSendContext<TConfig, TUserConfig, TLayoutConfig>
+  ): Promise<NotificationDeliveryResult>;
+
+  /**
+   * Inbound button support (an "Acknowledge" button that calls back into
+   * Checkstack). Optional; see {@link NotificationInteractionHandler}. The
+   * platform serves it at `/api/notification/interactions/<qualifiedId>`.
+   */
+  interactions?: NotificationInteractionHandler<TConfig>;
 
   /**
    * OAuth configuration for strategies that use OAuth linking.

@@ -197,7 +197,7 @@ Two optional metadata fields shape the panel around it:
 - `minSize: { w, h }`: the smallest grid size it can be resized to (default 2 x 2).
 - `chrome: "none"`: render without the bordered card and title header, straight onto the dashboard. Use it for layout elements; the built-in **Section header** (`dashboards.section`) and **Divider** (`dashboards.divider`) do, drawing the panel title themselves. In edit mode a chromeless panel gets a dashed outline and is dragged by its whole body. The panel editor only swaps a chromeless visualization with other chromeless ones. Call `onTimeRangeChange` to let the user zoom the dashboard from your chart. Parse `options` with a zod schema whose fields all have defaults, so old or partial panels keep rendering.
 
-Visualizations must follow the [performance rules](/checkstack/developer-guide/frontend/performance/): check `usePerformance().isLowPower` and drop animations and transitions when it is true. Use the theme tokens (`hsl(var(--chart-1))` and friends) rather than fixed colors.
+Visualizations must follow the [performance rules](/checkstack/developer-guide/frontend/performance/): check `usePerformance().isLowPower` and drop animations and transitions when it is true. Use the theme tokens (`hsl(var(--chart-1))` and friends) rather than fixed colors. For a multi-series chart, build on `MultiSeriesChart` and `SeriesLegend` from `@checkstack/ui` (the built-in time series panel does) instead of a charting library.
 
 ## AI agents
 

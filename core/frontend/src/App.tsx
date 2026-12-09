@@ -59,6 +59,7 @@ import {
   PerformanceProvider,
   ThemeProvider,
   DensityProvider,
+  TimeZoneBoundary,
   Alert,
   AlertContent,
   AlertDescription,
@@ -636,6 +637,7 @@ function AppWithApis() {
         useAccess: () => ({ loading: false, allowed: true }),
         useCanAccessType: () => ({ loading: false, allowed: true }),
         useSurfaceAccess: () => ({ loading: false, allowed: true }),
+          useUsableAccess: () => ({ loading: false, allowed: true }),
         useRouteAccess: () => ({ loading: false, allowed: true }),
         useResourceAccess: () => ({
           loading: false,
@@ -738,7 +740,11 @@ function AppWithApis() {
               <SignalAutoInvalidator />
               <ToastProvider>
                 <PerformanceProvider>
-                  <AppContent />
+                  {/* A changed display time zone remounts the app content so every
+                      timestamp re-renders in the new zone. */}
+                  <TimeZoneBoundary>
+                    <AppContent />
+                  </TimeZoneBoundary>
                 </PerformanceProvider>
               </ToastProvider>
             </SignalProvider>

@@ -38,6 +38,9 @@
       "path": "../telemetry-frontend"
     },
     {
+      "path": "../tips-common"
+    },
+    {
       "path": "../tracestream-common"
     },
     {

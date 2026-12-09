@@ -9,6 +9,7 @@ import {
   type ActionPath,
   type ArtifactTypeInfo,
   type AutomationDefinition,
+  type ExampleScopeResult,
   type TriggerInfo,
   type VariableEntry,
 } from "@checkstack/automation-common";
@@ -24,6 +25,12 @@ import {
   flattenScopeToFields,
 } from "./template-helpers";
 import { createTemplateCompletionProvider } from "./template-completion";
+import {
+  attachExamples,
+  formatExample,
+  lookupExample,
+  resolveExampleValues,
+} from "./example-values";
 import { generateAutomationContextTypes } from "../script-context";
 
 /**
@@ -51,6 +58,8 @@ interface RegistryContextValue {
    * unsaved automation. Used by the script-test "Load from run" picker.
    */
   automationId?: string;
+  /** Last-run (redacted) or schema-built example values, once loaded. */
+  exampleScope?: ExampleScopeResult;
 }
 
 const RegistryContext = React.createContext<RegistryContextValue | null>(null);
@@ -63,6 +72,13 @@ export const AutomationRegistryProvider: React.FC<{
   const triggers = client.listTriggers.useQuery();
   const actions = client.listActions.useQuery();
   const artifactTypes = client.listArtifactTypes.useQuery();
+  // Example values for the pickers: the automation's last real run, redacted
+  // by the backend. A never-saved automation has none (schema samples are
+  // used instead, client-side).
+  const exampleScope = client.getExampleScope.useQuery(
+    { automationId: automationId ?? "" },
+    { enabled: Boolean(automationId), gcTime: 0 },
+  );
 
   const value = React.useMemo<RegistryContextValue>(
     () => ({
@@ -72,8 +88,9 @@ export const AutomationRegistryProvider: React.FC<{
       loading:
         triggers.isLoading || actions.isLoading || artifactTypes.isLoading,
       automationId,
+      exampleScope: exampleScope.data,
     }),
-    [triggers, actions, artifactTypes, automationId],
+    [triggers, actions, artifactTypes, automationId, exampleScope.data],
   );
 
   return (
@@ -142,8 +159,14 @@ export function useVariableScope(args: {
    */
   shellEnvVars: ShellEnvVar[];
 } {
-  const { triggers, actions, artifactTypes } = useAutomationRegistry();
+  const { triggers, actions, artifactTypes, exampleScope } =
+    useAutomationRegistry();
   return React.useMemo(() => {
+    const exampleValues = resolveExampleValues({
+      result: exampleScope,
+      events: args.definition.triggers.map((t) => t.event),
+      triggers,
+    });
     const scope = resolveVariableScope({
       definition: args.definition,
       triggers,
@@ -151,7 +174,18 @@ export function useVariableScope(args: {
       artifactTypes,
       path: args.path,
     });
-    const fields = flattenScopeToFields(scope);
+    const fields = flattenScopeToFields(scope).map((field) => {
+      if (!exampleValues) return field;
+      const text = formatExample(
+        lookupExample({ ref: field.templateRef, values: exampleValues }),
+      );
+      return text === undefined
+        ? field
+        : {
+            ...field,
+            example: `${text} (${exampleValues.kind === "last-run" ? "last run" : "schema example"})`,
+          };
+    });
     const { typeDefinitions } = generateAutomationContextTypes({
       definition: args.definition,
       triggers,
@@ -170,7 +204,10 @@ export function useVariableScope(args: {
         description: f.description,
         enumValues: f.enumValues,
       })),
-      variableNodes: scope.entries.map((child) => toNode(child)),
+      variableNodes: attachExamples({
+        nodes: scope.entries.map((child) => toNode(child)),
+        values: exampleValues,
+      }),
       templateCompletion: createTemplateCompletionProvider({
         fields,
         filters: [...TEMPLATE_FILTERS],
@@ -184,7 +221,7 @@ export function useVariableScope(args: {
       typeDefinitions,
       shellEnvVars: fieldsToShellEnvVars(fields),
     };
-  }, [args.definition, args.path, triggers, actions, artifactTypes]);
+  }, [args.definition, args.path, triggers, actions, artifactTypes, exampleScope]);
 }
 
 function toNode(entry: VariableEntry): VariableNode {

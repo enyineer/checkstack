@@ -22,11 +22,12 @@
     "@checkstack/notification-backend": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/status-page-common": "workspace:*",
-    "drizzle-orm": "^0.45.0",
-    "zod": "^4.2.1",
-    "@orpc/server": "1.15.0",
+    "@checkstack/tips-backend": "workspace:*",
+    "@checkstack/usage-reporting-backend": "workspace:*",
     "@orpc/client": "1.15.0",
-    "@checkstack/usage-reporting-backend": "workspace:*"
+    "@orpc/server": "1.15.0",
+    "drizzle-orm": "^0.45.0",
+    "zod": "^4.2.1"
   },
   "devDependencies": {
     "@checkstack/drizzle-helper": "workspace:*",

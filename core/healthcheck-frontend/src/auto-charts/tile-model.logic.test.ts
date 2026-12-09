@@ -216,6 +216,38 @@ describe("buildTileModels: distribution tiles", () => {
   });
 });
 
+describe("buildTileModels: share wording", () => {
+  test("a tiny non-zero share is never shown as 0%", () => {
+    const [tile] = buildTileModels({
+      fields: [field({ name: "statusCodeCounts", chartType: "bar" })],
+      buckets: [
+        bucket({
+          hour: 0,
+          fields: { statusCodeCounts: { "200": 262_000, "500": 132 } },
+        }),
+      ],
+      baselines: [],
+      instanceKey: INSTANCE,
+    });
+    expect(tile.latestText).toBe("200 · >99.9%");
+  });
+
+  test("a boolean tile reads in terms of the current answer", () => {
+    const [yes] = buildTileModels({
+      fields: [field({ name: "valid", chartType: "boolean" })],
+      buckets: [
+        bucket({ hour: 0, fields: { valid: true } }),
+        bucket({ hour: 1, fields: { valid: false } }),
+        bucket({ hour: 2, fields: { valid: false } }),
+        bucket({ hour: 3, fields: { valid: false } }),
+      ],
+      baselines: [],
+      instanceKey: INSTANCE,
+    });
+    expect(yes.latestText).toBe("No · 75% of the time");
+  });
+});
+
 describe("buildTileModels: boolean tiles", () => {
   test("maps buckets to ok/down cells and summarizes mixed windows", () => {
     const [tile] = buildTileModels({
@@ -229,7 +261,7 @@ describe("buildTileModels: boolean tiles", () => {
       instanceKey: INSTANCE,
     });
     expect(tile.boolCells?.map((c) => c.status)).toEqual(["ok", "down", "ok"]);
-    expect(tile.latestText).toBe("Yes · 67% yes");
+    expect(tile.latestText).toBe("Yes · 67% of the time");
     expect(tile.tone).toBe("ok");
   });
 

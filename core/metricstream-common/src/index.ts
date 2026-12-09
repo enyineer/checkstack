@@ -57,3 +57,4 @@ export * from "./ai-projections";
 export * from "./dashboard-data-source";
 export * from "./metric-frames";
 export * from "./status-kind";
+export * from "./tour";

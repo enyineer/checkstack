@@ -20,12 +20,19 @@
  */
 import { z } from "zod";
 import { configString, Versioned, type Hook } from "@checkstack/backend-api";
-import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
+import {
+  CATALOG_SYSTEM_OPTIONS_RESOLVER,
+  CatalogApi,
+} from "@checkstack/catalog-common";
 import type {
   ActionDefinition,
   TriggerDefinition,
 } from "@checkstack/automation-backend";
-import { makeEntityDrivenTriggerSetup } from "@checkstack/automation-backend";
+import {
+  dryRunPlan,
+  dryRunProblems,
+  makeEntityDrivenTriggerSetup,
+} from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   DEPENDENCY_OPTIONS_RESOLVER,
@@ -225,6 +232,25 @@ export interface DependencyActionDeps {
   getDependencyEntity?: () => EntityHandle<DependencyEdgeState> | undefined;
 }
 
+/**
+ * The exact input handed to `service.createDependency`. Shared by `execute`
+ * and `dryRun` so the dry-run payload cannot drift from the real write.
+ */
+export function planDependencyCreate({
+  config,
+}: {
+  config: DependencyCreateConfig;
+}) {
+  return {
+    sourceSystemId: config.sourceSystemId,
+    targetSystemId: config.targetSystemId,
+    impactType: config.impactType,
+    transitive: config.transitive,
+    label: config.label,
+    healthCheckRules: [],
+  };
+}
+
 export function createDependencyActions(
   deps: DependencyActionDeps,
 ): ActionDefinition<unknown, unknown>[] {
@@ -242,6 +268,53 @@ export function createDependencyActions(
       schema: dependencyCreateConfigSchema,
     }),
     produces: "edge",
+    // Validates both systems (read through the run's service account), the
+    // duplicate edge and the cycle check, then reports the edge it would add.
+    // Writes nothing.
+    dryRun: async ({ config, rpcClient }) => {
+      const request = planDependencyCreate({ config });
+      const problems: string[] = [];
+      const catalog = rpcClient.forPlugin(CatalogApi);
+      for (const [role, systemId] of [
+        ["Source", config.sourceSystemId],
+        ["Target", config.targetSystemId],
+      ] as const) {
+        const system = await catalog
+          .getSystem({ systemId })
+          .catch(() => null);
+        if (!system) {
+          problems.push(
+            `${role} system ${systemId} was not found or the service account may not read it.`,
+          );
+        }
+      }
+      if (problems.length === 0) {
+        const upstream = await deps.service.getDependencies({
+          systemId: config.sourceSystemId,
+          direction: "upstream",
+        });
+        if (upstream.some((d) => d.targetSystemId === config.targetSystemId)) {
+          problems.push(
+            `Dependency already exists between ${config.sourceSystemId} and ${config.targetSystemId}.`,
+          );
+        } else {
+          const cycle = await deps.service.detectCycle({
+            sourceSystemId: config.sourceSystemId,
+            targetSystemId: config.targetSystemId,
+          });
+          if (cycle) {
+            problems.push(
+              `Cannot create dependency: would form a circular chain: ${cycle.join(" → ")}.`,
+            );
+          }
+        }
+      }
+      if (problems.length > 0) return dryRunProblems({ problems });
+      return dryRunPlan({
+        summary: `Would add a ${config.impactType} dependency: ${config.targetSystemId} depends on ${config.sourceSystemId}.`,
+        payload: request,
+      });
+    },
     execute: async ({ config, logger }) => {
       try {
         // Drive the create through the reactive `dependency-edge` entity
@@ -259,14 +332,7 @@ export function createDependencyActions(
           dependencyId,
           apply: async () => {
             created = await deps.service.createDependency(
-              {
-                sourceSystemId: config.sourceSystemId,
-                targetSystemId: config.targetSystemId,
-                impactType: config.impactType,
-                transitive: config.transitive,
-                label: config.label,
-                healthCheckRules: [],
-              },
+              planDependencyCreate({ config }),
               dependencyId,
             );
             return toDependencyEdgeState(created);
@@ -305,6 +371,29 @@ export function createDependencyActions(
       schema: dependencyRemoveConfigSchema,
     }),
     produces: "edge",
+    // Looks the edge up and reports what would be deleted. Deletes nothing.
+    dryRun: async ({ config }) => {
+      const existing = await deps.service.getDependencyById(
+        config.dependencyId,
+      );
+      if (!existing) {
+        return dryRunProblems({
+          problems: [`Dependency not found: ${config.dependencyId}`],
+        });
+      }
+      return dryRunPlan({
+        summary: `Would delete the ${existing.impactType} dependency ${existing.id} (${existing.targetSystemId} depends on ${existing.sourceSystemId}).`,
+        payload: {
+          before: {
+            dependencyId: existing.id,
+            sourceSystemId: existing.sourceSystemId,
+            targetSystemId: existing.targetSystemId,
+            impactType: existing.impactType,
+          },
+          after: null,
+        },
+      });
+    },
     execute: async ({ config, logger }) => {
       const existing = await deps.service.getDependencyById(config.dependencyId);
       if (!existing) {

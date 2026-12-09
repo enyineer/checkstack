@@ -1,7 +1,8 @@
 {
   "extends": "@checkstack/tsconfig/frontend.json",
   "include": [
-    "src"
+    "src",
+    "stories"
   ],
   "references": [
     {
@@ -24,6 +25,9 @@
     },
     {
       "path": "../test-utils-frontend"
+    },
+    {
+      "path": "../tips-common"
     },
     {
       "path": "../triage-common"

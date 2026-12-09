@@ -32,7 +32,7 @@ The breadcrumb row shows where a page sits, for example "Systems > Checkout API"
 
 ## Appearance
 
-Theme (light, dark or automatic), compact density and reduce motion live on **Settings > Personal > Appearance** at `/settings/appearance`. Signed-in users' choices follow them across devices.
+Theme (light, dark or automatic), compact density, the time zone used for charts and timestamps (your local time, UTC or a named zone) and reduce motion live on **Settings > Personal > Appearance** at `/settings/appearance`. Signed-in users' choices follow them across devices.
 
 ## Wall mode
 

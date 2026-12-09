@@ -166,6 +166,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
   return (
     <Card
       data-action-id={id}
+      data-has-errors={hasErrors ? "true" : undefined}
       className={cn(
         "transition-opacity",
         enabled === false && "opacity-60",

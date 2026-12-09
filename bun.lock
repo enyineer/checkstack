@@ -119,6 +119,7 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
@@ -216,6 +217,7 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
@@ -244,6 +246,7 @@
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -265,6 +268,7 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/notification-frontend": "workspace:*",
         "@checkstack/signal-frontend": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.17.0",
@@ -279,11 +283,33 @@
         "typescript": "^5.0.0",
       },
     },
+    "core/api-docs-backend": {
+      "name": "@checkstack/api-docs-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/api-docs-common": "workspace:*",
+        "@checkstack/auth-common": "workspace:*",
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@orpc/server": "1.15.0",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/node": "^26.2.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "core/api-docs-common": {
       "name": "@checkstack/api-docs-common",
       "version": "0.1.31",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "@orpc/contract": "^1.15.7",
+        "zod": "^4.0.0",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -296,16 +322,19 @@
       "version": "0.7.5",
       "dependencies": {
         "@checkstack/api-docs-common": "workspace:*",
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.17.0",
         "react": "19.2.7",
         "react-router": "^8.5.1",
+        "zod": "^4.0.0",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
@@ -350,6 +379,7 @@
       "version": "0.21.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
@@ -368,6 +398,7 @@
         "@checkstack/automation-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "better-auth": "^1.7.7",
         "lucide-react": "^1.17.0",
@@ -407,6 +438,7 @@
         "@checkstack/secrets-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/template-engine": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/usage-reporting-backend": "workspace:*",
@@ -439,6 +471,7 @@
         "@checkstack/integration-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/template-engine": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
@@ -453,6 +486,7 @@
       "version": "0.14.3",
       "dependencies": {
         "@checkstack/ai-common": "workspace:*",
+        "@checkstack/ai-frontend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
@@ -464,6 +498,7 @@
         "@checkstack/secrets-frontend": "workspace:*",
         "@checkstack/signal-frontend": "workspace:*",
         "@checkstack/template-engine": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/sortable": "^8.0.0",
@@ -664,6 +699,7 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/status-page-backend": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/usage-reporting-backend": "workspace:*",
@@ -694,6 +730,7 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
@@ -721,6 +758,7 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/notification-frontend": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/triage-frontend": "workspace:*",
@@ -856,7 +894,9 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
@@ -876,6 +916,7 @@
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/usage-reporting-backend": "workspace:*",
@@ -901,6 +942,7 @@
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "react": "19.2.7",
         "zod": "^4.2.1",
@@ -922,6 +964,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/triage-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
@@ -931,13 +974,13 @@
         "react": "19.2.7",
         "react-grid-layout": "2.3.0",
         "react-router": "^8.5.1",
-        "recharts": "^3.8.1",
         "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
@@ -962,6 +1005,7 @@
         "@checkstack/maintenance-common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
@@ -988,6 +1032,7 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
@@ -1011,6 +1056,7 @@
         "@checkstack/gitops-frontend": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/signal-frontend": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@xyflow/react": "^12.11.0",
@@ -1170,6 +1216,7 @@
       "name": "@checkstack/gitops-backend",
       "version": "0.5.36",
       "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1177,6 +1224,7 @@
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/secrets-backend": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "minimatch": "^11.0.8",
@@ -1199,6 +1247,7 @@
       "version": "0.8.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
@@ -1215,6 +1264,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/gitops-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.17.0",
@@ -1263,6 +1313,7 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/status-page-backend": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/usage-reporting-backend": "workspace:*",
@@ -1301,6 +1352,7 @@
         "@checkstack/satellite-common": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "zod": "^4.2.1",
       },
@@ -1346,6 +1398,7 @@
         "@checkstack/script-packages-frontend": "workspace:*",
         "@checkstack/secrets-frontend": "workspace:*",
         "@checkstack/signal-frontend": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
@@ -1362,6 +1415,7 @@
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
@@ -1389,6 +1443,7 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/status-page-backend": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/usage-reporting-backend": "workspace:*",
@@ -1418,6 +1473,7 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
@@ -1441,6 +1497,7 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/notification-frontend": "workspace:*",
         "@checkstack/signal-frontend": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "date-fns": "^4.4.0",
@@ -1571,6 +1628,7 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/telemetry-backend": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
@@ -1597,6 +1655,7 @@
         "@checkstack/otlp-wire": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -1621,6 +1680,7 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
         "@checkstack/telemetry-frontend": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/tracestream-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@tanstack/react-query": "^5.100.14",
@@ -1661,6 +1721,7 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/status-page-backend": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
@@ -1689,6 +1750,7 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
@@ -1712,6 +1774,7 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/notification-frontend": "workspace:*",
         "@checkstack/signal-frontend": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "date-fns": "^4.4.0",
@@ -1754,6 +1817,7 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/telemetry-backend": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@orpc/client": "1.15.0",
         "@orpc/server": "1.15.0",
@@ -1780,6 +1844,7 @@
         "@checkstack/otlp-wire": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -1803,6 +1868,7 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
         "@checkstack/telemetry-frontend": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/tracestream-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@tanstack/react-query": "^5.100.14",
@@ -1884,6 +1950,7 @@
       "name": "@checkstack/notification-backend",
       "version": "1.8.18",
       "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
         "@checkstack/auth-backend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
@@ -1895,6 +1962,7 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
@@ -1915,6 +1983,7 @@
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
@@ -1933,6 +2002,7 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/signal-frontend": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.17.0",
@@ -2321,6 +2391,7 @@
       "dependencies": {
         "@checkstack/announcement-common": "workspace:*",
         "@checkstack/anomaly-common": "workspace:*",
+        "@checkstack/api-docs-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
         "@checkstack/cache-common": "workspace:*",
@@ -2551,6 +2622,7 @@
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/slo-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
@@ -2577,6 +2649,7 @@
         "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
@@ -2600,6 +2673,7 @@
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/signal-frontend": "workspace:*",
         "@checkstack/slo-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@tanstack/react-query": "^5.100.14",
@@ -2612,6 +2686,7 @@
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
@@ -2628,6 +2703,7 @@
         "@checkstack/notification-backend": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/usage-reporting-backend": "workspace:*",
         "@orpc/client": "1.15.0",
         "@orpc/server": "1.15.0",
@@ -2652,6 +2728,7 @@
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.2.1",
       },
@@ -2671,6 +2748,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/status-page-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@tanstack/react-query": "^5.100.14",
         "lucide-react": "^1.17.0",
@@ -2704,6 +2782,7 @@
         "@checkstack/secrets-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@orpc/client": "1.15.0",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.1",
@@ -2727,6 +2806,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -2745,6 +2825,7 @@
         "@checkstack/satellite-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@tanstack/react-query": "^5.100.14",
         "lucide-react": "^0.469.0",
@@ -2877,7 +2958,9 @@
       "name": "@checkstack/tips-backend",
       "version": "0.3.36",
       "dependencies": {
+        "@checkstack/ai-backend": "workspace:*",
         "@checkstack/auth-backend": "workspace:*",
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2901,6 +2984,7 @@
       "version": "0.4.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "zod": "^4.0.0",
       },
@@ -2914,6 +2998,7 @@
       "name": "@checkstack/tips-frontend",
       "version": "0.5.14",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -2921,12 +3006,20 @@
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.17.0",
         "react": "19.2.7",
+        "react-dom": "19.2.7",
+        "react-router": "^8.5.1",
       },
       "devDependencies": {
+        "@checkstack/catalog-common": "workspace:*",
+        "@checkstack/healthcheck-common": "workspace:*",
+        "@checkstack/notification-common": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
+        "@types/react-dom": "^19.0.0",
         "typescript": "^5.0.0",
       },
     },
@@ -2952,6 +3045,7 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/telemetry-backend": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/tracestream-common": "workspace:*",
         "@checkstack/triage-backend": "workspace:*",
         "@orpc/server": "1.15.0",
@@ -2979,6 +3073,7 @@
         "@checkstack/otlp-wire": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -3002,6 +3097,7 @@
         "@checkstack/logstream-common": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
         "@checkstack/telemetry-frontend": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/tracestream-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@tanstack/react-query": "^5.100.14",
@@ -3039,6 +3135,7 @@
         "@checkstack/command-backend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
@@ -3061,6 +3158,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@orpc/contract": "^1.15.7",
         "react": "19.2.7",
         "zod": "^4.2.1",
@@ -3080,6 +3178,7 @@
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/tips-common": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.17.0",
@@ -4243,6 +4342,8 @@
 
     "@checkstack/anomaly-frontend": ["@checkstack/anomaly-frontend@workspace:core/anomaly-frontend"],
 
+    "@checkstack/api-docs-backend": ["@checkstack/api-docs-backend@workspace:core/api-docs-backend"],
+
     "@checkstack/api-docs-common": ["@checkstack/api-docs-common@workspace:core/api-docs-common"],
 
     "@checkstack/api-docs-frontend": ["@checkstack/api-docs-frontend@workspace:core/api-docs-frontend"],
@@ -5275,8 +5376,6 @@
 
     "@radix-ui/rect": ["@radix-ui/rect@1.1.3", "", {}, "sha512-JtyZR+mqgBibTo8xea3B6ZRmzZiM/YeVBtUkas6zMuXjAlfIFIW2FgqeM9eLyvEaYX66vr6DJMK+4U6LV0KhNw=="],
 
-    "@reduxjs/toolkit": ["@reduxjs/toolkit@2.13.0", "", { "dependencies": { "@standard-schema/spec": "^1.0.0", "@standard-schema/utils": "^0.3.0", "immer": "^11.0.0", "redux": "^5.0.1", "redux-thunk": "^3.1.0", "reselect": "^5.1.0" }, "peerDependencies": { "react": "^16.9.0 || ^17.0.0 || ^18 || ^19", "react-redux": "^7.2.1 || ^8.1.3 || ^9.0.0" }, "optionalPeers": ["react", "react-redux"] }, "sha512-f6jwVRfwW30+tnllz4YcsHHpPYYOE7abcHkyUCovD+P7DyhdAI5prz2Fh/8TLhakjpN+7aIEion1s5L/tvlYlA=="],
-
     "@remix-run/route-pattern": ["@remix-run/route-pattern@0.22.1", "", {}, "sha512-czdGJWh09Lapvcqt7Vb09KlrU2PhRJ8xQaI+AItTuD9aDJ5MAgxnS38lnys6Ll+6RJEqPiaUqTwIQhVLwFvv+w=="],
 
     "@rolldown/binding-android-arm-eabi": ["@rolldown/binding-android-arm-eabi@1.2.14", "", { "os": "android", "cpu": "arm" }, "sha512-aWR+XKH9+rW7m5fWq/5360J3mHycrx/o6xZM2DQFdJnTMdyP7/WzxPjhtLbVWdKo2y612/4U1bWqb3HQhiF7vg=="],
@@ -5338,8 +5437,6 @@
     "@speed-highlight/core": ["@speed-highlight/core@1.2.24", "", {}, "sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
-
-    "@standard-schema/utils": ["@standard-schema/utils@0.3.0", "", {}, "sha512-e7Mew686owMaPJVNNLs55PUvgz371nKgwsc4vxE49zsODpJEnxgxRo2y/OKrqueavXgZNMDVj3DdHFlaSAeU8g=="],
 
     "@storybook/addon-a11y": ["@storybook/addon-a11y@10.5.10", "", { "dependencies": { "@storybook/global": "^5.0.0", "axe-core": "^4.2.0" }, "peerDependencies": { "storybook": "^10.5.10" } }, "sha512-RpRQV5xUbrl6hCiNrd5FSMIo6pnRZ0VZxWvEW/ASLcreGkKUW5jl2AeLCe5YROE2i80s/dU+6VPzOYKrwWNFbQ=="],
 
@@ -5542,8 +5639,6 @@
     "@types/trusted-types": ["@types/trusted-types@2.0.7", "", {}, "sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw=="],
 
     "@types/unist": ["@types/unist@3.0.3", "", {}, "sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q=="],
-
-    "@types/use-sync-external-store": ["@types/use-sync-external-store@0.0.6", "", {}, "sha512-zFDAD+tlpf2r4asuHEj0XH6pY6i0g5NeAHPn+15wk3BV6JA69eERFXC1gyGThDkVa1zCyKr5jox1+2LbV/AMLg=="],
 
     "@types/whatwg-mimetype": ["@types/whatwg-mimetype@3.0.2", "", {}, "sha512-c2AKvDT8ToxLIOUlN51gTiHXflsfIFisS4pO7pDPoKouJCESkhZnEy623gwP9laCy5lnLDAw1vAzu2vM2YLOrA=="],
 
@@ -5975,8 +6070,6 @@
 
     "debug": ["debug@4.4.3", "", { "dependencies": { "ms": "^2.1.3" }, "peerDependencies": { "supports-color": "*" }, "optionalPeers": ["supports-color"] }, "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA=="],
 
-    "decimal.js-light": ["decimal.js-light@2.5.1", "", {}, "sha512-qIMFpTMZmny+MMIitAB6D7iVPEorVw6YQRWkvarTkT4tBeSLLiHzcwj6q0MmYSFCiVpiqPJTJEYIrpcPzVEIvg=="],
-
     "decode-named-character-reference": ["decode-named-character-reference@1.3.0", "", { "dependencies": { "character-entities": "^2.0.0" } }, "sha512-GtpQYB283KrPp6nRw50q3U9/VfOutZOe103qlN7BPP6Ad27xYnOIWv4lPzo8HCAL+mMZofJ9KEy30fq6MfaK6Q=="],
 
     "deep-eql": ["deep-eql@5.0.2", "", {}, "sha512-h5k/5U50IJJFpzfL6nO9jaaumfjO/f2NjK/oYB2Djzm4p9L+3T9qWpZqZ2hAbLPuuYq9wrU08WQyBTL5GbPk5Q=="],
@@ -6134,8 +6227,6 @@
     "esutils": ["esutils@2.0.3", "", {}, "sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g=="],
 
     "event-target-shim": ["event-target-shim@5.0.1", "", {}, "sha512-i/2XbnSz/uxRCU6+NdVJgKWDTM427+MqYbkQzD321DuCQJUqOuJKIA0IM2+W2xtYHdKOmZ4dR6fExsd4SXL+WQ=="],
-
-    "eventemitter3": ["eventemitter3@5.0.4", "", {}, "sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw=="],
 
     "events": ["events@3.3.0", "", {}, "sha512-mQw+2fkQbALzQ7V0MY0IqdnXNOeTtP4r0lN9z7AAawCXgqea7bDii20AYrIBrFd/Hx0M2Ocz6S111CaFkUcb0Q=="],
 
@@ -6344,8 +6435,6 @@
     "ieee754": ["ieee754@1.2.1", "", {}, "sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA=="],
 
     "ignore": ["ignore@7.0.13", "", {}, "sha512-2E8Q6rh+1RRSq/YdaGsNfXsEZy9FVqv6BSSrkmZJP7BnaoPnRfKL+YaofPvP+5rzdk144qSm6i4+hvPgUcbV4Q=="],
-
-    "immer": ["immer@11.2.3", "", {}, "sha512-FbR9W6jf7+tvOCuDmOLJy3yStLCvoRDODRARzfeaWmn75+1fW4hFbMv5X5cWgEkxgWcC/eC5Nva00ZV1iv+0EA=="],
 
     "import-fresh": ["import-fresh@3.3.1", "", { "dependencies": { "parent-module": "^1.0.0", "resolve-from": "^4.0.0" } }, "sha512-TR3KfrTZTYLPB6jUjfx6MF9WcWrHL9su5TObK4ZkYgBdWKPOFoSoQIdEuTuR82pmtxH2spWG9h6etwfr1pLBqQ=="],
 
@@ -6939,13 +7028,11 @@
 
     "react-grid-layout": ["react-grid-layout@2.3.0", "", { "dependencies": { "clsx": "^2.1.1", "fast-equals": "^4.0.3", "prop-types": "^15.8.1", "react-draggable": "^4.4.6", "react-resizable": "^3.2.0", "resize-observer-polyfill": "^1.5.1" }, "peerDependencies": { "react": ">= 16.3.0", "react-dom": ">= 16.3.0" } }, "sha512-4ofzuR/MlYchp+ixDUVBxH6ybaw+JH51M+rpf675ik/++4Dn0Kax/Vf2Gv/7Z++mV1ZC7mY9UV2sRRycjGjKXQ=="],
 
-    "react-is": ["react-is@19.3.1", "", {}, "sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q=="],
+    "react-is": ["react-is@16.13.1", "", {}, "sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ=="],
 
     "react-markdown": ["react-markdown@10.1.0", "", { "dependencies": { "@types/hast": "^3.0.0", "@types/mdast": "^4.0.0", "devlop": "^1.0.0", "hast-util-to-jsx-runtime": "^2.0.0", "html-url-attributes": "^3.0.0", "mdast-util-to-hast": "^13.0.0", "remark-parse": "^11.0.0", "remark-rehype": "^11.0.0", "unified": "^11.0.0", "unist-util-visit": "^5.0.0", "vfile": "^6.0.0" }, "peerDependencies": { "@types/react": ">=18", "react": ">=18" } }, "sha512-qKxVopLT/TyA6BX3Ue5NwabOsAzm0Q7kAPwq6L+wWDwisYs7R8vZ0nRXqq6rkueboxpkjvLGU9fWifiX/ZZFxQ=="],
 
     "react-reconciler": ["react-reconciler@0.33.0", "", { "dependencies": { "scheduler": "^0.27.0" }, "peerDependencies": { "react": "^19.2.0" } }, "sha512-KetWRytFv1epdpJc3J4G75I4WrplZE5jOL7Yq0p34+OVOKF4Se7WrdIdVC45XsSSmUTlht2FM/fM1FZb1mfQeA=="],
-
-    "react-redux": ["react-redux@9.3.0", "", { "dependencies": { "@types/use-sync-external-store": "^0.0.6", "use-sync-external-store": "^1.4.0" }, "peerDependencies": { "@types/react": "^18.2.25 || ^19", "react": "^18.0 || ^19", "redux": "^5.0.0" }, "optionalPeers": ["@types/react", "redux"] }, "sha512-KQopgqFo/p/fgmAs5qz6p5RWaNAzq40WAu7fJIXnQpYxFPbJYtsJPWvGeF2rOBaY/kEuV77AVsX8TsQzKm+A/g=="],
 
     "react-remove-scroll": ["react-remove-scroll@2.7.2", "", { "dependencies": { "react-remove-scroll-bar": "^2.3.7", "react-style-singleton": "^2.2.3", "tslib": "^2.1.0", "use-callback-ref": "^1.3.3", "use-sidecar": "^1.1.3" }, "peerDependencies": { "@types/react": "*", "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react"] }, "sha512-Iqb9NjCCTt6Hf+vOdNIZGdTiH1QSqr27H/Ek9sv/a97gfueI/5h1s3yRi1nngzMUaOOToin5dI1dXKdXiF+u0Q=="],
 
@@ -6969,8 +7056,6 @@
 
     "recast": ["recast@0.23.21", "", { "dependencies": { "ast-types": "^0.16.1", "esprima": "~4.0.0", "source-map": "~0.6.1", "tiny-invariant": "^1.3.3", "tslib": "^2.0.1" } }, "sha512-mFAyJq9vUbSTARLZUvAEf1z3YxlvAwswbmxMx2mPA/MSm4KmpwvwvhsH/NIrZhyOuwD60Lzyw2qh83uCbgTPYw=="],
 
-    "recharts": ["recharts@3.10.1", "", { "dependencies": { "@reduxjs/toolkit": "^1.9.0 || 2.x.x", "clsx": "^2.1.1", "decimal.js-light": "^2.5.1", "es-toolkit": "^1.39.3", "eventemitter3": "^5.0.1", "immer": "^11.1.8", "react-redux": "8.x.x || 9.x.x", "reselect": "5.2.0", "tiny-invariant": "^1.3.3", "use-sync-external-store": "^1.2.2", "victory-vendor": "^37.0.2" }, "peerDependencies": { "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0", "react-dom": "^16.0.0 || ^17.0.0 || ^18.0.0 || ^19.0.0", "react-is": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-QXFrvt6IVcw7eeZCoyXTwkIJAX3Dv1nyVhMicXJ47GsGDDpcN8z6o644DibE9XjpBTThtsomLKnTV6lc+cVFUA=="],
-
     "recma-build-jsx": ["recma-build-jsx@1.0.0", "", { "dependencies": { "@types/estree": "^1.0.0", "estree-util-build-jsx": "^3.0.0", "vfile": "^6.0.0" } }, "sha512-8GtdyqaBcDfva+GUKDr3nev3VpKAhup1+RvkMvUxURHpW7QyIvk9F5wz7Vzo06CEMSilw6uArgRqhpiUcWp8ew=="],
 
     "recma-jsx": ["recma-jsx@1.0.1", "", { "dependencies": { "acorn-jsx": "^5.0.0", "estree-util-to-js": "^2.0.0", "recma-parse": "^1.0.0", "recma-stringify": "^1.0.0", "unified": "^11.0.0" }, "peerDependencies": { "acorn": "^6.0.0 || ^7.0.0 || ^8.0.0" } }, "sha512-huSIy7VU2Z5OLv6oFLosQGGDqPqdO1iq6bWNAdhzMxSJP7RAso4fCZ1cKu8j9YHCZf3TPrq4dw3okhrylgcd7w=="],
@@ -6984,10 +7069,6 @@
     "redis-errors": ["redis-errors@1.2.0", "", {}, "sha512-1qny3OExCf0UvUV/5wpYKf2YwPcOqXzkwKKSmKHiE6ZMQs5heeE/c8eXK+PNllPvmjgAbfnsbpkGZWy8cBpn9w=="],
 
     "redis-parser": ["redis-parser@3.0.0", "", { "dependencies": { "redis-errors": "^1.0.0" } }, "sha512-DJnGAeenTdpMEH6uAJRK/uiyEIH9WVsUmoLwzudwGJUwZPp80PDBWPHXSAGNPwNvIXAbe7MSUB1zQFugFml66A=="],
-
-    "redux": ["redux@5.0.1", "", {}, "sha512-M9/ELqF6fy8FwmkpnF0S3YKOqMyoWJ4+CS5Efg2ct3oY9daQvd/Pc71FpGZsVsbl3Cpb+IIcjBDUnnyBdQbq4w=="],
-
-    "redux-thunk": ["redux-thunk@3.1.0", "", { "peerDependencies": { "redux": "^5.0.0" } }, "sha512-NW2r5T6ksUKXCabzhL9z+h206HQw/NJkcLm1GPImRQ8IzfXwRGqjVhKJGauHirT0DAuyy6hjdnMZaRoAcy0Klw=="],
 
     "regex": ["regex@6.1.0", "", { "dependencies": { "regex-utilities": "^2.3.0" } }, "sha512-6VwtthbV4o/7+OaAF9I5L5V3llLEsoPyq9P1JVXkedTP33c7MfCG0/5NOPcSJn0TzXcG9YUrR0gQSWioew3LDg=="],
 
@@ -7040,8 +7121,6 @@
     "require-directory": ["require-directory@2.1.1", "", {}, "sha512-fGxEI7+wsG9xrvdjsrlmL22OMTTiHRwAMroiEeMgq8gzoLC/PQr7RsRDSTLUg/bZAZtF+TVIkHc6/4RIKrui+Q=="],
 
     "require-from-string": ["require-from-string@2.0.2", "", {}, "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw=="],
-
-    "reselect": ["reselect@5.2.0", "", {}, "sha512-AgZ3UOZm3YndfrJ4OYjgrT7bmCm/1iqkjvEfH/oYjzh6PD2qw4QuT3jjnXIrpdt4MTpMXclMT3lXbmRY+XRakw=="],
 
     "resize-observer-polyfill": ["resize-observer-polyfill@1.5.1", "", {}, "sha512-LwZrotdHOo12nQuZlHEmtuXdqGoOD0OhaxopaNFxWzInpEgaLWoVuAMbTzixuosCx2nEG58ngzW3vxdWoxIgdg=="],
 
@@ -7369,8 +7448,6 @@
 
     "vfile-message": ["vfile-message@4.0.3", "", { "dependencies": { "@types/unist": "^3.0.0", "unist-util-stringify-position": "^4.0.0" } }, "sha512-QTHzsGd1EhbZs4AsQ20JX1rC3cOlt/IWJruk893DfLRr57lcnOeMaWG4K0JrRta4mIJZKth2Au3mM3u03/JWKw=="],
 
-    "victory-vendor": ["victory-vendor@37.3.6", "", { "dependencies": { "@types/d3-array": "^3.0.3", "@types/d3-ease": "^3.0.0", "@types/d3-interpolate": "^3.0.1", "@types/d3-scale": "^4.0.2", "@types/d3-shape": "^3.1.0", "@types/d3-time": "^3.0.0", "@types/d3-timer": "^3.0.0", "d3-array": "^3.1.6", "d3-ease": "^3.0.1", "d3-interpolate": "^3.0.1", "d3-scale": "^4.0.2", "d3-shape": "^3.1.0", "d3-time": "^3.0.0", "d3-timer": "^3.0.1" } }, "sha512-SbPDPdDBYp+5MJHhBCAyI7wKM3d5ivekigc2Dk2s7pgbZ9wIgIBYGVw4zGHBml/qTFbexrofXW6Gu4noGxrOwQ=="],
-
     "vite": ["vite@8.3.4", "", { "dependencies": { "lightningcss": "^1.33.0", "picomatch": "^4.0.7", "postcss": "^8.5.29", "rolldown": "~1.2.12", "tinyglobby": "^0.2.17" }, "optionalDependencies": { "fsevents": "~2.3.3" }, "peerDependencies": { "@types/node": "^20.19.0 || >=22.12.0", "@vitejs/devtools": "^0.7.1", "esbuild": "^0.27.0 || ^0.28.0", "jiti": ">=1.21.0", "less": "^4.0.0", "sass": "^1.70.0", "sass-embedded": "^1.70.0", "stylus": ">=0.54.8", "sugarss": "^5.0.0", "terser": "^5.16.0", "tsx": "^4.8.1", "yaml": "^2.4.2" }, "optionalPeers": ["@types/node", "@vitejs/devtools", "esbuild", "jiti", "less", "sass", "sass-embedded", "stylus", "sugarss", "terser", "tsx", "yaml"], "bin": { "vite": "bin/vite.js" } }, "sha512-IftLE8phJhdNRIGNEV4JCCvfNScoZQVfcXaN8TQropWGJtOHcu+iAB9pHcuGvmEb/kddw0LBe/jS8ztdC6xdiQ=="],
 
     "vitefu": ["vitefu@1.1.3", "", { "peerDependencies": { "vite": "^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0" }, "optionalPeers": ["vite"] }, "sha512-ub4okH7Z5KLjb6hDyjqrGXqWtWvoYdU3IGm/NorpgHncKoLTCfRIbvlhBm7r0YstIaQRYlp4yEbFqDcKSzXSSg=="],
@@ -7637,8 +7714,6 @@
 
     "@poppinss/dumper/supports-color": ["supports-color@10.2.2", "", {}, "sha512-SS+jx45GF1QjgEXQx4NJZV9ImqmO2NPz5FNsIHrsDjh2YsHnawpan7SNQ1o8NuhrbHZy9AZhIoCUiCeaW/C80g=="],
 
-    "@reduxjs/toolkit/reselect": ["reselect@5.3.0", "", {}, "sha512-XGoLeRAVzUTcJ1qkxPQhDJyIZ5d6zzZD9nT7AEZOaaU9UbWclhycElmhO+VD5bFeLuzhPBaOV2oXC8uG35ZSpg=="],
-
     "@rolldown/binding-wasm32-wasi/@oxc-project/types": ["@oxc-project/types@0.160.0", "", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
 
     "@shikijs/core/hast-util-to-html": ["hast-util-to-html@9.0.7", "", { "dependencies": { "@types/hast": "^3.0.0", "@types/unist": "^3.0.0", "ccount": "^2.0.0", "comma-separated-tokens": "^2.0.0", "hast-util-whitespace": "^3.0.0", "html-void-elements": "^3.0.0", "mdast-util-to-hast": "^13.0.0", "property-information": "^7.0.0", "space-separated-tokens": "^2.0.0", "stringify-entities": "^4.0.0", "zwitch": "^2.0.4" } }, "sha512-HYNDA3qdnzUPitY/LcQm1nWs8z0cWFNH1Nz09jdI/tXifAqF7h3+jrLl4S/b9Mi4VSjn0Dsn54ctuTV6zhBthA=="],
@@ -7796,8 +7871,6 @@
     "pretty-format/ansi-styles": ["ansi-styles@5.2.0", "", {}, "sha512-Cxwpt2SfTzTtXcfOlzGEee8O+c+MmUgGrNiBcXnuWxuFJHe6a5Hz7qwhwe5OgaSYI0IJvkLqWX1ASG+cJOkEiA=="],
 
     "pretty-format/react-is": ["react-is@17.0.2", "", {}, "sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w=="],
-
-    "prop-types/react-is": ["react-is@16.13.1", "", {}, "sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ=="],
 
     "proper-lockfile/signal-exit": ["signal-exit@3.0.7", "", {}, "sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ=="],
 

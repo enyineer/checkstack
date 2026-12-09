@@ -110,26 +110,32 @@ getDeliveryAttempts: proc({
 ### Input
 
 `ListDeliveryAttemptsInputSchema` is the canonical `PaginationInput`
-extended with an optional `notificationId` filter:
+extended with optional filters. All of them are applied in SQL before
+paging, so `total` and every page are exact:
 
 ```ts
 export const ListDeliveryAttemptsInputSchema = PaginationInput.extend({
   notificationId: z.string().uuid().optional(),
+  strategyQualifiedId: z.string().optional(), // e.g. "notification-slack.slack"
+  status: z.enum(["success", "failure"]).optional(),
+  from: z.coerce.date().optional(), // attempted at or after
+  to: z.coerce.date().optional(), // attempted before
 });
 ```
 
 - `limit` (1-100, default 20) and `offset` (>= 0, default 0) match the
   canonical pagination contract documented in
   [Pagination](/checkstack/developer-guide/architecture/pagination/).
-- `notificationId` is optional. When supplied the result is scoped to
-  that notification; otherwise the caller sees every recent attempt
-  across the platform (still newest first).
+- Every filter is optional and they combine with AND. With none, the
+  caller sees every recent attempt across the platform (newest first).
+- Indexes on `(strategy_qualified_id, attempted_at)` and
+  `(status, attempted_at)` keep the filtered, ordered, paged read cheap.
 
 > [!CAUTION]
 > The procedure deliberately does **not** accept user-supplied SQL
-> filters, free-form `orderBy` clauses, or status-only filters. The
-> shape is fixed - if you need a richer view, propose it in a new RFC,
-> don't extend this input quietly.
+> filters or free-form `orderBy` clauses. The filter set is fixed - if
+> you need a richer view, propose it in a new RFC, don't extend this
+> input quietly.
 
 ### Output
 
@@ -168,7 +174,7 @@ A minimal admin-only page is wired at
 `notification.deliveryAttempts`), implemented in
 [`core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx`](../../../../../core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx).
 
-It renders the most recent attempts (newest first) as a paginated table
+It renders the attempts matching the active filters (newest first) as a paginated table
 with columns: `Attempted at`, `Strategy`, `Status` (coloured badge),
 `Duration`, and a truncated `Error` (full text on hover via
 `title`).
@@ -180,7 +186,9 @@ security is enforced by the contract.
 
 UI scope is intentionally minimal:
 
-- No filter chips, no status-only view, no charts.
+- Three filters (channel, status, time range) drive the server-side
+  query; changing one resets paging to the first page.
+- No charts.
 - No CSV export.
 - No retry trigger (deferred to v1.1).
 

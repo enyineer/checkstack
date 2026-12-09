@@ -1,11 +1,15 @@
 {
   "extends": "@checkstack/tsconfig/frontend.json",
   "include": [
-    "src"
+    "src",
+    "stories"
   ],
   "references": [
     {
       "path": "../api-docs-common"
+    },
+    {
+      "path": "../auth-common"
     },
     {
       "path": "../common"

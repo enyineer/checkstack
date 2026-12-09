@@ -17,7 +17,7 @@ export const dashboardPlugin: FrontendPlugin = {
       metadata: {
         priority: 0,
         title: "Welcome",
-        description: "Welcome tip, queue-lag alert and the getting-started checklist",
+        description: "Welcome tip and queue-lag alert",
         icon: Sparkles,
         defaultSize: { w: 24, h: 6 },
       },

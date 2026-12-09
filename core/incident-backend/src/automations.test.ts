@@ -592,4 +592,137 @@ describe("incident automation actions", () => {
       expect(service.resolveIncident).not.toHaveBeenCalled();
     });
   });
+
+  describe("dry runs", () => {
+    const withTitle = { ...DEFAULT_INCIDENT, title: "DB down" };
+    const catalogClient = (known: string[]) =>
+      ({
+        forPlugin: () => ({
+          getSystem: async ({ systemId }: { systemId: string }) => {
+            if (!known.includes(systemId)) throw new Error("not found");
+            return { id: systemId };
+          },
+        }),
+      }) as unknown as RpcClient;
+    const find = (service: IncidentService, id: string) => {
+      const action = createIncidentActions({ service }).find((a) => a.id === id)!;
+      expect(typeof action.dryRun).toBe("function");
+      return action;
+    };
+
+    it("create reports the incident it would open and writes nothing", async () => {
+      const service = makeServiceStub();
+      const result = await find(service, "create").dryRun!({
+        ...actionContext,
+        rpcClient: catalogClient(["sys-1"]),
+        config: {
+          title: "DB down",
+          severity: "critical",
+          systemIds: ["sys-1"],
+          suppressNotifications: false,
+          dedupe_open_for_system: false,
+        } as never,
+      });
+      expect(result.success).toBe(true);
+      expect(result.dryRun?.summary).toContain("DB down");
+      expect(result.dryRun?.payload).toMatchObject({
+        reuse: false,
+        incident: { title: "DB down", severity: "critical", systemIds: ["sys-1"] },
+      });
+      expect(service.createIncident).not.toHaveBeenCalled();
+    });
+
+    it("create reports every unknown system at once", async () => {
+      const service = makeServiceStub();
+      const result = await find(service, "create").dryRun!({
+        ...actionContext,
+        rpcClient: catalogClient([]),
+        config: {
+          title: "x",
+          severity: "minor",
+          systemIds: ["a", "b"],
+          dedupe_open_for_system: false,
+        } as never,
+      });
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("System a");
+      expect(result.error).toContain("System b");
+      expect(service.createIncident).not.toHaveBeenCalled();
+    });
+
+    it("create with dedupe reports the incident it would reuse", async () => {
+      const service = makeServiceStub({
+        findActiveIncidentForSystem: mock(async () => DEFAULT_INCIDENT),
+      } as never);
+      const result = await find(service, "create").dryRun!({
+        ...actionContext,
+        rpcClient: catalogClient(["sys-1"]),
+        config: {
+          title: "x",
+          severity: "minor",
+          systemIds: ["sys-1"],
+          dedupe_open_for_system: true,
+        } as never,
+      });
+      expect(result.dryRun?.summary).toContain("reuse");
+      expect(service.createIncident).not.toHaveBeenCalled();
+    });
+
+    it("resolve reports the status change and does not resolve", async () => {
+      const service = makeServiceStub({ getIncident: mock(async () => withTitle) } as never);
+      const result = await find(service, "resolve").dryRun!({
+        ...actionContext,
+        config: { incidentId: "INC-1" } as never,
+      });
+      expect(result.dryRun?.payload).toMatchObject({
+        before: { status: "investigating" },
+        after: { status: "resolved" },
+      });
+      expect(service.resolveIncident).not.toHaveBeenCalled();
+    });
+
+    it("resolve reports a missing target and a missing incident", async () => {
+      const missing = makeServiceStub({ getIncident: mock(async () => undefined) } as never);
+      const noTarget = await find(missing, "resolve").dryRun!({
+        ...actionContext,
+        config: {} as never,
+      });
+      expect(noTarget.error).toContain("No incidentId given");
+      const notFound = await find(missing, "resolve").dryRun!({
+        ...actionContext,
+        config: { incidentId: "INC-9" } as never,
+      });
+      expect(notFound.error).toContain("Incident INC-9 not found");
+      expect(missing.resolveIncident).not.toHaveBeenCalled();
+    });
+
+    it("add_update uses the upstream incident artifact and posts nothing", async () => {
+      const service = makeServiceStub({ getIncident: mock(async () => withTitle) } as never);
+      const result = await find(service, "add_update").dryRun!({
+        ...actionContext,
+        consumedArtifacts: { incident: { incidentId: "INC-1" } },
+        config: { message: "Looking", statusChange: "identified" } as never,
+      });
+      expect(result.dryRun?.payload).toMatchObject({
+        incidentId: "INC-1",
+        message: "Looking",
+        after: { status: "identified" },
+      });
+      expect(service.addUpdate).not.toHaveBeenCalled();
+    });
+
+    it("update_status shows the default audit message and posts nothing", async () => {
+      const service = makeServiceStub({ getIncident: mock(async () => withTitle) } as never);
+      const result = await find(service, "update_status").dryRun!({
+        ...actionContext,
+        config: { incidentId: "INC-1", status: "monitoring" } as never,
+      });
+      expect(result.dryRun?.payload).toMatchObject({
+        message: "Status changed to monitoring",
+        before: { status: "investigating" },
+        after: { status: "monitoring" },
+      });
+      expect(service.addUpdate).not.toHaveBeenCalled();
+    });
+  });
 });

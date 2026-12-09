@@ -24,6 +24,7 @@ import {
   CopyableValue,
   StatusBadge,
   type LucideIconName,
+  formatDate,
 } from "@checkstack/ui";
 import {
   deriveTestErrorMessage,
@@ -183,7 +184,7 @@ export function UserChannelCard({
             )}
             {isLinked && channel.linkedAt && (
               <p className="text-xs text-muted-foreground mt-1">
-                Connected {new Date(channel.linkedAt).toLocaleDateString()}
+                Connected {formatDate(channel.linkedAt)}
               </p>
             )}
             {/* Warning for OAuth strategies about shared targets */}

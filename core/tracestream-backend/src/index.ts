@@ -45,6 +45,8 @@ import { registerIngest } from "./ingest/setup";
 import { tracestreamPushSourceType } from "./ingest/push-source-type";
 import { registerApi } from "./api/setup";
 import { createTracestreamTelemetrySink } from "./telemetry-sink";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { tracestreamTourContribution } from "@checkstack/tracestream-common";
 
 /**
  * Trace stream backend plugin. Thin orchestration (mirrors metricstream): it
@@ -61,6 +63,8 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(tracestreamTourContribution);
     // Describe this plugin's dashboard building blocks to AI agents.
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerDataSource(tracesDataSourceSpec, pluginMetadata);

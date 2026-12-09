@@ -177,6 +177,25 @@ export interface AccessApi {
     procedure: ProcedureWithMeta,
     input?: unknown,
   ): { loading: boolean; allowed: boolean };
+  /**
+   * "Is this feature relevant to me?": may the user USE the surface a procedure
+   * belongs to on at least ONE object, at the procedure's own level? Derived
+   * from the contract like `useProcedureAccess`, and it always includes the team
+   * path: the global rule, OR a team grant (viewer / responder / editor / owner,
+   * including types that follow a system) on any object of the type, OR - for a
+   * create procedure - the create capability (a team `creator` grant or a role on
+   * a parent). Use it for onboarding and discovery (the welcome tour, "new for
+   * you"), never to authorize a call: for a specific input use
+   * `useProcedureAccess`.
+   *
+   * @example
+   * ```tsx
+   * const { allowed } = accessApi.useUsableAccess(IncidentApi.contract.listIncidents);
+   * ```
+   */
+  useUsableAccess(
+    procedure: ProcedureWithMeta,
+  ): { loading: boolean; allowed: boolean };
 }
 
 export const accessApiRef = createApiRef<AccessApi>("core.access");

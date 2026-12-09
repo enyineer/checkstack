@@ -7,6 +7,7 @@ import { OpenAPILink } from "@orpc/openapi-client/fetch";
 import type { InferClient } from "@checkstack/common";
 import { AnnouncementApi } from "@checkstack/announcement-common";
 import { AnomalyApi } from "@checkstack/anomaly-common";
+import { ApiDocsApi } from "@checkstack/api-docs-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { AutomationApi } from "@checkstack/automation-common";
 import { CacheApi } from "@checkstack/cache-common";
@@ -35,34 +36,2053 @@ import { TriageApi } from "@checkstack/triage-common";
  * value is the contract's inferred client (`InferClient`).
  */
 export interface CheckstackClient {
-  announcement: InferClient<typeof AnnouncementApi>;
-  anomaly: InferClient<typeof AnomalyApi>;
-  auth: Omit<InferClient<typeof AuthApi>, "createRole" | "updateRole"> & {
-    /** @deprecated Deprecated since 1.0.0. Use {{tool:auth.createCustomRole}} instead. */
-    createRole: InferClient<typeof AuthApi>["createRole"];
-    /** @deprecated Deprecated since 1.0.0. Use {{tool:auth.updateCustomRole}} instead. */
-    updateRole: InferClient<typeof AuthApi>["updateRole"];
+  announcement: Omit<InferClient<typeof AnnouncementApi>, "createAnnouncement" | "deleteAnnouncement" | "dismissAnnouncement" | "getActiveAnnouncements" | "listAllAnnouncements" | "reorderAnnouncements" | "updateAnnouncement"> & {
+    /**
+     * Create an announcement that is shown to users, optionally scheduled and styled.
+     * Side effects: Writes data.
+     */
+    createAnnouncement: InferClient<typeof AnnouncementApi>["createAnnouncement"];
+    /**
+     * Permanently delete an announcement.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    deleteAnnouncement: InferClient<typeof AnnouncementApi>["deleteAnnouncement"];
+    /**
+     * Dismiss an announcement for the calling user so it is no longer shown to them.
+     * Side effects: Writes data.
+     */
+    dismissAnnouncement: InferClient<typeof AnnouncementApi>["dismissAnnouncement"];
+    /**
+     * List the announcements currently shown to users (active and within their schedule).
+     */
+    getActiveAnnouncements: InferClient<typeof AnnouncementApi>["getActiveAnnouncements"];
+    /**
+     * List every announcement regardless of whether it is active or scheduled, including its display order.
+     */
+    listAllAnnouncements: InferClient<typeof AnnouncementApi>["listAllAnnouncements"];
+    /**
+     * Set the display order of announcements by passing the complete list of announcement ids in the desired order.
+     * Side effects: Writes data.
+     */
+    reorderAnnouncements: InferClient<typeof AnnouncementApi>["reorderAnnouncements"];
+    /**
+     * Update an existing announcement's content, style or schedule.
+     * Side effects: Writes data.
+     */
+    updateAnnouncement: InferClient<typeof AnnouncementApi>["updateAnnouncement"];
   };
-  automation: InferClient<typeof AutomationApi>;
-  cache: InferClient<typeof CacheApi>;
-  catalog: InferClient<typeof CatalogApi>;
-  command: InferClient<typeof CommandApi>;
-  dependency: InferClient<typeof DependencyApi>;
-  gitops: InferClient<typeof GitOpsApi>;
-  healthcheck: InferClient<typeof HealthCheckApi>;
-  incident: InferClient<typeof IncidentApi>;
-  integration: InferClient<typeof IntegrationApi>;
-  maintenance: InferClient<typeof MaintenanceApi>;
-  notification: InferClient<typeof NotificationApi>;
-  pluginmanager: InferClient<typeof PluginManagerApi>;
-  queue: InferClient<typeof QueueApi>;
-  satellite: InferClient<typeof SatelliteApi>;
-  "script-packages": InferClient<typeof ScriptPackagesApi>;
-  secrets: InferClient<typeof SecretsApi>;
-  slo: InferClient<typeof SloApi>;
-  theme: InferClient<typeof ThemeApi>;
-  tips: InferClient<typeof TipsApi>;
-  triage: InferClient<typeof TriageApi>;
+  anomaly: Omit<InferClient<typeof AnomalyApi>, "getAnomalies" | "getAnomalyAssignmentConfig" | "getAnomalyBaselines" | "getAnomalyConfig" | "getAnomalyCounts" | "listAnomaliesPage" | "listAnomalyNotificationMutes" | "listAnomalyRules" | "muteAnomalyNotification" | "suppressAnomaly" | "unmuteAnomalyNotification" | "unsuppressAnomaly" | "updateAnomalyAssignmentConfig" | "updateAnomalyConfig"> & {
+    /**
+     * List detected anomalies (statistical spikes and drift).
+     */
+    getAnomalies: InferClient<typeof AnomalyApi>["getAnomalies"];
+    /**
+     * Get the per-system anomaly settings override for one health check on one system, or null when the system uses the defaults.
+     */
+    getAnomalyAssignmentConfig: InferClient<typeof AnomalyApi>["getAnomalyAssignmentConfig"];
+    /**
+     * Get the learned statistical baselines (mean, standard deviation, trend) for one health check configuration on one system.
+     */
+    getAnomalyBaselines: InferClient<typeof AnomalyApi>["getAnomalyBaselines"];
+    /**
+     * Get the anomaly detection settings of a health check configuration.
+     */
+    getAnomalyConfig: InferClient<typeof AnomalyApi>["getAnomalyConfig"];
+    /**
+     * Count open anomalies: confirmed and active, suspicious, and suppressed.
+     */
+    getAnomalyCounts: InferClient<typeof AnomalyApi>["getAnomalyCounts"];
+    /**
+     * Page through detected anomalies (spikes and drift), newest first, with filters for systems, environment, states, kind, suppression and a start-time window.
+     */
+    listAnomaliesPage: InferClient<typeof AnomalyApi>["listAnomaliesPage"];
+    /**
+     * List the anomaly notification mutes of the calling user, optionally for one system.
+     */
+    listAnomalyNotificationMutes: InferClient<typeof AnomalyApi>["listAnomalyNotificationMutes"];
+    /**
+     * List which health checks have anomaly detection settings, with a short settings summary, the systems that override them (exceptions) and how many anomalies are open per check, keyed by health check….
+     */
+    listAnomalyRules: InferClient<typeof AnomalyApi>["listAnomalyRules"];
+    /**
+     * Mute anomaly notifications for the calling user, for a whole system (empty fieldPath) or one field.
+     * Side effects: Writes data.
+     */
+    muteAnomalyNotification: InferClient<typeof AnomalyApi>["muteAnomalyNotification"];
+    /**
+     * Suppress an anomaly for everyone so it leaves the active feed until the metric changes again.
+     * Side effects: Writes data.
+     */
+    suppressAnomaly: InferClient<typeof AnomalyApi>["suppressAnomaly"];
+    /**
+     * Remove an anomaly notification mute of the calling user.
+     * Side effects: Writes data.
+     */
+    unmuteAnomalyNotification: InferClient<typeof AnomalyApi>["unmuteAnomalyNotification"];
+    /**
+     * Return a suppressed anomaly to the active feed.
+     * Side effects: Writes data.
+     */
+    unsuppressAnomaly: InferClient<typeof AnomalyApi>["unsuppressAnomaly"];
+    /**
+     * Set the per-system anomaly settings override for one health check on one system.
+     * Side effects: Writes data.
+     */
+    updateAnomalyAssignmentConfig: InferClient<typeof AnomalyApi>["updateAnomalyAssignmentConfig"];
+    /**
+     * Replace the anomaly detection settings of a health check configuration.
+     * Side effects: Writes data.
+     */
+    updateAnomalyConfig: InferClient<typeof AnomalyApi>["updateAnomalyConfig"];
+  };
+  "api-docs": Omit<InferClient<typeof ApiDocsApi>, "getEndpoint" | "getOverview" | "searchEndpoints"> & {
+    /**
+     * Read the full documentation of one REST endpoint.
+     */
+    getEndpoint: InferClient<typeof ApiDocsApi>["getEndpoint"];
+    /**
+     * Describe how to call the REST API and list its plugins.
+     */
+    getOverview: InferClient<typeof ApiDocsApi>["getOverview"];
+    /**
+     * Search the REST endpoints by name or description.
+     */
+    searchEndpoints: InferClient<typeof ApiDocsApi>["searchEndpoints"];
+  };
+  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createPersonalAccessToken" | "createRole" | "createSession" | "createTeam" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getRegistrationSchema" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "listAccessibleObjectIds" | "listMyAccessibleResources" | "listMySessions" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserSessions" | "myAccessibleTypes" | "myManageableTypes" | "previewRoleChange" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
+    /**
+     * Make a user a manager of a team.
+     * Side effects: Adds the user as a team manager, who can then manage the team's membership.
+     */
+    addTeamManager: InferClient<typeof AuthApi>["addTeamManager"];
+    /**
+     * Add a user to a team.
+     * Side effects: Adds the membership; the user inherits the team's grants.
+     */
+    addUserToTeam: InferClient<typeof AuthApi>["addUserToTeam"];
+    /**
+     * Decide whether a principal may create an object of a type and which team owns it (service only).
+     */
+    authorizeCreate: InferClient<typeof AuthApi>["authorizeCreate"];
+    /**
+     * Check whether the caller may create resources of a type, optionally under a parent type.
+     */
+    canCreate: InferClient<typeof AuthApi>["canCreate"];
+    /**
+     * Check whether the caller may change the team access of a resource, that is whether auth.writeRelation would be accepted.
+     */
+    canManageObjectAccess: InferClient<typeof AuthApi>["canManageObjectAccess"];
+    /**
+     * Ask whether a principal holds a team grant on one object (service only).
+     */
+    check: InferClient<typeof AuthApi>["check"];
+    /**
+     * Check whether a login subject is locked out (auth strategies only).
+     */
+    checkLoginThrottle: InferClient<typeof AuthApi>["checkLoginThrottle"];
+    /**
+     * Create the first admin account during first-run setup (public).
+     * Side effects: Creates the first user with a password login and gives it the Admin role.
+     */
+    completeOnboarding: InferClient<typeof AuthApi>["completeOnboarding"];
+    /**
+     * Atomically mark a one-time id (such as a SAML assertion) as used (auth strategies only).
+     * Side effects: Stores the id until `expiresAt`.
+     */
+    consumeOneTimeId: InferClient<typeof AuthApi>["consumeOneTimeId"];
+    /**
+     * Create an application (API client) with a one-time secret.
+     * Side effects: Creates the application with the default Applications role.
+     */
+    createApplication: InferClient<typeof AuthApi>["createApplication"];
+    /**
+     * Create a username and password user (admin).
+     * Side effects: Creates the user with a password login and the default Viewer role.
+     */
+    createCredentialUser: InferClient<typeof AuthApi>["createCredentialUser"];
+    /**
+     * Create a custom role from a preset plus capability changes.
+     * Side effects: Stores the role and returns its id.
+     */
+    createCustomRole: InferClient<typeof AuthApi>["createCustomRole"];
+    /**
+     * Create a personal API token for the caller (shown once).
+     * Side effects: Creates a token for the caller; the plaintext is returned once and cannot be read again.
+     */
+    createPersonalAccessToken: InferClient<typeof AuthApi>["createPersonalAccessToken"];
+    /**
+     * Create a custom role from a list of access rule ids.
+     * Side effects: Stores the role; rule ids that are not active on this instance are dropped.
+     * @deprecated Deprecated since 1.0.0. Use auth.createCustomRole instead.
+     */
+    createRole: InferClient<typeof AuthApi>["createRole"];
+    /**
+     * Mint a login session for a user (auth strategies only).
+     * Side effects: Creates a session and returns the cookies to set.
+     */
+    createSession: InferClient<typeof AuthApi>["createSession"];
+    /**
+     * Create a team.
+     * Side effects: Stores the team; add people with `addUserToTeam` and grant it resources with `writeRelation`.
+     */
+    createTeam: InferClient<typeof AuthApi>["createTeam"];
+    /**
+     * Delete an application and its role mappings.
+     * Side effects: Deletes the application; its role mappings are removed by cascade and its secret stops working.
+     */
+    deleteApplication: InferClient<typeof AuthApi>["deleteApplication"];
+    /**
+     * Delete an OAuth client with every user's consents and tokens (admin).
+     * Side effects: Revokes every token and consent the client holds for all users, then deletes the registration.
+     */
+    deleteOAuthClient: InferClient<typeof AuthApi>["deleteOAuthClient"];
+    /**
+     * Delete every access tuple of an object (service only).
+     * Side effects: Removes all relation tuples (owner, editor, viewer, public marker) for the object.
+     */
+    deleteObjectRelations: InferClient<typeof AuthApi>["deleteObjectRelations"];
+    /**
+     * Delete a custom role.
+     * Side effects: Deletes the role, its rule mappings and every user's membership of it in one transaction, then clears the cached roles.
+     */
+    deleteRole: InferClient<typeof AuthApi>["deleteRole"];
+    /**
+     * Delete a team and every grant it holds.
+     * Side effects: Deletes the team's members, managers, application memberships and all of its access grants and create capabilities in one transaction.
+     */
+    deleteTeam: InferClient<typeof AuthApi>["deleteTeam"];
+    /**
+     * Delete a user account and its sessions.
+     * Side effects: Deletes the user, their role memberships, sessions and sign-in accounts in one transaction. Emits the user-deleted hook so other plugins clean up their per-user data (notification preferences, theme, and so on).
+     */
+    deleteUser: InferClient<typeof AuthApi>["deleteUser"];
+    /**
+     * Resolve an application's roles, access rules and team ids (service only).
+     */
+    enrichApplicationPrincipal: InferClient<typeof AuthApi>["enrichApplicationPrincipal"];
+    /**
+     * Resolve a user's roles, access rules and team ids (service only).
+     */
+    enrichUserPrincipal: InferClient<typeof AuthApi>["enrichUserPrincipal"];
+    /**
+     * Explain why a user, application, guest, role or team can or cannot do something.
+     */
+    explainAccess: InferClient<typeof AuthApi>["explainAccess"];
+    /**
+     * Filter a list of user ids to those holding an access rule (service only).
+     */
+    filterUsersByAccessRule: InferClient<typeof AuthApi>["filterUsersByAccessRule"];
+    /**
+     * Look up a user by email address (auth strategies only).
+     */
+    findUserByEmail: InferClient<typeof AuthApi>["findUserByEmail"];
+    /**
+     * List every access rule that can be granted to a role, with descriptions.
+     */
+    getAccessRules: InferClient<typeof AuthApi>["getAccessRules"];
+    /**
+     * List the access rules granted to anonymous callers (service only).
+     */
+    getAnonymousAccessRules: InferClient<typeof AuthApi>["getAnonymousAccessRules"];
+    /**
+     * List service-account applications with their roles, creator and last-used time.
+     */
+    getApplications: InferClient<typeof AuthApi>["getApplications"];
+    /**
+     * List the applications the caller may bind as an automation service account (those whose access is a subset of the caller's).
+     */
+    getBindableApplications: InferClient<typeof AuthApi>["getBindableApplications"];
+    /**
+     * List every capability on this instance, grouped by feature, with its level (view, operate, edit, admin), what it requires, whether guests may hold it, and the access rules it grants.
+     */
+    getCapabilities: InferClient<typeof AuthApi>["getCapabilities"];
+    /**
+     * Get the profile (id, name, email) of the user making this request.
+     */
+    getCurrentUserProfile: InferClient<typeof AuthApi>["getCurrentUserProfile"];
+    /**
+     * List the sign-in methods enabled on this instance (public, used by the login page).
+     */
+    getEnabledStrategies: InferClient<typeof AuthApi>["getEnabledStrategies"];
+    /**
+     * Check whether the Checkstack MCP server is enabled, so external agents such as Claude Code can connect to it.
+     */
+    getMcpConnectionInfo: InferClient<typeof AuthApi>["getMcpConnectionInfo"];
+    /**
+     * Get the OAuth and MCP server settings: whether the MCP server is enabled, dynamic client registration and its rate limit.
+     */
+    getMcpOAuthSettings: InferClient<typeof AuthApi>["getMcpOAuthSettings"];
+    /**
+     * Read the admin cap on write tools exposed over MCP (service only).
+     */
+    getMcpWriteToolsPolicy: InferClient<typeof AuthApi>["getMcpWriteToolsPolicy"];
+    /**
+     * List the access rule ids the current caller holds, plus whether they belong to any team.
+     */
+    getMyAccessRules: InferClient<typeof AuthApi>["getMyAccessRules"];
+    /**
+     * Given a resource type and ids, return the ids of the teams the caller manages that hold a grant on them.
+     */
+    getMyManagingTeams: InferClient<typeof AuthApi>["getMyManagingTeams"];
+    /**
+     * List the teams the caller belongs to.
+     */
+    getMyTeams: InferClient<typeof AuthApi>["getMyTeams"];
+    /**
+     * Return the owning team of each given object (service only).
+     */
+    getObjectOwners: InferClient<typeof AuthApi>["getObjectOwners"];
+    /**
+     * Report whether the first-run admin setup is still needed (public).
+     */
+    getOnboardingStatus: InferClient<typeof AuthApi>["getOnboardingStatus"];
+    /**
+     * Read the calling auth strategy's own configuration (service only).
+     */
+    getOwnStrategyConfig: InferClient<typeof AuthApi>["getOwnStrategyConfig"];
+    /**
+     * Get the JSON schema describing the registration settings that can be set with auth.setRegistrationStatus.
+     */
+    getRegistrationSchema: InferClient<typeof AuthApi>["getRegistrationSchema"];
+    /**
+     * Report whether self-registration is currently allowed (public, used by the login page).
+     */
+    getRegistrationStatus: InferClient<typeof AuthApi>["getRegistrationStatus"];
+    /**
+     * List roles replaced by another role in the 1.0 access conversion (service only).
+     */
+    getReplacedRoles: InferClient<typeof AuthApi>["getReplacedRoles"];
+    /**
+     * List the resource types that can be granted to teams, with labels and whether teams can hold a create capability for them.
+     */
+    getResourceKinds: InferClient<typeof AuthApi>["getResourceKinds"];
+    /**
+     * List all roles with their kind (preset, custom or anonymous), base preset, capabilities (added, removed and effective) and the access rules each grants.
+     */
+    getRoles: InferClient<typeof AuthApi>["getRoles"];
+    /**
+     * List the authentication strategies (credential login, OAuth, LDAP, SAML and so on) with their enabled state, config schema and redacted config.
+     */
+    getStrategies: InferClient<typeof AuthApi>["getStrategies"];
+    /**
+     * Get one team with its members and managers.
+     */
+    getTeam: InferClient<typeof AuthApi>["getTeam"];
+    /**
+     * Count the things a team also covers through its systems: for each resource type that follows a system (incidents, maintenances, health checks, SLOs, streams, dashboards, status pages, dependencies)….
+     */
+    getTeamCoverage: InferClient<typeof AuthApi>["getTeamCoverage"];
+    /**
+     * List the teams the caller can see with member counts, how many systems each looks after and whether the caller manages each.
+     */
+    getTeams: InferClient<typeof AuthApi>["getTeams"];
+    /**
+     * Resolve a user's name and contact details by id (allowlisted backend plugins only).
+     */
+    getUserById: InferClient<typeof AuthApi>["getUserById"];
+    /**
+     * List all users with their roles and account details.
+     */
+    getUsers: InferClient<typeof AuthApi>["getUsers"];
+    /**
+     * Ask whether a principal holds any team grant of a level on an object type (service only).
+     */
+    hasAnyTypeGrant: InferClient<typeof AuthApi>["hasAnyTypeGrant"];
+    /**
+     * Ask whether a principal holds a type-level creator grant on an object type (service only).
+     */
+    hasCreateCapability: InferClient<typeof AuthApi>["hasCreateCapability"];
+    /**
+     * Filter object ids to those a principal can access (service only).
+     */
+    listAccessibleObjectIds: InferClient<typeof AuthApi>["listAccessibleObjectIds"];
+    /**
+     * Given a resource type, ids and an action (read, operate, manage or share), return which of those ids the caller can access through a team role, directly or inherited from the systems they are….
+     */
+    listMyAccessibleResources: InferClient<typeof AuthApi>["listMyAccessibleResources"];
+    /**
+     * List the caller's own browser sessions and connected OAuth clients.
+     */
+    listMySessions: InferClient<typeof AuthApi>["listMySessions"];
+    /**
+     * List the OAuth clients registered against the MCP server (admin).
+     */
+    listOAuthClients: InferClient<typeof AuthApi>["listOAuthClients"];
+    /**
+     * List which teams hold viewer, editor or owner access on one resource and whether it is public.
+     */
+    listObjectRelations: InferClient<typeof AuthApi>["listObjectRelations"];
+    /**
+     * Like auth.listObjectRelations but for many resources of one type in a single call.
+     */
+    listObjectRelationsBulk: InferClient<typeof AuthApi>["listObjectRelationsBulk"];
+    /**
+     * List object ids of a type that given teams hold a relation on (service only).
+     */
+    listObjectsForTeams: InferClient<typeof AuthApi>["listObjectsForTeams"];
+    /**
+     * List the signed-in user's own personal access tokens (API tokens): name, prefix, expiry, last use and whether each is active, expired or revoked.
+     */
+    listPersonalAccessTokens: InferClient<typeof AuthApi>["listPersonalAccessTokens"];
+    /**
+     * List the team-private object ids of one type (service only).
+     */
+    listPrivateObjectIds: InferClient<typeof AuthApi>["listPrivateObjectIds"];
+    /**
+     * List every resource grant a team holds, with object type, id and relation.
+     */
+    listSubjectRelations: InferClient<typeof AuthApi>["listSubjectRelations"];
+    /**
+     * List the resource types a team may create.
+     */
+    listTeamCreateGrants: InferClient<typeof AuthApi>["listTeamCreateGrants"];
+    /**
+     * List another user's sessions and OAuth clients (admin).
+     */
+    listUserSessions: InferClient<typeof AuthApi>["listUserSessions"];
+    /**
+     * List the resource types the caller holds team grants on, at read, operate or manage level.
+     */
+    myAccessibleTypes: InferClient<typeof AuthApi>["myAccessibleTypes"];
+    /**
+     * List the resource types the caller can manage through team grants.
+     */
+    myManageableTypes: InferClient<typeof AuthApi>["myManageableTypes"];
+    /**
+     * Dry run of creating or changing a role.
+     */
+    previewRoleChange: InferClient<typeof AuthApi>["previewRoleChange"];
+    /**
+     * Record one failed login attempt for a subject (auth strategies only).
+     * Side effects: Increments the shared failed-attempt counter for the subject and may start a lockout.
+     */
+    recordLoginFailure: InferClient<typeof AuthApi>["recordLoginFailure"];
+    /**
+     * Generate a new secret for an application and invalidate the old one.
+     * Side effects: Replaces the stored secret hash; the previous secret stops working immediately.
+     */
+    regenerateApplicationSecret: InferClient<typeof AuthApi>["regenerateApplicationSecret"];
+    /**
+     * Re-initialize the authentication stack from the stored settings.
+     * Side effects: Reloads the sign-in strategies; in-flight sign-ins may need to restart.
+     */
+    reloadAuth: InferClient<typeof AuthApi>["reloadAuth"];
+    /**
+     * Remove a team's access to one resource.
+     * Side effects: Deletes all of the team's relations on the resource.
+     */
+    removeRelation: InferClient<typeof AuthApi>["removeRelation"];
+    /**
+     * Remove a user as a manager of a team.
+     * Side effects: Removes the manager role; the user stays a member if they were one.
+     */
+    removeTeamManager: InferClient<typeof AuthApi>["removeTeamManager"];
+    /**
+     * Remove a user from a team.
+     * Side effects: Removes the membership; the user loses the team's grants.
+     */
+    removeUserFromTeam: InferClient<typeof AuthApi>["removeUserFromTeam"];
+    /**
+     * Resolve resource ids of one type (for example grant targets from auth.listSubjectRelations) to their display names.
+     */
+    resolveResourceNames: InferClient<typeof AuthApi>["resolveResourceNames"];
+    /**
+     * Sign the caller out of every other session.
+     * Side effects: Deletes all of the caller's other browser sessions; with the OAuth option, also revokes their OAuth client tokens.
+     */
+    revokeAllMyOtherSessions: InferClient<typeof AuthApi>["revokeAllMyOtherSessions"];
+    /**
+     * Sign a user out everywhere (admin).
+     * Side effects: Deletes all of the user's browser sessions; with the OAuth option, also revokes their OAuth client tokens.
+     */
+    revokeAllUserSessions: InferClient<typeof AuthApi>["revokeAllUserSessions"];
+    /**
+     * Sign out one of the caller's own sessions or revoke one OAuth client.
+     * Side effects: Deletes the session (or the OAuth client's tokens for this user); that device is signed out immediately.
+     */
+    revokeMySession: InferClient<typeof AuthApi>["revokeMySession"];
+    /**
+     * Revoke one of the signed-in user's own personal access tokens (API tokens) by id from auth.listPersonalAccessTokens.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    revokePersonalAccessToken: InferClient<typeof AuthApi>["revokePersonalAccessToken"];
+    /**
+     * Sign out one session or OAuth client of any user (admin).
+     * Side effects: Deletes that session or revokes that OAuth client for the user; the device is signed out immediately.
+     */
+    revokeUserSession: InferClient<typeof AuthApi>["revokeUserSession"];
+    /**
+     * Search resources of a type by name to find the id for a team grant.
+     */
+    searchResources: InferClient<typeof AuthApi>["searchResources"];
+    /**
+     * Search resources of a type by name, limited to the ones the caller may share with other teams (an Owner of the resource, or an administrator).
+     */
+    searchShareableResources: InferClient<typeof AuthApi>["searchShareableResources"];
+    /**
+     * Search the user directory by name or email and return id, name and email.
+     */
+    searchUsers: InferClient<typeof AuthApi>["searchUsers"];
+    /**
+     * Allow or forbid a team from creating resources of a type.
+     * Side effects: Sets or clears the team's type-level creator grant.
+     */
+    setCreateGrant: InferClient<typeof AuthApi>["setCreateGrant"];
+    /**
+     * Change the MCP server's OAuth settings.
+     * Side effects: Stores the settings (enabled flag, dynamic client registration, rate limit, write-tool cap, token lifetimes) and reloads the authentication stack.
+     */
+    setMcpOAuthSettings: InferClient<typeof AuthApi>["setMcpOAuthSettings"];
+    /**
+     * Mark a resource public or private.
+     * Side effects: Sets the public marker, so the resource is visible by global permissions or only to teams with a grant. Clears the cached private-object list that the anonymous privacy filter uses.
+     */
+    setObjectPublic: InferClient<typeof AuthApi>["setObjectPublic"];
+    /**
+     * Record the owning team of a freshly created object (service only).
+     * Side effects: Writes the `owner` relation for the team and, unless private, the `public` viewer marker.
+     */
+    setOwner: InferClient<typeof AuthApi>["setOwner"];
+    /**
+     * Allow or forbid self-registration.
+     * Side effects: Stores the setting and reloads the authentication stack.
+     */
+    setRegistrationStatus: InferClient<typeof AuthApi>["setRegistrationStatus"];
+    /**
+     * Rename an application or replace its roles.
+     * Side effects: Updates the fields you send; when `roles` is sent, the application's role list is replaced.
+     */
+    updateApplication: InferClient<typeof AuthApi>["updateApplication"];
+    /**
+     * Change the name or email of the user making this request.
+     * Side effects: Writes data.
+     */
+    updateCurrentUser: InferClient<typeof AuthApi>["updateCurrentUser"];
+    /**
+     * Change a custom role's name, description or capabilities.
+     * Side effects: Merges the capability changes into the role definition; users holding the role get the new rules.
+     */
+    updateCustomRole: InferClient<typeof AuthApi>["updateCustomRole"];
+    /**
+     * Replace a role's access rules, name or description.
+     * Side effects: Overwrites the role definition; users holding the role get the new rules.
+     * @deprecated Deprecated since 1.0.0. Use auth.updateCustomRole instead.
+     */
+    updateRole: InferClient<typeof AuthApi>["updateRole"];
+    /**
+     * Enable, disable or configure a sign-in strategy.
+     * Side effects: Saves the strategy configuration (when provided) and its enabled flag, then reloads the authentication stack.
+     */
+    updateStrategy: InferClient<typeof AuthApi>["updateStrategy"];
+    /**
+     * Rename a team or change its description.
+     * Side effects: Writes data.
+     */
+    updateTeam: InferClient<typeof AuthApi>["updateTeam"];
+    /**
+     * Replace the set of roles a user holds.
+     * Side effects: Replaces the user's role memberships and drops their cached roles.
+     */
+    updateUserRoles: InferClient<typeof AuthApi>["updateUserRoles"];
+    /**
+     * Create or update a user from an external identity provider (auth strategies only).
+     * Side effects: Creates the user or updates the existing profile.
+     */
+    upsertExternalUser: InferClient<typeof AuthApi>["upsertExternalUser"];
+    /**
+     * Check whether a password-reset token is still valid (public).
+     */
+    validateResetToken: InferClient<typeof AuthApi>["validateResetToken"];
+    /**
+     * Grant a team viewer or editor access on one resource.
+     * Side effects: Sets the team's relation on the resource, replacing any relation the team already had there.
+     */
+    writeRelation: InferClient<typeof AuthApi>["writeRelation"];
+  };
+  automation: Omit<InferClient<typeof AutomationApi>, "acknowledgeMigrationFailure" | "cancelRun" | "checkEvent" | "createAutomation" | "deleteAutomation" | "explainRun" | "getAutomation" | "getExampleScope" | "getRun" | "getRunScopeForReplay" | "listActions" | "listArtifactTypes" | "listAutomationGroups" | "listAutomationTemplates" | "listAutomations" | "listMigrationFailures" | "listRuns" | "listRunsForSystem" | "listTriggers" | "manualRun" | "renderTemplate" | "testScript" | "testStep" | "toggleAutomation" | "updateAutomation" | "validateDefinition"> & {
+    /**
+     * Mark a migration failure as handled so it no longer appears in automation.listMigrationFailures.
+     * Side effects: Writes data.
+     */
+    acknowledgeMigrationFailure: InferClient<typeof AutomationApi>["acknowledgeMigrationFailure"];
+    /**
+     * Cancel an in-flight automation run.
+     * Side effects: Marks the run cancelled and removes its pending wait locks and durable state in one transaction, so a later trigger event cannot resume it.
+     */
+    cancelRun: InferClient<typeof AutomationApi>["cancelRun"];
+    /**
+     * Check an event against an automation's triggers and conditions and explain why it would or would not start a run (use this for 'why did it not fire?').
+     */
+    checkEvent: InferClient<typeof AutomationApi>["checkEvent"];
+    /**
+     * Create an automation from a full definition.
+     * Side effects: Stores the automation and writes an owning-team grant for the creator's team.
+     */
+    createAutomation: InferClient<typeof AutomationApi>["createAutomation"];
+    /**
+     * Delete an automation.
+     * Side effects: Deletes the automation and removes its team grants.
+     */
+    deleteAutomation: InferClient<typeof AutomationApi>["deleteAutomation"];
+    /**
+     * Explain in plain language why an automation run succeeded, failed or stopped: which trigger fired and with what data, whether its filter matched (with the actual values), which condition stopped it,….
+     */
+    explainRun: InferClient<typeof AutomationApi>["explainRun"];
+    /**
+     * Get one automation with its full definition (triggers, conditions, actions).
+     */
+    getAutomation: InferClient<typeof AutomationApi>["getAutomation"];
+    /**
+     * Get example values for an automation's trigger payload and earlier step outputs, taken from its most recent real run (redacted) or built from the trigger's schema when it never ran.
+     */
+    getExampleScope: InferClient<typeof AutomationApi>["getExampleScope"];
+    /**
+     * Get one automation run with every step's status, error and result, plus the artifacts it produced.
+     */
+    getRun: InferClient<typeof AutomationApi>["getRun"];
+    /**
+     * Reconstruct the template context (trigger data and artifacts) a past run saw, so a script can be replayed against it with automation.testScript.
+     */
+    getRunScopeForReplay: InferClient<typeof AutomationApi>["getRunScopeForReplay"];
+    /**
+     * List the action types available in the automation editor.
+     */
+    listActions: InferClient<typeof AutomationApi>["listActions"];
+    /**
+     * List the artifact types an automation run can produce.
+     */
+    listArtifactTypes: InferClient<typeof AutomationApi>["listArtifactTypes"];
+    /**
+     * List the distinct group names used to organize automations.
+     */
+    listAutomationGroups: InferClient<typeof AutomationApi>["listAutomationGroups"];
+    /**
+     * List curated example automations with id, name, description and category.
+     */
+    listAutomationTemplates: InferClient<typeof AutomationApi>["listAutomationTemplates"];
+    /**
+     * List automations with their status, group, trigger summary and most recent run.
+     */
+    listAutomations: InferClient<typeof AutomationApi>["listAutomations"];
+    /**
+     * List legacy webhook subscriptions that could not be migrated into automations, with the reason for each.
+     */
+    listMigrationFailures: InferClient<typeof AutomationApi>["listMigrationFailures"];
+    /**
+     * List automation runs, newest first, optionally for one automation and filtered by status (for example failed).
+     */
+    listRuns: InferClient<typeof AutomationApi>["listRuns"];
+    /**
+     * List the automation runs that ran for one system (runs whose context is the system), newest first, grouped by automation, with each run's status and error.
+     */
+    listRunsForSystem: InferClient<typeof AutomationApi>["listRunsForSystem"];
+    /**
+     * List the trigger types available in the automation editor.
+     */
+    listTriggers: InferClient<typeof AutomationApi>["listTriggers"];
+    /**
+     * Start a run of an automation right now.
+     * Side effects: Executes the automation's actions with all of their real side effects. Creates a run record and broadcasts a realtime run-completed signal.
+     */
+    manualRun: InferClient<typeof AutomationApi>["manualRun"];
+    /**
+     * Render a template string, or evaluate a condition, against a sample context and return the output or the error position.
+     */
+    renderTemplate: InferClient<typeof AutomationApi>["renderTemplate"];
+    /**
+     * Run a script in the sandbox against sample input without saving anything.
+     * Side effects: Executes the script in the sandbox; no automation state is written.
+     */
+    testScript: InferClient<typeof AutomationApi>["testScript"];
+    /**
+     * Test ONE action of an automation against a fake context (trigger payload and earlier step outputs) without running the whole automation.
+     * Side effects: Writes data.
+     */
+    testStep: InferClient<typeof AutomationApi>["testStep"];
+    /**
+     * Enable or disable an automation.
+     * Side effects: Stores the enabled flag; a disabled automation stops firing on its triggers. Broadcasts a realtime definition-changed signal.
+     */
+    toggleAutomation: InferClient<typeof AutomationApi>["toggleAutomation"];
+    /**
+     * Change an automation's definition, schedule or settings.
+     * Side effects: Writes data.
+     */
+    updateAutomation: InferClient<typeof AutomationApi>["updateAutomation"];
+    /**
+     * Validate a drafted automation definition against the live trigger, action and artifact registries and return any errors.
+     */
+    validateDefinition: InferClient<typeof AutomationApi>["validateDefinition"];
+  };
+  cache: Omit<InferClient<typeof CacheApi>, "getConfiguration" | "getPlugins" | "getRuntimeStats" | "listEntries" | "updateConfiguration"> & {
+    /**
+     * Get the active cache backend and its configuration, with secrets redacted.
+     */
+    getConfiguration: InferClient<typeof CacheApi>["getConfiguration"];
+    /**
+     * List the available cache backends (in-memory, Redis) with their config schemas.
+     */
+    getPlugins: InferClient<typeof CacheApi>["getPlugins"];
+    /**
+     * Get cache runtime statistics such as hits, misses and entry counts.
+     */
+    getRuntimeStats: InferClient<typeof CacheApi>["getRuntimeStats"];
+    /**
+     * List cache entries (keys and metadata, no values) when the backend supports enumeration; reports unsupported otherwise.
+     */
+    listEntries: InferClient<typeof CacheApi>["listEntries"];
+    /**
+     * Switch the cache backend or change its configuration.
+     * Side effects: Writes data.
+     */
+    updateConfiguration: InferClient<typeof CacheApi>["updateConfiguration"];
+  };
+  catalog: Omit<InferClient<typeof CatalogApi>, "addSystemContact" | "addSystemLink" | "addSystemToGroup" | "createEnvironment" | "createGroup" | "createSystem" | "createView" | "deleteEnvironment" | "deleteGroup" | "deleteSystem" | "getEntities" | "getEnvironment" | "getSystem" | "getSystemActivity" | "getSystemGroupIds" | "getSystemSituation" | "listEnvironments" | "listGroups" | "listSystemContacts" | "listSystemEnvironments" | "listSystemGroups" | "listSystemLinks" | "listSystems" | "listViews" | "removeSystemContact" | "removeSystemFromGroup" | "removeSystemLink" | "reorderGroups" | "resolveEnvironments" | "resolveSystemEnvironments" | "setDefaultEnvironment" | "setSystemEnvironments" | "updateEnvironment" | "updateGroup" | "updateSystem" | "updateSystemLink"> & {
+    /**
+     * Add a user or mailbox contact to a system.
+     * Side effects: Stores the contact and invalidates the system's cached contacts.
+     */
+    addSystemContact: InferClient<typeof CatalogApi>["addSystemContact"];
+    /**
+     * Add a hotlink (runbook, dashboard, repo) to a system.
+     * Side effects: Stores the link and invalidates the system's cached links.
+     */
+    addSystemLink: InferClient<typeof CatalogApi>["addSystemLink"];
+    /**
+     * Add a system to a group.
+     * Side effects: Adds the membership; the group's subscribers now inherit the system's notifications. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
+     */
+    addSystemToGroup: InferClient<typeof CatalogApi>["addSystemToGroup"];
+    /**
+     * Create an environment such as production or staging.
+     * Side effects: Creates the environment and writes an owning-team grant for the creator's team. Broadcasts a realtime `catalog.changed` signal.
+     */
+    createEnvironment: InferClient<typeof CatalogApi>["createEnvironment"];
+    /**
+     * Create a group for organizing systems.
+     * Side effects: Creates the group and writes an owning-team grant for the creator's team. Fires the group created trigger for automations. Registers the group as a notification resource, so subscribing to a group covers its member systems. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
+     */
+    createGroup: InferClient<typeof CatalogApi>["createGroup"];
+    /**
+     * Create a system in the catalog.
+     * Side effects: Creates the system and writes an owning-team grant for the creator's team (the optional `teamId`). Fires the catalog created trigger for automations. Registers the system as a notification resource so users can subscribe to it, and links it to its groups' subscribers. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
+     */
+    createSystem: InferClient<typeof CatalogApi>["createSystem"];
+    /**
+     * Save a custom catalog view.
+     * Side effects: Stores the view and invalidates the cached view list.
+     */
+    createView: InferClient<typeof CatalogApi>["createView"];
+    /**
+     * Delete an environment and detach it from systems.
+     * Side effects: Deletes the environment; its system memberships are removed with it. Emits the `catalog.environment.removed` hook so the log, metric and trace streams clear any reference to it. Removes the environment's team grants. Broadcasts a realtime `catalog.changed` signal.
+     */
+    deleteEnvironment: InferClient<typeof CatalogApi>["deleteEnvironment"];
+    /**
+     * Delete a group (its systems are kept).
+     * Side effects: Deletes the group; its memberships are removed and member systems are kept. Removes the group's team grants and notification resource. Fires the group deleted trigger for automations. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
+     */
+    deleteGroup: InferClient<typeof CatalogApi>["deleteGroup"];
+    /**
+     * Delete a system and clean up everything attached to it.
+     * Side effects: Deletes the system; its contacts, links and group and environment memberships are removed with it. Removes the system's team grants and its notification resource. Fires the catalog deleted trigger; the incident, dependency, SLO and health-check plugins react by removing their own records for the system. Invalidates the topology and contacts caches and broadcasts a realtime `catalog.changed` signal.
+     */
+    deleteSystem: InferClient<typeof CatalogApi>["deleteSystem"];
+    /**
+     * Get the whole catalog topology in one call: every system and every group with its member system ids.
+     */
+    getEntities: InferClient<typeof CatalogApi>["getEntities"];
+    /**
+     * Get one environment by id, including its custom fields when the caller may see them.
+     */
+    getEnvironment: InferClient<typeof CatalogApi>["getEnvironment"];
+    /**
+     * Get one system by id with its name, description and metadata.
+     */
+    getSystem: InferClient<typeof CatalogApi>["getSystem"];
+    /**
+     * List the recent changes and events of one system, newest first: status changes, incidents opened or resolved, maintenance windows, automation runs, GitOps syncs, health check configuration edits and….
+     */
+    getSystemActivity: InferClient<typeof CatalogApi>["getSystemActivity"];
+    /**
+     * List the group ids a system belongs to (service only).
+     */
+    getSystemGroupIds: InferClient<typeof CatalogApi>["getSystemGroupIds"];
+    /**
+     * Get the current situation of one system in one call: its status and since when, the status per environment, which health checks, SLOs or anomalies are failing (from which locations, with the last….
+     */
+    getSystemSituation: InferClient<typeof CatalogApi>["getSystemSituation"];
+    /**
+     * List the environments (for example production or staging) with their ids and names.
+     */
+    listEnvironments: InferClient<typeof CatalogApi>["listEnvironments"];
+    /**
+     * List the system groups with their ids and names.
+     */
+    listGroups: InferClient<typeof CatalogApi>["listGroups"];
+    /**
+     * List the contacts (people or email addresses) assigned to a system.
+     */
+    listSystemContacts: InferClient<typeof CatalogApi>["listSystemContacts"];
+    /**
+     * List the environments a system belongs to, with their custom fields when the caller may see them.
+     */
+    listSystemEnvironments: InferClient<typeof CatalogApi>["listSystemEnvironments"];
+    /**
+     * List the groups a system belongs to.
+     */
+    listSystemGroups: InferClient<typeof CatalogApi>["listSystemGroups"];
+    /**
+     * List the external links (runbooks, dashboards, boards) attached to a system.
+     */
+    listSystemLinks: InferClient<typeof CatalogApi>["listSystemLinks"];
+    /**
+     * List the systems (services and resources) with their ids and names.
+     */
+    listSystems: InferClient<typeof CatalogApi>["listSystems"];
+    /**
+     * List the caller's saved catalog views (named dashboard filters).
+     */
+    listViews: InferClient<typeof CatalogApi>["listViews"];
+    /**
+     * Remove a contact from a system.
+     * Side effects: Deletes the contact and invalidates the system's cached contacts.
+     */
+    removeSystemContact: InferClient<typeof CatalogApi>["removeSystemContact"];
+    /**
+     * Remove a system from a group.
+     * Side effects: Removes the membership; the group's subscribers stop inheriting the system's notifications. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
+     */
+    removeSystemFromGroup: InferClient<typeof CatalogApi>["removeSystemFromGroup"];
+    /**
+     * Remove a link from a system.
+     * Side effects: Deletes the link and invalidates the system's cached links.
+     */
+    removeSystemLink: InferClient<typeof CatalogApi>["removeSystemLink"];
+    /**
+     * Save a new browse order for groups.
+     * Side effects: Persists the order given in `orderedIds`. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
+     */
+    reorderGroups: InferClient<typeof CatalogApi>["reorderGroups"];
+    /**
+     * Resolve a set of environment ids to full environments (service only).
+     */
+    resolveEnvironments: InferClient<typeof CatalogApi>["resolveEnvironments"];
+    /**
+     * Resolve a system's environments with their custom fields (service only).
+     */
+    resolveSystemEnvironments: InferClient<typeof CatalogApi>["resolveSystemEnvironments"];
+    /**
+     * Choose the instance-wide default environment.
+     * Side effects: Stores the default flag on the environment; it is an org preference, so it can be set on a GitOps-managed environment. Broadcasts a realtime `catalog.changed` signal.
+     */
+    setDefaultEnvironment: InferClient<typeof CatalogApi>["setDefaultEnvironment"];
+    /**
+     * Replace the set of environments a system belongs to.
+     * Side effects: Adds and removes the system's environment memberships in one transaction. Health checks that fan out per environment pick up the new set. Broadcasts a realtime `catalog.changed` signal.
+     */
+    setSystemEnvironments: InferClient<typeof CatalogApi>["setSystemEnvironments"];
+    /**
+     * Change an environment's name, description or metadata.
+     * Side effects: Broadcasts a realtime `catalog.changed` signal.
+     */
+    updateEnvironment: InferClient<typeof CatalogApi>["updateEnvironment"];
+    /**
+     * Change a group's name or metadata.
+     * Side effects: Refreshes the group's display name in the notification registry when the name changes. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
+     */
+    updateGroup: InferClient<typeof CatalogApi>["updateGroup"];
+    /**
+     * Change a system's name, description or metadata.
+     * Side effects: Fires the catalog updated trigger when something actually changed; a save with no difference fires nothing. Refreshes the system's display name in the notification registry when the name changes. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
+     */
+    updateSystem: InferClient<typeof CatalogApi>["updateSystem"];
+    /**
+     * Edit a system link's label or URL.
+     * Side effects: Updates the link and invalidates the system's cached links.
+     */
+    updateSystemLink: InferClient<typeof CatalogApi>["updateSystemLink"];
+  };
+  command: Omit<InferClient<typeof CommandApi>, "findSettings" | "getCommands" | "search"> & {
+    /**
+     * Find where a setting lives in Settings (profile, notifications, appearance, API tokens, teams and access, sign-in, secrets, integrations, GitOps, telemetry sources, queue and cache, script packages,….
+     */
+    findSettings: InferClient<typeof CommandApi>["findSettings"];
+    /**
+     * List the command palette's keyboard shortcuts and UI commands.
+     */
+    getCommands: InferClient<typeof CommandApi>["getCommands"];
+    /**
+     * Search navigation entries and commands for the command palette.
+     */
+    search: InferClient<typeof CommandApi>["search"];
+  };
+  dependency: Omit<InferClient<typeof DependencyApi>, "createDependency" | "deleteDependency" | "getBulkWarnings" | "getNodePositions" | "getWarningsForSystem" | "listDependencies" | "listSystemDependencies" | "saveNodePositions" | "updateDependency"> & {
+    /**
+     * Create a dependency from one system to another.
+     * Side effects: Stores the edge and fires the dependency created trigger for automations. Broadcasts realtime dependency and warning signals so the map and warnings refresh.
+     */
+    createDependency: InferClient<typeof DependencyApi>["createDependency"];
+    /**
+     * Delete a dependency.
+     * Side effects: Deletes the edge and fires the dependency deleted trigger. Broadcasts realtime dependency and warning signals.
+     */
+    deleteDependency: InferClient<typeof DependencyApi>["deleteDependency"];
+    /**
+     * Get derived dependency warnings (for example an upstream system that is down) for several systems at once.
+     */
+    getBulkWarnings: InferClient<typeof DependencyApi>["getBulkWarnings"];
+    /**
+     * Read the caller's saved node layout for the dependency map.
+     */
+    getNodePositions: InferClient<typeof DependencyApi>["getNodePositions"];
+    /**
+     * Get the derived dependency warning for one system, or null when none applies.
+     */
+    getWarningsForSystem: InferClient<typeof DependencyApi>["getWarningsForSystem"];
+    /**
+     * List all cross-system dependencies (the dependency graph) between catalog systems.
+     */
+    listDependencies: InferClient<typeof DependencyApi>["listDependencies"];
+    /**
+     * List the dependencies of one system, upstream (what it depends on), downstream (what depends on it) or both.
+     */
+    listSystemDependencies: InferClient<typeof DependencyApi>["listSystemDependencies"];
+    /**
+     * Save the caller's node layout for the dependency map.
+     * Side effects: Stores the caller's node coordinates.
+     */
+    saveNodePositions: InferClient<typeof DependencyApi>["saveNodePositions"];
+    /**
+     * Change a dependency's description or settings.
+     * Side effects: Stores the change and fires the dependency updated trigger. Broadcasts realtime dependency and warning signals.
+     */
+    updateDependency: InferClient<typeof DependencyApi>["updateDependency"];
+  };
+  gitops: Omit<InferClient<typeof GitOpsApi>, "confirmOrphanDeletion" | "createProvider" | "deleteProvider" | "dismissOrphan" | "getKind" | "getKindVariant" | "getProvenance" | "listKinds" | "listProvenance" | "listProvenanceEvents" | "listProviders" | "listSyncedProvenance" | "resolveSecret" | "triggerSync" | "updateProvider" | "validateManifest"> & {
+    /**
+     * Confirm deletion of an entity whose source file disappeared from the repository; the entity itself is deleted.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    confirmOrphanDeletion: InferClient<typeof GitOpsApi>["confirmOrphanDeletion"];
+    /**
+     * Create a repository sync provider that reconciles entities from a repository.
+     * Side effects: Writes data.
+     */
+    createProvider: InferClient<typeof GitOpsApi>["createProvider"];
+    /**
+     * Delete a repository sync provider together with all of its provenance entries.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    deleteProvider: InferClient<typeof GitOpsApi>["deleteProvider"];
+    /**
+     * Dismiss an orphaned entity: keep the entity and stop tracking its provenance.
+     * Side effects: Writes data.
+     */
+    dismissOrphan: InferClient<typeof GitOpsApi>["dismissOrphan"];
+    /**
+     * Read one GitOps kind in full: what it represents, when to use it, a complete and a minimal example manifest, the JSON Schema of metadata, spec and each extension namespace, how its references to….
+     */
+    getKind: InferClient<typeof GitOpsApi>["getKind"];
+    /**
+     * Read the JSON Schema of one variant of a polymorphic field of a GitOps kind, for example the config of one health check strategy (fieldPath config) or of one automation action (fieldPath….
+     */
+    getKindVariant: InferClient<typeof GitOpsApi>["getKindVariant"];
+    /**
+     * Check whether one entity is managed from a repository, and if so which provider and file own it.
+     */
+    getProvenance: InferClient<typeof GitOpsApi>["getProvenance"];
+    /**
+     * List the entity kinds that can be written in a GitOps manifest (System, Healthcheck, SLO, ...): one short row per kind with the plugin that owns it, a one-line summary, the kinds it depends on and….
+     */
+    listKinds: InferClient<typeof GitOpsApi>["listKinds"];
+    /**
+     * List the entities managed from a repository, optionally filtered by sync status or provider id.
+     */
+    listProvenance: InferClient<typeof GitOpsApi>["listProvenance"];
+    /**
+     * List the sync history of one entity managed from a repository, newest first: when it was created, updated or deleted from the repository and which syncs failed, with the content hash.
+     */
+    listProvenanceEvents: InferClient<typeof GitOpsApi>["listProvenanceEvents"];
+    /**
+     * List the configured repository sync providers (GitHub or GitLab) with their target, path pattern, sync interval, deletion policy and last sync result.
+     */
+    listProviders: InferClient<typeof GitOpsApi>["listProviders"];
+    /**
+     * Bulk-list which entities are managed by GitOps (for editor lock indicators).
+     */
+    listSyncedProvenance: InferClient<typeof GitOpsApi>["listSyncedProvenance"];
+    /**
+     * Resolve a GitOps secret by name to its value (service only).
+     */
+    resolveSecret: InferClient<typeof GitOpsApi>["resolveSecret"];
+    /**
+     * Trigger an immediate sync for a provider instead of waiting for its interval.
+     * Side effects: Writes data.
+     */
+    triggerSync: InferClient<typeof GitOpsApi>["triggerSync"];
+    /**
+     * Update a repository sync provider's target, path pattern, base URL, token, interval or deletion policy.
+     * Side effects: Writes data.
+     */
+    updateProvider: InferClient<typeof GitOpsApi>["updateProvider"];
+    /**
+     * Check GitOps manifest YAML (one or more documents separated by ---) with the same rules a real sync applies, without writing anything.
+     */
+    validateManifest: InferClient<typeof GitOpsApi>["validateManifest"];
+  };
+  healthcheck: Omit<InferClient<typeof HealthCheckApi>, "associateSystem" | "createAndAssign" | "createConfiguration" | "deleteConfiguration" | "disassociateSystem" | "getAggregatedHistory" | "getBulkAssignedHealthCheckCounts" | "getBulkHealthState" | "getBulkRunStats" | "getBulkSystemHealthMatrix" | "getBulkSystemHealthStatus" | "getBulkSystemHeartbeat" | "getCollectors" | "getConfiguration" | "getConfigurationAssignments" | "getConfigurations" | "getDetailedAggregatedHistory" | "getDetailedHistory" | "getHealthState" | "getHistory" | "getPlatformNotificationDefaults" | "getRetentionConfig" | "getRunById" | "getRunStats" | "getRunsForAnalysis" | "getStrategies" | "getSystemAssociations" | "getSystemCheckHeartbeats" | "getSystemConfigurations" | "getSystemHealthOverview" | "getSystemHealthStatus" | "pauseConfiguration" | "resolveEnqueueEnvironments" | "resumeConfiguration" | "setPlatformNotificationDefaults" | "testCollectorScript" | "updateConfiguration" | "updateRetentionConfig" | "validateConfiguration"> & {
+    /**
+     * Assign a health check to a system, or update the assignment.
+     * Side effects: Creates or updates the assignment and records it in the configuration change log. When enabled, schedules the recurring run jobs for the system immediately. Recomputes the system's rollup health, emits the assignment-changed hook (satellite sync listens) and broadcasts a realtime refresh.
+     */
+    associateSystem: InferClient<typeof HealthCheckApi>["associateSystem"];
+    /**
+     * Create a health check and assign it to one system in one step.
+     * Side effects: Creates the configuration and the system assignment atomically. Writes an owning-team grant for the creator's team. Records "created" and "assigned" entries in the configuration change log. When enabled, schedules the recurring run jobs right away. Recomputes the system's rollup health and emits the assignment-changed hook (satellite sync listens).
+     */
+    createAndAssign: InferClient<typeof HealthCheckApi>["createAndAssign"];
+    /**
+     * Create a health check configuration (not yet assigned to any system).
+     * Side effects: Stores the configuration (secret values are kept as internal secrets, not in the config) and writes an owning-team grant for the creator's team. Records an entry in the configuration change log. Drops the per-system health status caches and broadcasts a realtime refresh.
+     */
+    createConfiguration: InferClient<typeof HealthCheckApi>["createConfiguration"];
+    /**
+     * Delete a health check configuration.
+     * Side effects: Deletes the configuration and its stored secrets; its system assignments and dependent records are removed by cascade. Removes the configuration's team grants. Records the deletion in the configuration change log. Drops the per-system health status caches and broadcasts a realtime refresh.
+     */
+    deleteConfiguration: InferClient<typeof HealthCheckApi>["deleteConfiguration"];
+    /**
+     * Remove a health check from a system.
+     * Side effects: Deletes the assignment and records "unassigned" in the configuration change log. Drops the system's status cache, emits the assignment-changed hook and broadcasts a realtime refresh.
+     */
+    disassociateSystem: InferClient<typeof HealthCheckApi>["disassociateSystem"];
+    /**
+     * Get a bucketed time series of one check on one system over a window (status counts and latency per bucket).
+     */
+    getAggregatedHistory: InferClient<typeof HealthCheckApi>["getAggregatedHistory"];
+    /**
+     * Count the health checks assigned to each of several systems in one call, keyed by system id.
+     */
+    getBulkAssignedHealthCheckCounts: InferClient<typeof HealthCheckApi>["getBulkAssignedHealthCheckCounts"];
+    /**
+     * Read the health state of many systems at once (service only).
+     */
+    getBulkHealthState: InferClient<typeof HealthCheckApi>["getBulkHealthState"];
+    /**
+     * Get run statistics (counts, uptime percentage, latency, a small bucket series) for several systems over one window in a single call, keyed by system id.
+     */
+    getBulkRunStats: InferClient<typeof HealthCheckApi>["getBulkRunStats"];
+    /**
+     * Get the current health of several systems broken down per check and per environment, keyed by system id.
+     */
+    getBulkSystemHealthMatrix: InferClient<typeof HealthCheckApi>["getBulkSystemHealthMatrix"];
+    /**
+     * Get the current health status of several systems in one call, keyed by system id.
+     */
+    getBulkSystemHealthStatus: InferClient<typeof HealthCheckApi>["getBulkSystemHealthStatus"];
+    /**
+     * Get a compact status strip per system over a time window: the window split into equal buckets, each the worst health-check run status in it (healthy, degraded, unhealthy or no_data).
+     */
+    getBulkSystemHeartbeat: InferClient<typeof HealthCheckApi>["getBulkSystemHeartbeat"];
+    /**
+     * List the collectors available for a strategy (for the editor).
+     */
+    getCollectors: InferClient<typeof HealthCheckApi>["getCollectors"];
+    /**
+     * Get one health-check configuration by id with its strategy, interval, collectors, assertions and paused state.
+     */
+    getConfiguration: InferClient<typeof HealthCheckApi>["getConfiguration"];
+    /**
+     * List the systems a health check is assigned to, with each assignment's settings (enabled flag, thresholds, satellites, environments, notification policy).
+     */
+    getConfigurationAssignments: InferClient<typeof HealthCheckApi>["getConfigurationAssignments"];
+    /**
+     * List the health checks and their current status, including which are failing or unhealthy.
+     */
+    getConfigurations: InferClient<typeof HealthCheckApi>["getConfigurations"];
+    /**
+     * Get a bucketed time series with aggregated result data for one check on one system over a window, optionally for one source or environment.
+     */
+    getDetailedAggregatedHistory: InferClient<typeof HealthCheckApi>["getDetailedAggregatedHistory"];
+    /**
+     * Page through the global run history with full run results, filtered by system, check, window, source, environment or status.
+     */
+    getDetailedHistory: InferClient<typeof HealthCheckApi>["getDetailedHistory"];
+    /**
+     * Read the current health state for a system, optionally for one check (service only).
+     */
+    getHealthState: InferClient<typeof HealthCheckApi>["getHealthState"];
+    /**
+     * List individual historical health-check runs for a small window or a few specific failures.
+     */
+    getHistory: InferClient<typeof HealthCheckApi>["getHistory"];
+    /**
+     * Get the platform-wide default notification policy that assignments inherit when they carry no override of their own.
+     */
+    getPlatformNotificationDefaults: InferClient<typeof HealthCheckApi>["getPlatformNotificationDefaults"];
+    /**
+     * Get the run-data retention settings for one check on one system, or null when the defaults apply.
+     */
+    getRetentionConfig: InferClient<typeof HealthCheckApi>["getRetentionConfig"];
+    /**
+     * Get one health-check run with its full raw result.
+     */
+    getRunById: InferClient<typeof HealthCheckApi>["getRunById"];
+    /**
+     * Summarize health-check runs over a window: total and per-bucket counts by status, uptime percentage and latency stats (average, min, max, p95).
+     */
+    getRunStats: InferClient<typeof HealthCheckApi>["getRunStats"];
+    /**
+     * Fetch recent runs per assignment for statistical analysis (service only).
+     */
+    getRunsForAnalysis: InferClient<typeof HealthCheckApi>["getRunsForAnalysis"];
+    /**
+     * List the health-check strategy types (for the editor).
+     */
+    getStrategies: InferClient<typeof HealthCheckApi>["getStrategies"];
+    /**
+     * List the check assignments of one system, with each assignment's enabled flag, state thresholds, satellites, environments and notification policy.
+     */
+    getSystemAssociations: InferClient<typeof HealthCheckApi>["getSystemAssociations"];
+    /**
+     * Get the recent run history of every health check of one system in a single call: per check, the uptime percentage and a bucketed series of healthy / degraded / unhealthy run counts (96 buckets over….
+     */
+    getSystemCheckHeartbeats: InferClient<typeof HealthCheckApi>["getSystemCheckHeartbeats"];
+    /**
+     * List the health checks assigned to one system, given its systemId (resolve a system name to its id with catalog.listSystems).
+     */
+    getSystemConfigurations: InferClient<typeof HealthCheckApi>["getSystemConfigurations"];
+    /**
+     * Get an overview of one system's checks: each check's name, strategy, interval, enabled and paused state, and current status.
+     */
+    getSystemHealthOverview: InferClient<typeof HealthCheckApi>["getSystemHealthOverview"];
+    /**
+     * Get the current rolled-up health status of one system and the status of each of its checks.
+     */
+    getSystemHealthStatus: InferClient<typeof HealthCheckApi>["getSystemHealthStatus"];
+    /**
+     * Pause a health check everywhere.
+     * Side effects: Marks the configuration paused: scheduled runs are skipped and the check is excluded from system health. Recomputes the rollup health of every system it is assigned to; a degraded to healthy recovery closes any SLO downtime it was holding open. Records the action in the configuration change log, drops the status caches and broadcasts a realtime refresh.
+     */
+    pauseConfiguration: InferClient<typeof HealthCheckApi>["pauseConfiguration"];
+    /**
+     * Resolve which environments a one-off run of a check on a system would execute for.
+     */
+    resolveEnqueueEnvironments: InferClient<typeof HealthCheckApi>["resolveEnqueueEnvironments"];
+    /**
+     * Resume a paused health check.
+     * Side effects: Clears the paused flag so runs resume on the next schedule tick. Records the action in the configuration change log, drops the status caches and broadcasts a realtime refresh.
+     */
+    resumeConfiguration: InferClient<typeof HealthCheckApi>["resumeConfiguration"];
+    /**
+     * Replace the platform-wide default notification policy.
+     * Side effects: Writes data.
+     */
+    setPlatformNotificationDefaults: InferClient<typeof HealthCheckApi>["setPlatformNotificationDefaults"];
+    /**
+     * Run a collector script in the sandbox against sample data without saving.
+     * Side effects: Executes the script in the sandbox; nothing is stored.
+     */
+    testCollectorScript: InferClient<typeof HealthCheckApi>["testCollectorScript"];
+    /**
+     * Change a health check configuration.
+     * Side effects: Stores the new version; the response redacts secrets. Records the before and after diff (secrets redacted) in the configuration change log. Drops the per-system health status caches for every system using it and broadcasts a realtime refresh.
+     */
+    updateConfiguration: InferClient<typeof HealthCheckApi>["updateConfiguration"];
+    /**
+     * Set how long raw run data is kept for one system and check.
+     * Side effects: Stores the retention settings used by the retention job for that assignment.
+     */
+    updateRetentionConfig: InferClient<typeof HealthCheckApi>["updateRetentionConfig"];
+    /**
+     * Validate a proposed health-check configuration against the live strategy and collector registries and return any errors.
+     */
+    validateConfiguration: InferClient<typeof HealthCheckApi>["validateConfiguration"];
+  };
+  incident: Omit<InferClient<typeof IncidentApi>, "addLink" | "addUpdate" | "bulkDeleteIncidents" | "bulkResolveIncidents" | "createIncident" | "deleteIncident" | "deleteUpdate" | "editUpdate" | "getActiveHealthOverrides" | "getBulkIncidentUpdates" | "getBulkIncidentsForSystems" | "getIncident" | "getIncidentsForSystem" | "hasActiveIncidentWithSuppression" | "listIncidents" | "removeLink" | "resolveIncident" | "resolveIncidentRefs" | "updateIncident" | "updateLink"> & {
+    /**
+     * Attach a hotlink (ticket, runbook) to an incident.
+     * Side effects: Stores the link and invalidates the incident caches.
+     */
+    addLink: InferClient<typeof IncidentApi>["addLink"];
+    /**
+     * Post a status update on an incident, optionally changing its status.
+     * Side effects: Appends the update to the incident timeline and, with `statusChange`, moves the incident to that status. Fires the incident updated trigger, or the resolved trigger on a transition to resolved. Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook. Notifies subscribers with the update message: "resolved" when it moves to resolved, "reopened" when it leaves resolved, otherwise "updated".
+     */
+    addUpdate: InferClient<typeof IncidentApi>["addUpdate"];
+    /**
+     * Delete several incidents at once.
+     * Side effects: Each deleted incident has the same effects as `deleteIncident`.
+     */
+    bulkDeleteIncidents: InferClient<typeof IncidentApi>["bulkDeleteIncidents"];
+    /**
+     * Resolve several incidents at once with an optional shared message.
+     * Side effects: Each resolved incident has the same effects as `resolveIncident`, including subscriber notifications.
+     */
+    bulkResolveIncidents: InferClient<typeof IncidentApi>["bulkResolveIncidents"];
+    /**
+     * Report a new incident on one or more systems.
+     * Side effects: Creates the incident (with its optional initial message) and writes an owning-team grant for the creator's team. Fires the incident created trigger for automations. Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients. Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes. Notifies subscribers of every affected system and their parent groups with the title, severity and initial message.
+     */
+    createIncident: InferClient<typeof IncidentApi>["createIncident"];
+    /**
+     * Permanently delete an incident.
+     * Side effects: Deletes the incident with its updates and links, and removes its team grants. Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook with action deleted.
+     */
+    deleteIncident: InferClient<typeof IncidentApi>["deleteIncident"];
+    /**
+     * Delete an update from an incident timeline.
+     * Side effects: Removes the update; deleting the latest status-bearing update re-derives the incident status. Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook.
+     */
+    deleteUpdate: InferClient<typeof IncidentApi>["deleteUpdate"];
+    /**
+     * Edit a posted incident update in place.
+     * Side effects: Rewrites the update; editing the latest update's status re-derives the incident status. Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook.
+     */
+    editUpdate: InferClient<typeof IncidentApi>["editUpdate"];
+    /**
+     * Read the health overrides of active incidents for a set of systems (service only).
+     */
+    getActiveHealthOverrides: InferClient<typeof IncidentApi>["getActiveHealthOverrides"];
+    /**
+     * Get the update timelines of several incidents in one call, keyed by incident id.
+     */
+    getBulkIncidentUpdates: InferClient<typeof IncidentApi>["getBulkIncidentUpdates"];
+    /**
+     * Get the active incidents for several systems in one call, keyed by system id.
+     */
+    getBulkIncidentsForSystems: InferClient<typeof IncidentApi>["getBulkIncidentsForSystems"];
+    /**
+     * Get one incident with its full timeline of updates and its links.
+     */
+    getIncident: InferClient<typeof IncidentApi>["getIncident"];
+    /**
+     * List the active incidents affecting one system.
+     */
+    getIncidentsForSystem: InferClient<typeof IncidentApi>["getIncidentsForSystem"];
+    /**
+     * Check whether a system has an active incident that suppresses notifications (service only).
+     */
+    hasActiveIncidentWithSuppression: InferClient<typeof IncidentApi>["hasActiveIncidentWithSuppression"];
+    /**
+     * List incidents, optionally filtered by status, system or a title search (query), newest first, one page at a time (limit up to 100, default 20; offset to page on; total is the full match count).
+     */
+    listIncidents: InferClient<typeof IncidentApi>["listIncidents"];
+    /**
+     * Remove a link from an incident.
+     * Side effects: Deletes the link and invalidates the incident caches.
+     */
+    removeLink: InferClient<typeof IncidentApi>["removeLink"];
+    /**
+     * Resolve an incident, optionally with a closing message.
+     * Side effects: Sets the status to resolved and fires the incident resolved trigger. Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook. Notifies subscribers of the affected systems that the incident is resolved, including the message.
+     */
+    resolveIncident: InferClient<typeof IncidentApi>["resolveIncident"];
+    /**
+     * Check which incident ids in a set the caller can read (for mention rendering).
+     */
+    resolveIncidentRefs: InferClient<typeof IncidentApi>["resolveIncidentRefs"];
+    /**
+     * Change an incident's title, severity, status, systems or health override.
+     * Side effects: Fires the incident updated trigger when state changed (the resolved trigger when it moves to resolved). Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients. Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes. Notifies subscribers of the affected systems that the incident was updated.
+     */
+    updateIncident: InferClient<typeof IncidentApi>["updateIncident"];
+    /**
+     * Edit an incident link's label or URL.
+     * Side effects: Updates the link and invalidates the incident caches.
+     */
+    updateLink: InferClient<typeof IncidentApi>["updateLink"];
+  };
+  integration: Omit<InferClient<typeof IntegrationApi>, "createConnection" | "deleteConnection" | "getConnection" | "getConnectionOptions" | "listConnectionSummaries" | "listConnections" | "listLegacySubscriptions" | "listProviders" | "resolveConnectionOptions" | "testConnection" | "testProviderConnection" | "updateConnection"> & {
+    /**
+     * Create a site-wide connection to an external provider.
+     * Side effects: Validates the config against the provider's connection schema and stores the connection, with credentials kept out of every read.
+     */
+    createConnection: InferClient<typeof IntegrationApi>["createConnection"];
+    /**
+     * Delete a connection.
+     * Side effects: Deletes the connection and its stored credentials.
+     */
+    deleteConnection: InferClient<typeof IntegrationApi>["deleteConnection"];
+    /**
+     * Get one saved connection with a redacted config preview (secret fields removed).
+     */
+    getConnection: InferClient<typeof IntegrationApi>["getConnection"];
+    /**
+     * Resolve the dynamic options (for example Jira projects or issue types) for a connection config field, as the connection editor does.
+     */
+    getConnectionOptions: InferClient<typeof IntegrationApi>["getConnectionOptions"];
+    /**
+     * List just the id and name of each connection of a provider, with no config.
+     */
+    listConnectionSummaries: InferClient<typeof IntegrationApi>["listConnectionSummaries"];
+    /**
+     * List the saved connections of one provider with a redacted config preview (secret fields removed).
+     */
+    listConnections: InferClient<typeof IntegrationApi>["listConnections"];
+    /**
+     * List the legacy webhook subscriptions awaiting migration (service only).
+     */
+    listLegacySubscriptions: InferClient<typeof IntegrationApi>["listLegacySubscriptions"];
+    /**
+     * List the registered integration providers (Jira, webhook, Teams and so on) that can have connections.
+     */
+    listProviders: InferClient<typeof IntegrationApi>["listProviders"];
+    /**
+     * Resolve the valid values for a dynamic config field (Jira projects, issue types and so on) from the live provider.
+     */
+    resolveConnectionOptions: InferClient<typeof IntegrationApi>["resolveConnectionOptions"];
+    /**
+     * Test a saved connection with its stored credentials.
+     */
+    testConnection: InferClient<typeof IntegrationApi>["testConnection"];
+    /**
+     * Try a provider connection config against the live provider without saving anything, and report whether it works.
+     */
+    testProviderConnection: InferClient<typeof IntegrationApi>["testProviderConnection"];
+    /**
+     * Change a connection's name or config.
+     * Side effects: Stores the update to the connection.
+     */
+    updateConnection: InferClient<typeof IntegrationApi>["updateConnection"];
+  };
+  maintenance: Omit<InferClient<typeof MaintenanceApi>, "addLink" | "addUpdate" | "bulkCloseMaintenances" | "bulkDeleteMaintenances" | "closeMaintenance" | "createMaintenance" | "deleteMaintenance" | "deleteUpdate" | "editUpdate" | "getBulkMaintenanceUpdates" | "getBulkMaintenancesForSystems" | "getMaintenance" | "getMaintenanceWindowsForRange" | "getMaintenancesForSystem" | "hasActiveMaintenance" | "hasActiveMaintenanceWithSuppression" | "listMaintenances" | "removeLink" | "resolveMaintenanceRefs" | "updateLink" | "updateMaintenance"> & {
+    /**
+     * Attach a hotlink (change ticket, runbook) to a maintenance.
+     * Side effects: Stores the link and invalidates the maintenance caches.
+     */
+    addLink: InferClient<typeof MaintenanceApi>["addLink"];
+    /**
+     * Post a status update on a maintenance, optionally changing its status.
+     * Side effects: Appends the update and, with `statusChange`, moves the maintenance to that status. Fires the maintenance updated trigger. Invalidates the maintenance caches and broadcasts a realtime refresh signal. Notifies subscribers: "started" when it moves to in progress, "completed" when it completes, otherwise "updated".
+     */
+    addUpdate: InferClient<typeof MaintenanceApi>["addUpdate"];
+    /**
+     * Close several maintenances at once with an optional shared message.
+     * Side effects: Each closed maintenance has the same effects as `closeMaintenance`, including subscriber notifications.
+     */
+    bulkCloseMaintenances: InferClient<typeof MaintenanceApi>["bulkCloseMaintenances"];
+    /**
+     * Delete several maintenances at once.
+     * Side effects: Each deleted maintenance has the same effects as `deleteMaintenance`.
+     */
+    bulkDeleteMaintenances: InferClient<typeof MaintenanceApi>["bulkDeleteMaintenances"];
+    /**
+     * Close a maintenance early, optionally with a closing message.
+     * Side effects: Sets the status to completed; the reactive maintenance entity change fires for automations. Invalidates the maintenance caches and broadcasts a realtime refresh signal. Notifies subscribers of the affected systems that the maintenance is completed, including the message.
+     */
+    closeMaintenance: InferClient<typeof MaintenanceApi>["closeMaintenance"];
+    /**
+     * Schedule a maintenance window on one or more systems.
+     * Side effects: Creates the maintenance and writes an owning-team grant for the creator's team. Fires the maintenance created trigger for automations. Invalidates the maintenance caches and broadcasts a realtime refresh signal. Notifies subscribers of every affected system and their parent groups with the title, description and window.
+     */
+    createMaintenance: InferClient<typeof MaintenanceApi>["createMaintenance"];
+    /**
+     * Permanently delete a maintenance.
+     * Side effects: Deletes the maintenance with its updates and links, and removes its team grants. Invalidates the maintenance caches and broadcasts a realtime refresh signal.
+     */
+    deleteMaintenance: InferClient<typeof MaintenanceApi>["deleteMaintenance"];
+    /**
+     * Delete an update from a maintenance timeline.
+     * Side effects: Removes the update. Invalidates the maintenance caches and broadcasts a realtime refresh signal.
+     */
+    deleteUpdate: InferClient<typeof MaintenanceApi>["deleteUpdate"];
+    /**
+     * Edit a posted maintenance update in place.
+     * Side effects: Rewrites the update. Invalidates the maintenance caches and broadcasts a realtime refresh signal.
+     */
+    editUpdate: InferClient<typeof MaintenanceApi>["editUpdate"];
+    /**
+     * Get the update timelines of several maintenances in one call, keyed by maintenance id.
+     */
+    getBulkMaintenanceUpdates: InferClient<typeof MaintenanceApi>["getBulkMaintenanceUpdates"];
+    /**
+     * Get the active or upcoming maintenance windows for several systems in one call, keyed by system id.
+     */
+    getBulkMaintenancesForSystems: InferClient<typeof MaintenanceApi>["getBulkMaintenancesForSystems"];
+    /**
+     * Get one maintenance window with its updates and links.
+     */
+    getMaintenance: InferClient<typeof MaintenanceApi>["getMaintenance"];
+    /**
+     * List the maintenance windows overlapping a time range for several systems, keyed by system id.
+     */
+    getMaintenanceWindowsForRange: InferClient<typeof MaintenanceApi>["getMaintenanceWindowsForRange"];
+    /**
+     * List the maintenance windows that affect one system.
+     */
+    getMaintenancesForSystem: InferClient<typeof MaintenanceApi>["getMaintenancesForSystem"];
+    /**
+     * Check whether a system is in an active maintenance window (service only).
+     */
+    hasActiveMaintenance: InferClient<typeof MaintenanceApi>["hasActiveMaintenance"];
+    /**
+     * Check whether a system is in a maintenance that suppresses notifications (service only).
+     */
+    hasActiveMaintenanceWithSuppression: InferClient<typeof MaintenanceApi>["hasActiveMaintenanceWithSuppression"];
+    /**
+     * List planned maintenance windows, optionally filtered by status, system or a title search (query), latest start first, one page at a time (limit up to 100, default 20; offset to page on; total is….
+     */
+    listMaintenances: InferClient<typeof MaintenanceApi>["listMaintenances"];
+    /**
+     * Remove a link from a maintenance.
+     * Side effects: Deletes the link and invalidates the maintenance caches.
+     */
+    removeLink: InferClient<typeof MaintenanceApi>["removeLink"];
+    /**
+     * Check which maintenance ids in a set the caller can read (for mention rendering).
+     */
+    resolveMaintenanceRefs: InferClient<typeof MaintenanceApi>["resolveMaintenanceRefs"];
+    /**
+     * Edit a maintenance link's label or URL.
+     * Side effects: Updates the link and invalidates the maintenance caches.
+     */
+    updateLink: InferClient<typeof MaintenanceApi>["updateLink"];
+    /**
+     * Change a maintenance window's title, schedule, systems or settings.
+     * Side effects: Fires the maintenance updated trigger when state changed. Invalidates the maintenance caches and broadcasts a realtime refresh signal.
+     */
+    updateMaintenance: InferClient<typeof MaintenanceApi>["updateMaintenance"];
+  };
+  notification: Omit<InferClient<typeof NotificationApi>, "confirmChatLink" | "deleteNotification" | "deleteNotificationThread" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getGroups" | "getMyDeliverySchedule" | "getMySubscriptionStatus" | "getNotificationThreads" | "getNotifications" | "getRetentionSchema" | "getRetentionSettings" | "getSubscriptions" | "getUnreadCount" | "getUserDeliveryChannels" | "listMyChatAccounts" | "listNotificationResources" | "listNotificationTargets" | "listSubscriptionSpecs" | "markAsRead" | "notifyForSubscription" | "registerNotificationTarget" | "registerSubscriptionSpec" | "removeNotificationResource" | "resolveSubscriptionInheritance" | "sendRawEmail" | "sendTestNotification" | "sendTransactional" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setUserDeliveryPreference" | "subscribe" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "unsubscribe" | "updateDeliveryStrategy" | "upsertNotificationResource" | "upsertNotificationResources"> & {
+    /**
+     * Bind a chat account to the signed-in user from a link request.
+     * Side effects: Links the chat identity to the caller so notifications and chat commands reach them.
+     */
+    confirmChatLink: InferClient<typeof NotificationApi>["confirmChatLink"];
+    /**
+     * Delete one of the caller's notifications.
+     * Side effects: Removes the notification from the caller's inbox and invalidates their notification caches.
+     */
+    deleteNotification: InferClient<typeof NotificationApi>["deleteNotification"];
+    /**
+     * Delete every notification of one inbox thread of the current user.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    deleteNotificationThread: InferClient<typeof NotificationApi>["deleteNotificationThread"];
+    /**
+     * Look up a pending chat-account link request from its link URL.
+     */
+    getChatLinkRequest: InferClient<typeof NotificationApi>["getChatLinkRequest"];
+    /**
+     * List per-channel delivery attempts (email, chat, webhook and so on) with their success or failure outcome, newest first.
+     */
+    getDeliveryAttempts: InferClient<typeof NotificationApi>["getDeliveryAttempts"];
+    /**
+     * Get the OAuth URL to link a delivery channel for the caller.
+     * Side effects: Writes data.
+     */
+    getDeliveryOAuthUrl: InferClient<typeof NotificationApi>["getDeliveryOAuthUrl"];
+    /**
+     * List the notification delivery strategies (email, Slack, Teams and so on) with their enabled state and redacted configuration.
+     */
+    getDeliveryStrategies: InferClient<typeof NotificationApi>["getDeliveryStrategies"];
+    /**
+     * List the notification groups the user can see (for example per-system groups) with their ids and names.
+     */
+    getGroups: InferClient<typeof NotificationApi>["getGroups"];
+    /**
+     * Get the current user's quiet hours (window, time zone, critical bypass) and, per delivery channel, whether it delivers instantly or as an hourly or daily digest, plus how many notifications are held….
+     */
+    getMyDeliverySchedule: InferClient<typeof NotificationApi>["getMyDeliverySchedule"];
+    /**
+     * Check in one call whether the current user is subscribed to each of a list of group ids.
+     */
+    getMySubscriptionStatus: InferClient<typeof NotificationApi>["getMySubscriptionStatus"];
+    /**
+     * List the current user's in-app notification inbox as collapsed threads (related updates such as one incident's timeline grouped together), newest thread first, with the update count and unread count….
+     */
+    getNotificationThreads: InferClient<typeof NotificationApi>["getNotificationThreads"];
+    /**
+     * List the current user's in-app notifications, newest first, with optional unread-only filtering and paging.
+     */
+    getNotifications: InferClient<typeof NotificationApi>["getNotifications"];
+    /**
+     * Get the form schema describing the notification retention settings.
+     */
+    getRetentionSchema: InferClient<typeof NotificationApi>["getRetentionSchema"];
+    /**
+     * Get how long notifications are retained before cleanup.
+     */
+    getRetentionSettings: InferClient<typeof NotificationApi>["getRetentionSettings"];
+    /**
+     * List the current user's notification subscriptions with details of each subscribed group.
+     */
+    getSubscriptions: InferClient<typeof NotificationApi>["getSubscriptions"];
+    /**
+     * Get how many unread in-app notifications the current user has.
+     */
+    getUnreadCount: InferClient<typeof NotificationApi>["getUnreadCount"];
+    /**
+     * List the delivery channels available to the current user with whether each is enabled and configured.
+     */
+    getUserDeliveryChannels: InferClient<typeof NotificationApi>["getUserDeliveryChannels"];
+    /**
+     * List the chat accounts (Slack, Discord, Telegram) the current user linked to Checkstack so the Acknowledge button on notifications acts as them.
+     */
+    listMyChatAccounts: InferClient<typeof NotificationApi>["listMyChatAccounts"];
+    /**
+     * List the known resources of one notification target type with their keys and labels.
+     */
+    listNotificationResources: InferClient<typeof NotificationApi>["listNotificationResources"];
+    /**
+     * List the registered notification target types (the kinds of resources notifications can be about, such as systems).
+     */
+    listNotificationTargets: InferClient<typeof NotificationApi>["listNotificationTargets"];
+    /**
+     * List every registered notification subscription spec with its display title and target type.
+     */
+    listSubscriptionSpecs: InferClient<typeof NotificationApi>["listSubscriptionSpecs"];
+    /**
+     * Mark one notification or a whole thread as read.
+     * Side effects: Updates read state, invalidates the caller's notification caches and sends a realtime read signal to their open clients.
+     */
+    markAsRead: InferClient<typeof NotificationApi>["markAsRead"];
+    /**
+     * Notify everyone subscribed to given resources under a subscription spec.
+     * Side effects: Stores an in-app notification for each recipient, invalidates their notification caches and sends a realtime signal to their open clients. Delivers through each enabled external channel (email, chat) according to the recipient's own delivery preferences and schedule. Also dispatches to the spec's audience sinks.
+     */
+    notifyForSubscription: InferClient<typeof NotificationApi>["notifyForSubscription"];
+    /**
+     * Register a kind of resource notifications can be about (service only).
+     * Side effects: Stores or updates the target type record.
+     */
+    registerNotificationTarget: InferClient<typeof NotificationApi>["registerNotificationTarget"];
+    /**
+     * Register a subscribable notification type (service only).
+     * Side effects: Stores or updates the spec record.
+     */
+    registerSubscriptionSpec: InferClient<typeof NotificationApi>["registerSubscriptionSpec"];
+    /**
+     * Remove a notifiable resource and its subscription groups (service only).
+     * Side effects: Deletes the resource and tears down its subscription groups.
+     */
+    removeNotificationResource: InferClient<typeof NotificationApi>["removeNotificationResource"];
+    /**
+     * For one resource of a target type, show which subscription groups apply and which parent groups a subscription is inherited from.
+     */
+    resolveSubscriptionInheritance: InferClient<typeof NotificationApi>["resolveSubscriptionInheritance"];
+    /**
+     * Send an email to a raw address with no account (service only).
+     * Side effects: Sends the message through each enabled email delivery channel.
+     */
+    sendRawEmail: InferClient<typeof NotificationApi>["sendRawEmail"];
+    /**
+     * Send a test message through one of the caller's own delivery channels.
+     * Side effects: Delivers a sample notification to the caller through the chosen channel.
+     */
+    sendTestNotification: InferClient<typeof NotificationApi>["sendTestNotification"];
+    /**
+     * Send a direct message to one user on all their enabled channels.
+     * Side effects: Calls each enabled delivery channel's send for that user; no in-app inbox entry is created.
+     */
+    sendTransactional: InferClient<typeof NotificationApi>["sendTransactional"];
+    /**
+     * Change the current user's quiet hours and/or the delivery mode of channels.
+     * Side effects: Writes data.
+     */
+    setMyDeliverySchedule: InferClient<typeof NotificationApi>["setMyDeliverySchedule"];
+    /**
+     * Set a resource's parent edges for subscription inheritance (service only).
+     * Side effects: Replaces the child's parent edges used by the dispatcher.
+     */
+    setNotificationResourceParents: InferClient<typeof NotificationApi>["setNotificationResourceParents"];
+    /**
+     * Change the notification retention settings.
+     * Side effects: Writes data.
+     */
+    setRetentionSettings: InferClient<typeof NotificationApi>["setRetentionSettings"];
+    /**
+     * Enable or disable a delivery channel for the current user and optionally set the channel's per-user settings.
+     * Side effects: Writes data.
+     */
+    setUserDeliveryPreference: InferClient<typeof NotificationApi>["setUserDeliveryPreference"];
+    /**
+     * Subscribe the caller to a notification group.
+     * Side effects: Adds the subscription and invalidates the caller's cached subscriptions.
+     */
+    subscribe: InferClient<typeof NotificationApi>["subscribe"];
+    /**
+     * Unlink an OAuth-connected delivery channel for the current user.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    unlinkDeliveryChannel: InferClient<typeof NotificationApi>["unlinkDeliveryChannel"];
+    /**
+     * Unlink one of the current user's chat accounts; its Acknowledge button clicks stop working until it is linked again.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    unlinkMyChatAccount: InferClient<typeof NotificationApi>["unlinkMyChatAccount"];
+    /**
+     * Unsubscribe the caller from a notification group.
+     * Side effects: Removes the subscription and invalidates the caller's cached subscriptions.
+     */
+    unsubscribe: InferClient<typeof NotificationApi>["unsubscribe"];
+    /**
+     * Enable or disable a delivery strategy and update its configuration.
+     * Side effects: Writes data.
+     */
+    updateDeliveryStrategy: InferClient<typeof NotificationApi>["updateDeliveryStrategy"];
+    /**
+     * Register or refresh one notifiable resource (service only).
+     * Side effects: Stores the resource and provisions its per-spec subscription groups.
+     */
+    upsertNotificationResource: InferClient<typeof NotificationApi>["upsertNotificationResource"];
+    /**
+     * Register or refresh many notifiable resources at once (service only).
+     * Side effects: Stores the resources and provisions their per-spec subscription groups.
+     */
+    upsertNotificationResources: InferClient<typeof NotificationApi>["upsertNotificationResources"];
+  };
+  pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "install" | "list" | "listEvents" | "previewInstall" | "previewUninstall" | "uninstall"> & {
+    /**
+     * Install a plugin or bundle from a source and load it on all instances.
+     * Side effects: Writes data.
+     */
+    install: InferClient<typeof PluginManagerApi>["install"];
+    /**
+     * List all installed plugins, both built in and runtime-installed, with their versions and state.
+     */
+    list: InferClient<typeof PluginManagerApi>["list"];
+    /**
+     * List the plugin install and uninstall audit events, including partial failures, optionally for one plugin name.
+     */
+    listEvents: InferClient<typeof PluginManagerApi>["listEvents"];
+    /**
+     * Resolve a plugin source to its bundle metadata and compatibility issues without installing anything.
+     */
+    previewInstall: InferClient<typeof PluginManagerApi>["previewInstall"];
+    /**
+     * Show what uninstalling a plugin would affect: bundle siblings, dependents and data that would be deleted.
+     */
+    previewUninstall: InferClient<typeof PluginManagerApi>["previewUninstall"];
+    /**
+     * Uninstall a plugin and its bundle siblings, optionally deleting its database schema and configuration, and optionally cascading to dependents.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    uninstall: InferClient<typeof PluginManagerApi>["uninstall"];
+  };
+  queue: Omit<InferClient<typeof QueueApi>, "getConfiguration" | "getLagStatus" | "getPlugins" | "getStats" | "listJobs" | "updateConfiguration" | "updateLagThresholds"> & {
+    /**
+     * Get the active queue backend and its configuration, with secrets redacted.
+     */
+    getConfiguration: InferClient<typeof QueueApi>["getConfiguration"];
+    /**
+     * Get the current queue lag status (none, warning or critical) with the thresholds in effect.
+     */
+    getLagStatus: InferClient<typeof QueueApi>["getLagStatus"];
+    /**
+     * List the available queue backends (in-memory, BullMQ and so on) with their config schemas.
+     */
+    getPlugins: InferClient<typeof QueueApi>["getPlugins"];
+    /**
+     * Get queue statistics: pending, active, completed and failed job counts.
+     */
+    getStats: InferClient<typeof QueueApi>["getStats"];
+    /**
+     * List jobs in one state (for example failed or waiting) with paging.
+     */
+    listJobs: InferClient<typeof QueueApi>["listJobs"];
+    /**
+     * Switch the queue backend or change its configuration.
+     * Side effects: Writes data.
+     */
+    updateConfiguration: InferClient<typeof QueueApi>["updateConfiguration"];
+    /**
+     * Change the pending-job counts at which queue lag becomes a warning or critical.
+     * Side effects: Writes data.
+     */
+    updateLagThresholds: InferClient<typeof QueueApi>["updateLagThresholds"];
+  };
+  satellite: Omit<InferClient<typeof SatelliteApi>, "createSatellite" | "deleteSatellite" | "getOnlineSatelliteIds" | "getSatellite" | "listSatellites" | "rotateSatelliteToken" | "updateSatellite"> & {
+    /**
+     * Create a satellite, a remote location that runs health checks.
+     * Side effects: Writes data.
+     */
+    createSatellite: InferClient<typeof SatelliteApi>["createSatellite"];
+    /**
+     * Delete a satellite.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    deleteSatellite: InferClient<typeof SatelliteApi>["deleteSatellite"];
+    /**
+     * List the ids of satellites currently connected (service only).
+     */
+    getOnlineSatelliteIds: InferClient<typeof SatelliteApi>["getOnlineSatelliteIds"];
+    /**
+     * Get one satellite with its online status.
+     */
+    getSatellite: InferClient<typeof SatelliteApi>["getSatellite"];
+    /**
+     * List satellites (remote probe agents) with region, tags and computed online or offline status.
+     */
+    listSatellites: InferClient<typeof SatelliteApi>["listSatellites"];
+    /**
+     * Issue a new token for a satellite and invalidate the old one.
+     * Side effects: Replaces the satellite's token; the previous token stops working immediately and the satellite must reconnect with the new one.
+     */
+    rotateSatelliteToken: InferClient<typeof SatelliteApi>["rotateSatelliteToken"];
+    /**
+     * Update a satellite's name, region, tags or offline tolerance.
+     * Side effects: Writes data.
+     */
+    updateSatellite: InferClient<typeof SatelliteApi>["updateSatellite"];
+  };
+  "script-packages": Omit<InferClient<typeof ScriptPackagesApi>, "addPackage" | "auditNow" | "downloadBlob" | "gcBlobs" | "getAuditState" | "getBlobGcState" | "getInstallState" | "getManifest" | "getPackageVersions" | "getRegistryConfig" | "getSandboxPolicy" | "getSizeCapConfig" | "getStorageConfig" | "getStorageMigrationState" | "installNow" | "listPackages" | "listSatelliteSyncState" | "listStorageBackends" | "migrateStorage" | "removePackage" | "reportSatelliteSyncState" | "searchPackages" | "setPackageEnabled" | "setRegistryConfig" | "setSandboxPolicy" | "setSizeCapConfig" | "setStorageBackend"> & {
+    /**
+     * Add an npm package at a pinned version to the script allowlist.
+     * Side effects: Writes data.
+     */
+    addPackage: InferClient<typeof ScriptPackagesApi>["addPackage"];
+    /**
+     * Run a vulnerability audit of the installed packages now.
+     * Side effects: Writes data.
+     */
+    auditNow: InferClient<typeof ScriptPackagesApi>["auditNow"];
+    /**
+     * Download a package blob by its integrity hash (host sync).
+     */
+    downloadBlob: InferClient<typeof ScriptPackagesApi>["downloadBlob"];
+    /**
+     * Delete package blobs that no retained install references and that are older than the grace window, and report what was reclaimed.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    gcBlobs: InferClient<typeof ScriptPackagesApi>["gcBlobs"];
+    /**
+     * Get the current vulnerability findings for installed script packages and the last audit summary.
+     */
+    getAuditState: InferClient<typeof ScriptPackagesApi>["getAuditState"];
+    /**
+     * Get the result of the last package blob garbage collection run.
+     */
+    getBlobGcState: InferClient<typeof ScriptPackagesApi>["getBlobGcState"];
+    /**
+     * Get the installed script package inventory (names, versions and lockfile hash).
+     */
+    getInstallState: InferClient<typeof ScriptPackagesApi>["getInstallState"];
+    /**
+     * Get the package manifest entries for a lockfile hash.
+     */
+    getManifest: InferClient<typeof ScriptPackagesApi>["getManifest"];
+    /**
+     * List the published versions and dist-tags of a package from the configured registry, newest first.
+     */
+    getPackageVersions: InferClient<typeof ScriptPackagesApi>["getPackageVersions"];
+    /**
+     * Get the npm registry settings (URL, scoped registries, ignore-scripts).
+     */
+    getRegistryConfig: InferClient<typeof ScriptPackagesApi>["getRegistryConfig"];
+    /**
+     * Get the global script sandbox policy (network egress, filesystem and privilege rules) that every script runner enforces.
+     */
+    getSandboxPolicy: InferClient<typeof ScriptPackagesApi>["getSandboxPolicy"];
+    /**
+     * Get the size limits applied to installed script packages.
+     */
+    getSizeCapConfig: InferClient<typeof ScriptPackagesApi>["getSizeCapConfig"];
+    /**
+     * Get which blob storage backend holds installed packages and its migration state.
+     */
+    getStorageConfig: InferClient<typeof ScriptPackagesApi>["getStorageConfig"];
+    /**
+     * Get the progress and state of the package storage migration.
+     */
+    getStorageMigrationState: InferClient<typeof ScriptPackagesApi>["getStorageMigrationState"];
+    /**
+     * Install the pinned allowlist now and publish the result to all hosts.
+     * Side effects: Writes data.
+     */
+    installNow: InferClient<typeof ScriptPackagesApi>["installNow"];
+    /**
+     * List the npm packages allowed for use in scripts, with pinned versions and enabled state.
+     */
+    listPackages: InferClient<typeof ScriptPackagesApi>["listPackages"];
+    /**
+     * List which package lockfile each satellite has synced and whether it is pending, syncing, ready or in error.
+     */
+    listSatelliteSyncState: InferClient<typeof ScriptPackagesApi>["listSatelliteSyncState"];
+    /**
+     * List the blob storage backends available as migration targets.
+     */
+    listStorageBackends: InferClient<typeof ScriptPackagesApi>["listStorageBackends"];
+    /**
+     * Start migrating stored package blobs to another backend.
+     * Side effects: Writes data.
+     */
+    migrateStorage: InferClient<typeof ScriptPackagesApi>["migrateStorage"];
+    /**
+     * Remove a package from the script allowlist.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    removePackage: InferClient<typeof ScriptPackagesApi>["removePackage"];
+    /**
+     * Persist a satellite's package sync state (service callback).
+     * Side effects: Stores the reported lockfile hash and status for that satellite.
+     */
+    reportSatelliteSyncState: InferClient<typeof ScriptPackagesApi>["reportSatelliteSyncState"];
+    /**
+     * Search the configured npm registry for package names to add to the allowlist.
+     */
+    searchPackages: InferClient<typeof ScriptPackagesApi>["searchPackages"];
+    /**
+     * Enable or disable an allowlisted package without removing it.
+     * Side effects: Writes data.
+     */
+    setPackageEnabled: InferClient<typeof ScriptPackagesApi>["setPackageEnabled"];
+    /**
+     * Change the npm registry URL, scoped registries, ignore-scripts toggle or auth token (write-only).
+     * Side effects: Writes data.
+     */
+    setRegistryConfig: InferClient<typeof ScriptPackagesApi>["setRegistryConfig"];
+    /**
+     * Change the global script sandbox policy.
+     * Side effects: Writes data.
+     */
+    setSandboxPolicy: InferClient<typeof ScriptPackagesApi>["setSandboxPolicy"];
+    /**
+     * Change the size limits applied to installed script packages.
+     * Side effects: Writes data.
+     */
+    setSizeCapConfig: InferClient<typeof ScriptPackagesApi>["setSizeCapConfig"];
+    /**
+     * Select the blob storage backend for installed packages without migrating existing blobs.
+     * Side effects: Writes data.
+     */
+    setStorageBackend: InferClient<typeof ScriptPackagesApi>["setStorageBackend"];
+  };
+  secrets: Omit<InferClient<typeof SecretsApi>, "createSecret" | "deleteSecret" | "getBackendConfig" | "getSecretUsage" | "listSecretNames" | "listSecrets" | "markSecretRotated" | "setBackendConfig" | "setSecret" | "testBackend" | "updateSecretPolicy"> & {
+    /**
+     * Create a new named secret.
+     * Side effects: Stores the value in the active secrets backend and, with `rotateEveryDays`, a rotation policy. Fires the secrets-changed hook, so GitOps re-reconciles entities that reference the secret.
+     */
+    createSecret: InferClient<typeof SecretsApi>["createSecret"];
+    /**
+     * Delete a secret.
+     * Side effects: Removes the secret from the active backend and fires the secrets-changed hook.
+     */
+    deleteSecret: InferClient<typeof SecretsApi>["deleteSecret"];
+    /**
+     * Get which secrets backend is active (local or Vault), which are available, whether secrets are writable and the result of the last connectivity check.
+     */
+    getBackendConfig: InferClient<typeof SecretsApi>["getBackendConfig"];
+    /**
+     * List where secrets are used: health checks, automations, integrations, telemetry sources and GitOps entities that reference each secret name with ${{ secrets.NAME }}.
+     */
+    getSecretUsage: InferClient<typeof SecretsApi>["getSecretUsage"];
+    /**
+     * List just the names of the secrets, for use in secret references.
+     */
+    listSecretNames: InferClient<typeof SecretsApi>["listSecretNames"];
+    /**
+     * List secrets as metadata only: name, description, backend, whether a value is stored, and the rotation policy and status (none, ok, due, overdue, unknown).
+     */
+    listSecrets: InferClient<typeof SecretsApi>["listSecrets"];
+    /**
+     * Record that a secret was just rotated.
+     * Side effects: Stores the current time as the secret's last rotation, which resets its due date.
+     */
+    markSecretRotated: InferClient<typeof SecretsApi>["markSecretRotated"];
+    /**
+     * Choose and configure the secrets backend.
+     * Side effects: Configures the target backend first (for example Vault address and credentials), then makes it the active one.
+     */
+    setBackendConfig: InferClient<typeof SecretsApi>["setBackendConfig"];
+    /**
+     * Set or rotate the value of a secret by name.
+     * Side effects: Creates the secret or overwrites its value in the active secrets backend. Fires the secrets-changed hook, so GitOps re-reconciles entities that reference the secret.
+     */
+    setSecret: InferClient<typeof SecretsApi>["setSecret"];
+    /**
+     * Check connectivity of a secrets backend.
+     */
+    testBackend: InferClient<typeof SecretsApi>["testBackend"];
+    /**
+     * Set how often a secret should be rotated.
+     * Side effects: Stores the rotation interval used for the due and overdue indicators.
+     */
+    updateSecretPolicy: InferClient<typeof SecretsApi>["updateSecretPolicy"];
+  };
+  slo: Omit<InferClient<typeof SloApi>, "createObjective" | "deleteObjective" | "getAchievements" | "getBulkObjectivesForSystems" | "getDailySnapshots" | "getDowntimeEvents" | "getObjective" | "getObjectivesForSystem" | "getRecentMilestones" | "getStreaks" | "listObjectives" | "updateObjective"> & {
+    /**
+     * Create an SLO objective for a system.
+     * Side effects: Stores the objective with its streak row in one transaction. If the system is already down, opens an initial downtime event right away. Computes the status, drops the SLO caches and broadcasts a realtime SLO status signal.
+     */
+    createObjective: InferClient<typeof SloApi>["createObjective"];
+    /**
+     * Delete an SLO objective.
+     * Side effects: Deletes the objective and drops its cached status for the system.
+     */
+    deleteObjective: InferClient<typeof SloApi>["deleteObjective"];
+    /**
+     * List the SLO achievements unlocked by one system.
+     */
+    getAchievements: InferClient<typeof SloApi>["getAchievements"];
+    /**
+     * List the service-level objectives with status for several systems at once, keyed by system id.
+     */
+    getBulkObjectivesForSystems: InferClient<typeof SloApi>["getBulkObjectivesForSystems"];
+    /**
+     * Get the daily compliance trend of an objective between two dates (ISO timestamps).
+     */
+    getDailySnapshots: InferClient<typeof SloApi>["getDailySnapshots"];
+    /**
+     * List the most recent downtime events that consumed an objective's error budget.
+     */
+    getDowntimeEvents: InferClient<typeof SloApi>["getDowntimeEvents"];
+    /**
+     * Get one service-level objective with its target, current status and error budget attribution.
+     */
+    getObjective: InferClient<typeof SloApi>["getObjective"];
+    /**
+     * List the service-level objectives of one system with their current status.
+     */
+    getObjectivesForSystem: InferClient<typeof SloApi>["getObjectivesForSystem"];
+    /**
+     * List the most recent SLO achievements unlocked across all systems.
+     */
+    getRecentMilestones: InferClient<typeof SloApi>["getRecentMilestones"];
+    /**
+     * List the current and best compliance streaks for all objectives the caller can see.
+     */
+    getStreaks: InferClient<typeof SloApi>["getStreaks"];
+    /**
+     * List service-level objectives with their current status and error budget, including which are breaching or at risk.
+     */
+    listObjectives: InferClient<typeof SloApi>["listObjectives"];
+    /**
+     * Change an SLO objective's target, window or settings.
+     * Side effects: Stores the change, reconciles downtime for the new settings, recomputes the status, drops the SLO caches and broadcasts a realtime SLO status signal.
+     */
+    updateObjective: InferClient<typeof SloApi>["updateObjective"];
+  };
+  theme: Omit<InferClient<typeof ThemeApi>, "getTheme" | "getUiPreferences" | "setTheme" | "setUiPreferences"> & {
+    /**
+     * Get the current user's theme preference (light, dark or system).
+     */
+    getTheme: InferClient<typeof ThemeApi>["getTheme"];
+    /**
+     * Get the current user's interface preferences: layout density (comfortable or compact), the display time zone for charts and timestamps (local, utc or an IANA zone) and whether reduce motion is on….
+     */
+    getUiPreferences: InferClient<typeof ThemeApi>["getUiPreferences"];
+    /**
+     * Set the current user's theme preference to light, dark or system.
+     * Side effects: Writes data.
+     */
+    setTheme: InferClient<typeof ThemeApi>["setTheme"];
+    /**
+     * Change the current user's interface preferences: switch layout density between comfortable and compact, set the display time zone for charts and timestamps (local, utc or an IANA zone such as….
+     * Side effects: Writes data.
+     */
+    setUiPreferences: InferClient<typeof ThemeApi>["setUiPreferences"];
+  };
+  tips: Omit<InferClient<typeof TipsApi>, "dismiss" | "getMyTour" | "listDismissed" | "listMyChapters" | "markChapter" | "recordBaseline" | "reset" | "resetTour"> & {
+    /**
+     * Dismiss an onboarding tip for the current user.
+     * Side effects: Writes data.
+     */
+    dismiss: InferClient<typeof TipsApi>["dismiss"];
+    /**
+     * Read the caller's guided-tour state (welcome answered, progress).
+     */
+    getMyTour: InferClient<typeof TipsApi>["getMyTour"];
+    /**
+     * List the onboarding tips the current user has dismissed.
+     */
+    listDismissed: InferClient<typeof TipsApi>["listDismissed"];
+    /**
+     * List the welcome-tour chapters the current user can use, in the words for their access level, with their progress.
+     */
+    listMyChapters: InferClient<typeof TipsApi>["listMyChapters"];
+    /**
+     * Record the current user's progress on a tour chapter: seen, done, later (snooze a few days) or mute (never prompt again).
+     * Side effects: Writes data.
+     */
+    markChapter: InferClient<typeof TipsApi>["markChapter"];
+    /**
+     * Record the caller's welcome-tour baseline.
+     * Side effects: Writes data.
+     */
+    recordBaseline: InferClient<typeof TipsApi>["recordBaseline"];
+    /**
+     * Bring back dismissed tips for the current user: the given tip ids, or all of them when none are given (replays onboarding, including the welcome tour).
+     * Side effects: Writes data.
+     */
+    reset: InferClient<typeof TipsApi>["reset"];
+    /**
+     * Restart the welcome tour for the current user: clear their progress so the welcome card and all chapters show again.
+     * Side effects: Writes data.
+     */
+    resetTour: InferClient<typeof TipsApi>["resetTour"];
+  };
+  triage: Omit<InferClient<typeof TriageApi>, "acknowledgeSystem" | "createWallLink" | "getHomePreferences" | "getIssueCount" | "getIssues" | "getMyTasks" | "getWall" | "getWallLinkSnapshot" | "listWallLinks" | "revokeWallLink" | "searchWallLinkSystems" | "setHomePreferences" | "snoozeSystem" | "unacknowledgeSystem" | "unsnoozeSystem"> & {
+    /**
+     * Acknowledge a system's current problems on Home so others see someone is on it.
+     * Side effects: Writes data.
+     */
+    acknowledgeSystem: InferClient<typeof TriageApi>["acknowledgeSystem"];
+    /**
+     * Create an anonymous wall link (kiosk URL) for Home or a dashboard.
+     * Side effects: Stores the link and returns its token once (it cannot be retrieved again); anyone holding the URL sees the frozen scope without signing in.
+     */
+    createWallLink: InferClient<typeof TriageApi>["createWallLink"];
+    /**
+     * Get the current user's Home preferences: which Home view they chose (triage or dashboard) and which triage scope (starred, teams for My teams, or all).
+     */
+    getHomePreferences: InferClient<typeof TriageApi>["getHomePreferences"];
+    /**
+     * Count current issues for the navigation badge (public).
+     */
+    getIssueCount: InferClient<typeof TriageApi>["getIssueCount"];
+    /**
+     * Return all current system issues - failing health checks (one per check), breaching or at-risk SLOs, active anomalies, open incidents, active maintenances, dependency problems, log/metric/trace….
+     */
+    getIssues: InferClient<typeof TriageApi>["getIssues"];
+    /**
+     * List the current user's Home task strip: follow-ups (systems they acknowledged or snoozed), maintenance starting within a day that they manage, upcoming maintenance in the next 7 days on systems….
+     */
+    getMyTasks: InferClient<typeof TriageApi>["getMyTasks"];
+    /**
+     * Build the wall screen snapshot for the signed-in viewer.
+     */
+    getWall: InferClient<typeof TriageApi>["getWall"];
+    /**
+     * Read the wall snapshot for a wall link token (public).
+     */
+    getWallLinkSnapshot: InferClient<typeof TriageApi>["getWallLinkSnapshot"];
+    /**
+     * List the wall links (anonymous kiosk URLs for Home or for one dashboard): name, view (home or dashboard), frozen scope (systems, teams or a dashboard id), expiry, last use and whether each is….
+     */
+    listWallLinks: InferClient<typeof TriageApi>["listWallLinks"];
+    /**
+     * Revoke a wall link by id from triage.listWallLinks.
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    revokeWallLink: InferClient<typeof TriageApi>["revokeWallLink"];
+    /**
+     * Search the systems you could put on a wall link by name, one page at a time (query, limit, offset).
+     */
+    searchWallLinkSystems: InferClient<typeof TriageApi>["searchWallLinkSystems"];
+    /**
+     * Change the current user's Home preferences: the Home view (triage or dashboard) and/or the triage scope (starred, teams for My teams, or all).
+     * Side effects: Writes data.
+     */
+    setHomePreferences: InferClient<typeof TriageApi>["setHomePreferences"];
+    /**
+     * Hide a system from your own Home until a time (at most 7 days ahead, RFC 3339 with offset); it comes back early if it gets worse.
+     * Side effects: Writes data.
+     */
+    snoozeSystem: InferClient<typeof TriageApi>["snoozeSystem"];
+    /**
+     * Remove the acknowledgement from a system on Home, so it shows as unhandled again.
+     * Side effects: Writes data.
+     */
+    unacknowledgeSystem: InferClient<typeof TriageApi>["unacknowledgeSystem"];
+    /**
+     * End your own snooze of a system so it shows on your Home again.
+     * Side effects: Writes data.
+     */
+    unsnoozeSystem: InferClient<typeof TriageApi>["unsnoozeSystem"];
+  };
 }
 
 /** Options for {@link createCheckstackClient}. */
@@ -81,6 +2101,7 @@ export interface CreateCheckstackClientOptions {
 const checkstackPlugins = {
   announcement: AnnouncementApi,
   anomaly: AnomalyApi,
+  "api-docs": ApiDocsApi,
   auth: AuthApi,
   automation: AutomationApi,
   cache: CacheApi,

@@ -27,6 +27,8 @@ import type {
   TriggerDefinition,
 } from "@checkstack/automation-backend";
 import {
+  dryRunPlan,
+  dryRunProblems,
   makeEntityDrivenTriggerSetup,
   type EntityHandle,
 } from "@checkstack/automation-backend";
@@ -157,6 +159,22 @@ export const systemRecordArtifactType = {
   schema: systemRecordArtifactSchema,
 } as const;
 
+/**
+ * The metadata a system ends up with. Shared by `execute` and `dryRun` so the
+ * preview can never drift from what is written.
+ */
+export function planMetadataUpdate({
+  existingMetadata,
+  config,
+}: {
+  existingMetadata: Record<string, unknown>;
+  config: Pick<SystemUpdateMetadataConfig, "strategy" | "metadata">;
+}): Record<string, unknown> {
+  return config.strategy === "replace"
+    ? config.metadata
+    : { ...existingMetadata, ...config.metadata };
+}
+
 export interface CatalogActionDeps {
   entityService: EntityService;
   cache: ReturnType<typeof createCatalogCache>;
@@ -187,6 +205,34 @@ export function createCatalogActions(
       schema: systemUpdateMetadataConfigSchema,
     }),
     produces: "system_record",
+    // Reads the system, writes nothing: reports the metadata diff.
+    dryRun: async ({ config }) => {
+      const existing = await deps.entityService.getSystem(config.systemId);
+      if (!existing) {
+        return dryRunProblems({
+          problems: [`System not found: ${config.systemId}.`],
+        });
+      }
+      const before =
+        (existing.metadata as Record<string, unknown> | null) ?? {};
+      const after = planMetadataUpdate({ existingMetadata: before, config });
+      return dryRunPlan({
+        summary: `Would ${config.strategy} ${Object.keys(config.metadata).length} metadata key(s) on system "${existing.name}".`,
+        payload: {
+          systemId: existing.id,
+          systemName: existing.name,
+          strategy: config.strategy,
+          before,
+          after,
+        },
+        externalId: existing.id,
+        artifact: {
+          systemId: existing.id,
+          systemName: existing.name,
+          metadata: after,
+        },
+      });
+    },
     execute: async ({ config, logger, runId }) => {
       const existing = await deps.entityService.getSystem(config.systemId);
       if (!existing) {
@@ -198,10 +244,7 @@ export function createCatalogActions(
 
       const existingMetadata =
         (existing.metadata as Record<string, unknown> | null) ?? {};
-      const nextMetadata =
-        config.strategy === "replace"
-          ? config.metadata
-          : { ...existingMetadata, ...config.metadata };
+      const nextMetadata = planMetadataUpdate({ existingMetadata, config });
 
       // Drive the update through the reactive `catalog-system` entity (§10.4);
       // the REAL `updateSystem` runs INSIDE `apply`, so `prev` is snapshotted

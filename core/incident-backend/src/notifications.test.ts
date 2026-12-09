@@ -528,3 +528,58 @@ describe("notifyAffectedSystems does not leak the mention scheme", () => {
     expect(bodyOf(mockNotify)).toContain("https://example.com/rb");
   });
 });
+
+describe("incident notification threads", () => {
+  let mockCatalogClient: ReturnType<typeof createMockCatalogClient>;
+  let mockNotificationClient: ReturnType<typeof createMockNotificationClient>;
+  let mockLogger: ReturnType<typeof createMockLogger>;
+
+  beforeEach(() => {
+    mockCatalogClient = createMockCatalogClient();
+    mockNotificationClient = createMockNotificationClient();
+    mockLogger = createMockLogger();
+  });
+
+  describe("threads and acknowledge button", () => {
+    async function send(action: "created" | "updated" | "resolved" | "reopened") {
+      await notifyAffectedSystems({
+        catalogClient: mockCatalogClient as never,
+        notificationClient: mockNotificationClient as never,
+        logger: mockLogger as never,
+        incidentId: "inc-1",
+        incidentTitle: "DB down",
+        systemIds: ["sys-1", "sys-1", "sys-2"],
+        action,
+        severity: "major",
+      });
+      return (
+        mockNotificationClient.notifyForSubscription.mock.calls[0] as unknown[]
+      )[0] as {
+        thread: { event: string };
+        acknowledge?: { actionId: string; params: { systemIds: string[] } };
+      };
+    }
+
+    it("maps incident actions to thread events", async () => {
+      expect((await send("created")).thread.event).toBe("start");
+    });
+
+    it("updates and reopens reply in the thread", async () => {
+      expect((await send("updated")).thread.event).toBe("update");
+    });
+
+    it("resolution closes the thread and carries no acknowledge button", async () => {
+      const call = await send("resolved");
+      expect(call.thread.event).toBe("resolve");
+      expect(call.acknowledge).toBeUndefined();
+    });
+
+    it("offers triage.acknowledge for the deduplicated affected systems", async () => {
+      const call = await send("created");
+      expect(call.acknowledge).toEqual({
+        actionId: "triage.acknowledge",
+        params: { systemIds: ["sys-1", "sys-2"] },
+      });
+    });
+  });
+});

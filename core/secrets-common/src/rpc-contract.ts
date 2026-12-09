@@ -97,6 +97,20 @@ export const secretsContract = {
    * `teamId`; the middleware writes that team's owner grant for the name.
    */
   createSecret: proc({
+    docs: {
+      summary: "Create a new named secret",
+      sideEffects: [
+        "Stores the value in the active secrets backend and, with `rotateEveryDays`, a rotation policy.",
+        "Fires the secrets-changed hook, so GitOps re-reconciles entities that reference the secret.",
+      ],
+      notes: [
+        "The value is write-only and is never returned by any read.",
+      ],
+      errors: [
+        { code: "CONFLICT", when: "A secret with this name already exists; use `setSecret` to rotate it." },
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -135,6 +149,18 @@ export const secretsContract = {
    * `createSecret`).
    */
   setSecret: proc({
+    docs: {
+      summary: "Set or rotate the value of a secret by name",
+      sideEffects: [
+        "Creates the secret or overwrites its value in the active secrets backend.",
+        "Fires the secrets-changed hook, so GitOps re-reconciles entities that reference the secret.",
+      ],
+      notes: [
+        "The value is write-only and is never returned by any read.",
+        "Run `markSecretRotated` after rotating if you track a rotation policy.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -162,6 +188,16 @@ export const secretsContract = {
    * Change a secret's rotation policy. Never touches the value.
    */
   updateSecretPolicy: proc({
+    docs: {
+      summary: "Set how often a secret should be rotated",
+      sideEffects: [
+        "Stores the rotation interval used for the due and overdue indicators.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No secret has this name." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -189,6 +225,19 @@ export const secretsContract = {
    * Stamps Checkstack's `rotatedAt` to now; never touches the value.
    */
   markSecretRotated: proc({
+    docs: {
+      summary: "Record that a secret was just rotated",
+      sideEffects: [
+        "Stores the current time as the secret's last rotation, which resets its due date.",
+      ],
+      notes: [
+        "Does not change the secret value; use `setSecret` for that.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No secret has this name." },
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -208,6 +257,19 @@ export const secretsContract = {
    * `force: true`.
    */
   deleteSecret: proc({
+    docs: {
+      summary: "Delete a secret",
+      sideEffects: [
+        "Removes the secret from the active backend and fires the secrets-changed hook.",
+      ],
+      notes: [
+        "Refused with CONFLICT while health checks, automations or other entities still reference it, unless `force` is true. Check usage with `secrets.getSecretUsage`.",
+      ],
+      errors: [
+        { code: "CONFLICT", when: "The secret is still referenced (or usage could not be checked) and `force` is not set." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -253,6 +315,20 @@ export const secretsContract = {
    * encrypted, never returned. Platform-wide, so global manage only.
    */
   setBackendConfig: proc({
+    docs: {
+      summary: "Choose and configure the secrets backend",
+      sideEffects: [
+        "Configures the target backend first (for example Vault address and credentials), then makes it the active one.",
+      ],
+      notes: [
+        "Existing secrets are not migrated between backends.",
+        "Run `testBackend` to check connectivity afterwards.",
+      ],
+      errors: [
+        { code: "BAD_REQUEST", when: "The backend is not registered or cannot be configured." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -272,6 +348,16 @@ export const secretsContract = {
    * active backend is recorded as `getBackendConfig.lastCheck`.
    */
   testBackend: proc({
+    docs: {
+      summary: "Check connectivity of a secrets backend",
+      sideEffects: [
+        "Records the check result (ok, time, message) so the settings page can show the last check.",
+      ],
+      notes: [
+        "Defaults to the active backend. A backend with no external connectivity always reports ok.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "read",
       description:

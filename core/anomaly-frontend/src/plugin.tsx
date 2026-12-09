@@ -30,6 +30,8 @@ import { AnomalyFieldMuteList } from "./components/AnomalyFieldMuteList";
 import { IDETreeNode } from "@checkstack/ui";
 import { Activity, ScanSearch } from "lucide-react";
 import { AnomalyLandingStat } from "./components/AnomalyLandingStat";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { anomalyTourContribution } from "@checkstack/anomaly-common";
 
 // Heavy IDE panels — lazy-loaded so they stay out of the initial bundle and
 // load only when their IDE node is actually selected (the eager guards below
@@ -65,6 +67,7 @@ export const plugin: FrontendPlugin = {
     },
   ],
   extensions: [
+    tourChaptersExtension({ id: "anomaly.tour", contribution: anomalyTourContribution }),
     createSlotExtension(IaLandingStatSlot, {
       id: "anomaly.landing.open-count",
       component: AnomalyLandingStat,

@@ -33,6 +33,8 @@ import { useAutomationRegistry, useVariableScope } from "./registry-context";
 import { AddTriggerDialog } from "./AddTriggerDialog";
 import { ItemSheet } from "./ItemSheet";
 import { useTriggerIssues } from "./editor-validation";
+import { triggerKey } from "./validation-visibility";
+import { useCardErrorVisibility } from "./validation-visibility-context";
 import { useActionOptionResolvers } from "./useActionOptionResolvers";
 import {
   collectTriggerIds,
@@ -161,6 +163,14 @@ const TriggerCard: React.FC<{
   );
   const issues = useTriggerIssues(index);
   const [sheetOpen, setSheetOpen] = React.useState(false);
+  const { visible: showErrors, touch } = useCardErrorVisibility({
+    key: triggerKey({ id: value.id, index }),
+  });
+  // Leaving the sheet counts as touching the card.
+  const handleSheetOpenChange = (open: boolean) => {
+    setSheetOpen(open);
+    if (!open) touch();
+  };
 
   // Templates inside the filter / config see only the selected
   // trigger's payload — there are no other triggers, no upstream
@@ -174,12 +184,6 @@ const TriggerCard: React.FC<{
       definition: filterScopeDefinition,
       path: [{ slot: "root", index: 0 }],
     });
-
-  // Surface a problem rather than hide it behind a collapsed row + closed
-  // sheet.
-  React.useEffect(() => {
-    if (issues.length > 0) setSheetOpen(true);
-  }, [issues.length]);
 
   const title = selected?.displayName ?? value.event ?? "Trigger";
   const summary = summarizeTrigger(value);
@@ -206,11 +210,11 @@ const TriggerCard: React.FC<{
         icon="Zap"
         onOpenSheet={() => setSheetOpen(true)}
         actions={menuItems}
-        errors={issues}
+        errors={showErrors ? issues : undefined}
       />
       <ItemSheet
         open={sheetOpen}
-        onOpenChange={setSheetOpen}
+        onOpenChange={handleSheetOpenChange}
         title={title}
         description="Trigger"
       >

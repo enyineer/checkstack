@@ -19,6 +19,11 @@ export interface ContractRegistry {
    */
   getVersion?(pluginId: string): number;
   /**
+   * Display title of a registered plugin (its `pluginMetadata.title`), for
+   * documentation surfaces. Undefined when the plugin is unknown or untitled.
+   */
+  getPluginTitle?(pluginId: string): string | undefined;
+  /**
    * Subscribe to contract-map changes (a plugin registered its router or was
    * removed). Returns an unsubscribe function.
    */

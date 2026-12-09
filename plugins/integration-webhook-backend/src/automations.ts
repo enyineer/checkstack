@@ -23,7 +23,13 @@ import {
   Versioned,
   type GuardedLookupFn,
 } from "@checkstack/backend-api";
-import type { ActionDefinition } from "@checkstack/automation-backend";
+import {
+  dryRunPlan,
+  dryRunProblems,
+  REDACTED,
+  redactHeaders,
+  type ActionDefinition,
+} from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
 
 export const webhookHeaderSchema = z.object({
@@ -70,7 +76,9 @@ export const webhookSendConfigSchema = z.object({
   })
     .max(256)
     .optional()
-    .describe("Name of an auth header to send, e.g. Authorization or X-API-Key"),
+    .describe(
+      "Name of an auth header to send, e.g. Authorization or X-API-Key",
+    ),
   authHeaderValue: configString({
     "x-secret": true,
     "x-hidden-when": { authType: ["", "none", "bearer", "basic"] },
@@ -106,6 +114,50 @@ interface WebhookDeliveryArtifact {
   responseBody: string;
 }
 
+/** The exact request a webhook step sends. Shared by `execute` and `dryRun`. */
+export function buildWebhookRequest({
+  config,
+}: {
+  config: WebhookSendConfig;
+}): { headers: Record<string, string>; body: string } {
+  const headers: Record<string, string> = {
+    "Content-Type": config.contentType,
+    "User-Agent": "Checkstack-Automation/1.0",
+  };
+
+  switch (config.authType) {
+    case "bearer": {
+      if (config.bearerToken) {
+        headers.Authorization = `Bearer ${config.bearerToken}`;
+      }
+      break;
+    }
+    case "basic": {
+      if (config.basicUsername && config.basicPassword) {
+        const credentials = Buffer.from(
+          `${config.basicUsername}:${config.basicPassword}`,
+        ).toString("base64");
+        headers.Authorization = `Basic ${credentials}`;
+      }
+      break;
+    }
+    case "header": {
+      if (config.authHeaderName && config.authHeaderValue) {
+        headers[config.authHeaderName] = config.authHeaderValue;
+      }
+      break;
+    }
+  }
+
+  if (config.customHeaders) {
+    for (const header of config.customHeaders) {
+      headers[header.name] = header.value;
+    }
+  }
+
+  return { headers, body: config.body ?? "" };
+}
+
 /** Redirect hop budget, matching native `fetch`'s limit of 20. */
 const MAX_WEBHOOK_REDIRECTS = 20;
 
@@ -132,43 +184,54 @@ export function createWebhookSendAction({
       schema: webhookSendConfigSchema,
     }),
     produces: "delivery",
+    // No network: validates the config and reports the exact request.
+    dryRun: async ({ config }) => {
+      const problems: string[] = [];
+      try {
+        const protocol = new URL(config.url).protocol;
+        if (protocol !== "http:" && protocol !== "https:") {
+          problems.push(`The URL must use http or https, got ${protocol}`);
+        }
+      } catch {
+        problems.push(`The URL "${config.url}" is not valid.`);
+      }
+      if (config.authType === "bearer" && !config.bearerToken) {
+        problems.push("Auth type is bearer but no bearer token is set.");
+      }
+      if (
+        config.authType === "basic" &&
+        !(config.basicUsername && config.basicPassword)
+      ) {
+        problems.push(
+          "Auth type is basic but the username or password is missing.",
+        );
+      }
+      if (
+        config.authType === "header" &&
+        !(config.authHeaderName && config.authHeaderValue)
+      ) {
+        problems.push(
+          "Auth type is header but the header name or value is missing.",
+        );
+      }
+      if (problems.length > 0) return dryRunProblems({ problems });
+      const { headers, body } = buildWebhookRequest({ config });
+      const shown = redactHeaders({ headers });
+      if (config.authType === "header" && config.authHeaderName) {
+        shown[config.authHeaderName] = REDACTED;
+      }
+      return dryRunPlan({
+        summary: `Would send ${config.method} ${config.url} (${body.length} byte body, timeout ${config.timeout} ms). Nothing was sent.`,
+        payload: {
+          method: config.method,
+          url: config.url,
+          headers: shown,
+          body,
+        },
+      });
+    },
     execute: async ({ config, logger }) => {
-      const headers: Record<string, string> = {
-        "Content-Type": config.contentType,
-        "User-Agent": "Checkstack-Automation/1.0",
-      };
-
-      switch (config.authType) {
-        case "bearer": {
-          if (config.bearerToken) {
-            headers.Authorization = `Bearer ${config.bearerToken}`;
-          }
-          break;
-        }
-        case "basic": {
-          if (config.basicUsername && config.basicPassword) {
-            const credentials = Buffer.from(
-              `${config.basicUsername}:${config.basicPassword}`,
-            ).toString("base64");
-            headers.Authorization = `Basic ${credentials}`;
-          }
-          break;
-        }
-        case "header": {
-          if (config.authHeaderName && config.authHeaderValue) {
-            headers[config.authHeaderName] = config.authHeaderValue;
-          }
-          break;
-        }
-      }
-
-      if (config.customHeaders) {
-        for (const header of config.customHeaders) {
-          headers[header.name] = header.value;
-        }
-      }
-
-      const body = config.body ?? "";
+      const { headers, body } = buildWebhookRequest({ config });
 
       const guardedFetch = createGuardedFetch({
         logger,
@@ -218,9 +281,7 @@ export function createWebhookSendAction({
           // Not JSON — that's fine, no externalId.
         }
 
-        logger.debug(
-          `Webhook delivered to ${config.url}: ${response.status}`,
-        );
+        logger.debug(`Webhook delivered to ${config.url}: ${response.status}`);
         return {
           success: true,
           externalId,

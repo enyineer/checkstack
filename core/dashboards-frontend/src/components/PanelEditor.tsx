@@ -24,6 +24,7 @@ import {
   Textarea,
   Tooltip,
   cn,
+  formatDateTime,
 } from "@checkstack/ui";
 import { DASHBOARD_MAX_QUERIES_PER_PANEL, type Panel, type PanelQuery } from "@checkstack/dashboards-common";
 import type {
@@ -386,8 +387,8 @@ const PanelEditorBody: React.FC<
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Queries</h3>
                 <span className="text-xs text-muted-foreground">
-                  Range: {timeRange.from.toLocaleString()} →{" "}
-                  {timeRange.to.toLocaleString()}
+                  Range: {formatDateTime(timeRange.from)} →{" "}
+                  {formatDateTime(timeRange.to)}
                 </span>
               </div>
               {dataSources.size === 0 ? (

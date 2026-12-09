@@ -118,6 +118,17 @@ When the assistant calls `automation.propose`, the dry run catches these failure
 
 All of these merge into the dry-run errors and are raised before apply, so an operator reviewing the confirm card sees them up front. Existing valid automations still pass unchanged.
 
+## Explain, check and test
+
+Four read and test tools back the run page and editor, and agents use the same ones:
+
+- `automation.explainRun` explains a run in plain language (trigger, filter with actual values, stopping condition, failed steps with a suggested fix). Use it instead of reading `automation.getRun` when asked why something failed.
+- `automation.checkEvent` answers "why did it not fire?" for an automation, from a payload, a run id, the last real event or a schema example. Nothing runs.
+- `automation.getExampleScope` returns example trigger and step-output values from the last run (secret-looking keys redacted) or from the trigger's schema.
+- `automation.testStep` tests one action against a fake context. Use `preview` first, then `dryRun` if the action supports it. `execute` has real side effects and needs `confirm: true`; ask the operator first.
+
+These are covered by the `Explaining and testing automations` guidance section.
+
 ## Field reference
 
 Alongside the building playbook, the automation plugin contributes a second guidance section, "Automation field reference". It is rendered from `AUTOMATION_FIELD_HELP` in `@checkstack/automation-common`, the same registry behind the **i** buttons in the editor, so an agent explains a trigger filter, a condition or a concurrency mode with the words a user sees in the UI. Add a key to that registry when you add an editor field.

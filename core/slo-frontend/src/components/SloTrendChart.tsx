@@ -18,7 +18,7 @@ interface SloTrendChartProps {
   target: number;
 }
 
-const CHART_HEIGHT = 160;
+const CHART_HEIGHT = 200;
 
 /**
  * SLO availability trend from daily snapshots, on the shared honest

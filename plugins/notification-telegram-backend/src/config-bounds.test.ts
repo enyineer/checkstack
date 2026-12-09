@@ -7,6 +7,10 @@ describe("notification-telegram-backend config bounds", () => {
   it("admin rejects an oversized token", () => {
     expect(telegramConfigSchemaV1.safeParse({ botToken: "x".repeat(513) }).success).toBe(false);
   });
+  it("admin accepts a webhook secret in Telegram's charset and rejects others", () => {
+    expect(telegramConfigSchemaV1.safeParse({ botToken: "1:a", webhookSecret: "a_B-9" }).success).toBe(true);
+    expect(telegramConfigSchemaV1.safeParse({ botToken: "1:a", webhookSecret: "a b" }).success).toBe(false);
+  });
   it("user accepts a valid config", () => {
     expect(telegramUserConfigSchema.safeParse({ chatId: "42" }).success).toBe(true);
   });

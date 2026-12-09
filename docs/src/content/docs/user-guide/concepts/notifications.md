@@ -99,6 +99,12 @@ External delivery is per-attempt. Each `send()` call writes a row to a delivery 
 > [!TIP]
 > External strategies do not retry on failure today. A failure is a final, surfaced outcome. If a Slack channel disappears or an SMTP server is unreachable, the attempt logs the failure and moves on. Admins should periodically check the delivery log for repeat failures.
 
+## Quiet hours, digests and chat buttons
+
+You can hold notifications on your external channels during quiet hours and receive them as one digest when the window ends, or put a channel on an hourly or daily digest. Critical notifications bypass both by default. See [Set quiet hours and digests](/checkstack/user-guide/guides/quiet-hours-and-digests/).
+
+Incident and maintenance updates stay in one thread on Slack and Telegram (and reference the original on Discord), and incident messages can carry an **Acknowledge** button that acts as the clicking user after a one-time account link. See [Acknowledge incidents from chat](/checkstack/user-guide/guides/acknowledge-from-chat/).
+
 ## Silencing
 
 Notifications honour two suppression sources for the systems they affect:

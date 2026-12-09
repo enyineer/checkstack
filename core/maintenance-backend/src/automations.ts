@@ -24,13 +24,20 @@
  */
 import { z } from "zod";
 import { configString, Versioned } from "@checkstack/backend-api";
-import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
+import {
+  CATALOG_SYSTEM_OPTIONS_RESOLVER,
+  CatalogApi,
+} from "@checkstack/catalog-common";
 import type {
   ActionDefinition,
   EntityHandle,
   TriggerDefinition,
 } from "@checkstack/automation-backend";
-import { makeEntityDrivenTriggerSetup } from "@checkstack/automation-backend";
+import {
+  dryRunPlan,
+  dryRunProblems,
+  makeEntityDrivenTriggerSetup,
+} from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import {
   MaintenanceStatusEnum,
@@ -39,6 +46,7 @@ import {
 } from "@checkstack/maintenance-common";
 
 import type {
+  ActionExecutionContext,
   ActionRunScope,
   EntityMutationOpts,
 } from "@checkstack/automation-backend";
@@ -303,6 +311,108 @@ function toArtifact(maint: {
   };
 }
 
+type CreateConfig = z.infer<typeof createConfigSchema>;
+type UpdateConfig = z.infer<typeof updateConfigSchema>;
+type SetSystemConfig = z.infer<typeof setSystemConfigSchema>;
+
+/** Parse an ISO timestamp from config; `undefined` when it is not a date. */
+function parseDate(value: string | undefined): Date | undefined {
+  if (value === undefined) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+/** The exact input handed to `service.createMaintenance` for `create`. */
+export function planMaintenanceCreate({ config }: { config: CreateConfig }) {
+  return {
+    title: config.title,
+    description: config.description,
+    systemIds: config.systemIds,
+    startAt: new Date(config.startAt),
+    endAt: new Date(config.endAt),
+    suppressNotifications: config.suppressNotifications,
+  };
+}
+
+/** The exact input handed to `service.updateMaintenance` for `update`. */
+export function planMaintenanceUpdate({ config }: { config: UpdateConfig }) {
+  return {
+    id: config.maintenanceId,
+    title: config.title,
+    description: config.description,
+    systemIds: config.systemIds,
+    startAt: config.startAt ? new Date(config.startAt) : undefined,
+    endAt: config.endAt ? new Date(config.endAt) : undefined,
+    suppressNotifications: config.suppressNotifications,
+  };
+}
+
+/** The exact input handed to `service.createMaintenance` for `set_system`. */
+export function planSetSystem({
+  config,
+  startAt,
+}: {
+  config: SetSystemConfig;
+  startAt: Date;
+}) {
+  return {
+    title: config.title ?? `Automation maintenance (${config.systemId})`,
+    description: config.description,
+    systemIds: [config.systemId],
+    startAt,
+    endAt: new Date(startAt.getTime() + config.durationMinutes * 60_000),
+    suppressNotifications: config.suppressNotifications,
+  };
+}
+
+/** JSON-safe view of a planned input (dates as ISO strings). */
+function serializePlan(plan: object): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(plan).map(([key, value]) => [
+      key,
+      value instanceof Date ? value.toISOString() : value,
+    ]),
+  );
+}
+
+/** Problems for every system the service account cannot read. */
+async function unknownSystemProblems({
+  rpcClient,
+  systemIds,
+}: {
+  rpcClient: ActionExecutionContext["rpcClient"];
+  systemIds: string[];
+}): Promise<string[]> {
+  const catalog = rpcClient.forPlugin(CatalogApi);
+  const problems: string[] = [];
+  for (const systemId of systemIds) {
+    const system = await catalog.getSystem({ systemId }).catch(() => null);
+    if (!system) {
+      problems.push(
+        `System ${systemId} was not found or the service account may not read it.`,
+      );
+    }
+  }
+  return problems;
+}
+
+/** Problems with a window's start/end (unparseable or end not after start). */
+function windowProblems({
+  startAt,
+  endAt,
+}: {
+  startAt: string | undefined;
+  endAt: string | undefined;
+}): string[] {
+  const problems: string[] = [];
+  const start = parseDate(startAt);
+  const end = parseDate(endAt);
+  if (startAt !== undefined && !start) problems.push(`startAt "${startAt}" is not a valid ISO timestamp.`);
+  if (endAt !== undefined && !end) problems.push(`endAt "${endAt}" is not a valid ISO timestamp.`);
+  if (start && end && end <= start) problems.push("endAt must be after startAt.");
+  return problems;
+}
+
 export function createMaintenanceActions(
   deps: MaintenanceActionDeps,
 ): ActionDefinition<unknown, unknown>[] {
@@ -319,6 +429,21 @@ export function createMaintenanceActions(
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: createConfigSchema }),
     produces: "window",
+    // Validates the systems and the window, writes nothing.
+    dryRun: async ({ config, rpcClient }) => {
+      const problems = [
+        ...windowProblems({ startAt: config.startAt, endAt: config.endAt }),
+        ...(await unknownSystemProblems({
+          rpcClient,
+          systemIds: config.systemIds,
+        })),
+      ];
+      if (problems.length > 0) return dryRunProblems({ problems });
+      return dryRunPlan({
+        summary: `Would schedule maintenance "${config.title}" on ${config.systemIds.length} system(s) from ${config.startAt} to ${config.endAt}.`,
+        payload: serializePlan(planMaintenanceCreate({ config })),
+      });
+    },
     execute: async ({ config, logger, runId, scope }) => {
       // Drive the create through the reactive `maintenance` entity (§10.2):
       // the REAL write runs inside `apply` and the deriver fires
@@ -332,14 +457,7 @@ export function createMaintenanceActions(
         opts: mutationOpts({ runId, scope }),
         apply: async () => {
           created = await deps.service.createMaintenance(
-            {
-              title: config.title,
-              description: config.description,
-              systemIds: config.systemIds,
-              startAt: new Date(config.startAt),
-              endAt: new Date(config.endAt),
-              suppressNotifications: config.suppressNotifications,
-            },
+            planMaintenanceCreate({ config }),
             maintenanceId,
           );
           return toMaintenanceEntityState(created);
@@ -371,6 +489,40 @@ export function createMaintenanceActions(
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: updateConfigSchema }),
     produces: "window",
+    // Reads the window and shows the before/after of each changed field.
+    dryRun: async ({ config, rpcClient }) => {
+      const existing = await deps.service.getMaintenance(config.maintenanceId);
+      if (!existing) {
+        return dryRunProblems({
+          problems: [`Maintenance not found: ${config.maintenanceId}`],
+        });
+      }
+      const plan = serializePlan(planMaintenanceUpdate({ config }));
+      const problems = [
+        ...windowProblems({ startAt: config.startAt, endAt: config.endAt }),
+        ...(config.systemIds
+          ? await unknownSystemProblems({
+              rpcClient,
+              systemIds: config.systemIds,
+            })
+          : []),
+      ];
+      if (problems.length > 0) return dryRunProblems({ problems });
+      const current = serializePlan(existing) as Record<string, unknown>;
+      const changes: Record<string, { before: unknown; after: unknown }> = {};
+      for (const [field, after] of Object.entries(plan)) {
+        if (field === "id" || after === undefined) continue;
+        changes[field] = { before: current[field], after };
+      }
+      return dryRunPlan({
+        summary:
+          Object.keys(changes).length === 0
+            ? `Maintenance "${existing.title}" would be left unchanged: no field is set.`
+            : `Would update ${Object.keys(changes).join(", ")} on maintenance "${existing.title}".`,
+        payload: { maintenanceId: config.maintenanceId, changes },
+        externalId: config.maintenanceId,
+      });
+    },
     execute: async ({ config, logger, runId, scope }) => {
       // Probe existence first so a missing window returns a clean failure
       // without driving an entity write (no `prev` to snapshot).
@@ -392,15 +544,9 @@ export function createMaintenanceActions(
         maintenanceId: config.maintenanceId,
         opts: mutationOpts({ runId, scope }),
         apply: async () => {
-          const result = await deps.service.updateMaintenance({
-            id: config.maintenanceId,
-            title: config.title,
-            description: config.description,
-            systemIds: config.systemIds,
-            startAt: config.startAt ? new Date(config.startAt) : undefined,
-            endAt: config.endAt ? new Date(config.endAt) : undefined,
-            suppressNotifications: config.suppressNotifications,
-          });
+          const result = await deps.service.updateMaintenance(
+            planMaintenanceUpdate({ config }),
+          );
           if (!result) {
             throw new Error(`Maintenance not found: ${config.maintenanceId}`);
           }
@@ -430,6 +576,27 @@ export function createMaintenanceActions(
     icon: "MessageSquarePlus",
     config: new Versioned({ version: 1, schema: addUpdateConfigSchema }),
     produces: "window",
+    dryRun: async ({ config }) => {
+      const existing = await deps.service.getMaintenance(config.maintenanceId);
+      if (!existing) {
+        return dryRunProblems({
+          problems: [`Maintenance not found: ${config.maintenanceId}`],
+        });
+      }
+      return dryRunPlan({
+        summary: config.statusChange
+          ? `Would post an update on maintenance "${existing.title}" and move it from ${existing.status} to ${config.statusChange}.`
+          : `Would post an update on maintenance "${existing.title}" (status stays ${existing.status}).`,
+        payload: {
+          maintenanceId: config.maintenanceId,
+          message: config.message,
+          statusChange: config.statusChange,
+          before: { status: existing.status },
+          after: { status: config.statusChange ?? existing.status },
+        },
+        externalId: config.maintenanceId,
+      });
+    },
     execute: async ({ config, logger, runId, scope }) => {
       // Drive the update through the reactive `maintenance` entity (§10.2):
       // `apply` posts the update row + (optionally) flips status, then
@@ -492,11 +659,20 @@ export function createMaintenanceActions(
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: setSystemConfigSchema }),
     produces: "window",
+    dryRun: async ({ config, rpcClient }) => {
+      const problems = await unknownSystemProblems({
+        rpcClient,
+        systemIds: [config.systemId],
+      });
+      if (problems.length > 0) return dryRunProblems({ problems });
+      const plan = planSetSystem({ config, startAt: now() });
+      return dryRunPlan({
+        summary: `Would put system ${config.systemId} into maintenance for ${config.durationMinutes} minute(s), starting now.`,
+        payload: serializePlan(plan),
+      });
+    },
     execute: async ({ config, logger, runId, scope }) => {
       const startAt = now();
-      const endAt = new Date(
-        startAt.getTime() + config.durationMinutes * 60_000,
-      );
       // Drive the create through the reactive `maintenance` entity (§10.2):
       // the REAL write runs inside `apply` and the deriver fires
       // `maintenance.created`. The id is generated up front so the create's
@@ -509,15 +685,7 @@ export function createMaintenanceActions(
         opts: mutationOpts({ runId, scope }),
         apply: async () => {
           created = await deps.service.createMaintenance(
-            {
-              title:
-                config.title ?? `Automation maintenance (${config.systemId})`,
-              description: config.description,
-              systemIds: [config.systemId],
-              startAt,
-              endAt,
-              suppressNotifications: config.suppressNotifications,
-            },
+            planSetSystem({ config, startAt }),
             maintenanceId,
           );
           return toMaintenanceEntityState(created);
@@ -553,6 +721,27 @@ export function createMaintenanceActions(
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: clearSystemConfigSchema }),
     produces: "window",
+    dryRun: async ({ config }) => {
+      const active = await deps.service.getMaintenancesForSystem(config.systemId);
+      const message = config.message ?? "Cleared by automation";
+      return dryRunPlan({
+        summary:
+          active.length === 0
+            ? `No active or scheduled maintenance covers system ${config.systemId}; nothing would be closed.`
+            : `Would close ${active.length} maintenance window(s) covering system ${config.systemId}.`,
+        payload: {
+          systemId: config.systemId,
+          message,
+          windows: active.map((w) => ({
+            maintenanceId: w.id,
+            title: w.title,
+            before: { status: w.status },
+            after: { status: "completed" },
+          })),
+        },
+        externalId: config.systemId,
+      });
+    },
     execute: async ({ config, logger, runId, scope }) => {
       const active = await deps.service.getMaintenancesForSystem(config.systemId);
       const closedIds: string[] = [];

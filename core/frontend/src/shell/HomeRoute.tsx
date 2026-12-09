@@ -4,6 +4,7 @@ import {
   DashboardSlot,
   ExtensionComponent,
   ExtensionSlot,
+  HomeTopSlot,
   HomeViewSlot,
   useApi,
   usePluginClient,
@@ -136,17 +137,21 @@ export function HomeRoute({
     ) as Extension<typeof HomeViewSlot> | undefined;
     if (extension) {
       return (
-        <ExtensionComponent
-          key={extension.id}
-          extension={extension}
-          context={{ viewSwitch }}
-        />
+        <>
+          <ExtensionSlot slot={HomeTopSlot} />
+          <ExtensionComponent
+            key={extension.id}
+            extension={extension}
+            context={{ viewSwitch }}
+          />
+        </>
       );
     }
   }
   if (pluginsInitializing) return <PageSkeleton />;
   return (
     <div className="space-y-8">
+      <ExtensionSlot slot={HomeTopSlot} />
       <ExtensionSlot slot={DashboardSlot} />
     </div>
   );

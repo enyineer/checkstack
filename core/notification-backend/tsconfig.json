@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../ai-backend"
+    },
+    {
       "path": "../auth-backend"
     },
     {
@@ -42,6 +45,9 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend"
     }
   ]
 }

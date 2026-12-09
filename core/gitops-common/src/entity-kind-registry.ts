@@ -1,5 +1,7 @@
 import { z } from "zod";
+import type { PluginMetadata } from "@checkstack/common";
 import type { EntityEnvelope } from "./entity-envelope";
+import type { KindDocs, KindExtensionDocs } from "./kind-docs";
 
 /**
  * Context passed to reconcile/delete functions.
@@ -54,6 +56,19 @@ export interface ReconcileContext {
 }
 
 /**
+ * A semantic problem a kind finds in a spec that is already schema-valid, for
+ * example an unknown health check strategy or a self-referencing dependency.
+ */
+export interface KindSpecIssue {
+  /** Where, relative to `spec` (for example `config.url`). Empty for the whole spec. */
+  path?: string;
+  /** What is wrong. */
+  message: string;
+  /** How to fix it. */
+  fix?: string;
+}
+
+/**
  * Definition for registering a new entity kind.
  * The owning plugin provides the base spec schema and reconciliation logic.
  */
@@ -66,6 +81,28 @@ export interface EntityKindDefinition<TSpec = unknown> {
 
   /** Zod schema for validating the `spec` section of descriptors of this kind. */
   specSchema: z.ZodType<TSpec>;
+
+  /**
+   * Self-documentation: what the kind is, a complete and a minimal example,
+   * references, apply semantics. Shown in the Kind registry, served to AI
+   * agents and checked against `specSchema` in the owning plugin's tests.
+   * Optional so existing registrations keep working; every shipped kind
+   * provides it. Put per-field descriptions on the zod schema with
+   * `.describe()`.
+   */
+  docs?: KindDocs;
+
+  /**
+   * Read-only semantic checks beyond `specSchema` (does the strategy exist, is
+   * its config valid). Both a real sync (before `reconcile`) and the manifest
+   * validator call it, so they cannot disagree. Return every issue at once; an
+   * empty array means valid. Must not write anything.
+   */
+  validate?: (params: {
+    entity: EntityEnvelope & { spec: TSpec };
+    /** The platform id of the object this manifest already manages, when it does. */
+    existingEntityId?: string;
+  }) => KindSpecIssue[] | Promise<KindSpecIssue[]>;
 
   /**
    * Called when an entity of this kind is discovered or updated via GitOps.
@@ -113,6 +150,20 @@ export interface EntityKindExtensionDefinition<TExtensionSpec = unknown> {
 
   /** Zod schema for validating the extension's spec fields. Should be `.optional()`. */
   specSchema: z.ZodType<TExtensionSpec>;
+
+  /** Self-documentation of the extension (summary, example, notes). */
+  docs?: KindExtensionDocs;
+
+  /**
+   * Read-only semantic checks for the extension's spec, called by a real sync
+   * and the manifest validator (see {@link EntityKindDefinition.validate}).
+   */
+  validate?: (params: {
+    entity: EntityEnvelope;
+    extensionSpec: TExtensionSpec;
+    /** The platform id of the object this manifest already manages, when it does. */
+    existingEntityId?: string;
+  }) => KindSpecIssue[] | Promise<KindSpecIssue[]>;
 
   /**
    * Called when an entity with this extension's namespace is reconciled.
@@ -179,12 +230,22 @@ export type SpecSchemaDocumentationProvider = () => Array<
  * Plugins call these methods during their `register()` phase.
  */
 export interface EntityKindRegistry {
-  /** Register a new entity kind (e.g., catalog registers "System"). */
-  registerKind<TSpec>(definition: EntityKindDefinition<TSpec>): void;
+  /**
+   * Register a new entity kind (e.g., catalog registers "System"). Pass the
+   * owning plugin's metadata so the registry can group kinds by plugin.
+   */
+  registerKind<TSpec>(
+    definition: EntityKindDefinition<TSpec>,
+    pluginMetadata?: PluginMetadata,
+  ): void;
 
-  /** Extend an existing kind's spec (e.g., healthcheck extends "System"). */
+  /**
+   * Extend an existing kind's spec (e.g., healthcheck extends "System").
+   * Pass the extending plugin's metadata to credit it on the kind's page.
+   */
   registerKindExtension<TExtensionSpec>(
     definition: EntityKindExtensionDefinition<TExtensionSpec>,
+    pluginMetadata?: PluginMetadata,
   ): void;
 
   /** Register documentation for a specific field variant within a kind's spec. */

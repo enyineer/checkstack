@@ -50,6 +50,7 @@ import {
   rollupByCheck,
   type HealthCheckTab,
 } from "./healthChecksIndex.logic";
+import { healthCheckContract } from "@checkstack/healthcheck-common";
 
 /**
  * In-app deep-link to the Health checks concept page (same-origin Starlight
@@ -437,6 +438,7 @@ const HealthChecksPageContent = ({
               <Tip
                 plugin={healthcheckPluginMetadata}
                 id="create"
+                gate={{ procedure: healthCheckContract.createConfiguration }}
                 title="Health checks bring systems to life"
                 description={
                   <>
@@ -492,6 +494,7 @@ const HealthChecksPageContent = ({
       <TipBanner
         plugin={healthcheckPluginMetadata}
         id="config.intro"
+        gate={{ open: "Explains the concept; suggests no action." }}
         title="What health checks do"
         description={
           <>

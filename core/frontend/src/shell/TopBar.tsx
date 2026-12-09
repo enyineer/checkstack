@@ -45,7 +45,7 @@ function PanelToggle({
 }): React.ReactElement | null {
   const allowed = usePanelAllowed({ panel });
   const id = panel.metadata?.id;
-  if (id === undefined || !allowed) return null;
+  if (id === undefined || !allowed || panel.metadata?.hideToggle) return null;
   return (
     <button
       type="button"

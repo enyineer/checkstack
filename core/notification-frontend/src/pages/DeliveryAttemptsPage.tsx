@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Send } from "lucide-react";
 import {
   Button,
@@ -7,10 +7,17 @@ import {
   DataTable,
   type DataTableColumn,
   Alert,
+  Label,
   LoadingSpinner,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   EmptyState,
   KpiValue,
   StatusBadge,
+  formatDateTime,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -20,8 +27,20 @@ import {
 import type { DeliveryAttempt } from "@checkstack/notification-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { summarizeDeliveryAttempts } from "../components/notificationDisplay.logic";
+import {
+  ATTEMPT_PAGE_SIZE,
+  buildAttemptsQuery,
+  buildChannelNameLookup,
+  DEFAULT_ATTEMPT_FILTERS,
+  emptyStateCopy,
+  hasActiveFilters,
+  RANGE_LABEL,
+  type AttemptFilters,
+  type AttemptRangeFilter,
+  type AttemptStatusFilter,
+} from "../components/deliveryAttemptsFilter.logic";
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = ATTEMPT_PAGE_SIZE;
 const ERROR_MESSAGE_MAX = 120;
 
 /**
@@ -37,8 +56,7 @@ const truncate = (value: string, max: number): string =>
  * on it (a tiny helper, not worth a shared util yet).
  */
 const formatAttemptedAt = (raw: Date | string): string => {
-  const d = new Date(raw);
-  return d.toLocaleString();
+  return formatDateTime(raw);
 };
 
 const AttemptStatus = ({ status }: { status: DeliveryAttempt["status"] }) => (
@@ -61,17 +79,39 @@ const AttemptStatus = ({ status }: { status: DeliveryAttempt["status"] }) => (
 export const DeliveryAttemptsSection = () => {
   const notificationClient = usePluginClient(NotificationApi);
   const [page, setPage] = useState(0);
+  // Filters are applied server-side before paging. `anchor` fixes "now" for
+  // the relative time range, so paging does not shift the window; it is
+  // refreshed whenever a filter changes.
+  const [filters, setFilters] = useState<AttemptFilters>(DEFAULT_ATTEMPT_FILTERS);
+  const [anchor, setAnchor] = useState(() => new Date());
+  const changeFilters = (patch: Partial<AttemptFilters>) => {
+    setFilters((current) => ({ ...current, ...patch }));
+    setAnchor(new Date());
+    setPage(0);
+  };
 
+  const { data: strategies = [] } =
+    notificationClient.getDeliveryStrategies.useQuery({});
+
+  const query = useMemo(
+    () => buildAttemptsQuery({ filters, page, now: anchor }),
+    [filters, page, anchor],
+  );
   const { data, isLoading, isError, error, refetch } =
-    notificationClient.getDeliveryAttempts.useQuery({
-      limit: PAGE_SIZE,
-      offset: page * PAGE_SIZE,
-    });
+    notificationClient.getDeliveryAttempts.useQuery(query);
 
   const attempts = data?.items ?? [];
   const total = data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const { successes, failures } = summarizeDeliveryAttempts({ attempts });
+  // Prefer the server's exact counts across every page; fall back to the
+  // visible page only for an older backend that does not send them.
+  const pageSummary = summarizeDeliveryAttempts({ attempts });
+  const successes = data?.statusCounts?.success ?? pageSummary.successes;
+  const failures = data?.statusCounts?.failure ?? pageSummary.failures;
+  const channelName = useMemo(
+    () => buildChannelNameLookup({ strategies }),
+    [strategies],
+  );
 
   const columns: DataTableColumn<DeliveryAttempt>[] = [
     {
@@ -83,10 +123,9 @@ export const DeliveryAttemptsSection = () => {
     },
     {
       id: "strategy",
-      header: "Strategy",
-      sortValue: (attempt) => attempt.strategyQualifiedId,
-      cellClassName: "font-mono text-xs",
-      cell: (attempt) => attempt.strategyQualifiedId,
+      header: "Channel",
+      sortValue: (attempt) => channelName(attempt.strategyQualifiedId),
+      cell: (attempt) => channelName(attempt.strategyQualifiedId),
     },
     {
       id: "status",
@@ -127,10 +166,88 @@ export const DeliveryAttemptsSection = () => {
     <div id="section-attempts" className="space-y-4">
       <p className="text-sm text-muted-foreground">
         Per-channel outcomes from the external notification dispatch loop.
-        Failures are surfaced here so silent delivery breakage (misconfigured
-        webhooks, dead channels) becomes actionable. Retries are not implemented
+        Filter by channel, outcome and time to find silent delivery breakage
+        (misconfigured webhooks, dead channels). Retries are not implemented
         yet - this is visibility only.
       </p>
+
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-[var(--d-pad)]">
+        <div className="space-y-1.5">
+          <Label>Channel</Label>
+          <Select
+            value={filters.channel}
+            onValueChange={(channel) => {
+              changeFilters({ channel });
+            }}
+          >
+            <SelectTrigger className="w-52">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All channels</SelectItem>
+              {strategies.map((strategy) => (
+                <SelectItem key={strategy.qualifiedId} value={strategy.qualifiedId}>
+                  {strategy.displayName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Status</Label>
+          <Select
+            value={filters.status}
+            onValueChange={(status) => {
+              changeFilters({ status: status as AttemptStatusFilter });
+            }}
+          >
+            <SelectTrigger className="w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="failure">Failures</SelectItem>
+              <SelectItem value="success">Successes</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Time range</Label>
+          <Select
+            value={filters.range}
+            onValueChange={(range) => {
+              changeFilters({ range: range as AttemptRangeFilter });
+            }}
+          >
+            <SelectTrigger className="w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(RANGE_LABEL) as AttemptRangeFilter[]).map((range) => (
+                <SelectItem key={range} value={range}>
+                  {RANGE_LABEL[range]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {hasActiveFilters({ filters }) && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              changeFilters(DEFAULT_ATTEMPT_FILTERS);
+            }}
+          >
+            Clear filters
+          </Button>
+        )}
+        {data && (
+          <p className="ml-auto text-xs text-muted-foreground">
+            {total} attempt{total === 1 ? "" : "s"}
+          </p>
+        )}
+      </div>
 
       {isLoading ? (
         <Card className="p-8">
@@ -159,8 +276,8 @@ export const DeliveryAttemptsSection = () => {
       ) : attempts.length === 0 ? (
         <EmptyState
           icon={<Send className="h-12 w-12" />}
-          title="No delivery attempts yet"
-          description="Once notifications are dispatched via an external channel, each attempt will appear here."
+          title={emptyStateCopy({ filters }).title}
+          description={emptyStateCopy({ filters }).description}
         />
       ) : (
         <>
@@ -202,8 +319,11 @@ export const DeliveryAttemptsSection = () => {
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <span className="font-mono text-xs break-all">
-                        {attempt.strategyQualifiedId}
+                      <span
+                        className="text-sm font-medium break-all"
+                        title={attempt.strategyQualifiedId}
+                      >
+                        {channelName(attempt.strategyQualifiedId)}
                       </span>
                       <AttemptStatus status={attempt.status} />
                     </div>

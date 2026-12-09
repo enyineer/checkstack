@@ -20,7 +20,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         type={type}
         aria-invalid={isInvalid}
         className={cn(
-          focusRing, "flex h-8 w-full rounded border border-input bg-card px-2.5 py-1 text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+          focusRing, "flex h-8 w-full rounded border border-input bg-card px-2.5 py-1 text-sm placeholder:text-muted-foreground placeholder:italic disabled:cursor-not-allowed disabled:opacity-50",
           isInvalid &&
             "border-destructive focus:ring-destructive aria-invalid:border-destructive",
           className,

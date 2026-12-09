@@ -29,6 +29,8 @@ import {
   Spinner,
   cn,
 } from "@checkstack/ui";
+import { useNavigate } from "react-router";
+import { inAppQueryLink } from "../in-app-link";
 import { usePluginClient, useQueryClient } from "@checkstack/frontend-api";
 import {
   AiApi,
@@ -162,7 +164,17 @@ function MessageRow({
   compact: boolean;
 }) {
   const { isLowPower } = usePerformance();
+  const navigate = useNavigate();
   const maxWidth = compact ? "max-w-[92%]" : "max-w-[80%]";
+  // Query-only links the assistant gives out (`?panel=tour&chapter=...` from the
+  // welcome tour) open a panel beside the current page: follow them in the app
+  // instead of reloading it.
+  const followInAppLink = (event: React.MouseEvent<HTMLElement>): void => {
+    const href = inAppQueryLink({ target: event.target });
+    if (!href) return;
+    event.preventDefault();
+    void navigate(href);
+  };
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
@@ -202,6 +214,7 @@ function MessageRow({
         <Sparkles className="h-3.5 w-3.5" />
       </div>
       <div
+        onClick={followInAppLink}
         className={cn(
           maxWidth,
           "min-w-0 space-y-2 rounded-md border border-border bg-surface px-3 py-2 text-sm",
@@ -275,6 +288,11 @@ export interface AssistantConversationProps {
   pageContext?: ChatPageContext;
   /** Rendered above the composer, e.g. the panel's page-context chip. */
   composerAccessory?: React.ReactNode;
+  /**
+   * Text to put in the composer (a request queued by `useOpenAssistant`).
+   * Applied once per `id`; the user still reviews and sends it.
+   */
+  prefill?: { id: number; text: string };
 }
 
 /**
@@ -289,6 +307,7 @@ export function AssistantConversation({
   onConversationChange,
   pageContext,
   composerAccessory,
+  prefill,
 }: AssistantConversationProps) {
   const compact = variant === "panel";
   const ai = usePluginClient(AiApi);
@@ -305,6 +324,12 @@ export function AssistantConversation({
   const [permissionMode, setPermissionMode] =
     useState<AiPermissionMode>("approve");
   const [input, setInput] = useState("");
+  const appliedPrefillRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!prefill || appliedPrefillRef.current === prefill.id) return;
+    appliedPrefillRef.current = prefill.id;
+    setInput(prefill.text);
+  }, [prefill]);
   // Transient "Copied" feedback for the error banner's copy button.
   const [copiedError, setCopiedError] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);

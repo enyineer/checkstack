@@ -35,7 +35,11 @@ import type {
   ActionDefinition,
   TriggerDefinition,
 } from "@checkstack/automation-backend";
-import { makeEntityDrivenTriggerSetup } from "@checkstack/automation-backend";
+import {
+  dryRunPlan,
+  dryRunProblems,
+  makeEntityDrivenTriggerSetup,
+} from "@checkstack/automation-backend";
 import {
   HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER,
   HealthCheckStatusSchema,
@@ -261,9 +265,64 @@ export interface HealthCheckActionDeps {
   emitHook: <T>(hook: Hook<T>, payload: T) => Promise<void>;
 }
 
+/** The one-off jobs `run_now` enqueues, one per effective environment slice. */
+export function planRunNowJobs({
+  config,
+  environmentIds,
+}: {
+  config: z.infer<typeof runNowConfigSchema>;
+  environmentIds: (string | null)[];
+}): HealthCheckJobPayload[] {
+  return environmentIds.map((environmentId) => ({
+    configId: config.configurationId,
+    systemId: config.systemId,
+    environmentId,
+  }));
+}
+
 export function createHealthCheckActions(
   deps: HealthCheckActionDeps,
 ): ActionDefinition<unknown, unknown>[] {
+  /** Read-only: the assignment's current state, or a problem text. */
+  const lookupAssignment = async ({
+    systemId,
+    configurationId,
+  }: {
+    systemId: string;
+    configurationId: string;
+  }) => {
+    const associations = await deps.service.getSystemAssociations(systemId);
+    return associations.find((a) => a.configurationId === configurationId);
+  };
+
+  const dryRunToggle = async ({
+    config,
+    enabled,
+  }: {
+    config: z.infer<typeof assignmentToggleConfigSchema>;
+    enabled: boolean;
+  }) => {
+    const assignment = await lookupAssignment(config);
+    if (!assignment) {
+      return dryRunProblems<AssignmentArtifact>({
+        problems: [
+          `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
+        ],
+      });
+    }
+    return dryRunPlan<AssignmentArtifact>({
+      summary: assignment.enabled === enabled
+        ? `The assignment is already ${enabled ? "enabled" : "disabled"}; nothing would change.`
+        : `Would ${enabled ? "enable" : "disable"} the health check "${assignment.configurationName}" on system ${config.systemId}.`,
+      payload: {
+        systemId: config.systemId,
+        configurationId: config.configurationId,
+        before: { enabled: assignment.enabled },
+        after: { enabled },
+      },
+    });
+  };
+
   const runNow: ActionDefinition<
     z.infer<typeof runNowConfigSchema>,
     AssignmentArtifact
@@ -276,6 +335,29 @@ export function createHealthCheckActions(
     icon: "Play",
     config: new Versioned({ version: 1, schema: runNowConfigSchema }),
     produces: "assignment",
+    // Resolves the environment slices (read-only) and reports the jobs that
+    // would be enqueued. Enqueues nothing.
+    dryRun: async ({ config, logger }) => {
+      const assignment = await lookupAssignment(config);
+      if (!assignment) {
+        return dryRunProblems({
+          problems: [
+            `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
+          ],
+        });
+      }
+      const environmentIds = await deps.service.resolveEnqueueEnvironmentIds({
+        systemId: config.systemId,
+        configurationId: config.configurationId,
+        catalogClient: deps.catalogClient,
+        logger,
+      });
+      const jobs = planRunNowJobs({ config, environmentIds });
+      return dryRunPlan({
+        summary: `Would enqueue ${jobs.length} one-off run(s) of "${assignment.configurationName}" on system ${config.systemId}.`,
+        payload: { queue: HEALTH_CHECK_QUEUE, jobs },
+      });
+    },
     execute: async ({ config, logger }) => {
       const queue = deps.queueManager.getQueue<HealthCheckJobPayload>(
         HEALTH_CHECK_QUEUE,
@@ -290,12 +372,8 @@ export function createHealthCheckActions(
         catalogClient: deps.catalogClient,
         logger,
       });
-      for (const environmentId of environmentIds) {
-        await queue.enqueue({
-          configId: config.configurationId,
-          systemId: config.systemId,
-          environmentId,
-        });
+      for (const job of planRunNowJobs({ config, environmentIds })) {
+        await queue.enqueue(job);
       }
       logger.info(
         `Automation enqueued ${environmentIds.length} run(s) for ${config.systemId}:${config.configurationId}`,
@@ -324,6 +402,8 @@ export function createHealthCheckActions(
     icon: "Power",
     config: new Versioned({ version: 1, schema: assignmentToggleConfigSchema }),
     produces: "assignment",
+    // Reads the assignment and reports the before -> after; changes nothing.
+    dryRun: async ({ config }) => dryRunToggle({ config, enabled: true }),
     execute: async ({ config, logger }) => {
       const updated = await deps.service.setAssignmentEnabled(
         config.systemId,
@@ -367,6 +447,8 @@ export function createHealthCheckActions(
     icon: "PowerOff",
     config: new Versioned({ version: 1, schema: assignmentToggleConfigSchema }),
     produces: "assignment",
+    // Reads the assignment and reports the before -> after; changes nothing.
+    dryRun: async ({ config }) => dryRunToggle({ config, enabled: false }),
     execute: async ({ config, logger }) => {
       const updated = await deps.service.setAssignmentEnabled(
         config.systemId,

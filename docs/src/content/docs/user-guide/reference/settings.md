@@ -20,7 +20,7 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 | Profile | `/settings/profile` | Your name, email and password, sessions and connected apps |
 | API tokens | `/settings/api-tokens` | [Personal access tokens](/checkstack/user-guide/reference/personal-access-tokens/) that act as you |
 | Notifications | `/settings/notifications` | Your delivery channels and what you are subscribed to |
-| Appearance | `/settings/appearance` | Theme (light, dark, system), density, reduced motion, and resetting dismissed tips |
+| Appearance | `/settings/appearance` | Theme (light, dark, system), density, time zone, reduced motion, and resetting dismissed tips |
 
 ## Organization
 

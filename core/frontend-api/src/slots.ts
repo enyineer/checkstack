@@ -177,6 +177,13 @@ export const TopBarActionsSlot = createSlot<undefined, TopBarActionsMetadata>(
   "core.shell.topbar.actions",
 );
 
+/**
+ * Content rendered at the top of Home (`/`), above the active view. Used for
+ * one-time, dismissable cards such as the welcome tour. A filler renders
+ * nothing when it has nothing to say.
+ */
+export const HomeTopSlot = createSlot("core.home.top");
+
 /** Metadata of a {@link ShellRightPanelSlot} extension. */
 export interface ShellRightPanelMetadata {
   /** Stable id; the open panel is kept in the URL as `?panel=<id>`. */
@@ -185,6 +192,11 @@ export interface ShellRightPanelMetadata {
   label: string;
   /** Keyboard shortcut, e.g. `"mod+j"` (mod = Cmd on macOS, Ctrl elsewhere). */
   shortcut?: string;
+  /**
+   * Do not render a top bar toggle: the panel is opened from elsewhere (a
+   * menu entry, a card, a link such as `?panel=<id>`). Its shortcut still works.
+   */
+  hideToggle?: boolean;
   /**
    * Access rule the panel needs. The shell shows the toggle, registers the
    * shortcut and mounts the panel only for users who hold it (through the

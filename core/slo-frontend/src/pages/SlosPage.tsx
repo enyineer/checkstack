@@ -252,6 +252,7 @@ const SlosPageContent: React.FC = () => {
       <TipBanner
         plugin={sloPluginMetadata}
         id="config.intro"
+        gate={{ open: "Explains the concept; suggests no action." }}
         title="What an SLO does here"
         description={
           <>

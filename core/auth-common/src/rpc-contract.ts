@@ -175,24 +175,48 @@ export const authContract = {
   // ==========================================================================
 
   getEnabledStrategies: proc({
+    docs: {
+      summary: "List the sign-in methods enabled on this instance (public, used by the login page)",
+      description: "Anonymous so the login page can render before anyone is signed in. Returns only display metadata for each enabled strategy.",
+    },
     operationType: "query",
     userType: "anonymous",
     access: [],
   }).output(z.array(EnabledStrategyDtoSchema)),
 
   getRegistrationStatus: proc({
+    docs: {
+      summary: "Report whether self-registration is currently allowed (public, used by the login page)",
+      description: "Anonymous so the login and sign-up pages can decide whether to offer registration.",
+    },
     operationType: "query",
     userType: "anonymous",
     access: [],
   }).output(RegistrationStatusSchema),
 
   getOnboardingStatus: proc({
+    docs: {
+      summary: "Report whether the first-run admin setup is still needed (public)",
+      description: "Returns `needsOnboarding: true` until the first admin account exists. The setup wizard calls it before showing the first-admin form.",
+    },
     operationType: "query",
     userType: "anonymous",
     access: [],
   }).output(z.object({ needsOnboarding: z.boolean() })),
 
   completeOnboarding: proc({
+    docs: {
+      summary: "Create the first admin account during first-run setup (public)",
+      description: "Called once by the setup wizard on a fresh instance with the first admin's name, email and password.",
+      sideEffects: [
+        "Creates the first user with a password login and gives it the Admin role.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN once any user exists.",
+        "The password must satisfy the platform password policy.",
+      ],
+      idempotent: false,
+    },
     operationType: "mutation",
     userType: "anonymous",
     access: [],
@@ -207,6 +231,10 @@ export const authContract = {
     .output(z.object({ success: z.boolean() })),
 
   validateResetToken: proc({
+    docs: {
+      summary: "Check whether a password-reset token is still valid (public)",
+      description: "Called by the reset-password page before it shows the new-password form. Returns `valid` and, when false, whether the token is `invalid` or `expired`.",
+    },
     operationType: "query",
     userType: "anonymous",
     access: [],
@@ -293,6 +321,13 @@ export const authContract = {
    * marked `current`.
    */
   listMySessions: proc({
+    docs: {
+      summary: "List the caller's own browser sessions and connected OAuth clients",
+      description: "Powers the account Sessions page. Includes IP address and device details, which is why agents do not call it.",
+      notes: [
+        "Scoped to the signed-in user; never returns another user's sessions.",
+      ],
+    },
     ai: {
       exclude:
         "Lists the caller's browser sessions with IP addresses and device details, which should not enter a model transcript. Users review their sign-ins on the Sessions page.",
@@ -313,6 +348,16 @@ export const authContract = {
    * every access / refresh token it holds for the caller.
    */
   revokeMySession: proc({
+    docs: {
+      summary: "Sign out one of the caller's own sessions or revoke one OAuth client",
+      sideEffects: [
+        "Deletes the session (or the OAuth client's tokens for this user); that device is signed out immediately.",
+      ],
+      notes: [
+        "An id that belongs to another account matches nothing and reports `revoked: false`.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Revokes sign-ins, possibly the very session or OAuth token the agent is running on. Users revoke sessions themselves on the Sessions page.",
@@ -334,6 +379,14 @@ export const authContract = {
    * the one making the request, and (by default) every OAuth client grant.
    */
   revokeAllMyOtherSessions: proc({
+    docs: {
+      summary: "Sign the caller out of every other session",
+      description: "Keeps the session making the request and revokes the rest, optionally including connected OAuth clients.",
+      sideEffects: [
+        "Deletes all of the caller's other browser sessions; with the OAuth option, also revokes their OAuth client tokens.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Revokes sign-ins, possibly the very session or OAuth token the agent is running on. Users revoke sessions themselves on the Sessions page.",
@@ -359,6 +412,16 @@ export const authContract = {
    * live permissions. The full token is returned once.
    */
   createPersonalAccessToken: proc({
+    docs: {
+      summary: "Create a personal API token for the caller (shown once)",
+      sideEffects: [
+        "Creates a token for the caller; the plaintext is returned once and cannot be read again.",
+      ],
+      notes: [
+        "Refused when the request itself is authenticated by a personal access token or an OAuth (MCP) token, so a token can never mint another token.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Mints a long-lived credential for the user's account. An agent must never create credentials; users create API tokens themselves under Settings > Personal > API tokens.",
@@ -603,6 +666,17 @@ export const authContract = {
     ),
 
   deleteUser: proc({
+    docs: {
+      summary: "Delete a user account and its sessions",
+      sideEffects: [
+        "Deletes the user, their role memberships, sessions and sign-in accounts in one transaction.",
+        "Emits the user-deleted hook so other plugins clean up their per-user data (notification preferences, theme, and so on).",
+      ],
+      notes: [
+        "Users holding the Admin role cannot be deleted (FORBIDDEN); remove the role first.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -621,6 +695,21 @@ export const authContract = {
     .output(z.void()),
 
   createCredentialUser: proc({
+    docs: {
+      summary: "Create a username and password user (admin)",
+      description: "Admin action that creates a local account with a password you supply. Use the other user tools to change roles of existing users.",
+      sideEffects: [
+        "Creates the user with a password login and the default Viewer role.",
+      ],
+      notes: [
+        "The password must satisfy the platform password policy.",
+        "Requires the credential sign-in strategy to be enabled in Authentication settings (BAD_REQUEST otherwise).",
+      ],
+      errors: [
+        { code: "CONFLICT", when: "A user with this email already exists." },
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Takes a plaintext password as input, which would place credential material in the model transcript. Create password users in the admin UI; invite or manage existing users with the other auth tools.",
@@ -633,6 +722,20 @@ export const authContract = {
     .output(CreateCredentialUserOutputSchema),
 
   updateUserRoles: proc({
+    docs: {
+      summary: "Replace the set of roles a user holds",
+      description: "Sets the complete role list: roles you leave out are removed. Find role ids with `auth.getRoles`.",
+      sideEffects: [
+        "Replaces the user's role memberships and drops their cached roles.",
+      ],
+      notes: [
+        "You cannot change your own roles.",
+        "The anonymous role cannot be assigned.",
+        "The last administrator cannot lose the Admin role.",
+        "Without full admin rights you may only add roles whose rules you hold yourself, and never strip Admin from an administrator.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -661,6 +764,10 @@ export const authContract = {
    * revoke counterparts below are account-level actions on another user.
    */
   listUserSessions: proc({
+    docs: {
+      summary: "List another user's sessions and OAuth clients (admin)",
+      description: "Admin review of a user's active sign-ins, with IP addresses and device details.",
+    },
     ai: {
       exclude:
         "Lists another user's sessions with IP addresses and device details, which should not enter a model transcript. Admins review them in the user management UI.",
@@ -674,6 +781,13 @@ export const authContract = {
 
   /** Admin: revoke one browser session or OAuth client of any user. */
   revokeUserSession: proc({
+    docs: {
+      summary: "Sign out one session or OAuth client of any user (admin)",
+      sideEffects: [
+        "Deletes that session or revokes that OAuth client for the user; the device is signed out immediately.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Signs another user out (account security action). Admins revoke sessions in the user management UI.",
@@ -687,6 +801,13 @@ export const authContract = {
 
   /** Admin: sign a user out everywhere (all browser sessions, optionally all OAuth clients). */
   revokeAllUserSessions: proc({
+    docs: {
+      summary: "Sign a user out everywhere (admin)",
+      sideEffects: [
+        "Deletes all of the user's browser sessions; with the OAuth option, also revokes their OAuth client tokens.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Signs another user out (account security action). Admins revoke sessions in the user management UI.",
@@ -769,6 +890,17 @@ export const authContract = {
   }).output(z.array(AccessRuleDtoSchema)),
 
   createRole: proc({
+    docs: {
+      summary: "Create a custom role from a list of access rule ids",
+      sideEffects: [
+        "Stores the role; rule ids that are not active on this instance are dropped.",
+      ],
+      notes: [
+        "Legacy shape: the rules are expressed as capabilities plus leftover raw rules. Prefer `createCustomRole`.",
+        "You cannot grant rules you do not hold yourself.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -795,6 +927,16 @@ export const authContract = {
     .output(z.void()),
 
   updateRole: proc({
+    docs: {
+      summary: "Replace a role's access rules, name or description",
+      sideEffects: [
+        "Overwrites the role definition; users holding the role get the new rules.",
+      ],
+      notes: [
+        "Legacy shape: the complete rule list replaces the definition. Prefer `updateCustomRole`.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -823,6 +965,17 @@ export const authContract = {
     .output(z.void()),
 
   createCustomRole: proc({
+    docs: {
+      summary: "Create a custom role from a preset plus capability changes",
+      description: "Starts from a base preset, adds and removes capabilities and optionally adds raw access rules. Find presets and capabilities with `auth.getCapabilities`.",
+      sideEffects: [
+        "Stores the role and returns its id.",
+      ],
+      notes: [
+        "You cannot grant authority you do not hold yourself.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -841,6 +994,17 @@ export const authContract = {
     .output(z.object({ id: ResourceIdSchema })),
 
   updateCustomRole: proc({
+    docs: {
+      summary: "Change a custom role's name, description or capabilities",
+      sideEffects: [
+        "Merges the capability changes into the role definition; users holding the role get the new rules.",
+      ],
+      notes: [
+        "Fields you omit are left unchanged.",
+        "You cannot grant authority you do not hold yourself.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -865,6 +1029,20 @@ export const authContract = {
     .output(z.void()),
 
   deleteRole: proc({
+    docs: {
+      summary: "Delete a custom role",
+      sideEffects: [
+        "Deletes the role, its rule mappings and every user's membership of it in one transaction, then clears the cached roles.",
+      ],
+      notes: [
+        "System roles cannot be deleted.",
+        "You cannot delete a role you currently hold (platform administrators are exempt).",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No role has this id." },
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -898,6 +1076,16 @@ export const authContract = {
   }).output(z.array(StrategyDtoSchema)),
 
   updateStrategy: proc({
+    docs: {
+      summary: "Enable, disable or configure a sign-in strategy",
+      sideEffects: [
+        "Saves the strategy configuration (when provided) and its enabled flag, then reloads the authentication stack.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No strategy has this id." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -921,6 +1109,14 @@ export const authContract = {
     .output(z.object({ success: z.boolean() })),
 
   reloadAuth: proc({
+    docs: {
+      summary: "Re-initialize the authentication stack from the stored settings",
+      description: "Plumbing call that rebuilds the auth strategies from configuration. Updating strategies or registration settings already triggers a reload, so you rarely call it directly.",
+      sideEffects: [
+        "Reloads the sign-in strategies; in-flight sign-ins may need to restart.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Pure plumbing that re-initializes the authentication stack; the settings and strategy updates already trigger a reload themselves, so there is nothing for an agent to decide.",
@@ -946,6 +1142,13 @@ export const authContract = {
   }).output(z.record(z.string(), z.unknown())),
 
   setRegistrationStatus: proc({
+    docs: {
+      summary: "Allow or forbid self-registration",
+      sideEffects: [
+        "Stores the setting and reloads the authentication stack.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -976,6 +1179,13 @@ export const authContract = {
 
   /** Update the OAuth-AS / MCP server settings; reloads better-auth to apply. */
   setMcpOAuthSettings: proc({
+    docs: {
+      summary: "Change the MCP server's OAuth settings",
+      sideEffects: [
+        "Stores the settings (enabled flag, dynamic client registration, rate limit, write-tool cap, token lifetimes) and reloads the authentication stack.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -990,6 +1200,10 @@ export const authContract = {
 
   /** Admin: every OAuth client registered with the Authorization Server. */
   listOAuthClients: proc({
+    docs: {
+      summary: "List the OAuth clients registered against the MCP server (admin)",
+      description: "Admin review of connected AI clients, each with its connected user count and last activity.",
+    },
     ai: {
       exclude:
         "Admin security surface for OAuth client registrations. Admins review connected clients in the MCP server settings.",
@@ -1004,6 +1218,17 @@ export const authContract = {
    * then the registration. The client must register again to reconnect.
    */
   deleteOAuthClient: proc({
+    docs: {
+      summary: "Delete an OAuth client with every user's consents and tokens (admin)",
+      description: "Removes the client registration entirely; the client must register again to reconnect.",
+      sideEffects: [
+        "Revokes every token and consent the client holds for all users, then deletes the registration.",
+      ],
+      notes: [
+        "Deleting the client the calling agent is connected through cuts off that agent.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Deletes an OAuth client and every token it holds, which could cut off the agent's own connection. Admins delete clients in the MCP server settings.",
@@ -1043,6 +1268,10 @@ export const authContract = {
    * enforced from the shared config on every pod.
    */
   getMcpWriteToolsPolicy: proc({
+    docs: {
+      summary: "Read the admin cap on write tools exposed over MCP (service only)",
+      description: "Service-to-service read for the AI backend, which enforces the cap on every MCP tool listing and tool call so it holds on all pods.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1050,12 +1279,20 @@ export const authContract = {
   }).output(z.object({ writeTools: mcpWriteToolsPolicySchema })),
 
   getAnonymousAccessRules: proc({
+    docs: {
+      summary: "List the access rules granted to anonymous callers (service only)",
+      description: "Service-to-service read used when authorizing a public (anonymous) request.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
   }).output(z.array(z.string())),
 
   findUserByEmail: proc({
+    docs: {
+      summary: "Look up a user by email address (auth strategies only)",
+      description: "Identity lookup for external sign-in strategies, restricted by service scope to `auth-*` plugins.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1066,6 +1303,14 @@ export const authContract = {
     .output(FindUserByEmailOutputSchema),
 
   upsertExternalUser: proc({
+    docs: {
+      summary: "Create or update a user from an external identity provider (auth strategies only)",
+      description: "Called by SSO and directory strategies after a successful external sign-in to create the user or refresh its profile.",
+      sideEffects: [
+        "Creates the user or updates the existing profile.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -1075,6 +1320,14 @@ export const authContract = {
     .output(UpsertExternalUserOutputSchema),
 
   createSession: proc({
+    docs: {
+      summary: "Mint a login session for a user (auth strategies only)",
+      description: "Called by a sign-in strategy once it has authenticated someone. It can mint a session for any user id, so it is restricted by service scope to `auth-*` plugins.",
+      sideEffects: [
+        "Creates a session and returns the cookies to set.",
+      ],
+      idempotent: false,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -1087,6 +1340,10 @@ export const authContract = {
     ),
 
   getUserById: proc({
+    docs: {
+      summary: "Resolve a user's name and contact details by id (allowlisted backend plugins only)",
+      description: "Used by notification delivery, catalog contacts, incident and maintenance notifications and auth strategies to turn a user id into a name and email.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1114,6 +1371,10 @@ export const authContract = {
     ),
 
   filterUsersByAccessRule: proc({
+    docs: {
+      summary: "Filter a list of user ids to those holding an access rule (service only)",
+      description: "Service-to-service helper, for example to narrow notification recipients to users who may see a resource.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1133,6 +1394,10 @@ export const authContract = {
    * replaced.
    */
   getReplacedRoles: proc({
+    docs: {
+      summary: "List roles replaced by another role in the 1.0 access conversion (service only)",
+      description: "Lets other plugins remap stored references from a retired role id to its replacement.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1168,6 +1433,16 @@ export const authContract = {
   ),
 
   createApplication: proc({
+    docs: {
+      summary: "Create an application (API client) with a one-time secret",
+      sideEffects: [
+        "Creates the application with the default Applications role.",
+      ],
+      notes: [
+        "The full secret is returned once and cannot be read again; use `regenerateApplicationSecret` to rotate it.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -1199,6 +1474,19 @@ export const authContract = {
     ),
 
   updateApplication: proc({
+    docs: {
+      summary: "Rename an application or replace its roles",
+      sideEffects: [
+        "Updates the fields you send; when `roles` is sent, the application's role list is replaced.",
+      ],
+      notes: [
+        "You may only modify an application whose authority you already hold, and only grant roles whose rules you hold.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No application has this id." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -1224,6 +1512,16 @@ export const authContract = {
     .output(z.void()),
 
   deleteApplication: proc({
+    docs: {
+      summary: "Delete an application and its role mappings",
+      sideEffects: [
+        "Deletes the application; its role mappings are removed by cascade and its secret stops working.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No application has this id." },
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -1242,6 +1540,19 @@ export const authContract = {
     .output(z.void()),
 
   regenerateApplicationSecret: proc({
+    docs: {
+      summary: "Generate a new secret for an application and invalidate the old one",
+      sideEffects: [
+        "Replaces the stored secret hash; the previous secret stops working immediately.",
+      ],
+      notes: [
+        "The new secret is returned once in plaintext and cannot be read again.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No application has this id." },
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Returns a freshly generated application secret in plain text, which would place credential material in the model transcript. Rotate secrets in the admin UI.",
@@ -1264,6 +1575,10 @@ export const authContract = {
    * its creator's present view. Returns `null` when the user no longer exists.
    */
   enrichUserPrincipal: proc({
+    docs: {
+      summary: "Resolve a user's roles, access rules and team ids (service only)",
+      description: "Service-to-service call that builds the full principal for a user id, used when a backend needs to authorize on behalf of that user.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1289,6 +1604,10 @@ export const authContract = {
    * Returns `null` when the application no longer exists.
    */
   enrichApplicationPrincipal: proc({
+    docs: {
+      summary: "Resolve an application's roles, access rules and team ids (service only)",
+      description: "Service-to-service call that builds the full principal for an application id.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1421,6 +1740,13 @@ export const authContract = {
     ),
 
   createTeam: proc({
+    docs: {
+      summary: "Create a team",
+      sideEffects: [
+        "Stores the team; add people with `addUserToTeam` and grant it resources with `writeRelation`.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -1439,6 +1765,13 @@ export const authContract = {
     .output(z.object({ id: z.string() })),
 
   updateTeam: proc({
+    docs: {
+      summary: "Rename a team or change its description",
+      notes: [
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -1464,6 +1797,17 @@ export const authContract = {
     .output(z.void()),
 
   deleteTeam: proc({
+    docs: {
+      summary: "Delete a team and every grant it holds",
+      sideEffects: [
+        "Deletes the team's members, managers, application memberships and all of its access grants and create capabilities in one transaction.",
+      ],
+      notes: [
+        "Resources the team owned lose that owner relation.",
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -1489,6 +1833,16 @@ export const authContract = {
   // handler runs, so a team manager could never manage their own team's
   // membership. Team CREATE/DELETE stay at `teams.manage` (admin-only).
   addUserToTeam: proc({
+    docs: {
+      summary: "Add a user to a team",
+      sideEffects: [
+        "Adds the membership; the user inherits the team's grants.",
+      ],
+      notes: [
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -1508,6 +1862,16 @@ export const authContract = {
     .output(z.void()),
 
   removeUserFromTeam: proc({
+    docs: {
+      summary: "Remove a user from a team",
+      sideEffects: [
+        "Removes the membership; the user loses the team's grants.",
+      ],
+      notes: [
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -1528,6 +1892,16 @@ export const authContract = {
     .output(z.void()),
 
   addTeamManager: proc({
+    docs: {
+      summary: "Make a user a manager of a team",
+      sideEffects: [
+        "Adds the user as a team manager, who can then manage the team's membership.",
+      ],
+      notes: [
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -1547,6 +1921,16 @@ export const authContract = {
     .output(z.void()),
 
   removeTeamManager: proc({
+    docs: {
+      summary: "Remove a user as a manager of a team",
+      sideEffects: [
+        "Removes the manager role; the user stays a member if they were one.",
+      ],
+      notes: [
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -1672,6 +2056,16 @@ export const authContract = {
   // rule on a non-private object, or a team editor/owner grant on it). A
   // viewer-only team cannot reach this and so cannot elevate any team's access.
   writeRelation: proc({
+    docs: {
+      summary: "Grant a team viewer or editor access on one resource",
+      sideEffects: [
+        "Sets the team's relation on the resource, replacing any relation the team already had there.",
+      ],
+      notes: [
+        "Find the resource type with `auth.getResourceKinds` and the team with `auth.getTeams`.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -1711,6 +2105,13 @@ export const authContract = {
   // Remove all of a team's access relations on an object. Same per-object
   // delegation authz as writeRelation, declared via `objectRef`.
   removeRelation: proc({
+    docs: {
+      summary: "Remove a team's access to one resource",
+      sideEffects: [
+        "Deletes all of the team's relations on the resource.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -1748,6 +2149,17 @@ export const authContract = {
   // Toggle the public marker (privacy). Same per-object delegation authz as
   // writeRelation, declared via `objectRef`.
   setObjectPublic: proc({
+    docs: {
+      summary: "Mark a resource public or private",
+      sideEffects: [
+        "Sets the public marker, so the resource is visible by global permissions or only to teams with a grant.",
+        "Clears the cached private-object list that the anonymous privacy filter uses.",
+      ],
+      notes: [
+        "Changing who else sees a resource is the owner's act: you need the share level on it.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -1961,6 +2373,13 @@ export const authContract = {
   // authority to CREATE resources of a type). Replaces grantResourceCreate +
   // revokeResourceCreate with one toggle.
   setCreateGrant: proc({
+    docs: {
+      summary: "Allow or forbid a team from creating resources of a type",
+      sideEffects: [
+        "Sets or clears the team's type-level creator grant.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -2153,6 +2572,10 @@ export const authContract = {
   // ==========================================================================
 
   check: proc({
+    docs: {
+      summary: "Ask whether a principal holds a team grant on one object (service only)",
+      description: "Core of per-resource (ReBAC) authorization: answers one user-or-application, object type, object id and action question.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -2175,6 +2598,13 @@ export const authContract = {
     .output(z.object({ hasAccess: z.boolean() })),
 
   listAccessibleObjectIds: proc({
+    docs: {
+      summary: "Filter object ids to those a principal can access (service only)",
+      description: "Batch form of `check` used by list post-filters. `hasGlobalAccess` short-circuits to all ids.",
+      notes: [
+        "At most 500 ids per call.",
+      ],
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -2203,6 +2633,10 @@ export const authContract = {
   // passes the principal's team ids (already on the authenticated user).
   // One query on the `relation_tuple_by_subject` index.
   listObjectsForTeams: proc({
+    docs: {
+      summary: "List object ids of a type that given teams hold a relation on (service only)",
+      description: "Backs per-team scopes such as the Home \"My teams\" view. Optionally includes children that inherit through a system.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -2230,6 +2664,13 @@ export const authContract = {
   // display name. Objects without an owner are omitted. Backs owner labels on
   // cross-plugin surfaces (triage Home groups) without a per-object lookup.
   getObjectOwners: proc({
+    docs: {
+      summary: "Return the owning team of each given object (service only)",
+      description: "Backs owner labels on cross-plugin lists. Objects without an owner are omitted.",
+      notes: [
+        "At most 2000 ids per call.",
+      ],
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -2264,6 +2705,10 @@ export const authContract = {
   // private object is never visible to it. Cached per type on the shared
   // platform cache and invalidated on every privacy change.
   listPrivateObjectIds: proc({
+    docs: {
+      summary: "List the team-private object ids of one type (service only)",
+      description: "Backs the anonymous privacy filter: an anonymous caller holds no team grants, so private objects are never visible to it. Cached on the shared platform cache.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -2274,6 +2719,14 @@ export const authContract = {
   // Delete every tuple for an object (called when a resource is deleted, to
   // clean up its grants). Replaces deleteResourceGrants.
   deleteObjectRelations: proc({
+    docs: {
+      summary: "Delete every access tuple of an object (service only)",
+      description: "Called when a resource is deleted so its team grants are cleaned up.",
+      sideEffects: [
+        "Removes all relation tuples (owner, editor, viewer, public marker) for the object.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -2290,6 +2743,10 @@ export const authContract = {
   // of this TYPE? Lets the list/record post-filter tell a categorically
   // unauthorized caller (-> 403) from one legitimately scoped to empty (-> 200).
   hasAnyTypeGrant: proc({
+    docs: {
+      summary: "Ask whether a principal holds any team grant of a level on an object type (service only)",
+      description: "Lets list and record post-filters tell a caller who has no access at all (403) from one legitimately scoped to an empty result (200).",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -2324,6 +2781,13 @@ export const authContract = {
   //  - member, no team, >1 eligible    -> BAD_REQUEST OWNER_TEAM_REQUIRED
   //  - otherwise                        -> FORBIDDEN
   authorizeCreate: proc({
+    docs: {
+      summary: "Decide whether a principal may create an object of a type and which team owns it (service only)",
+      description: "Resolves the create-authorization matrix: global manage, team creator grant, or neither, and picks the owning team.",
+      errors: [
+        { code: "BAD_REQUEST", when: "The caller can create for several teams and did not name one (OWNER_TEAM_REQUIRED)." },
+      ],
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -2360,6 +2824,10 @@ export const authContract = {
   // grant does NOT count. Backs the `create.alsoAcceptCreatorOf` sibling gate so
   // a caller who may create type A is authorized to create type B.
   hasCreateCapability: proc({
+    docs: {
+      summary: "Ask whether a principal holds a type-level creator grant on an object type (service only)",
+      description: "Strictly the `creator` grant; an instance editor or owner grant does not count. Backs the sibling-create gate.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -2381,6 +2849,14 @@ export const authContract = {
   // relation and, unless isPrivate, the `public` viewer marker. Called by create
   // handlers after the object row is persisted.
   setOwner: proc({
+    docs: {
+      summary: "Record the owning team of a freshly created object (service only)",
+      description: "Called by create handlers after persisting the object.",
+      sideEffects: [
+        "Writes the `owner` relation for the team and, unless private, the `public` viewer marker.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -2402,6 +2878,10 @@ export const authContract = {
     .output(z.void()),
 
   getOwnStrategyConfig: proc({
+    docs: {
+      summary: "Read the calling auth strategy's own configuration (service only)",
+      description: "Lets a strategy plugin load its saved settings and check whether the admin enabled it; a strategy must refuse to mint sessions when disabled.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -2423,6 +2903,10 @@ export const authContract = {
    * counter is shared (Postgres), so the cap holds across every pod.
    */
   checkLoginThrottle: proc({
+    docs: {
+      summary: "Check whether a login subject is locked out (auth strategies only)",
+      description: "Read-only throttle check for strategies that verify credentials themselves (for example LDAP). The counter is shared in Postgres so the cap holds across pods.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -2433,6 +2917,13 @@ export const authContract = {
 
   /** Record one FAILED login attempt for a subject (see `checkLoginThrottle`). */
   recordLoginFailure: proc({
+    docs: {
+      summary: "Record one failed login attempt for a subject (auth strategies only)",
+      sideEffects: [
+        "Increments the shared failed-attempt counter for the subject and may start a lockout.",
+      ],
+      idempotent: false,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -2449,6 +2940,14 @@ export const authContract = {
    * namespaced per calling plugin.
    */
   consumeOneTimeId: proc({
+    docs: {
+      summary: "Atomically mark a one-time id (such as a SAML assertion) as used (auth strategies only)",
+      description: "Returns `firstUse: false` on a replay. Backed by a shared table so a replay is caught on every pod; ids are namespaced per calling plugin.",
+      sideEffects: [
+        "Stores the id until `expiresAt`.",
+      ],
+      idempotent: false,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],

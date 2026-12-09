@@ -22,6 +22,7 @@ import {
   Skeleton,
   formatCompactSpan,
   statusMetaText,
+  formatDateTime,
 } from "@checkstack/ui";
 import { railContacts } from "./systemRail.logic";
 
@@ -186,7 +187,7 @@ const RecentChangesSection: React.FC<{ systemId: string; now: Date }> = ({
             <StatusRow
               key={item.id}
               status={item.status}
-              title={`${item.title}${item.actor ? ` · ${item.actor}` : ""} · ${item.at.toLocaleString()}`}
+              title={`${item.title}${item.actor ? ` · ${item.actor}` : ""} · ${formatDateTime(item.at)}`}
               label={
                 item.href ? (
                   <Link to={item.href} className="hover:underline">

@@ -5,7 +5,13 @@
   ],
   "references": [
     {
+      "path": "../ai-backend"
+    },
+    {
       "path": "../auth-backend"
+    },
+    {
+      "path": "../auth-common"
     },
     {
       "path": "../backend-api"

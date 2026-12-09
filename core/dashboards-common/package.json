@@ -15,6 +15,7 @@
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "@orpc/contract": "^1.15.7",
     "react": "19.2.7",
     "zod": "^4.2.1"

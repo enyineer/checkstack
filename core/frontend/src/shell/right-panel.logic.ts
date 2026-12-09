@@ -50,3 +50,11 @@ export function matchesShortcut({
     event.altKey === wantsAlt
   );
 }
+
+/**
+ * Classes of the docked panel. Below `sm` it covers the viewport (full width),
+ * from `sm` up it is a 380px column; it is never wider than its container, so
+ * it cannot run off the right edge of a narrow screen.
+ */
+export const DOCKED_PANEL_CLASS =
+  "flex w-[380px] max-w-full shrink-0 flex-col border-l border-border bg-surface max-sm:fixed max-sm:inset-0 max-sm:z-40 max-sm:w-full";

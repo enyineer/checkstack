@@ -84,6 +84,8 @@ import { pluginMetadata as metricstreamMetadata } from "../core/metricstream-com
 import { buildMetricstreamGuidance } from "../core/metricstream-backend/src/ai/guidance.ts";
 import { pluginMetadata as anomalyMetadata } from "../core/anomaly-common/src/plugin-metadata.ts";
 import { buildAnomalyGuidance } from "../core/anomaly-backend/src/ai/guidance.ts";
+import { pluginMetadata as gitopsMetadata } from "../core/gitops-common/src/plugin-metadata.ts";
+import { buildGitopsGuidance } from "../core/gitops-backend/src/ai/guidance.ts";
 import { buildCatalogAiTools } from "../core/catalog-backend/src/ai/register-ai-tools.ts";
 import { buildIncidentAiTools } from "../core/incident-backend/src/ai/register-ai-tools.ts";
 import { buildMaintenanceAiTools } from "../core/maintenance-backend/src/ai/register-ai-tools.ts";
@@ -99,9 +101,15 @@ import { createSetPatternMutedTool } from "../core/logstream-backend/src/ai/set-
 import { buildLogstreamGuidance } from "../core/logstream-backend/src/ai/guidance.ts";
 import { pluginMetadata as triageMetadata } from "../core/triage-common/src/plugin-metadata.ts";
 import { buildTriageGuidance } from "../core/triage-backend/src/guidance.ts";
+import { pluginMetadata as notificationMetadata } from "../core/notification-common/src/plugin-metadata.ts";
+import { buildNotificationGuidance } from "../core/notification-backend/src/guidance.ts";
 import { pluginMetadata as navigationMetadata } from "../core/navigation-common/src/plugin-metadata.ts";
 import { buildNavigationGuidance } from "../core/navigation-backend/src/ai/guidance.ts";
 import { pluginMetadata as authMetadata } from "../core/auth-common/src/plugin-metadata.ts";
+import { pluginMetadata as apiDocsMetadata } from "../core/api-docs-common/src/plugin-metadata.ts";
+import { buildApiDocsGuidance } from "../core/api-docs-backend/src/guidance.ts";
+import { pluginMetadata as tipsMetadata } from "../core/tips-common/src/plugin-metadata.ts";
+import { buildTourGuidance } from "../core/tips-backend/src/ai/guidance.ts";
 import { buildAuthGuidance } from "../core/auth-backend/src/ai/guidance.ts";
 import { createProposeRoleTool } from "../core/auth-backend/src/ai/propose-role-tool.ts";
 import {
@@ -175,9 +183,13 @@ const HAND_AUTHORED_SOURCES = new Set([
   "dashboards-backend",
   "metricstream-backend",
   "triage-backend",
+  "notification-backend",
   "navigation-backend",
   "anomaly-backend",
   "auth-backend",
+  "gitops-backend",
+  "api-docs-backend",
+  "tips-backend",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -342,9 +354,13 @@ function registerHandAuthored({
     [buildMetricstreamGuidance(), metricstreamMetadata],
     [buildLogstreamGuidance(), logstreamMetadata],
     [buildTriageGuidance(), triageMetadata],
+    [buildNotificationGuidance(), notificationMetadata],
     [buildNavigationGuidance(), navigationMetadata],
     [buildAuthGuidance(), authMetadata],
     [buildAnomalyGuidance(), anomalyMetadata],
+    [buildGitopsGuidance(), gitopsMetadata],
+    [buildApiDocsGuidance(), apiDocsMetadata],
+    [buildTourGuidance(), tipsMetadata],
   ] as const) {
     for (const section of sections) {
       try {

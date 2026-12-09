@@ -9,7 +9,9 @@ Checkstack. It covers two distinct use cases:
 - **Script authoring** - `defineHealthCheck` and `defineIntegration` helpers
   for inline scripts written in the in-app editor or in an external IDE.
 - **API client** - a fully-typed `createCheckstackClient` factory for external
-  tooling and automation that calls the Checkstack REST surface.
+  tooling and automation that calls the Checkstack REST surface. Every
+  procedure carries JSDoc (summary and side effects) generated from its
+  `meta.docs`, so editor hovers match the [API reference](/checkstack/developer-guide/tooling/api-reference/).
 
 The package is generated from the platform's source-of-truth contracts, so its
 types always match the running backend.

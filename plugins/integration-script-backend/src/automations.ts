@@ -191,6 +191,11 @@ export function createShellRunAction(
   const runner = deps.runner ?? defaultShellScriptRunner;
   return {
     id: "run_shell",
+    // No `dryRun` on purpose: running a script IS its side effect, and the
+    // editor hides the generic "Test this step" panel for actions with a code
+    // editor (`hasCodeEditor` in automation-frontend's action-leaf-cards.tsx).
+    // These steps have their own sandboxed test panel (`testScript`), which
+    // runs the code against a fake context and shows its output.
     displayName: "Run shell script",
     description: "Execute a bash script and capture its output",
     category: "Script",
@@ -431,6 +436,11 @@ export function createScriptRunAction(
   const runner = deps.runner ?? defaultEsmScriptRunner;
   return {
     id: "run_script",
+    // No `dryRun` on purpose: running a script IS its side effect, and the
+    // editor hides the generic "Test this step" panel for actions with a code
+    // editor (`hasCodeEditor` in automation-frontend's action-leaf-cards.tsx).
+    // These steps have their own sandboxed test panel (`testScript`), which
+    // runs the code against a fake context and shows its output.
     displayName: "Run script (TypeScript)",
     description:
       "Execute a TypeScript/JavaScript module in a sandboxed Bun subprocess",

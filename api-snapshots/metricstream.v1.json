@@ -401,6 +401,12 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [

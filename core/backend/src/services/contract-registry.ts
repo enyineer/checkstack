@@ -118,10 +118,14 @@ export class ObservableContractMap extends Map<string, AnyContractRouter> {
  */
 export function createContractRegistry({
   contracts,
+  getPluginTitle,
 }: {
   contracts: Map<string, unknown>;
+  /** Looks a plugin's display title up in the plugin manager's metadata registry. */
+  getPluginTitle?: (pluginId: string) => string | undefined;
 }): ContractRegistry {
   return {
+    ...(getPluginTitle ? { getPluginTitle } : {}),
     getContracts: () => contracts as ReadonlyMap<string, AnyContractRouter>,
     getVersion: (pluginId) =>
       contracts instanceof ObservableContractMap

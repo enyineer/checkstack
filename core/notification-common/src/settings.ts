@@ -30,6 +30,41 @@ export const notificationsSettingsPage = defineSettingsPage({
       ],
     },
     {
+      id: "schedule",
+      label: "Delivery schedule",
+      description:
+        "Quiet hours and digests: hold notifications on your external channels and get one summary instead.",
+      keywords: [
+        "quiet hours",
+        "do not disturb",
+        "digest",
+        "summary",
+        "night",
+        "time zone",
+        "hourly",
+        "daily",
+      ],
+      gate: { requiresAuth: true },
+      aiTools: [
+        "notification.getMyDeliverySchedule",
+        "notification.setMyDeliverySchedule",
+      ],
+      order: 1,
+    },
+    {
+      id: "chat-accounts",
+      label: "Linked chat accounts",
+      description:
+        "The Slack, Discord and Telegram accounts whose Acknowledge button acts as you.",
+      keywords: ["acknowledge button", "link slack", "link discord", "link telegram"],
+      gate: { requiresAuth: true },
+      aiTools: [
+        "notification.listMyChatAccounts",
+        "notification.unlinkMyChatAccount",
+      ],
+      order: 2,
+    },
+    {
       id: "subscriptions",
       label: "Subscriptions",
       description: "What you are notified about; unsubscribe here.",
@@ -40,7 +75,7 @@ export const notificationsSettingsPage = defineSettingsPage({
         "notification.subscribe",
         "notification.unsubscribe",
       ],
-      order: 1,
+      order: 3,
     },
   ],
 });

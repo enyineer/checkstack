@@ -2,8 +2,8 @@ import { defineSettingsPage } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
- * Settings > Personal > Appearance (`/settings/appearance`): theme, density
- * and motion for the signed-in user. Other plugins contribute sections by
+ * Settings > Personal > Appearance (`/settings/appearance`): theme, density,
+ * time zone and motion for the signed-in user. Other plugins contribute sections by
  * page id (the tips plugin adds "Tips").
  */
 export const appearanceSettingsPage = defineSettingsPage({
@@ -11,7 +11,7 @@ export const appearanceSettingsPage = defineSettingsPage({
   id: "appearance",
   group: "personal",
   label: "Appearance",
-  description: "Theme, density and motion for your account on every device.",
+  description: "Theme, density, time zone and motion for your account on every device.",
   iconName: "Palette",
   keywords: ["look", "display", "ui"],
   order: 2,
@@ -36,6 +36,16 @@ export const appearanceSettingsPage = defineSettingsPage({
       order: 1,
     },
     {
+      id: "time-zone",
+      label: "Time zone",
+      description: "Local time, UTC or a named zone for charts and timestamps.",
+      keywords: ["utc", "timezone", "time zone", "local time", "clock"],
+      gate: { requiresAuth: true },
+      fields: [{ id: "time-zone", label: "Time zone" }],
+      aiTools: ["theme.getUiPreferences", "theme.setUiPreferences"],
+      order: 2,
+    },
+    {
       id: "motion",
       label: "Motion",
       description: "Turn off animations and blurs.",
@@ -43,7 +53,7 @@ export const appearanceSettingsPage = defineSettingsPage({
       gate: { requiresAuth: true },
       fields: [{ id: "reduce-motion", label: "Reduce motion" }],
       aiTools: ["theme.getUiPreferences", "theme.setUiPreferences"],
-      order: 2,
+      order: 3,
     },
   ],
 });

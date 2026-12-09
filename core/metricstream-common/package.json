@@ -28,6 +28,7 @@
     "@checkstack/otlp-wire": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {

@@ -5,13 +5,25 @@
   ],
   "references": [
     {
+      "path": "../auth-common"
+    },
+    {
       "path": "../auth-frontend"
+    },
+    {
+      "path": "../catalog-common"
     },
     {
       "path": "../common"
     },
     {
       "path": "../frontend-api"
+    },
+    {
+      "path": "../healthcheck-common"
+    },
+    {
+      "path": "../notification-common"
     },
     {
       "path": "../test-utils-frontend"

@@ -18,6 +18,11 @@ import {
   DeliveryAttemptSchema,
   ListDeliveryAttemptsInputSchema,
   SubscriptionInheritanceSchema,
+  DeliveryScheduleSchema,
+  ChannelScheduleSchema,
+  QuietHoursSchema,
+  LinkedChatAccountSchema,
+  ChatLinkRequestSchema,
 } from "./schemas";
 
 // Shared input fragments for the notify* procedures.
@@ -144,6 +149,13 @@ export const notificationContract = {
 
   // Mark notification(s) as read
   markAsRead: proc({
+    docs: {
+      summary: "Mark one notification or a whole thread as read",
+      sideEffects: [
+        "Updates read state, invalidates the caller's notification caches and sends a realtime read signal to their open clients.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -174,6 +186,16 @@ export const notificationContract = {
 
   // Delete a notification
   deleteNotification: proc({
+    docs: {
+      summary: "Delete one of the caller's notifications",
+      sideEffects: [
+        "Removes the notification from the caller's inbox and invalidates their notification caches.",
+      ],
+      notes: [
+        "Scoped to the caller: you can only delete your own notifications.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -251,6 +273,16 @@ export const notificationContract = {
 
   // Subscribe to a notification group
   subscribe: proc({
+    docs: {
+      summary: "Subscribe the caller to a notification group",
+      sideEffects: [
+        "Adds the subscription and invalidates the caller's cached subscriptions.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "The group does not exist or the caller cannot read the resource it belongs to." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -276,6 +308,13 @@ export const notificationContract = {
 
   // Unsubscribe from a notification group
   unsubscribe: proc({
+    docs: {
+      summary: "Unsubscribe the caller from a notification group",
+      sideEffects: [
+        "Removes the subscription and invalidates the caller's cached subscriptions.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -390,7 +429,14 @@ export const notificationContract = {
     access: [notificationAccess.admin],
   })
     .input(ListDeliveryAttemptsInputSchema)
-    .output(PaginatedResult(DeliveryAttemptSchema)),
+    .output(
+      PaginatedResult(DeliveryAttemptSchema).extend({
+        /** Exact per-outcome counts across ALL pages for the same filters. */
+        statusCounts: z
+          .object({ success: z.number(), failure: z.number() })
+          .optional(),
+      }),
+    ),
 
   // ==========================================================================
   // BACKEND-TO-BACKEND TARGETS, RESOURCES AND SUBSCRIPTION SPECS (userType: "service")
@@ -403,6 +449,14 @@ export const notificationContract = {
    * resolve dispatch parents. Idempotent.
    */
   registerNotificationTarget: proc({
+    docs: {
+      summary: "Register a kind of resource notifications can be about (service only)",
+      description: "Called by a plugin at startup, for example catalog registering systems and groups as targets. Subscription specs and resources attach to a target type.",
+      sideEffects: [
+        "Stores or updates the target type record.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -430,6 +484,17 @@ export const notificationContract = {
    * stores the display label for audit UIs.
    */
   upsertNotificationResource: proc({
+    docs: {
+      summary: "Register or refresh one notifiable resource (service only)",
+      description: "Called by the owning plugin when a resource appears or is renamed, so users can subscribe to it.",
+      sideEffects: [
+        "Stores the resource and provisions its per-spec subscription groups.",
+      ],
+      notes: [
+        "Only the plugin that owns the target type may call it.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -447,6 +512,17 @@ export const notificationContract = {
    * existing resources at once without N round-trips.
    */
   upsertNotificationResources: proc({
+    docs: {
+      summary: "Register or refresh many notifiable resources at once (service only)",
+      description: "Bulk form of `upsertNotificationResource` for backfills and syncs.",
+      sideEffects: [
+        "Stores the resources and provisions their per-spec subscription groups.",
+      ],
+      notes: [
+        "Returns the number upserted.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -464,6 +540,18 @@ export const notificationContract = {
    * from it across every registered spec whose target matches.
    */
   removeNotificationResource: proc({
+    docs: {
+      summary: "Remove a notifiable resource and its subscription groups (service only)",
+      description: "Called by the owning plugin when a resource is deleted.",
+      sideEffects: [
+        "Deletes the resource and tears down its subscription groups.",
+      ],
+      notes: [
+        "Returns how many groups were removed.",
+        "Only the plugin that owns the target type may call it.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -486,6 +574,14 @@ export const notificationContract = {
    * through the owner.
    */
   setNotificationResourceParents: proc({
+    docs: {
+      summary: "Set a resource's parent edges for subscription inheritance (service only)",
+      description: "Lets subscribers of a parent (for example a catalog group) receive notifications about its children. The child's existing parent edges are deleted and replaced by the list you send.",
+      sideEffects: [
+        "Replaces the child's parent edges used by the dispatcher.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -540,6 +636,14 @@ export const notificationContract = {
    * provisions per-resource groups. Idempotent.
    */
   registerSubscriptionSpec: proc({
+    docs: {
+      summary: "Register a subscribable notification type (service only)",
+      description: "Called by a plugin at startup to declare a notification a user can subscribe to, with its display metadata and target type.",
+      sideEffects: [
+        "Stores or updates the spec record.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -609,6 +713,24 @@ export const notificationContract = {
    *   the spec's target — backend rejects unknown keys.
    */
   notifyForSubscription: proc({
+    docs: {
+      summary: "Notify everyone subscribed to given resources under a subscription spec",
+      description: "Dispatches one notification to the subscribers of each resource (and of the parents they inherit through), minus `excludeUserIds`, limited to users who can read the resource. Find specs with `notification.listSubscriptionSpecs` and resource keys with `notification.listNotificationResources`.",
+      sideEffects: [
+        "Stores an in-app notification for each recipient, invalidates their notification caches and sends a realtime signal to their open clients.",
+        "Delivers through each enabled external channel (email, chat) according to the recipient's own delivery preferences and schedule.",
+        "Also dispatches to the spec's audience sinks.",
+      ],
+      notes: [
+        "Returns `notifiedCount`; zero recipients is a success.",
+        "A service caller may dispatch only under a spec owned by its own plugin.",
+        "A non-service caller (for example an automation running as a service account) needs the notification send access rule.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "The spec is not registered, or a resource key is not a known resource of its target type." },
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -645,6 +767,33 @@ export const notificationContract = {
         subjects: NotificationSubjectsInput,
         fields: NotificationFieldsInput,
         imageUrl: NotificationImageUrlInput,
+        thread: z
+          .object({
+            event: z
+              .enum(["start", "update", "resolve"])
+              .describe(
+                "Where this message sits in the thread: start (first), update (follow-up) or resolve (closing).",
+              ),
+          })
+          .optional()
+          .describe(
+            "Thread the message on external channels, keyed on collapseKey (required with it). Follow-ups reply to the first message where the channel supports replies (Slack thread, Telegram reply, email References); resolve also marks the original. Omit for standalone messages.",
+          ),
+        acknowledge: z
+          .object({
+            actionId: z
+              .string()
+              .min(1)
+              .max(100)
+              .describe("A registered acknowledge action, e.g. triage.acknowledge."),
+            params: z
+              .record(z.string(), z.unknown())
+              .describe("Parameters the action needs, validated by its owning plugin."),
+          })
+          .optional()
+          .describe(
+            "Add an Acknowledge button to external channels that support buttons (Slack, Discord, Telegram). A click is applied as the Checkstack user linked to the clicker, with their own permissions. Ignored when the action is unknown or the params are invalid.",
+          ),
         originEnvironmentId: ResourceIdSchema
           .optional()
           .describe(
@@ -675,6 +824,17 @@ export const notificationContract = {
   // address, so it is deliberately service-only. A mandatory `unsubscribeUrl` is
   // appended to every message.
   sendRawEmail: proc({
+    docs: {
+      summary: "Send an email to a raw address with no account (service only)",
+      description: "Used for status page subscribers, who have no user account. Delivers through every enabled email channel and appends a mandatory unsubscribe link to the markdown body.",
+      sideEffects: [
+        "Sends the message through each enabled email delivery channel.",
+      ],
+      notes: [
+        "Returns a per-channel result; a channel that is not configured is reported, not fatal.",
+      ],
+      idempotent: false,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -711,6 +871,18 @@ export const notificationContract = {
   // (short-circuit), while a service-account principal (e.g. an automation's
   // `runAs`) must hold `notification.send`.
   sendTransactional: proc({
+    docs: {
+      summary: "Send a direct message to one user on all their enabled channels",
+      description: "Transactional sends bypass subscriptions: the message goes straight to the named user through every enabled delivery channel that can resolve a contact for them (email, chat and so on), using their saved channel settings.",
+      sideEffects: [
+        "Calls each enabled delivery channel's send for that user; no in-app inbox entry is created.",
+      ],
+      notes: [
+        "Returns `deliveredCount` and a per-channel result; a channel without a contact or configuration is reported with an error, not fatal.",
+        "An unknown user returns zero delivered with a \"User not found\" result.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -892,6 +1064,11 @@ export const notificationContract = {
 
   // Get OAuth link URL for a strategy (starts OAuth flow)
   getDeliveryOAuthUrl: proc({
+    docs: {
+      summary: "Get the OAuth URL to link a delivery channel for the caller",
+      description: "Returns an authorization URL the user must open in a browser to link a channel such as a chat account. It cannot be completed by an agent.",
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Returns an OAuth authorization URL that the user must open in a browser to link a channel; it is credential-bearing plumbing that an agent cannot complete.",
@@ -926,8 +1103,132 @@ export const notificationContract = {
     )
     .output(z.void()),
 
+  // ==========================================================================
+  // DELIVERY SCHEDULE: QUIET HOURS AND DIGESTS (userType: "user")
+  // ==========================================================================
+
+  getMyDeliverySchedule: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the current user's quiet hours (window, time zone, critical bypass) and, per delivery channel, whether it delivers instantly or as an hourly or daily digest, plus how many notifications are held right now. Use this before changing the schedule.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+  }).output(DeliveryScheduleSchema),
+
+  setMyDeliverySchedule: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Change the current user's quiet hours and/or the delivery mode of channels. During quiet hours non-critical notifications on external channels are held and delivered as one digest when the window ends; hourly and daily channels collect notifications into one digest. Critical notifications bypass both when criticalBypass is on. Send only what changes; read the current state first with {{tool:notification.getMyDeliverySchedule}} and find channel ids with {{tool:notification.getUserDeliveryChannels}}. Changing the schedule releases anything held right away.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+  })
+    .input(
+      z.object({
+        quietHours: QuietHoursSchema.optional().describe(
+          "The full quiet-hours block; omit to leave it unchanged.",
+        ),
+        channels: z
+          .array(ChannelScheduleSchema)
+          .max(100)
+          .optional()
+          .describe("Channels to change; channels not listed stay as they are."),
+      }),
+    )
+    .output(DeliveryScheduleSchema),
+
+  // ==========================================================================
+  // LINKED CHAT ACCOUNTS (identity behind interactive buttons)
+  // ==========================================================================
+
+  listMyChatAccounts: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the chat accounts (Slack, Discord, Telegram) the current user linked to Checkstack so the Acknowledge button on notifications acts as them.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+  }).output(z.array(LinkedChatAccountSchema)),
+
+  unlinkMyChatAccount: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Unlink one of the current user's chat accounts; its Acknowledge button clicks stop working until it is linked again. Find the account with {{tool:notification.listMyChatAccounts}}.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+  })
+    .input(
+      z.object({
+        strategyId: ResourceIdSchema.describe("Delivery strategy id of the chat account."),
+        externalUserId: z.string().min(1).max(200).describe("The chat platform's user id."),
+      }),
+    )
+    .output(z.void()),
+
+  getChatLinkRequest: proc({
+    docs: {
+      summary: "Look up a pending chat-account link request from its link URL",
+      description: "The signed-in person opens a link produced by a chat click; this reads what is being linked so they can confirm it.",
+    },
+    ai: {
+      exclude:
+        "Part of linking a chat account from a link someone else's chat click produced; the signed-in person must confirm it themselves in the browser.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+  })
+    .input(z.object({ id: ResourceIdSchema.describe("Link request id from the link URL.") }))
+    .output(ChatLinkRequestSchema.nullable()),
+
+  confirmChatLink: proc({
+    docs: {
+      summary: "Bind a chat account to the signed-in user from a link request",
+      sideEffects: [
+        "Links the chat identity to the caller so notifications and chat commands reach them.",
+      ],
+      notes: [
+        "Returns `expired` or `linked-to-other-user` instead of linking when the request cannot be used.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      exclude:
+        "Binding a chat account to the signed-in user is an identity decision the person must make themselves in the browser; an agent must never confirm a link it was handed.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+  })
+    .input(z.object({ id: ResourceIdSchema.describe("Link request id from the link URL.") }))
+    .output(
+      z.object({
+        status: z.enum(["linked", "expired", "linked-to-other-user"]),
+      }),
+    ),
+
   // Send a test notification to the current user via a specific strategy
   sendTestNotification: proc({
+    docs: {
+      summary: "Send a test message through one of the caller's own delivery channels",
+      sideEffects: [
+        "Delivers a sample notification to the caller through the chosen channel.",
+      ],
+      notes: [
+        "Failures are returned as `success: false` with an error text rather than thrown.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:

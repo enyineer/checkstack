@@ -88,7 +88,9 @@ function StreamMetricChart({
             primary={series.avg}
             secondary={series.max}
             ariaLabel={`${metricName} on ${streamName}, average and max over time`}
-            formatY={(value) => formatMetricUnitValue({ value })}
+            formatY={(value) =>
+              formatMetricUnitValue({ value, unit: data?.unit ?? undefined })
+            }
             height={192}
           />
           <ExemplarLane

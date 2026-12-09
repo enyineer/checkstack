@@ -7,12 +7,13 @@
  * Adaptive Card and posts it via the Graph API.
  */
 import { z } from "zod";
+import { configString, Versioned, type Logger } from "@checkstack/backend-api";
 import {
-  configString,
-  Versioned,
-  type Logger,
-} from "@checkstack/backend-api";
-import type { ActionDefinition } from "@checkstack/automation-backend";
+  dryRunPlan,
+  dryRunProblems,
+  redactHeaders,
+  type ActionDefinition,
+} from "@checkstack/automation-backend";
 import { connectionStoreRef } from "@checkstack/integration-backend";
 import {
   access,
@@ -122,6 +123,49 @@ function buildAdaptiveCard({
   };
 }
 
+/**
+ * The exact Graph request a Teams post sends. Shared by `execute` and `dryRun`
+ * so the dry-run payload cannot drift from the real call.
+ */
+export function buildTeamsRequest({
+  token,
+  teamId,
+  channelId,
+  card,
+}: {
+  token: string;
+  teamId: string;
+  channelId: string;
+  card: Record<string, unknown>;
+}): {
+  method: "POST";
+  url: string;
+  headers: Record<string, string>;
+  body: Record<string, unknown>;
+} {
+  return {
+    method: "POST",
+    url: `${GRAPH_API_BASE}/teams/${teamId}/channels/${channelId}/messages`,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: {
+      body: {
+        contentType: "html",
+        content: `<attachment id="adaptiveCard"></attachment>`,
+      },
+      attachments: [
+        {
+          id: "adaptiveCard",
+          contentType: "application/vnd.microsoft.card.adaptive",
+          content: JSON.stringify(card),
+        },
+      ],
+    },
+  };
+}
+
 async function postTeamsMessage(params: {
   token: string;
   teamId: string;
@@ -132,30 +176,13 @@ async function postTeamsMessage(params: {
   { success: true; messageId: string } | { success: false; error: string }
 > {
   try {
-    const response = await fetch(
-      `${GRAPH_API_BASE}/teams/${params.teamId}/channels/${params.channelId}/messages`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${params.token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          body: {
-            contentType: "html",
-            content: `<attachment id="adaptiveCard"></attachment>`,
-          },
-          attachments: [
-            {
-              id: "adaptiveCard",
-              contentType: "application/vnd.microsoft.card.adaptive",
-              content: JSON.stringify(params.card),
-            },
-          ],
-        }),
-        signal: AbortSignal.timeout(10_000),
-      },
-    );
+    const request = buildTeamsRequest(params);
+    const response = await fetch(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: JSON.stringify(request.body),
+      signal: AbortSignal.timeout(10_000),
+    });
     if (!response.ok) {
       const errorText = await response.text();
       params.logger.error("Teams Graph API error", {
@@ -170,7 +197,10 @@ async function postTeamsMessage(params: {
     const data = (await response.json()) as { id: string };
     return { success: true, messageId: data.id };
   } catch (error) {
-    return { success: false, error: extractErrorMessage(error, "Unknown error") };
+    return {
+      success: false,
+      error: extractErrorMessage(error, "Unknown error"),
+    };
   }
 }
 
@@ -193,6 +223,42 @@ export function createTeamsActions(): ActionDefinition<unknown, unknown>[] {
       schema: teamsPostMessageConfigSchema,
     }),
     produces: "message",
+    // Reads only the redacted connection: no credential resolution and no
+    // token request (getAppToken calls Microsoft), so nothing leaves the
+    // platform. Reports the Graph request that would be sent.
+    dryRun: async ({ config, getService }) => {
+      const connectionStore = await getService(connectionStoreRef);
+      const connection = await connectionStore.getConnection(
+        config.connectionId,
+      );
+      if (!connection) {
+        return dryRunProblems({
+          problems: [`Teams connection not found: ${config.connectionId}`],
+        });
+      }
+      if (connection.providerId !== TEAMS_PROVIDER_QUALIFIED_ID) {
+        return dryRunProblems({
+          problems: [
+            `Connection "${connection.name}" is not a Teams connection (provider ${connection.providerId}).`,
+          ],
+        });
+      }
+      const request = buildTeamsRequest({
+        token: "<app token requested at run time>",
+        teamId: config.teamId,
+        channelId: config.channelId,
+        card: buildAdaptiveCard({ title: config.title, body: config.body }),
+      });
+      return dryRunPlan({
+        summary: `Would post a Teams message to channel ${config.channelId} of team ${config.teamId} using connection "${connection.name}". No token was requested and nothing was sent.`,
+        payload: {
+          method: request.method,
+          url: request.url,
+          headers: redactHeaders({ headers: request.headers }),
+          body: request.body,
+        },
+      });
+    },
     // Fetch the connection store lazily here rather than baking it in
     // at registration time: integration-backend registers
     // `connectionStoreRef` inside its own `init()`, so the topological

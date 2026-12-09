@@ -59,10 +59,14 @@ import {
   systemHealthWidgetReader,
 } from "./core-widget-readers";
 import { createDashboardWallView } from "./wall-view";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { dashboardsTourContribution } from "@checkstack/dashboards-common";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(dashboardsTourContribution);
     // Opt-in anonymous usage reporting: contribute bucketed sizes (see
     // usage-reporting-backend). Inert unless an admin opted in.
     const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);

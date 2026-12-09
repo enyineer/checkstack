@@ -121,6 +121,16 @@ export const satelliteContract = {
    * shown once. The previous token is invalidated immediately.
    */
   rotateSatelliteToken: proc({
+    docs: {
+      summary: "Issue a new token for a satellite and invalidate the old one",
+      sideEffects: [
+        "Replaces the satellite's token; the previous token stops working immediately and the satellite must reconnect with the new one.",
+      ],
+      notes: [
+        "The new token is returned once in plaintext and cannot be read again.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Returns a newly issued plaintext satellite token (shown once) and invalidates the old one; this is credential material and is done in the UI.",
@@ -143,6 +153,10 @@ export const satelliteContract = {
    * during health state evaluation.
    */
   getOnlineSatelliteIds: proc({
+    docs: {
+      summary: "List the ids of satellites currently connected (service only)",
+      description: "Backend-to-backend read of live connection state across pods.",
+    },
     operationType: "query",
     userType: "service",
     access: [],

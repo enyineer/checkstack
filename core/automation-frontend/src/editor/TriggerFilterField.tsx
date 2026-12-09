@@ -278,7 +278,7 @@ export const TriggerFilterEditor: React.FC<TriggerFilterEditorProps> = ({
             id={`${id}-expression`}
             value={value ?? ""}
             onChange={(next) => emit(next)}
-            placeholder='trigger.payload.severity == "high"'
+            placeholder='e.g. trigger.payload.severity == "high"'
             mode="expression"
             completionProvider={expressionCompletion}
             disabled={disabled}

@@ -362,3 +362,157 @@ describe("dependency.remove", () => {
     expect(emitHook).not.toHaveBeenCalled();
   });
 });
+
+// ─── dry runs ──────────────────────────────────────────────────────────
+
+function dryRunDeps(args: {
+  knownSystems: string[];
+  upstream?: Array<{ targetSystemId: string }>;
+  cycle?: string[];
+  existing?: FakeDependencyRow;
+}) {
+  const createDependency = mock(async () => ({}));
+  const deleteDependency = mock(async () => true);
+  const service = {
+    createDependency,
+    deleteDependency,
+    getDependencies: mock(async () => args.upstream ?? []),
+    detectCycle: mock(async () => args.cycle),
+    getDependencyById: mock(async () => args.existing),
+  } as unknown as DependencyService;
+  const getSystem = mock(async ({ systemId }: { systemId: string }) =>
+    args.knownSystems.includes(systemId) ? { id: systemId } : undefined,
+  );
+  const rpcClient = {
+    forPlugin: () => ({ getSystem }),
+  } as unknown as RpcClient;
+  const actions = createDependencyActions({
+    service,
+    emitHook: (async () => {}) as never,
+  });
+  return { actions, createDependency, deleteDependency, rpcClient };
+}
+
+const createConfig = {
+  sourceSystemId: "sys-a",
+  targetSystemId: "sys-b",
+  impactType: "critical",
+  transitive: false,
+} as never;
+
+describe("dependency.create dry run", () => {
+  it("reports the edge it would add and writes nothing", async () => {
+    const { actions, createDependency, rpcClient } = dryRunDeps({
+      knownSystems: ["sys-a", "sys-b"],
+    });
+    const result = await actions[0]!.dryRun!({
+      ...ctxBase,
+      rpcClient,
+      consumedArtifacts: {},
+      config: createConfig,
+    });
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.summary).toContain("sys-b depends on sys-a");
+    expect(result.dryRun?.payload).toEqual({
+      sourceSystemId: "sys-a",
+      targetSystemId: "sys-b",
+      impactType: "critical",
+      transitive: false,
+      label: undefined,
+      healthCheckRules: [],
+    });
+    expect(createDependency).not.toHaveBeenCalled();
+  });
+
+  it("reports every problem: missing systems", async () => {
+    const { actions, createDependency, rpcClient } = dryRunDeps({
+      knownSystems: [],
+    });
+    const result = await actions[0]!.dryRun!({
+      ...ctxBase,
+      rpcClient,
+      consumedArtifacts: {},
+      config: createConfig,
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("Source system sys-a");
+    expect(result.error).toContain("Target system sys-b");
+    expect(createDependency).not.toHaveBeenCalled();
+  });
+
+  it("reports a duplicate edge and a cycle", async () => {
+    const duplicate = dryRunDeps({
+      knownSystems: ["sys-a", "sys-b"],
+      upstream: [{ targetSystemId: "sys-b" }],
+    });
+    const dup = await duplicate.actions[0]!.dryRun!({
+      ...ctxBase,
+      rpcClient: duplicate.rpcClient,
+      consumedArtifacts: {},
+      config: createConfig,
+    });
+    expect(dup.error).toContain("already exists");
+
+    const cyclic = dryRunDeps({
+      knownSystems: ["sys-a", "sys-b"],
+      cycle: ["sys-a", "sys-b", "sys-a"],
+    });
+    const cyc = await cyclic.actions[0]!.dryRun!({
+      ...ctxBase,
+      rpcClient: cyclic.rpcClient,
+      consumedArtifacts: {},
+      config: createConfig,
+    });
+    expect(cyc.error).toContain("circular chain");
+  });
+});
+
+describe("dependency.remove dry run", () => {
+  const row: FakeDependencyRow = {
+    id: "dep-1",
+    sourceSystemId: "sys-a",
+    targetSystemId: "sys-b",
+    impactType: "critical",
+    transitive: false,
+    label: null,
+  };
+
+  it("reports the edge it would delete without deleting", async () => {
+    const { actions, deleteDependency, rpcClient } = dryRunDeps({
+      knownSystems: [],
+      existing: row,
+    });
+    const result = await actions[1]!.dryRun!({
+      ...ctxBase,
+      rpcClient,
+      consumedArtifacts: {},
+      config: { dependencyId: "dep-1" } as never,
+    });
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.payload).toEqual({
+      before: {
+        dependencyId: "dep-1",
+        sourceSystemId: "sys-a",
+        targetSystemId: "sys-b",
+        impactType: "critical",
+      },
+      after: null,
+    });
+    expect(deleteDependency).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing dependency", async () => {
+    const { actions, deleteDependency, rpcClient } = dryRunDeps({
+      knownSystems: [],
+    });
+    const result = await actions[1]!.dryRun!({
+      ...ctxBase,
+      rpcClient,
+      consumedArtifacts: {},
+      config: { dependencyId: "nope" } as never,
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("Dependency not found: nope");
+    expect(deleteDependency).not.toHaveBeenCalled();
+  });
+});

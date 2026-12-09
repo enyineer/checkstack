@@ -23,6 +23,8 @@ import { MaintenanceMentionRegistrar } from "./components/MaintenanceMentionRegi
 import { registerMaintenanceMentions } from "./utils/mentions";
 import { SystemMaintenanceBadge } from "./components/SystemMaintenanceBadge";
 import { MaintenanceAccessMeta } from "./components/MaintenanceAccessMeta";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { maintenanceTourContribution } from "@checkstack/maintenance-common";
 
 // Registered at MODULE scope so every already-written maintenance mention
 // resolves as soon as this plugin loads. The search half installs later (see
@@ -70,6 +72,7 @@ export default createFrontendPlugin({
   // No APIs needed - components use usePluginClient() directly
   apis: [],
   extensions: [
+    tourChaptersExtension({ id: "maintenance.tour", contribution: maintenanceTourContribution }),
     // Maintenance's own detail slot, filled with auth's generic
     // ResourceManagedBy here so auth-frontend (platform) never imports the
     // maintenance domain.

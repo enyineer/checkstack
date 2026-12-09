@@ -29,6 +29,9 @@
       "path": "../signal-common"
     },
     {
+      "path": "../tips-common"
+    },
+    {
       "path": "../triage-common"
     }
   ]

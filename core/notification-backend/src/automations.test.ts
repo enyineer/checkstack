@@ -267,3 +267,56 @@ describe("notification.send", () => {
     expect(result.error).toMatch(/rpc unreachable/);
   });
 });
+
+describe("notification.send dry run", () => {
+  const throwingClient = () => {
+    const sendTransactional = mock(async () => {
+      throw new Error("must not send");
+    });
+    return {
+      sendTransactional,
+      rpcClient: {
+        forPlugin: () => ({ sendTransactional }),
+      } as unknown as RpcClient,
+    };
+  };
+
+  it("shows the exact send input and sends nothing", async () => {
+    const { sendTransactional, rpcClient } = throwingClient();
+    const result = await notificationSendAction.dryRun!({
+      ...ctxBase,
+      rpcClient,
+      consumedArtifacts: {},
+      config: {
+        userId: "u-1",
+        title: "Disk full",
+        body: "db-1",
+        importance: "critical",
+        actionLabel: "Open",
+        actionUrl: "https://x/y",
+      },
+    });
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.payload).toEqual({
+      userId: "u-1",
+      notification: {
+        title: "Disk full",
+        body: "db-1",
+        importance: "critical",
+        action: { label: "Open", url: "https://x/y" },
+      },
+    });
+    expect(sendTransactional).not.toHaveBeenCalled();
+  });
+
+  it("reports an empty recipient and a half-set action button", async () => {
+    const result = await notificationSendAction.dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { userId: " ", title: "t", body: "b", actionLabel: "Open" },
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("No recipient");
+    expect(result.error).toContain("actionLabel and actionUrl");
+  });
+});

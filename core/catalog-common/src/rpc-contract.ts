@@ -291,6 +291,22 @@ export const catalogContract = {
   // ==========================================================================
 
   createSystem: proc({
+    docs: {
+      summary: "Create a system in the catalog",
+      sideEffects: [
+        "Creates the system and writes an owning-team grant for the creator's team (the optional `teamId`).",
+        "Fires the catalog created trigger for automations.",
+        "Registers the system as a notification resource so users can subscribe to it, and links it to its groups' subscribers.",
+        "Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "System names are unique.",
+      ],
+      errors: [
+        { code: "CONFLICT", when: "A system with this name already exists." },
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "catalog.createSystem" },
     operationType: "mutation",
     userType: "authenticated",
@@ -311,6 +327,23 @@ export const catalogContract = {
   // this override the middleware looks for a non-existent `input.systemId`,
   // finds nothing, and silently skips the per-system check (the G9 gap).
   updateSystem: proc({
+    docs: {
+      summary: "Change a system's name, description or metadata",
+      sideEffects: [
+        "Fires the catalog updated trigger when something actually changed; a save with no difference fires nothing.",
+        "Refreshes the system's display name in the notification registry when the name changes.",
+        "Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "Partial update: only the fields you send change.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No system has this id." },
+        { code: "CONFLICT", when: "Another system already uses the new name." },
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "catalog.updateSystem" },
     operationType: "mutation",
     userType: "authenticated",
@@ -327,6 +360,19 @@ export const catalogContract = {
   // point at, so scoping was impossible before). Keystone G9 fix: deleting a
   // system now requires manage on THAT system.
   deleteSystem: proc({
+    docs: {
+      summary: "Delete a system and clean up everything attached to it",
+      sideEffects: [
+        "Deletes the system; its contacts, links and group and environment memberships are removed with it.",
+        "Removes the system's team grants and its notification resource.",
+        "Fires the catalog deleted trigger; the incident, dependency, SLO and health-check plugins react by removing their own records for the system.",
+        "Invalidates the topology and contacts caches and broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "catalog.deleteSystem" },
     operationType: "mutation",
     userType: "authenticated",
@@ -361,6 +407,17 @@ export const catalogContract = {
     .output(z.array(SystemContactSchema)),
 
   addSystemContact: proc({
+    docs: {
+      summary: "Add a user or mailbox contact to a system",
+      sideEffects: [
+        "Stores the contact and invalidates the system's cached contacts.",
+      ],
+      notes: [
+        "A `user` contact needs `userId`; a `mailbox` contact needs `email` (BAD_REQUEST otherwise).",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -401,6 +458,17 @@ export const catalogContract = {
   // contact id (grants are keyed on "catalog.system"), so `idParam` points at
   // `systemId`. The frontend already holds the systemId, so passing it is free.
   removeSystemContact: proc({
+    docs: {
+      summary: "Remove a contact from a system",
+      sideEffects: [
+        "Deletes the contact and invalidates the system's cached contacts.",
+      ],
+      notes: [
+        "Scoped to both the contact id and the system id; returns `success: false` when it does not match.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -440,6 +508,16 @@ export const catalogContract = {
     .output(z.array(SystemLinkSchema)),
 
   addSystemLink: proc({
+    docs: {
+      summary: "Add a hotlink (runbook, dashboard, repo) to a system",
+      sideEffects: [
+        "Stores the link and invalidates the system's cached links.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -469,6 +547,19 @@ export const catalogContract = {
   // cannot be paired with a foreign system the caller manages. Only the
   // provided fields change.
   updateSystemLink: proc({
+    docs: {
+      summary: "Edit a system link's label or URL",
+      sideEffects: [
+        "Updates the link and invalidates the system's cached links.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "The link does not exist on this system." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -496,6 +587,16 @@ export const catalogContract = {
   // on "catalog.system"), so `idParam` points at `systemId`. The frontend
   // already holds the systemId.
   removeSystemLink: proc({
+    docs: {
+      summary: "Remove a link from a system",
+      sideEffects: [
+        "Deletes the link and invalidates the system's cached links.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -520,6 +621,19 @@ export const catalogContract = {
   // ==========================================================================
 
   createGroup: proc({
+    docs: {
+      summary: "Create a group for organizing systems",
+      sideEffects: [
+        "Creates the group and writes an owning-team grant for the creator's team.",
+        "Fires the group created trigger for automations.",
+        "Registers the group as a notification resource, so subscribing to a group covers its member systems.",
+        "Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "A new group has no systems; add them with `addSystemToGroup`.",
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "catalog.createGroup" },
     operationType: "mutation",
     userType: "authenticated",
@@ -542,6 +656,21 @@ export const catalogContract = {
 
   // Per-instance manage: scoped to the target group's own `catalog.group` grant.
   updateGroup: proc({
+    docs: {
+      summary: "Change a group's name or metadata",
+      sideEffects: [
+        "Refreshes the group's display name in the notification registry when the name changes.",
+        "Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "Partial update: only the fields you send change.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No group has this id." },
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "catalog.updateGroup" },
     operationType: "mutation",
     userType: "authenticated",
@@ -557,6 +686,19 @@ export const catalogContract = {
   // object field; a bare string has no field to point at). Mirrors the
   // deleteSystem G9 reshape.
   deleteGroup: proc({
+    docs: {
+      summary: "Delete a group (its systems are kept)",
+      sideEffects: [
+        "Deletes the group; its memberships are removed and member systems are kept.",
+        "Removes the group's team grants and notification resource.",
+        "Fires the group deleted trigger for automations.",
+        "Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "catalog.deleteGroup" },
     operationType: "mutation",
     userType: "authenticated",
@@ -577,6 +719,14 @@ export const catalogContract = {
    * create/edit/delete are team-scoped; only this cross-cutting reorder is not.)
    */
   reorderGroups: proc({
+    docs: {
+      summary: "Save a new browse order for groups",
+      sideEffects: [
+        "Persists the order given in `orderedIds`.",
+        "Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -607,6 +757,21 @@ export const catalogContract = {
   // but both procs are spelled explicitly here for clarity and to guard the
   // keying with a regression test.
   addSystemToGroup: proc({
+    docs: {
+      summary: "Add a system to a group",
+      sideEffects: [
+        "Adds the membership; the group's subscribers now inherit the system's notifications.",
+        "Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "You need manage on the system and read access to the group.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "The group does not exist or the caller cannot read it." },
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "catalog.addSystemToGroup" },
     operationType: "mutation",
     userType: "authenticated",
@@ -626,6 +791,17 @@ export const catalogContract = {
     .output(z.object({ success: z.boolean() })),
 
   removeSystemFromGroup: proc({
+    docs: {
+      summary: "Remove a system from a group",
+      sideEffects: [
+        "Removes the membership; the group's subscribers stop inheriting the system's notifications.",
+        "Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "catalog.removeSystemFromGroup" },
     operationType: "mutation",
     userType: "authenticated",
@@ -689,6 +865,17 @@ export const catalogContract = {
     .output(EnvironmentSchema.nullable()),
 
   createEnvironment: proc({
+    docs: {
+      summary: "Create an environment such as production or staging",
+      sideEffects: [
+        "Creates the environment and writes an owning-team grant for the creator's team.",
+        "Broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "A new environment has no systems; attach it with `setSystemEnvironments`.",
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "catalog.createEnvironment" },
     operationType: "mutation",
     userType: "authenticated",
@@ -715,6 +902,20 @@ export const catalogContract = {
 
   // Per-instance manage: scoped to the target environment's own grant.
   updateEnvironment: proc({
+    docs: {
+      summary: "Change an environment's name, description or metadata",
+      sideEffects: [
+        "Broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "Partial update: only the fields you send change.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No environment has this id." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -735,6 +936,19 @@ export const catalogContract = {
     .output(EnvironmentSchema),
 
   deleteEnvironment: proc({
+    docs: {
+      summary: "Delete an environment and detach it from systems",
+      sideEffects: [
+        "Deletes the environment; its system memberships are removed with it.",
+        "Emits the `catalog.environment.removed` hook so the log, metric and trace streams clear any reference to it.",
+        "Removes the environment's team grants.",
+        "Broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -756,6 +970,17 @@ export const catalogContract = {
    * pre-selected in the app's environment picker.
    */
   setDefaultEnvironment: proc({
+    docs: {
+      summary: "Choose the instance-wide default environment",
+      sideEffects: [
+        "Stores the default flag on the environment; it is an org preference, so it can be set on a GitOps-managed environment.",
+        "Broadcasts a realtime `catalog.changed` signal.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No environment has this id." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -779,6 +1004,19 @@ export const catalogContract = {
    * (mirrors the GitOps System->environments reconcile).
    */
   setSystemEnvironments: proc({
+    docs: {
+      summary: "Replace the set of environments a system belongs to",
+      description: "Sets the complete list: environments you leave out are detached, new ones are attached. Authorized by manage on the system, whoever owns the environments.",
+      sideEffects: [
+        "Adds and removes the system's environment memberships in one transaction.",
+        "Health checks that fan out per environment pick up the new set.",
+        "Broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "catalog.setSystemEnvironments" },
     operationType: "mutation",
     userType: "authenticated",
@@ -856,6 +1094,13 @@ export const catalogContract = {
   }).output(z.array(ViewSchema)),
 
   createView: proc({
+    docs: {
+      summary: "Save a custom catalog view",
+      sideEffects: [
+        "Stores the view and invalidates the cached view list.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -878,6 +1123,10 @@ export const catalogContract = {
    * Used by the dependency plugin for batched notification deduplication.
    */
   getSystemGroupIds: proc({
+    docs: {
+      summary: "List the group ids a system belongs to (service only)",
+      description: "Backend-to-backend read used by plugins such as dependency for batched notification deduplication.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -891,6 +1140,10 @@ export const catalogContract = {
    * the effective fan-out set. Backend-to-backend only.
    */
   resolveSystemEnvironments: proc({
+    docs: {
+      summary: "Resolve a system's environments with their custom fields (service only)",
+      description: "Backend-to-backend read used by the health-check plugin at run time to compute the effective environment fan-out.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -904,6 +1157,13 @@ export const catalogContract = {
    * Backend-to-backend only.
    */
   resolveEnvironments: proc({
+    docs: {
+      summary: "Resolve a set of environment ids to full environments (service only)",
+      description: "Backend-to-backend read for the explicit-subset fan-out case. Unknown ids are silently dropped.",
+      notes: [
+        "At most 500 ids per call.",
+      ],
+    },
     operationType: "query",
     userType: "service",
     access: [],

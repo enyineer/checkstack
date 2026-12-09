@@ -52,3 +52,4 @@ export * from "./multi-stream";
 
 // Signals explorer (/signals/:kind): tab slot + URL filter codec.
 export * from "./signals-explorer";
+export * from "./tour";

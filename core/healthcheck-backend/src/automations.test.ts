@@ -322,3 +322,104 @@ describe("healthcheck.disable_assignment", () => {
     expect(service.setMock).toHaveBeenCalledWith("sys-1", "cfg-1", false);
   });
 });
+
+// ─── dry runs ──────────────────────────────────────────────────────────
+
+function dryRunSetup(args: { assigned: boolean; enabled?: boolean }) {
+  const setAssignmentEnabled = mock(async () => true);
+  const resolveEnqueueEnvironmentIds = mock(async () => ["env-1", "env-2"]);
+  const service = {
+    setAssignmentEnabled,
+    resolveEnqueueEnvironmentIds,
+    getSystemAssociations: mock(async () =>
+      args.assigned
+        ? [
+            {
+              configurationId: "cfg-1",
+              configurationName: "HTTP check",
+              enabled: args.enabled ?? true,
+            },
+          ]
+        : [],
+    ),
+  } as unknown as HealthCheckService;
+  const { queueManager, enqueueMock } = makeQueueManager();
+  const emitHook = mock(async (_hook: unknown, _payload: unknown) => {});
+  const actions = createHealthCheckActions({
+    service,
+    queueManager,
+    catalogClient: catalogClientStub,
+    emitHook: emitHook as never,
+  });
+  return { actions, setAssignmentEnabled, enqueueMock, emitHook };
+}
+
+const dryCtx = {
+  ...ctxBase,
+  consumedArtifacts: {},
+  config: { systemId: "sys-1", configurationId: "cfg-1" } as never,
+};
+
+describe("healthcheck.run_now dry run", () => {
+  it("lists the jobs it would enqueue and enqueues none", async () => {
+    const { actions, enqueueMock } = dryRunSetup({ assigned: true });
+    const result = await actions[0]!.dryRun!(dryCtx);
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.summary).toContain("2 one-off run(s)");
+    expect(result.dryRun?.payload).toEqual({
+      queue: expect.any(String),
+      jobs: [
+        { configId: "cfg-1", systemId: "sys-1", environmentId: "env-1" },
+        { configId: "cfg-1", systemId: "sys-1", environmentId: "env-2" },
+      ],
+    });
+    expect(enqueueMock).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing assignment", async () => {
+    const { actions, enqueueMock } = dryRunSetup({ assigned: false });
+    const result = await actions[0]!.dryRun!(dryCtx);
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("Assignment not found");
+    expect(enqueueMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("healthcheck enable/disable assignment dry run", () => {
+  it("reports before -> after for enable and writes nothing", async () => {
+    const { actions, setAssignmentEnabled, emitHook } = dryRunSetup({
+      assigned: true,
+      enabled: false,
+    });
+    const result = await actions[1]!.dryRun!(dryCtx);
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.payload).toEqual({
+      systemId: "sys-1",
+      configurationId: "cfg-1",
+      before: { enabled: false },
+      after: { enabled: true },
+    });
+    expect(setAssignmentEnabled).not.toHaveBeenCalled();
+    expect(emitHook).not.toHaveBeenCalled();
+  });
+
+  it("reports before -> after for disable and a no-op when already disabled", async () => {
+    const { actions, setAssignmentEnabled } = dryRunSetup({
+      assigned: true,
+      enabled: false,
+    });
+    const result = await actions[2]!.dryRun!(dryCtx);
+    expect(result.dryRun?.summary).toContain("already disabled");
+    expect(setAssignmentEnabled).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing assignment for both toggles", async () => {
+    const { actions, setAssignmentEnabled } = dryRunSetup({ assigned: false });
+    for (const index of [1, 2]) {
+      const result = await actions[index]!.dryRun!(dryCtx);
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("Assignment not found");
+    }
+    expect(setAssignmentEnabled).not.toHaveBeenCalled();
+  });
+});

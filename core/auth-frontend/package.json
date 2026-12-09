@@ -21,16 +21,17 @@
     "test:e2e": "bunx playwright test"
   },
   "dependencies": {
-    "@checkstack/frontend-api": "workspace:*",
-    "@checkstack/common": "workspace:*",
-    "@checkstack/ui": "workspace:*",
-    "react": "19.2.7",
-    "react-router": "^8.5.1",
-    "lucide-react": "^1.17.0",
-    "better-auth": "^1.7.7",
+    "@better-auth/oauth-provider": "^1.7.7",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/automation-common": "workspace:*",
-    "@better-auth/oauth-provider": "^1.7.7",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
+    "@checkstack/ui": "workspace:*",
+    "better-auth": "^1.7.7",
+    "lucide-react": "^1.17.0",
+    "react": "19.2.7",
+    "react-router": "^8.5.1",
     "zod": "^4.0.0"
   },
   "devDependencies": {

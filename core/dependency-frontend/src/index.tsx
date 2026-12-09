@@ -18,6 +18,8 @@ import {
 import { DependencyBadge } from "./components/DependencyBadge";
 import { dependencySystemHubExtensions } from "./system-hub";
 import { CatalogBrowseDependencyDataFiller } from "./components/CatalogBrowseDependencyDataFiller";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { dependencyTourContribution } from "@checkstack/dependency-common";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -38,6 +40,7 @@ export default createFrontendPlugin({
   ],
   apis: [],
   extensions: [
+    tourChaptersExtension({ id: "dependency.tour", contribution: dependencyTourContribution }),
     createSlotExtension(AutomationOptionsResolverSlot, {
       id: "dependency.automation-options-resolvers",
       component: () => null,

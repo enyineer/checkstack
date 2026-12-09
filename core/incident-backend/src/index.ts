@@ -67,6 +67,8 @@ import {
   createIncidentTaskSource,
   createIncidentTriageSource,
 } from "./triage-source";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { incidentTourContribution } from "@checkstack/incident-common";
 
 // =============================================================================
 // Plugin Definition
@@ -86,6 +88,8 @@ let incidentServiceRef: IncidentService | undefined;
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(incidentTourContribution);
     // Opt-in anonymous usage reporting (see usage-reporting-backend).
     incidentsOpenedCounter.current = env
       .getExtensionPoint(usageMetricsExtensionPoint)

@@ -71,6 +71,26 @@ export const AUTOMATION_FIELD_REFERENCE_BODY =
   "{{tool:automation.propose}}.\n\n" +
   renderFieldHelpMarkdown();
 
+/**
+ * How to explain, debug and test an automation with the new read / test tools.
+ */
+export const AUTOMATION_DEBUGGING_INSTRUCTION =
+  "To answer why an automation run failed or did something unexpected, call " +
+  "{{tool:automation.explainRun}} (not just getRun): it names the trigger, " +
+  "whether the filter matched with the actual values, which condition stopped " +
+  "the run, and each failed step with a reason and a suggested fix. Quote the " +
+  "suggestion instead of guessing. To answer why an automation did NOT fire, " +
+  "call {{tool:automation.checkEvent}} with the automation id (it uses the " +
+  "last real event, or pass a payload or run id); it shows which trigger gate " +
+  "or condition rejected the event and the value the event actually had. To " +
+  "write a template or filter against real-looking data, call " +
+  "{{tool:automation.getExampleScope}}: its values come from the last run " +
+  "(redacted) or from the trigger's schema. Before saving a new action, test " +
+  "it alone with {{tool:automation.testStep}}: use mode preview first (shows " +
+  "the exact rendered inputs, runs nothing), then dryRun if the action " +
+  "supports it. Only use mode execute after the operator confirmed, because " +
+  "it has real side effects, and pass confirm true only then.";
+
 /** The automation tools whose availability makes the playbook relevant. */
 export const AUTOMATION_BUILDING_TOOLS = [
   "automation.propose",
@@ -87,6 +107,17 @@ export function buildAutomationGuidance(): AiGuidanceSection[] {
       title: "Building automations",
       body: AUTOMATION_BUILDING_INSTRUCTION,
       tools: AUTOMATION_BUILDING_TOOLS,
+    },
+    {
+      id: "debugging",
+      title: "Explaining and testing automations",
+      body: AUTOMATION_DEBUGGING_INSTRUCTION,
+      tools: [
+        "automation.explainRun",
+        "automation.checkEvent",
+        "automation.getExampleScope",
+        "automation.testStep",
+      ],
     },
     {
       id: "field-reference",

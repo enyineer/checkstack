@@ -36,6 +36,7 @@ import { ConditionEditor } from "./ConditionEditor";
 import { TriggerFilterField } from "./TriggerFilterField";
 import { useActionOptionResolvers } from "./useActionOptionResolvers";
 import { automationScriptTestRenderer } from "./ScriptTestRenderer";
+import { StepTestPanel } from "./StepTestPanel";
 import {
   useScriptPackageTypeAcquisition,
   useSdkTypeInjection,
@@ -190,9 +191,27 @@ export const ProviderActionBody: React.FC<{
         sdkTypesResetKey={sdkTypesResetKey}
         importablePackages={importablePackages}
       />
+      {!hasCodeEditor(selected.configSchema) && (
+        <StepTestPanel
+          action={value}
+          supportsDryRun={selected.supportsDryRun === true}
+        />
+      )}
     </div>
   );
 };
+
+/** Script actions already have their own test panel; the generic one skips them. */
+function hasCodeEditor(schema: Record<string, unknown>): boolean {
+  const properties = schema["properties"];
+  if (properties === null || typeof properties !== "object") return false;
+  return Object.values(properties).some(
+    (property) =>
+      property !== null &&
+      typeof property === "object" &&
+      "x-editor-types" in property,
+  );
+}
 
 export const VariablesActionBody: React.FC<{
   value: VariablesInput;
@@ -267,7 +286,7 @@ export const StopActionBody: React.FC<{
             stop: { ...value.stop, reason: event.target.value || undefined },
           })
         }
-        placeholder="Stopping because…"
+        placeholder="e.g. Stopping because the incident is resolved"
         disabled={disabled}
       />
     </div>
@@ -324,7 +343,7 @@ export const DelayActionBody: React.FC<{
             onChange={(next) =>
               onChange({ ...value, delay: { template: next } })
             }
-            placeholder="{{ trigger.payload.delaySeconds }}"
+            placeholder="e.g. {{ trigger.payload.delaySeconds }}"
             completionProvider={completionProvider}
             disabled={disabled}
           />

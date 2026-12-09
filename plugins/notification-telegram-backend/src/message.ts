@@ -105,11 +105,41 @@ export function isTelegramReachableUrl({ url }: { url: string }): boolean {
   }
 }
 
+/** One inline keyboard button: a link, or a callback the bot webhook receives. */
+export type TelegramInlineButton =
+  | { text: string; url: string }
+  | { text: string; callback_data: string };
+
+/** Telegram's cap on `callback_data` (bytes). */
+export const TELEGRAM_MAX_CALLBACK_DATA_BYTES = 64;
+/** Prefix of the Acknowledge button's `callback_data`. */
+export const TELEGRAM_ACK_PREFIX = "ack:";
+
+/** Build the Acknowledge button, refusing an id that would not fit Telegram's cap. */
+export function buildAcknowledgeButton({
+  actionId,
+  label,
+}: {
+  actionId: string;
+  label?: string;
+}): TelegramInlineButton {
+  const data = `${TELEGRAM_ACK_PREFIX}${actionId}`;
+  if (new TextEncoder().encode(data).length > TELEGRAM_MAX_CALLBACK_DATA_BYTES) {
+    throw new Error(
+      `Acknowledge callback_data exceeds ${TELEGRAM_MAX_CALLBACK_DATA_BYTES} bytes`,
+    );
+  }
+  return {
+    text: truncateText({ text: label ?? "Acknowledge", max: 64 }),
+    callback_data: data,
+  };
+}
+
 export interface TelegramMessage {
   /** HTML text, always within Telegram's 4096-character limit. */
   text: string;
-  /** Inline keyboard with the link button, when the link is reachable. */
-  replyMarkup?: { inline_keyboard: Array<Array<{ text: string; url: string }>> };
+  /** Inline keyboard with the link and Acknowledge buttons, when present. */
+  replyMarkup?: { inline_keyboard: TelegramInlineButton[][] };
   /** Link-preview settings: disabled unless the notification has an image. */
   linkPreviewOptions: {
     is_disabled?: boolean;
@@ -119,6 +149,19 @@ export interface TelegramMessage {
   };
   /** Info notifications arrive silently; warnings and criticals ping. */
   disableNotification: boolean;
+}
+
+function buildKeyboard({
+  link,
+  acknowledge,
+}: {
+  link?: { text: string; url: string };
+  acknowledge?: { actionId: string; label?: string };
+}): TelegramMessage["replyMarkup"] {
+  const row: TelegramInlineButton[] = [];
+  if (link) row.push(link);
+  if (acknowledge) row.push(buildAcknowledgeButton(acknowledge));
+  return row.length > 0 ? { inline_keyboard: [row] } : undefined;
 }
 
 function subjectsBlock({
@@ -249,19 +292,16 @@ export function buildTelegramMessage({
 
   return {
     text,
-    replyMarkup:
-      rich.link && reachable
-        ? {
-            inline_keyboard: [
-              [
-                {
-                  text: truncateText({ text: rich.link.label, max: 64 }),
-                  url: rich.link.url,
-                },
-              ],
-            ],
-          }
-        : undefined,
+    replyMarkup: buildKeyboard({
+      link:
+        rich.link && reachable
+          ? {
+              text: truncateText({ text: rich.link.label, max: 64 }),
+              url: rich.link.url,
+            }
+          : undefined,
+      acknowledge: notification.interactive?.acknowledge,
+    }),
     linkPreviewOptions: rich.imageUrl
       ? { url: rich.imageUrl, prefer_large_media: true, show_above_text: false }
       : { is_disabled: true },

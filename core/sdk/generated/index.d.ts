@@ -5,6 +5,7 @@
 import type { InferClient } from "@checkstack/common";
 import type { AnnouncementApi } from "@checkstack/announcement-common";
 import type { AnomalyApi } from "@checkstack/anomaly-common";
+import type { ApiDocsApi } from "@checkstack/api-docs-common";
 import type { AuthApi } from "@checkstack/auth-common";
 import type { AutomationApi } from "@checkstack/automation-common";
 import type { CacheApi } from "@checkstack/cache-common";
@@ -30,6 +31,7 @@ import type { TriageApi } from "@checkstack/triage-common";
 export interface CheckstackClient {
   announcement: InferClient<typeof AnnouncementApi>;
   anomaly: InferClient<typeof AnomalyApi>;
+  "api-docs": InferClient<typeof ApiDocsApi>;
   auth: InferClient<typeof AuthApi>;
   automation: InferClient<typeof AutomationApi>;
   cache: InferClient<typeof CacheApi>;
@@ -64,6 +66,7 @@ export declare function createCheckstackClient(
 
 export { AnnouncementApi } from "@checkstack/announcement-common";
 export { AnomalyApi } from "@checkstack/anomaly-common";
+export { ApiDocsApi } from "@checkstack/api-docs-common";
 export { AuthApi } from "@checkstack/auth-common";
 export { AutomationApi } from "@checkstack/automation-common";
 export { CacheApi } from "@checkstack/cache-common";

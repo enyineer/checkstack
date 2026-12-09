@@ -188,3 +188,44 @@ describe("notifyUserArtifactType", () => {
     expect(bad.success).toBe(false);
   });
 });
+
+describe("built-in dry runs", () => {
+  it("log reports the line it would write and writes nothing", async () => {
+    const localLogger = createMockLogger();
+    const result = await logAction.dryRun!({
+      ...ctxBase,
+      logger: localLogger as Logger,
+      consumedArtifacts: {},
+      config: { message: "hello", level: "warn" } as never,
+    });
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.payload).toEqual({ level: "warn", message: "hello" });
+    expect(localLogger.warn).not.toHaveBeenCalled();
+  });
+
+  it("notify_user shows the send input and never calls the notification API", async () => {
+    const sendTransactional = mock(async () => ({ deliveredCount: 1, results: [] }));
+    const result = await notifyUserAction.dryRun!({
+      ...ctxBase,
+      rpcClient: { forPlugin: () => ({ sendTransactional }) } as unknown as RpcClient,
+      consumedArtifacts: {},
+      config: { userId: "u-1", title: "T", body: "B" } as never,
+    });
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.payload).toEqual({
+      userId: "u-1",
+      notification: { title: "T", body: "B", importance: undefined },
+    });
+    expect(sendTransactional).not.toHaveBeenCalled();
+  });
+
+  it("notify_user reports an empty recipient", async () => {
+    const result = await notifyUserAction.dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { userId: "  ", title: "T", body: "B" } as never,
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("No recipient");
+  });
+});

@@ -113,6 +113,10 @@ export const triageContract = {
     .output(GetIssuesOutputSchema),
 
   getIssueCount: proc({
+    docs: {
+      summary: "Count current issues for the navigation badge (public)",
+      description: "Badge counter for the navigation shell. Agents read the issues with `system.issues`, which returns the same totals.",
+    },
     operationType: "query",
     userType: "public",
     access: [triageAccess.issues],
@@ -242,6 +246,10 @@ export const triageContract = {
   // ─── Wall screen (04 K2) ──────────────────────────────────────────────────
 
   getWall: proc({
+    docs: {
+      summary: "Build the wall screen snapshot for the signed-in viewer",
+      description: "Render model of the wall screen: tiles for the systems in scope the caller can read, with status strips. Agents read the same data with `system.issues`.",
+    },
     operationType: "query",
     userType: "authenticated",
     access: [triageAccess.issues],
@@ -261,6 +269,16 @@ export const triageContract = {
   // ─── Wall links (04 K3) ───────────────────────────────────────────────────
 
   createWallLink: proc({
+    docs: {
+      summary: "Create an anonymous wall link (kiosk URL) for Home or a dashboard",
+      sideEffects: [
+        "Stores the link and returns its token once (it cannot be retrieved again); anyone holding the URL sees the frozen scope without signing in.",
+      ],
+      notes: [
+        "Needs the wall links manage rule; the scope is frozen at creation.",
+      ],
+      idempotent: false,
+    },
     operationType: "mutation",
     userType: "user",
     access: [triageAccess.wallLinks],
@@ -318,6 +336,13 @@ export const triageContract = {
     .output(RevokeWallLinkOutputSchema),
 
   getWallLinkSnapshot: proc({
+    docs: {
+      summary: "Read the wall snapshot for a wall link token (public)",
+      description: "Anonymous kiosk read keyed by the secret token, sent in a POST body and never in a query string.",
+      notes: [
+        "The link must be active: a revoked or expired token is not served.",
+      ],
+    },
     operationType: "query",
     userType: "public",
     access: [triageAccess.wallView],

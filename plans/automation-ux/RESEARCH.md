@@ -69,6 +69,16 @@ Contextual help sources:
 - Concurrency scope is now editable on the metadata card.
 - Docs, docs index, changesets, tests for every logic piece.
 
+### Implemented since (follow-up)
+
+- Proposal 1: run explanation (`explainRun`), "Check this event" / "Check an event" (`checkEvent`), "Explain with the assistant".
+- Proposal 2: example values in the fx picker and `{{` completion, from the last run (redacted) or the schema, labelled (`getExampleScope`).
+- Proposal 3: `useOpenAssistant()` (ai-frontend), used by the empty state and "Ask the assistant to change this" (draft attached as YAML).
+- Proposal 4: "Test this step" (`testStep`: preview / dry run / confirmed execute), `dryRun` on action definitions, `supportsDryRun` in registry info.
+- Quiet validation: errors show only after a field is touched or a save was attempted.
+
+Known scope limits: `checkEvent` and `getExampleScope` use the automation's OWN runs (never other automations', which could leak data the caller cannot read), then a schema example; the dry-run hook is implemented for `log` and `notify_user`, other plugins add `dryRun` to their actions as they opt in.
+
 ## 4. Remaining proposals (ranked by impact / effort)
 
 | # | Proposal | Impact | Effort |

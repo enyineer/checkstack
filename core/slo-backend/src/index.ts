@@ -75,6 +75,8 @@ import { evaluateAchievements } from "./achievement-evaluator";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { registerSloGitOpsKinds } from "./slo-gitops-kinds";
 import { createSloTriageSource } from "./triage-source";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { sloTourContribution } from "@checkstack/slo-common";
 
 // =============================================================================
 // Integration Event Payload Schemas
@@ -143,6 +145,8 @@ let sloEntityEngineRef: SloEngine | undefined;
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(sloTourContribution);
     // Describe this plugin's dashboard building blocks to AI agents.
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerDataSource(sloObjectivesDataSourceSpec, pluginMetadata);

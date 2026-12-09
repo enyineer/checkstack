@@ -88,6 +88,10 @@ export default {
           4: hsl("chart-4"),
           5: hsl("chart-5"),
           6: hsl("chart-6"),
+          7: hsl("chart-7"),
+          8: hsl("chart-8"),
+          9: hsl("chart-9"),
+          10: hsl("chart-10"),
         },
         success: {
           DEFAULT: hsl("success"),

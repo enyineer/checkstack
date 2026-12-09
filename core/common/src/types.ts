@@ -230,6 +230,66 @@ export interface ProcedureMetadata {
    * only in the next contract version (see the api-versioning policy).
    */
   deprecated?: ProcedureDeprecation;
+
+  /**
+   * Human documentation of the endpoint: ONE definition shared by the OpenAPI
+   * document, the in-app API reference, the SDK docs and the AI tool
+   * descriptions. Optional where `ai.description` exists (the summary and
+   * description are derived from it); REQUIRED (at least `summary`) where it
+   * does not (`bun run check:api-docs`). See {@link ProcedureDocs}.
+   */
+  docs?: ProcedureDocs;
+}
+
+/**
+ * Structured, human-facing documentation of one procedure. Write it in words a
+ * person integrating against the API would use. Everything is optional except
+ * `summary`; unset fields fall back to what the platform can derive (the
+ * `ai.description`, the effect kind, `deletes`, pagination fields in the
+ * schema). Never describe behavior the handler does not have.
+ */
+export interface ProcedureDocs {
+  /** One line, imperative or noun phrase, no trailing period needed ("List the systems"). */
+  summary: string;
+  /**
+   * Longer markdown: when to use it, how it relates to sibling endpoints,
+   * where to get the ids it needs. May use `{{tool:<name>}}` placeholders;
+   * they render as the endpoint name.
+   */
+  description?: string;
+  /**
+   * What a successful call changes beyond its own record: notifications sent,
+   * events or automation triggers fired, cache invalidation, async jobs queued,
+   * team grants written or removed. One short sentence each.
+   */
+  sideEffects?: string[];
+  /** Usage notes: pagination, size limits, ordering, idempotency, requirements. */
+  notes?: string[];
+  /** Errors beyond the standard ones, with when they occur. */
+  errors?: ProcedureDocsError[];
+  /**
+   * Whether repeating the identical call has the same effect as one call.
+   * Reads are always idempotent; set it on mutations (true for "set", false
+   * for "create"). Unset on a mutation is documented as "not guaranteed".
+   */
+  idempotent?: boolean;
+  /** Worked request/response examples (JSON-serializable). */
+  examples?: ProcedureDocsExample[];
+}
+
+/** An error a procedure can return, documented next to its summary. */
+export interface ProcedureDocsError {
+  /** oRPC error code, e.g. `NOT_FOUND`, `CONFLICT`, `PRECONDITION_FAILED`. */
+  code: string;
+  /** When it is returned and what to do. */
+  when: string;
+}
+
+/** A worked example of one call. */
+export interface ProcedureDocsExample {
+  title: string;
+  input?: unknown;
+  output?: unknown;
 }
 
 /** See {@link ProcedureMetadata.deletes}. */

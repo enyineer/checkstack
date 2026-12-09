@@ -15,6 +15,16 @@ import {
 import { pluginMetadata } from "./plugin-metadata";
 import { AutomationTemplateSchema } from "./templates";
 import {
+  CheckEventInputSchema,
+  EventCheckResultSchema,
+  ExampleScopeInputSchema,
+  ExampleScopeResultSchema,
+  ExplainRunInputSchema,
+  RunExplanationSchema,
+  StepTestInputSchema,
+  StepTestResultSchema,
+} from "./explain-schemas";
+import {
   ReplayScopeInputSchema,
   ReplayScopeResultSchema,
   ScriptTestInputSchema,
@@ -151,6 +161,16 @@ export const automationContract = {
   }).output(z.object({ items: z.array(AutomationTemplateSchema) })),
 
   createAutomation: proc({
+    docs: {
+      summary: "Create an automation from a full definition",
+      sideEffects: [
+        "Stores the automation and writes an owning-team grant for the creator's team.",
+      ],
+      notes: [
+        "Agents create automations through the propose tool, which validates the draft first.",
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "automation.propose" },
     operationType: "mutation",
     userType: "authenticated",
@@ -175,6 +195,13 @@ export const automationContract = {
     .output(AutomationSchema),
 
   updateAutomation: proc({
+    docs: {
+      summary: "Change an automation's definition, schedule or settings",
+      notes: [
+        "Changing `runAs` (or the definition of an automation that runs as a service account) requires the account not to hold access rules you lack.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "automation.update" },
     operationType: "mutation",
     userType: "authenticated",
@@ -196,6 +223,13 @@ export const automationContract = {
     .output(AutomationSchema),
 
   deleteAutomation: proc({
+    docs: {
+      summary: "Delete an automation",
+      sideEffects: [
+        "Deletes the automation and removes its team grants.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "automation.delete" },
     operationType: "mutation",
     userType: "authenticated",
@@ -213,6 +247,17 @@ export const automationContract = {
     .output(z.object({ success: z.boolean() })),
 
   toggleAutomation: proc({
+    docs: {
+      summary: "Enable or disable an automation",
+      sideEffects: [
+        "Stores the enabled flag; a disabled automation stops firing on its triggers.",
+        "Broadcasts a realtime definition-changed signal.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No automation has this id." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -254,6 +299,23 @@ export const automationContract = {
   // ─── Manual run ────────────────────────────────────────────────────────
 
   manualRun: proc({
+    docs: {
+      summary: "Start a run of an automation right now",
+      description: "Runs the automation as if one of its triggers had fired, with the payload you provide. The run is attributed to the caller. Inspect it afterwards with `automation.getRun`.",
+      sideEffects: [
+        "Executes the automation's actions with all of their real side effects.",
+        "Creates a run record and broadcasts a realtime run-completed signal.",
+      ],
+      notes: [
+        "Uses the trigger named by `triggerId`, or the first trigger when omitted.",
+        "The returned run id identifies the run record; read its status with automation.getRun.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No automation has this id." },
+        { code: "BAD_REQUEST", when: "The named trigger does not exist on the automation, or it has no triggers." },
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -349,6 +411,20 @@ export const automationContract = {
     ),
 
   cancelRun: proc({
+    docs: {
+      summary: "Cancel an in-flight automation run",
+      sideEffects: [
+        "Marks the run cancelled and removes its pending wait locks and durable state in one transaction, so a later trigger event cannot resume it.",
+      ],
+      notes: [
+        "A run already finished (success, failed, cancelled or skipped) is a no-op that returns success.",
+        "The run must belong to the given `automationId`.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No run with this id exists on that automation." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -381,6 +457,10 @@ export const automationContract = {
   // ─── Registry introspection ────────────────────────────────────────────
 
   listTriggers: proc({
+    docs: {
+      summary: "List the trigger types available in the automation editor",
+      description: "Registry catalogue for the editor. Agents get the same information from `automation.listCapabilities`.",
+    },
     ai: { coveredBy: "automation.listCapabilities" },
     operationType: "query",
     userType: "authenticated",
@@ -391,6 +471,10 @@ export const automationContract = {
   }).output(z.object({ items: z.array(TriggerInfoSchema) })),
 
   listActions: proc({
+    docs: {
+      summary: "List the action types available in the automation editor",
+      description: "Registry catalogue for the editor. Agents get the same information from `automation.listCapabilities`.",
+    },
     ai: { coveredBy: "automation.listCapabilities" },
     operationType: "query",
     userType: "authenticated",
@@ -401,6 +485,10 @@ export const automationContract = {
   }).output(z.object({ items: z.array(ActionInfoSchema) })),
 
   listArtifactTypes: proc({
+    docs: {
+      summary: "List the artifact types an automation run can produce",
+      description: "Registry catalogue for the editor. Agents get the same information from `automation.listCapabilities`.",
+    },
     ai: { coveredBy: "automation.listCapabilities" },
     operationType: "query",
     userType: "authenticated",
@@ -480,6 +568,14 @@ export const automationContract = {
    * differ; the UI notes this).
    */
   testScript: proc({
+    docs: {
+      summary: "Run a script in the sandbox against sample input without saving anything",
+      description: "Stateless test used by the editor for script steps and conditions. Authoring a script and testing it need the same privilege.",
+      sideEffects: [
+        "Executes the script in the sandbox; no automation state is written.",
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "automation.testScript" },
     operationType: "mutation",
     userType: "authenticated",
@@ -521,6 +617,86 @@ export const automationContract = {
   })
     .input(ReplayScopeInputSchema)
     .output(ReplayScopeResultSchema),
+
+  // ─── Explain / test ────────────────────────────────────────────────────
+
+  explainRun: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Explain in plain language why an automation run succeeded, failed or stopped: which trigger fired and with what data, whether its filter matched (with the actual values), which condition stopped it, and for each failed step the reason and a suggested fix. Prefer this over reading {{tool:automation.getRun}} when asked why a run failed. Run ids come from {{tool:automation.listRuns}}.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [automationAccess.read],
+    // Scope by the PARENT automation, exactly like getRun: the handler filters
+    // the run fetch by the authorized automationId.
+    instanceAccess: {
+      parentScope: {
+        resourceType: automationResourceTypes.automation,
+        action: "read",
+        idParam: "automationId",
+      },
+    },
+  })
+    .input(ExplainRunInputSchema)
+    .output(RunExplanationSchema),
+
+  checkEvent: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check an event against an automation's triggers and conditions and explain why it would or would not start a run (use this for 'why did it not fire?'). Pass a payload, or a run id, or nothing to use the automation's most recent real event (an example built from the trigger's schema if it never ran). Each failing filter part shows the value the event actually had. Nothing is run or changed. Automation ids come from {{tool:automation.listAutomations}}.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [automationAccess.read],
+    instanceAccess: {
+      parentScope: {
+        resourceType: automationResourceTypes.automation,
+        action: "read",
+        idParam: "automationId",
+      },
+    },
+  })
+    .input(CheckEventInputSchema)
+    .output(EventCheckResultSchema),
+
+  getExampleScope: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get example values for an automation's trigger payload and earlier step outputs, taken from its most recent real run (redacted) or built from the trigger's schema when it never ran. Use them to write templates and filters against real-looking data. Automation ids come from {{tool:automation.listAutomations}}.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [automationAccess.read],
+    instanceAccess: {
+      parentScope: {
+        resourceType: automationResourceTypes.automation,
+        action: "read",
+        idParam: "automationId",
+      },
+    },
+  })
+    .input(ExampleScopeInputSchema.required({ automationId: true }))
+    .output(ExampleScopeResultSchema),
+
+  testStep: proc({
+    ai: {
+      effect: "mutate",
+      description:
+        "Test ONE action of an automation against a fake context (trigger payload and earlier step outputs) without running the whole automation. mode preview renders the exact inputs and runs nothing; mode dryRun simulates the action without side effects (only for actions that support it; the reply carries supportsDryRun and an error saying so otherwise; {{tool:automation.listActions}} lists which); mode execute really runs it and needs confirm true. Prefer preview, then dryRun. Automation ids come from {{tool:automation.listAutomations}}.",
+    },
+    operationType: "mutation",
+    userType: "authenticated",
+    access: [automationAccess.operate],
+    // The step runs as the automation's service account, so authorize the
+    // caller per automation at the operate level (same as manualRun).
+    instanceAccess: { idParam: "automationId" },
+  })
+    .input(StepTestInputSchema)
+    .output(StepTestResultSchema),
 
   // ─── Template playground ───────────────────────────────────────────────
 

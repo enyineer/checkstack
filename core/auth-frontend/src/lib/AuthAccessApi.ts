@@ -3,6 +3,8 @@ import { AuthApi } from "@checkstack/auth-common";
 import { useAccessRules } from "../hooks/useAccessRules";
 import {
   isAccessRuleSatisfied,
+  isUsableGateSatisfied,
+  planUsableGate,
   resolveProcedureGate,
   type AccessRule,
   type ProcedureWithMeta,
@@ -398,5 +400,65 @@ export class AuthAccessApi implements AccessApi {
         return { loading: false, allowed: false };
       }
     }
+  }
+
+  useUsableAccess(
+    procedure: ProcedureWithMeta,
+  ): { loading: boolean; allowed: boolean } {
+    // The same plan the server runs (`planUsableGate`), so the browser and the
+    // AI tool agree. Every hook is called unconditionally; each team query is
+    // enabled only for its own plan kind and only when the global rule has not
+    // already granted access. React Query dedupes identical inputs, so a page of
+    // chapters costs a handful of requests, not one per chapter.
+    const plan = planUsableGate({ procedure });
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
+    const { accessRules, loading: rulesLoading, isAuthenticated } = useAccessRules();
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
+    const authClient = usePluginClient(AuthApi);
+    const globalAllowed = isUsableGateSatisfied({
+      plan,
+      grantedRuleIds: accessRules,
+      team: {},
+    });
+    const teamEnabled = !rulesLoading && !globalAllowed && isAuthenticated;
+    const team = plan.team;
+
+    const createQuery = authClient.canCreate.useQuery(
+      {
+        objectType: team.kind === "create" ? team.objectType : "",
+        parentType: team.kind === "create" ? team.parentType : undefined,
+        parentAction: team.kind === "create" ? team.parentAction : undefined,
+        alsoAcceptCreatorOf:
+          team.kind === "create" ? team.alsoAcceptCreatorOf : undefined,
+      },
+      { enabled: teamEnabled && team.kind === "create" },
+    );
+    const typesQuery = authClient.myAccessibleTypes.useQuery(
+      {
+        action: team.kind === "types" ? team.action : undefined,
+        objectGrantsOnly:
+          team.kind === "types" ? team.objectGrantsOnly : undefined,
+      },
+      { enabled: teamEnabled && team.kind === "types" },
+    );
+
+    if (rulesLoading) return { loading: true, allowed: false };
+    if (globalAllowed) return { loading: false, allowed: true };
+    if (!isAuthenticated || team.kind === "none") {
+      return { loading: false, allowed: false };
+    }
+    const loading =
+      team.kind === "create" ? createQuery.isLoading : typesQuery.isLoading;
+    return {
+      loading,
+      allowed: isUsableGateSatisfied({
+        plan,
+        grantedRuleIds: accessRules,
+        team: {
+          canCreate: createQuery.data?.allowed,
+          accessibleTypes: typesQuery.data?.types,
+        },
+      }),
+    };
   }
 }

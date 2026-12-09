@@ -74,3 +74,103 @@ describe("header hardening", () => {
     expect(buildFromHeader({ fromAddress: "a@b.test" })).toBe("a@b.test");
   });
 });
+
+import {
+  buildDigestEmail,
+  buildThreadHeaders,
+  generateMessageId,
+} from "./message";
+import type { NotificationDigest } from "@checkstack/backend-api";
+
+const digestBase = (over: Partial<NotificationDigest> = {}): NotificationDigest => ({
+  reason: "hourly",
+  items: [
+    {
+      title: "DB <down>",
+      body: "Primary & replica unreachable",
+      importance: "critical",
+      type: "n",
+      source: "Incidents",
+      timestamp: "2026-05-01T09:48:00.000Z",
+      action: { label: "View", url: "https://app.test/i/1" },
+    },
+    {
+      title: "Bad link",
+      importance: "info",
+      type: "n",
+      action: { label: "x", url: "javascript:alert(1)" },
+    },
+  ],
+  totalCount: 2,
+  importance: "critical",
+  windowStart: "2026-05-01T09:00:00.000Z",
+  windowEnd: "2026-05-01T10:00:00.000Z",
+  inboxUrl: "https://app.test/notifications",
+  ...over,
+});
+
+describe("digest email", () => {
+  const build = (digest: NotificationDigest) =>
+    buildDigestEmail({ digest, layout: {}, now: NOW });
+
+  it("has the count in the subject and html + plain parts", () => {
+    const m = build(digestBase());
+    expect(m.subject).toBe("Digest: 2 notifications");
+    expect(m.html).toContain("Hourly digest");
+    expect(m.html).toContain('href="https://app.test/i/1"');
+    expect(m.html).toContain("Open inbox");
+    expect(m.text).toContain("1. 🚨 DB <down>");
+    expect(m.text).toContain("https://app.test/i/1");
+    expect(m.text).toContain("Open inbox: https://app.test/notifications");
+  });
+
+  it("escapes html and never emits a non-http href", () => {
+    const m = build(digestBase());
+    expect(m.html).toContain("DB &lt;down&gt;");
+    expect(m.html).not.toContain("DB <down>");
+    expect(m.html).toContain("Primary &amp; replica");
+    expect(m.html).not.toContain("javascript:");
+  });
+
+  it("states how many more were held", () => {
+    const m = build(digestBase({ totalCount: 30 }));
+    expect(m.html).toContain("and 28 more");
+    expect(m.text).toContain("and 28 more");
+  });
+
+  it("handles an empty digest and a singular count", () => {
+    expect(build(digestBase({ items: [], totalCount: 0 })).subject).toBe(
+      "Digest: 0 notifications",
+    );
+    expect(
+      build(digestBase({ items: [digestBase().items[0]!], totalCount: 1 })).subject,
+    ).toBe("Digest: 1 notification");
+  });
+});
+
+describe("message ids and thread headers", () => {
+  it("builds <uuid@domain> from the From domain", () => {
+    expect(
+      generateMessageId({ fromAddress: "ops@example.com", uuid: "abc" }),
+    ).toBe("<abc@example.com>");
+  });
+
+  it("sanitises the domain and falls back", () => {
+    expect(
+      generateMessageId({ fromAddress: "a@ex ample>.com\r\nBcc: x", uuid: "u" }),
+    ).toMatch(/^<u@[\w.-]+>$/);
+    expect(generateMessageId({ fromAddress: "nodomain", uuid: "u" })).toBe(
+      "<u@checkstack.local>",
+    );
+  });
+
+  it("references the root in both headers and rejects malformed ids", () => {
+    expect(buildThreadHeaders({ rootMessageId: "<r@h.test>" })).toEqual({
+      inReplyTo: "<r@h.test>",
+      references: "<r@h.test>",
+    });
+    expect(buildThreadHeaders({ rootMessageId: "r@h.test" })).toBeUndefined();
+    expect(buildThreadHeaders({ rootMessageId: "<a@b>\r\nX: y" })).toBeUndefined();
+    expect(buildThreadHeaders({ rootMessageId: undefined })).toBeUndefined();
+  });
+});

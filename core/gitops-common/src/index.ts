@@ -9,16 +9,28 @@ export {
 export {
   entityRefSchema,
   extractEntityRefs,
+  extractEntityRefsWithPaths,
   type EntityRef,
+  type LocatedEntityRef,
 } from "./entity-ref";
 export {
   type EntityKindDefinition,
   type EntityKindExtensionDefinition,
   type EntityKindRegistry,
+  type KindSpecIssue,
   type ReconcileContext,
   type SpecSchemaDocumentation,
   type SpecSchemaDocumentationProvider,
 } from "./entity-kind-registry";
+export * from "./kind-docs";
+export * from "./kind-description";
+export { projectKindForAi, projectKindListForAi } from "./kind-ai-projection";
+export * from "./manifest-validation";
+export * from "./schema-endpoint";
+export {
+  GITOPS_OVERVIEW_SECTIONS,
+  type GitOpsOverviewSection,
+} from "./overview";
 export { gitopsAccess, gitopsAccessRules } from "./access";
 export { gitopsCapabilities } from "./capabilities";
 export {
@@ -45,3 +57,4 @@ export {
   type DeriveSourceUrlInput,
 } from "./source-url";
 export * from "./status-kind";
+export * from "./tour";

@@ -8,6 +8,7 @@ import {
   EmptyState,
   LoadingSpinner,
   ConfirmationModal,
+  formatDate,
 } from "@checkstack/ui";
 import { Brain, Trash2 } from "lucide-react";
 
@@ -100,7 +101,7 @@ export function MemoryList({
                 "Saved" text sits on the same baseline as the taller toggle. */}
             <div className="flex items-end justify-between gap-2 text-xs text-muted-foreground">
               <span>
-                Saved {new Date(m.savedAt).toLocaleDateString()}
+                Saved {formatDate(m.savedAt)}
                 {!systemId && m.scope === "system" && m.systemId
                   ? ` · system ${m.systemId}`
                   : null}

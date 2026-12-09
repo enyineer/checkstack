@@ -103,8 +103,6 @@ import {
 import {
   pluginMetadata as apiDocsMetadata,
   apiDocsAccess,
-  apiDocsAccessRules,
-  apiDocsCapabilities,
 } from "@checkstack/api-docs-common";
 
 import { cors } from "hono/cors";
@@ -1168,24 +1166,11 @@ const init = async () => {
     pluginManagerAccessRules,
   );
   pluginManager.registerCorePluginMetadata(pluginManagerMetadata);
-  // The api-docs plugin has no backend component, so nobody else registers
-  // its access rule. It must be registered here (before loadPlugins) for the
-  // same reason as the plugin-manager rules above: the auth-backend's access
-  // rule sync reads `getAllAccessRules()` inside loadPlugins, and the boot
-  // sweep deletes any `access_rule` row that is not in the registry.
-  pluginManager.registerCoreAccessRules(
-    apiDocsMetadata.pluginId,
-    apiDocsAccessRules,
-  );
-  // Their capabilities likewise (roles and presets are built from the
+  // Its capabilities likewise (roles and presets are built from the
   // capability registry, which only plugins populate on their own).
   pluginManager.registerCoreCapabilities(
     pluginManagerMetadata.pluginId,
     Object.values(pluginmanagerCapabilities),
-  );
-  pluginManager.registerCoreCapabilities(
-    apiDocsMetadata.pluginId,
-    Object.values(apiDocsCapabilities),
   );
 
   await pluginManager.loadPlugins(app, manualPlugins, {

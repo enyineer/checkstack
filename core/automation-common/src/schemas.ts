@@ -1171,6 +1171,12 @@ export const ActionInfoSchema = z.object({
     .describe(
       "Access rules (qualified ids) the automation's runAs service account must hold for this action to execute",
     ),
+  supportsDryRun: z
+    .boolean()
+    .optional()
+    .describe(
+      "The action can simulate itself without side effects. Test it with automation.testStep mode dryRun; other actions can only be previewed or run after an explicit confirmation.",
+    ),
 });
 
 export type ActionInfo = z.infer<typeof ActionInfoSchema>;

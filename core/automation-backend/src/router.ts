@@ -28,6 +28,7 @@ import {
   type AutomationRunStep,
   type RunStatus,
   RunStatusSchema,
+  sampleEventPayload,
   type TriggerInfo,
 } from "@checkstack/automation-common";
 import {
@@ -52,7 +53,15 @@ import {
   resolveScriptPackagesDir,
 } from "@checkstack/script-packages-backend";
 import { runScriptTest } from "./script-test";
-import { buildReplayContext } from "./script-test-replay";
+import { runStepTest } from "./step-test";
+import { explainRun } from "./explain/explain-run";
+import { checkEvent } from "./explain/check-event";
+import {
+  exampleScopeFromRun,
+  exampleScopeFromSample,
+} from "./explain/example-scope";
+import { deriveTriggerId } from "./dispatch/trigger-subscriber";
+import { buildReplayArtifacts, buildReplayContext } from "./script-test-replay";
 import * as schema from "./schema";
 import {
   collectReadableSystemRuns,
@@ -226,6 +235,124 @@ export function createAutomationRouter(deps: RouterDeps) {
         data: { secretNames: verdict.secretNames },
       });
     }
+  }
+
+  /** One run (scoped to its automation), its steps and artifacts. */
+  async function loadRunWithSteps({
+    runId,
+    automationId,
+  }: {
+    runId: string;
+    automationId: string;
+  }) {
+    const [runRow] = await db
+      .select()
+      .from(schema.automationRuns)
+      .where(
+        and(
+          eq(schema.automationRuns.id, runId),
+          eq(schema.automationRuns.automationId, automationId),
+        ),
+      )
+      .limit(1);
+    if (!runRow) {
+      throw new ORPCError("NOT_FOUND", { message: `Run ${runId} not found` });
+    }
+    const [stepRows, artifactRows] = await Promise.all([
+      db
+        .select()
+        .from(schema.automationRunSteps)
+        .where(eq(schema.automationRunSteps.runId, runId))
+        .orderBy(asc(schema.automationRunSteps.startedAt)),
+      db
+        .select()
+        .from(schema.automationArtifacts)
+        .where(eq(schema.automationArtifacts.runId, runId))
+        .orderBy(asc(schema.automationArtifacts.createdAt)),
+    ]);
+    return {
+      run: mapRunRow(runRow),
+      steps: stepRows.map((row) => mapStepRow(row)),
+      artifactRows,
+    };
+  }
+
+  function displayNameOf({
+    kind,
+    id,
+  }: {
+    kind: "trigger" | "action";
+    id: string;
+  }): string {
+    const name =
+      kind === "trigger"
+        ? triggerRegistry.getTrigger(id)?.displayName
+        : actionRegistry.getAction(id)?.displayName;
+    return name ?? id;
+  }
+
+  /**
+   * The event payload for `checkEvent`: what the caller passed, a given run's
+   * payload, the automation's most recent real event, or an example built from
+   * the trigger's schema. Always from THIS (already authorized) automation.
+   */
+  async function pickEventPayload({
+    automation,
+    triggerId,
+    runId,
+    payload,
+  }: {
+    automation: Automation;
+    triggerId: string | undefined;
+    runId: string | undefined;
+    payload: Record<string, unknown> | undefined;
+  }): Promise<{
+    payload: Record<string, unknown>;
+    source: "provided" | "last-run" | "run" | "sample";
+    eventAt?: Date;
+  }> {
+    if (payload) return { payload, source: "provided" };
+    if (runId) {
+      const [row] = await db
+        .select()
+        .from(schema.automationRuns)
+        .where(
+          and(
+            eq(schema.automationRuns.id, runId),
+            eq(schema.automationRuns.automationId, automation.id),
+          ),
+        )
+        .limit(1);
+      if (!row) {
+        throw new ORPCError("NOT_FOUND", { message: `Run ${runId} not found` });
+      }
+      return { payload: row.triggerPayload, source: "run", eventAt: row.startedAt };
+    }
+    const [last] = await db
+      .select()
+      .from(schema.automationRuns)
+      .where(
+        triggerId
+          ? and(
+              eq(schema.automationRuns.automationId, automation.id),
+              eq(schema.automationRuns.triggerId, triggerId),
+            )
+          : eq(schema.automationRuns.automationId, automation.id),
+      )
+      .orderBy(desc(schema.automationRuns.startedAt))
+      .limit(1);
+    if (last) {
+      return { payload: last.triggerPayload, source: "last-run", eventAt: last.startedAt };
+    }
+    const trigger =
+      automation.definition.triggers.find(
+        (t) => triggerId === undefined || (t.id ?? deriveTriggerId(t)) === triggerId,
+      ) ?? automation.definition.triggers[0];
+    const registered = trigger ? triggerRegistry.getTrigger(trigger.event) : undefined;
+    return {
+      payload: sampleEventPayload(registered?.payloadJsonSchema),
+      source: "sample",
+    };
   }
 
   return os.router({
@@ -720,6 +847,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         consumes: a.consumes ?? [],
         connectionProviderId: a.connectionProviderId,
         requiredAccessRules: a.requiredAccessRules ?? [],
+        supportsDryRun: typeof a.dryRun === "function",
       }));
       return { items };
     }),
@@ -832,6 +960,112 @@ export function createAutomationRouter(deps: RouterDeps) {
       });
 
       return { context, scopeSnapshotAvailable: runState !== undefined };
+    }),
+
+    // ─── Explain / test ──────────────────────────────────────────────────
+
+    explainRun: os.explainRun.handler(async ({ input }) => {
+      const [automation, loaded] = await Promise.all([
+        automationStore.getById(input.automationId),
+        loadRunWithSteps({ runId: input.runId, automationId: input.automationId }),
+      ]);
+      if (!automation) {
+        throw new ORPCError("NOT_FOUND", {
+          message: `Automation ${input.automationId} not found`,
+        });
+      }
+      return explainRun({
+        run: loaded.run,
+        steps: loaded.steps,
+        definition: automation.definition,
+        artifacts: buildReplayArtifacts(loaded.artifactRows),
+        filters: dispatchDeps.filters,
+        displayName: displayNameOf,
+      });
+    }),
+
+    checkEvent: os.checkEvent.handler(async ({ input }) => {
+      const automation = await automationStore.getById(input.automationId);
+      if (!automation) {
+        throw new ORPCError("NOT_FOUND", {
+          message: `Automation ${input.automationId} not found`,
+        });
+      }
+      const picked = await pickEventPayload({
+        automation,
+        triggerId: input.triggerId,
+        runId: input.runId,
+        payload: input.payload,
+      });
+      return checkEvent({
+        definition: automation.definition,
+        triggerId: input.triggerId,
+        payload: picked.payload,
+        source: picked.source,
+        eventAt: picked.eventAt,
+        filters: dispatchDeps.filters,
+        getTrigger: (event) => triggerRegistry.getTrigger(event),
+      });
+    }),
+
+    getExampleScope: os.getExampleScope.handler(async ({ input }) => {
+      const automation = await automationStore.getById(input.automationId);
+      if (!automation) {
+        throw new ORPCError("NOT_FOUND", {
+          message: `Automation ${input.automationId} not found`,
+        });
+      }
+      const [lastRun] = await db
+        .select()
+        .from(schema.automationRuns)
+        .where(eq(schema.automationRuns.automationId, input.automationId))
+        .orderBy(desc(schema.automationRuns.startedAt))
+        .limit(1);
+      if (lastRun) {
+        const artifactRows = await db
+          .select()
+          .from(schema.automationArtifacts)
+          .where(eq(schema.automationArtifacts.runId, lastRun.id))
+          .orderBy(asc(schema.automationArtifacts.createdAt));
+        return exampleScopeFromRun({
+          event: lastRun.triggerEventId,
+          payload: lastRun.triggerPayload,
+          artifacts: buildReplayArtifacts(artifactRows),
+          runAt: lastRun.startedAt,
+        });
+      }
+      const event =
+        input.triggerEvent ?? automation.definition.triggers[0]?.event;
+      const registered = event ? triggerRegistry.getTrigger(event) : undefined;
+      if (!event || !registered) {
+        return {
+          source: "none" as const,
+          trigger: { event: event ?? "", payload: {} },
+          artifacts: {},
+        };
+      }
+      return exampleScopeFromSample({
+        event,
+        payload: sampleEventPayload(registered.payloadJsonSchema),
+      });
+    }),
+
+    testStep: os.testStep.handler(async ({ input }) => {
+      const automation = await automationStore.getById(input.automationId);
+      if (!automation) {
+        throw new ORPCError("NOT_FOUND", {
+          message: `Automation ${input.automationId} not found`,
+        });
+      }
+      return runStepTest({
+        deps: dispatchDeps,
+        logger,
+        automation: { id: automation.id, runAs: automation.runAs ?? null },
+        action: input.action,
+        context: input.context,
+        mode: input.mode,
+        confirm: input.confirm,
+      });
     }),
 
     // ─── Template playground ─────────────────────────────────────────────

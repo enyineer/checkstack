@@ -31,9 +31,11 @@ export const notificationRoutes = mergeRoutes(
           parent: IaNodes.settingsPersonal,
           label: "Notifications",
           order: 1,
-          keywords: ["channels", "delivery", "email", "subscriptions"],
+          keywords: ["channels", "delivery", "email", "subscriptions", "quiet hours", "digest"],
           sections: [
             { id: "channels", label: "Your channels" },
+            { id: "schedule", label: "Delivery schedule" },
+            { id: "chat-accounts", label: "Linked chat accounts" },
             { id: "subscriptions", label: "Subscriptions" },
           ],
         },

@@ -34,6 +34,7 @@
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/status-page-backend": "workspace:*",
     "@checkstack/status-page-common": "workspace:*",
+    "@checkstack/tips-backend": "workspace:*",
     "@checkstack/triage-backend": "workspace:*",
     "@checkstack/triage-common": "workspace:*",
     "@orpc/contract": "^1.15.7",

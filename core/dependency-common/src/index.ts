@@ -79,3 +79,4 @@ export const DEPENDENCY_WARNINGS_CHANGED = createSignal({
 });
 export * from "./automation-options-resolvers";
 export * from "./status-kind";
+export * from "./tour";

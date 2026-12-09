@@ -4,6 +4,7 @@ import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
   DENSITY_STORAGE_KEY,
   REDUCE_MOTION_STORAGE_KEY,
+  setTimeZonePreference,
   useDensity,
   usePerformance,
 } from "@checkstack/ui";
@@ -16,7 +17,7 @@ import {
 
 /**
  * Headless component that loads a signed-in user's interface preferences
- * (density, reduce motion) from the server and applies them to the local
+ * (density, reduce motion, time zone) from the server and applies them to the local
  * providers once per sign-in.
  *
  * On the first load after the preferences moved to the server, values this
@@ -64,6 +65,7 @@ export const UiPreferencesSynchronizer = () => {
 
     setDensity(plan.apply.density);
     setReduceMotion(plan.apply.reduceMotion);
+    setTimeZonePreference({ preference: plan.apply.timeZone });
     if (plan.importToServer) importToServer(plan.importToServer);
     // The ref guard applies the server values once per sign-in, so a new
     // setter identity on re-render never re-applies (and never clobbers a

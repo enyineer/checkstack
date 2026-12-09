@@ -167,6 +167,16 @@ export const dashboardsContract = {
    * create grant. The owning-team grant is written for the returned id.
    */
   createDashboard: proc({
+    docs: {
+      summary: "Create a dashboard from a full definition",
+      sideEffects: [
+        "Stores the dashboard and writes an owning-team grant for the creator's team.",
+      ],
+      notes: [
+        "Agents draft dashboards with `dashboards.propose`, which validates every panel against the registered data sources and visualizations first.",
+      ],
+      idempotent: false,
+    },
     // Agents draft dashboards through `dashboards.propose`, which validates the
     // panels against the registered data sources and visualizations first.
     ai: { coveredBy: "dashboards.propose" },
@@ -189,6 +199,13 @@ export const dashboardsContract = {
 
   /** Update a dashboard (title, tags, panels, settings). */
   updateDashboard: proc({
+    docs: {
+      summary: "Change a dashboard's title, scope or panels",
+      notes: [
+        "Agents change dashboards with `dashboards.propose`, which validates the whole draft first.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "dashboards.propose" },
     operationType: "mutation",
     userType: "authenticated",

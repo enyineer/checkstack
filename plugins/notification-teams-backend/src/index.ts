@@ -6,6 +6,7 @@ import {
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
+  type NotificationDigestSendContext,
   type NotificationPayload,
   type StrategyOAuthConfig,
 } from "@checkstack/backend-api";
@@ -19,6 +20,8 @@ import {
   type RichNotification,
 } from "@checkstack/notification-backend";
 import { pluginMetadata } from "./plugin-metadata";
+import { escapeTeamsMarkdown } from "./markdown";
+import { buildDigestCard } from "./digest";
 import { extractErrorMessage } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -83,6 +86,12 @@ Copy the following values from your app registration:
 - **Tenant ID**: Found in **Overview** → **Directory (tenant) ID**
 - **Client ID**: Found in **Overview** → **Application (client) ID**
 - **Client Secret**: The value you just created
+
+## Limits of Teams delivery
+
+- **No threads.** Teams one-to-one chat messages sent through Microsoft Graph cannot be replies, so an incident or maintenance update arrives as a new card whose title starts with \`Update:\` or \`Resolved:\`.
+- **No Acknowledge button.** An interactive button (\`Action.Submit\`) needs a Microsoft Bot Framework bot to receive the click, which this integration is not. Cards carry a link button that opens the item in Checkstack instead, where you can acknowledge it.
+- **Digests** are delivered as one Adaptive Card listing the held notifications.
 `.trim();
 
 const userInstructions = `
@@ -131,14 +140,6 @@ const TITLE_COLOR = {
   critical: "attention",
 } as const;
 
-/**
- * Backslash-escape characters Teams treats as markdown inside a TextBlock, so a
- * system or field name cannot add emphasis, links or lists of its own.
- */
-function escapeTeamsMarkdown({ text }: { text: string }): string {
-  return text.replaceAll(/([\\`*_{}[\]()#+\-.!|~<>])/g, String.raw`\$1`);
-}
-
 function subjectsMarkdown({
   subjects,
   omitted,
@@ -163,6 +164,17 @@ function subjectsMarkdown({
   return lines.join("\n");
 }
 
+/** Title prefix that marks a follow-up message (no native threads in Teams chats). */
+function threadTitlePrefix({
+  event,
+}: {
+  event: "start" | "update" | "resolve" | undefined;
+}): string {
+  if (event === "update") return "Update: ";
+  if (event === "resolve") return "Resolved: ";
+  return "";
+}
+
 /**
  * Build the Adaptive Card (schema 1.4) for a notification: a severity-coloured
  * header container with the title and a severity / source / local-time line,
@@ -178,6 +190,9 @@ function buildAdaptiveCard({
   now?: Date;
 }): object {
   const rich = toRichNotification({ notification, now });
+  // Teams chat messages cannot be threaded, so a follow-up reads as one by its
+  // title instead.
+  const prefix = threadTitlePrefix({ event: notification.thread?.event });
   const iso = rich.timestamp.toISOString();
 
   const bodyElements: object[] = [
@@ -189,7 +204,7 @@ function buildAdaptiveCard({
         {
           type: "TextBlock",
           text: truncateText({
-            text: `${rich.emoji} ${escapeTeamsMarkdown({ text: rich.title })}`,
+            text: `${rich.emoji} ${prefix}${escapeTeamsMarkdown({ text: rich.title })}`,
             max: TEAMS_LIMITS.title,
           }),
           weight: "bolder",
@@ -374,8 +389,38 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
   async send(
     context: NotificationSendContext<TeamsConfig>,
   ): Promise<NotificationDeliveryResult> {
-    const { notification, strategyConfig, logger } = context;
+    return postCard({
+      context,
+      card: buildAdaptiveCard({ notification: context.notification }),
+    });
+  },
 
+  async sendDigest(
+    context: NotificationDigestSendContext<TeamsConfig>,
+  ): Promise<NotificationDeliveryResult> {
+    return postCard({
+      context,
+      card: buildDigestCard({ digest: context.digest }),
+    });
+  },
+};
+
+/**
+ * Post one Adaptive Card to the user's 1:1 chat through Microsoft Graph.
+ * Shared by `send` and `sendDigest`.
+ */
+async function postCard({
+  context,
+  card,
+}: {
+  context: {
+    strategyConfig: TeamsConfig;
+    logger: NotificationSendContext<TeamsConfig>["logger"];
+  };
+  card: object;
+}): Promise<NotificationDeliveryResult> {
+  const { strategyConfig, logger } = context;
+  {
     if (!strategyConfig.clientId || !strategyConfig.clientSecret) {
       return {
         success: false,
@@ -439,9 +484,6 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
       const chatData = (await chatResponse.json()) as { id: string };
       const chatId = chatData.id;
 
-      // Step 2: Build adaptive card for the message
-      const card = buildAdaptiveCard({ notification });
-
       // Step 3: Send message to the chat
       const messageResponse = await fetch(
         `${GRAPH_API_BASE}/chats/${chatId}/messages`,
@@ -494,8 +536,8 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
         error: `Failed to send Teams notification: ${message}`,
       };
     }
-  },
-};
+  }
+}
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
@@ -520,6 +562,8 @@ export default createBackendPlugin({
  * public API surface.
  * @internal
  */
-export { teamsConfigSchemaV1, buildAdaptiveCard, TEAMS_LIMITS };
+export { teamsConfigSchemaV1, buildAdaptiveCard, TEAMS_LIMITS,  };
 /** @internal */
 export type { TeamsConfig };
+
+export {buildDigestCard} from "./digest";

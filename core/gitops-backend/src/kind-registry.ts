@@ -1,24 +1,121 @@
 import { z } from "zod";
 import { toJsonSchema } from "@checkstack/backend-api";
+import type { PluginMetadata } from "@checkstack/common";
 import type {
   EntityKindDefinition,
   EntityKindExtensionDefinition,
   EntityKindRegistry,
+  KindDescription,
+  KindPlugin,
   SpecSchemaDocumentation,
   SpecSchemaDocumentationProvider,
 } from "@checkstack/gitops-common";
-import { entityMetadataSchema } from "@checkstack/gitops-common";
+import {
+  entityMetadataSchema,
+  gitopsKindSchemaPath,
+} from "@checkstack/gitops-common";
+import { buildDocumentSchema } from "./kind-schemas";
 
 /** Internal storage for a registered kind with its extensions. */
 interface RegisteredKind {
   definition: EntityKindDefinition<unknown> | undefined;
+  /** Plugin that registered the base kind (for grouping in the registry). */
+  plugin: KindPlugin | undefined;
   extensions: Map<string, EntityKindExtensionDefinition<unknown>>;
+  /** Plugin that contributed each extension namespace. */
+  extensionPlugins: Map<string, KindPlugin>;
   specSchemaDocumentation: SpecSchemaDocumentation[];
+}
+
+function toKindPlugin(
+  pluginMetadata: PluginMetadata | undefined,
+): KindPlugin | undefined {
+  if (!pluginMetadata) return undefined;
+  return {
+    id: pluginMetadata.pluginId,
+    title: pluginMetadata.title ?? pluginMetadata.pluginId,
+  };
+}
+
+function emptyRegisteredKind(): RegisteredKind {
+  return {
+    definition: undefined,
+    plugin: undefined,
+    extensions: new Map(),
+    extensionPlugins: new Map(),
+    specSchemaDocumentation: [],
+  };
 }
 
 /** Composite key for looking up kinds by apiVersion + kind. */
 function kindKey(params: { apiVersion: string; kind: string }): string {
   return `${params.apiVersion}::${params.kind}`;
+}
+
+/** Build the full description of one registered kind. */
+function describeRegisteredKind({
+  registered,
+  definition,
+  providedDocs,
+  getMergedSpecSchema,
+}: {
+  registered: RegisteredKind;
+  definition: EntityKindDefinition<unknown>;
+  providedDocs: SpecSchemaDocumentation[];
+  getMergedSpecSchema: (params: {
+    apiVersion: string;
+    kind: string;
+  }) => z.ZodType<unknown>;
+}): KindDescription {
+  const metadataSchema = toJsonSchema(entityMetadataSchema);
+  const specSchema = toJsonSchema(definition.specSchema as z.ZodTypeAny);
+  const mergedSpecSchema =
+    registered.extensions.size === 0
+      ? specSchema
+      : toJsonSchema(getMergedSpecSchema(definition) as z.ZodTypeAny);
+
+  const extensions = [...registered.extensions.entries()].map(
+    ([namespace, ext]) => ({
+      namespace,
+      plugin: registered.extensionPlugins.get(namespace),
+      specSchema: toJsonSchema(ext.specSchema as z.ZodTypeAny),
+      docs: ext.docs,
+    }),
+  );
+
+  const specSchemaDocumentation = [
+    ...registered.specSchemaDocumentation,
+    ...providedDocs,
+  ].map((doc) => ({
+    fieldPath: doc.fieldPath,
+    variantId: doc.variantId,
+    label: doc.label,
+    description: doc.description,
+    specSchema: toJsonSchema(doc.schema),
+    conditions: doc.conditions,
+  }));
+
+  return {
+    apiVersion: definition.apiVersion,
+    kind: definition.kind,
+    plugin: registered.plugin,
+    documented: definition.docs !== undefined,
+    docs: definition.docs,
+    metadataSchema,
+    specSchema,
+    mergedSpecSchema,
+    documentSchema: buildDocumentSchema({
+      apiVersion: definition.apiVersion,
+      kind: definition.kind,
+      summary: definition.docs?.summary,
+      metadataSchema,
+      mergedSpecSchema,
+      docs: definition.docs,
+    }),
+    schemaPath: gitopsKindSchemaPath({ kind: definition.kind }),
+    extensions,
+    specSchemaDocumentation,
+  };
 }
 
 /**
@@ -34,6 +131,41 @@ export function createEntityKindRegistry() {
    * no guaranteed ordering).
    */
   const docProviders: SpecSchemaDocumentationProvider[] = [];
+
+  /**
+   * Collect lazy-provider docs once per describe, grouped by kind key. Each
+   * provider re-reads its source, so this reflects the current registry state
+   * (order-independent).
+   */
+  const collectProvidedDocs = (): Map<string, SpecSchemaDocumentation[]> => {
+    const byKey = new Map<string, SpecSchemaDocumentation[]>();
+    for (const provider of docProviders) {
+      for (const entry of provider()) {
+        const key = kindKey(entry);
+        const list = byKey.get(key) ?? [];
+        list.push(entry);
+        byKey.set(key, list);
+      }
+    }
+    return byKey;
+  };
+
+  const describeKey = ({
+    key,
+    providedDocsByKey,
+  }: {
+    key: string;
+    providedDocsByKey: Map<string, SpecSchemaDocumentation[]>;
+  }): KindDescription | undefined => {
+    const registered = kinds.get(key);
+    if (!registered?.definition) return undefined;
+    return describeRegisteredKind({
+      registered,
+      definition: registered.definition,
+      providedDocs: providedDocsByKey.get(key) ?? [],
+      getMergedSpecSchema: (params) => registry.getMergedSpecSchema(params),
+    });
+  };
 
   const registry: EntityKindRegistry & {
     /** Get a registered kind definition. */
@@ -53,30 +185,18 @@ export function createEntityKindRegistry() {
     }) => z.ZodType<unknown>;
     /** List all registered kinds. */
     getKinds: () => EntityKindDefinition<unknown>[];
-    /** Describe all registered kinds with JSON Schema representations. */
-    describeKinds: () => Array<{
-      apiVersion: string;
+    /** Describe all registered kinds with docs and JSON Schema representations. */
+    describeKinds: () => KindDescription[];
+    /** Describe one registered kind; `undefined` when it is not registered. */
+    describeKind: (params: {
       kind: string;
-      metadataSchema: Record<string, unknown>;
-      specSchema: Record<string, unknown>;
-      extensions: Array<{
-        namespace: string;
-        specSchema: Record<string, unknown>;
-      }>;
-      specSchemaDocumentation: Array<{
-        fieldPath: string;
-        variantId?: string;
-        label: string;
-        description?: string;
-        specSchema: Record<string, unknown>;
-        conditions?: Array<{
-          fieldPath: string;
-          variantIds: string[];
-        }>;
-      }>;
-    }>;
+      apiVersion?: string;
+    }) => KindDescription | undefined;
   } = {
-    registerKind<TSpec>(definition: EntityKindDefinition<TSpec>) {
+    registerKind<TSpec>(
+      definition: EntityKindDefinition<TSpec>,
+      pluginMetadata?: PluginMetadata,
+    ) {
       const key = kindKey(definition);
       const existing = kinds.get(key);
 
@@ -89,34 +209,36 @@ export function createEntityKindRegistry() {
       if (existing) {
         // Extensions were registered before the kind — attach the definition
         existing.definition = definition as EntityKindDefinition<unknown>;
+        existing.plugin = toKindPlugin(pluginMetadata);
       } else {
         kinds.set(key, {
+          ...emptyRegisteredKind(),
           definition: definition as EntityKindDefinition<unknown>,
-          extensions: new Map(),
-          specSchemaDocumentation: [],
+          plugin: toKindPlugin(pluginMetadata),
         });
       }
     },
 
     registerKindExtension<TExtensionSpec>(
       definition: EntityKindExtensionDefinition<TExtensionSpec>,
+      pluginMetadata?: PluginMetadata,
     ) {
       const key = kindKey(definition);
       const registered = kinds.get(key);
+      const extensionPlugin = toKindPlugin(pluginMetadata);
 
       if (!registered) {
         // Allow registering extensions before the kind itself.
         // The kind might be registered by a plugin that loads later.
-        kinds.set(key, {
-          definition: undefined,
-          extensions: new Map([
-            [
-              definition.namespace,
-              definition as EntityKindExtensionDefinition<unknown>,
-            ],
-          ]),
-          specSchemaDocumentation: [],
-        });
+        const placeholder = emptyRegisteredKind();
+        placeholder.extensions.set(
+          definition.namespace,
+          definition as EntityKindExtensionDefinition<unknown>,
+        );
+        if (extensionPlugin) {
+          placeholder.extensionPlugins.set(definition.namespace, extensionPlugin);
+        }
+        kinds.set(key, placeholder);
         return;
       }
 
@@ -130,6 +252,9 @@ export function createEntityKindRegistry() {
         definition.namespace,
         definition as EntityKindExtensionDefinition<unknown>,
       );
+      if (extensionPlugin) {
+        registered.extensionPlugins.set(definition.namespace, extensionPlugin);
+      }
     },
 
     registerSpecSchemaDocumentation(params) {
@@ -138,11 +263,7 @@ export function createEntityKindRegistry() {
 
       if (!registered) {
         // Allow registering docs before the kind itself
-        registered = {
-          definition: undefined,
-          extensions: new Map(),
-          specSchemaDocumentation: [],
-        };
+        registered = emptyRegisteredKind();
         kinds.set(key, registered);
       }
 
@@ -199,78 +320,26 @@ export function createEntityKindRegistry() {
     },
 
     describeKinds() {
-      const result: Array<{
-        apiVersion: string;
-        kind: string;
-        metadataSchema: Record<string, unknown>;
-        specSchema: Record<string, unknown>;
-        extensions: Array<{
-          namespace: string;
-          specSchema: Record<string, unknown>;
-        }>;
-        specSchemaDocumentation: Array<{
-          fieldPath: string;
-          variantId?: string;
-          label: string;
-          description?: string;
-          specSchema: Record<string, unknown>;
-          conditions?: Array<{
-            fieldPath: string;
-            variantIds: string[];
-          }>;
-        }>;
-      }> = [];
-
-      // Collect lazy-provider docs once per describe, grouped by kind key.
-      // Each provider re-reads its source, so this reflects the current
-      // registry state (order-independent).
-      const providedDocsByKey = new Map<string, SpecSchemaDocumentation[]>();
-      for (const provider of docProviders) {
-        for (const entry of provider()) {
-          const key = kindKey(entry);
-          const list = providedDocsByKey.get(key) ?? [];
-          list.push(entry);
-          providedDocsByKey.set(key, list);
-        }
+      const providedDocsByKey = collectProvidedDocs();
+      const result: KindDescription[] = [];
+      for (const key of kinds.keys()) {
+        const described = describeKey({ key, providedDocsByKey });
+        if (described) result.push(described);
       }
-
-      for (const [key, registered] of kinds.entries()) {
-        if (!registered.definition) continue;
-
-        const def = registered.definition;
-        const baseSchema = toJsonSchema(def.specSchema as z.ZodTypeAny);
-
-        const extensions = [...registered.extensions.entries()].map(
-          ([namespace, ext]) => ({
-            namespace,
-            specSchema: toJsonSchema(ext.specSchema as z.ZodTypeAny),
-          }),
-        );
-
-        const allDocs = [
-          ...registered.specSchemaDocumentation,
-          ...(providedDocsByKey.get(key) ?? []),
-        ];
-        const specSchemaDocumentation = allDocs.map((doc) => ({
-          fieldPath: doc.fieldPath,
-          variantId: doc.variantId,
-          label: doc.label,
-          description: doc.description,
-          specSchema: toJsonSchema(doc.schema),
-          conditions: doc.conditions,
-        }));
-
-        result.push({
-          apiVersion: def.apiVersion,
-          kind: def.kind,
-          metadataSchema: toJsonSchema(entityMetadataSchema),
-          specSchema: baseSchema,
-          extensions,
-          specSchemaDocumentation,
-        });
-      }
-
       return result;
+    },
+
+    describeKind({ kind, apiVersion }) {
+      const providedDocsByKey = collectProvidedDocs();
+      for (const [key, registered] of kinds.entries()) {
+        const definition = registered.definition;
+        if (!definition || definition.kind !== kind) continue;
+        if (apiVersion !== undefined && definition.apiVersion !== apiVersion) {
+          continue;
+        }
+        return describeKey({ key, providedDocsByKey });
+      }
+      return;
     },
   };
 

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { z } from "zod";
 import {
   createAiToolRegistry,
   createGuidanceRegistry,
@@ -6,6 +7,7 @@ import {
 import { buildAutomationAiTools } from "./register-ai-tools";
 import {
   AUTOMATION_BUILDING_INSTRUCTION,
+  AUTOMATION_DEBUGGING_INSTRUCTION,
   buildAutomationGuidance,
 } from "./guidance";
 
@@ -18,6 +20,26 @@ function shoutedWords(text: string): string[] {
 function buildGuidance() {
   const registry = createAiToolRegistry();
   for (const tool of buildAutomationAiTools()) registry.register(tool);
+  // Procedure-projected tools (built from `meta.ai`, so not in the hand-authored
+  // set); `check:ai-surface` validates these against the real projection.
+  for (const name of [
+    "automation.explainRun",
+    "automation.checkEvent",
+    "automation.getExampleScope",
+    "automation.testStep",
+  ]) {
+    registry.register({
+      name,
+      description: "stub",
+      effect: "read",
+      input: z.object({}),
+      output: z.object({}),
+      requiredAccessRules: [],
+      async execute() {
+        return {};
+      },
+    });
+  }
   const guidance = createGuidanceRegistry({
     resolveName: (name) => registry.resolveName(name),
   });
@@ -57,6 +79,17 @@ describe("automation guidance", () => {
         principalTools: [{ name: "healthcheck_propose" }],
       }),
     ).toEqual([]);
+  });
+
+  test("teaches explaining and testing with the new tools", () => {
+    expect(AUTOMATION_DEBUGGING_INSTRUCTION).toContain("{{tool:automation.explainRun}}");
+    expect(AUTOMATION_DEBUGGING_INSTRUCTION).toContain("{{tool:automation.checkEvent}}");
+    expect(AUTOMATION_DEBUGGING_INSTRUCTION).toContain("{{tool:automation.testStep}}");
+    expect(AUTOMATION_DEBUGGING_INSTRUCTION).toContain("confirm true");
+    expect(shoutedWords(AUTOMATION_DEBUGGING_INSTRUCTION)).toEqual([]);
+    expect(
+      buildAutomationGuidance().some((section) => section.id === "debugging"),
+    ).toBe(true);
   });
 
   test("keeps the automation-building rules", () => {

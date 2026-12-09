@@ -211,6 +211,7 @@ export function NotificationSubscriptionsManager<TResource>({
               <Tip
                 plugin={notificationPluginMetadata}
                 id="subscriptions.intro"
+                gate={{ open: "Personal subscriptions: every signed-in user may do what it explains." }}
                 title="How notification subscriptions work"
                 description={
                   <div className="space-y-2">

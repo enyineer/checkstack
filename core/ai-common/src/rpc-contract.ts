@@ -107,6 +107,13 @@ export const DEFAULT_CONVERSATION_LIST_LIMIT = 100;
 
 export const aiContract = {
   listTools: proc({
+    docs: {
+      summary: "List every tool in the AI tool registry (admin introspection)",
+      description: "Admin view of the tool registry for the AI settings page. Agents find the tools they may call with `ai.findTools`, which is scoped to the calling principal.",
+      notes: [
+        "Returns every registered tool regardless of the caller's own access.",
+      ],
+    },
     ai: {
       exclude:
         "Admin introspection of the tool registry. Agents discover the tools they may call through ai.findTools, which is scoped to the calling principal.",
@@ -122,6 +129,15 @@ export const aiContract = {
    * by the propose/apply service against the tool's `requiredAccessRules`.
    */
   proposeTool: proc({
+    docs: {
+      summary: "Dry-run a mutating AI tool and get a single-use proposal token",
+      description: "Step 1 of the two-step mutating-tool flow behind the confirmation card: runs the tool's dry run and returns a proposal token. Nothing is written until the token is applied with `applyTool`.",
+      notes: [
+        "Per-tool authorization is checked against the tool's own required access rules.",
+        "The token is single-use and expires.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "AI propose/apply mechanism: it turns a tool call into a confirmation card. Tools propose through the executor, not through this endpoint.",
@@ -143,6 +159,18 @@ export const aiContract = {
    * second apply, an expired token, or a tampered nonce is rejected.
    */
   applyTool: proc({
+    docs: {
+      summary: "Commit a previously proposed AI tool call by its proposal token",
+      description: "Step 2 of the two-step mutating-tool flow: consumes a token from `proposeTool` and runs the proposed change. This is what the confirm button on a proposal card calls.",
+      sideEffects: [
+        "Runs the proposed tool, with all of its own side effects.",
+        "Consumes the token atomically.",
+      ],
+      notes: [
+        "A second apply, an expired token or a tampered nonce is rejected.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "AI propose/apply mechanism: it commits a proposal the operator approved. The model never applies its own proposals.",
@@ -173,6 +201,10 @@ export const aiContract = {
    * UX metadata so a chat-only user can pick a provider + model.
    */
   listChatIntegrations: proc({
+    docs: {
+      summary: "List the AI provider connections a chat user can pick from",
+      description: "Returns only non-secret model metadata (provider and model names) for the chat model picker. Gated by the chat use rule, not by integration management.",
+    },
     ai: {
       exclude:
         "Lists the AI provider connections for the chat UI model picker. An agent already runs on a configured connection and has nothing to choose.",
@@ -183,6 +215,13 @@ export const aiContract = {
   }).output(z.object({ integrations: z.array(AiChatIntegrationSchema) })),
 
   listConversations: proc({
+    docs: {
+      summary: "List the caller's own chat conversations, newest first",
+      notes: [
+        "Owner-scoped: you only ever see your own conversations.",
+        "`limit` caps the page size (default 100).",
+      ],
+    },
     ai: {
       exclude:
         "Chat UI state: the operator's own conversation list. An agent works inside one conversation and does not browse or manage chat history.",
@@ -207,6 +246,13 @@ export const aiContract = {
     .output(z.object({ conversations: z.array(AiConversationSchema) })),
 
   createConversation: proc({
+    docs: {
+      summary: "Start a new chat conversation for the caller",
+      sideEffects: [
+        "Creates a conversation owned by the caller.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Chat UI state: starts a new operator conversation. An agent works inside the conversation it was invoked from.",
@@ -226,6 +272,12 @@ export const aiContract = {
     .output(AiConversationSchema),
 
   getConversation: proc({
+    docs: {
+      summary: "Read one of the caller's conversations with its full message transcript",
+      notes: [
+        "Owner-scoped: another user's conversation reads as not found.",
+      ],
+    },
     ai: {
       exclude:
         "Chat UI state: returns a persisted transcript, including tool-call parts that are not meant to be fed back to a model as tool output.",
@@ -243,6 +295,16 @@ export const aiContract = {
     ),
 
   updateConversation: proc({
+    docs: {
+      summary: "Rename a conversation or change its model or permission mode",
+      sideEffects: [
+        "Updates the conversation row only.",
+      ],
+      notes: [
+        "The permission mode governs how the assistant's own tool calls are approved, which is why agents cannot change it.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Chat UI state: renames a conversation or switches its permission mode. A model must not change the permission mode that governs its own tool calls.",
@@ -268,6 +330,13 @@ export const aiContract = {
    * server-side, gated identically to the other conversation mutations.
    */
   archiveConversation: proc({
+    docs: {
+      summary: "Archive a conversation so it leaves the sidebar list",
+      sideEffects: [
+        "Marks the conversation archived; the transcript is kept.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Chat UI state: archives an operator conversation from the sidebar. Not something an agent does on the operator's behalf.",
@@ -280,6 +349,13 @@ export const aiContract = {
     .output(z.object({ archived: z.boolean() })),
 
   deleteConversation: proc({
+    docs: {
+      summary: "Permanently delete one of the caller's conversations and its messages",
+      sideEffects: [
+        "Deletes the conversation; its messages are removed with it.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Chat UI state: removes an operator conversation. Not something an agent does on the operator's behalf.",
@@ -323,6 +399,16 @@ export const aiContract = {
    * memory, system-manage for a `system` memory.
    */
   deleteMemory: proc({
+    docs: {
+      summary: "Delete a saved AI memory by id",
+      sideEffects: [
+        "Removes the memory so it is no longer recalled or injected into prompts.",
+      ],
+      notes: [
+        "Returns `deleted: false` when the id does not exist.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "ai.deleteMemory" },
     operationType: "mutation",
     userType: "authenticated",

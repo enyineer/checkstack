@@ -1,4 +1,10 @@
-import { isAccessRuleSatisfied, type AccessRule } from "@checkstack/common";
+import {
+  isAccessRuleSatisfied,
+  isUsableGateSatisfied,
+  planUsableGate,
+  type AccessRule,
+  type ProcedureWithMeta,
+} from "@checkstack/common";
 
 /**
  * A rule-driven fake of the frontend access API and plugin clients, for tests
@@ -40,6 +46,14 @@ export interface RecordedCall {
 export interface GateHarness {
   /** Replace the set of rule ids the fake caller holds (`"*"` allowed). */
   hold: (rules: readonly string[]) => void;
+  /**
+   * Simulate a team-scoped caller: the resource types a team grants any role on
+   * (`myAccessibleTypes`) and whether a team creator grant allows creating
+   * (`canCreate`). Used by the usable / procedure verdicts, exactly like the
+   * real access API, so a test can prove a team manager (no global rule) sees a
+   * control.
+   */
+  holdTeam: (team: { types?: readonly string[]; canCreate?: boolean }) => void;
   /** Answers served by `useQuery` / `useGatedQuery`, keyed `"<pluginId>.<procedure>"`. */
   setQueryData: (data: Record<string, unknown>) => void;
   /** Register a value `useApi` returns for an api ref id (e.g. `core.auth`). */
@@ -54,6 +68,8 @@ export interface GateHarness {
 
 export function createGateHarness(): GateHarness {
   let held: readonly string[] = [];
+  let teamTypes: readonly string[] = [];
+  let teamCanCreate = false;
   let queryData: Record<string, unknown> = {};
   const apis = new Map<string, unknown>();
   const calls: RecordedCall[] = [];
@@ -62,7 +78,18 @@ export function createGateHarness(): GateHarness {
     isAccessRuleSatisfied([...held], rule);
   const procedureAllowed = (procedure: ProcedureLike | undefined): boolean => {
     const rule = procedure?.["~orpc"]?.meta?.access?.[0];
-    return rule === undefined ? true : ruleAllowed(rule);
+    if (rule === undefined) return true;
+    if (ruleAllowed(rule)) return true;
+    // Team path: same plan the real access API runs.
+    try {
+      return isUsableGateSatisfied({
+        plan: planUsableGate({ procedure: procedure as ProcedureWithMeta }),
+        grantedRuleIds: held,
+        team: { canCreate: teamCanCreate, accessibleTypes: teamTypes },
+      });
+    } catch {
+      return false;
+    }
   };
 
   const accessApi = {
@@ -75,6 +102,10 @@ export function createGateHarness(): GateHarness {
       allowed: ruleAllowed(accessRule),
     }),
     useSurfaceAccess: (procedure: ProcedureLike) => ({
+      loading: false,
+      allowed: procedureAllowed(procedure),
+    }),
+    useUsableAccess: (procedure: ProcedureLike) => ({
       loading: false,
       allowed: procedureAllowed(procedure),
     }),
@@ -151,6 +182,10 @@ export function createGateHarness(): GateHarness {
     hold: (rules) => {
       held = rules;
     },
+    holdTeam: (team) => {
+      teamTypes = team.types ?? [];
+      teamCanCreate = team.canCreate ?? false;
+    },
     setQueryData: (data) => {
       queryData = data;
     },
@@ -160,6 +195,8 @@ export function createGateHarness(): GateHarness {
     calls,
     reset: () => {
       held = [];
+      teamTypes = [];
+      teamCanCreate = false;
       queryData = {};
       apis.clear();
       calls.length = 0;

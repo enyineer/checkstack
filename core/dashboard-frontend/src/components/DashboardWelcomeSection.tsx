@@ -1,38 +1,25 @@
 import React from "react";
 import { Link, useNavigate } from "react-router";
-import {
-  useApi,
-  accessApiRef,
-  usePluginClient,
-} from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { authRoutes } from "@checkstack/auth-common";
 import { Button, EmptyState } from "@checkstack/ui";
-import {
-  CatalogApi,
-  catalogAccess,
-  catalogConfigureHref,
-} from "@checkstack/catalog-common";
+import { catalogConfigureHref, catalogContract } from "@checkstack/catalog-common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import { useAccessRules } from "@checkstack/auth-frontend";
 import { pluginMetadata as dashboardTipMetadata } from "../pluginMetadata";
 import { QueueLagAlert } from "@checkstack/queue-frontend";
-import { GettingStartedChecklist } from "./GettingStartedChecklist";
 import { showGuestSignInCard } from "./guest-home.logic";
 import { Lightbulb, LogIn } from "lucide-react";
 
 /**
- * Dashboard section: welcome banner, queue-lag alert, and fresh-install
- * getting-started checklist.
+ * Dashboard section: welcome banner and queue-lag alert. The first-run
+ * "getting started" guidance lives in the welcome tour (the "First steps"
+ * chapter), not here.
  *
  * Registered as a DashboardSlot extension with priority 0 so it renders first.
- * Self-contained: fetches its own entities query (react-query dedupes with
- * other dashboard sections) and access checks.
  */
 export const DashboardWelcomeSection: React.FC = () => {
   const navigate = useNavigate();
-  const accessApi = useApi(accessApiRef);
-  const catalogClient = usePluginClient(CatalogApi);
   // The welcome tip talks to someone setting Checkstack up ("add a system in
   // the Catalog"); an anonymous visitor cannot act on it.
   const {
@@ -40,17 +27,6 @@ export const DashboardWelcomeSection: React.FC = () => {
     accessRules,
     loading: sessionLoading,
   } = useAccessRules();
-
-  const { allowed: canManageCatalog } = accessApi.useAccess(
-    catalogAccess.system.manage,
-  );
-
-  const { data: entitiesData, isLoading: entitiesLoading, isError: entitiesError } =
-    catalogClient.getEntities.useQuery(
-      {},
-      { staleTime: 30_000 },
-    );
-  const systemsCount = entitiesData?.systems.length ?? 0;
 
   return (
     <>
@@ -84,6 +60,18 @@ export const DashboardWelcomeSection: React.FC = () => {
       <TipBanner
         plugin={dashboardTipMetadata}
         id="welcome"
+        // The tip suggests adding a system: show that to people who may
+        // create one (global rule OR a team creator/parent grant), and a
+        // read-only wording to everyone else.
+        gate={{ procedure: catalogContract.createSystem }}
+        readOnly={{
+          description: (
+            <>
+              This is your dashboard. It surfaces only the systems that need
+              attention right now - everything healthy stays out of your way.
+            </>
+          ),
+        }}
         title="Welcome to Checkstack"
         description={
           <>
@@ -93,15 +81,10 @@ export const DashboardWelcomeSection: React.FC = () => {
             then attach a health check to it.
           </>
         }
-        action={
-          canManageCatalog
-            ? {
-                label: "Open systems",
-                onClick: () =>
-                  navigate(catalogConfigureHref({ create: false })),
-              }
-            : undefined
-        }
+        action={{
+          label: "Open systems",
+          onClick: () => navigate(catalogConfigureHref({ create: false })),
+        }}
         actionHint={
           <span className="inline-flex items-center gap-1.5">
             <Lightbulb
@@ -115,18 +98,6 @@ export const DashboardWelcomeSection: React.FC = () => {
       />
       )}
 
-      {/*
-        Fresh-install next steps. Gated on the entities query having resolved
-        to zero systems so it never flashes before we know the install state;
-        dismissal persists via the tips mechanism and is restorable from the
-        help menu's "Show tips again".
-      */}
-      {!entitiesLoading && !entitiesError && (
-        <GettingStartedChecklist
-          systemsCount={systemsCount}
-          canManageCatalog={canManageCatalog}
-        />
-      )}
     </>
   );
 };

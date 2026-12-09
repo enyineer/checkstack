@@ -24,6 +24,7 @@
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
+    "@checkstack/tips-backend": "workspace:*",
     "@checkstack/triage-common": "workspace:*",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",

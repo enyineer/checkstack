@@ -1,0 +1,49 @@
+import { useMemo } from "react";
+import { chapterPromise, pickWelcomeChapters } from "@checkstack/tips-common";
+import { TourWelcomeCardView } from "./TourWelcomeCardView";
+import { useTourActions } from "./useTourActions";
+import { useTourModel } from "./useTourModel";
+
+/**
+ * The Home welcome card (HomeTopSlot): 3 to 6 chapters picked for what this
+ * person can do. Shown until they answer it; never a modal.
+ */
+export function TourWelcomeCard(): React.ReactElement | null {
+  const model = useTourModel();
+  const actions = useTourActions({ model });
+  const cards = useMemo(
+    () =>
+      pickWelcomeChapters({
+        usable: model.usable.filter(
+          ({ chapter }) => !model.completed.has(chapter.id),
+        ),
+      }).map(
+        ({ chapter, level }) => ({
+          id: chapter.id,
+          title: chapter.title,
+          promise: chapterPromise({ chapter, level }),
+          level,
+          state: "new" as const,
+        }),
+      ),
+    [model.usable, model.completed],
+  );
+  if (
+    !model.ready ||
+    model.baselineTaken ||
+    model.welcomeDismissed ||
+    cards.length === 0
+  ) {
+    return null;
+  }
+  return (
+    <div className="mb-6">
+      <TourWelcomeCardView
+        chapters={cards}
+        onShow={({ chapterId }) => actions.open({ chapterId })}
+        onFullTour={() => actions.open()}
+        onNotNow={actions.dismissWelcome}
+      />
+    </div>
+  );
+}

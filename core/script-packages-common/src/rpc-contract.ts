@@ -388,6 +388,14 @@ export const scriptPackagesContract = {
    * internal server-to-server call, not a user mutation of managed config.
    */
   reportSatelliteSyncState: proc({
+    docs: {
+      summary: "Persist a satellite's package sync state (service callback)",
+      description: "Called by the satellite backend when a satellite reports its reconcile state, so the admin UI can show per-satellite sync status.",
+      sideEffects: [
+        "Stores the reported lockfile hash and status for that satellite.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Internal server-to-server callback satellites use to report their reconcile state; it is not an operator action.",
@@ -497,6 +505,13 @@ export const scriptPackagesContract = {
    * cold core pods pull missing blobs this way.
    */
   downloadBlob: proc({
+    docs: {
+      summary: "Download a package blob by its integrity hash (host sync)",
+      description: "Binary transport for hosts that sync installed packages. Returns the compressed bytes as base64.",
+      notes: [
+        "Addressed by integrity hash, never by name.",
+      ],
+    },
     ai: {
       exclude:
         "Returns raw base64 compressed package bytes used by hosts to sync; binary transport plumbing.",

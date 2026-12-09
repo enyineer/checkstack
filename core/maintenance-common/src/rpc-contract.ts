@@ -100,6 +100,10 @@ export const maintenanceContract = {
    * deleted one is indistinguishable from one that never existed.
    */
   resolveMaintenanceRefs: proc({
+    docs: {
+      summary: "Check which maintenance ids in a set the caller can read (for mention rendering)",
+      description: "Public so mentions render as links only when the viewer can open the maintenance. Applies the same per-id read filter as the list.",
+    },
     ai: {
       exclude:
         "UI plumbing for viewability-aware mention rendering; it only echoes back which of the given ids are readable, and maintenance.list already returns readable maintenances with their titles.",
@@ -291,6 +295,20 @@ export const maintenanceContract = {
 
   /** Create a new maintenance */
   createMaintenance: proc({
+    docs: {
+      summary: "Schedule a maintenance window on one or more systems",
+      sideEffects: [
+        "Creates the maintenance and writes an owning-team grant for the creator's team.",
+        "Fires the maintenance created trigger for automations.",
+        "Invalidates the maintenance caches and broadcasts a realtime refresh signal.",
+        "Notifies subscribers of every affected system and their parent groups with the title, description and window.",
+      ],
+      notes: [
+        "You need manage on each referenced system, or a create-capability grant on maintenances.",
+        "Can suppress health notifications for its systems while it is active.",
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "maintenance.create" },
     operationType: "mutation",
     userType: "authenticated",
@@ -316,6 +334,21 @@ export const maintenanceContract = {
 
   /** Update an existing maintenance */
   updateMaintenance: proc({
+    docs: {
+      summary: "Change a maintenance window's title, schedule, systems or settings",
+      sideEffects: [
+        "Fires the maintenance updated trigger when state changed.",
+        "Invalidates the maintenance caches and broadcasts a realtime refresh signal.",
+      ],
+      notes: [
+        "Subscribers are not notified of an edit; post an update with `addUpdate` to tell them.",
+        "Systems newly added via `systemIds` need manage on each added system unless you hold the global manage rule.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No maintenance has this id." },
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "maintenance.update" },
     operationType: "mutation",
     userType: "authenticated",
@@ -333,6 +366,19 @@ export const maintenanceContract = {
 
   /** Add a status update to a maintenance */
   addUpdate: proc({
+    docs: {
+      summary: "Post a status update on a maintenance, optionally changing its status",
+      sideEffects: [
+        "Appends the update and, with `statusChange`, moves the maintenance to that status.",
+        "Fires the maintenance updated trigger.",
+        "Invalidates the maintenance caches and broadcasts a realtime refresh signal.",
+        "Notifies subscribers: \"started\" when it moves to in progress, \"completed\" when it completes, otherwise \"updated\".",
+      ],
+      notes: [
+        "An update with visibility `internal` never reaches subscribers.",
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "maintenance.addUpdate" },
     operationType: "mutation",
     userType: "authenticated",
@@ -350,6 +396,20 @@ export const maintenanceContract = {
    * the maintenance status. Sets `editedAt`.
    */
   editUpdate: proc({
+    docs: {
+      summary: "Edit a posted maintenance update in place",
+      sideEffects: [
+        "Rewrites the update.",
+        "Invalidates the maintenance caches and broadcasts a realtime refresh signal.",
+      ],
+      notes: [
+        "Subscribers are not notified again.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "The maintenance or update does not exist." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -377,6 +437,17 @@ export const maintenanceContract = {
    * `maintenanceId`.
    */
   deleteUpdate: proc({
+    docs: {
+      summary: "Delete an update from a maintenance timeline",
+      sideEffects: [
+        "Removes the update.",
+        "Invalidates the maintenance caches and broadcasts a realtime refresh signal.",
+      ],
+      notes: [
+        "Subscribers are not notified.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "maintenance.deleteUpdate" },
     operationType: "mutation",
     userType: "authenticated",
@@ -389,6 +460,17 @@ export const maintenanceContract = {
 
   /** Close a maintenance early (sets status to completed) */
   closeMaintenance: proc({
+    docs: {
+      summary: "Close a maintenance early, optionally with a closing message",
+      sideEffects: [
+        "Sets the status to completed; the reactive maintenance entity change fires for automations.",
+        "Invalidates the maintenance caches and broadcasts a realtime refresh signal.",
+        "Notifies subscribers of the affected systems that the maintenance is completed, including the message.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No maintenance has this id." },
+      ],
+    },
     ai: { coveredBy: "maintenance.close" },
     operationType: "mutation",
     userType: "authenticated",
@@ -401,6 +483,13 @@ export const maintenanceContract = {
 
   /** Add a hotlink (e.g. change ticket, runbook) to a maintenance */
   addLink: proc({
+    docs: {
+      summary: "Attach a hotlink (change ticket, runbook) to a maintenance",
+      sideEffects: [
+        "Stores the link and invalidates the maintenance caches.",
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "maintenance.addLink" },
     operationType: "mutation",
     userType: "authenticated",
@@ -419,6 +508,13 @@ export const maintenanceContract = {
    * paired with a foreign maintenance the caller happens to manage.
    */
   updateLink: proc({
+    docs: {
+      summary: "Edit a maintenance link's label or URL",
+      sideEffects: [
+        "Updates the link and invalidates the maintenance caches.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -435,6 +531,16 @@ export const maintenanceContract = {
 
   /** Remove a hotlink from a maintenance */
   removeLink: proc({
+    docs: {
+      summary: "Remove a link from a maintenance",
+      sideEffects: [
+        "Deletes the link and invalidates the maintenance caches.",
+      ],
+      notes: [
+        "Scoped to the maintenance: a link id of another maintenance matches nothing.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "maintenance.removeLink" },
     operationType: "mutation",
     userType: "authenticated",
@@ -452,6 +558,18 @@ export const maintenanceContract = {
 
   /** Delete a maintenance */
   deleteMaintenance: proc({
+    docs: {
+      summary: "Permanently delete a maintenance",
+      sideEffects: [
+        "Deletes the maintenance with its updates and links, and removes its team grants.",
+        "Invalidates the maintenance caches and broadcasts a realtime refresh signal.",
+      ],
+      notes: [
+        "Returns `success: false` when it does not exist.",
+        "Subscribers are not notified; close it instead to tell them it is over.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "maintenance.delete" },
     operationType: "mutation",
     userType: "authenticated",
@@ -472,6 +590,16 @@ export const maintenanceContract = {
    * Returns a per-id result for partial-success reporting.
    */
   bulkDeleteMaintenances: proc({
+    docs: {
+      summary: "Delete several maintenances at once",
+      sideEffects: [
+        "Each deleted maintenance has the same effects as `deleteMaintenance`.",
+      ],
+      notes: [
+        "Only maintenances you can manage are deleted; others are reported per id as forbidden.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -495,6 +623,16 @@ export const maintenanceContract = {
    * missing ids are reported, never fatal.
    */
   bulkCloseMaintenances: proc({
+    docs: {
+      summary: "Close several maintenances at once with an optional shared message",
+      sideEffects: [
+        "Each closed maintenance has the same effects as `closeMaintenance`, including subscriber notifications.",
+      ],
+      notes: [
+        "Only maintenances you can manage are closed; others are reported per id as forbidden.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -514,6 +652,10 @@ export const maintenanceContract = {
    * Service-to-service endpoint (not exposed to users).
    */
   hasActiveMaintenanceWithSuppression: proc({
+    docs: {
+      summary: "Check whether a system is in a maintenance that suppresses notifications (service only)",
+      description: "Backend-to-backend read used to mute health notifications during a suppressing maintenance window.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -527,6 +669,10 @@ export const maintenanceContract = {
    * to the suppression flag. Service-to-service endpoint.
    */
   hasActiveMaintenance: proc({
+    docs: {
+      summary: "Check whether a system is in an active maintenance window (service only)",
+      description: "Backend-to-backend read for automations and the health-state provider; ignores the suppression flag.",
+    },
     operationType: "query",
     userType: "service",
     access: [],

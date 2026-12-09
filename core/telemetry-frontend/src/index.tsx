@@ -15,6 +15,8 @@ import {
   TELEMETRY_SOURCE_CHANGED,
   canSeeSignalsExplorer,
 } from "@checkstack/telemetry-common";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { telemetryTourContribution } from "@checkstack/telemetry-common";
 
 /**
  * Telemetry platform frontend plugin. It exposes the global "Sources" page (all
@@ -93,6 +95,7 @@ export default createFrontendPlugin({
   // qualified id (single-sourced in telemetry-common), giving the derive types a
   // real input-stream picker instead of the schema-driven DynamicForm.
   extensions: [
+    tourChaptersExtension({ id: "telemetry.tour", contribution: telemetryTourContribution }),
     createSlotExtension(SourceConfigSlot, {
       id: "telemetry.log-to-metric-config",
       metadata: { sourceTypeId: LOG_TO_METRIC_SOURCE_TYPE_ID },

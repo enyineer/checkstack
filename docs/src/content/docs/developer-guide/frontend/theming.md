@@ -70,7 +70,7 @@ The legacy names (`--status-ok`, `--status-warn`, `--success`, `--warning`, `--d
 
 ### Charts
 
-`--chart-1` to `--chart-6` are the categorical series colours (each at least 3:1 on surface). `chart-1` is cobalt, `chart-2` is muted ink. Do not reuse status colours as series colours.
+`--chart-1` to `--chart-10` are the categorical series colours (each at least 3:1 on surface, pairwise distinct, no violet). `chart-1` is cobalt, `chart-2` is muted ink; slots 7 to 10 are sand, rose, sky and ink. Do not reuse status colours as series colours, and assign them with `seriesStyle({ index })` from `@checkstack/ui` rather than picking slots by hand: it orders them for neighbour contrast and varies the dash past ten series.
 
 ## Typography
 
@@ -199,15 +199,15 @@ function MyFavicon({ status }: { status: StatusKind | undefined }) {
 
 Porcelain removes the aurora layer, glass blur and glow, so most surfaces have nothing to degrade. Remaining motion (spinners, dialog transitions, chart animation) must still be gated on `usePerformance().isLowPower`; see [Performance degradation](/checkstack/developer-guide/frontend/performance/).
 
-## Interface preferences: density and reduce motion
+## Interface preferences: density, time zone and reduce motion
 
-Layout density and "Reduce motion" are per-user interface preferences served
+Layout density, the display time zone and "Reduce motion" are per-user interface preferences served
 by the theme plugin alongside the theme:
 
 ```ts
 // @checkstack/theme-common
-getUiPreferences(): { density: "comfortable" | "compact"; reduceMotion: boolean; saved: boolean }
-setUiPreferences(input: Partial<{ density: "comfortable" | "compact"; reduceMotion: boolean }>)
+getUiPreferences(): { density: "comfortable" | "compact"; reduceMotion: boolean; timeZone: string; saved: boolean }
+setUiPreferences(input: Partial<{ density: "comfortable" | "compact"; reduceMotion: boolean; timeZone: string }>)
 ```
 
 Both are stored per user in Postgres (`user_theme_preference`), so every pod
@@ -230,8 +230,10 @@ and every device returns the same answer. In the browser:
 ```tsx
 import { useUiPreferences } from "@checkstack/theme-frontend";
 
-const { density, reduceMotion, setDensity, setReduceMotion } = useUiPreferences();
+const { density, reduceMotion, timeZone, setDensity, setReduceMotion, setTimeZone } = useUiPreferences();
 ```
+
+`timeZone` is `"local"` (the browser's zone, the default), `"utc"` or an IANA zone name such as `"Europe/Berlin"`. It lives in a small store in `@checkstack/ui` (`getTimeZonePreference`, `setTimeZonePreference`, `useTimeZonePreference`, cached in localStorage as `checkstack-ui-time-zone`) that the synchronizer fills from the server; `TimeZoneBoundary` in the app shell remounts the content when it changes so every timestamp re-renders in the new zone.
 
 `usePerformance().isLowPower` is true when `reduceMotion` is on OR the
 operating system reports `prefers-reduced-motion: reduce`. See

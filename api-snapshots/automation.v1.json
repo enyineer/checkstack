@@ -63,6 +63,232 @@
         "type": "object"
       }
     },
+    "checkEvent": {
+      "input": {
+        "properties": {
+          "automationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "runId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "triggerId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "automationId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "conditions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "actionPath": {
+                  "type": "string"
+                },
+                "clauses": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "actual": {
+                        "type": "string"
+                      },
+                      "error": {
+                        "type": "string"
+                      },
+                      "expression": {
+                        "type": "string"
+                      },
+                      "passed": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "expression"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "run",
+                    "trigger",
+                    "filter",
+                    "condition",
+                    "step"
+                  ],
+                  "type": "string"
+                },
+                "suggestion": {
+                  "type": "string"
+                },
+                "tone": {
+                  "enum": [
+                    "ok",
+                    "info",
+                    "warn",
+                    "error"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "tone",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "eventAt": {},
+          "headline": {
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "source": {
+            "enum": [
+              "provided",
+              "last-run",
+              "run",
+              "sample"
+            ],
+            "type": "string"
+          },
+          "triggers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "event": {
+                  "type": "string"
+                },
+                "items": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "actionPath": {
+                        "type": "string"
+                      },
+                      "clauses": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "actual": {
+                              "type": "string"
+                            },
+                            "error": {
+                              "type": "string"
+                            },
+                            "expression": {
+                              "type": "string"
+                            },
+                            "passed": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "expression"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "enum": [
+                          "run",
+                          "trigger",
+                          "filter",
+                          "condition",
+                          "step"
+                        ],
+                        "type": "string"
+                      },
+                      "suggestion": {
+                        "type": "string"
+                      },
+                      "tone": {
+                        "enum": [
+                          "ok",
+                          "info",
+                          "warn",
+                          "error"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "tone",
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "matched": {
+                  "type": "boolean"
+                },
+                "triggerId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "triggerId",
+                "event",
+                "matched",
+                "items"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "wouldFire": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source",
+          "payload",
+          "headline",
+          "wouldFire",
+          "triggers",
+          "conditions"
+        ],
+        "type": "object"
+      }
+    },
     "createAutomation": {
       "input": {
         "$defs": {
@@ -1941,6 +2167,119 @@
         "type": "object"
       }
     },
+    "explainRun": {
+      "input": {
+        "properties": {
+          "automationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "runId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId",
+          "automationId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "headline": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "actionPath": {
+                  "type": "string"
+                },
+                "clauses": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "actual": {
+                        "type": "string"
+                      },
+                      "error": {
+                        "type": "string"
+                      },
+                      "expression": {
+                        "type": "string"
+                      },
+                      "passed": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "expression"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "run",
+                    "trigger",
+                    "filter",
+                    "condition",
+                    "step"
+                  ],
+                  "type": "string"
+                },
+                "suggestion": {
+                  "type": "string"
+                },
+                "tone": {
+                  "enum": [
+                    "ok",
+                    "info",
+                    "warn",
+                    "error"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "tone",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "verdict": {
+            "enum": [
+              "succeeded",
+              "failed",
+              "cancelled",
+              "running",
+              "waiting",
+              "skipped"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "headline",
+          "items"
+        ],
+        "type": "object"
+      }
+    },
     "getAutomation": {
       "input": {
         "properties": {
@@ -2921,6 +3260,73 @@
         "type": "object"
       }
     },
+    "getExampleScope": {
+      "input": {
+        "properties": {
+          "automationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "triggerEvent": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "automationId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "artifacts": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "runAt": {},
+          "source": {
+            "enum": [
+              "last-run",
+              "sample",
+              "none"
+            ],
+            "type": "string"
+          },
+          "trigger": {
+            "additionalProperties": false,
+            "properties": {
+              "event": {
+                "type": "string"
+              },
+              "payload": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "event",
+              "payload"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "source",
+          "trigger",
+          "artifacts"
+        ],
+        "type": "object"
+      }
+    },
     "getRun": {
       "input": {
         "properties": {
@@ -3276,6 +3682,9 @@
                     "type": "string"
                   },
                   "type": "array"
+                },
+                "supportsDryRun": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -6001,6 +6410,146 @@
           "stderr",
           "durationMs",
           "timedOut"
+        ],
+        "type": "object"
+      }
+    },
+    "testStep": {
+      "input": {
+        "properties": {
+          "action": {
+            "properties": {
+              "action": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "config": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          },
+          "automationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "context": {
+            "properties": {
+              "artifacts": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "trigger": {
+                "properties": {
+                  "event": {
+                    "type": "string"
+                  },
+                  "payload": {
+                    "additionalProperties": {},
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "var": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "mode": {
+            "enum": [
+              "preview",
+              "dryRun",
+              "execute"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "automationId",
+          "action"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact": {},
+          "dryRun": {
+            "additionalProperties": false,
+            "properties": {
+              "payload": {},
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "summary"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "string"
+          },
+          "executed": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "preview",
+              "dryRun",
+              "execute"
+            ],
+            "type": "string"
+          },
+          "needsConfirmation": {
+            "type": "boolean"
+          },
+          "renderedConfig": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "supportsDryRun": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "executed",
+          "supportsDryRun",
+          "needsConfirmation"
         ],
         "type": "object"
       }

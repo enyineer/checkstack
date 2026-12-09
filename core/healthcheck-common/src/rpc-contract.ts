@@ -214,6 +214,10 @@ export const healthCheckContract = {
   // ==========================================================================
 
   getStrategies: proc({
+    docs: {
+      summary: "List the health-check strategy types (for the editor)",
+      description: "Editor utility, readable by any team-scoped health-check manager. Agents use `healthcheck.listCapabilities`.",
+    },
     ai: { coveredBy: "healthcheck.listCapabilities" },
     operationType: "query",
     userType: "authenticated",
@@ -226,6 +230,10 @@ export const healthCheckContract = {
   }).output(z.array(HealthCheckStrategyDtoSchema)),
 
   getCollectors: proc({
+    docs: {
+      summary: "List the collectors available for a strategy (for the editor)",
+      description: "Editor utility, readable by any team-scoped health-check manager. Agents use `healthcheck.listCapabilities`.",
+    },
     ai: { coveredBy: "healthcheck.listCapabilities" },
     operationType: "query",
     userType: "authenticated",
@@ -248,6 +256,13 @@ export const healthCheckContract = {
    * backend - same privilege. The run is central-only and time-bounded.
    */
   testCollectorScript: proc({
+    docs: {
+      summary: "Run a collector script in the sandbox against sample data without saving",
+      sideEffects: [
+        "Executes the script in the sandbox; nothing is stored.",
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "healthcheck.testScript" },
     operationType: "mutation",
     userType: "authenticated",
@@ -318,6 +333,23 @@ export const healthCheckContract = {
     .output(HealthCheckConfigurationSchema.optional()),
 
   createConfiguration: proc({
+    docs: {
+      summary: "Create a health check configuration (not yet assigned to any system)",
+      description: "Creates the reusable check definition. It only runs once assigned to a system with `associateSystem`, or use `createAndAssign` for both in one step.",
+      sideEffects: [
+        "Stores the configuration (secret values are kept as internal secrets, not in the config) and writes an owning-team grant for the creator's team.",
+        "Records an entry in the configuration change log.",
+        "Drops the per-system health status caches and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "A newly added `${{ secrets.NAME }}` reference needs global health-check manage or the secret-reference operate rule.",
+        "Agents use `healthcheck.propose`, which validates the draft first.",
+      ],
+      errors: [
+        { code: "CONFLICT", when: "A collector that forbids duplicates already has an identical check." },
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "healthcheck.propose" },
     operationType: "mutation",
     userType: "authenticated",
@@ -380,6 +412,23 @@ export const healthCheckContract = {
     .output(ValidateConfigurationResultSchema),
 
   updateConfiguration: proc({
+    docs: {
+      summary: "Change a health check configuration",
+      sideEffects: [
+        "Stores the new version; the response redacts secrets.",
+        "Records the before and after diff (secrets redacted) in the configuration change log.",
+        "Drops the per-system health status caches for every system using it and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "Changing a destination (host, url, port, proxy) while keeping a stored secret requires re-entering it unless you may use secrets.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No configuration has this id." },
+        { code: "CONFLICT", when: "The new settings duplicate another check on a collector that forbids duplicates." },
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "healthcheck.update" },
     operationType: "mutation",
     userType: "authenticated",
@@ -410,6 +459,19 @@ export const healthCheckContract = {
     .output(HealthCheckConfigurationSchema),
 
   deleteConfiguration: proc({
+    docs: {
+      summary: "Delete a health check configuration",
+      sideEffects: [
+        "Deletes the configuration and its stored secrets; its system assignments and dependent records are removed by cascade.",
+        "Removes the configuration's team grants.",
+        "Records the deletion in the configuration change log.",
+        "Drops the per-system health status caches and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "healthcheck.delete" },
     operationType: "mutation",
     userType: "authenticated",
@@ -424,6 +486,18 @@ export const healthCheckContract = {
     .output(z.void()),
 
   pauseConfiguration: proc({
+    docs: {
+      summary: "Pause a health check everywhere",
+      sideEffects: [
+        "Marks the configuration paused: scheduled runs are skipped and the check is excluded from system health.",
+        "Recomputes the rollup health of every system it is assigned to; a degraded to healthy recovery closes any SLO downtime it was holding open.",
+        "Records the action in the configuration change log, drops the status caches and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -440,6 +514,18 @@ export const healthCheckContract = {
     .output(z.void()),
 
   resumeConfiguration: proc({
+    docs: {
+      summary: "Resume a paused health check",
+      sideEffects: [
+        "Clears the paused flag so runs resume on the next schedule tick.",
+        "Records the action in the configuration change log, drops the status caches and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "Health is intentionally not recomputed on resume: only a fresh run decides whether the check is still failing.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -671,6 +757,20 @@ export const healthCheckContract = {
     .output(z.object({ environmentIds: z.array(z.string().nullable()) })),
 
   associateSystem: proc({
+    docs: {
+      summary: "Assign a health check to a system, or update the assignment",
+      description: "Upserts the assignment of one configuration to one system: enabled flag, state thresholds, satellites, environments and notification policy.",
+      sideEffects: [
+        "Creates or updates the assignment and records it in the configuration change log.",
+        "When enabled, schedules the recurring run jobs for the system immediately.",
+        "Recomputes the system's rollup health, emits the assignment-changed hook (satellite sync listens) and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "You need manage on the system and read access to the configuration.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -715,6 +815,25 @@ export const healthCheckContract = {
    * by a specific team.
    */
   createAndAssign: proc({
+    docs: {
+      summary: "Create a health check and assign it to one system in one step",
+      sideEffects: [
+        "Creates the configuration and the system assignment atomically.",
+        "Writes an owning-team grant for the creator's team.",
+        "Records \"created\" and \"assigned\" entries in the configuration change log.",
+        "When enabled, schedules the recurring run jobs right away.",
+        "Recomputes the system's rollup health and emits the assignment-changed hook (satellite sync listens).",
+      ],
+      notes: [
+        "A newly added `${{ secrets.NAME }}` reference needs global health-check manage or the secret-reference operate rule.",
+        "Agents use `healthcheck.propose`.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      errors: [
+        { code: "CONFLICT", when: "A collector that forbids duplicates already has an identical check." },
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "healthcheck.propose" },
     operationType: "mutation",
     userType: "authenticated",
@@ -782,6 +901,17 @@ export const healthCheckContract = {
     .output(z.void()),
 
   disassociateSystem: proc({
+    docs: {
+      summary: "Remove a health check from a system",
+      sideEffects: [
+        "Deletes the assignment and records \"unassigned\" in the configuration change log.",
+        "Drops the system's status cache, emits the assignment-changed hook and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -831,6 +961,16 @@ export const healthCheckContract = {
     ),
 
   updateRetentionConfig: proc({
+    docs: {
+      summary: "Set how long raw run data is kept for one system and check",
+      sideEffects: [
+        "Stores the retention settings used by the retention job for that assignment.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -1477,6 +1617,10 @@ export const healthCheckContract = {
    * metrics, and suppression-agnostic maintenance state.
    */
   getHealthState: proc({
+    docs: {
+      summary: "Read the current health state for a system, optionally for one check (service only)",
+      description: "Backend-to-backend read for the automation engine and other plugins. `transitionWindowMinutes` (default 60) sets the window for `transitionsInWindow`.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1497,6 +1641,14 @@ export const healthCheckContract = {
    * evaluation timestamp.
    */
   getBulkHealthState: proc({
+    docs: {
+      summary: "Read the health state of many systems at once (service only)",
+      description: "Bulk form of `getHealthState` for the automation engine.",
+      notes: [
+        "Capped at the maximum bulk system id count.",
+        "Uses POST so the id list travels in the body.",
+      ],
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1512,6 +1664,13 @@ export const healthCheckContract = {
     .output(z.object({ states: z.record(z.string(), HealthStateSchema) })),
 
   getRunsForAnalysis: proc({
+    docs: {
+      summary: "Fetch recent runs per assignment for statistical analysis (service only)",
+      description: "Backend-to-backend feed for the anomaly engine.",
+      notes: [
+        "`limitPerAssignment` caps runs per assignment (default 200, max 1000).",
+      ],
+    },
     operationType: "query",
     userType: "service",
     access: [],

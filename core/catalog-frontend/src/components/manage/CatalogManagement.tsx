@@ -58,6 +58,7 @@ import {
 import { SystemsTab } from "./SystemsTab";
 import { GroupsTab } from "./GroupsTab";
 import { EnvironmentsTab } from "./EnvironmentsTab";
+import { catalogContract } from "@checkstack/catalog-common";
 
 /** Which management list to show: a mode of the Systems / Groups / Environments pages. */
 export type CatalogManagementSection = "systems" | "groups" | "environments";
@@ -570,6 +571,19 @@ export const CatalogManagement = ({
       <TipBanner
         plugin={catalogPluginMetadata}
         id="config.intro"
+        // The text points at adding systems: people who cannot create one see
+        // the same explanation without the "start here" push.
+        gate={{ procedure: catalogContract.createSystem }}
+        readOnly={{
+          title: "The catalog is your inventory",
+          description: (
+            <>
+              A system is a thing you monitor; groups bundle systems by team or
+              domain, and environments tag where they run. Health checks, SLOs
+              and incidents attach to these systems. <CatalogLearnMore />
+            </>
+          ),
+        }}
         title="Start here: the catalog is your inventory"
         description={
           <>

@@ -69,4 +69,13 @@ export const loadSystemMemoryButton = () =>
   import("./components/SystemMemoryButton").then((m) => ({
     default: m.SystemMemoryButton,
   }));
+export {
+  getPendingAssistantRequest,
+  clearAssistantRequest,
+} from "./lib/assistant-request";
+export {
+  useOpenAssistant,
+  type AssistantRequest,
+  type AssistantContextBlock,
+} from "./open-assistant";
 export type { SystemMemoryButtonProps } from "./components/SystemMemoryButton";

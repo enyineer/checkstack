@@ -18,6 +18,7 @@ import { registerVersionedRouter } from "./versioned-router";
 import { rootLogger } from "../logger";
 import { db, lockPool } from "../db";
 import { jwtService } from "../services/jwt";
+import { createRpcClientAsUser, resolveUserPrincipal } from "./user-principal";
 import {
   CoreHealthCheckRegistry,
   createScopedHealthCheckRegistry,
@@ -68,12 +69,14 @@ export function registerCoreServices({
   pluginRpcRouters,
   pluginHttpHandlers,
   pluginContractRegistry,
+  getPluginTitle,
 }: {
   registry: ServiceRegistry;
   adminPool: Pool;
   pluginRpcRouters: Map<string, unknown>;
   pluginHttpHandlers: Map<string, (req: Request) => Promise<Response>>;
   pluginContractRegistry: Map<string, unknown>;
+  getPluginTitle?: (pluginId: string) => string | undefined;
 }): {
   collectorRegistry: CoreCollectorRegistry;
   wsStore: WebSocketRouteStoreImpl;
@@ -193,6 +196,29 @@ export function registerCoreServices({
               // SECURITY: Fail-Closed - never fall back to a broader principal.
               rootLogger.error(
                 `[auth] app-principal enrichment failed for ${payload.appPrincipal}; denying. Error: ${error}`,
+              );
+              return;
+            }
+          }
+
+          // User-principal token: minted by `rpcClientAsUser` for trusted
+          // infrastructure that verified a person out of band (a signed chat
+          // button click mapped to a linked user). See `user-principal.ts`.
+          if (payload && typeof payload.userPrincipal === "string") {
+            try {
+              const platformClient = await registry.get(
+                coreServices.rpcClient,
+                { pluginId: "core" },
+              );
+              return await resolveUserPrincipal({
+                userId: payload.userPrincipal,
+                authClient: platformClient.forPlugin(AuthApi),
+                logger: rootLogger,
+              });
+            } catch (error) {
+              // SECURITY: fail closed.
+              rootLogger.error(
+                `[auth] user-principal resolution failed; denying. Error: ${error}`,
               );
               return;
             }
@@ -533,6 +559,18 @@ export function registerCoreServices({
     };
   });
 
+  // 5c. User-scoped RPC Client Factory (see `coreServices.rpcClientAsUser`).
+  // Mints a short-lived user-principal token PER REQUEST; the receiving
+  // `authenticate` resolves it live through `auth.enrichUserPrincipal`.
+  registry.registerFactory(coreServices.rpcClientAsUser, () =>
+    createRpcClientAsUser({
+      apiBaseUrl: process.env.INTERNAL_URL || "http://localhost:3000",
+      sign: (payload) => jwtService.sign(payload, "5m"),
+      createClient: ({ baseUrl, fetch: authedFetch }) =>
+        createVersionedRpcClient({ baseUrl, fetch: authedFetch }),
+    }),
+  );
+
   // 6. Health Check Registry (Scoped Factory - auto-prefixes strategy IDs with pluginId)
   const globalHealthCheckRegistry = new CoreHealthCheckRegistry();
   registry.registerFactory(coreServices.healthCheckRegistry, (metadata) =>
@@ -560,6 +598,7 @@ export function registerCoreServices({
   // project procedures into AI tools without importing any plugin's *-common.
   const globalContractRegistry = createContractRegistry({
     contracts: pluginContractRegistry,
+    getPluginTitle,
   });
   registry.registerFactory(
     coreServices.contractRegistry,

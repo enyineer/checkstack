@@ -121,6 +121,10 @@ export const incidentContract = {
    * `listIncidents`, so this can never be more permissive than the list.
    */
   resolveIncidentRefs: proc({
+    docs: {
+      summary: "Check which incident ids in a set the caller can read (for mention rendering)",
+      description: "Public so mentions render as links only when the viewer can open the incident. Echoes back the readable ids; `incident.list` already returns readable incidents with titles.",
+    },
     ai: {
       exclude:
         "UI plumbing for viewability-aware mention rendering; it only echoes back which of the given ids are readable, and incident.list already returns readable incidents with their titles.",
@@ -267,6 +271,21 @@ export const incidentContract = {
 
   /** Create a new incident */
   createIncident: proc({
+    docs: {
+      summary: "Report a new incident on one or more systems",
+      sideEffects: [
+        "Creates the incident (with its optional initial message) and writes an owning-team grant for the creator's team.",
+        "Fires the incident created trigger for automations.",
+        "Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients.",
+        "Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes.",
+        "Notifies subscribers of every affected system and their parent groups with the title, severity and initial message.",
+      ],
+      notes: [
+        "You need manage on each referenced system, or a create-capability grant on incidents.",
+        "The incident can carry a health override that forces the affected systems' derived health.",
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "incident.create" },
     operationType: "mutation",
     userType: "authenticated",
@@ -293,6 +312,22 @@ export const incidentContract = {
 
   /** Update an existing incident */
   updateIncident: proc({
+    docs: {
+      summary: "Change an incident's title, severity, status, systems or health override",
+      sideEffects: [
+        "Fires the incident updated trigger when state changed (the resolved trigger when it moves to resolved).",
+        "Invalidates the incident caches for the affected systems and broadcasts a realtime refresh signal to open clients.",
+        "Emits the `incident.lifecycle.changed` hook, which SLO downtime tracking consumes.",
+        "Notifies subscribers of the affected systems that the incident was updated.",
+      ],
+      notes: [
+        "Systems newly added via `systemIds` need manage on each added system unless you hold the global manage rule.",
+        "Repeating the call sends the subscriber notification again.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No incident has this id." },
+      ],
+    },
     ai: { coveredBy: "incident.update" },
     operationType: "mutation",
     userType: "authenticated",
@@ -311,6 +346,19 @@ export const incidentContract = {
 
   /** Add a status update to an incident */
   addUpdate: proc({
+    docs: {
+      summary: "Post a status update on an incident, optionally changing its status",
+      sideEffects: [
+        "Appends the update to the incident timeline and, with `statusChange`, moves the incident to that status.",
+        "Fires the incident updated trigger, or the resolved trigger on a transition to resolved.",
+        "Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook.",
+        "Notifies subscribers with the update message: \"resolved\" when it moves to resolved, \"reopened\" when it leaves resolved, otherwise \"updated\".",
+      ],
+      notes: [
+        "An update with visibility `internal` never reaches subscribers.",
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "incident.addUpdate" },
     operationType: "mutation",
     userType: "authenticated",
@@ -331,6 +379,21 @@ export const incidentContract = {
    * re-derives the incident's status. Sets `editedAt`.
    */
   editUpdate: proc({
+    docs: {
+      summary: "Edit a posted incident update in place",
+      sideEffects: [
+        "Rewrites the update; editing the latest update's status re-derives the incident status.",
+        "Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook.",
+      ],
+      notes: [
+        "Subscribers are not notified again.",
+        "With respond-only access you may edit only updates you posted; manage access edits any.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "The incident or update does not exist." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -358,6 +421,18 @@ export const incidentContract = {
    * `incidentId` so an update id cannot be paired with a foreign incident.
    */
   deleteUpdate: proc({
+    docs: {
+      summary: "Delete an update from an incident timeline",
+      sideEffects: [
+        "Removes the update; deleting the latest status-bearing update re-derives the incident status.",
+        "Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook.",
+      ],
+      notes: [
+        "Returns `success: false` when the incident or update does not exist.",
+        "Subscribers are not notified.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "incident.deleteUpdate" },
     operationType: "mutation",
     userType: "authenticated",
@@ -370,6 +445,17 @@ export const incidentContract = {
 
   /** Resolve an incident (sets status to resolved) */
   resolveIncident: proc({
+    docs: {
+      summary: "Resolve an incident, optionally with a closing message",
+      sideEffects: [
+        "Sets the status to resolved and fires the incident resolved trigger.",
+        "Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook.",
+        "Notifies subscribers of the affected systems that the incident is resolved, including the message.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No incident has this id." },
+      ],
+    },
     ai: { coveredBy: "incident.resolve" },
     operationType: "mutation",
     userType: "authenticated",
@@ -383,6 +469,19 @@ export const incidentContract = {
 
   /** Add a hotlink (e.g. Jira ticket, runbook) to an incident */
   addLink: proc({
+    docs: {
+      summary: "Attach a hotlink (ticket, runbook) to an incident",
+      sideEffects: [
+        "Stores the link and invalidates the incident caches.",
+      ],
+      notes: [
+        "No subscriber notification and no realtime signal.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No incident has this id." },
+      ],
+      idempotent: false,
+    },
     ai: { coveredBy: "incident.addLink" },
     operationType: "mutation",
     userType: "authenticated",
@@ -402,6 +501,16 @@ export const incidentContract = {
    * paired with a foreign incident the caller happens to manage.
    */
   updateLink: proc({
+    docs: {
+      summary: "Edit an incident link's label or URL",
+      sideEffects: [
+        "Updates the link and invalidates the incident caches.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "The link does not exist." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -418,6 +527,16 @@ export const incidentContract = {
 
   /** Remove a hotlink from an incident */
   removeLink: proc({
+    docs: {
+      summary: "Remove a link from an incident",
+      sideEffects: [
+        "Deletes the link and invalidates the incident caches.",
+      ],
+      notes: [
+        "Scoped to the incident: a link id of another incident matches nothing and returns `success: false`.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "incident.removeLink" },
     operationType: "mutation",
     userType: "authenticated",
@@ -435,6 +554,18 @@ export const incidentContract = {
 
   /** Delete an incident */
   deleteIncident: proc({
+    docs: {
+      summary: "Permanently delete an incident",
+      sideEffects: [
+        "Deletes the incident with its updates and links, and removes its team grants.",
+        "Invalidates the incident caches, broadcasts a realtime refresh signal to open clients. and emits the lifecycle hook with action deleted.",
+      ],
+      notes: [
+        "Returns `success: false` when the incident does not exist.",
+        "Subscribers are not notified; resolve the incident instead to tell them it is over.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "incident.delete" },
     operationType: "mutation",
     userType: "authenticated",
@@ -458,6 +589,17 @@ export const incidentContract = {
    * hard failure of the whole batch.
    */
   bulkDeleteIncidents: proc({
+    docs: {
+      summary: "Delete several incidents at once",
+      sideEffects: [
+        "Each deleted incident has the same effects as `deleteIncident`.",
+      ],
+      notes: [
+        "Only incidents you can manage are deleted; others are reported per id as forbidden.",
+        "Missing ids are reported, not fatal.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
@@ -480,6 +622,17 @@ export const incidentContract = {
    * returned. Already-resolved or missing ids are reported, never fatal.
    */
   bulkResolveIncidents: proc({
+    docs: {
+      summary: "Resolve several incidents at once with an optional shared message",
+      sideEffects: [
+        "Each resolved incident has the same effects as `resolveIncident`, including subscriber notifications.",
+      ],
+      notes: [
+        "Only incidents you can manage are resolved; others are reported per id as forbidden.",
+        "Already-resolved or missing ids are reported, not fatal.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -499,6 +652,10 @@ export const incidentContract = {
    * Used by the health check system to suppress notifications during acknowledged incidents.
    */
   hasActiveIncidentWithSuppression: proc({
+    docs: {
+      summary: "Check whether a system has an active incident that suppresses notifications (service only)",
+      description: "Backend-to-backend read used to mute health notifications while a suppressing incident is open.",
+    },
     operationType: "query",
     userType: "service",
     access: [incidentAccess.incident.read],
@@ -515,6 +672,13 @@ export const incidentContract = {
    * never appear, so an override auto-lifts the moment its incident resolves.
    */
   getActiveHealthOverrides: proc({
+    docs: {
+      summary: "Read the health overrides of active incidents for a set of systems (service only)",
+      description: "Used by the health-check plugin to fold incident overrides into a system's derived health, worst status wins. Deliberately uncached so an override lifts the moment an incident is edited or resolved.",
+      notes: [
+        "At most 1000 system ids per call; uses POST so the ids travel in the body.",
+      ],
+    },
     operationType: "query",
     userType: "service",
     access: [incidentAccess.incident.read],

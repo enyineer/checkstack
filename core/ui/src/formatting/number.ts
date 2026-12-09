@@ -104,3 +104,21 @@ export function formatPercent(value: number, opts: FormatPercentOptions = {}): s
   });
   return `${formatted}%`;
 }
+
+/**
+ * Format a SHARE of a whole (a slice of a distribution, "98% of runs") given as
+ * a 0-1 fraction. Unlike `formatPercent` it never lies about the edges: a
+ * non-zero share is never "0%" (it reads "<0.1%"), a share just below 100% is
+ * never "100%" (">99.9%"), small shares keep one decimal ("0.4%", "5.3%") and
+ * the rest are whole numbers. Zero reads "0%". Non-finite input gives "".
+ */
+export function formatShare({ fraction }: { fraction: number }): string {
+  if (!Number.isFinite(fraction)) return "";
+  const percent = Math.min(1, Math.max(0, fraction)) * 100;
+  if (percent === 0) return "0%";
+  if (percent < 0.1) return "<0.1%";
+  if (percent > 99.9 && percent < 100) return ">99.9%";
+  if (percent >= 10) return `${Math.round(percent)}%`;
+  const rounded = Math.round(percent * 10) / 10;
+  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}%`;
+}

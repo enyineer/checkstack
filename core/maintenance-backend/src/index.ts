@@ -78,6 +78,8 @@ import {
   maintenanceEntityStateSchema,
   type MaintenanceEntityState,
 } from "./entity";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { maintenanceTourContribution } from "@checkstack/maintenance-common";
 
 // Queue and job constants
 const STATUS_TRANSITION_QUEUE = "maintenance-status-transitions";
@@ -96,6 +98,8 @@ const noopAutomationWrite: AutomationWriteFollowUp = async () => {};
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(maintenanceTourContribution);
     // Describe this plugin's dashboard building blocks to AI agents.
     const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
     dashboardBlocks.registerWidget(

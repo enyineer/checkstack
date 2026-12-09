@@ -82,6 +82,10 @@ export const commandContract = {
    * Returns results filtered by user access rules.
    */
   search: proc({
+    docs: {
+      summary: "Search navigation entries and commands for the command palette",
+      description: "Public so the palette works before sign-in; results are filtered to what the caller may open. Agents use the dedicated read tools and `command.findSettings` instead.",
+    },
     ai: {
       exclude:
         "Command-palette plumbing (navigation entries and commands for the UI). Agents use the dedicated read tools and {{tool:command.findSettings}} instead.",
@@ -105,6 +109,10 @@ export const commandContract = {
    * Returns commands filtered by user access rules.
    */
   getCommands: proc({
+    docs: {
+      summary: "List the command palette's keyboard shortcuts and UI commands",
+      description: "Public so the palette works before sign-in. Agents use the dedicated tools for each action instead.",
+    },
     ai: {
       exclude:
         "Command-palette plumbing (keyboard shortcuts and UI commands). Agents use the dedicated tools for each action instead.",

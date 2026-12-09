@@ -21,6 +21,7 @@ import type {
   ActionDefinition,
   TriggerDefinition,
 } from "@checkstack/automation-backend";
+import { dryRunPlan, dryRunProblems } from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
 
@@ -142,6 +143,30 @@ export const notificationSendArtifactType = {
  * fan-out + per-attempt persistence + delivered/failed hook emission as a
  * code-driven send. The service account must hold `notification.send`.
  */
+/**
+ * The exact `sendTransactional` input for a config. Shared by `execute` and
+ * `dryRun` so the dry-run payload cannot drift from the real send.
+ */
+export function planNotificationSend({
+  config,
+}: {
+  config: NotificationSendConfig;
+}) {
+  const action =
+    config.actionLabel && config.actionUrl
+      ? { label: config.actionLabel, url: config.actionUrl }
+      : undefined;
+  return {
+    userId: config.userId,
+    notification: {
+      title: config.title,
+      body: config.body,
+      importance: config.importance,
+      action,
+    },
+  };
+}
+
 export const notificationSendAction: ActionDefinition<
   NotificationSendConfig,
   NotificationSendArtifact
@@ -157,22 +182,33 @@ export const notificationSendAction: ActionDefinition<
     schema: notificationSendConfigSchema,
   }),
   produces: "send_result",
+  // Sends nothing and persists no attempt: validates the input and shows the
+  // exact `sendTransactional` input. The recipient's existence is not checked:
+  // the user directory is not readable by a service account.
+  dryRun: async ({ config }) => {
+    const problems: string[] = [];
+    if (config.userId.trim().length === 0) {
+      problems.push("No recipient: userId is empty.");
+    }
+    if ((config.actionLabel && !config.actionUrl) || (!config.actionLabel && config.actionUrl)) {
+      problems.push(
+        "actionLabel and actionUrl must be set together; otherwise the action button is dropped.",
+      );
+    }
+    if (problems.length > 0) return dryRunProblems({ problems });
+    return dryRunPlan({
+      summary: `Would send "${config.title}" (${config.importance ?? "info"}) to user ${config.userId} through their enabled delivery strategies.`,
+      payload: planNotificationSend({ config }),
+      externalId: config.userId,
+      artifact: { userId: config.userId, deliveredCount: 0, results: [] },
+    });
+  },
   execute: async ({ config, logger, rpcClient }) => {
     const notificationClient = rpcClient.forPlugin(NotificationApi);
-    const action =
-      config.actionLabel && config.actionUrl
-        ? { label: config.actionLabel, url: config.actionUrl }
-        : undefined;
     try {
-      const result = await notificationClient.sendTransactional({
-        userId: config.userId,
-        notification: {
-          title: config.title,
-          body: config.body,
-          importance: config.importance,
-          action,
-        },
-      });
+      const result = await notificationClient.sendTransactional(
+        planNotificationSend({ config }),
+      );
       logger.info(
         `Automation sent notification to ${config.userId} (${result.deliveredCount} delivered)`,
       );

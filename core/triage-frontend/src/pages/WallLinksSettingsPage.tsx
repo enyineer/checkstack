@@ -226,7 +226,7 @@ function CreateWallLinkDialog({
               });
             }}
           >
-            <div className="relative space-y-2" id="field-name">
+            <div className="space-y-2" id="field-name">
               <Label htmlFor="wall-link-name">Name</Label>
               <Input
                 id="wall-link-name"
@@ -237,20 +237,18 @@ function CreateWallLinkDialog({
                 aria-invalid={errors.name !== undefined}
                 aria-describedby={errors.name ? "wall-link-name-error" : undefined}
               />
-              {/* Out of flow, inside the form's own gap to the next field: it
-                  adds no empty line while valid, and showing it on blur moves
+              {/* In flow with one line always reserved: the message never
+                  overlaps the next field, and showing it on blur moves
                   nothing (a layout that grows between mouse-down and
                   mouse-up swallows the click on the control under the
                   pointer). */}
-              {errors.name && (
-                <p
-                  id="wall-link-name-error"
-                  role="alert"
-                  className="absolute left-0 top-full text-xs leading-4 text-destructive"
-                >
-                  {errors.name}
-                </p>
-              )}
+              <p
+                id="wall-link-name-error"
+                role={errors.name ? "alert" : undefined}
+                className="min-h-4 text-xs leading-4 text-destructive"
+              >
+                {errors.name}
+              </p>
             </div>
             {viewChoices.length > 0 && (
               <div className="space-y-2" id="field-view">
@@ -308,7 +306,7 @@ function CreateWallLinkDialog({
                   labelledBy="wall-link-scope-label"
                   searchPlaceholder="Search teams..."
                   emptyText="You are not in any team"
-                  countLabel={(count) => `${count} team(s) selected`}
+                  countLabel={(count) => `${count} ${count === 1 ? "team" : "teams"} selected`}
                 />
               )}
               <p className="text-xs text-muted-foreground">

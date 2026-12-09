@@ -1,5 +1,5 @@
 import React from "react";
-import { cn } from "@checkstack/ui";
+import { cn, formatDateTime } from "@checkstack/ui";
 import { EnvironmentPill, SourcePill } from "./EnvironmentPill";
 import { HealthCheckSparkline } from "./HealthCheckSparkline";
 import { HealthStatusPill } from "./HealthStatusPill";
@@ -164,7 +164,7 @@ export const HealthCheckOverviewRow: React.FC<{
             className="text-[11px] leading-none text-muted-foreground"
             title={
               item.lastSuccessfulRunAt
-                ? `Last healthy run: ${item.lastSuccessfulRunAt.toLocaleString()}`
+                ? `Last healthy run: ${formatDateTime(item.lastSuccessfulRunAt)}`
                 : "No successful run recorded yet"
             }
           >

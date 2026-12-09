@@ -1,5 +1,10 @@
 import "@checkstack/test-utils-frontend/setup";
 import { describe, expect, it } from "bun:test";
+import { fireEvent } from "@testing-library/react";
+import {
+  getPendingAssistantRequest,
+  clearAssistantRequest,
+} from "@checkstack/ai-frontend";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { AutomationsEmptyState } from "./AutomationsEmptyState";
@@ -17,12 +22,16 @@ describe("AutomationsEmptyState", () => {
     expect(
       getByRole("link", { name: /Start from a template/ }).getAttribute("href"),
     ).toBe("/automations/templates");
-    expect(
-      getByRole("link", { name: /Describe it to the assistant/ }).getAttribute(
-        "href",
-      ),
-    ).toBe("/assistant");
+    expect(getByRole("button", { name: /Describe it to the assistant/ })).toBeTruthy();
     expect(getByRole("link", { name: /Start blank/ })).toBeTruthy();
+  });
+
+  it("opens the assistant pre-filled with the example prompt", () => {
+    const { getByRole } = renderIt({ systemFilter: false, canCreate: true });
+    fireEvent.click(getByRole("button", { name: /Describe it to the assistant/ }));
+    const pending = getPendingAssistantRequest();
+    expect(pending?.text).toContain("critical incident");
+    if (pending) clearAssistantRequest({ id: pending.id });
   });
 
   it("shows no create actions to a viewer", () => {

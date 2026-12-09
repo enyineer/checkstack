@@ -1,0 +1,165 @@
+import "@checkstack/test-utils-frontend/setup";
+import { describe, expect, it, mock } from "bun:test";
+import { fireEvent, render } from "@testing-library/react";
+import { TourChapterListView } from "./TourChapterListView";
+import { TourChapterShell } from "./TourChapterShell";
+import { TourHelpMenuSectionView } from "./TourHelpMenuSectionView";
+import { TourPromptView } from "./TourPromptView";
+import { TourStepView } from "./TourStepView";
+import { TourWelcomeCardView } from "./TourWelcomeCardView";
+import type { ChapterCardData } from "./view-types";
+
+const chapters: ChapterCardData[] = [
+  { id: "incident.respond", title: "Incidents", promise: "Declare incidents.", level: "operate", state: "new" },
+  { id: "slo.objectives", title: "SLOs", promise: "See targets.", level: "view", state: "done" },
+];
+
+describe("level badge", () => {
+  it("shows nothing about levels, except when the person can only view", () => {
+    const { queryByText, rerender } = render(
+      <TourChapterListView chapters={chapters} onOpen={() => {}} heading="What you can do" />,
+    );
+    for (const jargon of ["Editing", "Administering", "Responding", "Viewing"]) {
+      expect(queryByText(jargon)).toBeNull();
+    }
+    expect(queryByText("You can view")).toBeNull();
+    rerender(
+      <TourChapterListView
+        chapters={[{ ...chapters[1], state: "new", viewOnly: true }]}
+        onOpen={() => {}}
+        heading="What you can do"
+      />,
+    );
+    expect(queryByText("You can view")).not.toBeNull();
+  });
+});
+
+describe("progress counter", () => {
+  it("counts every step of the chapter, not only the detected ones", () => {
+    const { getByText } = render(
+      <TourChapterShell chapter={chapters[0]} doneCount={1} total={3} onBack={() => {}} onMarkDone={() => {}}>
+        <li>step</li>
+      </TourChapterShell>,
+    );
+    expect(getByText("1 of 3 done")).not.toBeNull();
+  });
+});
+
+describe("TourWelcomeCardView", () => {
+  it("offers each chapter, the full tour and Not now", () => {
+    const onShow = mock();
+    const onFullTour = mock();
+    const onNotNow = mock();
+    const { getByLabelText, getByText } = render(
+      <TourWelcomeCardView chapters={chapters} onShow={onShow} onFullTour={onFullTour} onNotNow={onNotNow} />,
+    );
+    fireEvent.click(getByLabelText("Show me: Incidents"));
+    expect(onShow).toHaveBeenCalledWith({ chapterId: "incident.respond" });
+    fireEvent.click(getByText("Take the full tour"));
+    expect(onFullTour).toHaveBeenCalled();
+    fireEvent.click(getByText("Not now"));
+    expect(onNotNow).toHaveBeenCalled();
+  });
+
+  it("is not a modal: it is a labelled region of the page", () => {
+    const { container } = render(
+      <TourWelcomeCardView chapters={chapters} onShow={() => {}} onFullTour={() => {}} onNotNow={() => {}} />,
+    );
+    expect(container.querySelector("[role=dialog]")).toBeNull();
+    expect(container.querySelector("section[aria-labelledby]")).not.toBeNull();
+  });
+});
+
+describe("TourPromptView", () => {
+  const items = [
+    { chapterId: "incident.respond", title: "Incidents", promise: "Declare incidents.", reason: "gained-access" as const },
+    { chapterId: "slo.objectives", title: "SLOs", promise: "See targets.", reason: "new-chapter" as const },
+  ];
+
+  it("batches everything new with Show me, Later and Don't ask again per chapter", () => {
+    const onShow = mock();
+    const onLater = mock();
+    const onNeverAgain = mock();
+    const { getByLabelText, getByText } = render(
+      <TourPromptView items={items} onShow={onShow} onLater={onLater} onNeverAgain={onNeverAgain} onDismiss={() => {}} />,
+    );
+    expect(getByText("You can do more here now")).not.toBeNull();
+    fireEvent.click(getByLabelText("Show me: Incidents"));
+    fireEvent.click(getByLabelText("Later: SLOs"));
+    fireEvent.click(getByLabelText("Don't ask again: SLOs"));
+    expect(onShow).toHaveBeenCalledWith({ chapterId: "incident.respond" });
+    expect(onLater).toHaveBeenCalledWith({ chapterId: "slo.objectives" });
+    expect(onNeverAgain).toHaveBeenCalledWith({ chapterId: "slo.objectives" });
+  });
+
+  it("closes with the X (which snoozes everything)", () => {
+    const onDismiss = mock();
+    const { getByLabelText } = render(
+      <TourPromptView items={items} onShow={() => {}} onLater={() => {}} onNeverAgain={() => {}} onDismiss={onDismiss} />,
+    );
+    fireEvent.click(getByLabelText("Ask me later"));
+    expect(onDismiss).toHaveBeenCalled();
+  });
+});
+
+describe("TourChapterListView and the help menu section", () => {
+  it("marks new chapters and opens one", () => {
+    const onOpen = mock();
+    const { getByText, queryAllByText } = render(
+      <TourChapterListView chapters={chapters} onOpen={onOpen} heading="What you can do" />,
+    );
+    expect(queryAllByText("New")).toHaveLength(1);
+    fireEvent.click(getByText("Incidents"));
+    expect(onOpen).toHaveBeenCalledWith({ chapterId: "incident.respond" });
+  });
+
+  it("explains an empty list instead of showing nothing", () => {
+    const { getByText } = render(<TourChapterListView chapters={[]} onOpen={() => {}} />);
+    expect(getByText(/nothing to tour with your current access/i)).not.toBeNull();
+  });
+
+  it("lists the chapters in the help menu with the new ones counted", () => {
+    const onOpenChapter = mock();
+    const onOpenAll = mock();
+    const { getByText } = render(
+      <TourHelpMenuSectionView chapters={chapters} onOpenAll={onOpenAll} onOpenChapter={onOpenChapter} />,
+    );
+    expect(getByText("1 new for you")).not.toBeNull();
+    fireEvent.click(getByText("Incidents (new)"));
+    expect(onOpenChapter).toHaveBeenCalledWith({ chapterId: "incident.respond" });
+    fireEvent.click(getByText("Open the tour"));
+    expect(onOpenAll).toHaveBeenCalled();
+  });
+});
+
+describe("TourStepView", () => {
+  const step = { id: "a", title: "Declare one", text: "Open an incident.", canOpen: true, hasAnchor: true };
+
+  it("offers Show me where and Open it, and the action only when allowed", () => {
+    const onOpen = mock();
+    const onAction = mock();
+    const { queryByText, rerender, getByText } = render(
+      <ol>
+        <TourStepView step={step} index={0} active onSelect={() => {}} onOpen={onOpen} onAction={onAction} />
+      </ol>,
+    );
+    expect(queryByText("Show me where")).not.toBeNull();
+    expect(queryByText("Report incident")).toBeNull();
+    fireEvent.click(getByText("Open it"));
+    expect(onOpen).toHaveBeenCalled();
+    rerender(
+      <ol>
+        <TourStepView
+          step={{ ...step, action: { label: "Report incident" } }}
+          index={0}
+          active
+          onSelect={() => {}}
+          onOpen={onOpen}
+          onAction={onAction}
+        />
+      </ol>,
+    );
+    fireEvent.click(getByText("Report incident"));
+    expect(onAction).toHaveBeenCalled();
+  });
+});

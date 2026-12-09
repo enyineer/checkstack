@@ -12,14 +12,21 @@
  */
 import { z } from "zod";
 import { configString, Versioned, type EventBus } from "@checkstack/backend-api";
-import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
+import {
+  CATALOG_SYSTEM_OPTIONS_RESOLVER,
+  CatalogApi,
+} from "@checkstack/catalog-common";
 import type {
   ActionDefinition,
   ArtifactTypeDefinition,
   EntityHandle,
   TriggerDefinition,
 } from "@checkstack/automation-backend";
-import { makeEntityDrivenTriggerSetup } from "@checkstack/automation-backend";
+import {
+  dryRunPlan,
+  dryRunProblems,
+  makeEntityDrivenTriggerSetup,
+} from "@checkstack/automation-backend";
 import {
   IncidentSeverityEnum,
   IncidentStatusEnum,
@@ -279,6 +286,37 @@ function resolveIncidentId(
   return;
 }
 
+/**
+ * The exact input handed to `service.createIncident`. Shared by `execute` and
+ * `dryRun` so the dry-run payload cannot drift from the real write.
+ */
+export function planIncidentCreate({
+  config,
+}: {
+  config: z.infer<typeof incidentCreateConfigSchema>;
+}) {
+  return {
+    title: config.title,
+    description: config.description,
+    severity: config.severity,
+    systemIds: config.systemIds,
+    initialMessage: config.initialMessage,
+    suppressNotifications: config.suppressNotifications,
+  };
+}
+
+/** The timeline entry `update_status` posts (a generic note when none given). */
+export function planStatusMessage({
+  config,
+}: {
+  config: z.infer<typeof incidentUpdateStatusConfigSchema>;
+}): string {
+  return config.message ?? `Status changed to ${config.status}`;
+}
+
+const NO_INCIDENT_ERROR =
+  "No incidentId given and no upstream incident artifact found";
+
 // ─── Actions ───────────────────────────────────────────────────────────
 
 export interface IncidentActionDeps {
@@ -320,15 +358,48 @@ export function createIncidentActions(
       schema: incidentCreateConfigSchema,
     }),
     produces: "incident",
+    // Reads the systems (as the service account) and, with dedupe, the open
+    // incident. Writes nothing and emits no lifecycle event.
+    dryRun: async ({ config, rpcClient }) => {
+      const problems: string[] = [];
+      const catalog = rpcClient.forPlugin(CatalogApi);
+      for (const systemId of config.systemIds) {
+        const system = await catalog
+          .getSystem({ systemId })
+          .catch(() => null);
+        if (!system) {
+          problems.push(
+            `System ${systemId} was not found or the service account may not read it.`,
+          );
+        }
+      }
+      if (problems.length > 0) return dryRunProblems({ problems });
+      const createInput = planIncidentCreate({ config });
+      if (config.dedupe_open_for_system) {
+        const open = await service.findActiveIncidentForSystem(
+          config.systemIds[0]!,
+        );
+        if (open) {
+          return dryRunPlan({
+            summary: `Would reuse the already-open incident ${open.id} on system ${config.systemIds[0]} instead of opening a new one.`,
+            payload: { reuse: true, incidentId: open.id, status: open.status },
+            externalId: open.id,
+            artifact: {
+              incidentId: open.id,
+              status: open.status,
+              severity: open.severity,
+              systemIds: open.systemIds,
+            },
+          });
+        }
+      }
+      return dryRunPlan({
+        summary: `Would open a ${config.severity} incident "${config.title}" on ${config.systemIds.length} system(s).`,
+        payload: { reuse: false, incident: createInput },
+      });
+    },
     execute: async ({ config, logger, runId }) => {
-      const createInput = {
-        title: config.title,
-        description: config.description,
-        severity: config.severity,
-        systemIds: config.systemIds,
-        initialMessage: config.initialMessage,
-        suppressNotifications: config.suppressNotifications,
-      };
+      const createInput = planIncidentCreate({ config });
       const handle = getIncidentEntity?.();
 
       // Per-system dedup (opt-in): if an open incident already exists on
@@ -451,12 +522,33 @@ export function createIncidentActions(
       schema: incidentResolveConfigSchema,
     }),
     consumes: ["incident"],
+    dryRun: async ({ config, consumedArtifacts }) => {
+      const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
+      if (!incidentId) return dryRunProblems({ problems: [`${NO_INCIDENT_ERROR}.`] });
+      const incident = await service.getIncident(incidentId);
+      if (!incident) {
+        return dryRunProblems({ problems: [`Incident ${incidentId} not found.`] });
+      }
+      return dryRunPlan({
+        summary:
+          incident.status === "resolved"
+            ? `Incident ${incidentId} is already resolved; resolving it again changes nothing.`
+            : `Would resolve incident "${incident.title}" (${incidentId}).`,
+        payload: {
+          incidentId,
+          before: { status: incident.status },
+          after: { status: "resolved" },
+          message: config.message,
+        },
+        externalId: incidentId,
+      });
+    },
     execute: async ({ config, consumedArtifacts, logger, runId }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) {
         return {
           success: false,
-          error: "No incidentId given and no upstream incident artifact found",
+          error: NO_INCIDENT_ERROR,
         };
       }
       // Guard existence BEFORE the driven write so `apply` never throws on a
@@ -540,12 +632,33 @@ export function createIncidentActions(
       schema: incidentAddUpdateConfigSchema,
     }),
     consumes: ["incident"],
+    dryRun: async ({ config, consumedArtifacts }) => {
+      const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
+      if (!incidentId) return dryRunProblems({ problems: [`${NO_INCIDENT_ERROR}.`] });
+      const incident = await service.getIncident(incidentId);
+      if (!incident) {
+        return dryRunProblems({ problems: [`Incident ${incidentId} not found.`] });
+      }
+      return dryRunPlan({
+        summary: config.statusChange
+          ? `Would post an update on incident "${incident.title}" and move it from ${incident.status} to ${config.statusChange}.`
+          : `Would post an update on incident "${incident.title}" (status stays ${incident.status}).`,
+        payload: {
+          incidentId,
+          message: config.message,
+          statusChange: config.statusChange,
+          before: { status: incident.status },
+          after: { status: config.statusChange ?? incident.status },
+        },
+        externalId: incidentId,
+      });
+    },
     execute: async ({ config, consumedArtifacts, logger, runId }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) {
         return {
           success: false,
-          error: "No incidentId given and no upstream incident artifact found",
+          error: NO_INCIDENT_ERROR,
         };
       }
       // 6(a): route the update through the reactive `incident` entity (like the
@@ -626,12 +739,30 @@ export function createIncidentActions(
       schema: incidentUpdateStatusConfigSchema,
     }),
     consumes: ["incident"],
+    dryRun: async ({ config, consumedArtifacts }) => {
+      const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
+      if (!incidentId) return dryRunProblems({ problems: [`${NO_INCIDENT_ERROR}.`] });
+      const incident = await service.getIncident(incidentId);
+      if (!incident) {
+        return dryRunProblems({ problems: [`Incident ${incidentId} not found.`] });
+      }
+      return dryRunPlan({
+        summary: `Would move incident "${incident.title}" from ${incident.status} to ${config.status} with an audit update.`,
+        payload: {
+          incidentId,
+          message: planStatusMessage({ config }),
+          before: { status: incident.status },
+          after: { status: config.status },
+        },
+        externalId: incidentId,
+      });
+    },
     execute: async ({ config, consumedArtifacts, logger, runId }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) {
         return {
           success: false,
-          error: "No incidentId given and no upstream incident artifact found",
+          error: NO_INCIDENT_ERROR,
         };
       }
       // 6(a): route the status flip through the reactive `incident` entity
@@ -650,7 +781,7 @@ export function createIncidentActions(
         apply: async () => {
           captured.update = await service.addUpdate({
             incidentId,
-            message: config.message ?? `Status changed to ${config.status}`,
+            message: planStatusMessage({ config }),
             statusChange: config.status,
           });
           const incident = await service.getIncident(incidentId);

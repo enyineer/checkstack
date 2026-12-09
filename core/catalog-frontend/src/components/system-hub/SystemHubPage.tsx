@@ -36,6 +36,7 @@ import {
   StatusGlyph,
   Tabs,
   useNow,
+  getDisplayIntlZone,
 } from "@checkstack/ui";
 import { resolveActiveTab, tabIntentFromSearch } from "./systemHubTabs.logic";
 import {
@@ -185,7 +186,11 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
     status,
     situation,
     formatTime: (date) =>
-      date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      date.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: getDisplayIntlZone(),
+      }),
   });
   useDeclarePageSubjects([
     {

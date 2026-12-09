@@ -25,13 +25,14 @@ The chart kit is exported from `@checkstack/ui`. Build any custom diagram on the
 
 | Primitive | Use for |
 |-----------|---------|
-| `TimeSeriesChart` | A numeric metric over time: round y ticks, a local-time x axis, an optional secondary line (with a legend), healthy band, reference line, and a hover tooltip (`useBandHover` + `ChartTooltip`). |
+| `TimeSeriesChart` | One metric over time (p50 with an optional p95 line): round y ticks, a time axis in the user's time zone, healthy band, reference line, and a hover tooltip (`useBandHover` + `ChartTooltip`). |
+| `MultiSeriesChart` + `SeriesLegend` | Any number of series (lines, areas, bars, stacked): shared palette, keyboard-operable legend with a swatch per series, threshold lines and bands, a hover crosshair whose tooltip lists the series sorted by value, drag-to-zoom. The dashboard time series panel is built on it. |
 | `Sparkline` | A word-sized inline trend, with a `tone`. |
 | `GraduatedScale` | A single 0-100 value (rates, percentages) as a flat graduated ruler with a bar in the status colour. |
 | `StackedTimeline` | Stacked status counts per bucket (healthy/degraded/unhealthy), status-triad tokens. |
 | `HeartbeatStrip` | A per-bucket status history strip; status is encoded as tick height (boolean up/down). |
 | `CategoryRibbon` | A categorical history strip - a changed value shows in the warn tone. |
-| `DistributionBar` | A horizontal stacked distribution with a legend. |
+| `DistributionBar` | A horizontal stacked distribution with a legend (`showLegend={false}` gives the bare bar used by collapsed tiles). Shares use `formatShare`: a non-zero share is never "0%" (it reads "<0.1%"). |
 | `RequestWaterfall` | Per-phase request timings (DNS, connect, TLS, ...). |
 | `StatTile` | A metric tile: label, value, delta chip, sparkline/ribbon footer, click-to-expand disclosure. |
 | `ChartCard` | Flat card chrome with a number-led header (`chartCardChromeClass()` returns the same skin as a class string). |
@@ -41,7 +42,7 @@ All are presentational and framework-free at the math layer (the `chart-math` he
 
 ### Axes, units and edge cases
 
-`TimeSeriesChart` picks round tick values (0 / 100 / 200 / 300, never 147 / 221 / 285) and labels the time axis on round local times; the tick count follows the measured width. Pass `formatY` to format both the axis and the tooltip, `formatTooltipY` when the tooltip needs more precision than the axis, `integerTicks` for counts, and `zeroFloor={false}` for values that live far from zero (an availability percentage). Straight segments are the only mode, a lone sample between gaps draws as a dot, and the chart has no animation, so there is no low-power variant to maintain.
+`TimeSeriesChart` picks round tick values (0 / 100 / 200 / 300, never 147 / 221 / 285) and labels the time axis on round times of the user's display time zone (see below); the tick count follows the measured width. Pass `formatY` to format both the axis and the tooltip, `formatTooltipY` when the tooltip needs more precision than the axis, `integerTicks` for counts, and `zeroFloor={false}` for values that live far from zero (an availability percentage). Straight segments are the only mode, a lone sample between gaps draws as a dot, and the chart has no animation, so there is no low-power variant to maintain.
 
 Format values for a unit with `formatMetricUnitValue({ value, unit })` from `@checkstack/ui`. It scales `ms` and `s` into readable magnitudes (125000 ms is 2.1min), `bytes` in 1024 steps, keeps two decimals for percentages near 100 (99.95% is never shown as 100%), spaces word units ("5 days") and compacts large counts (12.5K). The health-check tiles and the metric, log and SLO charts all use it.
 
@@ -53,6 +54,33 @@ import { TimeSeriesChart, formatMetricUnitValue } from "@checkstack/ui";
   formatY={(value) => formatMetricUnitValue({ value, unit: "ms" })}
 />;
 ```
+
+### Many series
+
+`MultiSeriesChart` takes already-styled series. Assign colours with `assignSeriesStyles({ ids })` (ten categorical hues from the `--chart-1..10` tokens, none of them a status colour, validated for contrast in light and dark; past ten series the hues repeat with a dash pattern) and wire the legend with `SeriesLegend` and `nextHiddenSet`:
+
+```tsx
+import {
+  MultiSeriesChart,
+  SeriesLegend,
+  assignSeriesStyles,
+  nextHiddenSet,
+} from "@checkstack/ui";
+
+const styles = assignSeriesStyles({ ids: all.map((s) => s.id) });
+<MultiSeriesChart
+  series={visible.map((s) => ({ ...s, color: styles.get(s.id)!.color, dash: styles.get(s.id)!.dash }))}
+  from={from}
+  to={to}
+  formatY={(v) => formatMetricUnitValue({ value: v, unit: "ms" })}
+/>;
+```
+
+Each series is one `<path>` (bars too) and a series far denser than the plot is decimated per pixel column (M4: spikes survive), so cost does not grow with the data. Legend entries are buttons: Enter or Space shows only that series, Shift+Enter (or Ctrl/Command-click) toggles it, and "Show all" restores the rest.
+
+### Time zone
+
+Charts, tooltips and the shared formatters (`formatDate`, `formatDateTime`, `formatTime`, `formatChartTimestamp`) render in the user's display time zone: local time (default), UTC or a named zone, set on **Settings > Personal > Appearance** and stored with the user's other interface preferences (`theme.setUiPreferences`, field `timeZone`). Time axes put their ticks on round times of that zone and name it (bottom left of the axis, and in the tooltip). Read it with `useTimeZonePreference()` and format with `formatChartTimestamp({ t })`; do not call `toLocaleString` for a timestamp.
 
 `StackedTimeline` shows a legend of the layers present (turn it off with `showLegend={false}`) and titles day-long buckets with dates only.
 

@@ -38,6 +38,7 @@ import {
   presentPluginStatus,
 } from "../components/pluginDisplay.logic";
 import { PluginStatusPill } from "../components/PluginStatusPill";
+import { pluginManagerContract } from "@checkstack/pluginmanager-common";
 
 const InstalledPluginsPageContent: React.FC = () => {
   const client = usePluginClient(PluginManagerApi);
@@ -88,6 +89,7 @@ const InstalledPluginsPageContent: React.FC = () => {
         <Tip
           plugin={pluginManagerMetadata}
           id="install"
+          gate={{ procedure: pluginManagerContract.install }}
           title="Extend Checkstack at runtime"
           description="Plugins add new health-check protocols, notification channels, integrations, even auth backends - without rebuilding the platform. Install one from npm, a GitHub release, or upload a tarball directly."
           side="bottom"

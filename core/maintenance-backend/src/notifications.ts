@@ -96,6 +96,9 @@ export async function notifyAffectedSystems(props: {
       importance: "info",
       action: { label: "View maintenance", url: maintenanceDetailPath },
       collapseKey: maintenanceCollapseKey(maintenanceId),
+      // Chat channels keep one thread per maintenance: scheduling starts it,
+      // updates reply in it, and completion closes it.
+      thread: { event: maintenanceThreadEvent(action) },
       subjects,
     });
   } catch (error) {
@@ -104,4 +107,13 @@ export async function notifyAffectedSystems(props: {
       error,
     );
   }
+}
+
+/** Where a maintenance notification sits in its external-channel thread. */
+export function maintenanceThreadEvent(
+  action: "created" | "updated" | "started" | "completed",
+): "start" | "update" | "resolve" {
+  if (action === "created") return "start";
+  if (action === "completed") return "resolve";
+  return "update";
 }

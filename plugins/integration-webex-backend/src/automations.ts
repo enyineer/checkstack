@@ -6,12 +6,13 @@
  * final string by the time `execute` runs.
  */
 import { z } from "zod";
+import { configString, Versioned, type Logger } from "@checkstack/backend-api";
 import {
-  configString,
-  Versioned,
-  type Logger,
-} from "@checkstack/backend-api";
-import type { ActionDefinition } from "@checkstack/automation-backend";
+  dryRunPlan,
+  dryRunProblems,
+  redactHeaders,
+  type ActionDefinition,
+} from "@checkstack/automation-backend";
 import { connectionStoreRef } from "@checkstack/integration-backend";
 import {
   access,
@@ -76,6 +77,35 @@ export const webexPostMessageConfigSchema = z.object({
 
 type WebexPostMessageConfig = z.infer<typeof webexPostMessageConfigSchema>;
 
+/**
+ * The exact request a Webex post sends. Shared by `execute` and `dryRun` so the
+ * dry-run payload cannot drift from the real call.
+ */
+export function buildWebexRequest({
+  botToken,
+  roomId,
+  markdown,
+}: {
+  botToken: string;
+  roomId: string;
+  markdown: string;
+}): {
+  method: "POST";
+  url: string;
+  headers: Record<string, string>;
+  body: { roomId: string; markdown: string };
+} {
+  return {
+    method: "POST",
+    url: `${WEBEX_API_BASE}/messages`,
+    headers: {
+      Authorization: `Bearer ${botToken}`,
+      "Content-Type": "application/json",
+    },
+    body: { roomId, markdown },
+  };
+}
+
 async function postWebexMessage(params: {
   botToken: string;
   roomId: string;
@@ -85,16 +115,11 @@ async function postWebexMessage(params: {
   { success: true; messageId: string } | { success: false; error: string }
 > {
   try {
-    const response = await fetch(`${WEBEX_API_BASE}/messages`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${params.botToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        roomId: params.roomId,
-        markdown: params.markdown,
-      }),
+    const request = buildWebexRequest(params);
+    const response = await fetch(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: JSON.stringify(request.body),
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
@@ -107,7 +132,10 @@ async function postWebexMessage(params: {
     const data = (await response.json()) as { id: string };
     return { success: true, messageId: data.id };
   } catch (error) {
-    return { success: false, error: extractErrorMessage(error, "Unknown error") };
+    return {
+      success: false,
+      error: extractErrorMessage(error, "Unknown error"),
+    };
   }
 }
 
@@ -130,6 +158,40 @@ export function createWebexActions(): ActionDefinition<unknown, unknown>[] {
       schema: webexPostMessageConfigSchema,
     }),
     produces: "message",
+    // Reads only the redacted connection (no credential resolution, no
+    // network) and reports the request that would be sent.
+    dryRun: async ({ config, getService }) => {
+      const connectionStore = await getService(connectionStoreRef);
+      const connection = await connectionStore.getConnection(
+        config.connectionId,
+      );
+      if (!connection) {
+        return dryRunProblems({
+          problems: [`Webex connection not found: ${config.connectionId}`],
+        });
+      }
+      if (connection.providerId !== WEBEX_PROVIDER_QUALIFIED_ID) {
+        return dryRunProblems({
+          problems: [
+            `Connection "${connection.name}" is not a Webex connection (provider ${connection.providerId}).`,
+          ],
+        });
+      }
+      const request = buildWebexRequest({
+        botToken: "<bot token of the connection>",
+        roomId: config.roomId,
+        markdown: config.markdown,
+      });
+      return dryRunPlan({
+        summary: `Would post a Webex message to space ${config.roomId} using connection "${connection.name}". Nothing was sent.`,
+        payload: {
+          method: request.method,
+          url: request.url,
+          headers: redactHeaders({ headers: request.headers }),
+          body: request.body,
+        },
+      });
+    },
     // Fetch the connection store lazily here rather than baking it in
     // at registration time: integration-backend registers
     // `connectionStoreRef` inside its own `init()`, so the topological

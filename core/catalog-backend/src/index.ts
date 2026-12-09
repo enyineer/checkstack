@@ -52,6 +52,13 @@ import {
   catalogSystemTarget,
   catalogGroupTarget,
 } from "@checkstack/catalog-common";
+import {
+  environmentKindStatic,
+  groupKindStatic,
+  systemEnvironmentsExtensionStatic,
+  systemGroupsExtensionStatic,
+  systemKindStatic,
+} from "./catalog-gitops-kinds";
 import { createCatalogRouter } from "./router";
 import { createCatalogCache } from "./cache";
 import {
@@ -81,8 +88,7 @@ import { notificationResourceAccessExtensionPoint } from "@checkstack/notificati
 import { createCatalogNotificationAccessResolver } from "./notification-access";
 import { EntityService } from "./services/entity-service";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
-import { CHECKSTACK_API_VERSION, entityRefSchema, GitOpsApi } from "@checkstack/gitops-common";
-import { z } from "zod";
+import { GitOpsApi } from "@checkstack/gitops-common";
 
 import {
   catalogTriggers,
@@ -94,6 +100,8 @@ import {
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
 import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { catalogTourContribution } from "@checkstack/catalog-common";
 
 export let db: SafeDatabase<typeof schema> | undefined;
 
@@ -167,6 +175,8 @@ export {
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(catalogTourContribution);
     // Opt-in anonymous usage reporting: contribute bucketed sizes (see
     // usage-reporting-backend). Inert unless an admin opted in.
     const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
@@ -243,14 +253,10 @@ export default createBackendPlugin({
 
     // Register kind: System
     kindRegistry.registerKind({
-      apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
-      // Free-form custom fields (mirror "Environment"). `z.record` keeps GitOps
-      // in step with the free-form metadata decision: `spec.fields` surface to
+      // Free-form custom fields (mirror "Environment"): `spec.fields` surface to
       // health-check config templating as `{{ system.metadata.<key> }}`.
-      specSchema: z.object({
-        fields: z.record(z.string(), z.unknown()).optional(),
-      }),
+      // Schema + docs live in catalog-gitops-kinds.ts.
+      ...systemKindStatic,
       reconcile: async ({ entity, existingEntityId, context }) => {
         if (!gitopsDb) throw new Error("Catalog database not initialized");
         const entityService = new EntityService(gitopsDb);
@@ -287,14 +293,11 @@ export default createBackendPlugin({
         await entityService.deleteSystem(entityId);
         context.logger.info(`GitOps: deleted System (id: ${entityId})`);
       },
-    });
+    }, pluginMetadata);
 
     // Register kind extension: System -> groups
     kindRegistry.registerKindExtension({
-      apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
-      namespace: "groups",
-      specSchema: z.array(entityRefSchema).optional(),
+      ...systemGroupsExtensionStatic,
       reconcile: async ({ entity, extensionSpec, entityId, context }) => {
         if (!gitopsDb) throw new Error("Catalog database not initialized");
         if (!extensionSpec || extensionSpec.length === 0) return;
@@ -342,13 +345,11 @@ export default createBackendPlugin({
           }
         }
       },
-    });
+    }, pluginMetadata);
 
     // Register kind: Group
     kindRegistry.registerKind({
-      apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Group",
-      specSchema: z.object({}),
+      ...groupKindStatic,
       reconcile: async ({ entity, existingEntityId, context }) => {
         if (!gitopsDb) throw new Error("Catalog database not initialized");
         const entityService = new EntityService(gitopsDb);
@@ -379,17 +380,11 @@ export default createBackendPlugin({
         await entityService.deleteGroup(entityId);
         context.logger.info(`GitOps: deleted Group (id: ${entityId})`);
       },
-    });
+    }, pluginMetadata);
 
     // Register kind: Environment (mirror "Group")
     kindRegistry.registerKind({
-      apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Environment",
-      // Free-form custom fields. `z.record` keeps GitOps in step with the
-      // free-form metadata decision (v1): fields surface in templating verbatim.
-      specSchema: z.object({
-        fields: z.record(z.string(), z.unknown()).optional(),
-      }),
+      ...environmentKindStatic,
       reconcile: async ({ entity, existingEntityId, context }) => {
         if (!gitopsDb) throw new Error("Catalog database not initialized");
         const entityService = new EntityService(gitopsDb);
@@ -430,14 +425,11 @@ export default createBackendPlugin({
         });
         context.logger.info(`GitOps: deleted Environment (id: ${entityId})`);
       },
-    });
+    }, pluginMetadata);
 
     // Register kind extension: System -> environments (mirror System -> groups)
     kindRegistry.registerKindExtension({
-      apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
-      namespace: "environments",
-      specSchema: z.array(entityRefSchema).optional(),
+      ...systemEnvironmentsExtensionStatic,
       reconcile: async ({ entity, extensionSpec, entityId, context }) => {
         if (!gitopsDb) throw new Error("Catalog database not initialized");
         if (!extensionSpec || extensionSpec.length === 0) return;
@@ -486,7 +478,7 @@ export default createBackendPlugin({
           }
         }
       },
-    });
+    }, pluginMetadata);
 
     env.registerInit({
       schema,

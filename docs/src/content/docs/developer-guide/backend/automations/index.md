@@ -38,6 +38,21 @@ How it works:
 - **Service-account permissions.** Grant the service account the access rules its actions need via roles - e.g. `notification.send` for the built-in `notify_user` action. Trusted backend services still bypass access checks; only principal-typed callers (users and service accounts) are gated.
 - **Per-action access rules.** An action declares the rules its runAs must hold via `requiredAccessRules`, and the dispatch engine enforces them against the resolved runAs principal BEFORE the action runs (failing the step if missing). This is the ONLY authorization point for actions that resolve credentials through a trusted service rather than the bounded `rpcClient` - notably the integration actions (`integration-jira.create_issue` / `search_issues` / `transition_issue` / `add_comment`, `integration-teams.post_message`, `integration-webex.post_message`). Without it, merely being able to author automations would grant the ability to act on any configured connection. So creating Jira tickets, etc., requires the matching rule (e.g. `integration-jira.create_issue.manage`) granted to the service account's role. `automation.propose` checks the same up front, so an author sees a missing-permission error on the review card instead of a first-run failure.
 
+- **Dry run.** An action may declare `dryRun(context)`, a simulation that receives the same rendered context as `execute`. Declaring it sets `supportsDryRun` on the action's registry info and enables the editor's **Dry run** button and `automation.testStep` mode `dryRun`. An action without it can only be previewed (rendered inputs) or executed after an explicit `confirm`. The `testStep` procedure re-checks `requiredAccessRules` against the service account, so a test cannot do more than a real run. Every leaf action that makes sense to simulate declares one; see [How to add a dry run](/checkstack/developer-guide/backend/automations/extending/#adding-a-dry-run-to-an-action).
+
+```ts
+export const logAction: ActionDefinition<LogConfig, undefined> = {
+  id: "log",
+  // ...
+  dryRun: async ({ config }) =>
+    dryRunPlan({
+      summary: `Would write a ${config.level} line to the run log.`,
+      payload: { level: config.level, message: config.message },
+    }),
+  execute: async ({ config, logger }) => { /* writes the log line */ },
+};
+```
+
 > [!NOTE]
 > Trigger and condition evaluation (event delivery, e.g. reading live health
 > state to decide whether to fire) runs on the platform's internal client, not

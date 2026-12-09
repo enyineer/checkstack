@@ -7,10 +7,17 @@ import {
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
+  type NotificationDigestSendContext,
 } from "@checkstack/backend-api";
 import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend";
 import { buildTelegramMessage, type TelegramMessage } from "./message";
+import { buildTelegramDigest } from "./digest";
+import {
+  telegramInteractions,
+  TELEGRAM_WEBHOOK_SECRET_PATTERN,
+} from "./interactions";
 import { pluginMetadata } from "./plugin-metadata";
+import type { NotificationPayload } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -24,6 +31,16 @@ const telegramConfigSchemaV1 = z.object({
   botToken: configString({ "x-secret": true })
     .max(512)
     .describe("Telegram bot API token from @BotFather"),
+  webhookSecret: configString({ "x-secret": true })
+    .max(256)
+    .regex(
+      TELEGRAM_WEBHOOK_SECRET_PATTERN,
+      "1-256 characters: letters, digits, underscore or hyphen",
+    )
+    .optional()
+    .describe(
+      "Secret token for the Acknowledge button webhook (optional, enables the button)",
+    ),
 });
 
 type TelegramConfig = z.infer<typeof telegramConfigSchemaV1>;
@@ -50,6 +67,24 @@ const adminInstructions = `
 4. Send \`/setdomain\` to BotFather and set your domain (e.g., \`yourdomain.com\`)
 
 > **Note**: The domain must match where Checkstack is hosted for the Login Widget to work.
+
+## Optional: Acknowledge button
+
+Incident notifications can carry an **Acknowledge** button. Telegram sends the click to a webhook, so register it once:
+
+1. Choose a random **Webhook secret** (1-256 characters: letters, digits, \`_\` or \`-\`) and enter it in the field above
+2. Run this once, replacing the placeholders:
+
+\`\`\`bash
+curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \\
+  -d url=<BASE_URL>/api/notification/interactions/notification-telegram.telegram \\
+  -d secret_token=<SECRET> \\
+  -d allowed_updates='["callback_query"]'
+\`\`\`
+
+Checkstack must be reachable from the internet over HTTPS. Without a webhook secret no button is shown. People who click are asked to link their Telegram account to Checkstack the first time.
+
+> **Note**: A bot can have only one webhook. If the bot already uses one, do not enable this.
 `.trim();
 
 const userInstructions = `
@@ -78,8 +113,84 @@ export interface TelegramBotLike {
         reply_markup?: TelegramMessage["replyMarkup"];
         link_preview_options: TelegramMessage["linkPreviewOptions"];
         disable_notification: boolean;
+        reply_parameters?: {
+          message_id: number;
+          allow_sending_without_reply: boolean;
+        };
       },
     ) => Promise<{ message_id: number }>;
+    editMessageReplyMarkup?: (
+      chatId: string,
+      messageId: number,
+      options: { reply_markup: { inline_keyboard: never[] } },
+    ) => Promise<unknown>;
+  };
+}
+
+/** Telegram's wording when the message to reply to was deleted. */
+const REPLY_NOT_FOUND = /repl(?:y|ied)[\w\s]*not found|message to reply not found/i;
+
+async function deliver({
+  bot,
+  chatId,
+  message,
+  thread,
+}: {
+  bot: TelegramBotLike;
+  chatId: string;
+  message: TelegramMessage;
+  thread: NotificationPayload["thread"];
+}): Promise<NotificationDeliveryResult> {
+  const base = {
+    parse_mode: "HTML" as const,
+    reply_markup: message.replyMarkup,
+    link_preview_options: message.linkPreviewOptions,
+    disable_notification: message.disableNotification,
+  };
+  const rootId = thread?.root ? Number(thread.root.externalId) : Number.NaN;
+  const canReply =
+    thread !== undefined && thread.event !== "start" && Number.isInteger(rootId);
+
+  let sent: { message_id: number };
+  let rootReplaced = false;
+  if (canReply) {
+    try {
+      sent = await bot.api.sendMessage(chatId, message.text, {
+        ...base,
+        reply_parameters: {
+          message_id: rootId,
+          allow_sending_without_reply: true,
+        },
+      });
+    } catch (error) {
+      if (!REPLY_NOT_FOUND.test(extractErrorMessage(error, ""))) throw error;
+      // The original is gone: fall back to a fresh message that becomes the root.
+      sent = await bot.api.sendMessage(chatId, message.text, base);
+      rootReplaced = true;
+    }
+  } else {
+    sent = await bot.api.sendMessage(chatId, message.text, base);
+  }
+
+  if (canReply && !rootReplaced && thread?.event === "resolve") {
+    // Best effort: the resolved thread no longer needs its Acknowledge button.
+    try {
+      await bot.api.editMessageReplyMarkup?.(chatId, rootId, {
+        reply_markup: { inline_keyboard: [] },
+      });
+    } catch {
+      // The root may be gone or already without buttons.
+    }
+  }
+
+  const establishesRoot =
+    thread !== undefined && (!canReply || rootReplaced);
+  return {
+    success: true,
+    externalId: String(sent.message_id),
+    ...(establishesRoot
+      ? { threadRoot: { externalId: String(sent.message_id) } }
+      : {}),
   };
 }
 
@@ -137,21 +248,12 @@ function createTelegramStrategy({
       try {
         const bot = createBot(strategyConfig.botToken);
         const message = buildTelegramMessage({ notification });
-        const result = await bot.api.sendMessage(
-          userConfig.chatId,
-          message.text,
-          {
-            parse_mode: "HTML",
-            reply_markup: message.replyMarkup,
-            link_preview_options: message.linkPreviewOptions,
-            disable_notification: message.disableNotification,
-          },
-        );
-
-        return {
-          success: true,
-          externalId: String(result.message_id),
-        };
+        return await deliver({
+          bot,
+          chatId: userConfig.chatId,
+          message,
+          thread: notification.thread,
+        });
       } catch (error) {
         const message = extractErrorMessage(error, "Unknown Telegram API error");
         return {
@@ -160,6 +262,38 @@ function createTelegramStrategy({
         };
       }
     },
+
+    async sendDigest(
+      context: NotificationDigestSendContext<TelegramConfig, TelegramUserConfig>,
+    ): Promise<NotificationDeliveryResult> {
+      const { userConfig, digest, strategyConfig } = context;
+      if (!strategyConfig.botToken) {
+        return { success: false, error: "Telegram bot token not configured" };
+      }
+      if (!userConfig?.chatId) {
+        return {
+          success: false,
+          error: "User has not configured their Telegram chat ID",
+        };
+      }
+      try {
+        const bot = createBot(strategyConfig.botToken);
+        return await deliver({
+          bot,
+          chatId: userConfig.chatId,
+          message: buildTelegramDigest({ digest }),
+          thread: undefined,
+        });
+      } catch (error) {
+        const message = extractErrorMessage(error, "Unknown Telegram API error");
+        return {
+          success: false,
+          error: `Failed to send Telegram digest: ${message}`,
+        };
+      }
+    },
+
+    interactions: telegramInteractions,
   };
 }
 

@@ -77,7 +77,8 @@ export function WallLinkSystemPicker({
           aria-label="Search systems"
         />
         <span className="shrink-0 text-xs text-muted-foreground">
-          {selectedIds.length} system(s) selected
+          {selectedIds.length}{" "}
+          {selectedIds.length === 1 ? "system" : "systems"} selected
         </span>
       </div>
       {selectedIds.length > 0 && (

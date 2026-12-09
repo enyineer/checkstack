@@ -8,6 +8,7 @@ import type { InferClient } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
 import type { NotificationApi } from "@checkstack/notification-common";
 import { buildUpdateMessageSuffix } from "@checkstack/notification-common";
+import { TRIAGE_ACKNOWLEDGE_ACTION_ID } from "@checkstack/triage-common";
 import {
   incidentRoutes,
   incidentCollapseKey,
@@ -85,6 +86,18 @@ export async function notifyAffectedSystems(props: {
       action: { label: "View incident", url: incidentDetailPath },
       collapseKey: incidentCollapseKey(incidentId),
       subjects,
+      // Chat channels keep one thread per incident: the first message starts
+      // it, updates reply in it, and the resolution closes it.
+      thread: { event: incidentThreadEvent(action) },
+      // An Acknowledge button on chat messages (not on the closing message):
+      // a click acknowledges the affected systems as the linked user.
+      acknowledge:
+        action === "resolved"
+          ? undefined
+          : {
+              actionId: TRIAGE_ACKNOWLEDGE_ACTION_ID,
+              params: { systemIds: uniqueSystemIds.slice(0, 50) },
+            },
     });
   } catch (error) {
     logger.warn(
@@ -92,6 +105,15 @@ export async function notifyAffectedSystems(props: {
       error,
     );
   }
+}
+
+/** Where an incident notification sits in its external-channel thread. */
+export function incidentThreadEvent(
+  action: "created" | "updated" | "resolved" | "reopened",
+): "start" | "update" | "resolve" {
+  if (action === "created") return "start";
+  if (action === "resolved") return "resolve";
+  return "update";
 }
 
 function getImportance(

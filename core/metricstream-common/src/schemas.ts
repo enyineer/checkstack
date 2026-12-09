@@ -377,6 +377,12 @@ export const MAX_CHART_EXEMPLARS = 12;
 
 export const GetMetricBucketsResultSchema = z.object({
   grain: BucketGrainSchema,
+  /**
+   * The metric's unit as registered by its source (UCUM or free text, e.g.
+   * "ms", "By", "%"), so a chart can format values. Absent when the metric
+   * carries no unit.
+   */
+  unit: z.string().nullable().optional(),
   points: z.array(MetricBucketPointSchema),
   /**
    * Trace-context exemplars over the window, unioned across the matching series

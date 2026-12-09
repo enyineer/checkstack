@@ -40,6 +40,8 @@ import {
 } from "./anomaly-gitops-kinds";
 
 import { definePluginMetadata } from "@checkstack/common";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { anomalyTourContribution } from "@checkstack/anomaly-common";
 
 const pluginMetadata = definePluginMetadata({
   pluginId: "anomaly",
@@ -48,6 +50,8 @@ const pluginMetadata = definePluginMetadata({
 export const plugin = createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(anomalyTourContribution);
     env.registerAccessRules(anomalyAccessRules);
     env.registerCapabilities(Object.values(anomalyCapabilities));
     // How to investigate and tune anomaly detection (discover -> read -> update).

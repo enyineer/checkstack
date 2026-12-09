@@ -24,6 +24,8 @@ import { TRACES_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { ViewTraceForLogEvent } from "./components/ViewTraceForLogEvent";
 import { ViewTraceForRun } from "./components/ViewTraceForRun";
 import { tracesDashboardDataSource } from "./dashboards/traces-data-source";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { tracestreamTourContribution } from "@checkstack/tracestream-common";
 
 /**
  * Trace stream frontend plugin. Wires the list + detail routes under the
@@ -47,6 +49,7 @@ export default createFrontendPlugin({
   // health-check run-detail slots. Each filler gates on a present trace id
   // before querying and self-hides when the id resolves to no readable trace.
   extensions: [
+    tourChaptersExtension({ id: "tracestream.tour", contribution: tracestreamTourContribution }),
     // The Traces tab of Explore > Signals (multi-stream reads).
     // "N trace streams" on the Explore > Signals landing card.
     createSlotExtension(IaLandingStatSlot, {

@@ -20,6 +20,8 @@ import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 import { useMetricsTabCount } from "./lib/use-signals-tab-count";
 import { METRICS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { metricDashboardDataSource } from "./dashboards/metric-data-source";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { metricstreamTourContribution } from "@checkstack/metricstream-common";
 
 /**
  * Metric stream frontend plugin. Phase B2 skeleton: the two routes and the
@@ -40,6 +42,7 @@ export default createFrontendPlugin({
   // `metricstream` health-check strategy's config fields. The editor reads the
   // metadata; the component is never rendered (metadata-only contribution).
   extensions: [
+    tourChaptersExtension({ id: "metricstream.tour", contribution: metricstreamTourContribution }),
     // The Metrics tab of Explore > Signals (multi-stream reads).
     // "N metric streams" on the Explore > Signals landing card.
     createSlotExtension(IaLandingStatSlot, {

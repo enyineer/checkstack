@@ -8,6 +8,8 @@ import {
   gitopsSettingsPage,
 } from "@checkstack/gitops-common";
 import { GitBranch } from "lucide-react";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { gitopsTourContribution } from "@checkstack/gitops-common";
 
 const loadGitOpsPage = () =>
   import("./pages/GitOpsPage").then((m) => ({ default: m.GitOpsPage }));
@@ -47,7 +49,9 @@ export const gitopsPlugin = createFrontendPlugin({
     pages: [{ descriptor: gitopsSettingsPage, sectionLayout: "tabs" }],
     sections: [{ contribution: gitopsKindRegistrySection }],
   },
-  extensions: [],
+  extensions: [
+    tourChaptersExtension({ id: "gitops.tour", contribution: gitopsTourContribution }),
+  ],
 });
 
 // Public API for other frontend plugins

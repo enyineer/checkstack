@@ -71,3 +71,57 @@ function walk(value: unknown, refs: EntityRef[]): void {
     walk(child, refs);
   }
 }
+
+/** An entity ref together with where it sits in the document. */
+export interface LocatedEntityRef extends EntityRef {
+  /** Dotted path with array indexes, for example `spec.systemRef`. */
+  path: string;
+}
+
+/**
+ * Like {@link extractEntityRefs}, but also reports where each ref sits in the
+ * value (`spec.healthchecks[0].ref`). Uses the same ref detection.
+ */
+export function extractEntityRefsWithPaths({
+  value,
+  basePath,
+}: {
+  value: unknown;
+  basePath: string;
+}): LocatedEntityRef[] {
+  const refs: LocatedEntityRef[] = [];
+  walkWithPaths({ value, path: basePath, refs });
+  return refs;
+}
+
+function walkWithPaths({
+  value,
+  path,
+  refs,
+}: {
+  value: unknown;
+  path: string;
+  refs: LocatedEntityRef[];
+}): void {
+  if (typeof value !== "object" || value === null) return;
+
+  if (Array.isArray(value)) {
+    for (const [index, item] of value.entries()) {
+      walkWithPaths({ value: item, path: `${path}[${index}]`, refs });
+    }
+    return;
+  }
+
+  if (isEntityRef(value)) {
+    refs.push({ kind: value.kind, name: value.name, path });
+    return;
+  }
+
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    walkWithPaths({
+      value: child,
+      path: path === "" ? key : `${path}.${key}`,
+      refs,
+    });
+  }
+}

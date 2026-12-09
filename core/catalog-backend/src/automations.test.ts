@@ -441,3 +441,73 @@ describe("catalog.system.update_metadata", () => {
     });
   });
 });
+
+describe("catalog.system.update_metadata dry run", () => {
+  const build = (fx: ActionFixture) =>
+    createCatalogActions({
+      entityService: fx.service,
+      cache: fx.cache,
+      getSystemEntity: fx.getSystemEntity,
+    })[0]!;
+
+  it("reports the metadata diff and writes nothing", async () => {
+    const fx = makeFixture({
+      initialRow: { id: "sys-1", name: "API", metadata: { tier: "gold", a: 1 } },
+    });
+    const action = build(fx);
+    expect(typeof action.dryRun).toBe("function");
+
+    const result = await action.dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: {
+        systemId: "sys-1",
+        strategy: "merge",
+        metadata: { tier: "platinum" },
+      } as never,
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.summary).toContain("API");
+    expect(result.dryRun?.payload).toEqual({
+      systemId: "sys-1",
+      systemName: "API",
+      strategy: "merge",
+      before: { tier: "gold", a: 1 },
+      after: { tier: "platinum", a: 1 },
+    });
+    expect(fx.updateSystemMock).not.toHaveBeenCalled();
+    expect(fx.mutateMock).not.toHaveBeenCalled();
+    expect(fx.invalidateTopologyMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the replaced metadata for the replace strategy", async () => {
+    const fx = makeFixture({
+      initialRow: { id: "sys-1", name: "API", metadata: { tier: "gold" } },
+    });
+    const result = await build(fx).dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: {
+        systemId: "sys-1",
+        strategy: "replace",
+        metadata: { owner: "x" },
+      } as never,
+    });
+    expect((result.dryRun?.payload as { after: unknown }).after).toEqual({
+      owner: "x",
+    });
+  });
+
+  it("reports a missing system as a problem", async () => {
+    const fx = makeFixture({ initialRow: undefined });
+    const result = await build(fx).dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { systemId: "nope", strategy: "merge", metadata: {} } as never,
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("System not found: nope");
+    expect(fx.updateSystemMock).not.toHaveBeenCalled();
+  });
+});

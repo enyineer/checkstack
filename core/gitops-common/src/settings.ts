@@ -62,10 +62,16 @@ export const gitopsKindRegistrySection = defineSettingsSection({
   section: {
     id: "kind-registry",
     label: "Kind registry",
-    description: "Every entity kind GitOps understands, with its schema.",
+    description:
+      "Every kind GitOps understands: what it is, a full example, every field, and a validator for your YAML.",
     keywords: ["kinds", "schema", "yaml", "apiVersion"],
     gate: { accessRule: gitopsAccess.kinds.read },
-    aiTools: ["gitops.listKinds"],
+    aiTools: [
+      "gitops.listKinds",
+      "gitops.getKind",
+      "gitops.getKindVariant",
+      "gitops.validateManifest",
+    ],
     order: 1,
   },
 });

@@ -34,6 +34,12 @@ import {
   healthCheckResourceTypes,
   HealthCheckConfigDetailsSlot,
 } from "@checkstack/healthcheck-common";
+import {
+  FIRST_STEPS_CHAPTER_ID,
+  tourChaptersExtension,
+} from "@checkstack/tips-common";
+import { useHasAssignedCheck } from "./first-steps-done";
+import { healthcheckTourContribution } from "@checkstack/healthcheck-common";
 
 // Export slot definitions for other plugins to use
 export {
@@ -172,6 +178,13 @@ export default createFrontendPlugin({
   // No APIs needed - components use usePluginClient() directly
   apis: [],
   extensions: [
+    tourChaptersExtension({
+      id: "healthcheck.tour",
+      contribution: healthcheckTourContribution,
+      stepDone: {
+        [`${FIRST_STEPS_CHAPTER_ID}/attach-check`]: useHasAssignedCheck,
+      },
+    }),
     createSlotExtension(IaLandingStatSlot, {
       id: "healthcheck.landing.failing-count",
       component: HealthCheckLandingStat,

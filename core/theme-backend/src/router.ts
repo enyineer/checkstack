@@ -28,10 +28,16 @@ export const buildUiPreferencesChanges = ({
 }): {
   density?: string;
   reduceMotion?: boolean;
+  timeZone?: string;
   updatedAt: Date;
 } => {
-  const changes: { density?: string; reduceMotion?: boolean; updatedAt: Date } =
-    { updatedAt: now };
+  const changes: {
+    density?: string;
+    reduceMotion?: boolean;
+    timeZone?: string;
+    updatedAt: Date;
+  } = { updatedAt: now };
+  if (update.timeZone !== undefined) changes.timeZone = update.timeZone;
   if (update.density !== undefined) changes.density = update.density;
   if (update.reduceMotion !== undefined) {
     changes.reduceMotion = update.reduceMotion;
@@ -100,6 +106,7 @@ export const createThemeRouter = (db: SafeDatabase<typeof schema>) => {
         .select({
           density: schema.userThemePreference.density,
           reduceMotion: schema.userThemePreference.reduceMotion,
+          timeZone: schema.userThemePreference.timeZone,
         })
         .from(schema.userThemePreference)
         .where(eq(schema.userThemePreference.userId, userId))
@@ -108,6 +115,7 @@ export const createThemeRouter = (db: SafeDatabase<typeof schema>) => {
       return resolveStoredUiPreferences({
         density: rows[0]?.density,
         reduceMotion: rows[0]?.reduceMotion,
+        timeZone: rows[0]?.timeZone,
       });
     }),
 
@@ -128,11 +136,13 @@ export const createThemeRouter = (db: SafeDatabase<typeof schema>) => {
           .returning({
             density: schema.userThemePreference.density,
             reduceMotion: schema.userThemePreference.reduceMotion,
+            timeZone: schema.userThemePreference.timeZone,
           });
 
         return resolveStoredUiPreferences({
           density: rows[0]?.density ?? input.density,
           reduceMotion: rows[0]?.reduceMotion ?? input.reduceMotion,
+          timeZone: rows[0]?.timeZone ?? input.timeZone,
         });
       },
     ),

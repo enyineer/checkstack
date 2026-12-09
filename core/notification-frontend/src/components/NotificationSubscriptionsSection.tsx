@@ -46,6 +46,7 @@ export const NotificationSubscriptionsSection = () => {
       <TipBanner
         plugin={notificationPluginMetadata}
         id="subscriptions.intro"
+        gate={{ open: "Personal subscriptions: every signed-in user may do what it explains." }}
         title="Subscriptions decide what reaches you"
         description="A subscription is what you want to be reached about (a system group, a specific incident severity). Subscriptions are created from the dashboard or the system detail pages, then managed here. Configure how you are reached under Notification Settings."
       />

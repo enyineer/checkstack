@@ -34,6 +34,8 @@ import {
 } from "./widget-registry";
 import { registerContentWidgets } from "./content-widgets";
 import { buildPublicHostApiPaths } from "./public-api-paths";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { statusPageTourContribution } from "@checkstack/status-page-common";
 
 const STATUS_PAGE_RESOURCE_TYPE = "statuspage.page";
 
@@ -41,6 +43,8 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(statusPageTourContribution);
     // Opt-in anonymous usage reporting: contribute bucketed sizes (see
     // usage-reporting-backend). Inert unless an admin opted in.
     const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);

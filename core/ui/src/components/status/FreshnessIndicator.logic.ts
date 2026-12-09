@@ -1,9 +1,14 @@
+import { getDisplayIntlZone } from "../../formatting/time-zone";
 import { formatCompactAgo } from "../../formatting/relativeTime";
 
 export type FreshnessMode = "live" | "paused" | "stale";
 
 function formatClock(date: Date): string {
-  return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return date.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: getDisplayIntlZone(),
+  });
 }
 
 /** The indicator's text for a mode. */

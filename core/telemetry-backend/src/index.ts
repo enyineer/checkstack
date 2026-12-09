@@ -36,6 +36,8 @@ import { registerTelemetry, type TelemetryTeardown } from "./setup";
 import type { PushTokenVerifier } from "./push-tokens";
 import type { TelemetrySourceLifecycle } from "./service";
 import { backfillPromotedSourceGrants } from "./grant-backfill";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { telemetryTourContribution } from "@checkstack/telemetry-common";
 
 // The extension points ARE this package's public API: signal-owning plugins
 // contribute sinks, any plugin contributes source types.
@@ -87,6 +89,8 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Welcome-tour chapters (shown in the UI and listed by the assistant).
+    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(telemetryTourContribution);
     env.registerAccessRules(telemetryAccessRules);
     env.registerCapabilities(Object.values(telemetryCapabilities));
 

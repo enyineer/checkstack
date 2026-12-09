@@ -16,9 +16,17 @@ const EXPECTED_EFFECTS: Record<string, "read" | "mutate" | "destructive"> = {
   "deleteNotification": "destructive",
   "subscribe": "mutate",
   "sendTransactional": "mutate",
-  "getDeliveryStrategies": "read"
+  "getDeliveryStrategies": "read",
+  "getMyDeliverySchedule": "read",
+  "setMyDeliverySchedule": "mutate",
+  "listMyChatAccounts": "read",
+  "unlinkMyChatAccount": "destructive",
 };
-const EXPECTED_EXCLUDED: string[] = ["getDeliveryOAuthUrl"];
+const EXPECTED_EXCLUDED: string[] = [
+  "getDeliveryOAuthUrl",
+  "getChatLinkRequest",
+  "confirmChatLink",
+];
 
 const exposableKeys = Object.keys(procedures).filter((key) =>
   isAiExposureRequired({ userType: procedures[key]["~orpc"].meta.userType }),

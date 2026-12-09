@@ -45,6 +45,8 @@ import {
 import { resolveRoute, isAccessRuleSatisfied } from "@checkstack/common";
 import { OnboardingCheck } from "./components/OnboardingCheck";
 import { safeReturnPath } from "./components/return-to.logic";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { authTourContribution } from "@checkstack/auth-common";
 
 /**
  * BetterAuthApi wraps only better-auth client methods.
@@ -341,6 +343,7 @@ export const authPlugin = createFrontendPlugin({
     ],
   },
   extensions: [
+    tourChaptersExtension({ id: "auth.tour", contribution: authTourContribution }),
     createSlotExtension(AutomationOptionsResolverSlot, {
       id: "auth.automation-options-resolvers",
       component: () => null,

@@ -1,13 +1,22 @@
 /**
  * Axis helpers for the chart primitives: "nice" value ticks (round numbers
  * instead of 147ms / 221ms / 285ms) and a time axis with sensible tick density
- * aligned to the viewer's LOCAL clock (the same clock tooltips and the rest of
- * the app display).
+ * aligned to the user's display time zone (local, UTC or a named zone: the
+ * same clock tooltips and the rest of the app display).
  *
  * Pure and framework-free so the tick selection is unit-tested in isolation
  * (see `chart-axis.test.ts`).
  */
-import { format } from "date-fns";
+import {
+  formatZonedClock,
+  formatZonedMonthDay,
+  getTimeZonePreference,
+  resolveIntlZone,
+  startOfZonedDay,
+  zoneOffsetMs,
+  zonedParts,
+  type TimeZonePreference,
+} from "../../formatting/time-zone";
 import type { Range } from "./chart-math";
 
 /** Result of {@link niceTicks}. */
@@ -164,27 +173,24 @@ function pickTimeStep({
   return found ?? TIME_STEPS.at(-1) ?? DAY;
 }
 
-/** Local UTC offset (ms, positive west of UTC) at an instant. */
-function offsetAt(t: number): number {
-  return new Date(t).getTimezoneOffset() * MINUTE;
-}
-
-/** Local-clock ticks for sub-day steps (aligned so 3h ticks read 00:00, 03:00...). */
+/** Zone-local ticks for sub-day steps (aligned so 3h ticks read 00:00, 03:00...). */
 function subDayTicks({
   from,
   to,
   step,
+  zone,
 }: {
   from: number;
   to: number;
   step: number;
+  zone: string | undefined;
 }): number[] {
   const ticks: number[] = [];
-  // Shift into local wall-clock time, align, shift back; recomputing the offset
-  // per tick keeps labels on round local times across a DST change.
-  let local = Math.ceil((from - offsetAt(from)) / step) * step;
+  // Shift into the zone's wall-clock time, align, shift back; recomputing the
+  // offset per tick keeps labels on round times across a DST change.
+  let local = Math.ceil((from + zoneOffsetMs({ t: from, zone })) / step) * step;
   for (let guard = 0; guard < 500; guard += 1) {
-    const t = local + offsetAt(local);
+    const t = local - zoneOffsetMs({ t: local, zone });
     if (t > to) break;
     if (t >= from) ticks.push(t);
     local += step;
@@ -192,74 +198,91 @@ function subDayTicks({
   return ticks;
 }
 
-/** Local-midnight ticks every `days` days (calendar-aware: DST safe). */
+/** Zone-midnight ticks every `days` days (calendar-aware: DST safe). */
 function dayTicks({
   from,
   to,
   days,
+  zone,
 }: {
   from: number;
   to: number;
   days: number;
+  zone: string | undefined;
 }): number[] {
   const ticks: number[] = [];
-  const cursor = new Date(from);
-  cursor.setHours(0, 0, 0, 0);
-  if (cursor.getTime() < from) cursor.setDate(cursor.getDate() + 1);
+  let cursor = startOfZonedDay({ t: from, zone });
+  if (cursor < from) {
+    cursor = startOfZonedDay({ t: cursor + 36 * HOUR, zone });
+  }
   // Align multi-day steps to a stable day-of-epoch grid so ticks do not jump
   // around as the window slides.
   if (days > 1) {
-    const epochDay = Math.floor(cursor.getTime() / DAY);
+    const epochDay = Math.round(cursor / DAY);
     const rem = epochDay % days;
-    if (rem !== 0) cursor.setDate(cursor.getDate() + (days - rem));
+    for (let i = 0; rem !== 0 && i < days - rem; i += 1) {
+      cursor = startOfZonedDay({ t: cursor + 36 * HOUR, zone });
+    }
   }
-  for (let guard = 0; guard < 500 && cursor.getTime() <= to; guard += 1) {
-    ticks.push(cursor.getTime());
-    cursor.setDate(cursor.getDate() + days);
+  for (let guard = 0; guard < 500 && cursor <= to; guard += 1) {
+    ticks.push(cursor);
+    for (let i = 0; i < days; i += 1) {
+      cursor = startOfZonedDay({ t: cursor + 36 * HOUR, zone });
+    }
   }
   return ticks;
 }
 
-function isLocalMidnight(t: number): boolean {
-  const d = new Date(t);
-  return d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0;
+function isZonedMidnight({
+  t,
+  zone,
+}: {
+  t: number;
+  zone: string | undefined;
+}): boolean {
+  const p = zonedParts({ t, zone });
+  return p.hour === 0 && p.minute === 0 && p.second === 0;
 }
 
 /**
  * Time-axis ticks for `[from, to]` (ms epoch): at most `maxTicks`, on round
- * local times (00:00 / 06:00 / 12:00 ...), labelled with the time of day for
- * sub-day steps and the date for day steps. When a sub-day axis crosses
- * midnight the midnight tick shows the date so the day change is visible.
- * A zero-width window yields one tick at that instant.
+ * times of the display zone (the user's preference: local, UTC or a named
+ * zone; 00:00 / 06:00 / 12:00 ...), labelled with the time of day for sub-day
+ * steps and the date for day steps. When a sub-day axis crosses midnight the
+ * midnight tick shows the date so the day change is visible. A zero-width
+ * window yields one tick at that instant.
  */
 export function timeTicks({
   from,
   to,
   maxTicks = 5,
+  preference = getTimeZonePreference(),
 }: {
   from: number;
   to: number;
   maxTicks?: number;
+  /** Zone preference; defaults to the user's. */
+  preference?: TimeZonePreference;
 }): TimeTick[] {
   if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) return [];
-  if (from === to) return [{ t: from, label: format(new Date(from), "HH:mm") }];
+  const zone = resolveIntlZone({ preference });
+  if (from === to) return [{ t: from, label: formatZonedClock({ t: from, zone }) }];
   const spanMs = to - from;
   const step = pickTimeStep({ spanMs, maxTicks: Math.max(1, maxTicks) });
   const times =
     step >= DAY
-      ? dayTicks({ from, to, days: Math.round(step / DAY) })
-      : subDayTicks({ from, to, step });
-  const crossesDay = spanMs > DAY || times.some((t) => isLocalMidnight(t));
+      ? dayTicks({ from, to, days: Math.round(step / DAY), zone })
+      : subDayTicks({ from, to, step, zone });
+  const crossesDay =
+    spanMs > DAY || times.some((t) => isZonedMidnight({ t, zone }));
   return times.map((t) => {
     let label: string;
     if (step >= DAY) {
-      label = format(new Date(t), "MMM d");
-    } else if (crossesDay && isLocalMidnight(t)) {
-      label = format(new Date(t), "MMM d");
-    } else if (step < MINUTE) {
-      label = format(new Date(t), "HH:mm:ss");
+      label = formatZonedMonthDay({ t, zone });
+    } else if (crossesDay && isZonedMidnight({ t, zone })) {
+      label = formatZonedMonthDay({ t, zone });
     } else {
-      label = format(new Date(t), "HH:mm");
+      label = formatZonedClock({ t, zone, seconds: step < MINUTE });
     }
     return { t, label };
   });

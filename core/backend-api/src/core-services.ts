@@ -85,6 +85,18 @@ export const coreServices = {
   rpcClientAs: createServiceRef<(applicationId: string) => Promise<RpcClient>>(
     "core.rpcClientAs",
   ),
+  /**
+   * Factory for an RPC client that authenticates as a specific USER, resolved
+   * live (current roles, access rules and team grants) on every request. For
+   * trusted infrastructure that has already verified who a person is out of
+   * band, e.g. a signed chat-platform button click mapped to a linked user:
+   * the call then runs through the SAME access-rule and team-scope enforcement
+   * as if the user had made it in the UI. Never use it with an unverified
+   * user id: whoever can name a user id through this factory acts as them.
+   */
+  rpcClientAsUser: createServiceRef<(userId: string) => Promise<RpcClient>>(
+    "core.rpcClientAsUser",
+  ),
   queuePluginRegistry: createServiceRef<QueuePluginRegistry>(
     "core.queuePluginRegistry",
   ),

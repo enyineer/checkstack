@@ -18,6 +18,9 @@
     },
     {
       "path": "../telemetry-common"
+    },
+    {
+      "path": "../tips-common"
     }
   ]
 }

@@ -1,0 +1,47 @@
+---
+title: The welcome tour
+description: A short, personal tour of what you can do in Checkstack with your access, the Home welcome card, the "new for you" prompt and where to find it again.
+---
+
+The welcome tour shows you what you can do in Checkstack, in a few short chapters, and points at the real buttons and pages. It is built from your own access: a viewer reads how to follow incidents, a responder how to declare and update them, an editor how to set them up. You never see a chapter for something you cannot use. Your access includes what your teams give you, so a team manager sees the chapters for the systems their team owns.
+
+## Where it appears
+
+- **Home.** The first time you sign in, a **Welcome to Checkstack** card on Home offers three to six chapters picked for you. Choose **Show me** on one, **Take the full tour** for all of them, or **Not now**. The card never blocks the page, and **Not now** tucks the tour into the Help menu.
+- **Help menu.** Open the account menu, then Help, then **Tour: what you can do**. It lists every chapter you can use, with new ones marked.
+- **The assistant.** Ask "what can I do here?" or "show me how incidents work". The assistant answers from the same chapters and gives you a link that opens the tour at that chapter.
+
+## The tour panel
+
+A chapter opens in a panel beside the page, not over it, so it stays open while you click around.
+
+1. Each **step** explains one thing in plain words.
+2. **Show me where** puts a ring around the real button or menu entry. The ring is a still outline if your device or system setting prefers reduced motion.
+3. **Open it** takes you to the page. The panel stays open on arrival. It is left out when the step's own button already goes to the same page.
+4. When you are allowed to do the step, a button lets you try it right away, such as **Add a system**. If you are not allowed, the button is not shown.
+5. Some steps know when you have done them (for example, the catalog has its first system), so progress is real. The counter always counts every step in the chapter and ticks only the ones it can detect.
+6. A chapter grows with your access: you always get the basics of an area, and more access adds steps on top. A **You can view** badge shows only when you can read a chapter but not change anything in it.
+
+Press `Esc` to close the panel; focus returns to where you were. **All chapters** goes back to the list, and **Mark chapter done** records that you are finished.
+
+## First steps
+
+The first chapter is **First steps**: the first things to do in Checkstack. Each step comes from the area it belongs to and appears only if you can do it. If you can add systems, you see **Add a system**; if you can create health checks, **Attach a health check**; everyone can **Connect a notification channel**. It replaces the old Getting started list on Home. Checkstack detects whether you already have a system, an assigned health check and a connected channel; once every step you can do is done, First steps leaves the Home card and stays in the full list marked done.
+
+## When something new is available
+
+When a chapter becomes usable for you, a small card appears at the bottom right, at most once per browser session, with everything new in one place. It shows up when:
+
+- a new feature ships that you can use,
+- you gain access, for example you are added to a team or your role changes, so you can do more in an area,
+- a chapter you saw has been rewritten.
+
+For each chapter choose **Show me**, **Later** (ask again in about three days) or **Don't ask again** (that chapter only). The close button counts as Later. The card stays away while the tour panel is open.
+
+## Starting over
+
+**Show tips again** in the Help menu restores dismissed tips and restarts the tour, so the welcome card and prompts come back. The tips themselves are separate: the small lightbulbs next to buttons explain a feature where you use it, and they follow the same rule. A tip that suggests an action is shown only to people who can do it.
+
+## For administrators
+
+There is nothing to configure. The tour follows your roles and teams, so changing someone's access changes what it offers them. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/) for how access is decided, and [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/) for the sidebar the tour points at.

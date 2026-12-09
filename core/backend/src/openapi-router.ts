@@ -21,6 +21,9 @@ import {
   buildAuthorizationSpec,
   describeDeprecation,
   formatApiVersionSegment,
+  resolveProcedureDocs,
+  type DocumentableMeta,
+  type ResolvedProcedureDocs,
 } from "@checkstack/common";
 
 /**
@@ -53,31 +56,23 @@ interface ExposedProcedureMeta {
   authorization?: AuthorizationSpec;
   /** Present when the procedure is marked `meta.deprecated`. */
   deprecated?: ProcedureDeprecation;
+  /** The resolved, human-facing documentation (summary, side effects, errors...). */
+  docs?: ResolvedProcedureDocs;
 }
+
+type RawProcedureMeta = DocumentableMeta & {
+  instanceAccess?: InstanceAccessConfig;
+  accessNote?: { summary: string };
+  access?: AccessRule[];
+};
 
 /**
  * Extract procedure metadata from a contract using oRPC internal structure.
  * Returns the raw `meta` block stored on the contract procedure builder.
  */
-function extractRawProcedureMeta(contract: unknown):
-  | {
-      userType?: string;
-      access?: AccessRule[];
-      instanceAccess?: InstanceAccessConfig;
-      accessNote?: { summary: string };
-      deprecated?: ProcedureDeprecation;
-    }
-  | undefined {
+function extractRawProcedureMeta(contract: unknown): RawProcedureMeta | undefined {
   const orpcData = (contract as Record<string, unknown>)?.["~orpc"] as
-    | {
-        meta?: {
-          userType?: string;
-          access?: AccessRule[];
-          instanceAccess?: InstanceAccessConfig;
-          accessNote?: { summary: string };
-          deprecated?: ProcedureDeprecation;
-        };
-      }
+    | { meta?: RawProcedureMeta }
     | undefined;
   return orpcData?.meta;
 }
@@ -110,6 +105,7 @@ export function buildMetadataLookup(
         userType: raw.userType,
         ...(accessRules && accessRules.length > 0 ? { accessRules } : {}),
         authorization,
+        docs: resolveProcedureDocs({ meta: raw }),
         ...(raw.deprecated ? { deprecated: raw.deprecated } : {}),
       });
     }
@@ -120,6 +116,9 @@ export function buildMetadataLookup(
 
 type SpecOperation = {
   operationId?: string;
+  summary?: string;
+  tags?: string[];
+  "x-checkstack-docs"?: ResolvedProcedureDocs;
   description?: string;
   deprecated?: boolean;
   "x-orpc-meta"?: unknown;
@@ -143,7 +142,8 @@ export async function generateOpenApiSpec({
   pluginManager,
   baseUrl,
 }: {
-  pluginManager: Pick<PluginManager, "getAllVersionedContracts">;
+  pluginManager: Pick<PluginManager, "getAllVersionedContracts"> &
+    Partial<Pick<PluginManager, "getPluginTitles">>;
   baseUrl: string;
 }): Promise<Record<string, unknown>> {
   const versioned = pluginManager.getAllVersionedContracts();
@@ -164,7 +164,7 @@ export async function generateOpenApiSpec({
   const info = {
     title: "Checkstack API",
     version: "1.0.0",
-    description: "API documentation for Checkstack platform endpoints.",
+    description: API_OVERVIEW_DESCRIPTION,
   };
   const merged: Record<string, unknown> & { paths: SpecPaths } = {
     paths: {},
@@ -208,8 +208,37 @@ export async function generateOpenApiSpec({
     }
   }
 
+  const titles = pluginManager.getPluginTitles?.() ?? new Map<string, string>();
+  const pluginIds = new Set(
+    Object.values(merged.paths).flatMap((methods) =>
+      Object.values(methods).flatMap((operation) => operation.tags ?? []),
+    ),
+  );
+  merged.tags = [...pluginIds].toSorted().map((id) => ({
+    name: id,
+    "x-displayName": titles.get(id) ?? id,
+  }));
+  merged.components = {
+    ...(merged.components as Record<string, unknown> | undefined),
+    securitySchemes: {
+      applicationKey: {
+        type: "http",
+        scheme: "bearer",
+        description:
+          "An application key: `Bearer ck_<application-id>_<secret>`. Create one under Settings > Access > Applications.",
+      },
+    },
+  };
+  merged.security = [{ applicationKey: [] }];
+
   return merged as Record<string, unknown>;
 }
+
+const API_OVERVIEW_DESCRIPTION = [
+  "Checkstack REST API. Every procedure of every plugin is served as `GET` (reads) or `POST` (writes) at `/rest/<plugin>/v<N>/<procedure>`; the unversioned `/rest/<plugin>/<procedure>` is a permanent alias of v1.",
+  "Authenticate with an application key in the `Authorization: Bearer ck_<application-id>_<secret>` header. GET inputs are sent as query parameters, POST inputs as a JSON body.",
+  "Errors are JSON `{ defined, code, status, message, data? }` with the matching HTTP status.",
+].join("\n\n");
 
 function mergeComponentSchemas({
   target,
@@ -254,10 +283,26 @@ function decorateOperation({
         : `${originalId.slice(0, dot)}.v${version}.${originalId.slice(dot + 1)}`;
   }
   if (!meta) return;
-  const { deprecated, ...exposed } = meta;
+  const { deprecated, docs, ...exposed } = meta;
   operation["x-orpc-meta"] = exposed;
+  if (originalId) operation.tags = [originalId.split(".")[0] ?? originalId];
   const parts: string[] = [];
-  if (operation.description) parts.push(operation.description);
+  if (docs) {
+    operation["x-checkstack-docs"] = docs;
+    if (docs.summary) operation.summary = docs.summary;
+    const body = docs.description || operation.description;
+    if (body && body !== docs.summary) parts.push(body);
+    if (docs.sideEffects.length > 0 && docs.effect !== "read") {
+      parts.push(
+        `**Side effects.**\n${docs.sideEffects.map((e) => `- ${e}`).join("\n")}`,
+      );
+    }
+    if (docs.notes.length > 0) {
+      parts.push(`**Notes.**\n${docs.notes.map((n) => `- ${n}`).join("\n")}`);
+    }
+  } else if (operation.description) {
+    parts.push(operation.description);
+  }
   if (deprecated) {
     operation.deprecated = true;
     operation["x-checkstack-deprecation"] = deprecated;

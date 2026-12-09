@@ -13,7 +13,10 @@ import type {
   HealthCheckRegistry,
   CollectorRegistry,
 } from "@checkstack/backend-api";
-import { NotificationPolicySchema } from "@checkstack/healthcheck-common";
+import {
+  NotificationPolicySchema,
+  pluginMetadata,
+} from "@checkstack/healthcheck-common";
 import { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
 import { validateVersionedConfigStrict } from "./validate-configuration";
@@ -39,6 +42,11 @@ import {
 } from "./config-change-log";
 import { buildSecretChanges } from "./config-secret-diff";
 import { runWithDuplicateGuard } from "./duplicate-guard";
+import {
+  healthcheckKindDocs,
+  systemHealthchecksExtensionDocs,
+} from "./healthcheck-gitops-docs";
+import { collectConfigurationIssues } from "./validate-configuration";
 
 /**
  * Lazy accessor functions — populated during init(), consumed during reconcile.
@@ -92,27 +100,65 @@ interface HealthcheckGitOpsKindsDeps {
  * which are automatically resolved by the reconciliation engine.
  */
 const healthcheckSpecSchema = z.object({
-  strategy: z.string().min(1),
-  intervalSeconds: z.number().int().min(1),
-  config: z.record(z.string(), z.unknown()),
+  strategy: z
+    .string()
+    .min(1)
+    .describe(
+      "Fully qualified strategy id, <plugin>.<strategy>, for example healthcheck-http.http. The available strategies are listed in the variants of the config field.",
+    ),
+  intervalSeconds: z
+    .number()
+    .int()
+    .min(1)
+    .describe("Seconds between runs (at least 1)."),
+  config: z
+    .record(z.string(), z.unknown())
+    .describe(
+      "Strategy configuration. Its fields depend on the strategy; see the variants of this field. Secret fields take ${{ secrets.NAME }}.",
+    ),
   collectors: z
     .array(
       z.object({
-        collectorId: z.string().min(1),
-        config: z.record(z.string(), z.unknown()),
+        collectorId: z
+          .string()
+          .min(1)
+          .describe(
+            "Fully qualified collector id, <plugin>.<collector>, for example healthcheck-http.request.",
+          ),
+        config: z
+          .record(z.string(), z.unknown())
+          .describe(
+            "Collector configuration. Its fields depend on the collector; see the variants of collectors[].config.",
+          ),
         assertions: z
           .array(
             z.object({
-              field: z.string(),
-              jsonPath: z.string().optional(),
-              operator: z.string(),
-              value: z.unknown().optional(),
+              field: z
+                .string()
+                .describe(
+                  "Result field to grade, for example statusCode or responseTimeMs. The fields come from the collector's result.",
+                ),
+              jsonPath: z
+                .string()
+                .optional()
+                .describe("JSONPath into the field, for fields that hold JSON (a response body)."),
+              operator: z
+                .string()
+                .describe(
+                  "Comparison, for example equals, lessThan, contains, isTrue. The valid operators depend on the field type.",
+                ),
+              value: z
+                .unknown()
+                .optional()
+                .describe("Value to compare with. Omit for operators that take none (isTrue)."),
             }),
           )
-          .optional(),
+          .optional()
+          .describe("Expectations on the collector's result. A failed assertion makes the check unhealthy."),
       }),
     )
-    .optional(),
+    .optional()
+    .describe("Collectors that extend the strategy with concrete probes."),
 });
 
 type HealthcheckSpec = z.infer<typeof healthcheckSpecSchema>;
@@ -122,11 +168,29 @@ type HealthcheckSpec = z.infer<typeof healthcheckSpecSchema>;
 const systemHealthcheckExtensionSchema = z
   .array(
     z.object({
-      ref: entityRefSchema,
-      degradedThreshold: z.number().int().min(1).optional(),
-      unhealthyThreshold: z.number().int().min(1).optional(),
-      satelliteIds: z.array(z.string()).optional(),
-      includeLocal: z.boolean().optional(),
+      ref: entityRefSchema.describe(
+        "The Healthcheck to assign: { kind: Healthcheck, name: <metadata.name> }.",
+      ),
+      degradedThreshold: z
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe("Consecutive failures that make the system degraded (default 2 when a threshold is set)."),
+      unhealthyThreshold: z
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe("Consecutive failures that make the system unhealthy (default 5 when a threshold is set)."),
+      satelliteIds: z
+        .array(z.string())
+        .optional()
+        .describe("Satellite ids that run the check, in addition to or instead of the server."),
+      includeLocal: z
+        .boolean()
+        .optional()
+        .describe("Also run the check from the Checkstack server (default true)."),
       /**
        * Per-assignment notification policy. Any field omitted falls
        * back to the platform default (see `DEFAULT_NOTIFICATION_POLICY`).
@@ -134,7 +198,9 @@ const systemHealthcheckExtensionSchema = z
        * gate (the `system_health_changed` trigger's `window` block) and are no
        * longer accepted here.
        */
-      notificationPolicy: NotificationPolicySchema.partial().optional(),
+      notificationPolicy: NotificationPolicySchema.partial()
+        .optional()
+        .describe("Notification behaviour for this assignment only; omitted fields use the platform default."),
     }),
   )
   .optional();
@@ -158,6 +224,37 @@ export function buildHealthcheckKind(
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "Healthcheck",
     specSchema: healthcheckSpecSchema,
+    docs: healthcheckKindDocs,
+
+    // The same deep check the editor and a sync run: the strategy and every
+    // collector exist and their configs pass the strict schemas.
+    validate: async ({ entity, existingEntityId }) => {
+      // May run on a spec the schema already rejected (the validator reports
+      // everything at once), so only rely on what is actually present.
+      const spec = entity.spec;
+      if (typeof spec.strategy !== "string") return [];
+      const issues = await collectConfigurationIssues({
+        input: {
+          name: entity.metadata.title ?? entity.metadata.name,
+          strategyId: spec.strategy,
+          config: spec.config ?? {},
+          intervalSeconds: spec.intervalSeconds ?? 60,
+          collectors: (Array.isArray(spec.collectors) ? spec.collectors : []).map((collector, index) => ({
+            id: `collector-${index}`,
+            collectorId: collector.collectorId,
+            config: collector.config ?? {},
+            assertions: collector.assertions as never,
+          })),
+          existingConfigurationId: existingEntityId,
+        },
+        registry: deps.getHealthCheckRegistry(),
+        collectorRegistry: deps.getCollectorRegistry(),
+      });
+      return issues.map((issue) => ({
+        path: formatIssuePath({ path: issue.path }),
+        message: issue.message,
+      }));
+    },
 
     reconcile: async ({
       entity,
@@ -441,6 +538,7 @@ export function buildSystemHealthcheckExtension(
     kind: "System",
     namespace: "healthchecks",
     specSchema: systemHealthcheckExtensionSchema,
+    docs: systemHealthchecksExtensionDocs,
 
     reconcile: async ({
       entity,
@@ -590,8 +688,11 @@ export function registerHealthcheckGitOpsKinds({
 }: HealthcheckGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKind(buildHealthcheckKind(deps));
-  kindRegistry.registerKindExtension(buildSystemHealthcheckExtension(deps));
+  kindRegistry.registerKind(buildHealthcheckKind(deps), pluginMetadata);
+  kindRegistry.registerKindExtension(
+    buildSystemHealthcheckExtension(deps),
+    pluginMetadata,
+  );
 }
 
 /**
@@ -715,6 +816,29 @@ export function registerHealthcheckGitOpsDocumentation({
       });
     }
   }
+}
+
+/**
+ * Spec-relative path of a configuration issue: the validator addresses the
+ * strategy as `strategyId`, the manifest calls it `strategy`.
+ */
+function formatIssuePath({
+  path,
+}: {
+  path: ReadonlyArray<string | number>;
+}): string {
+  const [first, ...rest] = path;
+  const segments = first === "strategyId" ? ["strategy", ...rest] : path;
+  let result = "";
+  for (const segment of segments) {
+    result +=
+      typeof segment === "number"
+        ? `[${segment}]`
+        : result === ""
+          ? segment
+          : `.${segment}`;
+  }
+  return result;
 }
 
 /**

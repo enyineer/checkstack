@@ -21,6 +21,10 @@ The endpoint is a stateless JSON-RPC 2.0 handler over HTTP POST. It implements:
 The guide bodies are not inlined. Clients truncate long instructions (Claude Code cut them off in the middle of the first guide), and every conversation would pay for every guide. The index lists each guide's id and title, and the model reads a guide on demand with `ai_getGuidance`:
 
 ```text
+## Building integrations
+
+To write code against the REST API, an agent reads `api-docs.getOverview` (authentication, errors, versioning), finds endpoints with `api-docs.searchEndpoints` and reads one with `api-docs.getEndpoint` (schemas, access, curl, fetch and SDK examples). The `api-docs.building-integrations` guidance describes the chain. See [API reference](/checkstack/developer-guide/tooling/api-reference/).
+
 ## Task guides
 Before you start one of these tasks, read its guide with ai_getGuidance (pass the id as topic). It names the tools to use and the mistakes to avoid.
 - `automation.building`: Building automations

@@ -560,6 +560,18 @@ export const logstreamContract = {
    * Forward-only: already-recorded counts are never rewritten.
    */
   setPatternMuted: proc({
+    docs: {
+      summary: "Mute or unmute a log pattern for alerting",
+      description: "A muted pattern is still stored, counted and listed, but its lines stop counting toward the stream-wide alerting signals (severity counts, error rate, error-spike events and the error-triggered evaluation).",
+      sideEffects: [
+        "Records who muted it, when, an optional reason and an optional expiry.",
+      ],
+      notes: [
+        "Forward-only: counts already recorded are never rewritten.",
+        "Needs operate on the stream, which is lower than the manage level that hiding a pattern requires.",
+      ],
+      idempotent: true,
+    },
     ai: { coveredBy: "logstream.setPatternMuted" },
     operationType: "mutation",
     userType: "authenticated",

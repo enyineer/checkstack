@@ -15,6 +15,7 @@
   "dependencies": {
     "@checkstack/common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "@orpc/contract": "^1.15.7",
     "zod": "^4.0.0"
   },

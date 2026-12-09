@@ -56,7 +56,7 @@ export const themeContract = {
     ai: {
       effect: "read",
       description:
-        "Get the current user's interface preferences: layout density (comfortable or compact) and whether reduce motion is on (animations, blurs and transitions turned off). For dark mode or light mode use {{tool:theme.getTheme}}.",
+        "Get the current user's interface preferences: layout density (comfortable or compact), the display time zone for charts and timestamps (local, utc or an IANA zone) and whether reduce motion is on (animations, blurs and transitions turned off). For dark mode or light mode use {{tool:theme.getTheme}}.",
     },
     operationType: "query",
     userType: "user",
@@ -69,7 +69,7 @@ export const themeContract = {
     ai: {
       effect: "mutate",
       description:
-        "Change the current user's interface preferences: switch layout density between comfortable and compact, or turn reduce motion on or off. Only the fields you pass change. For dark mode or light mode use {{tool:theme.setTheme}}.",
+        "Change the current user's interface preferences: switch layout density between comfortable and compact, set the display time zone for charts and timestamps (local, utc or an IANA zone such as Europe/Berlin), or turn reduce motion on or off. Only the fields you pass change. For dark mode or light mode use {{tool:theme.setTheme}}.",
     },
     operationType: "mutation",
     userType: "user",

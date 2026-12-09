@@ -19,6 +19,89 @@
       "operationType": "mutation",
       "output": {}
     },
+    "getMyTour": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "baselineTaken": {
+            "type": "boolean"
+          },
+          "fingerprint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progress": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "chapterId": {
+                  "maxLength": 120,
+                  "minLength": 3,
+                  "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
+                  "type": "string"
+                },
+                "seenVersion": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "snoozedUntil": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "enum": [
+                    "offered",
+                    "seen",
+                    "done"
+                  ],
+                  "type": "string"
+                },
+                "usableLevel": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "view",
+                        "operate",
+                        "edit",
+                        "admin"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "chapterId",
+                "state",
+                "seenVersion",
+                "usableLevel",
+                "snoozedUntil"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "baselineTaken",
+          "fingerprint",
+          "progress"
+        ],
+        "type": "object"
+      }
+    },
     "listDismissed": {
       "input": null,
       "operationType": "query",
@@ -52,6 +135,176 @@
         "type": "object"
       }
     },
+    "listMyChapters": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "chapters": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "maxLength": 120,
+                  "minLength": 3,
+                  "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
+                  "type": "string"
+                },
+                "level": {
+                  "enum": [
+                    "view",
+                    "operate",
+                    "edit",
+                    "admin"
+                  ],
+                  "type": "string"
+                },
+                "openLink": {
+                  "type": "string"
+                },
+                "pluginId": {
+                  "type": "string"
+                },
+                "promise": {
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "new",
+                    "offered",
+                    "seen",
+                    "done"
+                  ],
+                  "type": "string"
+                },
+                "steps": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "text"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "version": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "pluginId",
+                "title",
+                "promise",
+                "version",
+                "level",
+                "state",
+                "steps",
+                "openLink"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "chapters"
+        ],
+        "type": "object"
+      }
+    },
+    "markChapter": {
+      "input": {
+        "properties": {
+          "action": {
+            "enum": [
+              "seen",
+              "done",
+              "later",
+              "mute",
+              "unmute"
+            ],
+            "type": "string"
+          },
+          "chapterId": {
+            "maxLength": 120,
+            "minLength": 3,
+            "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "view",
+              "operate",
+              "edit",
+              "admin"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "chapterId",
+          "action"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "recordBaseline": {
+      "input": {
+        "properties": {
+          "fingerprint": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "usable": {
+            "items": {
+              "properties": {
+                "chapterId": {
+                  "maxLength": 120,
+                  "minLength": 3,
+                  "pattern": "^[a-z][a-z0-9-]*\\.[a-z][a-z0-9-]*$",
+                  "type": "string"
+                },
+                "level": {
+                  "enum": [
+                    "view",
+                    "operate",
+                    "edit",
+                    "admin"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "chapterId",
+                "level"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "usable"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
     "reset": {
       "input": {
         "properties": {
@@ -68,6 +321,11 @@
         },
         "type": "object"
       },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "resetTour": {
+      "input": null,
       "operationType": "mutation",
       "output": {}
     }

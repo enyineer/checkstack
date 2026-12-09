@@ -153,7 +153,7 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
         <TemplateValueInput
           value={typeof value === "string" ? value : ""}
           onChange={(next) => onChange(next)}
-          placeholder="trigger.payload.severity == &quot;high&quot;"
+          placeholder="e.g. trigger.payload.severity == &quot;high&quot;"
           mode="expression"
           completionProvider={completionProvider}
         />
@@ -250,7 +250,7 @@ const NumericStateBody: React.FC<{
             <TemplateValueInput
               value={typeof ns.value === "string" ? ns.value : String(ns.value)}
               onChange={(next) => patch({ value: next })}
-              placeholder="health.system.p95_latency_ms"
+              placeholder="e.g. health.system.p95_latency_ms"
               mode="expression"
               completionProvider={completionProvider}
             />
@@ -395,7 +395,7 @@ const TimeBody: React.FC<{
         <Input
           className="max-w-xs font-mono text-xs"
           value={t.timezone ?? ""}
-          placeholder="Europe/Berlin"
+          placeholder="e.g. Europe/Berlin"
           onChange={(event) =>
             patch({ timezone: event.target.value || undefined })
           }

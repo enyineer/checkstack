@@ -32,6 +32,17 @@ export interface VariableNode {
    * be undefined at runtime.
    */
   conditionalOnTriggers?: string[];
+  /**
+   * Example value of this entry as short text (already redacted by the
+   * caller), shown next to the name so users see what they would insert.
+   */
+  example?: string;
+  /**
+   * Where the examples come from, e.g. "from last run at 14:02" or "example
+   * built from the trigger schema". The picker shows the first one it finds
+   * once, above the tree, so example values are never mistaken for live data.
+   */
+  exampleLabel?: string;
 }
 
 export interface VariablePickerProps {
@@ -81,6 +92,7 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
     onOpenChange?.(next);
   };
 
+  const exampleLabel = React.useMemo(() => findExampleLabel(scope), [scope]);
   const filtered = React.useMemo(
     () => (query.trim() ? filterTree(scope, query.trim().toLowerCase()) : scope),
     [scope, query],
@@ -130,6 +142,14 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
             />
           </div>
         </div>
+        {exampleLabel && (
+          <p
+            className="border-b border-border px-3 py-1 text-[10px] text-muted-foreground"
+            data-testid="variable-example-label"
+          >
+            Example values {exampleLabel}
+          </p>
+        )}
         <div className="max-h-80 overflow-y-auto py-1">
           {filtered.length === 0 ? (
             <p className="px-3 py-4 text-center text-xs text-muted-foreground italic">
@@ -202,6 +222,15 @@ const VariableTreeNode: React.FC<VariableTreeNodeProps> = ({
           title={`Insert {{${node.templateRef ?? node.path}}}`}
         >
           <code className="flex-1 truncate font-mono">{leafName(node.path)}</code>
+          {node.example !== undefined && (
+            <span
+              className="max-w-[40%] truncate font-mono text-[10px] text-muted-foreground"
+              title={`${node.exampleLabel ?? "Example"}: ${node.example}`}
+              data-testid="variable-example"
+            >
+              {node.example}
+            </span>
+          )}
           <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
             {node.type}
           </span>
@@ -239,6 +268,16 @@ const VariableTreeNode: React.FC<VariableTreeNodeProps> = ({
     </div>
   );
 };
+
+/** The first example label found anywhere in the tree. */
+export function findExampleLabel(nodes: VariableNode[]): string | undefined {
+  for (const node of nodes) {
+    if (node.exampleLabel) return node.exampleLabel;
+    const nested = node.children ? findExampleLabel(node.children) : undefined;
+    if (nested) return nested;
+  }
+  return undefined;
+}
 
 function leafName(path: string): string {
   const idx = path.lastIndexOf(".");

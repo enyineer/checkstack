@@ -53,8 +53,23 @@ export interface PorcelainPalette {
   maintenance: string;
   maintenanceText: string;
   maintenanceForeground: string;
-  /** Categorical chart series: no violet, no status hues. */
-  chart: readonly [string, string, string, string, string, string];
+  /**
+   * Categorical chart series (10 hues, see `chart-palette.ts` for the order
+   * they are assigned in): no violet, no status hues. Slots 7-10 are sand,
+   * rose, sky and ink.
+   */
+  chart: readonly [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
   /** Alpha of cobalt painted over `surface` for the solid selection tint. */
   selectionAlpha: number;
   /** The one floating-layer shadow (menus, dialogs, drawers). */
@@ -85,7 +100,18 @@ export const porcelainTokens: Record<PorcelainTheme, PorcelainPalette> = {
     maintenance: "#7A7F87",
     maintenanceText: "#666B73",
     maintenanceForeground: "#17191C",
-    chart: ["#24409E", "#575C64", "#1F6F8B", "#7A5C3A", "#3E5C76", "#5F6550"],
+    chart: [
+      "#24409E",
+      "#575C64",
+      "#1F6F8B",
+      "#7A5C3A",
+      "#3E5C76",
+      "#5F6550",
+      "#867226",
+      "#B03A6E",
+      "#2F7DBF",
+      "#17191C",
+    ],
     selectionAlpha: 0.12,
     shadowFloat:
       "0 1px 2px rgb(23 25 28 / 0.06), 0 8px 24px -8px rgb(23 25 28 / 0.18)",
@@ -113,7 +139,18 @@ export const porcelainTokens: Record<PorcelainTheme, PorcelainPalette> = {
     maintenance: "#8A9099",
     maintenanceText: "#8A9099",
     maintenanceForeground: "#121416",
-    chart: ["#93A6F2", "#9EA3AB", "#5FB3CF", "#C49A6C", "#8FB0CC", "#A7AE93"],
+    chart: [
+      "#93A6F2",
+      "#9EA3AB",
+      "#5FB3CF",
+      "#C49A6C",
+      "#8FB0CC",
+      "#A7AE93",
+      "#CDBA6A",
+      "#E08FB0",
+      "#6FB0F0",
+      "#E8E9E6",
+    ],
     selectionAlpha: 0.18,
     shadowFloat:
       "0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -8px rgb(0 0 0 / 0.55)",

@@ -5,7 +5,9 @@ import {
   type EntityKindRegistry,
   type ReconcileContext,
 } from "@checkstack/gitops-common";
+import { pluginMetadata } from "@checkstack/satellite-common";
 import type { SatelliteService } from "./service";
+import { satelliteKindDocs } from "./satellite-gitops-docs";
 
 interface SatelliteGitOpsKindsDeps {
   /** Lazy accessor — populated during init(), invoked at reconcile time. */
@@ -21,7 +23,10 @@ interface SatelliteGitOpsKindsDeps {
 // the Satellites page in the UI.
 
 const satelliteSpecSchema = z.object({
-  region: z.string().min(1),
+  region: z
+    .string()
+    .min(1)
+    .describe("Region or location label of the satellite, for example eu-west-1."),
 });
 
 type SatelliteSpec = z.infer<typeof satelliteSpecSchema>;
@@ -33,6 +38,7 @@ export function buildSatelliteKind(
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "Satellite",
     specSchema: satelliteSpecSchema,
+    docs: satelliteKindDocs,
 
     reconcile: async ({
       entity,
@@ -112,5 +118,5 @@ export function registerSatelliteGitOpsKinds({
 }: SatelliteGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKind(buildSatelliteKind(deps));
+  kindRegistry.registerKind(buildSatelliteKind(deps), pluginMetadata);
 }

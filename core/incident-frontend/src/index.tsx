@@ -25,6 +25,8 @@ import { registerIncidentMentions } from "./utils/mentions";
 import { SystemIncidentBadge } from "./components/SystemIncidentBadge";
 import { IncidentAccessMeta } from "./components/IncidentAccessMeta";
 import { IncidentsNavBadge } from "./components/IncidentsNavBadge";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { incidentTourContribution } from "@checkstack/incident-common";
 
 // Registered at MODULE scope so every already-written incident mention
 // resolves as soon as this plugin loads - before, and independently of,
@@ -75,6 +77,7 @@ export default createFrontendPlugin({
   // No APIs needed - components use usePluginClient() directly
   apis: [],
   extensions: [
+    tourChaptersExtension({ id: "incident.tour", contribution: incidentTourContribution }),
     // Open-incident count on the Incidents sidebar entry.
     createSlotExtension(IaBadgeSlot, {
       id: "incident.nav-badge.open",

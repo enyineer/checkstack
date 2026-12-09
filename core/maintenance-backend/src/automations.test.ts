@@ -469,3 +469,161 @@ describe("onChanged (signal + cache follow-ups for automation writes)", () => {
     expect(changes).toHaveLength(0);
   });
 });
+
+describe("maintenance dry runs", () => {
+  const known = (ids: string[]) =>
+    ({
+      forPlugin: () => ({
+        getSystem: async ({ systemId }: { systemId: string }) => {
+          if (!ids.includes(systemId)) throw new Error("nope");
+          return { id: systemId };
+        },
+      }),
+    }) as unknown as RpcClient;
+
+  const setup = (args: Parameters<typeof makeService>[0]) => {
+    const service = makeService(args);
+    const entityHandle = makeEntityHandle();
+    const actions = createMaintenanceActions({
+      service,
+      entityHandle,
+      now: () => new Date("2026-06-01T10:00:00Z"),
+    });
+    const get = (id: string) => {
+      const action = actions.find((a) => a.id === id)!;
+      expect(typeof action.dryRun).toBe("function");
+      return action;
+    };
+    return { service, entityHandle, get };
+  };
+
+  it("create reports the window and writes nothing", async () => {
+    const { service, entityHandle, get } = setup({});
+    const result = await get("create").dryRun!({
+      ...ctxBase,
+      rpcClient: known(["sys-1"]),
+      consumedArtifacts: {},
+      config: {
+        title: "Deploy",
+        systemIds: ["sys-1"],
+        startAt: "2026-06-02T11:00:00Z",
+        endAt: "2026-06-02T12:00:00Z",
+      } as never,
+    });
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.payload).toMatchObject({
+      title: "Deploy",
+      systemIds: ["sys-1"],
+      startAt: "2026-06-02T11:00:00.000Z",
+      endAt: "2026-06-02T12:00:00.000Z",
+    });
+    expect(service.createMock).not.toHaveBeenCalled();
+    expect(entityHandle.mutates).toHaveLength(0);
+  });
+
+  it("create reports bad dates and unknown systems together", async () => {
+    const { service, get } = setup({});
+    const result = await get("create").dryRun!({
+      ...ctxBase,
+      rpcClient: known([]),
+      consumedArtifacts: {},
+      config: {
+        title: "Deploy",
+        systemIds: ["ghost"],
+        startAt: "2026-06-02T12:00:00Z",
+        endAt: "2026-06-02T11:00:00Z",
+      } as never,
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("endAt must be after startAt");
+    expect(result.error).toContain("System ghost");
+    expect(service.createMock).not.toHaveBeenCalled();
+  });
+
+  it("update shows before and after per changed field", async () => {
+    const { service, get } = setup({ getMaintenanceReturn: sampleRow });
+    const result = await get("update").dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { maintenanceId: "m-1", title: "Deploy v2" } as never,
+    });
+    expect(result.dryRun?.payload).toEqual({
+      maintenanceId: "m-1",
+      changes: { title: { before: "Deploy", after: "Deploy v2" } },
+    });
+    expect(service.updateMock).not.toHaveBeenCalled();
+  });
+
+  it("update and add_update report a missing maintenance", async () => {
+    const { service, get } = setup({ getMaintenanceReturn: undefined });
+    for (const id of ["update", "add_update"]) {
+      const result = await get(id).dryRun!({
+        ...ctxBase,
+        consumedArtifacts: {},
+        config: { maintenanceId: "gone", message: "x" } as never,
+      });
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("Maintenance not found: gone");
+    }
+    expect(service.updateMock).not.toHaveBeenCalled();
+    expect(service.addUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it("add_update shows the status change and posts nothing", async () => {
+    const { service, get } = setup({ getMaintenanceReturn: sampleRow });
+    const result = await get("add_update").dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: {
+        maintenanceId: "m-1",
+        message: "Started",
+        statusChange: "in_progress",
+      } as never,
+    });
+    expect(result.dryRun?.payload).toMatchObject({
+      before: { status: "scheduled" },
+      after: { status: "in_progress" },
+    });
+    expect(service.addUpdateMock).not.toHaveBeenCalled();
+  });
+
+  it("set_system computes the window from the clock and writes nothing", async () => {
+    const { service, get } = setup({});
+    const result = await get("set_system").dryRun!({
+      ...ctxBase,
+      rpcClient: known(["sys-1"]),
+      consumedArtifacts: {},
+      config: { systemId: "sys-1", durationMinutes: 30 } as never,
+    });
+    expect(result.dryRun?.payload).toMatchObject({
+      startAt: "2026-06-01T10:00:00.000Z",
+      endAt: "2026-06-01T10:30:00.000Z",
+      systemIds: ["sys-1"],
+    });
+    expect(service.createMock).not.toHaveBeenCalled();
+  });
+
+  it("set_system reports an unknown system", async () => {
+    const { get } = setup({});
+    const result = await get("set_system").dryRun!({
+      ...ctxBase,
+      rpcClient: known([]),
+      consumedArtifacts: {},
+      config: { systemId: "ghost", durationMinutes: 5 } as never,
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("clear_system lists the windows it would close without closing", async () => {
+    const { service, get } = setup({ activeForSystem: [sampleRow] });
+    const result = await get("clear_system").dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { systemId: "sys-1" } as never,
+    });
+    expect(result.dryRun?.payload).toMatchObject({
+      windows: [{ maintenanceId: "m-1", after: { status: "completed" } }],
+    });
+    expect(service.closeMock).not.toHaveBeenCalled();
+  });
+});

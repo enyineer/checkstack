@@ -1,5 +1,6 @@
+import { summarizeAttemptCounts } from "./delivery-attempts";
 import { implement, ORPCError } from "@orpc/server";
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
@@ -17,6 +18,7 @@ import {
 import { notificationOAuthStatePurpose } from "./oauth-callback-handler";
 import {
   notificationContract,
+  type DeliverySchedule,
   NOTIFICATION_RECEIVED,
   NOTIFICATION_READ,
   notificationRoutes,
@@ -57,7 +59,6 @@ import {
   createStrategyService,
   type StrategyService,
 } from "./strategy-service";
-import { dispatchWithAttempt } from "./delivery-attempts";
 import {
   filterRecipientsByReadAccess,
   filterVisibleGroupIds,
@@ -93,49 +94,31 @@ async function readableResourceKeysFor({
   }
 }
 import { resolveStrategyUserConfig } from "./resolve-user-config";
+import { resolveContact } from "./resolve-contact";
+import {
+  createExternalDelivery,
+  type ExternalDelivery,
+  type PreparedStrategyConfig,
+} from "./external-delivery";
+import {
+  channelPrefsFor,
+  createDigestStore,
+  createScheduleStore,
+  createThreadStore,
+  scheduleForUser,
+  type DigestStore,
+  type ScheduleStore,
+  type ThreadStore,
+} from "./delivery-stores";
+import {
+  createInteractionStore,
+  type InteractionStore,
+} from "./interaction-stores";
+import {
+  createAcknowledgeActionRegistry,
+  type AcknowledgeActionRegistry,
+} from "./acknowledge-actions";
 import { extractErrorMessage } from "@checkstack/common";
-
-/**
- * Helper: Resolve user contact information based on strategy's contactResolution type.
- * Returns undefined if contact cannot be resolved.
- */
-function resolveContact({
-  strategy,
-  userEmail,
-  userPreference,
-}: {
-  strategy: { contactResolution: { type: string; field?: string } };
-  userEmail?: string;
-  userPreference?: {
-    externalId?: string | null;
-    userConfig?: Record<string, unknown> | null;
-  } | null;
-}): string | undefined {
-  const resType = strategy.contactResolution.type;
-
-  switch (resType) {
-    case "auth-email":
-    case "auth-provider": {
-      return userEmail;
-    }
-    case "oauth-link": {
-      return userPreference?.externalId ?? undefined;
-    }
-    case "user-config": {
-      const fieldName =
-        "field" in strategy.contactResolution
-          ? strategy.contactResolution.field
-          : undefined;
-      if (userPreference?.userConfig && fieldName) {
-        return String(userPreference.userConfig[fieldName]);
-      }
-      return undefined;
-    }
-    default: {
-      throw new Error(`Unknown contact resolution type: ${resType}`);
-    }
-  }
-}
 
 /**
  * Substitute `{resourceKey}` in a stored legacy template to get the
@@ -213,6 +196,18 @@ export interface NotificationRouterDeps {
   getResourceAccessResolver?: (
     targetTypeId: string,
   ) => NotificationResourceAccessResolver | undefined;
+  /**
+   * Stores and registries behind quiet hours, digests, threads and buttons.
+   * Each defaults to its Postgres implementation over `database`; `index.ts`
+   * passes its own instances so the digest flush job shares them.
+   */
+  scheduleStore?: ScheduleStore;
+  digestStore?: DigestStore;
+  threadStore?: ThreadStore;
+  interactionStore?: InteractionStore;
+  acknowledgeActions?: AcknowledgeActionRegistry;
+  /** Prebuilt delivery orchestration (index.ts shares it with the flush job). */
+  externalDelivery?: ExternalDelivery;
 }
 
 function toThreadNotification(
@@ -249,6 +244,12 @@ export const createNotificationRouter = ({
   getResourceAccessResolver = () => {
     return;
   },
+  scheduleStore = createScheduleStore({ db: database }),
+  digestStore = createDigestStore({ db: database }),
+  threadStore = createThreadStore({ db: database }),
+  interactionStore = createInteractionStore({ db: database }),
+  acknowledgeActions = createAcknowledgeActionRegistry(),
+  externalDelivery,
 }: NotificationRouterDeps) => {
   /** Load the spec/target facts that map a group id to its owning resource. */
   const loadGroupResourceIndex = async (): Promise<GroupResourceIndex> => {
@@ -308,15 +309,22 @@ export const createNotificationRouter = ({
     strategyRegistry,
   });
 
-  /**
-   * The RECIPIENT-INDEPENDENT strategy config, resolved once per strategy and
-   * reused for every recipient in a dispatch. `strategyConfig`/`layoutConfig`
-   * are keyed only by strategyId, so they never change between recipients.
-   */
-  interface PreparedStrategyConfig {
-    strategyConfig: unknown;
-    layoutConfig: unknown;
-  }
+  const delivery: ExternalDelivery =
+    externalDelivery ??
+    createExternalDelivery({
+      database,
+      logger,
+      strategyRegistry,
+      strategyService,
+      rpcApi,
+      schedule: scheduleStore,
+      digests: digestStore,
+      threads: threadStore,
+      interactions: interactionStore,
+      acknowledgeActions,
+      getDispatchHookSink,
+      getBaseUrl: () => process.env.BASE_URL,
+    });
 
   type RegisteredStrategy = ReturnType<
     NotificationStrategyRegistry["getStrategies"]
@@ -366,160 +374,6 @@ export const createNotificationRouter = ({
       byStrategyId.set(strategy.qualifiedId, { strategyConfig, layoutConfig });
     }
     return byStrategyId;
-  };
-
-  /**
-   * Helper: Send notification to all enabled external channels for a user.
-   * Silently skips channels that aren't configured or fail.
-   *
-   * The recipient-independent strategy config (`preparedConfigs`) and the
-   * fully-qualified URLs (`qualifiedAction`/`qualifiedSubjects`) are computed
-   * ONCE by the caller before the recipient loop and passed in, so this
-   * per-recipient function only issues the reads that genuinely vary by
-   * recipient (the user record + that user's per-strategy preference).
-   */
-  const sendToExternalChannels = async ({
-    userId,
-    notificationId,
-    notification,
-    preparedConfigs,
-    qualifiedAction,
-    qualifiedSubjects,
-    rich,
-  }: {
-    userId: string;
-    notificationId: string;
-    notification: {
-      title: string;
-      body?: string;
-      importance: string;
-    };
-    preparedConfigs: Map<string, PreparedStrategyConfig>;
-    qualifiedAction: NotificationPayload["action"];
-    qualifiedSubjects: NotificationPayload["subjects"];
-    /** Channel-neutral extras (origin, facts, image, event time). */
-    rich?: Pick<
-      NotificationPayload,
-      "source" | "fields" | "imageUrl" | "timestamp"
-    >;
-  }): Promise<void> => {
-    const authClient = rpcApi.forPlugin(AuthApi);
-
-    // Get user info
-    const user = await authClient.getUserById({ userId });
-    if (!user) return;
-
-    // Iterate registered strategies in their canonical order; the preloaded
-    // map decides (once, recipient-independently) which are dispatchable.
-    const strategies = strategyRegistry.getStrategies();
-
-    for (const strategy of strategies) {
-      try {
-        logger.debug(
-          `[external-delivery] Checking strategy ${strategy.qualifiedId}...`
-        );
-
-        // Recipient-independent config, resolved once by the caller. Absence
-        // means the strategy is disabled or unconfigured (logged in preload).
-        const prepared = preparedConfigs.get(strategy.qualifiedId);
-        if (!prepared) {
-          continue;
-        }
-        const { strategyConfig, layoutConfig } = prepared;
-
-        // Check user preference - skip if user disabled this channel
-        const pref = await strategyService.getUserPreference(
-          userId,
-          strategy.qualifiedId
-        );
-        logger.debug(
-          `[external-delivery] User pref for ${strategy.qualifiedId}:`,
-          pref
-        );
-        if (pref && pref.enabled === false) {
-          logger.debug(
-            `[external-delivery] User disabled ${strategy.qualifiedId}, skipping`
-          );
-          continue;
-        }
-
-        // Resolve contact based on contactResolution type
-        const contact = resolveContact({
-          strategy,
-          userEmail: user.email,
-          userPreference: pref,
-        });
-
-        logger.debug(
-          `[external-delivery] Resolved contact for ${strategy.qualifiedId}: ${contact}`
-        );
-        if (!contact) {
-          logger.debug(
-            `[external-delivery] No contact for ${strategy.qualifiedId}, skipping`
-          );
-          continue;
-        }
-
-        // Build payload with fully-qualified URLs (computed once by caller).
-        const payload: NotificationPayload = {
-          title: notification.title,
-          body: notification.body,
-          importance: notification.importance as
-            | "info"
-            | "warning"
-            | "critical",
-          action: qualifiedAction,
-          subjects: qualifiedSubjects,
-          ...rich,
-          type: "notification",
-        };
-
-        // Migrate-then-validate the stored per-strategy userConfig against the
-        // strategy's own schema before handing it to send().
-        const userConfig = await resolveStrategyUserConfig({
-          userConfigSchema: strategy.userConfig,
-          storedUserConfig: pref?.userConfig,
-        });
-
-        // Build send context
-        const sendContext: NotificationSendContext<unknown, unknown, unknown> =
-          {
-            user: {
-              userId: user.id,
-              email: user.email,
-              displayName: user.name ?? undefined,
-            },
-            contact,
-            notification: payload,
-            strategyConfig,
-            userConfig,
-            layoutConfig,
-            logger,
-          };
-
-        // Send (fire-and-forget, don't block on errors). Wrap with a
-        // duration measurement + per-attempt persistence so admins can
-        // see silent failures without grepping logs. The attempt
-        // insert itself is best-effort — see `dispatchWithAttempt`.
-        logger.debug(
-          `[external-delivery] Sending to ${strategy.qualifiedId} with contact ${contact}`
-        );
-        await dispatchWithAttempt({
-          database,
-          logger,
-          strategy,
-          sendContext,
-          notificationId,
-          hookSink: getDispatchHookSink(),
-        });
-      } catch (error) {
-        // Log error but continue - external delivery shouldn't block in-app
-        logger.error(
-          `[external-delivery] Error sending via ${strategy.qualifiedId}:`,
-          error
-        );
-      }
-    }
   };
 
   /**
@@ -576,6 +430,57 @@ export const createNotificationRouter = ({
         }
       }),
     );
+  };
+
+  /**
+   * The signed-in user's schedule as the contract shapes it: quiet hours plus
+   * one row per ENABLED delivery channel (a channel the admin has not enabled
+   * cannot deliver, so it has no schedule to edit).
+   */
+  const loadMySchedule = async ({
+    userId,
+  }: {
+    userId: string;
+  }): Promise<DeliverySchedule> => {
+    const [schedules, pending, strategies] = await Promise.all([
+      scheduleStore.loadForUsers({ userIds: [userId] }),
+      digestStore.countPending({ userId }),
+      Promise.all(
+        strategyRegistry.getStrategies().map(async (strategy) => ({
+          strategy,
+          meta: await strategyService.getStrategyMeta(strategy.qualifiedId),
+        })),
+      ),
+    ]);
+    const mine = scheduleForUser({ schedules, userId });
+    const pendingBy = new Map(
+      pending.map((p) => [p.strategyQualifiedId, p.count]),
+    );
+    return {
+      quietHours: {
+        enabled: mine.quiet.quietHoursEnabled,
+        timeZone: mine.quiet.timeZone,
+        start: mine.quiet.quietStart,
+        end: mine.quiet.quietEnd,
+        criticalBypass: mine.quiet.criticalBypass,
+      },
+      channels: strategies
+        .filter(({ meta }) => meta.enabled)
+        .map(({ strategy }) => {
+          const prefs = channelPrefsFor({
+            schedule: mine,
+            strategyQualifiedId: strategy.qualifiedId,
+          });
+          return {
+            strategyId: strategy.qualifiedId,
+            displayName: strategy.displayName,
+            mode: prefs.mode,
+            dailyAt: prefs.dailyAt,
+            respectQuietHours: prefs.respectQuietHours,
+            pendingCount: pendingBy.get(strategy.qualifiedId) ?? 0,
+          };
+        }),
+    };
   };
 
   // Create contract implementer with context type AND auto auth middleware
@@ -811,32 +716,45 @@ export const createNotificationRouter = ({
 
     /**
      * Read-only admin endpoint listing recent per-channel delivery
-     * attempts. Fixed shape: paginated newest-first with an optional
-     * `notificationId` filter — we deliberately do NOT accept
-     * user-supplied SQL filters or order-by clauses here.
+     * attempts. Fixed shape: paginated newest-first. Filters (notification,
+     * channel, status, time range) are applied in SQL BEFORE paging, so
+     * `total` and every page are exact; there is no user-supplied SQL or
+     * order-by.
      */
     getDeliveryAttempts: os.getDeliveryAttempts.handler(async ({ input }) => {
-      const whereClause = input.notificationId
-        ? eq(
-            schema.notificationDeliveryAttempts.notificationId,
-            input.notificationId,
-          )
-        : undefined;
+      const attempts = schema.notificationDeliveryAttempts;
+      const conditions = [
+        input.notificationId
+          ? eq(attempts.notificationId, input.notificationId)
+          : undefined,
+        input.strategyQualifiedId
+          ? eq(attempts.strategyQualifiedId, input.strategyQualifiedId)
+          : undefined,
+        input.status ? eq(attempts.status, input.status) : undefined,
+        input.from ? gte(attempts.attemptedAt, input.from) : undefined,
+        input.to ? lt(attempts.attemptedAt, input.to) : undefined,
+      ].filter((c) => c !== undefined);
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
       const rowsQuery = database
         .select()
-        .from(schema.notificationDeliveryAttempts)
-        .orderBy(desc(schema.notificationDeliveryAttempts.attemptedAt))
+        .from(attempts)
+        .orderBy(desc(attempts.attemptedAt))
         .limit(input.limit)
         .offset(input.offset);
-      const totalQuery = database
-        .select({ value: count() })
-        .from(schema.notificationDeliveryAttempts);
+      // One grouped count gives the exact total AND the per-outcome split
+      // across every page (not just the visible one).
+      const countsQuery = database
+        .select({ status: attempts.status, value: count() })
+        .from(attempts);
 
-      const [rows, totalRows] = await Promise.all([
+      const [rows, countRows] = await Promise.all([
         whereClause ? rowsQuery.where(whereClause) : rowsQuery,
-        whereClause ? totalQuery.where(whereClause) : totalQuery,
+        (whereClause ? countsQuery.where(whereClause) : countsQuery).groupBy(
+          attempts.status,
+        ),
       ]);
+      const statusCounts = summarizeAttemptCounts({ rows: countRows });
 
       return {
         items: rows.map((row) => ({
@@ -848,7 +766,8 @@ export const createNotificationRouter = ({
           errorMessage: row.errorMessage,
           durationMs: row.durationMs,
         })),
-        total: totalRows[0]?.value ?? 0,
+        total: countRows.reduce((sum, row) => sum + Number(row.value), 0),
+        statusCounts,
         limit: input.limit,
         offset: input.offset,
       };
@@ -1574,10 +1493,21 @@ export const createNotificationRouter = ({
           const { action: qualifiedAction, subjects: qualifiedSubjects } =
             qualifyNotificationUrls({ baseUrl, action, subjects });
 
+          const fanOut = await delivery.prepareFanOut({
+            recipients,
+            notificationIds: notificationIdByUser,
+            preparedConfigs,
+            thread:
+              input.thread && collapseKey
+                ? { key: collapseKey, event: input.thread.event }
+                : undefined,
+            acknowledge: input.acknowledge,
+          });
+
           for (const userId of recipients) {
             const notificationId = notificationIdByUser.get(userId);
             if (!notificationId) {
-              // Insert returned nothing for this user — should not happen
+              // Insert returned nothing for this user - should not happen
               // (recipients drive the insert), but guard anyway so we
               // never record an attempt with a fabricated id.
               logger.error(
@@ -1585,24 +1515,31 @@ export const createNotificationRouter = ({
               );
               continue;
             }
-            void sendToExternalChannels({
-              userId,
-              notificationId,
-              notification: {
-                title,
-                body,
-                importance: importance ?? "info",
-              },
-              preparedConfigs,
-              qualifiedAction,
-              qualifiedSubjects,
-              rich: {
-                source: spec.displayTitle,
-                fields,
-                imageUrl,
-                timestamp: dispatchedAt.toISOString(),
-              },
-            });
+            void delivery
+              .sendToUserChannels({
+                userId,
+                notificationId,
+                notification: {
+                  title,
+                  body,
+                  importance: importance ?? "info",
+                },
+                preparedConfigs,
+                qualifiedAction,
+                qualifiedSubjects,
+                rich: {
+                  source: spec.displayTitle,
+                  fields,
+                  imageUrl,
+                  timestamp: dispatchedAt.toISOString(),
+                },
+                fanOut,
+              })
+              .catch((error) =>
+                logger.error(
+                  `[external-delivery] Fan-out for user ${userId} failed: ${extractErrorMessage(error)}`,
+                ),
+              );
           }
         }
         return { notifiedCount: recipients.length };
@@ -2115,6 +2052,129 @@ export const createNotificationRouter = ({
     ),
 
     // Send a test notification to the current user via a specific strategy
+    // ==========================================================================
+    // DELIVERY SCHEDULE: QUIET HOURS AND DIGESTS
+    // ==========================================================================
+
+    getMyDeliverySchedule: os.getMyDeliverySchedule.handler(
+      async ({ context }) => {
+        const userId = (context.user as RealUser).id;
+        return loadMySchedule({ userId });
+      },
+    ),
+
+    setMyDeliverySchedule: os.setMyDeliverySchedule.handler(
+      async ({ input, context }) => {
+        const userId = (context.user as RealUser).id;
+        const { quietHours, channels } = input;
+
+        if (quietHours?.enabled && quietHours.start === quietHours.end) {
+          throw new ORPCError("BAD_REQUEST", {
+            message:
+              "Quiet hours need different start and end times (use 22:00 to 07:00, not 22:00 to 22:00).",
+          });
+        }
+        for (const channel of channels ?? []) {
+          if (!strategyRegistry.getStrategy(channel.strategyId)) {
+            throw new ORPCError("BAD_REQUEST", {
+              message: `Unknown delivery channel ${channel.strategyId}. Find ids with notification.getUserDeliveryChannels.`,
+            });
+          }
+        }
+
+        if (quietHours) {
+          await scheduleStore.setQuietHours({
+            userId,
+            quiet: {
+              timeZone: quietHours.timeZone,
+              quietHoursEnabled: quietHours.enabled,
+              quietStart: quietHours.start,
+              quietEnd: quietHours.end,
+              criticalBypass: quietHours.criticalBypass,
+            },
+          });
+        }
+        for (const channel of channels ?? []) {
+          await scheduleStore.setChannel({
+            userId,
+            strategyQualifiedId: channel.strategyId,
+            prefs: {
+              mode: channel.mode,
+              dailyAt: channel.dailyAt,
+              respectQuietHours: channel.respectQuietHours,
+            },
+          });
+        }
+        // A changed schedule must not leave notifications waiting on the old
+        // one: release what is held (the flush job delivers it within a
+        // minute, under the NEW settings for anything still to come).
+        await digestStore.releaseNow({ userId, now: new Date() });
+
+        return loadMySchedule({ userId });
+      },
+    ),
+
+    // ==========================================================================
+    // LINKED CHAT ACCOUNTS (identity behind interactive buttons)
+    // ==========================================================================
+
+    listMyChatAccounts: os.listMyChatAccounts.handler(async ({ context }) => {
+      const userId = (context.user as RealUser).id;
+      const identities = await interactionStore.listIdentities({ userId });
+      return identities.map((identity) => ({
+        strategyId: identity.strategyQualifiedId,
+        channelName:
+          strategyRegistry.getStrategy(identity.strategyQualifiedId)
+            ?.displayName ?? identity.strategyQualifiedId,
+        externalUserId: identity.externalUserId,
+        displayName: identity.displayName,
+        linkedAt: identity.linkedAt,
+      }));
+    }),
+
+    unlinkMyChatAccount: os.unlinkMyChatAccount.handler(
+      async ({ input, context }) => {
+        const userId = (context.user as RealUser).id;
+        await interactionStore.unlinkIdentity({
+          userId,
+          strategyQualifiedId: input.strategyId,
+          externalUserId: input.externalUserId,
+        });
+      },
+    ),
+
+    getChatLinkRequest: os.getChatLinkRequest.handler(async ({ input }) => {
+      const request = await interactionStore.getLinkRequest({ id: input.id });
+      if (!request || request.expiresAt <= new Date()) return null;
+      return {
+        id: request.id,
+        strategyId: request.strategyQualifiedId,
+        channelName:
+          strategyRegistry.getStrategy(request.strategyQualifiedId)
+            ?.displayName ?? request.strategyQualifiedId,
+        externalUserId: request.externalUserId,
+        displayName: request.displayName,
+        expiresAt: request.expiresAt,
+      };
+    }),
+
+    confirmChatLink: os.confirmChatLink.handler(async ({ input, context }) => {
+      const userId = (context.user as RealUser).id;
+      const request = await interactionStore.getLinkRequest({ id: input.id });
+      if (!request || request.expiresAt <= new Date()) {
+        return { status: "expired" as const };
+      }
+      const linked = await interactionStore.linkIdentity({
+        strategyQualifiedId: request.strategyQualifiedId,
+        externalUserId: request.externalUserId,
+        userId,
+        displayName: request.displayName,
+      });
+      if (!linked.ok) return { status: "linked-to-other-user" as const };
+      await interactionStore.deleteLinkRequest({ id: request.id });
+      return { status: "linked" as const };
+    }),
+
     sendTestNotification: os.sendTestNotification.handler(
       async ({ input, context }) => {
         const userId = (context.user as RealUser).id;

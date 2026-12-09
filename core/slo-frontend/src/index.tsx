@@ -19,6 +19,8 @@ import {
   SystemStateBadgesSlot,
   CatalogBrowseDataBoundarySlot,
 } from "@checkstack/catalog-common";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { sloTourContribution } from "@checkstack/slo-common";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -54,6 +56,7 @@ export default createFrontendPlugin({
   ],
   apis: [],
   extensions: [
+    tourChaptersExtension({ id: "slo.tour", contribution: sloTourContribution }),
     createSlotExtension(IaLandingStatSlot, {
       id: "slo.landing.breaching-count",
       component: SloLandingStat,

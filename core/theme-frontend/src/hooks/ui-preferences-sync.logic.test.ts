@@ -7,6 +7,7 @@ import {
 const defaults = {
   density: "comfortable" as const,
   reduceMotion: false,
+  timeZone: "local",
   saved: false,
 };
 
@@ -30,15 +31,27 @@ describe("parseCachedUiPreferences", () => {
   });
 });
 
+describe("planUiPreferencesSync: time zone", () => {
+  it("always applies the server's time zone and never imports one", () => {
+    const plan = planUiPreferencesSync({
+      server: { ...defaults, timeZone: "Europe/Berlin", saved: true },
+      cached: {},
+      alreadyImported: false,
+    });
+    expect(plan.apply.timeZone).toBe("Europe/Berlin");
+    expect(plan.importToServer).toBeUndefined();
+  });
+});
+
 describe("planUiPreferencesSync", () => {
   it("applies saved server preferences and ignores the cache", () => {
     const plan = planUiPreferencesSync({
-      server: { density: "compact", reduceMotion: false, saved: true },
+      server: { density: "compact", reduceMotion: false, timeZone: "local", saved: true },
       cached: { density: "comfortable", reduceMotion: true },
       alreadyImported: false,
     });
     expect(plan).toEqual({
-      apply: { density: "compact", reduceMotion: false },
+      apply: { density: "compact", reduceMotion: false, timeZone: "local" },
     });
   });
 
@@ -49,7 +62,7 @@ describe("planUiPreferencesSync", () => {
       alreadyImported: false,
     });
     expect(plan).toEqual({
-      apply: { density: "compact", reduceMotion: true },
+      apply: { density: "compact", reduceMotion: true, timeZone: "local" },
       importToServer: { density: "compact", reduceMotion: true },
     });
   });
@@ -61,7 +74,7 @@ describe("planUiPreferencesSync", () => {
       alreadyImported: false,
     });
     expect(plan).toEqual({
-      apply: { density: "comfortable", reduceMotion: true },
+      apply: { density: "comfortable", reduceMotion: true, timeZone: "local" },
       importToServer: { reduceMotion: true },
     });
   });
@@ -73,14 +86,14 @@ describe("planUiPreferencesSync", () => {
         cached: { density: "comfortable", reduceMotion: false },
         alreadyImported: false,
       }),
-    ).toEqual({ apply: { density: "comfortable", reduceMotion: false } });
+    ).toEqual({ apply: { density: "comfortable", reduceMotion: false, timeZone: "local" } });
     expect(
       planUiPreferencesSync({
         server: defaults,
         cached: {},
         alreadyImported: false,
       }),
-    ).toEqual({ apply: { density: "comfortable", reduceMotion: false } });
+    ).toEqual({ apply: { density: "comfortable", reduceMotion: false, timeZone: "local" } });
   });
 
   it("never imports twice from the same browser", () => {
@@ -90,7 +103,7 @@ describe("planUiPreferencesSync", () => {
       alreadyImported: true,
     });
     expect(plan).toEqual({
-      apply: { density: "comfortable", reduceMotion: false },
+      apply: { density: "comfortable", reduceMotion: false, timeZone: "local" },
     });
   });
 });

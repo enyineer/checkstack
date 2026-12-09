@@ -192,3 +192,25 @@ export function legendSummary({
   }
   return { columns: ["Mean", "Max", "Last"], values };
 }
+
+/** A point in the shared chart kit's shape (`x` ms epoch, `y` value or null). */
+export interface PlotPoint {
+  x: number;
+  y: number | null;
+}
+
+/** A series' raw points in the chart kit's shape. */
+export function toPlotPoints({ series }: { series: TimeSeries }): PlotPoint[] {
+  return series.points.map((p) => ({ x: p.t, y: p.v }));
+}
+
+/** The bucketed value column of one series, in the chart kit's shape. */
+export function rowsToPlotPoints({
+  rows,
+  id,
+}: {
+  rows: ChartRow[];
+  id: string;
+}): PlotPoint[] {
+  return rows.map((row) => ({ x: row.t, y: row[id] ?? null }));
+}

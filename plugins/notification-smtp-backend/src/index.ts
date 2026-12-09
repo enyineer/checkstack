@@ -1,5 +1,8 @@
 import {
   createBackendPlugin,
+  type NotificationDeliveryResult,
+  type NotificationDigestSendContext,
+  type NotificationSendContext,
   type NotificationStrategy,
   Versioned,
   configString,
@@ -11,7 +14,13 @@ import { z } from "zod";
 import { createTransport, type Transporter } from "nodemailer";
 import { pluginMetadata } from "./plugin-metadata";
 import { DEFAULT_PRIMARY_COLOR, resolvePrimaryColor } from "./layout-colors";
-import { buildEmailMessage, buildFromHeader } from "./message";
+import {
+  buildDigestEmail,
+  buildEmailMessage,
+  buildFromHeader,
+  buildThreadHeaders,
+  generateMessageId,
+} from "./message";
 import { extractErrorMessage } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -83,27 +92,138 @@ type SmtpLayoutConfig = z.infer<typeof smtpLayoutConfigSchemaV1>;
 // SMTP Strategy Implementation
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-const smtpStrategy: NotificationStrategy<
-  SmtpConfig,
-  undefined,
-  SmtpLayoutConfig
-> = {
-  id: "smtp",
-  displayName: "Email (SMTP)",
-  description: "Send notifications via email using SMTP",
-  icon: "Mail",
+/** What `sendMail` is given; the test seam captures exactly this. */
+export interface SmtpMailOptions {
+  from: string;
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  messageId: string;
+  inReplyTo?: string;
+  references?: string;
+}
 
-  config: new Versioned({
-    version: 1,
-    schema: smtpConfigSchemaV1,
-  }),
+/** The slice of a nodemailer transporter the strategy uses (a test seam). */
+export interface SmtpTransportLike {
+  sendMail: (options: SmtpMailOptions) => Promise<{ messageId?: string }>;
+}
 
-  layoutConfig: new Versioned({
-    version: 1,
-    schema: smtpLayoutConfigSchemaV1,
-  }),
+type SmtpTransportFactory = (config: SmtpConfig) => SmtpTransportLike;
 
-  contactResolution: { type: "auth-email" },
+const defaultTransportFactory: SmtpTransportFactory = (config) =>
+  createTransport({
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
+    auth: config.username
+      ? {
+          user: config.username,
+          pass: config.password,
+        }
+      : undefined,
+  }) as Transporter as SmtpTransportLike;
+
+function resolveLayout({
+  layoutConfig,
+}: {
+  layoutConfig: SmtpLayoutConfig | undefined;
+}) {
+  return {
+    logoUrl: layoutConfig?.logoUrl,
+    primaryColor: resolvePrimaryColor({
+      primaryColor: layoutConfig?.primaryColor,
+    }),
+    accentColor: layoutConfig?.accentColor,
+    footerText: layoutConfig?.footerText,
+  };
+}
+
+async function deliverMail({
+  createTransportFor,
+  strategyConfig,
+  contact,
+  message,
+  thread,
+}: {
+  createTransportFor: SmtpTransportFactory;
+  strategyConfig: SmtpConfig;
+  contact: string;
+  message: { subject: string; text: string; html: string };
+  thread: NotificationSendContext<SmtpConfig>["notification"]["thread"];
+}): Promise<NotificationDeliveryResult> {
+  if (!strategyConfig.host || !strategyConfig.fromAddress) {
+    return {
+      success: false,
+      error: "SMTP is not configured. Please configure host and fromAddress.",
+    };
+  }
+  const transporter = createTransportFor(strategyConfig);
+  const from = buildFromHeader({
+    fromAddress: strategyConfig.fromAddress,
+    fromName: strategyConfig.fromName,
+  });
+  // Every message carries a Message-ID we choose, so it can be a thread root
+  // that later updates reference.
+  const messageId = generateMessageId({
+    fromAddress: strategyConfig.fromAddress,
+    host: strategyConfig.host,
+  });
+  const reply =
+    thread && thread.event !== "start"
+      ? buildThreadHeaders({ rootMessageId: thread.root?.externalId })
+      : undefined;
+  try {
+    const result = await transporter.sendMail({
+      from,
+      to: contact,
+      subject: message.subject,
+      text: message.text,
+      html: message.html,
+      messageId,
+      ...reply,
+    });
+    return {
+      success: true,
+      externalId: result.messageId ?? messageId,
+      // A message that is not a reply (a start, or an update whose root is
+      // gone or malformed) becomes the new thread root.
+      ...(thread && !reply ? { threadRoot: { externalId: messageId } } : {}),
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: extractErrorMessage(error),
+    };
+  }
+}
+
+/**
+ * The SMTP strategy. `createTransportFor` is a test seam: production builds a
+ * nodemailer transport; tests inject a stub so nothing touches the network.
+ */
+function createSmtpStrategy({
+  createTransportFor = defaultTransportFactory,
+}: {
+  createTransportFor?: SmtpTransportFactory;
+} = {}): NotificationStrategy<SmtpConfig, undefined, SmtpLayoutConfig> {
+  return {
+    id: "smtp",
+    displayName: "Email (SMTP)",
+    description: "Send notifications via email using SMTP",
+    icon: "Mail",
+
+    config: new Versioned({
+      version: 1,
+      schema: smtpConfigSchemaV1,
+    }),
+
+    layoutConfig: new Versioned({
+      version: 1,
+      schema: smtpLayoutConfigSchemaV1,
+    }),
+
+    contactResolution: { type: "auth-email" },
 
   adminInstructions: `
 ## SMTP Configuration
@@ -116,69 +236,46 @@ Configure your SMTP server to enable email notifications:
 4. Optionally configure a **display name** for the sender
 
 > **Tip**: For Gmail, use \`smtp.gmail.com\` port 587 with an App Password.
+
+Every message gets its own \`Message-ID\`. Updates of an incident or maintenance are sent with \`In-Reply-To\` and \`References\` pointing at the first message (same subject), so mail clients show them as one conversation. Digests arrive as a single email listing the held notifications.
 `.trim(),
 
-  async send({ contact, notification, strategyConfig, layoutConfig }) {
-    // Validate required config
-    if (!strategyConfig.host || !strategyConfig.fromAddress) {
-      return {
-        success: false,
-        error: "SMTP is not configured. Please configure host and fromAddress.",
-      };
-    }
-
-    // Create transporter
-    const transporter: Transporter = createTransport({
-      host: strategyConfig.host,
-      port: strategyConfig.port,
-      secure: strategyConfig.secure,
-      auth: strategyConfig.username
-        ? {
-            user: strategyConfig.username,
-            pass: strategyConfig.password,
-          }
-        : undefined,
-    });
-
-    const from = buildFromHeader({
-      fromAddress: strategyConfig.fromAddress,
-      fromName: strategyConfig.fromName,
-    });
-
-    // Subject, plain-text part and HTML (admin layout) from one rich model.
-    const message = buildEmailMessage({
-      notification,
-      layout: {
-        logoUrl: layoutConfig?.logoUrl,
-        primaryColor: resolvePrimaryColor({
-          primaryColor: layoutConfig?.primaryColor,
+    async send({ contact, notification, strategyConfig, layoutConfig }) {
+      return deliverMail({
+        createTransportFor,
+        strategyConfig,
+        contact,
+        message: buildEmailMessage({
+          notification,
+          layout: resolveLayout({ layoutConfig }),
         }),
-        accentColor: layoutConfig?.accentColor,
-        footerText: layoutConfig?.footerText,
-      },
-    });
-
-    try {
-      const result = await transporter.sendMail({
-        from,
-        to: contact,
-        subject: message.subject,
-        text: message.text,
-        html: message.html,
+        thread: notification.thread,
       });
+    },
 
-      return {
-        success: true,
-        externalId: result.messageId,
-      };
-    } catch (error) {
-      return {
-        success: false,
-        error: extractErrorMessage(error),
-      };
-    }
-  },
-};
+    async sendDigest(
+      context: NotificationDigestSendContext<
+        SmtpConfig,
+        undefined,
+        SmtpLayoutConfig
+      >,
+    ) {
+      const { contact, digest, strategyConfig, layoutConfig } = context;
+      return deliverMail({
+        createTransportFor,
+        strategyConfig,
+        contact,
+        message: buildDigestEmail({
+          digest,
+          layout: resolveLayout({ layoutConfig }),
+        }),
+        thread: undefined,
+      });
+    },
+  };
+}
+
+const smtpStrategy = createSmtpStrategy();
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
@@ -198,4 +295,9 @@ export default createBackendPlugin({
   },
 });
 
-export { smtpConfigSchemaV1, smtpLayoutConfigSchemaV1 };
+export {
+  smtpConfigSchemaV1,
+  smtpLayoutConfigSchemaV1,
+  createSmtpStrategy,
+  smtpStrategy,
+};

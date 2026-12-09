@@ -32,6 +32,12 @@ import { ScopeSystemToTeamAction } from "./components/ScopeSystemToTeamAction";
 
 import { Server, FolderTree, Boxes } from "lucide-react";
 import { registerSubjectKind } from "@checkstack/notification-frontend";
+import {
+  FIRST_STEPS_CHAPTER_ID,
+  tourChaptersExtension,
+} from "@checkstack/tips-common";
+import { useHasSystem } from "./first-steps-done";
+import { catalogTourContribution } from "@checkstack/catalog-common";
 
 // Notification subject kinds emitted by catalog (see catalog-common's
 // `createSystemSubject` / `createGroupSubject`). Registered at module load
@@ -101,6 +107,11 @@ export const catalogPlugin = createFrontendPlugin({
   // and the old per-system incident / maintenance history pages.
   redirects: [...catalogLegacyRedirects],
   extensions: [
+    tourChaptersExtension({
+      id: "catalog.tour",
+      contribution: catalogTourContribution,
+      stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: useHasSystem },
+    }),
     // System hub: the Automations tab (recent automation runs for the system).
     // Automation is a platform plugin, so catalog fills its own slot with it.
     ...automationSystemHubExtensions,

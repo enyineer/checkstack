@@ -152,6 +152,18 @@ export const sloContract = {
    * getObjective / updateObjective / deleteObjective.
    */
   createObjective: proc({
+    docs: {
+      summary: "Create an SLO objective for a system",
+      sideEffects: [
+        "Stores the objective with its streak row in one transaction.",
+        "If the system is already down, opens an initial downtime event right away.",
+        "Computes the status, drops the SLO caches and broadcasts a realtime SLO status signal.",
+      ],
+      notes: [
+        "Post-commit steps are best effort: a failure there is logged and never turns the committed create into an error.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -181,6 +193,16 @@ export const sloContract = {
    * `resourceType="slo.slo"`, `resourceId={objective.id}`).
    */
   updateObjective: proc({
+    docs: {
+      summary: "Change an SLO objective's target, window or settings",
+      sideEffects: [
+        "Stores the change, reconciles downtime for the new settings, recomputes the status, drops the SLO caches and broadcasts a realtime SLO status signal.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No objective has this id." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
@@ -201,6 +223,16 @@ export const sloContract = {
    * `resourceType="slo.slo"`, `resourceId={objective.id}`).
    */
   deleteObjective: proc({
+    docs: {
+      summary: "Delete an SLO objective",
+      sideEffects: [
+        "Deletes the objective and drops its cached status for the system.",
+      ],
+      notes: [
+        "Returns `success: false` when it does not exist.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:

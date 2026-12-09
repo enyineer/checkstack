@@ -78,6 +78,7 @@ import {
   ArrowDown,
 } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
+import { announcementContract } from "@checkstack/announcement-common";
 
 // ---------------------------------------------------------------------------
 // Editor Dialog
@@ -712,6 +713,7 @@ const AnnouncementManageContent: React.FC = () => {
     <Tip
       plugin={announcementPluginMetadata}
       id="create"
+      gate={{ procedure: announcementContract.createAnnouncement }}
       title="Broadcast portal-wide"
       description="An announcement is a top-of-portal banner - different from incidents (which are about specific systems) and notifications (which target subscribers). Use them for planned maintenance windows users should know about, new feature rollouts, or important policy changes."
       side="bottom"

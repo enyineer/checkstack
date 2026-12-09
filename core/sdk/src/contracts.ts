@@ -9,6 +9,7 @@
  */
 export { AnnouncementApi } from "@checkstack/announcement-common";
 export { AnomalyApi } from "@checkstack/anomaly-common";
+export { ApiDocsApi } from "@checkstack/api-docs-common";
 export { AuthApi } from "@checkstack/auth-common";
 export { AutomationApi } from "@checkstack/automation-common";
 export { CacheApi } from "@checkstack/cache-common";

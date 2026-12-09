@@ -58,6 +58,7 @@ Other entry points follow the same scheme:
 | Entry point | Behaviour |
 |-------------|-----------|
 | OpenAPI | `/api/openapi.json` is one document containing every registered version. Paths carry the version segment (`/rest/<plugin>/v<N>/...`), v1 operation ids stay `<plugin>.<procedure>`, later versions are `<plugin>.v<N>.<procedure>`, and deprecated procedures get `deprecated: true` |
+| API reference | The in-app reference and the `api-docs.*` read tools list every version with its path and describe each procedure from its `meta.docs` |
 | Frontend client | The shared client addresses each plugin at the version its `*Api` definition was built against |
 | Backend `rpcClient.forPlugin` | Calls `/api/<pluginId>/v<N>` for the version of the definition you pass |
 | SDK | `createCheckstackClient` calls `/rest/<pluginId>/v<N>` per plugin |

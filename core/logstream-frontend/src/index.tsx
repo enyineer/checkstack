@@ -22,6 +22,8 @@ import { buildLogstreamOptionsResolvers } from "./health-options-resolvers";
 import { LOGS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { CorrelatedLogs } from "./components/CorrelatedLogs";
 import { logsDashboardDataSource } from "./dashboards/logs-data-source";
+import { tourChaptersExtension } from "@checkstack/tips-common";
+import { logstreamTourContribution } from "@checkstack/logstream-common";
 
 /**
  * Log stream frontend plugin. Phase-1 skeleton: the two routes and the
@@ -41,6 +43,7 @@ export default createFrontendPlugin({
   // health-check strategy's config fields. The editor reads the metadata; the
   // component is never rendered (metadata-only contribution).
   extensions: [
+    tourChaptersExtension({ id: "logstream.tour", contribution: logstreamTourContribution }),
     // The Logs tab of Explore > Signals (multi-stream reads).
     // "N log streams" on the Explore > Signals landing card.
     createSlotExtension(IaLandingStatSlot, {

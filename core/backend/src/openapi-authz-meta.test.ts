@@ -93,4 +93,19 @@ describe("openapi authorization metadata", () => {
     expect(meta?.authorization?.globalRules).toEqual(["auth.roles.read"]);
     expect(meta?.authorization?.instance).toEqual([]);
   });
+
+  it("resolves the human docs (summary, side effects, errors) for every procedure", () => {
+    const contracts = fakeContracts({
+      createThing: {
+        pluginId: "demo",
+        userType: "authenticated",
+        operationType: "mutation",
+        docs: { summary: "Create a thing", sideEffects: ["Notifies subscribers."] },
+      } as never,
+    });
+    const meta = buildMetadataLookup(contracts).get("demo.createThing");
+    expect(meta?.docs?.summary).toBe("Create a thing");
+    expect(meta?.docs?.sideEffects).toEqual(["Notifies subscribers."]);
+    expect(meta?.docs?.errors.map((e) => e.code)).toContain("FORBIDDEN");
+  });
 });

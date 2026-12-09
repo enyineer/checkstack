@@ -1,5 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React from "react";
+import React, { useLayoutEffect, useState } from "react";
+import {
+  getTimeZonePreference,
+  setTimeZonePreference,
+} from "@checkstack/ui";
 import type {
   DataFrame,
   TimeSeries,
@@ -123,7 +127,23 @@ export const TimeSeriesBarsStacked: Story = {
   ),
 };
 
-/** 14 series: the legend scrolls, colours cycle, and nothing overlaps the plot. */
+/** Shows its children with the display time zone set to `zone`, then restores it. */
+const ZoneScope: React.FC<{ zone: string; children: React.ReactNode }> = ({ zone, children }) => {
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    const previous = getTimeZonePreference();
+    setTimeZonePreference({ preference: zone });
+    setReady(true);
+    return () => setTimeZonePreference({ preference: previous });
+  }, [zone]);
+  return ready ? <>{children}</> : null;
+};
+
+/**
+ * 14 series: ten distinct hues, then the same hues dashed (the legend swatch
+ * shows the dash). The legend rows are buttons: Tab to one and press Enter to
+ * show only that series, Shift+Enter to toggle it.
+ */
 export const TimeSeriesManySeries: Story = {
   render: () => (
     <TimeSeriesPanel
@@ -135,6 +155,97 @@ export const TimeSeriesManySeries: Story = {
       )}
       options={{ unit: "ms", style: "line", legend: "bottom" }}
     />
+  ),
+};
+
+/** Twelve series, round y ticks and a legend with a swatch per row. */
+export const TimeSeriesTwelveSeriesPalette: Story = {
+  render: () => (
+    <TimeSeriesPanel
+      height={340}
+      frames={frame(
+        ...Array.from({ length: 12 }, (_, i) =>
+          series({ id: `n${i}`, name: `node-${String(i + 1).padStart(2, "0")}`, unit: "ms", base: 60 + i * 9, amp: 12 }),
+        ),
+      )}
+      options={{ unit: "ms", style: "line", legend: "bottom" }}
+    />
+  ),
+};
+
+/** Side legend on a wide panel, with the value columns. */
+export const TimeSeriesSideLegendWide: Story = {
+  render: () => (
+    <TimeSeriesPanel
+      width={980}
+      height={320}
+      frames={frame(
+        ...Array.from({ length: 8 }, (_, i) =>
+          series({ id: `r${i}`, name: `region-${i + 1}`, unit: "ms", base: 90 + i * 15, amp: 20 }),
+        ),
+      )}
+      options={{ unit: "ms", style: "line", legend: "right" }}
+    />
+  ),
+};
+
+/** Stacked areas: the tooltip ends with the total. */
+export const TimeSeriesStackedAreas: Story = {
+  render: () => (
+    <TimeSeriesPanel
+      frames={frame(
+        series({ id: "a", name: "api", unit: "reqps", base: 400, amp: 80 }),
+        series({ id: "b", name: "web", unit: "reqps", base: 250, amp: 50 }),
+        series({ id: "c", name: "worker", unit: "reqps", base: 120, amp: 30 }),
+      )}
+      options={{ unit: "reqps", style: "area", stacked: true, fillOpacity: 60 }}
+    />
+  ),
+};
+
+/** Threshold zones as shaded areas instead of lines. */
+export const TimeSeriesThresholdAreas: Story = {
+  render: () => (
+    <TimeSeriesPanel
+      frames={frame(latency)}
+      options={{
+        unit: "ms",
+        style: "line",
+        thresholds: { mode: "absolute", base: "ok", steps: [{ value: 160, color: "warn" }, { value: 190, color: "down" }] },
+        thresholdDisplay: "area",
+      }}
+    />
+  ),
+};
+
+/** 5,000 points per series: decimated to the plot's pixels, spikes kept, one path per series. */
+export const TimeSeriesHugeSeries: Story = {
+  render: () => (
+    <TimeSeriesPanel
+      frames={frame(
+        series({ id: "a", name: "ingest", unit: "ms", base: 120, amp: 40, points: 5000 }),
+        series({ id: "b", name: "export", unit: "ms", base: 200, amp: 60, points: 5000 }),
+      )}
+      options={{ unit: "ms", style: "line", lineWidth: 1 }}
+    />
+  ),
+};
+
+/** The same series with the time zone set to UTC: ticks, tooltip and the axis title say UTC. */
+export const TimeSeriesUtcTimeZone: Story = {
+  render: () => (
+    <ZoneScope zone="utc">
+      <TimeSeriesPanel frames={frame(latency)} options={{ unit: "ms", style: "area" }} />
+    </ZoneScope>
+  ),
+};
+
+/** A named zone (UTC+9 in summer and winter) shifts the round ticks accordingly. */
+export const TimeSeriesNamedTimeZone: Story = {
+  render: () => (
+    <ZoneScope zone="Asia/Tokyo">
+      <TimeSeriesPanel frames={frame(latency)} options={{ unit: "ms", style: "area" }} />
+    </ZoneScope>
   ),
 };
 
@@ -302,6 +413,22 @@ export const DarkTheme: Story = {
       <TimeSeriesPanel
         frames={frame(latency, series({ id: "p95", name: "p95 latency", unit: "ms", base: 260, amp: 70 }))}
         options={{ unit: "ms", style: "area" }}
+      />
+    </div>
+  ),
+};
+
+export const DarkThemeManySeries: Story = {
+  render: () => (
+    <div className="dark rounded-xl border bg-background p-4 text-foreground">
+      <TimeSeriesPanel
+        height={340}
+        frames={frame(
+          ...Array.from({ length: 12 }, (_, i) =>
+            series({ id: `d${i}`, name: `node-${String(i + 1).padStart(2, "0")}`, unit: "ms", base: 60 + i * 9, amp: 12 }),
+          ),
+        )}
+        options={{ unit: "ms", style: "line" }}
       />
     </div>
   ),

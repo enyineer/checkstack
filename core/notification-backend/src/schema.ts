@@ -252,5 +252,213 @@ export const notificationDeliveryAttempts = pgTable(
     attemptedAtIdx: index("notification_delivery_attempts_attempted_at_idx").on(
       t.attemptedAt,
     ),
+    // Server-side filters of the attempts inspector (channel, status) keep the
+    // newest-first order, so each is a (filter, attemptedAt) index.
+    strategyAttemptedIdx: index(
+      "notification_delivery_attempts_strategy_attempted_idx",
+    ).on(t.strategyQualifiedId, t.attemptedAt),
+    statusAttemptedIdx: index(
+      "notification_delivery_attempts_status_attempted_idx",
+    ).on(t.status, t.attemptedAt),
+  }),
+);
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Delivery schedule: quiet hours and digests (per user, per channel)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/**
+ * A user's quiet hours for EXTERNAL channels. During the window non-critical
+ * notifications are held and delivered as one digest per channel when it ends.
+ * One row per user; absent means "no quiet hours".
+ */
+export const notificationUserDeliverySettings = pgTable(
+  "notification_user_delivery_settings",
+  {
+    userId: text("user_id").primaryKey(),
+    /** IANA time zone the window is evaluated in, e.g. `Europe/Berlin`. */
+    timeZone: text("time_zone").notNull().default("UTC"),
+    quietHoursEnabled: boolean("quiet_hours_enabled").notNull().default(false),
+    /** `HH:MM` (24 h), inclusive start of the quiet window. */
+    quietStart: text("quiet_start").notNull().default("22:00"),
+    /** `HH:MM` (24 h), exclusive end of the quiet window (may be before start: spans midnight). */
+    quietEnd: text("quiet_end").notNull().default("07:00"),
+    /** Critical notifications skip quiet hours and digests. */
+    criticalBypass: boolean("critical_bypass").notNull().default(true),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+);
+
+/**
+ * Per-channel delivery mode of a user: `instant` (default, a missing row),
+ * or a periodic digest (`hourly` / `daily`). `respectQuietHours` opts the
+ * channel out of the user's quiet window.
+ */
+export const notificationChannelDeliveryPrefs = pgTable(
+  "notification_channel_delivery_prefs",
+  {
+    userId: text("user_id").notNull(),
+    strategyQualifiedId: text("strategy_qualified_id").notNull(),
+    mode: text("mode").notNull().default("instant"),
+    /** `HH:MM` local time of the daily digest. */
+    dailyAt: text("daily_at").notNull().default("09:00"),
+    respectQuietHours: boolean("respect_quiet_hours").notNull().default(true),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.userId, t.strategyQualifiedId] }),
+  }),
+);
+
+/**
+ * A notification held for digest delivery. Self-contained (the payload is a
+ * snapshot) so retention sweeps of `notifications` never lose a held item.
+ *
+ * Exactly-once delivery across pods: the flush job CLAIMS rows with
+ * `UPDATE ... WHERE id IN (SELECT ... FOR UPDATE SKIP LOCKED)`, stamping a
+ * claim token; only the claimant sends, then stamps `delivered_at`. A claim
+ * older than the lease is reclaimable (a crashed pod never strands items).
+ */
+export const notificationDigestItems = pgTable(
+  "notification_digest_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull(),
+    strategyQualifiedId: text("strategy_qualified_id").notNull(),
+    /** The in-app notification this mirrors (no FK: the snapshot outlives it). */
+    notificationId: uuid("notification_id"),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    importance: text("importance").notNull().default("info"),
+    /** Why it was held: `quiet-hours`, `hourly` or `daily`. */
+    heldBy: text("held_by").notNull(),
+    /** When the digest containing it becomes due. */
+    releaseAt: timestamp("release_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    claimedAt: timestamp("claimed_at"),
+    claimToken: text("claim_token"),
+    deliveredAt: timestamp("delivered_at"),
+    attempts: integer("attempts").notNull().default(0),
+  },
+  (t) => ({
+    dueIdx: index("notification_digest_items_due_idx").on(
+      t.deliveredAt,
+      t.releaseAt,
+    ),
+    userStrategyIdx: index("notification_digest_items_user_strategy_idx").on(
+      t.userId,
+      t.strategyQualifiedId,
+    ),
+  }),
+);
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Threaded updates
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/**
+ * The external root message of a thread, per (thread, channel, recipient):
+ * Slack `ts` + channel, Telegram `message_id`, an email `Message-ID`. Updates
+ * of the same incident / maintenance reply to it. `thread_key` is the
+ * notification `collapseKey`.
+ */
+export const notificationThreadMessages = pgTable(
+  "notification_thread_messages",
+  {
+    threadKey: text("thread_key").notNull(),
+    strategyQualifiedId: text("strategy_qualified_id").notNull(),
+    userId: text("user_id").notNull(),
+    externalId: text("external_id").notNull(),
+    externalMeta: jsonb("external_meta").$type<Record<string, string>>(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({
+      columns: [t.threadKey, t.strategyQualifiedId, t.userId],
+    }),
+    updatedIdx: index("notification_thread_messages_updated_idx").on(
+      t.updatedAt,
+    ),
+  }),
+);
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Interactive buttons (acknowledge)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/**
+ * Server-side handle behind a button. The button only carries this row's id
+ * (a UUID: unguessable, 36 chars, fits Telegram's 64-byte callback_data); the
+ * action and its parameters never travel through the chat platform.
+ */
+export const notificationInteractionActions = pgTable(
+  "notification_interaction_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Registered action id, e.g. `triage.acknowledge`. */
+    actionId: text("action_id").notNull(),
+    params: jsonb("params").$type<Record<string, unknown>>().notNull(),
+    strategyQualifiedId: text("strategy_qualified_id").notNull(),
+    recipientUserId: text("recipient_user_id").notNull(),
+    notificationId: uuid("notification_id"),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    expiresIdx: index("notification_interaction_actions_expires_idx").on(
+      t.expiresAt,
+    ),
+  }),
+);
+
+/**
+ * Chat-platform identity -> Checkstack user, per channel. Created only by a
+ * logged-in user confirming a link request, so a click is never attributed to a
+ * user who did not prove they own the chat account.
+ */
+export const notificationChannelIdentities = pgTable(
+  "notification_channel_identities",
+  {
+    strategyQualifiedId: text("strategy_qualified_id").notNull(),
+    externalUserId: text("external_user_id").notNull(),
+    userId: text("user_id").notNull(),
+    displayName: text("display_name"),
+    linkedAt: timestamp("linked_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.strategyQualifiedId, t.externalUserId] }),
+    userIdx: index("notification_channel_identities_user_idx").on(t.userId),
+  }),
+);
+
+/** A pending "link this chat account" request created by an unmapped click. */
+export const notificationChannelLinkRequests = pgTable(
+  "notification_channel_link_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    strategyQualifiedId: text("strategy_qualified_id").notNull(),
+    externalUserId: text("external_user_id").notNull(),
+    displayName: text("display_name"),
+    expiresAt: timestamp("expires_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    expiresIdx: index("notification_channel_link_requests_expires_idx").on(
+      t.expiresAt,
+    ),
+  }),
+);
+
+/** Seen signed interaction deliveries, so a captured request cannot be replayed. */
+export const notificationInteractionReplays = pgTable(
+  "notification_interaction_replays",
+  {
+    replayKey: text("replay_key").primaryKey(),
+    expiresAt: timestamp("expires_at").notNull(),
+  },
+  (t) => ({
+    expiresIdx: index("notification_interaction_replays_expires_idx").on(
+      t.expiresAt,
+    ),
   }),
 );

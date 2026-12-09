@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../ai-backend"
+    },
+    {
       "path": "../backend-api"
     },
     {
@@ -27,6 +30,9 @@
     },
     {
       "path": "../secrets-common"
+    },
+    {
+      "path": "../tips-backend"
     }
   ]
 }

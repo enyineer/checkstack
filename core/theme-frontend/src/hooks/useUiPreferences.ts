@@ -1,7 +1,13 @@
 import { useCallback } from "react";
 import { useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "@checkstack/auth-frontend/api";
-import { useDensity, usePerformance, useToast } from "@checkstack/ui";
+import {
+  setTimeZonePreference,
+  useDensity,
+  usePerformance,
+  useTimeZonePreference,
+  useToast,
+} from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   ThemeApi,
@@ -14,6 +20,8 @@ export interface UseUiPreferencesResult {
   density: UiDensity;
   /** The user's "Reduce motion" preference. */
   reduceMotion: boolean;
+  /** Display time zone: `local`, `utc` or an IANA zone id. */
+  timeZone: string;
   /** Whether the OS asks for reduced motion (forces motion off regardless). */
   prefersReducedMotion: boolean;
   /** Whether changes are saved to the server (signed in) or only cached. */
@@ -24,10 +32,11 @@ export interface UseUiPreferencesResult {
   update: (changes: UiPreferencesUpdate) => void;
   setDensity: (density: UiDensity) => void;
   setReduceMotion: (reduceMotion: boolean) => void;
+  setTimeZone: (timeZone: string) => void;
 }
 
 /**
- * Read and change the user's interface preferences (density, reduce motion).
+ * Read and change the user's interface preferences (density, reduce motion, time zone).
  *
  * Changes apply immediately to the local providers (which cache them in
  * localStorage, so the next page load paints without a flash). For a
@@ -46,6 +55,7 @@ export const useUiPreferences = (): UseUiPreferencesResult => {
     prefersReducedMotion,
     setReduceMotion: applyReduceMotion,
   } = usePerformance();
+  const timeZone = useTimeZonePreference();
   const authApi = useApi(authApiRef);
   const { data: session } = authApi.useSession();
   const themeClient = usePluginClient(ThemeApi);
@@ -59,6 +69,9 @@ export const useUiPreferences = (): UseUiPreferencesResult => {
       if (changes.reduceMotion !== undefined) {
         applyReduceMotion(changes.reduceMotion);
       }
+      if (changes.timeZone !== undefined) {
+        setTimeZonePreference({ preference: changes.timeZone });
+      }
     },
     [applyDensity, applyReduceMotion],
   );
@@ -70,6 +83,7 @@ export const useUiPreferences = (): UseUiPreferencesResult => {
         density: changes.density === undefined ? undefined : density,
         reduceMotion:
           changes.reduceMotion === undefined ? undefined : reduceMotion,
+        timeZone: changes.timeZone === undefined ? undefined : timeZone,
       };
       apply(changes);
       if (!isPersisted) return;
@@ -80,7 +94,7 @@ export const useUiPreferences = (): UseUiPreferencesResult => {
         apply(previous);
       });
     },
-    [apply, density, reduceMotion, isPersisted, mutateAsync, toast],
+    [apply, density, reduceMotion, timeZone, isPersisted, mutateAsync, toast],
   );
 
   const setDensity = useCallback(
@@ -92,8 +106,14 @@ export const useUiPreferences = (): UseUiPreferencesResult => {
     [update],
   );
 
+  const setTimeZone = useCallback(
+    (next: string) => update({ timeZone: next }),
+    [update],
+  );
+
   return {
     density,
+    timeZone,
     reduceMotion,
     prefersReducedMotion,
     isPersisted,
@@ -101,5 +121,6 @@ export const useUiPreferences = (): UseUiPreferencesResult => {
     update,
     setDensity,
     setReduceMotion,
+    setTimeZone,
   };
 };

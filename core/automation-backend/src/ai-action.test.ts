@@ -258,3 +258,71 @@ describe("aiAnalyzeAction", () => {
     expect(result.error).toMatch(/could not be resolved|ghost/i);
   });
 });
+
+describe("aiAnalyzeAction.dryRun", () => {
+  const connection = (providerId: string) => ({
+    id: "conn-1",
+    providerId,
+    name: "Main LLM",
+    configPreview: {},
+  });
+  const rpcWith = (conn: unknown) =>
+    ({
+      forPlugin: () => ({
+        getConnection: async () => {
+          if (!conn) throw new Error("not found");
+          return conn;
+        },
+      }),
+    }) as unknown as RpcClient;
+  const providerId = "ai.openai-compatible";
+  const ctx = (over: { conn?: unknown; runAs?: string | null; config?: object }) => ({
+    ...baseCtx,
+    runAs: over.runAs === undefined ? "svc-1" : over.runAs,
+    rpcClient: rpcWith(over.conn === undefined ? connection(providerId) : over.conn),
+    getService: (async () => {
+      throw new Error("no services expected");
+    }) as never,
+    config: { ...baseConfig, ...over.config } as never,
+  });
+
+  it("shows the prompt and context without calling the model", async () => {
+    const runner = mock(async () => ({ text: "x", toolCalls: [] }));
+    const { getService } = makeGetService({ enriched: null, runner });
+    const result = await aiAnalyzeAction.dryRun!({
+      ...ctx({}),
+      getService,
+      scope: {
+        trigger: { id: "t", event: "e", actor: { type: "system" }, payload: { a: 1 } },
+        artifacts: {},
+        vars: {},
+      } as never,
+    });
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.payload).toMatchObject({
+      connectionId: "conn-1",
+      prompt: "Analyze and act",
+      maxSteps: 12,
+      untrustedContext: { trigger: { payload: { a: 1 } } },
+    });
+    expect(runner).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing service account, connection and prompt together", async () => {
+    const result = await aiAnalyzeAction.dryRun!(
+      ctx({ conn: null, runAs: null, config: { prompt: "" } }),
+    );
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("service account");
+    expect(result.error).toContain("AI connection conn-1");
+    expect(result.error).toContain("needs a prompt");
+  });
+
+  it("rejects a connection of another provider", async () => {
+    const result = await aiAnalyzeAction.dryRun!(
+      ctx({ conn: connection("jira.jira") }),
+    );
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("not an OpenAI-compatible");
+  });
+});

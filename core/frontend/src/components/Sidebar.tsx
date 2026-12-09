@@ -249,6 +249,7 @@ function DockedNavList({ onNavigate, mobile = false }: NavListProps): React.Reac
               <NavLink
                 to={root.landing}
                 end={root.landing === "/"}
+                data-tour={`nav:node:${root.id}`}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(rowClass(active), "flex-1")}
@@ -285,6 +286,7 @@ function DockedNavList({ onNavigate, mobile = false }: NavListProps): React.Reac
                   <NavLink
                     key={child.id}
                     to={child.path}
+                    data-tour={`nav:route:${child.id}`}
                     onClick={onNavigate}
                     aria-current={child.id === activeChildId ? "page" : undefined}
                     className={childClass(child.id === activeChildId)}
@@ -342,6 +344,7 @@ function SettingsEntry({
   return (
     <NavLink
       to={IA_SETTINGS.landing}
+      data-tour="nav:node:settings"
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={
@@ -384,6 +387,7 @@ function RailNavList(): React.ReactElement {
             <NavLink
               to={root.landing}
               end={root.landing === "/"}
+              data-tour={`nav:node:${root.id}`}
               aria-current={active ? "page" : undefined}
               aria-haspopup={root.children.length > 0 ? "true" : undefined}
               className={railItemClass(active)}

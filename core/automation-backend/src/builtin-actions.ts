@@ -23,6 +23,7 @@ import { extractErrorMessage } from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
 
 import type { ActionDefinition } from "./action-types";
+import { dryRunPlan, dryRunProblems } from "./dry-run";
 
 // ─── log ───────────────────────────────────────────────────────────────
 
@@ -43,6 +44,13 @@ export const logAction: ActionDefinition<LogConfig, undefined> = {
   category: "Built-in",
   icon: "FileText",
   config: new Versioned({ version: 1, schema: logConfigSchema }),
+  // Writing to the run log is the only effect; a dry run states it instead.
+  dryRun: async ({ config }) =>
+    dryRunPlan({
+      summary: `Would write a ${config.level} line to the run log.`,
+      payload: { level: config.level, message: config.message },
+      externalId: `would log (${config.level}): ${config.message}`,
+    }),
   execute: async ({ config, logger }) => {
     logger[config.level](`[automation.log] ${config.message}`);
     return { success: true };
@@ -99,6 +107,18 @@ export const notifyUserArtifactType = {
  * account therefore needs the `notification.send` access rule; without it the
  * call is refused exactly like any under-privileged caller (no god mode).
  */
+/** The exact `sendTransactional` input; shared by `execute` and `dryRun`. */
+export function planNotifyUser({ config }: { config: NotifyUserConfig }) {
+  return {
+    userId: config.userId,
+    notification: {
+      title: config.title,
+      body: config.body,
+      importance: config.importance,
+    },
+  };
+}
+
 export const notifyUserAction: ActionDefinition<
   NotifyUserConfig,
   NotifyUserArtifact
@@ -110,17 +130,26 @@ export const notifyUserAction: ActionDefinition<
   icon: "BellRing",
   config: new Versioned({ version: 1, schema: notifyUserConfigSchema }),
   produces: "notify_user_result",
+  // Sends nothing: reports who WOULD be notified so the inputs can be checked.
+  // The recipient's existence is not checked: the user directory is not
+  // readable by a service account, so a bad id only surfaces on a real send.
+  dryRun: async ({ config }) => {
+    if (config.userId.trim().length === 0) {
+      return dryRunProblems({ problems: ["No recipient: userId is empty."] });
+    }
+    return dryRunPlan({
+      summary: `Would notify user ${config.userId} ("${config.title}", ${config.importance ?? "info"}).`,
+      payload: planNotifyUser({ config }),
+      externalId: config.userId,
+      artifact: { userId: config.userId, deliveredCount: 0, results: [] },
+    });
+  },
   execute: async ({ config, logger, rpcClient }) => {
     const notificationClient = rpcClient.forPlugin(NotificationApi);
     try {
-      const result = await notificationClient.sendTransactional({
-        userId: config.userId,
-        notification: {
-          title: config.title,
-          body: config.body,
-          importance: config.importance,
-        },
-      });
+      const result = await notificationClient.sendTransactional(
+        planNotifyUser({ config }),
+      );
       logger.info(
         `notify_user → ${config.userId} (${result.deliveredCount} delivered)`,
       );
