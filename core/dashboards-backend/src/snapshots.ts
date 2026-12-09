@@ -68,7 +68,16 @@ export interface DashboardSnapshotReadArgs<Q extends DataSourceQuery> {
 
 /** What a reader answers. */
 export type DashboardSnapshotResult =
-  | { status: "ok"; frames: DataFrame[] }
+  | {
+      status: "ok";
+      frames: DataFrame[];
+      /**
+       * Set when the frames are a SUMMARY of what the panel shows signed in
+       * (counts, rates, top names) because the real content (log lines, trace
+       * ids) is never served to an anonymous screen. The tile shows it.
+       */
+      summary?: string;
+    }
   /** The creator may not read what this query names (after gating). */
   | { status: "restricted" };
 
@@ -118,5 +127,86 @@ export function createSnapshotReaderRegistry(): SnapshotReaderRegistry {
     },
     get: (dataSourceId) => readers.get(dataSourceId),
     dataSourceIds: () => [...readers.keys()].toSorted(),
+  };
+}
+
+// =============================================================================
+// WIDGET READERS
+// =============================================================================
+
+/**
+ * A WIDGET snapshot reader serves a widget panel (a home section such as
+ * `dashboard.system-health` placed on a dashboard) on a wall screen. Widgets
+ * fetch in the browser as the viewing user, so each one that can be expressed
+ * as data contributes a reader: the server resolves it ONCE as the link's
+ * creator and answers frames that a built-in visualization draws. A widget
+ * without a reader stays a "Not available on wall screens" tile.
+ *
+ * The reader owns the authorization of what it reads: narrow every system with
+ * {@link DashboardWidgetSnapshotReadArgs.readableSystemIds} and every other
+ * resource with {@link DashboardWidgetSnapshotReadArgs.gate} BEFORE reading
+ * with the trusted client, and never put more than a summary in a frame.
+ */
+export interface DashboardWidgetSnapshotReadArgs {
+  /** The widget's `DashboardSlot` extension id. */
+  widgetId: string;
+  /** The dashboard's time range, resolved and rounded to the cache window. */
+  timeRange: ResolvedTimeRange;
+  /** Narrow catalog system ids to those the link's creator may read. */
+  readableSystemIds(ids: readonly string[]): Promise<string[]>;
+  /** Same as {@link DashboardSnapshotReadArgs.gate}. */
+  gate: DashboardSnapshotReadArgs<Record<string, unknown>>["gate"];
+  /** Trusted service client of the platform: reads are NOT filtered by it. */
+  rpcClient: RpcClient;
+}
+
+export type DashboardWidgetSnapshotResult =
+  | {
+      status: "ok";
+      /** The built-in visualization that draws the frames, e.g. `dashboards.table`. */
+      visualization: string;
+      /** Tile title (e.g. with live counts); defaults to the panel's. */
+      title?: string;
+      frames: DataFrame[];
+    }
+  | { status: "restricted" };
+
+export interface DashboardWidgetSnapshotReader {
+  /** The `DashboardSlot` extension id this reader serves. */
+  widgetId: string;
+  read(args: DashboardWidgetSnapshotReadArgs): Promise<DashboardWidgetSnapshotResult>;
+}
+
+export interface DashboardWidgetSnapshotExtensionPoint {
+  registerWidgetSnapshotReader(
+    reader: DashboardWidgetSnapshotReader,
+    pluginMetadata: PluginMetadata,
+  ): void;
+}
+
+export const dashboardWidgetSnapshotExtensionPoint =
+  createExtensionPoint<DashboardWidgetSnapshotExtensionPoint>(
+    "dashboards.widgetSnapshotReaders",
+  );
+
+export interface WidgetSnapshotReaderRegistry {
+  register(reader: DashboardWidgetSnapshotReader): void;
+  get(widgetId: string): DashboardWidgetSnapshotReader | undefined;
+  widgetIds(): string[];
+}
+
+export function createWidgetSnapshotReaderRegistry(): WidgetSnapshotReaderRegistry {
+  const readers = new Map<string, DashboardWidgetSnapshotReader>();
+  return {
+    register(reader) {
+      if (readers.has(reader.widgetId)) {
+        throw new Error(
+          `Dashboard widget snapshot reader for ${reader.widgetId} is already registered`,
+        );
+      }
+      readers.set(reader.widgetId, reader);
+    },
+    get: (widgetId) => readers.get(widgetId),
+    widgetIds: () => [...readers.keys()].toSorted(),
   };
 }

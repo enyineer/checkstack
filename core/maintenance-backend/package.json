@@ -28,6 +28,7 @@
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-backend": "workspace:*",
+    "@checkstack/dashboards-common": "workspace:*",
     "@checkstack/maintenance-common": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",

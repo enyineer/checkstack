@@ -2,6 +2,7 @@ import {
   DashboardWallPayloadSchema,
   type DashboardWallPayload,
   type DataFrame,
+  type DataFrameKind,
   type Panel,
   type WallPanelSnapshot,
 } from "@checkstack/dashboards-common";
@@ -18,8 +19,46 @@ export function parseDashboardWallPayload({
 
 /** What one wall tile shows. */
 export type WallTileContent =
-  | { kind: "frames"; frames: DataFrame[]; truncated: boolean; notice?: string }
+  | {
+      kind: "frames";
+      frames: DataFrame[];
+      truncated: boolean;
+      notice?: string;
+      /** Set when the frames are a summary of what the panel shows signed in. */
+      summary?: string;
+      /** Draw with this visualization instead of the panel's own. */
+      visualization?: string;
+      /** Tile title that replaces the panel's (a widget's live headline). */
+      title?: string;
+    }
   | { kind: "message"; title: string; description?: string };
+
+/** The visualization a frame kind falls back to when the panel's cannot draw it. */
+const FALLBACK_VISUALIZATION: Partial<Record<DataFrameKind, string>> = {
+  timeseries: "dashboards.timeseries",
+  table: "dashboards.table",
+};
+
+/**
+ * PURE: the visualization to draw `frames` with when the panel's own cannot.
+ * A log table (`dashboards.logs`) is served on a wall as a summary of counts,
+ * which is a time series the log view cannot draw; the matching built-in
+ * takes over. `undefined` keeps the panel's own visualization.
+ */
+export function substituteVisualization({
+  accepts,
+  frames,
+}: {
+  accepts: readonly DataFrameKind[];
+  frames: readonly DataFrame[];
+}): string | undefined {
+  if (frames.length === 0 || accepts.length === 0) return undefined;
+  if (frames.every((frame) => accepts.includes(frame.kind))) return undefined;
+  const kinds = new Set(frames.map((frame) => frame.kind));
+  if (kinds.size !== 1) return undefined;
+  const [kind] = kinds;
+  return kind ? FALLBACK_VISUALIZATION[kind] : undefined;
+}
 
 /** Tile title of each reason a query has no data on a wall screen. */
 const MESSAGE_TITLES = {
@@ -32,7 +71,9 @@ const MESSAGE_TITLES = {
 /**
  * PURE: decide what one panel shows from its snapshot.
  *
- * - A widget panel never runs on a wall (it fetches client-side).
+ * - A widget panel draws the frames its snapshot reader served with the
+ *   built-in visualization the reader named; without a reader it is a clear
+ *   tile saying why.
  * - A panel with data shows its frames; a query that failed next to one that
  *   worked is reported as a small notice, not as an empty tile.
  * - A panel whose queries all have no data shows the first reason as a clear
@@ -42,15 +83,28 @@ const MESSAGE_TITLES = {
 export function wallTileContent({
   snapshot,
   acceptsQueries,
+  accepts = [],
 }: {
   snapshot: WallPanelSnapshot | undefined;
   acceptsQueries: boolean;
+  /** Frame kinds the panel's visualization draws (for the summary fallback). */
+  accepts?: readonly DataFrameKind[];
 }): WallTileContent {
-  if (snapshot?.widget) {
+  const widget = snapshot?.widget;
+  if (widget?.status === "ok") {
+    return {
+      kind: "frames",
+      frames: widget.frames,
+      truncated: widget.truncated,
+      visualization: widget.visualization,
+      ...(widget.title ? { title: widget.title } : {}),
+    };
+  }
+  if (widget) {
     return {
       kind: "message",
-      title: MESSAGE_TITLES.unsupported,
-      description: snapshot.widget.message,
+      title: MESSAGE_TITLES[widget.status],
+      description: widget.message,
     };
   }
   if (!acceptsQueries) return { kind: "frames", frames: [], truncated: false };
@@ -60,12 +114,14 @@ export function wallTileContent({
   }
   const frames: DataFrame[] = [];
   let truncated = false;
+  let summary: string | undefined;
   let firstProblem: Exclude<(typeof states)[number], { status: "ok" }> | undefined;
   let problems = 0;
   for (const state of states) {
     if (state.status === "ok") {
       frames.push(...state.frames);
       truncated ||= state.truncated;
+      summary ??= state.summary;
     } else {
       problems += 1;
       firstProblem ??= state;
@@ -78,10 +134,13 @@ export function wallTileContent({
       description: firstProblem.message,
     };
   }
+  const visualization = substituteVisualization({ accepts, frames });
   return {
     kind: "frames",
     frames,
     truncated,
+    ...(summary ? { summary } : {}),
+    ...(visualization ? { visualization } : {}),
     ...(problems > 0
       ? { notice: `${problems} of ${states.length} queries not available on wall screens` }
       : {}),

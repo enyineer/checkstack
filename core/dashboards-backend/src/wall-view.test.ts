@@ -16,7 +16,10 @@ import {
   createDashboardWallView,
   type DashboardWallViewDeps,
 } from "./wall-view";
-import type { DashboardSnapshotReader } from "./snapshots";
+import type {
+  DashboardSnapshotReader,
+  DashboardWidgetSnapshotReader,
+} from "./snapshots";
 
 const NOW = new Date("2026-01-01T12:00:00.000Z");
 
@@ -90,6 +93,7 @@ interface Harness {
     readable: Set<string>;
     cache: Map<string, unknown>;
     reader: DashboardSnapshotReader["read"];
+    widgetReader: DashboardWidgetSnapshotReader["read"];
     viewers: AuthUser[];
   };
 }
@@ -112,6 +116,12 @@ function harness(initial: Partial<Harness["state"]> = {}): Harness {
         ],
       };
     },
+    widgetReader: async () => ({
+      status: "ok",
+      visualization: "dashboards.status",
+      title: "Widget",
+      frames: [],
+    }),
     viewers: [],
     ...initial,
   };
@@ -129,6 +139,12 @@ function harness(initial: Partial<Harness["state"]> = {}): Harness {
       id === "src.ok" || id === "src.restricted"
         ? { dataSourceId: id, read: (args) => state.reader(args) }
         : undefined,
+    widgetSnapshotReader: (id) =>
+      id === "w.ok" || id === "w.restricted"
+        ? { widgetId: id, read: (args) => state.widgetReader(args) }
+        : undefined,
+    widgetUnsupportedMessage: (id) =>
+      id === "w.noted" ? "Not available: because of a reason." : undefined,
     gate: async ({ ids }) => [...ids],
     cache: {
       read: async ({ key, load }) => {
@@ -305,12 +321,76 @@ describe("read as the creator", () => {
     expect(payload.snapshots[0]?.queries[0]?.state.status).toBe("unsupported");
   });
 
-  it("turns a widget panel into a not-available tile", async () => {
+  function widgetPanel(id: string, widgetId: string): Panel {
+    return {
+      ...panel({ id, type: DASHBOARD_WIDGET_PANEL_TYPE }),
+      options: { widgetId },
+    };
+  }
+
+  it("shows a widget without a reader as a not-available tile", async () => {
     const h = harness({
-      dashboard: dashboard([panel({ id: "w", type: DASHBOARD_WIDGET_PANEL_TYPE })]),
+      dashboard: dashboard([widgetPanel("w", "w.none")]),
     });
     const payload = await readPayload(h);
     expect(payload.snapshots[0]?.widget?.status).toBe("unsupported");
+  });
+
+  it("explains why a widget has no wall form", async () => {
+    const h = harness({
+      dashboard: dashboard([widgetPanel("w", "w.noted")]),
+    });
+    const payload = await readPayload(h);
+    expect(payload.snapshots[0]?.widget).toEqual({
+      status: "unsupported",
+      message: "Not available: because of a reason.",
+    });
+  });
+
+  it("serves a widget with a reader as frames, resolved as the creator", async () => {
+    const h = harness({
+      dashboard: dashboard([widgetPanel("w", "w.ok")]),
+    });
+    let received: string[] = [];
+    h.state.widgetReader = async ({ readableSystemIds }) => {
+      received = await readableSystemIds(["sys-1", "sys-2"]);
+      return {
+        status: "ok",
+        visualization: "dashboards.status",
+        title: "Health",
+        frames: [],
+      };
+    };
+    const payload = await readPayload(h);
+    expect(payload.snapshots[0]?.widget).toMatchObject({
+      status: "ok",
+      visualization: "dashboards.status",
+      title: "Health",
+    });
+    // Narrowed to what the creator may read (`sys-1` only).
+    expect(received).toEqual(["sys-1"]);
+  });
+
+  it("marks a widget the creator cannot read as restricted and never caches it", async () => {
+    const h = harness({
+      dashboard: dashboard([widgetPanel("w", "w.restricted")]),
+    });
+    h.state.widgetReader = async () => ({ status: "restricted" });
+    const payload = await readPayload(h);
+    expect(payload.snapshots[0]?.widget?.status).toBe("restricted");
+    expect(h.state.cache.size).toBe(0);
+  });
+
+  it("shows a failing widget reader as an error without leaking its message", async () => {
+    const h = harness({
+      dashboard: dashboard([widgetPanel("w", "w.ok")]),
+    });
+    h.state.widgetReader = async () => {
+      throw new Error("db password=hunter2 refused");
+    };
+    const payload = await readPayload(h);
+    expect(JSON.stringify(payload)).not.toContain("hunter2");
+    expect(payload.snapshots[0]?.widget?.status).toBe("error");
   });
 
   it("reports an invalid stored query as an error", async () => {

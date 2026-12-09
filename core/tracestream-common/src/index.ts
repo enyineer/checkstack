@@ -48,4 +48,5 @@ export {
 } from "./rpc-contract";
 export * from "./ai-projections";
 export * from "./dashboard-data-source";
+export * from "./dashboard-frames";
 export * from "./status-kind";

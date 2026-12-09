@@ -1,4 +1,8 @@
-import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import {
+  dashboardBuildingBlocksExtensionPoint,
+  dashboardWidgetSnapshotExtensionPoint,
+} from "@checkstack/dashboards-backend";
+import { announcementsWidgetReader } from "./dashboard-snapshot-readers";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
   pluginMetadata,
@@ -35,6 +39,10 @@ export default createBackendPlugin({
       },
       pluginMetadata,
     );
+    // ... and let a dashboard wall link show it (server-side snapshots).
+    env
+      .getExtensionPoint(dashboardWidgetSnapshotExtensionPoint)
+      .registerWidgetSnapshotReader(announcementsWidgetReader, pluginMetadata);
 
     // Register access rules
     env.registerAccessRules(announcementAccessRules);

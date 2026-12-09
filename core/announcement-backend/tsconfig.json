@@ -29,6 +29,9 @@
       "path": "../dashboards-backend"
     },
     {
+      "path": "../dashboards-common"
+    },
+    {
       "path": "../drizzle-helper"
     },
     {

@@ -34,14 +34,42 @@ The data is read on the server **as you, the person who created the link**, and 
 
 - A panel shows only what you can still read. If you lose access to a system or a stream, that panel changes to **No longer available to this link**. If you lose access to the whole dashboard, the link is revoked.
 - Panel queries never leave the server. The page receives the layout, the chart options and the data to draw, not the stream, system or check ids behind them.
-- Data is bounded: at most 20 series per chart, 300 points per series, 50 table rows and 50 log lines. Panels that did not fit in the size budget show **Left out to keep the wall light**.
+- Data is bounded: at most 20 series per chart, 300 points per series and 50 table rows. Panels that did not fit in the size budget show **Left out to keep the wall light**.
+
+### Layout on a TV
+
+The wall draws your dashboard's own layout (24 columns, the same panel sizes you set). Nobody can scroll a TV, so a dashboard taller than the screen is scaled down as a whole to fit, and anything that still overflows a panel is clipped with no scrollbars. Widgets that size to their content, such as System health, take the height their content needs, and an empty one (no announcements) takes no space, exactly as in the app.
+
+### Logs and traces show a summary
+
+An anonymous screen never receives a log line, an attribute, a trace id or the text of a log pattern. Logs and traces panels therefore show **counts, not content**, and say so in a line under the chart:
+
+| Panel | On the wall |
+| --- | --- |
+| Logs, volume by severity | The same chart as in the app. |
+| Logs, log lines | Volume by severity over the window. The log lines and the text filter are not shown. |
+| Logs, volume by pattern | The busiest patterns ranked as Pattern 1, Pattern 2, and so on, without their text. |
+| Traces, throughput, errors, error rate and latency | The same chart as in the app. |
+| Traces, trace list | The recent traces grouped by service and operation, with trace count, error count and durations. Trace ids are not shown. |
+
+The creator must be able to read the stream. If they lose access, the panel changes to **No longer available to this link**.
+
+### Widgets
+
+Home-style widgets that show data have a wall form:
+
+- **System health** lists the systems that need attention (status and issue count) among the systems you can read.
+- **Upcoming maintenance** lists the next scheduled windows you can read, with the systems you can read.
+- **Announcements** lists the active dashboard announcements that are visible to everyone.
 
 ### Not available on wall screens
 
-A panel shows **Not available on wall screens** when it cannot run without a signed-in browser:
+A panel shows **Not available on wall screens** when it cannot be drawn from data on the server:
 
-- Panels of a data source that has no wall reader yet. Health status, health metrics, SLO objectives and metric streams have one. Logs and traces panels do not.
-- Home-style widgets, which load their data in the browser.
+- Panels of a data source that has no wall reader. Health status, health metrics, SLO objectives, metric streams, logs and traces have one.
+- The **Welcome** widget, which holds personal tips and the getting-started checklist of a signed-in user.
+- The **Recent activity** widget, a live feed of check runs that a browser receives while it is open and that has no history to read.
+- Widgets contributed by other plugins that do not offer a wall form.
 
 The rest of the dashboard keeps working. A panel with several queries shows the data it has and a small warning icon when one query is not available.
 

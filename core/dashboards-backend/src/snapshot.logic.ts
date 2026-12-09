@@ -138,6 +138,14 @@ export function fitSnapshotsToBudget({
     truncated = true;
     fitted.set(snapshot.panelId, {
       ...snapshot,
+      ...(snapshot.widget?.status === "ok"
+        ? {
+            widget: {
+              status: "unsupported" as const,
+              message: "Left out: this wall is at its size limit.",
+            },
+          }
+        : {}),
       queries: snapshot.queries.map((q) => ({
         refId: q.refId,
         state:
@@ -234,10 +242,14 @@ export const UNSUPPORTED_STATE: WallQueryState = {
   message: "Not available on wall screens.",
 };
 
+/** Why a query or widget the creator can no longer read has no data. */
+export const RESTRICTED_MESSAGE =
+  "Not available: the link's creator can no longer see this data.";
+
 /** The state of a query the creator can no longer read. */
 export const RESTRICTED_STATE: WallQueryState = {
   status: "restricted",
-  message: "Not available: the link's creator can no longer see this data.",
+  message: RESTRICTED_MESSAGE,
 };
 
 /** Run `fn` over `items` with at most `limit` in flight, keeping input order. */
