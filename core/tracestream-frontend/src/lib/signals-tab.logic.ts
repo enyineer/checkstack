@@ -3,10 +3,10 @@ import {
   TraceStatusFilterSchema,
   type StreamTraceSummary,
 } from "@checkstack/tracestream-common";
-import type {
-  SignalsFilters,
-  SignalsTabCount,
-  StreamScopeInput,
+import {
+  buildSignalsStreamScope,
+  type SignalsFilters,
+  type StreamScopeInput,
 } from "@checkstack/telemetry-common";
 
 /** Filter keys the Traces tab honours. */
@@ -21,30 +21,31 @@ export const TRACES_SIGNALS_FILTERS = [
 /** The stream scope of the multi-stream reads (explicit streams win). */
 export function toTraceStreamScope({
   filters,
+  environmentId,
 }: {
   filters: Pick<SignalsFilters, "system" | "stream">;
+  environmentId?: string | undefined;
 }): StreamScopeInput {
-  const scope: StreamScopeInput = {};
-  if (filters.stream.length > 0) scope.streamIds = filters.stream;
-  if (filters.system.length > 0) scope.systemIds = filters.system;
-  return scope;
+  return buildSignalsStreamScope({ filters, environmentId });
 }
 
 /** Input of `searchTracesAcrossStreams` for the current filters and window. */
 export function toTraceSearchInput({
   filters,
+  environmentId,
   from,
   to,
   limit,
 }: {
   filters: SignalsFilters;
+  environmentId?: string | undefined;
   from: string;
   to: string;
   limit: number;
 }) {
   const status = TraceStatusFilterSchema.safeParse(filters.status);
   return {
-    ...toTraceStreamScope({ filters }),
+    ...toTraceStreamScope({ filters, environmentId }),
     from: new Date(from),
     to: new Date(to),
     limit,
@@ -98,17 +99,3 @@ export function tracesOpenAsQueryHref({
   });
 }
 
-/**
- * The count on the Signals "Traces" tab, from the stream summaries
- * (one batched read): streams readable, and how many saw error traces in the last 24 hours.
- */
-export function tracesTabCount({
-  summaries,
-}: {
-  summaries: ReadonlyArray<{ errorTraces24h: number }>;
-}): SignalsTabCount {
-  return {
-    total: summaries.length,
-    problems: summaries.filter((summary) => summary.errorTraces24h > 0).length,
-  };
-}

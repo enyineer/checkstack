@@ -17,6 +17,7 @@ function mapRow(row: StreamRow): TraceStream {
     id: row.id,
     name: row.name,
     description: row.description,
+    environmentId: row.environmentId,
     config: TraceStreamConfigSchema.parse(row.config ?? {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -46,6 +47,16 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
         .from(traceStreams);
     },
 
+    async listForScope() {
+      return db
+        .select({
+          id: traceStreams.id,
+          name: traceStreams.name,
+          environmentId: traceStreams.environmentId,
+        })
+        .from(traceStreams);
+    },
+
     async get({ id }) {
       const [row] = await db
         .select()
@@ -55,7 +66,7 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
       return row ? mapRow(row) : null;
     },
 
-    async create({ name, description, config }) {
+    async create({ name, description, environmentId, config }) {
       const id = crypto.randomUUID();
       const now = new Date();
       const parsed = TraceStreamConfigSchema.parse(config ?? {});
@@ -65,6 +76,7 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
           id,
           name,
           description: description ?? null,
+          environmentId: environmentId ?? null,
           config: parsed,
           createdAt: now,
           updatedAt: now,
@@ -73,7 +85,7 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
       return mapRow(row);
     },
 
-    async update({ id, name, description, config }) {
+    async update({ id, name, description, environmentId, config }) {
       const [existing] = await db
         .select()
         .from(traceStreams)
@@ -92,6 +104,9 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
           ...(description === undefined
             ? {}
             : { description: description ?? null }),
+          ...(environmentId === undefined
+            ? {}
+            : { environmentId: environmentId ?? null }),
           config: nextConfig,
           updatedAt: new Date(),
         })

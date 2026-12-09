@@ -37,6 +37,9 @@ export const traceStreams = pgTable("trace_streams", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
+  // Catalog environment the stream belongs to (a bare id: environments live in
+  // the catalog plugin's schema, so no FK). NULL = every environment.
+  environmentId: text("environment_id"),
   config: jsonb("config").$type<TraceStreamConfig>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()

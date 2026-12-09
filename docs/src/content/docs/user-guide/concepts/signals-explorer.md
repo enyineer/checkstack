@@ -13,7 +13,15 @@ The explorer has one tab per kind of signal. A tab only appears when you can rea
 - **Metrics** (`/signals/metrics`) lists every metric name in scope. A metric carried by several streams appears once with the number of streams. Pick a metric to chart its average and peak per stream. Click an exemplar marker on a chart to open its trace.
 - **Traces** (`/signals/traces`) lists traces newest first with their root service and operation, status, duration and stream. Click a trace to open its waterfall in place; **Back** returns to the list.
 
-The count next to a tab name is the number of streams of that kind you can read; when some of them had errors (or dropped series, for metrics) in the last 24 hours it reads like "1/4" in red. It counts streams, not log lines or traces, so it does not change with the time range.
+The number next to a tab name is what that tab shows in the selected time range:
+
+| Tab | Counts | Red part |
+| --- | --- | --- |
+| Logs | Log lines received | Error and fatal lines, reads like "12/340" |
+| Metrics | Metric series that reported (one metric name with one set of labels) | None |
+| Traces | Traces that started | Traces that contain an error |
+
+Counts follow the time range and environment in the top bar and the **System** and **Stream** chips; they ignore text, level and the other chips. They cover every stream you can read in that selection, not only the first 20 the tab body reads. The active tab is counted first and the other tabs follow, so a count can appear a moment after the tab does. On a low-power device only the active tab is counted. Log counts come from the severity aggregates, so on a long range the first partial hour counts whole.
 
 Each tab shows which streams it covered, for example "Across 4 streams". If a selection covers more than 20 streams, the explorer reads the first 20 and tells you to narrow the selection with a system or stream filter. If you picked a stream you cannot read, it is left out and the explorer says so.
 
@@ -33,7 +41,7 @@ Filters sit in a row of chips under the tabs. Click **Add filter**, pick a filte
 | Status (`ok`, `error`) | | | Yes |
 | Metric | | Yes | |
 
-The time range and environment come from the top bar, like every other page that shows data over time. Streams are not tied to an environment, so the environment does not narrow the explorer's results.
+The time range and environment come from the top bar, like every other page that shows data over time. Selecting an environment shows the streams that belong to it plus the streams that have no environment; streams of other environments are left out of the tabs, the counts and the stream picker. With no environment selected every stream is shown. Set a stream's environment in its settings (see [Log streams](/checkstack/user-guide/concepts/log-streams/#environment)).
 
 Every filter is part of the URL. A link such as the one below opens the same view for anyone who can read those streams:
 

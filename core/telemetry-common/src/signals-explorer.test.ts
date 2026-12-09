@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
+  buildSignalsStreamScope,
+  tabsToCount,
+  toSignalsTabCount,
   mergeStreamOptions,
   needsFilterOptions,
   applySignalsFiltersPatch,
@@ -175,5 +178,96 @@ describe("mergeStreamOptions", () => {
       { value: "a", label: "api (listed)" },
       { value: "b", label: "web" },
     ]);
+  });
+});
+
+describe("buildSignalsStreamScope", () => {
+  const filters = (patch: Parameters<typeof applySignalsFiltersPatch>[0]["patch"]) =>
+    applySignalsFiltersPatch({ filters: emptySignalsFilters(), patch });
+
+  it("is empty with no chips and no environment (unset picker)", () => {
+    expect(
+      buildSignalsStreamScope({ filters: filters({}), environmentId: undefined }),
+    ).toEqual({});
+  });
+
+  it("adds the selected environment to the chips", () => {
+    expect(
+      buildSignalsStreamScope({
+        filters: filters({ stream: ["s1"], system: ["y1"] }),
+        environmentId: "env-prod",
+      }),
+    ).toEqual({ streamIds: ["s1"], systemIds: ["y1"], environmentId: "env-prod" });
+  });
+
+  it("scopes a bare environment selection to every stream of it", () => {
+    expect(
+      buildSignalsStreamScope({ filters: filters({}), environmentId: "env-prod" }),
+    ).toEqual({ environmentId: "env-prod" });
+  });
+});
+
+describe("toSignalsTabCount", () => {
+  it("is undefined while the count loads", () => {
+    expect(toSignalsTabCount({ result: undefined })).toBeUndefined();
+  });
+
+  it("keeps problems when the kind reports them", () => {
+    expect(toSignalsTabCount({ result: { total: 5, problems: 2 } })).toEqual({
+      total: 5,
+      problems: 2,
+    });
+  });
+
+  it("omits problems for a kind without them, and keeps a zero total", () => {
+    expect(toSignalsTabCount({ result: { total: 0 } })).toEqual({ total: 0 });
+  });
+});
+
+describe("tabsToCount", () => {
+  const tabIds = ["logs", "metrics", "traces"];
+
+  it("counts only the active tab until its count is in", () => {
+    expect([
+      ...tabsToCount({
+        tabIds,
+        activeId: "metrics",
+        activeCounted: false,
+        isLowPower: false,
+      }),
+    ]).toEqual(["metrics"]);
+  });
+
+  it("then counts every tab", () => {
+    expect(
+      tabsToCount({
+        tabIds,
+        activeId: "metrics",
+        activeCounted: true,
+        isLowPower: false,
+      }).size,
+    ).toBe(3);
+  });
+
+  it("counts the active tab only on a low-power device", () => {
+    expect([
+      ...tabsToCount({
+        tabIds,
+        activeId: "logs",
+        activeCounted: true,
+        isLowPower: true,
+      }),
+    ]).toEqual(["logs"]);
+  });
+
+  it("counts nothing without an active tab on a low-power device", () => {
+    expect(
+      tabsToCount({
+        tabIds,
+        activeId: undefined,
+        activeCounted: false,
+        isLowPower: true,
+      }).size,
+    ).toBe(0);
   });
 });

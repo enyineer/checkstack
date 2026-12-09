@@ -293,6 +293,7 @@ export function createLogstreamService({
           id,
           name: input.name,
           description: input.description ?? null,
+          environmentId: input.environmentId ?? null,
           config,
         })
         .returning();
@@ -317,6 +318,10 @@ export function createLogstreamService({
             body.description === undefined
               ? existing.description
               : body.description,
+          environmentId:
+            body.environmentId === undefined
+              ? existing.environmentId
+              : body.environmentId,
           config: nextConfig,
           updatedAt: now(),
         })
@@ -962,6 +967,7 @@ function mapStreamRow(row: typeof logStreams.$inferSelect): LogStream {
     id: row.id,
     name: row.name,
     description: row.description,
+    environmentId: row.environmentId,
     config: row.config,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

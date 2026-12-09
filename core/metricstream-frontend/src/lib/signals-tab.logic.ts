@@ -1,9 +1,9 @@
 import { buildExploreQueryHref } from "@checkstack/dashboards-common";
 import type { StreamMetricName } from "@checkstack/metricstream-common";
-import type {
-  SignalsFilters,
-  SignalsTabCount,
-  StreamScopeInput,
+import {
+  buildSignalsStreamScope,
+  type SignalsFilters,
+  type StreamScopeInput,
 } from "@checkstack/telemetry-common";
 
 /** Filter keys the Metrics tab honours. */
@@ -20,13 +20,12 @@ export const MAX_METRIC_CHARTS = 4;
 /** The stream scope of the multi-stream reads (explicit streams win). */
 export function toMetricStreamScope({
   filters,
+  environmentId,
 }: {
   filters: Pick<SignalsFilters, "system" | "stream">;
+  environmentId?: string | undefined;
 }): StreamScopeInput {
-  const scope: StreamScopeInput = {};
-  if (filters.stream.length > 0) scope.streamIds = filters.stream;
-  if (filters.system.length > 0) scope.systemIds = filters.system;
-  return scope;
+  return buildSignalsStreamScope({ filters, environmentId });
 }
 
 /** One row of the metric list: a metric name and the streams that carry it. */
@@ -103,17 +102,3 @@ export function metricsOpenAsQueryHref({
   });
 }
 
-/**
- * The count on the Signals "Metrics" tab, from the stream summaries
- * (one batched read): streams readable, and how many dropped series at their cardinality cap.
- */
-export function metricsTabCount({
-  summaries,
-}: {
-  summaries: ReadonlyArray<{ droppedSeriesCount: number }>;
-}): SignalsTabCount {
-  return {
-    total: summaries.length,
-    problems: summaries.filter((summary) => summary.droppedSeriesCount > 0).length,
-  };
-}

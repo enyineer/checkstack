@@ -14,7 +14,6 @@ import {
   topPatternRows,
   linkedSystemRows,
   linkedTraceWindow,
-  logsTabCount,
   pickSampleTraceLine,
 } from "./signals-tab.logic";
 
@@ -67,6 +66,28 @@ describe("toLogSearchInput", () => {
   });
 });
 
+describe("toLogSearchInput environment", () => {
+  const window = {
+    from: "2026-01-01T00:00:00.000Z",
+    to: "2026-01-01T01:00:00.000Z",
+    limit: 100,
+  };
+
+  it("scopes the search to the selected environment", () => {
+    const input = toLogSearchInput({
+      filters: filtersOf({}),
+      environmentId: "env-prod",
+      ...window,
+    });
+    expect(input.environmentId).toBe("env-prod");
+  });
+
+  it("does not scope the search while the picker is unset", () => {
+    const input = toLogSearchInput({ filters: filtersOf({}), ...window });
+    expect("environmentId" in input).toBe(false);
+  });
+});
+
 describe("topPatternRows", () => {
   it("returns the top patterns with their share", () => {
     const patterns = [
@@ -113,18 +134,6 @@ describe("logsOpenAsQueryHref", () => {
         limit: 100,
       },
     });
-  });
-});
-
-describe("logsTabCount", () => {
-  it("counts readable streams and those with problems", () => {
-    expect(logsTabCount({ summaries: [{ last24hErrorCount: 3 }, { last24hErrorCount: 0 }, { last24hErrorCount: 1 }] })).toEqual(
-      { total: 3, problems: 2 },
-    );
-  });
-
-  it("is zero without streams", () => {
-    expect(logsTabCount({ summaries: [] })).toEqual({ total: 0, problems: 0 });
   });
 });
 
@@ -181,5 +190,25 @@ describe("linkedSystemRows", () => {
     expect(
       linkedSystemRows({ systemIds: ["a"], systems: undefined, limit: 5 }),
     ).toEqual([{ id: "a", name: "a" }]);
+  });
+});
+
+describe("toStreamScope environment", () => {
+  const filters = applySignalsFiltersPatch({
+    filters: emptySignalsFilters(),
+    patch: { stream: ["s1"] },
+  });
+
+  it("adds the selected environment next to the chips", () => {
+    expect(toStreamScope({ filters, environmentId: "env-prod" })).toEqual({
+      streamIds: ["s1"],
+      environmentId: "env-prod",
+    });
+  });
+
+  it("adds nothing while the environment picker is unset", () => {
+    expect(toStreamScope({ filters, environmentId: undefined })).toEqual({
+      streamIds: ["s1"],
+    });
   });
 });

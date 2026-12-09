@@ -46,6 +46,16 @@ export interface LogMultiStreamReads {
     to: Date;
     grain?: BucketGrain;
   }): Promise<SeverityBucketsResult>;
+  /** Log lines received over the window, summed over the given streams. */
+  countLogsInStreams(input: {
+    streamIds: string[];
+    from: Date;
+    to: Date;
+  }): Promise<{
+    total: number;
+    problems: number;
+    byStream: { streamId: string; count: number }[];
+  }>;
   /** Patterns of the given streams, by volume. */
   listPatternsInStreams(input: {
     streamIds: string[];
@@ -85,7 +95,10 @@ export function createLogMultiStreamReads({
 }: {
   db: SafeDatabase<typeof schema>;
   /** Grouped severity reads (`readSeverityBucketsForStreams`). */
-  storage: Pick<Storage, "readSeverityBucketsForStreams">;
+  storage: Pick<
+    Storage,
+    "readSeverityBucketsForStreams" | "countLinesForStreams"
+  >;
   mapEventRow: (
     row: typeof logEvents.$inferSelect,
   ) => SearchEventsResult["events"][number];
@@ -95,7 +108,11 @@ export function createLogMultiStreamReads({
   return {
     async resolveStreamScope(scope) {
       const streams = await db
-        .select({ id: logStreams.id, name: logStreams.name })
+        .select({
+          id: logStreams.id,
+          name: logStreams.name,
+          environmentId: logStreams.environmentId,
+        })
         .from(logStreams)
         .orderBy(logStreams.name);
       const links =
@@ -213,6 +230,19 @@ export function createLogMultiStreamReads({
                 (a, b) => a.bucketStart.getTime() - b.bucketStart.getTime(),
               )
             : sumSeverityPointsByHour(parts),
+      };
+    },
+
+    async countLogsInStreams({ streamIds, from, to }) {
+      const counts = await withScopedTransaction(db, (tx) =>
+        storage.countLinesForStreams({ runner: tx, streamIds, from, to }),
+      );
+      return {
+        total: counts.reduce((sum, c) => sum + c.total, 0),
+        problems: counts.reduce((sum, c) => sum + c.problems, 0),
+        byStream: counts
+          .filter((c) => c.total > 0)
+          .map((c) => ({ streamId: c.streamId, count: c.total })),
       };
     },
 

@@ -7,6 +7,7 @@ import {
 import { metricstreamContract } from "@checkstack/metricstream-common";
 import {
   authorizeStreamScope,
+  MAX_COUNTED_STREAMS,
   scopeResult,
 } from "@checkstack/telemetry-common";
 import type { MetricstreamService } from "./service";
@@ -83,10 +84,10 @@ export function createMetricstreamRouter({
     // `multi-stream.test.ts` and `router.rlac.test.ts`) BEFORE the query.
     listMetricNamesAcrossStreams: os.listMetricNamesAcrossStreams.handler(
       async ({ input, context }) => {
-        const { streamIds, systemIds, ...query } = input;
+        const { streamIds, systemIds, environmentId, ...query } = input;
         const scope = await authorizeStreamScope({
           context,
-          scope: { streamIds, systemIds },
+          scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
         });
         const names = await service.listMetricNamesInStreams({
@@ -94,6 +95,24 @@ export function createMetricstreamRouter({
           streamIds: scope.streamIds,
         });
         return { ...scopeResult(scope), names };
+      },
+    ),
+
+    countSeriesAcrossStreams: os.countSeriesAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, environmentId, from, to } = input;
+        const scope = await authorizeStreamScope({
+          context,
+          scope: { streamIds, systemIds, environmentId },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+          max: MAX_COUNTED_STREAMS,
+        });
+        const counts = await service.countSeriesInStreams({
+          streamIds: scope.streamIds,
+          from,
+          to,
+        });
+        return { ...scopeResult(scope), ...counts };
       },
     ),
 

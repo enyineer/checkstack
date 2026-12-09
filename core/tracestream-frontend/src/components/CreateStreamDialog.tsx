@@ -21,6 +21,7 @@ import {
   teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
 import { TracestreamApi, tracestreamAccess, tracestreamRoutes } from "@checkstack/tracestream-common";
+import { StreamEnvironmentField } from "@checkstack/catalog-frontend";
 import { useNavigate } from "react-router";
 
 export interface CreateStreamDialogProps {
@@ -44,6 +45,7 @@ export function CreateStreamDialog({
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [environmentId, setEnvironmentId] = useState<string | null>(null);
   const [ownerTeamId, setOwnerTeamId] = useState<string | null>(null);
   const [ownerTeamError, setOwnerTeamError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -71,6 +73,7 @@ export function CreateStreamDialog({
   const reset = () => {
     setName("");
     setDescription("");
+    setEnvironmentId(null);
     setOwnerTeamId(null);
     setOwnerTeamError(null);
     setNameError(null);
@@ -93,6 +96,7 @@ export function CreateStreamDialog({
     createMutation.mutate({
       name: trimmed,
       description: description.trim() || undefined,
+      environmentId: environmentId ?? undefined,
       teamId: ownerTeamId ?? undefined,
     });
   };
@@ -140,6 +144,12 @@ export function CreateStreamDialog({
               maxLength={2000}
             />
           </div>
+
+          <StreamEnvironmentField
+            id="tracestream-environment"
+            value={environmentId}
+            onChange={setEnvironmentId}
+          />
 
           <TeamOwnershipPicker
             value={ownerTeamId}

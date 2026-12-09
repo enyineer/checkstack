@@ -9,7 +9,10 @@ import {
   ListSystemLinksResultSchema,
   ListSystemLinksSchema,
   SetSystemLinksSchema,
+  CountAcrossStreamsResultSchema,
+  CountAcrossStreamsSchema,
   MULTI_STREAM_ACCESS_NOTE,
+  MULTI_STREAM_COUNT_ACCESS_NOTE,
   STREAM_SCOPE_LIST_KEY,
 } from "@checkstack/telemetry-common";
 import {
@@ -61,7 +64,7 @@ export const metricstreamContract = {
     ai: {
       effect: "mutate",
       description:
-        "Create a metric stream (a named container that metrics are ingested into). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
+        "Create a metric stream (a named container that metrics are ingested into), optionally for one catalog environment (environmentId; omit it to show the stream in every environment). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -75,7 +78,7 @@ export const metricstreamContract = {
     ai: {
       effect: "mutate",
       description:
-        "Update a metric stream's name, description or settings by id. Find the stream id with {{tool:metricstream.listStreams}}.",
+        "Update a metric stream's name, description, environment (environmentId, null clears it) or settings by id. Find the stream id with {{tool:metricstream.listStreams}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -208,6 +211,22 @@ export const metricstreamContract = {
   })
     .input(ListMetricNamesAcrossStreamsSchema)
     .output(ListMetricNamesAcrossStreamsResultSchema),
+
+  countSeriesAcrossStreams: proc({
+    ai: {
+      effect: "read",
+      name: "metricstream.countSeriesAcrossStreams",
+      description:
+        "Count the metric series that reported over a from/to window across several metric streams in one call (the number on the Signals Metrics tab; a series is one metric name with one label set): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total and the per-stream totals. Cheap: read it before listing names with {{tool:metricstream.listMetricNamesAcrossStreams}}.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [metricstreamAccess.read],
+    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    accessNote: MULTI_STREAM_COUNT_ACCESS_NOTE,
+  })
+    .input(CountAcrossStreamsSchema)
+    .output(CountAcrossStreamsResultSchema),
 
   /** DISTINCT label keys for a metric (bounded scan of metric_series). */
   listLabelKeys: proc({

@@ -45,8 +45,8 @@ export interface SignalsExplorerTabMetadata {
   order: number;
   supportedFilters: readonly SignalsFilterKey[];
   access: { accessRule: AccessRule; objectType: ResourceType };
-  /** One cheap read returning the count shown on the tab. */
-  useTabCount?: () => { total: number; problems?: number } | undefined;
+  /** One set-based read returning the count shown on the tab. */
+  useTabCount?: (args: SignalsTabCountArgs) => SignalsTabCount | undefined;
 }
 
 export const SignalsExplorerTabSlot = createSlot<
@@ -61,7 +61,7 @@ export const SignalsExplorerTabSlot = createSlot<
 - **`setOpenAsQuery`** enables **Open as query**. Build the href with `buildExploreQueryHref` from `@checkstack/dashboards-common`, or pass `undefined` when the view cannot be one dashboard query.
 - **`buildHref`** links to another explorer view while keeping the current time range and environment.
 
-- **`useTabCount`** is optional. The page mounts it for every readable tab (not only the active one) and shows the result as the tab's count, so it must be ONE cheap read. The stream plugins return the number of readable streams (`total`) and how many of them had errors in the last 24 hours (`problems`, the red "1/4" look), both from the batched `listStreamSummaries`, which the streams list shares through the query cache.
+- **`useTabCount`** is optional. It receives `{ filters, from, to, environmentId, enabled }` and returns what the tab shows in the selected range: `total` plus an optional `problems` (the red "1/4" look). It must be ONE set-based read, the plugin's `count*AcrossStreams`, and MUST forward `enabled` to its query. The page mounts the hook for every readable tab but enables the active tab first and the others once the active count is in (`tabsToCount`); a low-power device (`usePerformance().isLowPower`) counts the active tab only. Build the scope with `buildSignalsStreamScope({ filters, environmentId })` and map the result with `toSignalsTabCount`.
 - **`pickerKey`** is the filter key the user is choosing a value for in **Add filter**. Load option lists lazily with `needsFilterOptions({ filters, pickerKey, filterKey })`: it is true only while that key is being picked, or when the URL already holds a value of that key (the chip needs its label). The default view loads neither the stream list nor the catalog system list. Stream names for chips and table cells come free from the `streams` of the reads you already made (`mergeStreamOptions({ listed, covered })`).
 
 Every context value is referentially stable while it does not change, so you can depend on it in effects.
@@ -163,9 +163,33 @@ export function ProfilesSignalsTab({
 
 The reference fillers are `LogsSignalsTab`, `MetricsSignalsTab` and `TracesSignalsTab` under each stream plugin's `src/components/signals/`, with their pure input and link builders in `src/lib/signals-tab.logic.ts`.
 
+## Environment scope
+
+`SignalsExplorerTabContext.environmentId` is the top-bar environment. Every multi-stream read takes `environmentId` in its scope (`StreamScopeInputSchema`); the handler keeps the streams of that environment plus the streams with no environment (`streamMatchesEnvironment`, applied inside `resolveStreamScopeCandidates`). The environment is stored on the stream (`environmentId`, nullable) by each stream plugin, set in the stream editor with the shared `StreamEnvironmentField` from `@checkstack/catalog-frontend`. On the client, use `filterStreamsByEnvironment({ streams, environmentId })` to narrow a loaded stream list (the stream picker and the landing counts do).
+
+```ts
+import { buildSignalsStreamScope } from "@checkstack/telemetry-common";
+
+const scope = buildSignalsStreamScope({ filters, environmentId });
+// { streamIds?, systemIds?, environmentId? }
+client.searchEventsAcrossStreams.useQuery({ ...scope, from, to, limit: 100 });
+```
+
+## Count reads
+
+Each stream plugin has one count procedure that backs its tab count. Like the other multi-stream reads it declares `listKey: "streams"`, authorizes in the handler with `authorizeStreamScope`, and carries `accessNote: MULTI_STREAM_COUNT_ACCESS_NOTE`. Unlike them it counts up to `MAX_COUNTED_STREAMS` (500) readable streams, because the work is one grouped query, not a row read per stream. Input is the shared scope plus `from` / `to` (`CountAcrossStreamsSchema`); the result carries the covered scope, `total`, optional `problems` and `byStream` (`CountAcrossStreamsResultSchema`).
+
+| Plugin | Procedure | AI tool | `total` | `problems` | Query |
+| --- | --- | --- | --- | --- | --- |
+| logstream | `countLogsAcrossStreams` | `logstream.countLogsAcrossStreams` | Log lines | Error and fatal lines | Sums `log_severity_buckets` (minute tier, `[from, to)`) and `log_severity_hourly` (from the hour of `from`) grouped by stream; the rollup deletes minute rows it rolls up, so a line is in one tier |
+| metricstream | `countSeriesAcrossStreams` | `metricstream.countSeriesAcrossStreams` | Series seen in the range | none | One `count(*)` over `metric_series` with `last_seen_at >= from` and `first_seen_at < to`, on `metric_series_stream_last_seen_idx` |
+| tracestream | `countTracesAcrossStreams` | `tracestream.countTracesAcrossStreams` | Traces that started in the range | Traces with an error | One grouped count over `trace_summaries`, on `trace_summaries_stream_start_idx` |
+
+Metrics count series, not samples: a sample count would be a `sum(count)` over every series' minute buckets, a far larger scan that says little about what the tab lists (the tab lists names and charts per series). A series counts as seen when its first-seen time is before `to` and its last-seen time is at or after `from`; a series with a gap inside the range still counts.
+
 ## Landing counts
 
-The **Signals** card on `/explore` shows one count per stream kind. Each stream plugin contributes an `IaLandingStatSlot` filler with `metadata: { routeIds: ["telemetry.signals"] }` that renders "N log streams" from its own `listStreams`.
+The **Signals** card on `/explore` shows one count per stream kind. Each stream plugin contributes an `IaLandingStatSlot` filler with `metadata: { routeIds: ["telemetry.signals"] }` that renders "N log streams" from its own `listStreams`, narrowed to the global environment with `filterStreamsByEnvironment`.
 
 ## Linked to the selected pattern
 

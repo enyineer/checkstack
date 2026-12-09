@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
+  MAX_COUNTED_STREAMS,
   MAX_SCOPED_STREAMS,
+  streamMatchesEnvironment,
   STREAM_SCOPE_LIST_KEY,
   decideStreamReadScope,
   resolveStreamScopeCandidates,
@@ -138,5 +140,80 @@ describe("resolveStreamScopeCandidates", () => {
         links,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("environment filter", () => {
+  const streams = [
+    { id: "prod", name: "Prod", environmentId: "env-prod" },
+    { id: "stage", name: "Stage", environmentId: "env-stage" },
+    { id: "none", name: "None", environmentId: null },
+    { id: "legacy", name: "Legacy" },
+  ];
+
+  it("keeps the selected environment plus streams with no environment", () => {
+    expect(
+      resolveStreamScopeCandidates({
+        scope: { environmentId: "env-prod" },
+        streams,
+        links: [],
+      }).map((s) => s.id),
+    ).toEqual(["prod", "none", "legacy"]);
+  });
+
+  it("shows every stream when no environment is selected (unset picker)", () => {
+    expect(
+      resolveStreamScopeCandidates({ scope: {}, streams, links: [] }).map(
+        (s) => s.id,
+      ),
+    ).toEqual(["prod", "stage", "none", "legacy"]);
+  });
+
+  it("hides streams of other environments only", () => {
+    expect(
+      streamMatchesEnvironment({
+        streamEnvironmentId: "env-stage",
+        selectedEnvironmentId: "env-prod",
+      }),
+    ).toBe(false);
+    expect(
+      streamMatchesEnvironment({
+        streamEnvironmentId: null,
+        selectedEnvironmentId: "env-prod",
+      }),
+    ).toBe(true);
+  });
+
+  it("composes with explicit stream ids (a hidden stream is simply absent)", () => {
+    expect(
+      resolveStreamScopeCandidates({
+        scope: { environmentId: "env-prod", streamIds: ["stage", "none"] },
+        streams,
+        links: [],
+      }).map((s) => s.id),
+    ).toEqual(["none"]);
+  });
+
+  it("does not leak the environment id into the result streams", () => {
+    const [first] = resolveStreamScopeCandidates({
+      scope: {},
+      streams,
+      links: [],
+    });
+    expect(first).toEqual({ id: "prod", name: "Prod" });
+  });
+});
+
+describe("count scope cap", () => {
+  it("lets a count read cover more streams than a row read", async () => {
+    const ids = Array.from({ length: 200 }, (_, i) => `s${i}`);
+    const decision = await decideStreamReadScope({
+      principal: { kind: "service" },
+      candidateIds: ids,
+      explicitIds: [],
+      max: MAX_COUNTED_STREAMS,
+    });
+    expect(decision.authorizedIds).toHaveLength(200);
+    expect(decision.truncated).toBe(false);
   });
 });

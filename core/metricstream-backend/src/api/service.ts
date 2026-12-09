@@ -194,6 +194,7 @@ export function createMetricstreamService({
           id,
           name: input.name,
           description: input.description ?? null,
+          environmentId: input.environmentId ?? null,
           config,
         })
         .returning();
@@ -218,6 +219,10 @@ export function createMetricstreamService({
             body.description === undefined
               ? existing.description
               : body.description,
+          environmentId:
+            body.environmentId === undefined
+              ? existing.environmentId
+              : body.environmentId,
           config: nextConfig,
           updatedAt: now(),
         })
@@ -657,6 +662,7 @@ function mapStreamRow(row: typeof metricStreams.$inferSelect): MetricStream {
     id: row.id,
     name: row.name,
     description: row.description,
+    environmentId: row.environmentId,
     config: MetricStreamConfigSchema.parse(row.config ?? {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

@@ -180,10 +180,15 @@ export interface StreamStore {
   listPolicies(): Promise<StreamPolicy[]>;
   list(): Promise<TraceStream[]>;
   listForPicker(): Promise<StreamForPicker[]>;
+  /** Id, name and environment of every stream (multi-stream scope resolution). */
+  listForScope(): Promise<
+    { id: string; name: string; environmentId: string | null }[]
+  >;
   get(args: { id: string }): Promise<TraceStream | null>;
   create(args: {
     name: string;
     description?: string | null;
+    environmentId?: string | null;
     config?: TraceStreamConfigInput;
   }): Promise<TraceStream>;
   /** Merge `config` over the stored policy and re-parse; null when not found. */
@@ -191,6 +196,7 @@ export interface StreamStore {
     id: string;
     name?: string;
     description?: string | null;
+    environmentId?: string | null;
     config?: TraceStreamConfigInput;
   }): Promise<TraceStream | null>;
   /** Delete the stream ROW only (the data cascade is the per-port sweeps). */
@@ -270,6 +276,15 @@ export interface TraceSummaryStore {
     traces: StreamTraceSummary[];
     nextCursor: MultiStreamTraceCursor | null;
   }>;
+  /**
+   * Traces that STARTED in `[from, to)` across several streams, with how many
+   * contain an error: ONE grouped query on `trace_summaries_stream_start_idx`.
+   */
+  countSummariesInStreams(args: {
+    streamIds: string[];
+    from: Date;
+    to: Date;
+  }): Promise<{ streamId: string; total: number; errors: number }[]>;
   getSummary(args: {
     streamId: string;
     traceId: string;

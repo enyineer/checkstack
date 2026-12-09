@@ -9,6 +9,7 @@ import {
   readSeverityBucketsForStreams,
   readPatternBuckets,
   sumSeverityBands,
+  countLinesForStreams,
 } from "./buckets";
 import {
   touchStreamActivity,
@@ -45,6 +46,7 @@ export function createStorage({ db }: { db: SafeDatabase<typeof schema> }) {
     readSeverityBucketsForStreams,
     readPatternBuckets,
     sumSeverityBands,
+    countLinesForStreams,
     touchStreamActivity,
     setSilenceMarker,
     readStreamActivity,

@@ -43,6 +43,13 @@
       "when": 1784112752929,
       "tag": "0005_large_black_panther",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796784323949,
+      "tag": "0006_conscious_sunset_bain",
+      "breakpoints": true
     }
   ]
 }

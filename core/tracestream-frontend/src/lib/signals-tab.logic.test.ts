@@ -9,8 +9,8 @@ import {
 import {
   selectedTrace,
   toTraceSearchInput,
+  toTraceStreamScope,
   tracesOpenAsQueryHref,
-  tracesTabCount,
 } from "./signals-tab.logic";
 
 function filtersOf(patch: SignalsFiltersPatch) {
@@ -63,6 +63,19 @@ describe("toTraceSearchInput", () => {
   });
 });
 
+describe("toTraceSearchInput environment", () => {
+  it("scopes the search to the selected environment", () => {
+    const input = toTraceSearchInput({
+      filters: filtersOf({}),
+      environmentId: "env-prod",
+      from: "2026-01-01T00:00:00.000Z",
+      to: "2026-01-01T01:00:00.000Z",
+      limit: 50,
+    });
+    expect(input.environmentId).toBe("env-prod");
+  });
+});
+
 describe("selectedTrace", () => {
   it("finds the hit for the trace filter", () => {
     const traces = [trace("a", "s1"), trace("b", "s2")];
@@ -99,14 +112,22 @@ describe("tracesOpenAsQueryHref", () => {
   });
 });
 
-describe("tracesTabCount", () => {
-  it("counts readable streams and those with problems", () => {
-    expect(tracesTabCount({ summaries: [{ errorTraces24h: 0 }, { errorTraces24h: 2 }] })).toEqual(
-      { total: 2, problems: 1 },
-    );
+describe("toTraceStreamScope environment", () => {
+  const filters = applySignalsFiltersPatch({
+    filters: emptySignalsFilters(),
+    patch: { stream: ["s1"] },
   });
 
-  it("is zero without streams", () => {
-    expect(tracesTabCount({ summaries: [] })).toEqual({ total: 0, problems: 0 });
+  it("adds the selected environment next to the chips", () => {
+    expect(toTraceStreamScope({ filters, environmentId: "env-prod" })).toEqual({
+      streamIds: ["s1"],
+      environmentId: "env-prod",
+    });
+  });
+
+  it("adds nothing while the environment picker is unset", () => {
+    expect(toTraceStreamScope({ filters, environmentId: undefined })).toEqual({
+      streamIds: ["s1"],
+    });
   });
 });

@@ -18,6 +18,7 @@ const sampleStream: TraceStream = {
   id: "stream-1",
   name: "Traces",
   description: null,
+  environmentId: null,
   config: DEFAULT_TRACE_STREAM_CONFIG,
   createdAt: STREAM_CREATED,
   updatedAt: STREAM_CREATED,

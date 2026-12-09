@@ -128,6 +128,7 @@ export function createTracestreamService({
       return storage.streams.create({
         name: input.name,
         description: input.description ?? null,
+        environmentId: input.environmentId ?? null,
         config: input.config,
       });
     },
@@ -137,6 +138,9 @@ export function createTracestreamService({
         id,
         ...(body.name === undefined ? {} : { name: body.name }),
         ...(body.description === undefined ? {} : { description: body.description }),
+        ...(body.environmentId === undefined
+          ? {}
+          : { environmentId: body.environmentId }),
         ...(body.config === undefined ? {} : { config: body.config }),
       });
       if (!updated) {
