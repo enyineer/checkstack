@@ -1,5 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
-import { buildDownstream, walkDownstream } from "./system-hub";
+import {
+  buildDownstream,
+  createDependencyHubContributor,
+  walkDownstream,
+} from "./system-hub";
 
 // a <- b <- c <- d <- e (b depends on a, c on b, ...); f depends on a and c.
 const EDGES = [
@@ -69,5 +73,58 @@ describe("buildDownstream", () => {
       ],
       hiddenCount: 1,
     });
+  });
+});
+
+describe("createDependencyHubContributor environment scope", () => {
+  const fakeDb = () => {
+    let call = 0;
+    return {
+      select: () => ({
+        from: () => ({
+          where: async () =>
+            call++ === 0 ? [{ sourceSystemId: "b", targetSystemId: "a" }] : [],
+        }),
+      }),
+    } as never;
+  };
+  const read = async (environmentId: string | null) => {
+    const seen: Array<{ systemIds: string[]; environmentId: string | null }> =
+      [];
+    const contributor = createDependencyHubContributor({
+      db: fakeDb(),
+      resolveNames: async () => new Map([["b", "Billing"]]),
+      // Billing is down in prod only.
+      resolveStatuses: async (args) => {
+        seen.push(args);
+        return new Map([
+          [
+            "b",
+            args.environmentId === "prod" ? ("down" as const) : ("up" as const),
+          ],
+        ]);
+      },
+    });
+    const result = await contributor.readSituation!({
+      systemId: "a",
+      environmentId,
+      user: { type: "service" } as never,
+      auth: {} as never,
+    });
+    if (!result.accessible) throw new Error("inaccessible");
+    return { items: result.value.downstream?.items ?? [], seen };
+  };
+
+  it("reads downstream check health for the situation's environment", async () => {
+    const prod = await read("prod");
+    expect(prod.seen).toEqual([{ systemIds: ["b"], environmentId: "prod" }]);
+    expect(prod.items.map((i) => i.status)).toEqual(["down"]);
+    const staging = await read("staging");
+    expect(staging.items.map((i) => i.status)).toEqual(["up"]);
+  });
+
+  it("reads the rollup without an environment", async () => {
+    const rollup = await read(null);
+    expect(rollup.seen).toEqual([{ systemIds: ["b"], environmentId: null }]);
   });
 });
