@@ -19,6 +19,7 @@ import type { Storage } from "../storage";
 import { createLogstreamService, type IngestCountersReader } from "./service";
 import { createLogstreamRouter } from "./router";
 import { createSystemLinkAuthorizer } from "./system-links-auth";
+import { createCatalogEnvironmentValidator } from "./environment-check";
 import { createPatternReferenceChecker } from "../health/pattern-references";
 import { createCallerPatternAlertFinder } from "../health/pattern-alerts";
 
@@ -88,6 +89,7 @@ export function registerApi({
     // `deletePattern` refuses to orphan a referencing health check; the checker
     // enumerates health-check configs via the sanctioned cross-plugin RPC.
     findReferencingChecks: createPatternReferenceChecker({ rpcClient }),
+    validateEnvironment: createCatalogEnvironmentValidator({ rpcClient }),
   });
 
   // Per-request gate for `setSystemLinks`: re-enters catalog AS the caller to

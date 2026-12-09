@@ -27,8 +27,12 @@ import {
 } from "@checkstack/metricstream-common";
 import { signalScopeMeta } from "@checkstack/signal-common";
 import { useNavigate } from "react-router";
+import { useStreamEnvironmentColumn } from "@checkstack/catalog-frontend";
 import { CreateStreamDialog } from "../components/CreateStreamDialog";
 import { seriesUsageRatio, seriesUsageTone } from "../lib/usage-tone";
+
+/** Stable accessor for the Environment column (a fresh closure would re-memo it). */
+const getStreamEnvironmentId = (stream: MetricStream) => stream.environmentId;
 
 /**
  * Metric streams list. A read surface: the create action is gated on the
@@ -56,6 +60,10 @@ export function MetricStreamListPage() {
   );
 
   const streams = data?.streams ?? [];
+  const environmentColumn = useStreamEnvironmentColumn<MetricStream>({
+    streams,
+    getEnvironmentId: getStreamEnvironmentId,
+  });
   const summaryById = new Map<string, MetricStreamSummary>(
     (summaryData?.summaries ?? []).map((s) => [s.id, s]),
   );
@@ -79,7 +87,7 @@ export function MetricStreamListPage() {
     </Button>
   ) : undefined;
 
-  const columns: DataTableColumn<MetricStream>[] = [
+  const baseColumns: DataTableColumn<MetricStream>[] = [
     {
       id: "name",
       header: "Name",
@@ -179,6 +187,10 @@ export function MetricStreamListPage() {
         ),
     },
   ];
+
+  // Environment sits right after the name; its filter defaults to ALL (not the
+  // top-bar environment) because managers must see every stream here.
+  const columns = baseColumns.toSpliced(1, 0, environmentColumn);
 
   return (
     <SettingsPageLayout

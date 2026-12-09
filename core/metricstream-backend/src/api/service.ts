@@ -6,7 +6,11 @@ import type {
   RpcClient,
 } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import {
+  acceptAnyEnvironment,
+  type EnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   MAX_CHART_EXEMPLARS,
@@ -117,6 +121,7 @@ export function createMetricstreamService({
   logger,
   rpcClient,
   sourceLifecycle,
+  validateEnvironment = acceptAnyEnvironment,
   now = () => new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
@@ -133,6 +138,12 @@ export function createMetricstreamService({
    * cascade (the stream deletion itself already succeeded).
    */
   sourceLifecycle?: TelemetrySourceLifecycle;
+  /**
+   * Gate for a stream's `environmentId` on create/update: rejects an id the
+   * catalog does not know. Optional so lightweight tests can omit it (any id
+   * is then accepted); `registerApi` wires the catalog-backed validator.
+   */
+  validateEnvironment?: EnvironmentValidator;
   /** Injectable clock for deterministic tests. */
   now?: () => Date;
 }): MetricstreamService {
@@ -186,6 +197,7 @@ export function createMetricstreamService({
     ...systemLinkOps,
 
     async createStream(input) {
+      await validateEnvironment({ environmentId: input.environmentId });
       const config = MetricStreamConfigSchema.parse(input.config ?? {});
       const id = crypto.randomUUID();
       const [row] = await db
@@ -208,6 +220,7 @@ export function createMetricstreamService({
 
     async updateStream({ id, body }) {
       const existing = await getStreamRowOrThrow(id);
+      await validateEnvironment({ environmentId: body.environmentId });
       const nextConfig = body.config
         ? MetricStreamConfigSchema.parse({ ...existing.config, ...body.config })
         : existing.config;

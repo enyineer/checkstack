@@ -2,6 +2,8 @@ import {
   dashboardBuildingBlocksExtensionPoint,
   dashboardSnapshotExtensionPoint,
 } from "@checkstack/dashboards-backend";
+import { catalogHooks } from "@checkstack/catalog-backend";
+import { clearDeletedEnvironment } from "./environment-cleanup";
 import {
   createBackendPlugin,
   coreServices,
@@ -231,6 +233,24 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Tracestream backend init complete.");
+      },
+
+      afterPluginsReady: async ({ database, logger, onHook }) => {
+        const db = database as SafeDatabase<typeof schema>;
+        // A deleted catalog environment must not linger on streams as a
+        // dangling id. Work-queue mode: exactly one pod clears per event.
+        onHook(
+          catalogHooks.environmentDeleted,
+          async ({ environmentId }) => {
+            const cleared = await clearDeletedEnvironment({ db, environmentId });
+            if (cleared > 0) {
+              logger.info(
+                `tracestream: cleared deleted environment ${environmentId} from ${cleared} stream(s)`,
+              );
+            }
+          },
+          { mode: "work-queue", workerGroup: "tracestream-environment-cleanup" },
+        );
       },
     });
   },

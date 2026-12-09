@@ -7,7 +7,11 @@ import type {
   EventBus,
 } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import {
+  acceptAnyEnvironment,
+  type EnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   LogStreamConfigSchema,
@@ -172,6 +176,7 @@ export function createLogstreamService({
   eventBus,
   ingestCounters,
   findReferencingChecks,
+  validateEnvironment = acceptAnyEnvironment,
   now = () => new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
@@ -202,6 +207,12 @@ export function createLogstreamService({
   eventBus?: EventBus;
   /** Optional per-pod ingest counter accessor (see {@link IngestCountersReader}). */
   ingestCounters?: IngestCountersReader;
+  /**
+   * Gate for a stream's `environmentId` on create/update: rejects an id the
+   * catalog does not know. Optional so lightweight tests can omit it (any id
+   * is then accepted); `registerApi` wires the catalog-backed validator.
+   */
+  validateEnvironment?: EnvironmentValidator;
   /**
    * Resolve the health-check names that reference a pattern, so `deletePattern`
    * can refuse (409) and name them. Defaults to "no references" (safe when the
@@ -285,6 +296,7 @@ export function createLogstreamService({
 
   const singleStream: Omit<LogstreamService, keyof LogMultiStreamReads> = {
     async createStream(input) {
+      await validateEnvironment({ environmentId: input.environmentId });
       const config = LogStreamConfigSchema.parse(input.config ?? {});
       const id = crypto.randomUUID();
       const [row] = await db
@@ -307,6 +319,7 @@ export function createLogstreamService({
 
     async updateStream({ id, body }) {
       const existing = await getStreamRowOrThrow(id);
+      await validateEnvironment({ environmentId: body.environmentId });
       const nextConfig = body.config
         ? LogStreamConfigSchema.parse({ ...existing.config, ...body.config })
         : existing.config;

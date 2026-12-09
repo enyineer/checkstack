@@ -29,6 +29,7 @@ import type { Storage } from "../storage";
 import { createTracestreamService } from "./service";
 import { createTracestreamRouter } from "./router";
 import { createSystemLinkAuthorizer } from "./system-links-auth";
+import { createCatalogEnvironmentValidator } from "./environment-check";
 
 export interface RegisterApiDeps {
   db: SafeDatabase<typeof schema>;
@@ -74,6 +75,7 @@ export function registerApi({
     logger,
     rpcClient,
     sourceLifecycle,
+    validateEnvironment: createCatalogEnvironmentValidator({ rpcClient }),
   });
 
   // Per-request gate for `setSystemLinks`: re-enters catalog AS the caller to

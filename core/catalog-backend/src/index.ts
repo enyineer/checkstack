@@ -1,8 +1,10 @@
 import {
   createBackendPlugin,
+  type EmitHookFn,
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import { coreServices } from "@checkstack/backend-api";
+import { catalogHooks } from "./hooks";
 import { and, asc, eq, inArray, ilike, sql } from "drizzle-orm";
 import {
   aiGuidanceExtensionPoint,
@@ -97,6 +99,9 @@ export let db: SafeDatabase<typeof schema> | undefined;
 let systemEntity: EntityHandle<CatalogSystemState> | undefined;
 
 let groupEntity: EntityHandle<CatalogGroupState> | undefined;
+
+// Hook emitter, available from afterPluginsReady on (GitOps deletes run later).
+let storedEmitHook: EmitHookFn | undefined;
 
 /** Escape LIKE wildcards so user input matches literally inside an ILIKE pattern. */
 const escapeLike = (value: string): string =>
@@ -411,6 +416,10 @@ export default createBackendPlugin({
         if (!entityId) return;
         const entityService = new EntityService(gitopsDb);
         await entityService.deleteEnvironment(entityId);
+        // Same cleanup signal as the admin API, so streams drop the reference.
+        await storedEmitHook?.(catalogHooks.environmentDeleted, {
+          environmentId: entityId,
+        });
         context.logger.info(`GitOps: deleted Environment (id: ${entityId})`);
       },
     });
@@ -787,11 +796,13 @@ export default createBackendPlugin({
         database,
         rpcClient,
         logger,
+        emitHook,
         onHook,
         cacheManager,
         signalService,
       }) => {
         const typedDb = database as SafeDatabase<typeof schema>;
+        storedEmitHook = emitHook;
 
         // Re-emit `catalog.system.situation_changed` for every hub source's
         // change hooks, so open system pages refresh their hub reads.

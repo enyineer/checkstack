@@ -277,3 +277,6 @@ export default createBackendPlugin({
     });
   },
 });
+
+// Gate the stream plugins call before persisting a stream environment id.
+export * from "./environment-validation";

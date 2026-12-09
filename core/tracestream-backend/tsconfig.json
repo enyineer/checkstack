@@ -20,6 +20,9 @@
       "path": "../cache-utils"
     },
     {
+      "path": "../catalog-backend"
+    },
+    {
       "path": "../catalog-common"
     },
     {

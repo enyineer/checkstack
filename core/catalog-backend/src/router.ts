@@ -1,4 +1,5 @@
 import { implement, ORPCError } from "@orpc/server";
+import { catalogHooks } from "./hooks";
 import { autoAuthMiddleware, correlationMiddleware, type RpcContext } from "@checkstack/backend-api";
 import {
   catalogContract,
@@ -1009,16 +1010,21 @@ export const createCatalogRouter = ({
     return updated;
   });
 
-  const deleteEnvironment = os.deleteEnvironment.handler(async ({ input }) => {
+  const deleteEnvironment = os.deleteEnvironment.handler(
+    async ({ input, context }) => {
     await enforceNotGitOpsLocked("Environment", input.environmentId);
     await entityService.deleteEnvironment(input.environmentId);
+    await context.emitHook(catalogHooks.environmentDeleted, {
+      environmentId: input.environmentId,
+    });
     await broadcastChanged({
       entity: "environment",
       action: "deleted",
       id: input.environmentId,
     });
     return { success: true };
-  });
+    },
+  );
 
   // Org-wide setting: authorized by the GLOBAL environment-manage rule only
   // (contract declares `instanceAccess: { global: true }`). Not GitOps-locked:

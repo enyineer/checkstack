@@ -237,6 +237,10 @@ export {
   type StreamEnvironmentFieldProps,
 } from "./components/StreamEnvironmentField";
 
+// Shared Environment column (+ filter, default all) of the three stream
+// management lists.
+export { useStreamEnvironmentColumn } from "./components/useStreamEnvironmentColumn";
+
 // Shared presentational card listing a system's linked streams for one signal,
 // used by each stream plugin's Signals-tab section on the system hub so the
 // Logs/Metrics/Traces cards share identical chrome.
