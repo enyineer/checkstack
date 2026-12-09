@@ -6,6 +6,7 @@ import {
   StatusGlyph,
   cn,
   formatCompactAgo,
+  tightenSpaces,
   useNow,
   usePerformance,
 } from "@checkstack/ui";
@@ -24,11 +25,13 @@ export const WallClock: React.FC = () => {
       dateTime={now.toISOString()}
       className="font-mono text-wall font-bold leading-none numeric text-foreground"
     >
-      {now.toLocaleTimeString(undefined, {
-        hour: "2-digit",
-        minute: "2-digit",
-        ...(isLowPower ? {} : { second: "2-digit" }),
-      })}
+      {tightenSpaces(
+        now.toLocaleTimeString(undefined, {
+          hour: "2-digit",
+          minute: "2-digit",
+          ...(isLowPower ? {} : { second: "2-digit" }),
+        }),
+      )}
     </time>
   );
 };

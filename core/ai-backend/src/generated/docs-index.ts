@@ -2017,6 +2017,16 @@ export const DOCS_INDEX: readonly DocsIndexEntry[] = [
     "truncated": false
   },
   {
+    "slug": "developer-guide/frontend/dialogs",
+    "title": "Dialogs",
+    "description": "How to use the Dialog primitive from @checkstack/ui, including the size and anchor props and when a dialog should be pinned to the top.",
+    "headings": [
+      "Anchor"
+    ],
+    "content": "`Dialog` from `@checkstack/ui` is the modal primitive for forms and confirmations. `DialogContent` takes a `size` and an `anchor` prop that control its width and where it sits in the viewport.\n\n## Anchor\n\nBy default a dialog is vertically centred (`anchor=\"center\"`). A centred dialog re-centres whenever its height changes. If the content grows after the dialog opens (a picker loading its list, a validation message appearing, a section that shows on selection), the controls under the pointer move between mouse-down and mouse-up, and the click lands on the wrong element or on nothing.\n\nSet `anchor=\"top\"` for such dialogs. The dialog is pinned near the top edge, so it only grows downwards and nothing under the pointer moves.\n\n```tsx\nimport {\n  Button,\n  Dialog,\n  DialogContent,\n  DialogHeader,\n  DialogTitle,\n  DialogTrigger,\n} from \"@checkstack/ui\";\n\nexport const CreateWallLink = () => (\n  <Dialog>\n    <DialogTrigger asChild>\n      <Button>Create wall link</Button>\n    </DialogTrigger>\n    <DialogContent anchor=\"top\">\n      <DialogHeader>\n        <DialogTitle>Create wall link</DialogTitle>\n      </DialogHeader>\n      {/* Content that may change height while open. */}\n    </DialogContent>\n  </Dialog>\n);\n```\n\n| Value | Behavior |\n| --- | --- |\n| `center` (default) | Vertically centred. Use when the height never changes while open. |\n| `top` | Pinned near the top edge. Use when content grows or loads after opening. |\n\nThe classes behind each value live in `core/ui/src/components/dialogAnchor.ts`. The `TopAnchored` story under `Components/Overlays/Dialog` in Storybook shows the variant.\n\n> [!TIP]\n> Prefer reserving space without an empty gap: render validation messages out of flow (absolutely positioned inside the form's existing spacing) so they add no height when they appear.",
+    "truncated": false
+  },
+  {
     "slug": "developer-guide/frontend/extension-points",
     "title": "Extension Points and Strategies",
     "description": "Slot-based extension points that let plugins provide pluggable implementations for core functionality via the strategy pattern.",
@@ -4300,4 +4310,4 @@ export const DOCS_INDEX: readonly DocsIndexEntry[] = [
 ];
 
 /** A content hash of the source tree, so a CI check can detect drift. */
-export const DOCS_INDEX_HASH = "e0a78ba63bc54fdacca668986cb56dce64930b9757db9dc3a0e1fa1e074b1cea";
+export const DOCS_INDEX_HASH = "9847242af83b36c1f6a06402f77c45e17b21d5ed1038c3b1e7bc659497b3ae35";
