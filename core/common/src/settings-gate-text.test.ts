@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { accessPair, resourceType } from "./access-utils";
+import { access, accessPair, resourceType } from "./access-utils";
 import type { InstanceAccessConfig } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import {
@@ -96,13 +96,13 @@ describe("describeWhoCanChange", () => {
         ],
       }),
     ).toBe(
-      "Only people who can manage settings or manage secrets can change this. Ask an admin.",
+      "Only people who can manage settings or secrets can change this. Ask an admin.",
     );
   });
 
   it("describes a team-manager gate", () => {
     expect(describeWhoCanChange({ gates: [{ managesAnyTeam: true }] })).toBe(
-      "Only people who can manage a team can change this. Ask an admin or the team that owns it.",
+      "Only team managers can change this. Ask an admin or the team that owns it.",
     );
   });
 
@@ -131,5 +131,50 @@ describe("describeAccessRuleAction", () => {
   it("uses the declared plural label, else the humanized resource", () => {
     expect(describeAccessRuleAction({ rule: secretAccess.manage })).toBe("manage secrets");
     expect(describeAccessRuleAction({ rule: queueAccess.read })).toBe("view settings");
+  });
+});
+
+describe("describeWhoCanChange wording", () => {
+  const rule = (resource: string, level: "read" | "operate" | "manage") =>
+    access(resource, level, resource, { pluginId: "auth" });
+
+  it("groups several nouns under one verb", () => {
+    expect(
+      describeWhoCanChange({
+        gates: [
+          {
+            anyAccessRule: [
+              rule("team", "manage"),
+              rule("user", "manage"),
+              rule("role", "manage"),
+              rule("application", "manage"),
+            ],
+          },
+        ],
+      }),
+    ).toBe(
+      "Only people who can manage teams, users, roles or applications can change this. Ask an admin.",
+    );
+  });
+
+  it("keeps only the lower level when a noun is admitted at two levels", () => {
+    expect(
+      describeWhoCanChange({
+        gates: [
+          { accessRule: rule("provider", "operate") },
+          { accessRule: rule("provider", "manage") },
+        ],
+      }),
+    ).toBe("Only people who can operate providers can change this. Ask an admin.");
+  });
+
+  it("adds team managers as a separate clause", () => {
+    expect(
+      describeWhoCanChange({
+        gates: [{ accessRule: rule("team", "manage"), managesAnyTeam: true }],
+      }),
+    ).toBe(
+      "Only people who can manage teams, or who manage a team, can change this. Ask an admin or the team that owns it.",
+    );
   });
 });

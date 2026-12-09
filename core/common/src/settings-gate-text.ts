@@ -63,19 +63,55 @@ function requirementsOfGate({
   }
 }
 
+const LEVEL_ORDER: Record<string, number> = { read: 0, operate: 1, manage: 2 };
+
+/** "a", "a or b", "a, b or c". */
+function joinOr(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`;
+}
+
+/**
+ * Group the admitting rules into readable phrases: one verb per level with its
+ * nouns ("manage teams, users or roles"). A noun admitted at two levels keeps
+ * only the lower one, since either is enough.
+ */
+function actionPhrases({ rules }: { rules: readonly AccessRule[] }): string[] {
+  const lowest = new Map<string, string>();
+  for (const rule of rules) {
+    const noun = resourceNoun({ rule });
+    const current = lowest.get(noun);
+    if (
+      current === undefined ||
+      (LEVEL_ORDER[rule.level] ?? 9) < (LEVEL_ORDER[current] ?? 9)
+    ) {
+      lowest.set(noun, rule.level);
+    }
+  }
+  const byLevel = new Map<string, string[]>();
+  for (const [noun, level] of lowest) {
+    byLevel.set(level, [...(byLevel.get(level) ?? []), noun]);
+  }
+  return [...byLevel].map(
+    ([level, nouns]) => `${LEVEL_VERB[level] ?? level} ${joinOr(nouns)}`,
+  );
+}
+
 function renderRequirements({
   rules,
   teamCapability,
   managesTeam,
 }: ChangeRequirements): string {
-  const actions = [
-    ...new Set(rules.map((rule) => describeAccessRuleAction({ rule }))),
-  ];
-  if (managesTeam) actions.push("manage a team");
-  const who =
-    actions.length === 0
-      ? "Only administrators can change this."
-      : `Only people who can ${actions.join(" or ")} can change this.`;
+  const phrases = actionPhrases({ rules });
+  let who: string;
+  if (phrases.length === 0 && !managesTeam) {
+    who = "Only administrators can change this.";
+  } else if (phrases.length === 0) {
+    who = "Only team managers can change this.";
+  } else {
+    const teamClause = managesTeam ? ", or who manage a team," : "";
+    who = `Only people who can ${joinOr(phrases)}${teamClause} can change this.`;
+  }
   const ask = teamCapability || managesTeam
     ? "Ask an admin or the team that owns it."
     : "Ask an admin.";

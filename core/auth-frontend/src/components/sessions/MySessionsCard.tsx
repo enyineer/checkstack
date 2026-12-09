@@ -70,7 +70,7 @@ export const MySessionsCard: React.FC = () => {
   const others = (data?.sessions ?? []).filter((s) => !s.current);
 
   return (
-    <Card className="w-full max-w-2xl bg-card">
+    <Card className="w-full bg-card">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
