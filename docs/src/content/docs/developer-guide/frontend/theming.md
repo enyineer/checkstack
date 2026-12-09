@@ -24,7 +24,7 @@ Edit `porcelain.ts`, then regenerate the CSS region:
 bun run --filter '@checkstack/ui' generate:tokens
 ```
 
-Never hand-edit the generated region. A unit test (`porcelain.test.ts`) fails when `themes.css` drifts from the token source, and a contrast test (`porcelain.contrast.test.ts`) fails when a pair drops below WCAG AA: text tokens need 4.5:1 and graphic or input tokens need 3:1 on surface, ground and inset, in both themes.
+Never hand-edit the generated region. A unit test (`porcelain.test.ts`) fails when `themes.css` drifts from the token source, and contrast tests (`porcelain.contrast.test.ts` on the palette, `themes.contrast.test.ts` on the shipped CSS variables, including every status text token and `border-strong` on `background`, `card`, `surface` and `surface-inset`) fail when a pair drops below WCAG AA: text tokens need 4.5:1 and graphic or input tokens need 3:1 on surface, ground and inset, in both themes.
 
 Literal colours that cannot read CSS variables (the boot splash in `index.html`, `public/favicon.svg`, the live favicon) import `porcelainTokens` or are pinned to it by a test.
 
@@ -48,7 +48,7 @@ Values are listed as light / dark.
 | Token | Utility | Use |
 |---|---|---|
 | `--border` | `border-border` | Card and row hairlines. |
-| `--border-strong` | `border-border-strong` | Secondary buttons, scale rules. |
+| `--border-strong` | `border-border-strong` | Secondary buttons, scale rules (3:1 on every surface). |
 | `--input` | `border-input` | Form control boundaries (3:1). |
 | `--link` | `text-link`, `ring-ring` | Links, focus rings and selection only. |
 | `--selection` | `bg-selection` | Selected rows and tree nodes. |

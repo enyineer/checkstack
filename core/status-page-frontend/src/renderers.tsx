@@ -107,8 +107,8 @@ export const STATUS: Record<PublicStatus, StatusMeta> = {
   major_outage: {
     label: "Major outage",
     solid: "bg-status-down",
-    soft: "bg-status-down/10 text-status-down",
-    hero: "bg-status-down/10 text-status-down ring-status-down/20",
+    soft: "bg-status-down/10 text-status-down-text",
+    hero: "bg-status-down/10 text-status-down-text ring-status-down/20",
     Icon: AlertOctagon,
   },
   maintenance: {

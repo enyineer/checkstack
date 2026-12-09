@@ -104,7 +104,7 @@ function ToolStatusLine({
       className={cn(
         "inline-flex max-w-full items-center gap-1.5 rounded border px-2 py-0.5 text-xs",
         isError
-          ? "border-status-down/30 bg-surface text-status-down"
+          ? "border-status-down/30 bg-surface text-status-down-text"
           : "border-border bg-surface-inset text-muted-foreground",
       )}
     >
