@@ -76,6 +76,29 @@ letting its unqualified `DROP TABLE` resolve under the strict search_path.
 > silently land in `public` whenever the plugin schema is missing or empty.
 > Relocate the stray object into the plugin schema instead.
 
+### Online index builds
+
+Drizzle runs a plugin's pending migrations in one transaction, so a plain `CREATE INDEX` on an existing table would block writes for the whole build. Write the migration as normal drizzle-generated SQL; the runner builds the index online for you. Before the migrator starts, `runPluginMigrations` (see `core/backend/src/utils/online-index-builds.ts`):
+
+1. Reads the plugin's `__drizzle_migrations` table and lists the **pending** migrations with drizzle's own rule (journal `when` newer than the latest applied `created_at`).
+2. Selects each plain `CREATE [UNIQUE] INDEX` whose table already exists. An index on a table created in the same pending batch is skipped, because that table is new and empty.
+3. Runs `CREATE [UNIQUE] INDEX CONCURRENTLY IF NOT EXISTS ...` outside any transaction, logging the index, table and duration. An `INVALID` leftover from an interrupted attempt (`pg_index.indisvalid = false`) is dropped with `DROP INDEX CONCURRENTLY` and rebuilt.
+4. Rewrites those statements to `CREATE ... INDEX IF NOT EXISTS` in the runtime copy of the migrations folder, so the transactional migration is a no-op for them.
+
+```sql
+-- committed migration (never edited)
+CREATE INDEX "health_check_runs_system_time_idx" ON "health_check_runs" USING btree ("system_id","timestamp");
+
+-- what the migrator runs after the online build
+CREATE INDEX IF NOT EXISTS "health_check_runs_system_time_idx" ON "health_check_runs" USING btree ("system_id","timestamp");
+```
+
+If an online build fails (a `UNIQUE` index over duplicate rows, or a column that an earlier pending migration still has to add), the runner removes any invalid index, logs a warning and leaves that statement untouched, so the migration builds it in its transaction as before. No data is lost.
+
+The rewrite only touches the temporary copy, never the committed files. Drizzle decides what is pending by comparing the journal's `when` with the latest applied `created_at`; it stores a content hash but never compares it, so a rewritten statement does not affect already-applied databases or later runs.
+
+The whole pass for a plugin runs under a session advisory lock (one key per plugin schema), so when several pods start at once only one builds and the others find nothing pending. Waiters poll `pg_try_advisory_lock` rather than block: a blocked lock request holds a snapshot, and `CREATE INDEX CONCURRENTLY` waits for all older snapshots, which would deadlock with the builder.
+
 ## Migration Tracking
 
 > [!IMPORTANT]
