@@ -42,7 +42,7 @@ test.describe("satellites", () => {
     // The settings shell titles the page from its descriptor (label and
     // description) as an <h2> heading.
     await expect(
-      page.getByRole("heading", { name: "Satellites", level: 2 }),
+      page.getByRole("heading", { name: "Satellites", level: 2, exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText(

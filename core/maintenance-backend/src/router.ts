@@ -267,7 +267,11 @@ export function createRouter({
         // readable and the platform post-filter is the sole gate.
         filterReadableIds:
           readable?.filterReadableIds ?? (({ ids }) => Promise.resolve(ids)),
-        loadRows: ({ ids }) => service.listMaintenances({ ids }),
+        // The ids were already narrowed by the list filters (status, completed,
+        // system, query). The by-ids read must NOT re-apply the service default
+        // that hides completed windows, or a page of completed rows loads empty.
+        loadRows: ({ ids }) =>
+          service.listMaintenances({ ids, includeCompleted: true }),
       });
       return { items, total, limit, offset };
     }),

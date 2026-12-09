@@ -129,6 +129,11 @@ test("a team with automation-create rights gets the full create flow incl. servi
     await createDialog
       .getByRole("button", { name: "Create", exact: true })
       .click();
+    // The dialog closes only in the create mutation's onSuccess, so waiting for
+    // it proves the POST completed. Without this the loop below can `reload()`
+    // while the create request is still in flight, cancelling it (the team is
+    // then never created and the list stays empty).
+    await expect(createDialog).toBeHidden({ timeout: NAV });
 
     // The success toast fires BEFORE the teams list has refetched, so the new
     // row can lag behind it. Under full-suite load that lag has exceeded the

@@ -116,6 +116,21 @@ describe("maintenance router listMaintenances pagination", () => {
     ]);
   });
 
+  it("loads the page rows without the service's hide-finished default", async () => {
+    // The ids are already narrowed by the list filters, so the by-ids read must
+    // not re-apply the default that hides finished rows (regression: a page of
+    // only finished rows came back empty even with the finished filter on).
+    const { router, listMaintenances } = buildRouter();
+    await call(
+      router.listMaintenances,
+      { limit: 3, offset: 0, includeCompleted: true },
+      { context: teamScopedContext(new Set(TABLE.map((r) => r.id))) },
+    );
+    expect(
+      (listMaintenances.mock.calls[0]?.[0] as { includeCompleted?: boolean }).includeCompleted,
+    ).toBe(true);
+  });
+
   it("pages through the whole readable set without gaps or repeats", async () => {
     const { router } = buildRouter();
     const granted = new Set(TABLE.filter((_, i) => i % 7 === 0).map((r) => r.id));

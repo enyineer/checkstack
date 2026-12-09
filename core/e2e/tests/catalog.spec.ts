@@ -352,8 +352,9 @@ test.describe("Systems & Catalog", () => {
       page.getByText("No systems match the current search and filters."),
     ).toHaveCount(0);
     await expandBrowseSections(page);
+    // `.last()`: the sidebar's Recent list may repeat the name before the row.
     await expect(
-      page.getByRole("link", { name: SYSTEM_NAME_UPDATED }),
+      page.getByRole("link", { name: SYSTEM_NAME_UPDATED }).last(),
     ).toBeVisible();
   });
 

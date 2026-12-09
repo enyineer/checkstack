@@ -277,7 +277,11 @@ export function createRouter({
         // readable and the platform post-filter is the sole gate.
         filterReadableIds:
           readable?.filterReadableIds ?? (({ ids }) => Promise.resolve(ids)),
-        loadRows: ({ ids }) => service.listIncidents({ ids }),
+        // The ids were already narrowed by the list filters (status, resolved,
+        // system, query). The by-ids read must NOT re-apply the service default
+        // that hides resolved incidents, or a page of resolved rows loads empty.
+        loadRows: ({ ids }) =>
+          service.listIncidents({ ids, includeResolved: true }),
       });
       return { items, total, limit, offset };
     }),
