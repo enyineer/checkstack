@@ -24,8 +24,6 @@ export const MAX_SOURCE_TYPE_ID_CHARS = 255;
 // RESOURCE IDS
 // =============================================================================
 
-// Defined once in @checkstack/common; re-exported so telemetry consumers keep their import.
-export { MAX_RESOURCE_ID_CHARS, ResourceIdSchema } from "@checkstack/common";
 import { ResourceIdSchema } from "@checkstack/common";
 
 /**

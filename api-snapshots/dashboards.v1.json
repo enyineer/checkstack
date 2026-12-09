@@ -54,7 +54,7 @@
                   "items": {
                     "properties": {
                       "dataSourceId": {
-                        "maxLength": 128,
+                        "maxLength": 255,
                         "minLength": 1,
                         "type": "string"
                       },
@@ -78,7 +78,7 @@
                         "type": "string"
                       },
                       "systemId": {
-                        "maxLength": 128,
+                        "maxLength": 255,
                         "minLength": 1,
                         "type": "string"
                       }
@@ -138,6 +138,7 @@
             "type": "object"
           },
           "systemId": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
@@ -151,6 +152,8 @@
             "type": "array"
           },
           "teamId": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "visibility": {
@@ -164,7 +167,7 @@
           },
           "visibleRoleIds": {
             "items": {
-              "maxLength": 128,
+              "maxLength": 255,
               "minLength": 1,
               "type": "string"
             },
@@ -244,7 +247,7 @@
                     "additionalProperties": false,
                     "properties": {
                       "dataSourceId": {
-                        "maxLength": 128,
+                        "maxLength": 255,
                         "minLength": 1,
                         "type": "string"
                       },
@@ -268,7 +271,7 @@
                         "type": "string"
                       },
                       "systemId": {
-                        "maxLength": 128,
+                        "maxLength": 255,
                         "minLength": 1,
                         "type": "string"
                       }
@@ -387,6 +390,7 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -414,6 +418,7 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -492,7 +497,7 @@
                         "additionalProperties": false,
                         "properties": {
                           "dataSourceId": {
-                            "maxLength": 128,
+                            "maxLength": 255,
                             "minLength": 1,
                             "type": "string"
                           },
@@ -516,7 +521,7 @@
                             "type": "string"
                           },
                           "systemId": {
-                            "maxLength": 128,
+                            "maxLength": 255,
                             "minLength": 1,
                             "type": "string"
                           }
@@ -710,7 +715,7 @@
                             "additionalProperties": false,
                             "properties": {
                               "dataSourceId": {
-                                "maxLength": 128,
+                                "maxLength": 255,
                                 "minLength": 1,
                                 "type": "string"
                               },
@@ -734,7 +739,7 @@
                                 "type": "string"
                               },
                               "systemId": {
-                                "maxLength": 128,
+                                "maxLength": 255,
                                 "minLength": 1,
                                 "type": "string"
                               }
@@ -887,6 +892,7 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -965,7 +971,7 @@
                         "additionalProperties": false,
                         "properties": {
                           "dataSourceId": {
-                            "maxLength": 128,
+                            "maxLength": 255,
                             "minLength": 1,
                             "type": "string"
                           },
@@ -989,7 +995,7 @@
                             "type": "string"
                           },
                           "systemId": {
-                            "maxLength": 128,
+                            "maxLength": 255,
                             "minLength": 1,
                             "type": "string"
                           }
@@ -1191,6 +1197,7 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -1298,6 +1305,7 @@
           "dashboardId": {
             "anyOf": [
               {
+                "maxLength": 255,
                 "minLength": 1,
                 "type": "string"
               },
@@ -1330,6 +1338,7 @@
       "input": {
         "properties": {
           "dashboardId": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -1357,6 +1366,7 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           },
@@ -1410,7 +1420,7 @@
                   "items": {
                     "properties": {
                       "dataSourceId": {
-                        "maxLength": 128,
+                        "maxLength": 255,
                         "minLength": 1,
                         "type": "string"
                       },
@@ -1434,7 +1444,7 @@
                         "type": "string"
                       },
                       "systemId": {
-                        "maxLength": 128,
+                        "maxLength": 255,
                         "minLength": 1,
                         "type": "string"
                       }
@@ -1513,7 +1523,7 @@
           },
           "visibleRoleIds": {
             "items": {
-              "maxLength": 128,
+              "maxLength": 255,
               "minLength": 1,
               "type": "string"
             },
@@ -1593,7 +1603,7 @@
                     "additionalProperties": false,
                     "properties": {
                       "dataSourceId": {
-                        "maxLength": 128,
+                        "maxLength": 255,
                         "minLength": 1,
                         "type": "string"
                       },
@@ -1617,7 +1627,7 @@
                         "type": "string"
                       },
                       "systemId": {
-                        "maxLength": 128,
+                        "maxLength": 255,
                         "minLength": 1,
                         "type": "string"
                       }

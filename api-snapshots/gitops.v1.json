@@ -5,6 +5,8 @@
       "input": {
         "properties": {
           "provenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -31,9 +33,12 @@
       "input": {
         "properties": {
           "authToken": {
+            "maxLength": 4096,
             "type": "string"
           },
           "baseUrl": {
+            "format": "uri",
+            "maxLength": 2000,
             "type": "string"
           },
           "deletionPolicy": {
@@ -44,15 +49,17 @@
             "type": "string"
           },
           "pathPattern": {
+            "maxLength": 1000,
             "minLength": 1,
             "type": "string"
           },
           "syncInterval": {
-            "maximum": 9007199254740991,
+            "maximum": 86400,
             "minimum": 60,
             "type": "integer"
           },
           "target": {
+            "maxLength": 500,
             "minLength": 1,
             "type": "string"
           },
@@ -85,74 +92,12 @@
         "type": "object"
       }
     },
-    "createSecret": {
-      "input": {
-        "properties": {
-          "name": {
-            "maxLength": 63,
-            "minLength": 1,
-            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
-            "type": "string"
-          },
-          "value": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "value"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "type": "object"
-      }
-    },
     "deleteProvider": {
       "input": {
         "properties": {
           "id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "success"
-        ],
-        "type": "object"
-      }
-    },
-    "deleteSecret": {
-      "input": {
-        "properties": {
-          "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -179,6 +124,8 @@
       "input": {
         "properties": {
           "provenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -205,12 +152,18 @@
       "input": {
         "properties": {
           "entityId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "entityName": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "kind": {
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -226,13 +179,16 @@
             "additionalProperties": false,
             "properties": {
               "apiVersion": {
+                "maxLength": 100,
                 "type": "string"
               },
               "createdAt": {},
               "entityId": {
+                "maxLength": 255,
                 "type": "string"
               },
               "entityName": {
+                "maxLength": 255,
                 "type": "string"
               },
               "errorMessage": {
@@ -242,12 +198,15 @@
                 ]
               },
               "filePath": {
+                "maxLength": 1000,
                 "type": "string"
               },
               "id": {
+                "maxLength": 255,
                 "type": "string"
               },
               "kind": {
+                "maxLength": 100,
                 "type": "string"
               },
               "lastSyncHash": {
@@ -255,9 +214,11 @@
               },
               "lastSyncedAt": {},
               "providerId": {
+                "maxLength": 255,
                 "type": "string"
               },
               "repository": {
+                "maxLength": 500,
                 "type": "string"
               },
               "sourceUrl": {
@@ -304,47 +265,6 @@
             "type": "null"
           }
         ]
-      }
-    },
-    "getSecretUsage": {
-      "input": {
-        "properties": {
-          "secretName": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "secretName"
-        ],
-        "type": "object"
-      },
-      "operationType": "query",
-      "output": {
-        "items": {
-          "additionalProperties": false,
-          "properties": {
-            "entityName": {
-              "type": "string"
-            },
-            "filePath": {
-              "type": "string"
-            },
-            "kind": {
-              "type": "string"
-            },
-            "repository": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "kind",
-            "entityName",
-            "repository",
-            "filePath"
-          ],
-          "type": "object"
-        },
-        "type": "array"
       }
     },
     "listKinds": {
@@ -466,7 +386,24 @@
     "listProvenance": {
       "input": {
         "properties": {
+          "kind": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
           "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "status": {
@@ -482,85 +419,120 @@
       },
       "operationType": "query",
       "output": {
-        "items": {
-          "additionalProperties": false,
-          "properties": {
-            "apiVersion": {
-              "type": "string"
-            },
-            "createdAt": {},
-            "entityId": {
-              "type": "string"
-            },
-            "entityName": {
-              "type": "string"
-            },
-            "errorMessage": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "filePath": {
-              "type": "string"
-            },
-            "id": {
-              "type": "string"
-            },
-            "kind": {
-              "type": "string"
-            },
-            "lastSyncHash": {
-              "type": "string"
-            },
-            "lastSyncedAt": {},
-            "providerId": {
-              "type": "string"
-            },
-            "repository": {
-              "type": "string"
-            },
-            "sourceUrl": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "status": {
-              "enum": [
-                "synced",
-                "error",
-                "orphaned"
-              ],
-              "type": "string"
-            },
-            "warnings": {
-              "items": {
-                "type": "string"
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "apiVersion": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "createdAt": {},
+                "entityId": {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                "entityName": {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                "errorMessage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "filePath": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "id": {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                "kind": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "lastSyncHash": {
+                  "type": "string"
+                },
+                "lastSyncedAt": {},
+                "providerId": {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                "repository": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "sourceUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "synced",
+                    "error",
+                    "orphaned"
+                  ],
+                  "type": "string"
+                },
+                "warnings": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
               },
-              "type": "array"
-            }
+              "required": [
+                "id",
+                "apiVersion",
+                "kind",
+                "entityName",
+                "entityId",
+                "providerId",
+                "repository",
+                "filePath",
+                "sourceUrl",
+                "lastSyncHash",
+                "status",
+                "errorMessage",
+                "warnings",
+                "lastSyncedAt",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
-          "required": [
-            "id",
-            "apiVersion",
-            "kind",
-            "entityName",
-            "entityId",
-            "providerId",
-            "repository",
-            "filePath",
-            "sourceUrl",
-            "lastSyncHash",
-            "status",
-            "errorMessage",
-            "warnings",
-            "lastSyncedAt",
-            "createdAt"
-          ],
-          "type": "object"
+          "limit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
         },
-        "type": "array"
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "type": "object"
       }
     },
     "listProvenanceEvents": {
@@ -569,6 +541,8 @@
           "before": {},
           "entityIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 100,
@@ -576,6 +550,8 @@
             "type": "array"
           },
           "kind": {
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
           },
           "limit": {
@@ -678,9 +654,14 @@
           "additionalProperties": false,
           "properties": {
             "baseUrl": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "createdAt": {},
@@ -692,6 +673,7 @@
               "type": "string"
             },
             "id": {
+              "maxLength": 255,
               "type": "string"
             },
             "lastSyncAt": {
@@ -703,18 +685,27 @@
               ]
             },
             "lastSyncError": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "maxLength": 10000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "pathPattern": {
+              "maxLength": 1000,
               "type": "string"
             },
             "syncInterval": {
-              "type": "number"
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
             },
             "target": {
+              "maxLength": 500,
               "type": "string"
             },
             "type": {
@@ -742,38 +733,127 @@
         "type": "array"
       }
     },
-    "listSecrets": {
-      "input": null,
+    "listSyncedProvenance": {
+      "input": {
+        "properties": {
+          "kind": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "operationType": "query",
       "output": {
-        "items": {
-          "additionalProperties": false,
-          "properties": {
-            "createdAt": {},
-            "id": {
-              "type": "string"
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "apiVersion": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "createdAt": {},
+                "entityId": {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                "entityName": {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                "errorMessage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "filePath": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "id": {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                "kind": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "lastSyncHash": {
+                  "type": "string"
+                },
+                "lastSyncedAt": {},
+                "providerId": {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                "repository": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "sourceUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "synced",
+                    "error",
+                    "orphaned"
+                  ],
+                  "type": "string"
+                },
+                "warnings": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "apiVersion",
+                "kind",
+                "entityName",
+                "entityId",
+                "providerId",
+                "repository",
+                "filePath",
+                "sourceUrl",
+                "lastSyncHash",
+                "status",
+                "errorMessage",
+                "warnings",
+                "lastSyncedAt",
+                "createdAt"
+              ],
+              "type": "object"
             },
-            "name": {
-              "type": "string"
-            },
-            "updatedAt": {}
+            "type": "array"
           },
-          "required": [
-            "id",
-            "name",
-            "description",
-            "createdAt",
-            "updatedAt"
-          ],
-          "type": "object"
+          "truncated": {
+            "type": "boolean"
+          }
         },
-        "type": "array"
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "type": "object"
       }
     },
     "resolveSecret": {
       "input": {
         "properties": {
           "name": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -796,41 +876,12 @@
         "type": "object"
       }
     },
-    "rotateSecret": {
-      "input": {
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "value": {
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "value"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "success"
-        ],
-        "type": "object"
-      }
-    },
     "triggerSync": {
       "input": {
         "properties": {
           "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -859,15 +910,26 @@
           "data": {
             "properties": {
               "authToken": {
-                "type": [
-                  "string",
-                  "null"
+                "anyOf": [
+                  {
+                    "maxLength": 4096,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "baseUrl": {
-                "type": [
-                  "string",
-                  "null"
+                "anyOf": [
+                  {
+                    "format": "uri",
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "deletionPolicy": {
@@ -878,15 +940,17 @@
                 "type": "string"
               },
               "pathPattern": {
+                "maxLength": 1000,
                 "minLength": 1,
                 "type": "string"
               },
               "syncInterval": {
-                "maximum": 9007199254740991,
+                "maximum": 86400,
                 "minimum": 60,
                 "type": "integer"
               },
               "target": {
+                "maxLength": 500,
                 "minLength": 1,
                 "type": "string"
               }
@@ -894,6 +958,8 @@
             "type": "object"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },

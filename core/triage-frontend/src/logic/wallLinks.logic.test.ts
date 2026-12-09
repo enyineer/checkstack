@@ -42,8 +42,8 @@ describe("wallLinks.logic", () => {
 
   it("maps status to a chip", () => {
     expect(wallLinkStatusDisplay({ link: { status: "active" } }).label).toBe("Active");
-    expect(wallLinkStatusDisplay({ link: { status: "expired" } }).tone).toBe("down");
-    expect(wallLinkStatusDisplay({ link: { status: "revoked" } }).tone).toBe("neutral");
+    expect(wallLinkStatusDisplay({ link: { status: "expired" } }).status).toBe("down");
+    expect(wallLinkStatusDisplay({ link: { status: "revoked" } }).status).toBe("neutral");
   });
 
   it("sorts active first, then newest", () => {

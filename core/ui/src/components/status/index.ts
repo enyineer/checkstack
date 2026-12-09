@@ -1,7 +1,6 @@
 export * from "./StatusGlyph";
 export { statusGlyphSvg, GLYPH_PARTS } from "./StatusGlyph.logic";
 export * from "./status-styles";
-export type { StatusTone } from "./StatusTone";
 export * from "./StatusBadge";
 export * from "./HeartbeatStrip";
 export {

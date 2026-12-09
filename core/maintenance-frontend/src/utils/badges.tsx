@@ -1,13 +1,7 @@
 import React from "react";
-import {
-  StatusPill,
-  type StatusPillTone as StatusTone,
-} from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
+import { StatusPill } from "@checkstack/ui";
 import type { MaintenanceStatus } from "@checkstack/maintenance-common";
-
-// `StatusTone` is hoisted into `@checkstack/ui` so incidents and maintenance
-// share ONE colorblind-safe tone set. Re-exported for existing local consumers.
-export type { StatusPillTone as StatusTone } from "@checkstack/ui";
 
 /**
  * Impact rank for maintenance status: active windows sort first, then upcoming,
@@ -21,30 +15,30 @@ export const maintenanceStatusRank: Record<MaintenanceStatus, number> = {
   cancelled: 3,
 };
 
-/** Maps a maintenance status to its triad tone + human label. */
+/** Maps a maintenance status to its status + human label. */
 export function presentMaintenanceStatus(status: MaintenanceStatus): {
-  tone: StatusTone;
+  status: StatusOrNeutral;
   label: string;
 } {
   switch (status) {
     case "in_progress": {
-      return { tone: "warn", label: "In progress" };
+      return { status: "degraded", label: "In progress" };
     }
     case "scheduled": {
-      // Blue "info" tone: an upcoming planned window is informational, not an
-      // unknown/inert state - grey was misleading (Item 7 fix).
-      return { tone: "info", label: "Scheduled" };
+      // Neutral: an upcoming planned window is informational (a word only), not
+      // an unknown/inert state.
+      return { status: "neutral", label: "Scheduled" };
     }
     case "completed": {
-      return { tone: "ok", label: "Completed" };
+      return { status: "up", label: "Completed" };
     }
     case "cancelled": {
-      // Grey "unknown" is correct here: a cancelled window is a voided no-op,
+      // `nodata` (grey) is correct here: a cancelled window is a voided no-op,
       // genuinely inert - it carries no good/bad/informational signal.
-      return { tone: "unknown", label: "Cancelled" };
+      return { status: "nodata", label: "Cancelled" };
     }
     default: {
-      return { tone: "unknown", label: status };
+      return { status: "nodata", label: status };
     }
   }
 }
@@ -56,15 +50,17 @@ export function presentMaintenanceStatus(status: MaintenanceStatus): {
 export function getMaintenanceStatusBadge(
   status: MaintenanceStatus
 ): React.ReactNode {
-  const { tone, label } = presentMaintenanceStatus(status);
-  return <StatusPill tone={tone}>{label}</StatusPill>;
+  const { status: pillStatus, label } = presentMaintenanceStatus(status);
+  return <StatusPill status={pillStatus}>{label}</StatusPill>;
 }
 
 /**
- * Maps a maintenance status to its colorblind-safe triad tone. Surfaced so
+ * Maps a maintenance status to its colorblind-safe status kind. Surfaced so
  * list rows and cards can tint their status dot in the same hue the
  * pill already uses - status presentation logic stays in one place.
  */
-export function getMaintenanceStatusTone(status: MaintenanceStatus): StatusTone {
-  return presentMaintenanceStatus(status).tone;
+export function getMaintenanceStatusKind(
+  status: MaintenanceStatus,
+): StatusOrNeutral {
+  return presentMaintenanceStatus(status).status;
 }

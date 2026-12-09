@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 import {
   StreamScopeInputSchema,
   StreamScopeResultSchema,
@@ -22,7 +23,7 @@ import {
 export const SearchEventsAcrossStreamsSchema = StreamScopeInputSchema.extend({
   text: z.string().max(500).optional(),
   severityBands: z.array(SeverityBandSchema).optional(),
-  patternId: z.string().optional(),
+  patternId: ResourceIdSchema.optional(),
   traceId: z.string().min(1).max(128).optional(),
   from: z.coerce.date(),
   to: z.coerce.date(),

@@ -295,9 +295,9 @@ changes no status inherits the nearest change at or before it - never a NEWER
 one, which would claim an incident was already resolved while it was still
 being investigated. Only an entry older than every change in the published
 window (the widget caps how many updates it emits) falls back to
-`fallbackTone`, which callers set to the event's own tone: an incident's
+`fallbackStatus`, which callers set to the event's own status: an incident's
 severity, a maintenance's status, per the "at most one coloured dimension per
-row" rule in `status-tone.ts`.
+row" rule on `StatusPill`.
 
 The carry-forward itself is `resolveEffectiveStatuses` in `@checkstack/ui`,
 shared with the in-app `StatusUpdateTimeline`:
@@ -315,7 +315,7 @@ argument, because a caller holding a single update cannot derive it:
   updates={updates}
   renderDot={(_update, _index, statusInEffect) => (
     <TimelineDot
-      className={statusKindStyles[pillToneKind[toneFor(statusInEffect ?? currentStatus)]].fill}
+      className={statusKindStyles[statusFor(statusInEffect ?? currentStatus)].fill}
     />
   )}
 />

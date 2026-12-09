@@ -5,6 +5,7 @@
       "input": {
         "properties": {
           "name": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
@@ -14,14 +15,17 @@
             "type": "integer"
           },
           "region": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
           "tags": {
             "additionalProperties": {
+              "maxLength": 200,
               "type": "string"
             },
             "propertyNames": {
+              "maxLength": 200,
               "type": "string"
             },
             "type": "object"
@@ -110,6 +114,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -144,6 +150,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -297,6 +305,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -382,9 +392,12 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "name": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
@@ -401,14 +414,17 @@
             ]
           },
           "region": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
           "tags": {
             "additionalProperties": {
+              "maxLength": 200,
               "type": "string"
             },
             "propertyNames": {
+              "maxLength": 200,
               "type": "string"
             },
             "type": "object"

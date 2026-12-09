@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "./ids";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PluginSource — discriminated union describing where a plugin came from.
@@ -25,7 +26,7 @@ export const tarballPluginSourceSchema = z.object({
    * Postgres — only the artifact reference is stored on the `plugins` row.
    * On fresh-instance bootstrap, this is what's used to re-fetch the bytes.
    */
-  artifactId: z.string().min(1),
+  artifactId: ResourceIdSchema,
   /** Original filename for display in the UI. */
   filename: z.string().optional(),
 });
@@ -60,7 +61,7 @@ export type GithubPluginSource = z.infer<typeof githubPluginSourceSchema>;
 
 export const catalogPluginSourceSchema = z.object({
   type: z.literal("catalog"),
-  catalogId: z.string().min(1),
+  catalogId: ResourceIdSchema,
 });
 export type CatalogPluginSource = z.infer<typeof catalogPluginSourceSchema>;
 

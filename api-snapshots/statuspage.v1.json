@@ -6,8 +6,11 @@
         "properties": {
           "publishedEnvironmentIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 200,
             "type": "array"
           },
           "slug": {
@@ -17,6 +20,8 @@
             "type": "string"
           },
           "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -86,6 +91,7 @@
               "properties": {
                 "config": {},
                 "id": {
+                  "maxLength": 255,
                   "minLength": 1,
                   "type": "string"
                 },
@@ -94,6 +100,7 @@
                   "type": "string"
                 },
                 "type": {
+                  "maxLength": 100,
                   "minLength": 1,
                   "type": "string"
                 }
@@ -159,6 +166,7 @@
                   "properties": {
                     "config": {},
                     "id": {
+                      "maxLength": 255,
                       "minLength": 1,
                       "type": "string"
                     },
@@ -167,6 +175,7 @@
                       "type": "string"
                     },
                     "type": {
+                      "maxLength": 100,
                       "minLength": 1,
                       "type": "string"
                     }
@@ -250,6 +259,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -276,9 +287,13 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "statusPageId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -306,9 +321,12 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "slug": {
+            "maxLength": 200,
             "type": "string"
           }
         },
@@ -392,9 +410,12 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "slug": {
+            "maxLength": 200,
             "type": "string"
           }
         },
@@ -472,6 +493,7 @@
       "input": {
         "properties": {
           "slug": {
+            "maxLength": 200,
             "type": "string"
           }
         },
@@ -630,6 +652,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -700,6 +724,7 @@
                   "properties": {
                     "config": {},
                     "id": {
+                      "maxLength": 255,
                       "minLength": 1,
                       "type": "string"
                     },
@@ -708,6 +733,7 @@
                       "type": "string"
                     },
                     "type": {
+                      "maxLength": 100,
                       "minLength": 1,
                       "type": "string"
                     }
@@ -773,6 +799,7 @@
                       "properties": {
                         "config": {},
                         "id": {
+                          "maxLength": 255,
                           "minLength": 1,
                           "type": "string"
                         },
@@ -781,6 +808,7 @@
                           "type": "string"
                         },
                         "type": {
+                          "maxLength": 100,
                           "minLength": 1,
                           "type": "string"
                         }
@@ -869,6 +897,8 @@
       "input": {
         "properties": {
           "statusPageId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1025,6 +1055,8 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1145,6 +1177,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1213,6 +1247,7 @@
               "properties": {
                 "config": {},
                 "id": {
+                  "maxLength": 255,
                   "minLength": 1,
                   "type": "string"
                 },
@@ -1221,6 +1256,7 @@
                   "type": "string"
                 },
                 "type": {
+                  "maxLength": 100,
                   "minLength": 1,
                   "type": "string"
                 }
@@ -1286,6 +1322,7 @@
                   "properties": {
                     "config": {},
                     "id": {
+                      "maxLength": 255,
                       "minLength": 1,
                       "type": "string"
                     },
@@ -1294,6 +1331,7 @@
                       "type": "string"
                     },
                     "type": {
+                      "maxLength": 100,
                       "minLength": 1,
                       "type": "string"
                     }
@@ -1377,6 +1415,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1445,6 +1485,7 @@
               "properties": {
                 "config": {},
                 "id": {
+                  "maxLength": 255,
                   "minLength": 1,
                   "type": "string"
                 },
@@ -1453,6 +1494,7 @@
                   "type": "string"
                 },
                 "type": {
+                  "maxLength": 100,
                   "minLength": 1,
                   "type": "string"
                 }
@@ -1518,6 +1560,7 @@
                   "properties": {
                     "config": {},
                     "id": {
+                      "maxLength": 255,
                       "minLength": 1,
                       "type": "string"
                     },
@@ -1526,6 +1569,7 @@
                       "type": "string"
                     },
                     "type": {
+                      "maxLength": 100,
                       "minLength": 1,
                       "type": "string"
                     }
@@ -1612,6 +1656,8 @@
             "items": {
               "properties": {
                 "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
                 "type": {
@@ -1628,6 +1674,7 @@
             "type": "array"
           },
           "slug": {
+            "maxLength": 200,
             "type": "string"
           }
         },
@@ -1677,6 +1724,8 @@
             "type": "string"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -1746,6 +1795,7 @@
               "properties": {
                 "config": {},
                 "id": {
+                  "maxLength": 255,
                   "minLength": 1,
                   "type": "string"
                 },
@@ -1754,6 +1804,7 @@
                   "type": "string"
                 },
                 "type": {
+                  "maxLength": 100,
                   "minLength": 1,
                   "type": "string"
                 }
@@ -1819,6 +1870,7 @@
                   "properties": {
                     "config": {},
                     "id": {
+                      "maxLength": 255,
                       "minLength": 1,
                       "type": "string"
                     },
@@ -1827,6 +1879,7 @@
                       "type": "string"
                     },
                     "type": {
+                      "maxLength": 100,
                       "minLength": 1,
                       "type": "string"
                     }
@@ -1918,6 +1971,7 @@
               ],
               "type": "string"
             },
+            "maxItems": 20,
             "type": "array"
           },
           "email": {
@@ -1927,12 +1981,16 @@
             "type": "string"
           },
           "slug": {
+            "maxLength": 200,
             "type": "string"
           },
           "systemIds": {
             "items": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
+            "maxItems": 500,
             "type": "array"
           }
         },
@@ -1960,6 +2018,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2028,6 +2088,7 @@
               "properties": {
                 "config": {},
                 "id": {
+                  "maxLength": 255,
                   "minLength": 1,
                   "type": "string"
                 },
@@ -2036,6 +2097,7 @@
                   "type": "string"
                 },
                 "type": {
+                  "maxLength": 100,
                   "minLength": 1,
                   "type": "string"
                 }
@@ -2101,6 +2163,7 @@
                   "properties": {
                     "config": {},
                     "id": {
+                      "maxLength": 255,
                       "minLength": 1,
                       "type": "string"
                     },
@@ -2109,6 +2172,7 @@
                       "type": "string"
                     },
                     "type": {
+                      "maxLength": 100,
                       "minLength": 1,
                       "type": "string"
                     }
@@ -2192,6 +2256,7 @@
       "input": {
         "properties": {
           "token": {
+            "maxLength": 500,
             "minLength": 1,
             "type": "string"
           }
@@ -2223,6 +2288,7 @@
               "properties": {
                 "config": {},
                 "id": {
+                  "maxLength": 255,
                   "minLength": 1,
                   "type": "string"
                 },
@@ -2231,6 +2297,7 @@
                   "type": "string"
                 },
                 "type": {
+                  "maxLength": 100,
                   "minLength": 1,
                   "type": "string"
                 }
@@ -2264,14 +2331,19 @@
             "type": "boolean"
           },
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "publishedEnvironmentIds": {
             "anyOf": [
               {
                 "items": {
+                  "maxLength": 255,
+                  "minLength": 1,
                   "type": "string"
                 },
+                "maxItems": 200,
                 "type": "array"
               },
               {
@@ -2379,6 +2451,7 @@
               "properties": {
                 "config": {},
                 "id": {
+                  "maxLength": 255,
                   "minLength": 1,
                   "type": "string"
                 },
@@ -2387,6 +2460,7 @@
                   "type": "string"
                 },
                 "type": {
+                  "maxLength": 100,
                   "minLength": 1,
                   "type": "string"
                 }
@@ -2452,6 +2526,7 @@
                   "properties": {
                     "config": {},
                     "id": {
+                      "maxLength": 255,
                       "minLength": 1,
                       "type": "string"
                     },
@@ -2460,6 +2535,7 @@
                       "type": "string"
                     },
                     "type": {
+                      "maxLength": 100,
                       "minLength": 1,
                       "type": "string"
                     }
@@ -2543,6 +2619,8 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -2611,6 +2689,7 @@
               "properties": {
                 "config": {},
                 "id": {
+                  "maxLength": 255,
                   "minLength": 1,
                   "type": "string"
                 },
@@ -2619,6 +2698,7 @@
                   "type": "string"
                 },
                 "type": {
+                  "maxLength": 100,
                   "minLength": 1,
                   "type": "string"
                 }
@@ -2684,6 +2764,7 @@
                   "properties": {
                     "config": {},
                     "id": {
+                      "maxLength": 255,
                       "minLength": 1,
                       "type": "string"
                     },
@@ -2692,6 +2773,7 @@
                       "type": "string"
                     },
                     "type": {
+                      "maxLength": 100,
                       "minLength": 1,
                       "type": "string"
                     }
@@ -2775,6 +2857,7 @@
       "input": {
         "properties": {
           "token": {
+            "maxLength": 500,
             "minLength": 1,
             "type": "string"
           }

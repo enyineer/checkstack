@@ -4,11 +4,11 @@ import { importantEventVisual } from "./event-visual";
 
 describe("importantEventVisual", () => {
   it("maps each event type to a tone + label", () => {
-    expect(importantEventVisual("series_cap").tone).toBe("warn");
+    expect(importantEventVisual("series_cap").status).toBe("degraded");
     expect(importantEventVisual("series_cap").label).toBe("Series cap reached");
-    expect(importantEventVisual("scrape_failing").tone).toBe("error");
-    expect(importantEventVisual("silence").tone).toBe("warn");
-    expect(importantEventVisual("silence_recovered").tone).toBe("ok");
+    expect(importantEventVisual("scrape_failing").status).toBe("down");
+    expect(importantEventVisual("silence").status).toBe("degraded");
+    expect(importantEventVisual("silence_recovered").status).toBe("up");
   });
 
   it("has a visual for EVERY declared event type (no fall-through)", () => {

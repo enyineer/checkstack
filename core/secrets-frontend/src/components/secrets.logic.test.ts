@@ -214,20 +214,20 @@ describe("filters", () => {
 describe("rotation", () => {
   const now = new Date("2026-01-10T00:00:00Z");
 
-  it("maps every status to a label and tone", () => {
+  it("maps every status to a label and status", () => {
     expect(
-      rotationDisplay({ status: "none", nextRotationAt: null, now }).tone,
+      rotationDisplay({ status: "none", nextRotationAt: null, now }).status,
     ).toBe("neutral");
     expect(
       rotationDisplay({ status: "overdue", nextRotationAt: null, now }),
-    ).toEqual({ label: "Overdue", tone: "down" });
+    ).toEqual({ label: "Overdue", status: "down" });
     expect(
       rotationDisplay({
         status: "due",
         nextRotationAt: new Date("2026-01-12T12:00:00Z"),
         now,
       }),
-    ).toEqual({ label: "Due in 3d", tone: "warn" });
+    ).toEqual({ label: "Due in 3d", status: "degraded" });
     expect(
       rotationDisplay({ status: "unknown", nextRotationAt: null, now }).label,
     ).toBe("Never rotated");

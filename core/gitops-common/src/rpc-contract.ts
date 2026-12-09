@@ -1,6 +1,6 @@
 import {
   createClientDefinition,
-  idSchema,
+  ResourceIdSchema,
   PaginatedResult,
   PaginationInput,
   proc,
@@ -51,7 +51,7 @@ export const gitopsContract = {
           .optional()
           .describe("Entity name from the manifest."),
         /** Look up by plugin-specific entity ID (e.g., catalog system UUID). */
-        entityId: idSchema
+        entityId: ResourceIdSchema
           .optional()
           .describe("Platform entity id, for example a catalog system id."),
       }),
@@ -75,7 +75,7 @@ export const gitopsContract = {
         status: provenanceStatusSchema
           .optional()
           .describe("Only entries with this sync status."),
-        providerId: idSchema
+        providerId: ResourceIdSchema
           .optional()
           .describe("Only entries of this provider, from gitops.listProviders."),
         kind: kindSchema.optional().describe("Only entries of this entity kind."),
@@ -133,7 +133,7 @@ export const gitopsContract = {
       z.object({
         kind: kindSchema,
         /** One or more plugin-specific entity ids of that kind. */
-        entityIds: z.array(idSchema).min(1).max(100),
+        entityIds: z.array(ResourceIdSchema).min(1).max(100),
         limit: z.number().int().min(1).max(100).default(20).describe("Maximum events to return."),
         /** Only events strictly older than this (paging backwards). */
         before: z.coerce.date().optional(),
@@ -235,7 +235,7 @@ export const gitopsContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: idSchema.describe("Provider id, from gitops.listProviders."),
+        id: ResourceIdSchema.describe("Provider id, from gitops.listProviders."),
         data: z.object({
           target: z.string().min(1).max(500).optional().describe("New repository."),
           pathPattern: z.string().min(1).max(1000).optional().describe("New manifest glob."),
@@ -260,7 +260,7 @@ export const gitopsContract = {
     access: [gitopsAccess.provider.manage],
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: idSchema.describe("Provider id, from gitops.listProviders.") }))
+    .input(z.object({ id: ResourceIdSchema.describe("Provider id, from gitops.listProviders.") }))
     .output(z.object({ success: z.boolean() })),
 
   /** Trigger a manual sync for a provider. */
@@ -274,7 +274,7 @@ export const gitopsContract = {
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
   })
-    .input(z.object({ providerId: idSchema.describe("Provider id, from gitops.listProviders.") }))
+    .input(z.object({ providerId: ResourceIdSchema.describe("Provider id, from gitops.listProviders.") }))
     .output(z.object({ success: z.boolean() })),
 
   /** Confirm deletion of an orphaned entity. */
@@ -288,7 +288,7 @@ export const gitopsContract = {
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
   })
-    .input(z.object({ provenanceId: idSchema.describe("Provenance id, from gitops.listProvenance.") }))
+    .input(z.object({ provenanceId: ResourceIdSchema.describe("Provenance id, from gitops.listProvenance.") }))
     .output(z.object({ success: z.boolean() })),
 
   /** Dismiss orphan status (keep entity, remove provenance tracking). */
@@ -302,7 +302,7 @@ export const gitopsContract = {
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
   })
-    .input(z.object({ provenanceId: idSchema.describe("Provenance id, from gitops.listProvenance.") }))
+    .input(z.object({ provenanceId: ResourceIdSchema.describe("Provenance id, from gitops.listProvenance.") }))
     .output(z.object({ success: z.boolean() })),
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -315,7 +315,7 @@ export const gitopsContract = {
     userType: "service",
     access: [],
   })
-    .input(z.object({ name: idSchema.describe("Secret name.") }))
+    .input(z.object({ name: ResourceIdSchema.describe("Secret name.") }))
     .output(z.object({ value: z.string() })),
 
   // ═══════════════════════════════════════════════════════════════════════════

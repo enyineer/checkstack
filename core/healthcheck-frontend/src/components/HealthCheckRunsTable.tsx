@@ -15,8 +15,8 @@ import { ExternalLink, Satellite, Server, Layers } from "lucide-react";
 import { HealthStatusPill } from "./HealthStatusPill";
 import {
   statusToLabel,
-  statusToTone,
-  toneStyles,
+  statusToKind,
+  kindStyles,
 } from "./healthcheckDisplay.logic";
 
 /**
@@ -246,7 +246,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
       headClassName: "w-24",
       cellClassName: "relative",
       cell: (run) => {
-        const tone = statusToTone({ status: run.status });
+        const kind = statusToKind({ status: run.status });
         const selected = run.id === selectedRunId;
         return (
           <>
@@ -254,13 +254,13 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
               <span
                 className={cn(
                   "absolute inset-y-0 left-0 w-1",
-                  toneStyles[tone].accent,
+                  kindStyles[kind].accent,
                 )}
                 aria-hidden
               />
             )}
             <HealthStatusPill
-              tone={tone}
+              status={kind}
               label={statusToLabel({ status: run.status })}
             />
           </>
@@ -344,7 +344,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
           )
         }
         renderMobileCard={(run) => {
-          const tone = statusToTone({ status: run.status });
+          const kind = statusToKind({ status: run.status });
           const selected = run.id === selectedRunId;
           return (
             <div
@@ -367,13 +367,13 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
               <span
                 className={cn(
                   "absolute inset-y-0 left-0 w-1",
-                  toneStyles[tone].accent,
+                  kindStyles[kind].accent,
                 )}
                 aria-hidden
               />
               <div className="flex items-start justify-between gap-2 pl-2">
                 <HealthStatusPill
-                  tone={tone}
+                  status={kind}
                   label={statusToLabel({ status: run.status })}
                 />
                 <span className="text-xs text-muted-foreground">

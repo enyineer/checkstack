@@ -17,6 +17,8 @@
             "type": "string"
           },
           "providerId": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -64,12 +66,14 @@
     "deleteConnection": {
       "input": {
         "properties": {
-          "connectionId": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
         "required": [
-          "connectionId"
+          "id"
         ],
         "type": "object"
       },
@@ -90,12 +94,14 @@
     "getConnection": {
       "input": {
         "properties": {
-          "connectionId": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
         "required": [
-          "connectionId"
+          "id"
         ],
         "type": "object"
       },
@@ -137,6 +143,8 @@
       "input": {
         "properties": {
           "connectionId": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "context": {
@@ -147,9 +155,13 @@
             "type": "object"
           },
           "providerId": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "resolverName": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -185,6 +197,8 @@
       "input": {
         "properties": {
           "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -222,6 +236,8 @@
       "input": {
         "properties": {
           "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -278,9 +294,13 @@
               "type": "boolean"
             },
             "eventId": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "id": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "name": {
@@ -294,6 +314,8 @@
               "type": "object"
             },
             "providerId": {
+              "maxLength": 255,
+              "minLength": 1,
               "type": "string"
             },
             "systemFilter": {
@@ -323,13 +345,6 @@
         "items": {
           "additionalProperties": false,
           "properties": {
-            "configSchema": {
-              "additionalProperties": {},
-              "propertyNames": {
-                "type": "string"
-              },
-              "type": "object"
-            },
             "connectionSchema": {
               "additionalProperties": {},
               "propertyNames": {
@@ -383,19 +398,12 @@
             },
             "qualifiedId": {
               "type": "string"
-            },
-            "supportedEvents": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
             }
           },
           "required": [
             "qualifiedId",
             "displayName",
             "ownerPluginId",
-            "configSchema",
             "hasConnectionSchema"
           ],
           "type": "object"
@@ -407,6 +415,8 @@
       "input": {
         "properties": {
           "connectionId": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "context": {
@@ -417,9 +427,13 @@
             "type": "object"
           },
           "providerId": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "resolverName": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -454,12 +468,14 @@
     "testConnection": {
       "input": {
         "properties": {
-          "connectionId": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
         "required": [
-          "connectionId"
+          "id"
         ],
         "type": "object"
       },
@@ -491,6 +507,8 @@
             "type": "object"
           },
           "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -520,7 +538,9 @@
     "updateConnection": {
       "input": {
         "properties": {
-          "connectionId": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "updates": {
@@ -542,7 +562,7 @@
           }
         },
         "required": [
-          "connectionId",
+          "id",
           "updates"
         ],
         "type": "object"

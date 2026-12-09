@@ -6,7 +6,6 @@ import {
   MarkdownBlock,
   StatusPill,
   statusKindStyles,
-  pillToneKind,
   type MentionResolver,
 } from "@checkstack/ui";
 import { ArrowLeft, FileQuestion, Wrench } from "lucide-react";
@@ -19,16 +18,16 @@ import { resolveRoute } from "@checkstack/common";
 import type { BuildDetailHref } from "../renderers";
 import { usePublicMentions } from "../use-public-mentions";
 import { buildInAppDetailHref } from "../public-detail-href";
-import { severityTone } from "../utils/severityTone";
+import { severityStatus } from "../utils/severityStatus";
 import { formatAt } from "../utils/formatAt";
 import {
   maintenanceStatusLabel,
-  maintenanceStatusTone,
-} from "../utils/maintenanceStatusTone";
+  maintenanceStatusKind,
+} from "../utils/maintenanceStatusKind";
 import {
   incidentStatusLabel,
-  incidentStatusTone,
-} from "../utils/incidentStatusTone";
+  incidentStatusKind,
+} from "../utils/incidentStatusKind";
 import {
   UpdatesTimeline,
   INCIDENT_STATUS_PRESENTER,
@@ -144,7 +143,7 @@ export const PublicIncidentDetailView: React.FC<{
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{data.title}</h1>
         <StatusPill
-          tone={severityTone(data.severity)}
+          status={severityStatus(data.severity)}
           size="sm"
           className="capitalize"
         >
@@ -152,7 +151,7 @@ export const PublicIncidentDetailView: React.FC<{
         </StatusPill>
         {/* The lifecycle status, COLOURED by its status (was a neutral grey
             pill) so a reader can see the incident's current stage at a glance. */}
-        <StatusPill tone={incidentStatusTone(data.status)} size="sm">
+        <StatusPill status={incidentStatusKind(data.status)} size="sm">
           {incidentStatusLabel(data.status)}
         </StatusPill>
       </div>
@@ -172,7 +171,7 @@ export const PublicIncidentDetailView: React.FC<{
       <UpdatesTimeline
         updates={data.updates}
         status={INCIDENT_STATUS_PRESENTER}
-        fallbackTone={severityTone(data.severity)}
+        fallbackStatus={severityStatus(data.severity)}
         resolveMention={resolveMention}
         className="mt-5"
       />
@@ -216,12 +215,12 @@ export const PublicMaintenanceDetailView: React.FC<{
       <BackLink href={backHref} />
       <div className="flex flex-wrap items-center gap-2">
         <Wrench
-          className={`size-5 ${statusKindStyles[pillToneKind[maintenanceStatusTone(data.status)]].text}`}
+          className={`size-5 ${statusKindStyles[maintenanceStatusKind(data.status)].text}`}
         />
         <h1 className="text-2xl font-bold tracking-tight">{data.title}</h1>
         {/* Maintenance carries no severity, so its LIFECYCLE gets the hue -
-            one coloured dimension per row (see `status-tone.ts`). */}
-        <StatusPill tone={maintenanceStatusTone(data.status)} size="sm">
+            one coloured dimension per row (see `StatusPill`). */}
+        <StatusPill status={maintenanceStatusKind(data.status)} size="sm">
           {maintenanceStatusLabel(data.status)}
         </StatusPill>
       </div>
@@ -242,7 +241,7 @@ export const PublicMaintenanceDetailView: React.FC<{
       <UpdatesTimeline
         updates={data.updates}
         status={MAINTENANCE_STATUS_PRESENTER}
-        fallbackTone={maintenanceStatusTone(data.status)}
+        fallbackStatus={maintenanceStatusKind(data.status)}
         resolveMention={resolveMention}
         className="mt-5"
       />

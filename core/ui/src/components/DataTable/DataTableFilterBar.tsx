@@ -10,7 +10,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../Select";
-import { pillToneKind } from "../status-tone";
 import { statusKindStyles } from "../status/status-styles";
 import {
   ANY_FACET_VALUE,
@@ -185,8 +184,8 @@ function FacetPills({
         // other selection is neutral. Applied only when SELECTED, so an idle
         // group stays a quiet row of buttons rather than a traffic light.
         const toned =
-          active && option.tone
-            ? statusKindStyles[pillToneKind[option.tone]]
+          active && option.status
+            ? statusKindStyles[option.status]
             : undefined;
         return (
           <Button

@@ -194,7 +194,7 @@ function TokenTable({
                 {token.prefix}...
               </TableCell>
               <TableCell>
-                <StatusPill tone={status.tone}>{status.label}</StatusPill>
+                <StatusPill status={status.status}>{status.label}</StatusPill>
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {token.lastUsedAt

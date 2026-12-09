@@ -1,4 +1,4 @@
-import type { StatusPillTone } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
 import {
   DEFAULT_PERSONAL_ACCESS_TOKEN_DAYS,
   MAX_PERSONAL_ACCESS_TOKEN_DAYS,
@@ -16,14 +16,14 @@ export function tokenStatusDisplay({
 }: {
   token: Pick<PersonalAccessToken, "status" | "expiresAt">;
   now: Date;
-}): { tone: StatusPillTone | "neutral"; label: string } {
-  if (token.status === "revoked") return { tone: "neutral", label: "Revoked" };
-  if (token.status === "expired") return { tone: "down", label: "Expired" };
+}): { status: StatusOrNeutral; label: string } {
+  if (token.status === "revoked") return { status: "neutral", label: "Revoked" };
+  if (token.status === "expired") return { status: "down", label: "Expired" };
   const remainingDays = (token.expiresAt.getTime() - now.getTime()) / DAY_MS;
   if (remainingDays <= EXPIRES_SOON_DAYS) {
-    return { tone: "warn", label: "Expires soon" };
+    return { status: "degraded", label: "Expires soon" };
   }
-  return { tone: "ok", label: "Active" };
+  return { status: "up", label: "Active" };
 }
 
 /** PURE: active tokens first, then by newest. */

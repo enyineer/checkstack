@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /**
  * The ad-hoc query page (`/dashboards/explore`): one dashboard data-source
@@ -19,9 +20,9 @@ export const EXPLORE_QUERY_PATH = "/dashboards/explore";
 export const MAX_EXPLORE_QUERY_PARAM_LENGTH = 8000;
 
 export const ExploreQuerySeedSchema = z.object({
-  dataSourceId: z.string().min(1).max(200),
+  dataSourceId: ResourceIdSchema,
   query: z.record(z.string(), z.unknown()),
-  systemId: z.string().min(1).max(200).optional(),
+  systemId: ResourceIdSchema.optional(),
 });
 export type ExploreQuerySeed = z.infer<typeof ExploreQuerySeedSchema>;
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { statusKindSchema } from "@checkstack/common";
+import { ResourceIdSchema, statusKindSchema } from "@checkstack/common";
 
 /**
  * The system hub's read model: what is going on with ONE system right now
@@ -195,13 +195,13 @@ export const SystemActivityItemSchema = z.object({
 export type SystemActivityItem = z.infer<typeof SystemActivityItemSchema>;
 
 export const GetSystemSituationInputSchema = z.object({
-  systemId: z.string(),
+  systemId: ResourceIdSchema,
   /** Scope status and failing items to one environment; omit for all. */
-  environmentId: z.string().nullable().optional(),
+  environmentId: ResourceIdSchema.nullable().optional(),
 });
 
 export const GetSystemActivityInputSchema = z.object({
-  systemId: z.string(),
+  systemId: ResourceIdSchema,
   limit: z.number().int().min(1).max(100).default(20),
   /** Page backwards: only entries strictly older than this. */
   before: z.coerce.date().optional(),

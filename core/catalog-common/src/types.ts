@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 // Domain type schemas for catalog entities
 // These match the database output types exactly
@@ -124,7 +125,7 @@ export const UpdateEnvironmentSchema = CreateEnvironmentSchema.partial();
 
 export const SetDefaultEnvironmentInputSchema = z.object({
   /** The environment to make the organization default, or `null` to clear it. */
-  environmentId: z.string().min(1).max(200).nullable(),
+  environmentId: ResourceIdSchema.nullable(),
 });
 export type SetDefaultEnvironmentInput = z.infer<
   typeof SetDefaultEnvironmentInputSchema

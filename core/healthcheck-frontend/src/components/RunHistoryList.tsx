@@ -14,9 +14,9 @@ import {
 import { HealthStatusPill } from "./HealthStatusPill";
 import {
   statusToLabel,
-  statusToTone,
-  toneStyles,
-  type StatusTone,
+  statusToKind,
+  kindStyles,
+  type HealthDisplayKind,
 } from "./healthcheckDisplay.logic";
 
 export interface RunHistoryListProps {
@@ -39,10 +39,10 @@ export interface RunHistoryListProps {
   className?: string;
 }
 
-/** Tone for an aggregate bucket: honest about any failures in the window. */
-function bucketTone(bucket: AggregatedBucket): StatusTone {
-  if (bucket.degradedCount === 0 && bucket.unhealthyCount === 0) return "ok";
-  return bucket.successRate >= 90 ? "warn" : "down";
+/** Status kind for an aggregate bucket: honest about any failures in the window. */
+function bucketKind(bucket: AggregatedBucket): HealthDisplayKind {
+  if (bucket.degradedCount === 0 && bucket.unhealthyCount === 0) return "up";
+  return bucket.successRate >= 90 ? "degraded" : "down";
 }
 
 function estimateRowSize({
@@ -154,7 +154,7 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
           switch (item.kind) {
             case "run": {
               const run = item.run;
-              const tone = statusToTone({ status: run.status });
+              const kind = statusToKind({ status: run.status });
               const selected = run.id === selectedRunId;
               // Roving tabindex: the selected run (or the first when none is
               // selected) is the list's single tab stop.
@@ -180,14 +180,14 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
                     <span
                       className={cn(
                         "absolute inset-y-0 left-0 w-1",
-                        toneStyles[tone].accent,
+                        kindStyles[kind].accent,
                       )}
                       aria-hidden
                     />
                   )}
                   <div className="flex items-center justify-between gap-2 pl-1">
                     <HealthStatusPill
-                      tone={tone}
+                      status={kind}
                       label={statusToLabel({ status: run.status })}
                     />
                     <span className="text-xs text-muted-foreground">
@@ -224,7 +224,7 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
             }
             default: {
               const bucket = item.bucket;
-              const tone = bucketTone(bucket);
+              const kind = bucketKind(bucket);
               return (
                 <div className="flex items-center gap-3 border-b border-border/40 px-3 py-2">
                   <Archive
@@ -240,7 +240,7 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
                   <span
                     className={cn(
                       "shrink-0 text-xs font-medium tabular-nums",
-                      toneStyles[tone].pill,
+                      kindStyles[kind].pill,
                       "rounded-sm px-2 py-0.5",
                     )}
                   >

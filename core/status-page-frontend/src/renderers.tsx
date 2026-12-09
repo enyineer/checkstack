@@ -13,10 +13,9 @@ import {
   StatusPill,
   StatusGlyph,
   statusKindStyles,
-  pillToneKind,
   type MentionResolver,
-  type StatusPillTone,
 } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
 import { useSlotExtensions } from "@checkstack/frontend-api";
 import {
   BUILTIN_WIDGET_IDS,
@@ -41,11 +40,11 @@ import {
   type WidgetRenderer,
   type WidgetRendererMap,
 } from "./renderer-map";
-import { severityTone } from "./utils/severityTone";
+import { severityStatus } from "./utils/severityStatus";
 import {
   maintenanceStatusLabel,
-  maintenanceStatusTone,
-} from "./utils/maintenanceStatusTone";
+  maintenanceStatusKind,
+} from "./utils/maintenanceStatusKind";
 import { formatAt } from "./utils/formatAt";
 import {
   UpdatesTimeline,
@@ -135,7 +134,7 @@ export const STATUS: Record<PublicStatus, StatusMeta> = {
 /**
  * The PUBLIC overall-status pill (operational / degraded / outage). Distinct
  * from the shared `StatusPill`: it is keyed by the public status enum and draws
- * from that enum's own visual tokens, not from the internal tone table.
+ * from that enum's own visual tokens, not from the internal status table.
  */
 const PublicStatusPill: React.FC<{ status: PublicStatus }> = ({ status }) => {
   const kind = publicStatusToKind({ status });
@@ -416,14 +415,14 @@ const ActiveEventCard: React.FC<{
 const WidgetUpdatesTimeline: React.FC<{
   updates: PublicUpdate[];
   status: StatusChangePresenter;
-  fallbackTone: StatusPillTone;
-}> = ({ updates, status, fallbackTone }) => {
+  fallbackStatus: StatusOrNeutral;
+}> = ({ updates, status, fallbackStatus }) => {
   const resolveMention = React.useContext(StatusMentionContext);
   return (
     <UpdatesTimeline
       updates={updates}
       status={status}
-      fallbackTone={fallbackTone}
+      fallbackStatus={fallbackStatus}
       className="mt-3"
       {...(resolveMention ? { resolveMention } : {})}
     />
@@ -488,15 +487,15 @@ const IncidentsRenderer: React.FC<RendererProps> = ({ data, label }) => {
                   <h4 className="font-semibold">{inc.title}</h4>
                 </MaybeLink>
                 {/* Severity carries the hue; the lifecycle is neutral - one
-                    coloured dimension per row (see `status-tone.ts`). */}
+                    coloured dimension per row (see `StatusPill`). */}
                 <StatusPill
-                  tone={severityTone(inc.severity)}
+                  status={severityStatus(inc.severity)}
                   size="sm"
                   className="capitalize"
                 >
                   {inc.severityLabel ?? inc.severity}
                 </StatusPill>
-                <StatusPill tone="neutral" size="sm" className="capitalize">
+                <StatusPill status="neutral" size="sm" className="capitalize">
                   {inc.status}
                 </StatusPill>
               </div>
@@ -508,7 +507,7 @@ const IncidentsRenderer: React.FC<RendererProps> = ({ data, label }) => {
               <WidgetUpdatesTimeline
                 updates={inc.updates}
                 status={INCIDENT_STATUS_PRESENTER}
-                fallbackTone={severityTone(inc.severity)}
+                fallbackStatus={severityStatus(inc.severity)}
               />
             </ActiveEventCard>
           ))
@@ -552,7 +551,7 @@ const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
             <ActiveEventCard key={m.id}>
               <div className="flex flex-wrap items-center gap-2">
                 <Wrench
-                  className={`size-4 ${statusKindStyles[pillToneKind[maintenanceStatusTone(m.status)]].text}`}
+                  className={`size-4 ${statusKindStyles[maintenanceStatusKind(m.status)].text}`}
                 />
                 <MaybeLink
                   href={hrefFor(m.id)}
@@ -561,8 +560,8 @@ const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
                   <h4 className="font-semibold">{m.title}</h4>
                 </MaybeLink>
                 {/* Maintenance carries no severity, so its LIFECYCLE gets the
-                    hue - one coloured dimension per row (`status-tone.ts`). */}
-                <StatusPill tone={maintenanceStatusTone(m.status)} size="sm">
+                    hue - one coloured dimension per row (see `StatusPill`). */}
+                <StatusPill status={maintenanceStatusKind(m.status)} size="sm">
                   {maintenanceStatusLabel(m.status)}
                 </StatusPill>
               </div>
@@ -577,7 +576,7 @@ const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
               <WidgetUpdatesTimeline
                 updates={m.updates}
                 status={MAINTENANCE_STATUS_PRESENTER}
-                fallbackTone={maintenanceStatusTone(m.status)}
+                fallbackStatus={maintenanceStatusKind(m.status)}
               />
             </ActiveEventCard>
           ))

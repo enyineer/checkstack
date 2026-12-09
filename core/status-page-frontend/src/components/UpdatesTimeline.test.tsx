@@ -26,7 +26,7 @@ function renderTimeline(updates: PublicUpdate[]) {
     <UpdatesTimeline
       updates={updates}
       status={INCIDENT_STATUS_PRESENTER}
-      fallbackTone="down"
+      fallbackStatus="down"
     />
   );
   return { ...result, q: within(result.container) };
@@ -143,9 +143,9 @@ describe("UpdatesTimeline rail dot", () => {
     expect(dotClasses(container)[1]).not.toContain("bg-status-up");
   });
 
-  it("falls back to the event's own tone when no status is known yet", () => {
+  it("falls back to the event's own status when no status is known yet", () => {
     // The widget caps its update count, so the window can start part-way
-    // through a history. `fallbackTone="down"` stands in for the incident's
+    // through a history. `fallbackStatus="down"` stands in for the incident's
     // severity here.
     const { container } = renderTimeline([{ message: "Update.", at: AT }]);
 
@@ -161,7 +161,7 @@ describe("UpdatesTimeline mentions", () => {
       <UpdatesTimeline
         updates={[{ message: MENTION, at: AT }]}
         status={INCIDENT_STATUS_PRESENTER}
-        fallbackTone="down"
+        fallbackStatus="down"
         resolveMention={() => "/view/acme/maintenance/abc-123"}
       />
     );

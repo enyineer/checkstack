@@ -101,6 +101,8 @@
       "input": {
         "properties": {
           "integrity": {
+            "maxLength": 500,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -440,6 +442,8 @@
       "input": {
         "properties": {
           "lockfileHash": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -996,6 +1000,7 @@
       "input": {
         "properties": {
           "target": {
+            "maxLength": 100,
             "minLength": 1,
             "type": "string"
           }
@@ -1055,15 +1060,23 @@
       "input": {
         "properties": {
           "errorMessage": {
+            "maxLength": 5000,
             "type": "string"
           },
           "lockfileHash": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "satelliteId": {
+            "maxLength": 255,
+            "minLength": 1,
             "type": "string"
           },
           "status": {
@@ -1202,6 +1215,7 @@
       "input": {
         "properties": {
           "authToken": {
+            "maxLength": 4096,
             "type": "string"
           },
           "ignoreScripts": {
@@ -1209,6 +1223,7 @@
           },
           "registryUrl": {
             "format": "uri",
+            "maxLength": 2000,
             "type": "string"
           },
           "scopedRegistries": {
@@ -1229,6 +1244,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 50,
             "type": "array"
           }
         },
@@ -1581,6 +1597,7 @@
       "input": {
         "properties": {
           "backend": {
+            "maxLength": 100,
             "minLength": 1,
             "type": "string"
           }

@@ -4,18 +4,16 @@ import type {
   IncidentSeverity,
   IncidentHealthOverride,
 } from "@checkstack/incident-common";
-import type { StatusPillTone as StatusTone } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
 
 /**
  * Pure mapping from incident status/severity to the shared, colorblind-safe
- * status tones. `StatusTone` is hoisted into `@checkstack/ui` so both this
- * plugin and maintenance use ONE tone set; the type import is erased at
- * runtime, so this module stays free of React.
+ * status model (`StatusOrNeutral` from `@checkstack/common`), the same one
+ * every plugin uses; the type import is erased at runtime, so this module stays
+ * free of React.
  *
  * Status is carried by the glyph + word (`StatusPill`), never by colour alone.
  */
-export type { StatusPillTone as StatusTone } from "@checkstack/ui";
-
 /**
  * Impact rank for incident severity: highest impact sorts first (lowest
  * number), mirroring the severity badge/dot order. Derived from the raw enum
@@ -41,11 +39,11 @@ export const incidentStatusRank: Record<IncidentStatus, number> = {
 };
 
 /**
- * Maps an incident status to its human label - and deliberately NOT to a tone.
+ * Maps an incident status to its human label - and deliberately NOT to a status kind.
  *
  * An incident carries two dimensions, and at most one may own hue. Severity
  * answers "how bad is this" and is the thing a reader scans for, so it keeps the
- * colour; the lifecycle is stated in words on a neutral pill. Returning a tone
+ * colour; the lifecycle is stated in words on a neutral pill. Returning a status
  * here would be dead weight that invites re-colouring the status later and
  * putting two competing scales back on one line.
  *
@@ -77,45 +75,45 @@ export function presentIncidentStatus(status: IncidentStatus): {
   }
 }
 
-/** Maps an incident severity to its triad tone + human label. */
+/** Maps an incident severity to its status + human label. */
 export function presentIncidentSeverity(severity: IncidentSeverity): {
-  tone: StatusTone;
+  status: StatusOrNeutral;
   label: string;
 } {
   switch (severity) {
     case "critical": {
-      return { tone: "down", label: incidentSeverityLabel({ severity }) };
+      return { status: "down", label: incidentSeverityLabel({ severity }) };
     }
     case "major": {
-      return { tone: "warn", label: incidentSeverityLabel({ severity }) };
+      return { status: "degraded", label: incidentSeverityLabel({ severity }) };
     }
     case "minor": {
       // The stored value stays `minor`; it is PRESENTED as "Informational".
-      // The `info` pill tone maps to the neutral status kind (no status hue).
-      return { tone: "info", label: incidentSeverityLabel({ severity }) };
+      // Informational is neutral (no status hue).
+      return { status: "neutral", label: incidentSeverityLabel({ severity }) };
     }
     default: {
-      return { tone: "unknown", label: severity };
+      return { status: "nodata", label: severity };
     }
   }
 }
 
-/** Maps an incident health override to its triad tone + human label. */
+/** Maps an incident health override to its status + human label. */
 export function presentIncidentHealthOverride(
   healthOverride: IncidentHealthOverride,
 ): {
-  tone: StatusTone;
+  status: StatusOrNeutral;
   label: string;
 } {
   switch (healthOverride) {
     case "unhealthy": {
-      return { tone: "down", label: "Unhealthy" };
+      return { status: "down", label: "Unhealthy" };
     }
     case "degraded": {
-      return { tone: "warn", label: "Degraded" };
+      return { status: "degraded", label: "Degraded" };
     }
     default: {
-      return { tone: "unknown", label: healthOverride };
+      return { status: "nodata", label: healthOverride };
     }
   }
 }

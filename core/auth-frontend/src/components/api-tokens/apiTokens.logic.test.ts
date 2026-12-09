@@ -27,7 +27,7 @@ function token(
 describe("tokenStatusDisplay", () => {
   it("shows active tokens as active", () => {
     expect(tokenStatusDisplay({ token: token({ id: "a" }), now })).toEqual({
-      tone: "ok",
+      status: "up",
       label: "Active",
     });
   });
@@ -40,10 +40,10 @@ describe("tokenStatusDisplay", () => {
   it("shows expired and revoked tokens", () => {
     expect(
       tokenStatusDisplay({ token: token({ id: "a", status: "expired" }), now }),
-    ).toEqual({ tone: "down", label: "Expired" });
+    ).toEqual({ status: "down", label: "Expired" });
     expect(
       tokenStatusDisplay({ token: token({ id: "a", status: "revoked" }), now }),
-    ).toEqual({ tone: "neutral", label: "Revoked" });
+    ).toEqual({ status: "neutral", label: "Revoked" });
   });
 });
 

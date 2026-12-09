@@ -3,7 +3,7 @@ import {
   createClientDefinition,
   proc,
   sandboxPolicySchema,
-  idSchema,
+  ResourceIdSchema,
 } from "@checkstack/common";
 import { scriptPackagesAccess, scriptSandboxAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
@@ -396,7 +396,7 @@ export const scriptPackagesContract = {
   })
     .input(
       z.object({
-        satelliteId: idSchema,
+        satelliteId: ResourceIdSchema,
         lockfileHash: z.string().max(200).nullable(),
         status: z.enum(["pending", "syncing", "ready", "error"]),
         errorMessage: z.string().max(5000).optional(),

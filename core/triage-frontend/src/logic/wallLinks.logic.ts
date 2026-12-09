@@ -1,4 +1,4 @@
-import type { StatusPillTone } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
 import type { WallLink, WallLinkScope } from "@checkstack/triage-common";
 
 /** Expiry choices offered when creating a link (days); `0` = never. */
@@ -14,10 +14,10 @@ export function wallLinkStatusDisplay({
   link,
 }: {
   link: Pick<WallLink, "status">;
-}): { tone: StatusPillTone | "neutral"; label: string } {
-  if (link.status === "revoked") return { tone: "neutral", label: "Revoked" };
-  if (link.status === "expired") return { tone: "down", label: "Expired" };
-  return { tone: "ok", label: "Active" };
+}): { status: StatusOrNeutral; label: string } {
+  if (link.status === "revoked") return { status: "neutral", label: "Revoked" };
+  if (link.status === "expired") return { status: "down", label: "Expired" };
+  return { status: "up", label: "Active" };
 }
 
 /** PURE: active links first, then newest first. */

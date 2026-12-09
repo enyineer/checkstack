@@ -1,4 +1,4 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { linkUrlSchema } from "./link-url";
@@ -35,14 +35,13 @@ const NameSchema = z
   .max(200, "Name must be at most 200 characters");
 
 /** A catalog resource id: non-empty and bounded, so no input is unbounded. */
-const IdSchema = z.string().min(1).max(200);
 
 const EnvironmentIdInputSchema = z.object({
-  environmentId: IdSchema.describe("Id of the environment."),
+  environmentId: ResourceIdSchema.describe("Id of the environment."),
 });
 
 const SystemIdInputSchema = z.object({
-  systemId: IdSchema.describe(
+  systemId: ResourceIdSchema.describe(
     "Id of the system (a UUID from the system list, not its name).",
   ),
 });
@@ -65,13 +64,13 @@ const CreateSystemInputSchema = z.object({
   // omit it are unaffected; the middleware — not the handler — reads this
   // field. The handler MUST destructure it out before passing data to the
   // service layer (the `systems` table has no `teamId` column).
-  teamId: IdSchema.optional().describe(
+  teamId: ResourceIdSchema.optional().describe(
     "Id of the team that owns the new system. Required for callers who hold a team grant instead of the global rule.",
   ),
 });
 
 const UpdateSystemInputSchema = z.object({
-  id: IdSchema.describe("Id of the system to change."),
+  id: ResourceIdSchema.describe("Id of the system to change."),
   data: z.object({
     name: NameSchema.optional().describe("New display name."),
     description: DescriptionSchema.nullable()
@@ -91,13 +90,13 @@ const CreateGroupInputSchema = z.object({
   // Optional requested owning-team id, consumed by the create-mode middleware
   // (instanceAccess.create.teamIdParam) - NOT by the handler, which destructures
   // it out before the service call (the `groups` table has no `teamId` column).
-  teamId: IdSchema.optional().describe(
+  teamId: ResourceIdSchema.optional().describe(
     "Id of the team that owns the new group. Required for callers who hold a team grant instead of the global rule.",
   ),
 });
 
 const UpdateGroupInputSchema = z.object({
-  id: IdSchema.describe("Id of the group to change."),
+  id: ResourceIdSchema.describe("Id of the group to change."),
   data: z.object({
     name: NameSchema.optional().describe("New display name."),
     metadata: MetadataSchema.nullable()
@@ -335,7 +334,7 @@ export const catalogContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: IdSchema.describe("Id of the system to delete.") }))
+    .input(z.object({ id: ResourceIdSchema.describe("Id of the system to delete.") }))
     .output(z.object({ success: z.boolean() })),
 
   // ==========================================================================
@@ -373,11 +372,11 @@ export const catalogContract = {
   })
     .input(
       z.object({
-        systemId: IdSchema.describe("Id of the system."),
+        systemId: ResourceIdSchema.describe("Id of the system."),
         type: ContactTypeSchema.describe(
           "user for a platform user (pass userId), mailbox for a plain email address (pass email).",
         ),
-        userId: IdSchema.optional().describe(
+        userId: ResourceIdSchema.optional().describe(
           "Platform user id. Required when type is user.",
         ),
         email: z
@@ -414,8 +413,8 @@ export const catalogContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        id: IdSchema.describe("Id of the item to remove."),
-        systemId: IdSchema.describe("Id of the system it belongs to."),
+        id: ResourceIdSchema.describe("Id of the item to remove."),
+        systemId: ResourceIdSchema.describe("Id of the system it belongs to."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -452,7 +451,7 @@ export const catalogContract = {
   })
     .input(
       z.object({
-        systemId: IdSchema.describe("Id of the system."),
+        systemId: ResourceIdSchema.describe("Id of the system."),
         label: z
           .string()
           .max(120)
@@ -482,8 +481,8 @@ export const catalogContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: IdSchema.describe("Id of the link to change."),
-        systemId: IdSchema.describe("Id of the system the link belongs to."),
+        id: ResourceIdSchema.describe("Id of the link to change."),
+        systemId: ResourceIdSchema.describe("Id of the system the link belongs to."),
         label: z.string().max(120).optional().describe("New link text."),
         url: linkUrlSchema.optional().describe("New link target."),
       }),
@@ -509,8 +508,8 @@ export const catalogContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        id: IdSchema.describe("Id of the item to remove."),
-        systemId: IdSchema.describe("Id of the system it belongs to."),
+        id: ResourceIdSchema.describe("Id of the item to remove."),
+        systemId: ResourceIdSchema.describe("Id of the system it belongs to."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -564,7 +563,7 @@ export const catalogContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: IdSchema.describe("Id of the group to delete.") }))
+    .input(z.object({ id: ResourceIdSchema.describe("Id of the group to delete.") }))
     .output(z.object({ success: z.boolean() })),
 
   /**
@@ -590,7 +589,7 @@ export const catalogContract = {
     .input(
       z.object({
         orderedIds: z
-          .array(IdSchema)
+          .array(ResourceIdSchema)
           .max(1000)
           .describe("Every group id, in the desired order."),
       }),
@@ -618,8 +617,8 @@ export const catalogContract = {
   })
     .input(
       z.object({
-        groupId: IdSchema.describe("Id of the group."),
-        systemId: IdSchema.describe("Id of the system."),
+        groupId: ResourceIdSchema.describe("Id of the group."),
+        systemId: ResourceIdSchema.describe("Id of the system."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -634,8 +633,8 @@ export const catalogContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        groupId: IdSchema.describe("Id of the group."),
-        systemId: IdSchema.describe("Id of the system."),
+        groupId: ResourceIdSchema.describe("Id of the group."),
+        systemId: ResourceIdSchema.describe("Id of the system."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -705,7 +704,7 @@ export const catalogContract = {
     },
   })
     .input(CreateEnvironmentSchema.extend({
-        teamId: IdSchema.optional().describe(
+        teamId: ResourceIdSchema.optional().describe(
           "Id of the team that owns the new environment. Required for callers who hold a team grant instead of the global rule.",
         ),
       }))
@@ -726,7 +725,7 @@ export const catalogContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        environmentId: IdSchema.describe("Id of the environment to change."),
+        environmentId: ResourceIdSchema.describe("Id of the environment to change."),
         data: UpdateEnvironmentSchema,
       }),
     )
@@ -794,9 +793,9 @@ export const catalogContract = {
   })
     .input(
       z.object({
-        systemId: IdSchema.describe("Id of the system."),
+        systemId: ResourceIdSchema.describe("Id of the system."),
         environmentIds: z
-          .array(IdSchema)
+          .array(ResourceIdSchema)
           .max(500)
           .describe(
             "The complete set of environments the system belongs to; any not listed are detached.",
@@ -905,7 +904,7 @@ export const catalogContract = {
     userType: "service",
     access: [],
   })
-    .input(z.object({ environmentIds: z.array(IdSchema).max(500) }))
+    .input(z.object({ environmentIds: z.array(ResourceIdSchema).max(500) }))
     .output(z.array(EnvironmentSchema)),
 };
 

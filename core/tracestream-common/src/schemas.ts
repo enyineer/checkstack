@@ -5,7 +5,7 @@ import {
   TelemetrySpanStatusCodeSchema,
 } from "@checkstack/telemetry-common";
 import { z } from "zod";
-import { MAX_RESOURCE_ID_CHARS } from "@checkstack/telemetry-common";
+import { MAX_RESOURCE_ID_CHARS, ResourceIdSchema } from "@checkstack/common";
 import { TraceStreamIdSchema, TraceIdSchema, ServiceNameSchema, SpanNameSchema } from "./ids";
 
 // =============================================================================
@@ -114,7 +114,7 @@ export const TraceStreamSchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
   /** Catalog environment the stream belongs to; `null` = every environment. */
-  environmentId: z.string().nullable(),
+  environmentId: ResourceIdSchema.nullable(),
   config: TraceStreamConfigSchema,
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -124,9 +124,7 @@ export type TraceStream = z.infer<typeof TraceStreamSchema>;
 export const CreateTraceStreamSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().max(2000).optional(),
-  environmentId: z
-    .string()
-    .min(1)
+  environmentId: ResourceIdSchema
     .optional()
     .describe(
       "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. Omit for a stream shown in all environments.",
@@ -138,9 +136,7 @@ export type CreateTraceStream = z.infer<typeof CreateTraceStreamSchema>;
 export const UpdateTraceStreamSchema = z.object({
   name: z.string().min(1).max(255).optional(),
   description: z.string().max(2000).nullable().optional(),
-  environmentId: z
-    .string()
-    .min(1)
+  environmentId: ResourceIdSchema
     .nullable()
     .optional()
     .describe(
@@ -439,7 +435,7 @@ export const FindTraceByIdMatchSchema = z.object({
 export type FindTraceByIdMatch = z.infer<typeof FindTraceByIdMatchSchema>;
 
 export const FindTraceByIdSchema = z.object({
-  traceId: z.string().min(1),
+  traceId: ResourceIdSchema,
 });
 export type FindTraceById = z.infer<typeof FindTraceByIdSchema>;
 

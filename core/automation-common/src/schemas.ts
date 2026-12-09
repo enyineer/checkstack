@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ActorSchema } from "@checkstack/common";
+import { ActorSchema, ResourceIdSchema } from "@checkstack/common";
 import { collectExpressionDelimiterIssues } from "./expression-validation";
 
 /**
@@ -975,7 +975,7 @@ export const CreateAutomationInputSchema = z.object({
 export type CreateAutomationInput = z.infer<typeof CreateAutomationInputSchema>;
 
 export const UpdateAutomationInputSchema = z.object({
-  id: z.string().min(1).max(200).describe("Id of the automation to update."),
+  id: ResourceIdSchema.describe("Id of the automation to update."),
   name: z.string().min(1).max(200).optional().describe("New name."),
   description: z.string().max(5000).optional().describe("New description."),
   /**
@@ -1047,7 +1047,7 @@ export const ListRunsInputSchema = z.object({
 });
 
 export const ListRunsForSystemInputSchema = z.object({
-  systemId: z.string().min(1).max(200).describe("Id of the system."),
+  systemId: ResourceIdSchema.describe("Id of the system."),
   /** Maximum number of runs across all automations. */
   limit: z.number().int().min(1).max(200).default(50),
   /** Only runs started strictly before this (paging backwards). */

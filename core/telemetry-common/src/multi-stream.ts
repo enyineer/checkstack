@@ -17,6 +17,7 @@
  */
 
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /** Max streams one multi-stream read covers. Wider scopes are truncated. */
 export const MAX_SCOPED_STREAMS = 20;
@@ -36,21 +37,18 @@ export const STREAM_SCOPE_LIST_KEY = "streams";
 /** Which streams a multi-stream read covers. Both empty = every stream. */
 export const StreamScopeInputSchema = z.object({
   streamIds: z
-    .array(z.string().min(1))
+    .array(ResourceIdSchema)
     .max(MAX_SCOPE_IDS)
     .optional()
     .describe("Only these streams. Omit for every stream you can read."),
   systemIds: z
-    .array(z.string().min(1))
+    .array(ResourceIdSchema)
     .max(MAX_SCOPE_IDS)
     .optional()
     .describe(
       "Only streams linked to these catalog systems (combined with streamIds when both are set).",
     ),
-  environmentId: z
-    .string()
-    .min(1)
-    .optional()
+  environmentId: ResourceIdSchema.optional()
     .describe(
       "Id of a catalog environment (find ids with the catalog's list environments tool). Only streams of this environment, plus streams with no environment (those are always included). Omit for all environments.",
     ),

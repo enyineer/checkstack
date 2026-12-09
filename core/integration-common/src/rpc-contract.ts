@@ -4,7 +4,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import {
   createClientDefinition,
   proc,
-  idSchema,
+  ResourceIdSchema,
 } from "@checkstack/common";
 import {
   IntegrationProviderInfoSchema,
@@ -52,7 +52,7 @@ export const integrationContract = {
   })
     .input(
       z.object({
-        providerId: idSchema
+        providerId: ResourceIdSchema
           .describe("Qualified provider id from the provider list."),
         config: z
           .record(z.string(), z.unknown())
@@ -78,7 +78,7 @@ export const integrationContract = {
   })
     .input(
       z.object({
-        providerId: idSchema
+        providerId: ResourceIdSchema
           .describe("Qualified provider id from the provider list."),
       }),
     )
@@ -104,7 +104,7 @@ export const integrationContract = {
   })
     .input(
       z.object({
-        providerId: idSchema
+        providerId: ResourceIdSchema
           .describe("Qualified provider id from the provider list."),
       }),
     )
@@ -123,7 +123,7 @@ export const integrationContract = {
   })
     .input(
       z.object({
-        id: idSchema.describe("Id of the connection."),
+        id: ResourceIdSchema.describe("Id of the connection."),
       }),
     )
     .output(ProviderConnectionRedactedSchema),
@@ -171,7 +171,7 @@ export const integrationContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        id: idSchema.describe("Id of the connection."),
+        id: ResourceIdSchema.describe("Id of the connection."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -189,7 +189,7 @@ export const integrationContract = {
   })
     .input(
       z.object({
-        id: idSchema.describe("Id of the connection."),
+        id: ResourceIdSchema.describe("Id of the connection."),
       }),
     )
     .output(TestConnectionResultSchema),
@@ -249,12 +249,12 @@ export const integrationContract = {
   }).output(
     z.array(
       z.object({
-        id: idSchema,
+        id: ResourceIdSchema,
         name: z.string(),
         description: z.string().optional(),
-        providerId: idSchema,
+        providerId: ResourceIdSchema,
         providerConfig: z.record(z.string(), z.unknown()),
-        eventId: idSchema,
+        eventId: ResourceIdSchema,
         systemFilter: z.array(z.string()).optional(),
         enabled: z.boolean(),
       }),

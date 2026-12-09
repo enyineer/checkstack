@@ -62,6 +62,7 @@
               "pattern": "^[a-zA-Z0-9_-]+\\.[a-zA-Z0-9._-]+$",
               "type": "string"
             },
+            "maxItems": 500,
             "type": "array"
           }
         },

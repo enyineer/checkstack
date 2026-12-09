@@ -1,4 +1,4 @@
-import { ResourceIdSchema } from "@checkstack/telemetry-common";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /** Id of a metric stream, as returned by `metricstream.listStreams`. */
 export const MetricStreamIdSchema = ResourceIdSchema.describe(

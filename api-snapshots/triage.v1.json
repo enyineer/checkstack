@@ -9,6 +9,7 @@
             "type": "string"
           },
           "systemId": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           }
@@ -60,9 +61,14 @@
       "input": {
         "properties": {
           "environmentId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "expiresInDays": {
@@ -80,7 +86,7 @@
               {
                 "properties": {
                   "dashboardId": {
-                    "maxLength": 128,
+                    "maxLength": 255,
                     "minLength": 1,
                     "type": "string"
                   },
@@ -103,6 +109,7 @@
                   },
                   "systemIds": {
                     "items": {
+                      "maxLength": 200,
                       "minLength": 1,
                       "type": "string"
                     },
@@ -125,6 +132,7 @@
                   },
                   "teamIds": {
                     "items": {
+                      "maxLength": 200,
                       "minLength": 1,
                       "type": "string"
                     },
@@ -214,7 +222,7 @@
                     "additionalProperties": false,
                     "properties": {
                       "dashboardId": {
-                        "maxLength": 128,
+                        "maxLength": 255,
                         "minLength": 1,
                         "type": "string"
                       },
@@ -238,6 +246,7 @@
                       },
                       "systemIds": {
                         "items": {
+                          "maxLength": 200,
                           "minLength": 1,
                           "type": "string"
                         },
@@ -261,6 +270,7 @@
                       },
                       "teamIds": {
                         "items": {
+                          "maxLength": 200,
                           "minLength": 1,
                           "type": "string"
                         },
@@ -429,9 +439,14 @@
       "input": {
         "properties": {
           "environmentId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "includeAcknowledged": {
@@ -449,10 +464,12 @@
             "type": "string"
           },
           "systemId": {
+            "maxLength": 200,
             "type": "string"
           },
           "systemIds": {
             "items": {
+              "maxLength": 200,
               "type": "string"
             },
             "maxItems": 500,
@@ -855,9 +872,14 @@
       "input": {
         "properties": {
           "environmentId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "scope": {
@@ -943,9 +965,14 @@
       "input": {
         "properties": {
           "environmentId": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "scope": {
@@ -1474,7 +1501,7 @@
                       "additionalProperties": false,
                       "properties": {
                         "dashboardId": {
-                          "maxLength": 128,
+                          "maxLength": 255,
                           "minLength": 1,
                           "type": "string"
                         },
@@ -1498,6 +1525,7 @@
                         },
                         "systemIds": {
                           "items": {
+                            "maxLength": 200,
                             "minLength": 1,
                             "type": "string"
                           },
@@ -1521,6 +1549,7 @@
                         },
                         "teamIds": {
                           "items": {
+                            "maxLength": 200,
                             "minLength": 1,
                             "type": "string"
                           },
@@ -1582,6 +1611,7 @@
       "input": {
         "properties": {
           "id": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -1614,7 +1644,7 @@
             "type": "integer"
           },
           "offset": {
-            "maximum": 9007199254740991,
+            "maximum": 100000,
             "minimum": 0,
             "type": "integer"
           },
@@ -1729,6 +1759,7 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           },
@@ -1762,6 +1793,7 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           }
@@ -1790,6 +1822,7 @@
       "input": {
         "properties": {
           "systemId": {
+            "maxLength": 200,
             "minLength": 1,
             "type": "string"
           }

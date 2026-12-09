@@ -16,7 +16,6 @@ export {
   presentIncidentSeverity,
   incidentSeverityRank,
   incidentStatusRank,
-  type StatusTone,
 } from "./badges.logic";
 
 /**
@@ -37,7 +36,9 @@ export {
 export function getIncidentStatusBadge(
   status: IncidentStatus,
 ): React.ReactNode {
-  return <StatusPill tone="neutral">{presentIncidentStatus(status).label}</StatusPill>;
+  return <StatusPill status="neutral">
+      {presentIncidentStatus(status).label}
+    </StatusPill>;
 }
 
 /**
@@ -47,18 +48,18 @@ export function getIncidentStatusBadge(
 export function getIncidentSeverityBadge(
   severity: IncidentSeverity,
 ): React.ReactNode {
-  const { tone, label } = presentIncidentSeverity(severity);
-  return <StatusPill tone={tone}>{label}</StatusPill>;
+  const { status, label } = presentIncidentSeverity(severity);
+  return <StatusPill status={status}>{label}</StatusPill>;
 }
 
 /**
  * Returns a styled status pill for an incident's health override (the status it
  * forces onto its affected systems). Tinted like the health triad: degraded is
- * warn, unhealthy is down.
+ * degraded, unhealthy is down.
  */
 export function getIncidentHealthOverrideBadge(
   healthOverride: IncidentHealthOverride,
 ): React.ReactNode {
-  const { tone, label } = presentIncidentHealthOverride(healthOverride);
-  return <StatusPill tone={tone}>{label}</StatusPill>;
+  const { status, label } = presentIncidentHealthOverride(healthOverride);
+  return <StatusPill status={status}>{label}</StatusPill>;
 }

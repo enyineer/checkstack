@@ -71,7 +71,7 @@ describe("StatusBadge", () => {
 
 describe("StatusPill", () => {
   it("renders glyph + word instead of a tinted pill with a dot", () => {
-    const { container, getByText } = render(<StatusPill tone="warn">Major</StatusPill>);
+    const { container, getByText } = render(<StatusPill status="degraded">Major</StatusPill>);
     expect(getByText("Major")).toBeDefined();
     const root = container.firstElementChild;
     expect(root?.getAttribute("data-status")).toBe("degraded");
@@ -80,7 +80,7 @@ describe("StatusPill", () => {
   });
 
   it("maps info and neutral to a word only", () => {
-    const { container } = render(<StatusPill tone="info">Scheduled</StatusPill>);
+    const { container } = render(<StatusPill status="neutral">Scheduled</StatusPill>);
     expect(container.querySelector("svg")).toBeNull();
   });
 });
