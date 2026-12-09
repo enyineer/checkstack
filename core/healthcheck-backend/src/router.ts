@@ -29,6 +29,7 @@ import {
   resolveScriptPackagesDir,
 } from "@checkstack/script-packages-backend";
 import { HealthCheckService } from "./service";
+import { withDuplicateLock } from "./duplicate-lock";
 import type { HealthCheckSecretsDeps } from "./config-secrets";
 import {
   canReadRunScope,
@@ -47,6 +48,7 @@ import {
 } from "./assignment-access";
 import {
   collectConfigurationIssues,
+  collectDuplicateKeys,
   findCollectorDuplicate,
 } from "./validate-configuration";
 import { assertConfigSecretReferencesAllowed } from "./secret-reference-access";
@@ -244,7 +246,9 @@ export const createHealthCheckRouter = (opts: {
   const assertNoCollectorDuplicate = async ({
     strategyConfig,
     collectors,
+    existingConfigurationId,
   }: {
+    existingConfigurationId?: string;
     strategyConfig: Record<string, unknown>;
     collectors:
       | ReadonlyArray<{
@@ -258,10 +262,53 @@ export const createHealthCheckRouter = (opts: {
       strategyConfig,
       collectors: collectors ?? [],
       collectorRegistry,
+      existingConfigurationId,
     });
     if (duplicate) {
       throw new ORPCError("CONFLICT", { message: duplicate.message });
     }
+  };
+
+  /**
+   * Run `write` after the duplicate guard, atomically: advisory locks on the
+   * collectors' duplicate keys are held across guard AND write, so two
+   * concurrent requests cannot both pass the guard (the second waits, then
+   * sees the first and gets CONFLICT).
+   */
+  const guardedByDuplicateCheck = async <T,>({
+    strategyConfig,
+    collectors,
+    existingConfigurationId,
+    write,
+  }: {
+    strategyConfig: Record<string, unknown>;
+    collectors:
+      | ReadonlyArray<{
+          id?: string;
+          collectorId: string;
+          config: Record<string, unknown>;
+        }>
+      | undefined;
+    existingConfigurationId?: string;
+    write: () => Promise<T>;
+  }): Promise<T> => {
+    const keys = await collectDuplicateKeys({
+      strategyConfig,
+      collectors: collectors ?? [],
+      collectorRegistry,
+    });
+    return withDuplicateLock({
+      database,
+      keys,
+      run: async () => {
+        await assertNoCollectorDuplicate({
+          strategyConfig,
+          collectors,
+          existingConfigurationId,
+        });
+        return write();
+      },
+    });
   };
 
   const enforceNotGitOpsLocked = async (kind: string, entityId: string) => {
@@ -496,11 +543,11 @@ export const createHealthCheckRouter = (opts: {
           previous: undefined,
           next: input,
         });
-        await assertNoCollectorDuplicate({
+        const created = await guardedByDuplicateCheck({
           strategyConfig: input.config,
           collectors: input.collectors,
+          write: () => service.createConfiguration(input),
         });
-        const created = await service.createConfiguration(input);
         await logConfigChange({
           user: context.user,
           configurationId: created.id,
@@ -585,7 +632,18 @@ export const createHealthCheckRouter = (opts: {
                 .schema,
           });
         }
-        const config = await service.updateConfiguration(input.id, input.body);
+        // A changed strategy config or collector list is re-checked against
+        // the other checks (never against itself); an edit that touches
+        // neither cannot create a duplicate.
+        const config =
+          stored && (input.body.config || input.body.collectors)
+            ? await guardedByDuplicateCheck({
+                strategyConfig: input.body.config ?? stored.config,
+                collectors: input.body.collectors ?? stored.collectors,
+                existingConfigurationId: input.id,
+                write: () => service.updateConfiguration(input.id, input.body),
+              })
+            : await service.updateConfiguration(input.id, input.body);
         if (!config) {
           throw new ORPCError("NOT_FOUND", {
             message: "Configuration not found",
@@ -885,22 +943,23 @@ export const createHealthCheckRouter = (opts: {
         previous: undefined,
         next: input.configuration,
       });
-      await assertNoCollectorDuplicate({
-        strategyConfig: input.configuration.config,
-        collectors: input.configuration.collectors,
-      });
       // Atomic create + assign in one transaction so the common 1-1 case can
       // never leave a dormant, unassigned check.
-      const configuration = await service.createAndAssign({
-        configuration: input.configuration,
-        systemId: input.systemId,
-        enabled: input.enabled,
-        stateThresholds: input.stateThresholds,
-        satelliteIds: input.satelliteIds,
-        satelliteEnvironmentIds: input.satelliteEnvironmentIds,
-        environmentIds: input.environmentIds,
-        includeLocal: input.includeLocal,
-        notificationPolicy: input.notificationPolicy,
+      const configuration = await guardedByDuplicateCheck({
+        strategyConfig: input.configuration.config,
+        collectors: input.configuration.collectors,
+        write: () =>
+          service.createAndAssign({
+            configuration: input.configuration,
+            systemId: input.systemId,
+            enabled: input.enabled,
+            stateThresholds: input.stateThresholds,
+            satelliteIds: input.satelliteIds,
+            satelliteEnvironmentIds: input.satelliteEnvironmentIds,
+            environmentIds: input.environmentIds,
+            includeLocal: input.includeLocal,
+            notificationPolicy: input.notificationPolicy,
+          }),
       });
       await logConfigChange({
         user: context.user,

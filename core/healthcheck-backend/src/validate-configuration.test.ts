@@ -10,6 +10,7 @@ import type {
 import {
   collectConfigurationIssues,
   findCollectorDuplicate,
+  collectDuplicateKeys,
 } from "./validate-configuration";
 
 /**
@@ -353,6 +354,28 @@ describe("duplicate guard", () => {
       path: ["collectors", 0, "config", "path"],
       message: "A check for this file already exists.",
     });
+  });
+
+  it("collects the duplicate keys the create and update paths lock on", async () => {
+    const { collectorRegistry } = makeRegistries({});
+    const matched = collectorRegistry.getCollector("collector-file.file");
+    if (!matched) throw new Error("collector missing");
+    (matched.collector as { duplicateKey?: unknown }).duplicateKey = ({
+      config,
+    }: {
+      config: { path: string };
+    }) => `file:${config.path}`;
+    expect(
+      await collectDuplicateKeys({
+        strategyConfig: input.config,
+        collectors: [
+          ...input.collectors,
+          { collectorId: "collector-file.file", config: { bad: 1 } },
+          { collectorId: "unknown.collector", config: {} },
+        ],
+        collectorRegistry,
+      }),
+    ).toEqual(["collector-file.file:file:/tmp/x"]);
   });
 
   it("finds nothing without a duplicate, without a guard or for an invalid collector config", async () => {

@@ -128,7 +128,9 @@ checkDuplicate?(params: {
 }): Promise<{ path: Array<string | number>; message: string } | undefined>;
 ```
 
-`validateConfiguration` (and so `healthcheck.propose` and the UI preview) reports the issue at `collectors.<n>.config.<path>`, and `createConfiguration` and `createAndAssign` reject the same draft with `CONFLICT` before writing anything. A throw is ignored (no verdict). `updateConfiguration` is not guarded, so an edit is only covered by `validateConfiguration`. The log-stream `pattern-occurrence` collector uses it to allow one alert per pattern.
+`validateConfiguration` (and so `healthcheck.propose` and the UI preview) reports the issue at `collectors.<n>.config.<path>`, and `createConfiguration` and `createAndAssign` reject the same draft with `CONFLICT` before writing anything. A throw is ignored (no verdict). `updateConfiguration` is guarded too when the edit changes the strategy config or the collectors; the check passes `existingConfigurationId`, so a check never collides with itself.
+
+The check and the write are atomic. A collector that guards a duplicate also implements `duplicateKey({ config, strategyConfig })` (the identity, e.g. `<streamId>:<patternId>`); create and update take a transaction-scoped Postgres advisory lock per key (`withDuplicateLock`) around "check, then write", so two concurrent requests, on any pod, cannot both pass the check: the second waits, sees the first and gets `CONFLICT`. Collectors without a key take no lock. No schema change is needed. The log-stream `pattern-occurrence` collector uses it to allow one alert per pattern.
 
 Use `validateConfig` only for rules a zod schema cannot express because they need data the schema cannot see. Keep structural rules (required-together fields, enums, ranges) in the config schema, where the editor and GitOps also enforce them. The metric-window collector's "`increase` on a gauge" rule is the reference example.
 

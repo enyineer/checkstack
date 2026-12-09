@@ -219,7 +219,9 @@ export async function findCollectorDuplicate({
   strategyConfig,
   collectors,
   collectorRegistry,
+  existingConfigurationId,
 }: {
+  existingConfigurationId?: string;
   strategyConfig: Record<string, unknown>;
   collectors: ReadonlyArray<{
     id?: string;
@@ -241,6 +243,7 @@ export async function findCollectorDuplicate({
       checkDuplicate: matched.collector.checkDuplicate.bind(matched.collector),
       config: parsed.value,
       strategyConfig,
+      existingConfigurationId,
     });
     if (duplicate) {
       return {
@@ -250,6 +253,42 @@ export async function findCollectorDuplicate({
     }
   }
   return undefined;
+}
+
+/**
+ * The duplicate keys (`CollectorStrategy.duplicateKey`) of the collectors of a
+ * proposed configuration: what the create/update paths lock on. Unknown
+ * collectors and configs that do not parse yield no key.
+ */
+export async function collectDuplicateKeys({
+  strategyConfig,
+  collectors,
+  collectorRegistry,
+}: {
+  strategyConfig: Record<string, unknown>;
+  collectors: ReadonlyArray<{
+    collectorId: string;
+    config: Record<string, unknown>;
+  }>;
+  collectorRegistry: CollectorRegistry;
+}): Promise<string[]> {
+  const keys: string[] = [];
+  for (const [index, entry] of collectors.entries()) {
+    const matched = collectorRegistry.getCollector(entry.collectorId);
+    if (!matched?.collector.duplicateKey) continue;
+    const parsed = await validateVersionedConfigStrict({
+      config: matched.collector.config,
+      value: entry.config,
+      basePath: ["collectors", index, "config"],
+    });
+    if (!parsed.ok) continue;
+    const key = matched.collector.duplicateKey({
+      config: parsed.value,
+      strategyConfig,
+    });
+    if (key) keys.push(`${entry.collectorId}:${key}`);
+  }
+  return keys;
 }
 
 /**

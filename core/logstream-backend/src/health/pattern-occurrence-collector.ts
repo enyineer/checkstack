@@ -193,6 +193,20 @@ export class PatternOccurrenceCollector
    * pattern of the same stream is a duplicate. Reported by
    * `validateConfiguration` and enforced on create.
    */
+  /** One alert per (stream, pattern): the key the create/update lock uses. */
+  duplicateKey({
+    config,
+    strategyConfig,
+  }: {
+    config: PatternOccurrenceConfig;
+    strategyConfig: Record<string, unknown>;
+  }): string | undefined {
+    const streamId = strategyConfig.streamId;
+    return typeof streamId === "string"
+      ? `${streamId}:${config.patternId}`
+      : undefined;
+  }
+
   async checkDuplicate({
     config,
     strategyConfig,

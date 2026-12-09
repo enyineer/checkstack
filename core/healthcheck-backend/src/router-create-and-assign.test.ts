@@ -34,7 +34,22 @@ interface CapturedInsert {
  * `insert().values().onConflictDoUpdate()`, a bare awaited
  * `insert().values()`, and `transaction(fn)` (createAndAssign).
  */
-function createCapturingDb(captured: CapturedInsert[]) {
+interface CapturingDbOptions {
+  /** The stored configuration row `select` resolves (update paths). */
+  stored?: Record<string, unknown>;
+  /** Records every `tx.execute` (the advisory locks). */
+  executed?: unknown[];
+  /**
+   * Make `transaction` mutually exclusive, like the advisory lock makes two
+   * transactions on the same key: the second starts only after the first ends.
+   */
+  serialize?: boolean;
+}
+
+function createCapturingDb(
+  captured: CapturedInsert[],
+  options: CapturingDbOptions = {},
+) {
   const insert = (table: unknown) => ({
     values: (values: Record<string, unknown>) => {
       // The change log (system hub) is asserted in config-change-log.test.ts;
@@ -57,14 +72,35 @@ function createCapturingDb(captured: CapturedInsert[]) {
       });
     },
   });
-  const emptyWhere = Object.assign(Promise.resolve([]), {
-    where: () => Promise.resolve([]),
+  const rows = options.stored ? [options.stored] : [];
+  const emptyWhere = Object.assign(Promise.resolve(rows), {
+    where: () => Promise.resolve(rows),
   });
+  const update = () => ({
+    set: (values: Record<string, unknown>) => {
+      captured.push({ values });
+      return {
+        where: () => ({
+          returning: () =>
+            Promise.resolve([{ ...options.stored, ...values }]),
+        }),
+      };
+    },
+  });
+  const execute = async (query: unknown) => {
+    options.executed?.push(query);
+  };
+  let tail: Promise<unknown> = Promise.resolve();
   return {
     insert,
+    update,
     select: () => ({ from: () => emptyWhere }),
-    transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
-      fn({ insert }),
+    transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+      if (!options.serialize) return fn({ insert, execute });
+      const run = tail.then(() => fn({ insert, execute }));
+      tail = run.catch(() => {});
+      return run;
+    },
   };
 }
 
@@ -77,6 +113,7 @@ function buildRouter(
   captured: CapturedInsert[],
   broadcasts?: SignalBroadcast[],
   collectorRegistry: unknown = { getCollector: mock(() => undefined) },
+  dbOptions: CapturingDbOptions = {},
 ) {
   const signalService = broadcasts
     ? ({
@@ -90,7 +127,7 @@ function buildRouter(
       } as never)
     : undefined;
   return createHealthCheckRouter({
-    database: createCapturingDb(captured) as never,
+    database: createCapturingDb(captured, dbOptions) as never,
     registry: { getStrategy: mock(() => undefined) } as never,
     collectorRegistry: collectorRegistry as never,
     gitOpsClient: {
@@ -283,5 +320,175 @@ describe("duplicate guard on create", () => {
       call(router.createConfiguration, configuration, { context }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
     expect(captured).toHaveLength(0);
+  });
+});
+
+describe("duplicate guard is atomic and covers updates", () => {
+  const collectorEntry = {
+    id: "c1",
+    collectorId: "logstream.pattern-occurrence",
+    config: { patternId: "p1" },
+  };
+  const configuration = {
+    name: "Log alert",
+    strategyId: "logstream.logstream",
+    config: { streamId: "s1" },
+    intervalSeconds: 60,
+    collectors: [collectorEntry],
+  };
+
+  /** A registry whose guard sees only what was already written (`captured`). */
+  function statefulRegistry({
+    captured,
+    seen,
+  }: {
+    captured: CapturedInsert[];
+    seen?: Array<string | undefined>;
+  }) {
+    return {
+      getCollector: mock(() => ({
+        collector: {
+          config: new Versioned({
+            version: 1,
+            schema: z.object({ patternId: z.string() }),
+          }),
+          duplicateKey: ({
+            config,
+            strategyConfig,
+          }: {
+            config: { patternId: string };
+            strategyConfig: Record<string, unknown>;
+          }) => `${String(strategyConfig.streamId)}:${config.patternId}`,
+          checkDuplicate: async ({
+            existingConfigurationId,
+          }: {
+            existingConfigurationId?: string;
+          }) => {
+            seen?.push(existingConfigurationId);
+            // Read the state, then yield (a real lookup is a round-trip), so
+            // an unserialised second request reads the same stale state.
+            const exists = captured.some(
+              (entry) => entry.values.name === "Log alert",
+            );
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            return exists
+              ? { path: ["patternId"], message: "already exists" }
+              : undefined;
+          },
+        },
+      })),
+    };
+  }
+
+  it("two concurrent creates for the same pattern: one succeeds, one CONFLICT", async () => {
+    const captured: CapturedInsert[] = [];
+    const executed: unknown[] = [];
+    const router = buildRouter(
+      captured,
+      undefined,
+      statefulRegistry({ captured }),
+      { serialize: true, executed },
+    );
+    const context = createMockRpcContext({ user: mockUser });
+
+    const results = await Promise.allSettled([
+      call(router.createConfiguration, configuration, { context }),
+      call(router.createConfiguration, configuration, { context }),
+    ]);
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(rejected).toHaveLength(1);
+    expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({
+      code: "CONFLICT",
+    });
+    // Exactly one configuration row was written, and each request took a lock.
+    expect(
+      captured.filter((entry) => entry.values.name === "Log alert"),
+    ).toHaveLength(1);
+    expect(executed).toHaveLength(2);
+  });
+
+  it("without the lock the same race lets both through (the test would catch a missing lock)", async () => {
+    const captured: CapturedInsert[] = [];
+    const router = buildRouter(
+      captured,
+      undefined,
+      statefulRegistry({ captured }),
+      { serialize: false },
+    );
+    const context = createMockRpcContext({ user: mockUser });
+
+    const results = await Promise.allSettled([
+      call(router.createConfiguration, configuration, { context }),
+      call(router.createConfiguration, configuration, { context }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+  });
+
+  it("updateConfiguration rejects a change that duplicates another check and tells the guard which check it is", async () => {
+    const captured: CapturedInsert[] = [];
+    const seen: Array<string | undefined> = [];
+    // Another check already holds the pattern.
+    captured.push({ values: { name: "Log alert" } });
+    const stored = {
+      id: CONFIG_ID,
+      name: "Other",
+      strategyId: "logstream.logstream",
+      config: { streamId: "s1" },
+      collectors: [{ ...collectorEntry, config: { patternId: "p0" } }],
+      intervalSeconds: 60,
+      paused: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const router = buildRouter(
+      captured,
+      undefined,
+      statefulRegistry({ captured, seen }),
+      { stored },
+    );
+    const context = createMockRpcContext({ user: mockUser });
+    const writesBefore = captured.length;
+
+    await expect(
+      call(
+        router.updateConfiguration,
+        { id: CONFIG_ID, body: { collectors: [collectorEntry] } },
+        { context },
+      ),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(seen).toEqual([CONFIG_ID]);
+    expect(captured).toHaveLength(writesBefore);
+  });
+
+  it("updateConfiguration that touches neither config nor collectors skips the guard", async () => {
+    const captured: CapturedInsert[] = [];
+    const seen: Array<string | undefined> = [];
+    const stored = {
+      id: CONFIG_ID,
+      name: "Other",
+      strategyId: "logstream.logstream",
+      config: { streamId: "s1" },
+      collectors: [collectorEntry],
+      intervalSeconds: 60,
+      paused: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const router = buildRouter(
+      captured,
+      undefined,
+      statefulRegistry({ captured, seen }),
+      { stored },
+    );
+    const context = createMockRpcContext({ user: mockUser });
+
+    await call(
+      router.updateConfiguration,
+      { id: CONFIG_ID, body: { name: "Renamed" } },
+      { context },
+    );
+    expect(seen).toEqual([]);
   });
 });
