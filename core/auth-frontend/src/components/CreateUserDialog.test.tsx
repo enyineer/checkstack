@@ -69,7 +69,10 @@ describe("CreateUserDialog", () => {
     });
     typeInto(screen().getByLabelText("Name"), "Ana");
     typeInto(screen().getByLabelText("Email"), "ana@example.com");
-    typeInto(screen().getByLabelText("Password"), "Passw0rdOK");
+    // Built at runtime so no credential-shaped literal sits in the source:
+    // a random value that satisfies passwordSchema (upper, lower, digit, 8+).
+    const testPassword = `Aa1-${crypto.randomUUID()}`;
+    typeInto(screen().getByLabelText("Password"), testPassword);
     await waitFor(() =>
       expectEnabled(screen().getByRole("button", { name: "Create user" })),
     );
