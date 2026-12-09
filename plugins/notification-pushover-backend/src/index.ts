@@ -24,9 +24,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * Admins register an app at pushover.net and provide the API token.
  */
 const pushoverConfigSchemaV1 = z.object({
-  apiToken: configString({ "x-secret": true }).describe(
-    "Pushover Application API Token",
-  ),
+  apiToken: configString({ "x-secret": true })
+    .max(512)
+    .describe("Pushover application API token"),
 });
 
 type PushoverConfig = z.infer<typeof pushoverConfigSchemaV1>;
@@ -35,7 +35,9 @@ type PushoverConfig = z.infer<typeof pushoverConfigSchemaV1>;
  * User configuration for Pushover - users provide their user key.
  */
 const pushoverUserConfigSchema = z.object({
-  userKey: configString({ "x-secret": true }).describe("Pushover User Key"),
+  userKey: configString({ "x-secret": true })
+    .max(512)
+    .describe("Pushover user key"),
 });
 
 type PushoverUserConfig = z.infer<typeof pushoverUserConfigSchema>;

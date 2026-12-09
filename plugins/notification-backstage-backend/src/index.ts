@@ -27,14 +27,17 @@ import { extractErrorMessage } from "@checkstack/common";
 const backstageConfigSchemaV1 = z.object({
   baseUrl: configString({})
     .url()
+    .max(2048)
     .optional()
     .describe(
       "Backstage instance base URL (e.g., https://backstage.example.com)",
     ),
   token: configString({ "x-secret": true })
+    .max(4096)
     .optional()
     .describe("Backstage API access token for external service authentication"),
   defaultEntityPrefix: configString({})
+    .max(256)
     .optional()
     .default("user:default/")
     .describe("Default entity prefix for user mapping (e.g., user:default/)"),
@@ -52,6 +55,7 @@ type BackstageConfig = z.infer<typeof backstageConfigSchemaV1>;
  */
 const userConfigSchemaV1 = z.object({
   entityRef: configString({})
+    .max(512)
     .optional()
     .describe("Your Backstage entity reference (e.g., user:default/john.doe)"),
 });

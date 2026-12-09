@@ -105,13 +105,18 @@ const EMPTY_SCOPE: ActionRunScope = {
 
 // ─── Shell action ──────────────────────────────────────────────────────────
 
-const shellRunConfigSchema = z.object({
+export const shellRunConfigSchema = z.object({
   script: configString({
     "x-editor-types": ["shell"],
     "x-script-testable": true,
-  }).describe("Bash script to execute"),
+  })
+    .max(1_000_000)
+    .describe("Bash script to execute"),
   env: z
-    .record(z.string(), configString({}))
+    .record(z.string().max(128), configString({}).max(65_536))
+    .refine((value) => Object.keys(value).length <= 200, {
+      message: "At most 200 environment variables are allowed",
+    })
     .optional()
     .describe(
       "Extra environment variables — keys must be uppercase shell-safe identifiers.",
@@ -123,6 +128,7 @@ const shellRunConfigSchema = z.object({
     ),
   workingDirectory: z
     .string()
+    .max(4096)
     .optional()
     .describe("Working directory for script execution"),
   timeout: configNumber({})
@@ -306,11 +312,13 @@ export const shellRunAction = createShellRunAction();
 
 // ─── ESM-script action ─────────────────────────────────────────────────────
 
-const scriptRunConfigSchema = z.object({
+export const scriptRunConfigSchema = z.object({
   script: configString({
     "x-editor-types": ["typescript"],
     "x-script-testable": true,
-  }).describe(
+  })
+    .max(1_000_000)
+    .describe(
     "TypeScript/JavaScript module to execute. Default-export an async function that receives `context` and returns a JSON-serialisable value (e.g. `{ id }`). The Monaco editor for this field consumes `generateAutomationContextTypes` from `@checkstack/automation-frontend` so `context.trigger.payload` is typed as a discriminated union over the automation's subscribed triggers.",
   ),
   secretEnv: withConfigMeta(secretEnvMappingSchema, { "x-secret-env": true })

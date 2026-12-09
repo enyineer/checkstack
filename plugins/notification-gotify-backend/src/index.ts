@@ -29,6 +29,7 @@ import { pluginMetadata } from "./plugin-metadata";
 const gotifyConfigSchemaV1 = z.object({
   serverUrl: configString({})
     .url()
+    .max(2048)
     .describe("Gotify server URL (e.g., https://gotify.example.com)"),
 });
 
@@ -38,9 +39,9 @@ type GotifyConfig = z.infer<typeof gotifyConfigSchemaV1>;
  * User configuration for Gotify - users provide their app token.
  */
 const gotifyUserConfigSchema = z.object({
-  appToken: configString({ "x-secret": true }).describe(
-    "Gotify Application Token",
-  ),
+  appToken: configString({ "x-secret": true })
+    .max(512)
+    .describe("Gotify application token"),
 });
 
 type GotifyUserConfig = z.infer<typeof gotifyUserConfigSchema>;

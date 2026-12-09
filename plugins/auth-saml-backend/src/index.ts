@@ -103,32 +103,41 @@ const samlConfigV2 = z.object({
   // Identity Provider configuration
   idpMetadataUrl: configString({})
     .url()
+    .max(2048)
     .optional()
     .describe(
       "URL to fetch IdP metadata XML (optional if providing metadata directly)",
     ),
   idpMetadata: configString({})
+    .max(1_048_576)
     .optional()
     .describe("IdP metadata XML content (used if URL is not provided)"),
   idpEntityId: configString({})
+    .max(1024)
     .optional()
     .describe("IdP Entity ID (extracted from metadata if not provided)"),
   idpSingleSignOnUrl: configString({})
     .url()
+    .max(2048)
     .optional()
     .describe("IdP SSO URL (extracted from metadata if not provided)"),
   idpCertificate: configString({ "x-secret": true })
+    .max(65_536)
     .optional()
     .describe("IdP X.509 certificate for signature validation (PEM format)"),
 
   // Service Provider configuration
   spEntityId: configString({})
+    .min(1)
+    .max(1024)
     .default("checkstack")
     .describe("Service Provider Entity ID (your application identifier)"),
   spPrivateKey: configString({ "x-secret": true })
+    .max(65_536)
     .optional()
     .describe("SP private key for signing requests (PEM format)"),
   spCertificate: configString({})
+    .max(65_536)
     .optional()
     .describe("SP public certificate (PEM format)"),
 
@@ -136,20 +145,24 @@ const samlConfigV2 = z.object({
   attributeMapping: z
     .object({
       email: configString({})
+        .max(512)
         .default(
           "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress",
         )
         .describe("SAML attribute for email address"),
       name: configString({})
+        .max(512)
         .default("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name")
         .describe("SAML attribute for display name"),
       firstName: configString({})
+        .max(512)
         .default(
           "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname",
         )
         .describe("SAML attribute for first name")
         .optional(),
       lastName: configString({})
+        .max(512)
         .default(
           "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname",
         )
@@ -170,24 +183,31 @@ const samlConfigV2 = z.object({
         .default(false)
         .describe("Enable group-to-role mapping"),
       groupAttribute: configString({})
+        .max(512)
         .default("http://schemas.xmlsoap.org/claims/Group")
         .describe("SAML attribute containing group memberships"),
       mappings: z
         .array(
           z.object({
-            directoryGroup: configString({}).describe(
-              "Directory group name or DN",
-            ),
+            directoryGroup: configString({})
+              .min(1)
+              .max(1024)
+              .describe("Directory group name or DN"),
             checkstackRole: configString({
               "x-options-resolver": "roleOptions",
-            }).describe("Checkstack role ID to assign"),
+            })
+              .min(1)
+              .max(128)
+              .describe("Checkstack role ID to assign"),
           }),
         )
+        .max(500)
         .default([])
         .describe("Map directory groups to Checkstack roles"),
       defaultRole: configString({
         "x-options-resolver": "roleOptions",
       })
+        .max(128)
         .optional()
         .describe("Default role assigned to all SAML users (optional)"),
     })
@@ -679,3 +699,5 @@ export default createBackendPlugin({
     });
   },
 });
+
+export { samlConfigV3 };

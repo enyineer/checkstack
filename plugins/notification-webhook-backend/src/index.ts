@@ -26,6 +26,7 @@ import { buildSignatureHeaders } from "./signing";
 /** Admin-global config: just the request timeout (no shared credentials). */
 const webhookConfigSchemaV1 = z.object({
   timeoutSeconds: configNumber({})
+    .int()
     .min(1)
     .max(60)
     .default(10)
@@ -38,8 +39,10 @@ type WebhookConfig = z.infer<typeof webhookConfigSchemaV1>;
 const webhookUserConfigSchemaV1 = z.object({
   url: configString({})
     .url()
+    .max(2048)
     .describe("Webhook URL to POST notifications to (https recommended)"),
   signingSecret: configString({ "x-secret": true })
+    .max(1024)
     .optional()
     .describe(
       "Optional shared secret. When set, requests carry an HMAC-SHA256 signature header so your receiver can verify authenticity.",

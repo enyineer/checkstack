@@ -26,13 +26,13 @@ import {
 import type { ActionDefinition } from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
 
-const webhookHeaderSchema = z.object({
-  name: z.string().min(1).describe("Header name"),
-  value: z.string().describe("Header value"),
+export const webhookHeaderSchema = z.object({
+  name: z.string().min(1).max(256).describe("Header name"),
+  value: z.string().max(8192).describe("Header value"),
 });
 
 export const webhookSendConfigSchema = z.object({
-  url: configString({}).url().describe("Endpoint URL"),
+  url: configString({}).url().max(2048).describe("Endpoint URL"),
   method: z
     .enum(["POST", "PUT", "PATCH"])
     .default("POST")
@@ -49,42 +49,50 @@ export const webhookSendConfigSchema = z.object({
     "x-secret": true,
     "x-hidden-when": { authType: ["", "none", "basic", "header"] },
   })
+    .max(8192)
     .optional()
     .describe("Bearer token"),
   basicUsername: configString({
     "x-hidden-when": { authType: ["", "none", "bearer", "header"] },
   })
+    .max(1024)
     .optional()
     .describe("Username for HTTP Basic auth (leave empty for none)"),
   basicPassword: configString({
     "x-secret": true,
     "x-hidden-when": { authType: ["", "none", "bearer", "header"] },
   })
+    .max(1024)
     .optional()
     .describe("Password for HTTP Basic auth"),
   authHeaderName: configString({
     "x-hidden-when": { authType: ["", "none", "bearer", "basic"] },
   })
+    .max(256)
     .optional()
     .describe("Name of an auth header to send, e.g. Authorization or X-API-Key"),
   authHeaderValue: configString({
     "x-secret": true,
     "x-hidden-when": { authType: ["", "none", "bearer", "basic"] },
   })
+    .max(8192)
     .optional()
     .describe("Value of that auth header, e.g. Bearer <token>"),
   customHeaders: z
     .array(webhookHeaderSchema)
+    .max(100)
     .optional()
     .describe("Extra HTTP headers to send"),
   body: configString({
     "x-editor-types": ["raw", "json", "yaml", "xml", "formdata"],
   })
+    .max(10_485_760)
     .optional()
     .describe("Request body — already rendered when this action runs"),
   timeout: requestTimeoutMs().describe("Request timeout in milliseconds"),
   retryOnStatus: z
-    .array(configNumber({}))
+    .array(configNumber({}).int().min(100).max(599))
+    .max(20)
     .optional()
     .describe("Retryable HTTP status codes (e.g., 429, 503)"),
 });

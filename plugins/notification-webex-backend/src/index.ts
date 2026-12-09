@@ -24,9 +24,9 @@ import { extractErrorMessage } from "@checkstack/common";
  * Bot tokens are long-lived (100+ years) so no refresh is needed.
  */
 const webexConfigSchemaV1 = z.object({
-  botToken: configString({ "x-secret": true }).describe(
-    "Webex Bot Access Token from developer.webex.com",
-  ),
+  botToken: configString({ "x-secret": true })
+    .max(4096)
+    .describe("Webex bot access token from developer.webex.com"),
 });
 
 type WebexConfig = z.infer<typeof webexConfigSchemaV1>;
@@ -35,7 +35,7 @@ type WebexConfig = z.infer<typeof webexConfigSchemaV1>;
  * User configuration for Webex - users provide their Person ID for direct messages.
  */
 const webexUserConfigSchema = z.object({
-  personId: z.string().min(1).describe("Your Webex Person ID"),
+  personId: z.string().min(1).max(512).describe("Your Webex person ID"),
 });
 
 type WebexUserConfig = z.infer<typeof webexUserConfigSchema>;
@@ -210,3 +210,5 @@ export default createBackendPlugin({
     extensionPoint.addStrategy(webexStrategy, pluginMetadata);
   },
 });
+
+export { webexConfigSchemaV1, webexUserConfigSchema };

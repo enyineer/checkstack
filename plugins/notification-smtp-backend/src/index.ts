@@ -25,20 +25,28 @@ import { extractErrorMessage } from "@checkstack/common";
  * Uses configString with x-secret for sensitive fields.
  */
 const smtpConfigSchemaV1 = z.object({
-  host: configString({}).optional().describe("SMTP server hostname"),
-  port: configNumber({}).default(587).describe("SMTP server port"),
+  host: configString({}).max(253).optional().describe("SMTP server hostname"),
+  port: configNumber({})
+    .int()
+    .min(1)
+    .max(65_535)
+    .default(587)
+    .describe("SMTP server port"),
   secure: configBoolean({}).default(false).describe("Use TLS/SSL (port 465)"),
   username: configString({ "x-secret": true })
+    .max(512)
     .describe("SMTP username")
     .optional(),
   password: configString({ "x-secret": true })
+    .max(4096)
     .describe("SMTP password")
     .optional(),
   fromAddress: configString({})
     .email()
+    .max(320)
     .optional()
     .describe("Sender email address"),
-  fromName: configString({}).optional().describe("Sender display name"),
+  fromName: configString({}).max(256).optional().describe("Sender display name"),
 });
 
 type SmtpConfig = z.infer<typeof smtpConfigSchemaV1>;
@@ -54,15 +62,19 @@ type SmtpConfig = z.infer<typeof smtpConfigSchemaV1>;
 const smtpLayoutConfigSchemaV1 = z.object({
   logoUrl: configString({})
     .url()
+    .max(2048)
     .optional()
     .describe("Logo URL (max 200px wide)"),
   primaryColor: configString({ "x-color": true })
+    .max(64)
     .describe("Button color (hex). Defaults to ink; links are always cobalt.")
     .default(DEFAULT_PRIMARY_COLOR),
   accentColor: configString({ "x-color": true })
+    .max(64)
     .describe("Accent color for buttons (overrides the button color)")
     .optional(),
   footerText: configString({})
+    .max(1000)
     .default("This is an automated notification.")
     .describe("Footer text"),
 });
@@ -197,3 +209,5 @@ export default createBackendPlugin({
     extensionPoint.addStrategy(smtpStrategy, pluginMetadata);
   },
 });
+
+export { smtpConfigSchemaV1, smtpLayoutConfigSchemaV1 };

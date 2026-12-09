@@ -26,11 +26,18 @@ import { extractErrorMessage } from "@checkstack/common";
  * Uses Azure AD App for OAuth authentication.
  */
 const teamsConfigSchemaV1 = z.object({
-  tenantId: configString({}).describe("Azure AD Tenant ID"),
-  clientId: configString({}).describe("Azure AD Application (Client) ID"),
-  clientSecret: configString({ "x-secret": true }).describe(
-    "Azure AD Client Secret",
-  ),
+  tenantId: configString({})
+    .min(1)
+    .max(255)
+    .regex(/^[A-Za-z0-9._-]+$/, "Must be a tenant GUID or domain name")
+    .describe("Azure AD tenant ID (GUID or domain)"),
+  clientId: configString({})
+    .min(1)
+    .max(255)
+    .describe("Azure AD application (client) ID"),
+  clientSecret: configString({ "x-secret": true })
+    .max(4096)
+    .describe("Azure AD client secret"),
 });
 
 type TeamsConfig = z.infer<typeof teamsConfigSchemaV1>;
