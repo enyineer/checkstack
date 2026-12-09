@@ -60,7 +60,7 @@ function makeRouter() {
   return { router, cachedLoads: () => cachedLoads };
 }
 
-describe("catalog getSystems name search", () => {
+describe("catalog listSystems name search", () => {
   // Services are trusted: every system counts as readable.
   const context = createMockRpcContext({
     user: { type: "service" as const, pluginId: "test" },
@@ -68,7 +68,7 @@ describe("catalog getSystems name search", () => {
 
   it("serves no-input calls from the shared cache (unchanged path)", async () => {
     const { router, cachedLoads } = makeRouter();
-    const result = await call(router.getSystems, undefined, { context });
+    const result = await call(router.listSystems, undefined, { context });
     expect(result.systems).toHaveLength(3);
     expect(cachedLoads()).toBe(1);
   });
@@ -76,7 +76,7 @@ describe("catalog getSystems name search", () => {
   it("bypasses the cache for a name search and applies limit after narrowing", async () => {
     const { router, cachedLoads } = makeRouter();
     const result = await call(
-      router.getSystems,
+      router.listSystems,
       { query: "alp", limit: 2 },
       { context },
     );
@@ -87,7 +87,7 @@ describe("catalog getSystems name search", () => {
   it("returns every match when only a query is given", async () => {
     const { router } = makeRouter();
     const result = await call(
-      router.getSystems,
+      router.listSystems,
       { query: "alp" },
       { context },
     );

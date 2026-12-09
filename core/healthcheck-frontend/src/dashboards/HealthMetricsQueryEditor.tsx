@@ -35,7 +35,7 @@ export function HealthMetricsQueryEditor({
       { enabled: systemId !== "" },
     );
   const { data: environments = [] } =
-    catalogClient.getSystemEnvironments.useQuery(
+    catalogClient.listSystemEnvironments.useQuery(
       { systemId },
       { enabled: systemId !== "" },
     );

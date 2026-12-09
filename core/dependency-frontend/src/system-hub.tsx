@@ -36,7 +36,7 @@ function useDependenciesTabState({
   const { allowed: hasMapAccess } = accessApi.useAccess(dependencyAccess.map);
   const allowed = hasMapAccess || canManageSystem;
   const client = usePluginClient(DependencyApi);
-  const { data, isLoading } = client.getDependencies.useQuery(
+  const { data, isLoading } = client.listSystemDependencies.useQuery(
     { systemId, direction: "both" },
     { enabled: allowed },
   );

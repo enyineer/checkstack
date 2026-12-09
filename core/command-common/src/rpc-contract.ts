@@ -39,36 +39,6 @@ export const SearchResultSchema = z.object({
 
 export type SearchResult = z.infer<typeof SearchResultSchema>;
 
-/**
- * Schema for a registered command.
- * Commands are searchable and can have global keyboard shortcuts.
- */
-export const CommandSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  subtitle: z.string().optional(),
-  /** Cross-platform keyboard shortcuts, e.g. ["meta+shift+i", "ctrl+shift+i"] */
-  shortcuts: z.array(z.string()).optional(),
-  category: z.string(),
-  /** Icon name (resolved by frontend) */
-  iconName: z.string().optional(),
-  /** Route to navigate to when the command is executed */
-  route: z.string(),
-  /** Access rule IDs required to see/execute this command */
-  requiredAccessRules: z.array(z.string()).optional(),
-  /**
-   * Team-capability gate. When present, a caller who lacks the global
-   * `requiredAccessRules` is STILL shown this item if a team of theirs can
-   * create/manage `objectType` (or its `parentType`). Keeps team-scoped users
-   * from losing commands they are authorized to run - see `filterByAccessRules`.
-   */
-  manageCapability: z
-    .object({ objectType: z.string(), parentType: z.string().optional() })
-    .optional(),
-});
-
-export type Command = z.infer<typeof CommandSchema>;
-
 /** One section of a settings page as returned by `findSettings`. */
 export const FoundSettingsSectionSchema = z.object({
   id: z.string(),
@@ -120,7 +90,14 @@ export const commandContract = {
     userType: "public",
     access: [],
   })
-    .input(z.object({ query: z.string() }))
+    .input(
+      z.object({
+        query: z
+          .string()
+          .max(200)
+          .describe("Text typed into the command palette."),
+      }),
+    )
     .output(z.array(SearchResultSchema)),
 
   /**
@@ -156,9 +133,21 @@ export const commandContract = {
     .input(
       z
         .object({
-          query: z.string().max(200).optional(),
-          group: settingsGroupSchema.optional(),
-          limit: z.number().int().min(1).max(50).optional(),
+          query: z
+            .string()
+            .max(200)
+            .optional()
+            .describe("What to look for, for example rotation or retention."),
+          group: settingsGroupSchema
+            .optional()
+            .describe("Only settings pages of this audience section."),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(50)
+            .optional()
+            .describe("Maximum number of pages to return."),
         })
         .optional(),
     )

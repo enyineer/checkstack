@@ -458,7 +458,7 @@ export interface CatalogMetadata {
 const _base = oc.$meta<CatalogMetadata>({});
 
 export const catalogContract = {
-  getSystems: _base
+  listSystems: _base
     .meta({ access: [access.catalogRead.id] })
     .output(z.array(SystemSchema)),
   
@@ -537,7 +537,7 @@ const _base = oc.$meta<ProcedureMetadata>({});
 
 export const catalogContract = {
   // User-only endpoints with access requirements
-  getSystems: _base
+  listSystems: _base
     .meta({ userType: "user", access: [access.catalogRead.id] })
     .output(z.array(SystemSchema)),
   
@@ -647,7 +647,7 @@ const os = implement(catalogContract)
 
 // Auth and access rules are automatically enforced!
 return os.router({
-  getSystems: os.getSystems.handler(async ({ context }) => {
+  listSystems: os.listSystems.handler(async ({ context }) => {
     // context.user is guaranteed to be RealUser by contract meta
     const userId = (context.user as RealUser).id;
     // ...
@@ -707,7 +707,7 @@ export default createBackendPlugin({
           .use(autoAuthMiddleware);
         
         const router = os.router({
-          getSystems: os.getSystems.handler(async ({ context }) => {
+          listSystems: os.listSystems.handler(async ({ context }) => {
             // Auth and access rules auto-enforced from contract meta
             const userId = (context.user as RealUser).id;
             // Implementation...

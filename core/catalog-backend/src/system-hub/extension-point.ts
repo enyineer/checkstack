@@ -36,7 +36,7 @@ import type {
  * - `rule`: the caller must hold `rule` for this system: globally, or via a
  *   team grant on the rule's resource type keyed by the system id (the
  *   `instanceAccess.idParam: "systemId"` semantics of e.g.
- *   `dependency.getDependencies`). Anonymous callers need the rule in the
+ *   `dependency.listSystemDependencies`). Anonymous callers need the rule in the
  *   anonymous role and a non-private system.
  */
 export type SystemHubSourceAccess =

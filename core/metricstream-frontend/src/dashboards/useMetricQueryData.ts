@@ -1,3 +1,4 @@
+import { pickGrain } from "@checkstack/common";
 import { useMemo } from "react";
 import {
   keepPreviousData,
@@ -10,7 +11,6 @@ import {
   type GetMetricBucketsResult,
 } from "@checkstack/metricstream-common";
 import {
-  pickGrain,
   type DataSourceQueryResult,
   type DataSourceUseQueryDataArgs,
 } from "@checkstack/dashboards-common";

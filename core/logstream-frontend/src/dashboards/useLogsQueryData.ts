@@ -1,9 +1,9 @@
+import { pickGrain } from "@checkstack/common";
 import { useMemo } from "react";
 import { keepPreviousData } from "@tanstack/react-query";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { LogstreamApi } from "@checkstack/logstream-common";
 import {
-  pickGrain,
   type DataFrame,
   type DataSourceQueryResult,
   type DataSourceUseQueryDataArgs,
@@ -53,7 +53,10 @@ export function useLogsQueryData({
 
   const patternBuckets = client.getPatternBuckets.useQuery(
     { streamId, from, to, grain },
-    { enabled: active && mode === "patterns", placeholderData: keepPreviousData },
+    {
+      enabled: active && mode === "patterns",
+      placeholderData: keepPreviousData,
+    },
   );
 
   const patterns = client.listPatterns.useQuery(
@@ -63,7 +66,10 @@ export function useLogsQueryData({
       includeHidden: true,
       orderBy: "totalCount",
     },
-    { enabled: active && mode === "patterns", placeholderData: keepPreviousData },
+    {
+      enabled: active && mode === "patterns",
+      placeholderData: keepPreviousData,
+    },
   );
 
   const frames = useMemo((): DataFrame[] => {
@@ -127,8 +133,7 @@ export function useLogsQueryData({
       return {
         frames,
         isLoading: patternBuckets.isLoading,
-        error:
-          patternBuckets.error?.message ?? patterns.error?.message ?? null,
+        error: patternBuckets.error?.message ?? patterns.error?.message ?? null,
       };
     }
   }

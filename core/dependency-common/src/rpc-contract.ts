@@ -10,13 +10,15 @@ import {
   NodePositionSchema,
 } from "./schemas";
 
+const SystemIdSchema = z.string().min(1).max(200);
+
 export const dependencyContract = {
   // ==========================================================================
   // READ ENDPOINTS (public - accessible by anyone with read access)
   // ==========================================================================
 
   /** Get all dependencies for a system (both directions) */
-  getDependencies: proc({
+  listSystemDependencies: proc({
     ai: {
       effect: "read",
       description:
@@ -33,11 +35,14 @@ export const dependencyContract = {
   })
     .input(
       z.object({
-        systemId: z.string(),
+        systemId: SystemIdSchema.describe("Id of the system."),
         direction: z
           .enum(["upstream", "downstream", "both"])
           .optional()
-          .default("both"),
+          .default("both")
+          .describe(
+            "upstream lists what the system depends on, downstream lists what depends on it.",
+          ),
       }),
     )
     .output(z.object({ dependencies: z.array(DependencySchema) })),
@@ -50,7 +55,7 @@ export const dependencyContract = {
    * editor and auth-backend both guard on that). `authenticated` (not `user`)
    * so the AI projection below keeps working for application-token principals.
    */
-  getAllDependencies: proc({
+  listDependencies: proc({
     ai: {
       effect: "read",
       name: "dependency.list",
@@ -67,7 +72,7 @@ export const dependencyContract = {
   }).output(z.object({ dependencies: z.array(DependencySchema) })),
 
   /** Bulk-fetch derived warnings for multiple systems (for dashboard badges) */
-  getWarnings: proc({
+  getBulkWarnings: proc({
     ai: {
       effect: "read",
       description:
@@ -79,7 +84,14 @@ export const dependencyContract = {
     instanceAccess: { recordKey: "warnings" },
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()) }))
+    .input(
+      z.object({
+        systemIds: z
+          .array(SystemIdSchema)
+          .max(500)
+          .describe("Ids of the systems to evaluate."),
+      }),
+    )
     .output(
       z.object({
         warnings: z.record(z.string(), DependencyWarningSchema),
@@ -98,7 +110,7 @@ export const dependencyContract = {
     access: [dependencyAccess.dependency.read],
     instanceAccess: { idParam: "systemId" },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: SystemIdSchema.describe("Id of the system.") }))
     .output(DependencyWarningSchema.nullable()),
 
   // ==========================================================================
@@ -140,7 +152,7 @@ export const dependencyContract = {
     ai: {
       effect: "mutate",
       description:
-        "Change an existing dependency edge. Get the dependency id and its source system id from {{tool:dependency.getDependencies}}.",
+        "Change an existing dependency edge. Get the dependency id and its source system id from {{tool:dependency.listSystemDependencies}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -167,7 +179,7 @@ export const dependencyContract = {
     ai: {
       effect: "destructive",
       description:
-        "Delete a dependency edge. Get the dependency id and its source system id from {{tool:dependency.getDependencies}}.",
+        "Delete a dependency edge. Get the dependency id and its source system id from {{tool:dependency.listSystemDependencies}}.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -186,7 +198,14 @@ export const dependencyContract = {
     },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string(), systemId: z.string() }))
+    .input(
+      z.object({
+        id: SystemIdSchema.describe("Id of the dependency to delete."),
+        systemId: SystemIdSchema.describe(
+          "Id of the dependency's source system (the one that depends on the target).",
+        ),
+      }),
+    )
     .output(z.object({ success: z.boolean() })),
 
   // ==========================================================================
@@ -215,7 +234,7 @@ export const dependencyContract = {
     userType: "user",
     access: [dependencyAccess.map],
   })
-    .input(z.object({ positions: z.array(NodePositionSchema) }))
+    .input(z.object({ positions: z.array(NodePositionSchema).max(5000) }))
     .output(z.object({ success: z.boolean() })),
 };
 

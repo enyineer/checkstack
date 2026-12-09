@@ -69,7 +69,7 @@ const { data } = client.getStats.useQuery({
 });
 ```
 
-- The time grammar (`now-6h`, ISO dates, presets, refresh intervals) lives in `@checkstack/common` (`TimeRangeSchema`, `resolveTimeRange`, `TIME_RANGE_PRESETS`); `@checkstack/dashboards-common` re-exports it.
+- The time grammar (`now-6h`, ISO dates, presets, refresh intervals) lives in `@checkstack/common` (`TimeRangeSchema`, `resolveTimeRange`, `TIME_RANGE_PRESETS`); import it from there.
 - `useGlobalScopeDefaults({ timeRange, refreshSeconds })` registers a page's own defaults (a dashboard's saved range). They apply only while the URL has no value.
 - The default environment is the user's own (navigation preferences) or else the organization's (`isDefault` on an environment). Plugins report them with `useReportDefaultEnvironment`, so the shell imports neither.
 - Pausing (the freshness marker, or an absolute range) stops the refresh tick and buffers signal-driven query invalidations until you resume.

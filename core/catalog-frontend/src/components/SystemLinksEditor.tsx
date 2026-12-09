@@ -36,7 +36,7 @@ export const SystemLinksEditor: React.FC<Props> = ({ systemId }) => {
   const canManage = canAccess(systemId);
 
   const { data: links = [], refetch } =
-    catalogClient.getSystemLinks.useQuery({ systemId });
+    catalogClient.listSystemLinks.useQuery({ systemId });
 
   const addMutation = catalogClient.addSystemLink.useMutation({
     onSuccess: () => {

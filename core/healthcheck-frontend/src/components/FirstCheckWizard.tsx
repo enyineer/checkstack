@@ -90,7 +90,7 @@ export function FirstCheckWizard({
 
   // Only fetched while the wizard is open (and really only needed for the
   // "existing system" branch).
-  const systemsQuery = catalogClient.getSystems.useQuery({}, { enabled: open });
+  const systemsQuery = catalogClient.listSystems.useQuery({}, { enabled: open });
   const systems = systemsQuery.data?.systems ?? [];
 
   const createSystemMutation = catalogClient.createSystem.useMutation();

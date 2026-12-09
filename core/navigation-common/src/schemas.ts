@@ -103,6 +103,13 @@ export const NavPreferencesSchema = z.object({
    * The environment the app's environment picker selects by default for this
    * user. `null` falls back to the organization's default environment.
    */
-  defaultEnvironmentId: z.string().min(1).max(200).nullable(),
+  defaultEnvironmentId: z
+    .string()
+    .min(1)
+    .max(200)
+    .nullable()
+    .describe(
+      "Id of the user's default environment, or null to use the organization's default.",
+    ),
 });
 export type NavPreferences = z.infer<typeof NavPreferencesSchema>;

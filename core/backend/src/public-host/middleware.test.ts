@@ -48,7 +48,7 @@ describe("createHostRoutingMiddleware", () => {
   });
 
   it("passes through on an unknown host (no regression)", async () => {
-    expect(await run("random.example.com", "/api/catalog/getSystems")).toEqual({
+    expect(await run("random.example.com", "/api/catalog/listSystems")).toEqual({
       passed: true,
       blocked: false,
     });
@@ -58,7 +58,7 @@ describe("createHostRoutingMiddleware", () => {
     expect(await run("status.acme.com", "/api/statuspage/listStatusPages")).toEqual(
       { passed: false, blocked: true },
     );
-    expect(await run("status.acme.com", "/api/catalog/getSystems")).toEqual({
+    expect(await run("status.acme.com", "/api/catalog/listSystems")).toEqual({
       passed: false,
       blocked: true,
     });

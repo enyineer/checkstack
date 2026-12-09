@@ -1113,7 +1113,7 @@ describe("bulkManage mode (per-id write authorization)", () => {
 // therefore indistinguishable from a caller that is legitimately scoped to an
 // empty set. This is the bug behind the reported repro: an API-key
 // (application) principal whose scope lacks `catalog.system.read` calls
-// `getSystems` and receives `{ systems: [] }` at 200 instead of a 403 with a
+// `listSystems` and receives `{ systems: [] }` at 200 instead of a 403 with a
 // useful body.
 //
 // The fix must:

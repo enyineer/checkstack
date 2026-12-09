@@ -118,7 +118,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // A global dashboard's queries each pick a system: offer the readable ones.
   const catalogClient = usePluginClient(CatalogApi);
-  const { data: systemsData } = catalogClient.getSystems.useQuery(
+  const { data: systemsData } = catalogClient.listSystems.useQuery(
     {},
     { enabled: editing && dashboard.systemId === null },
   );

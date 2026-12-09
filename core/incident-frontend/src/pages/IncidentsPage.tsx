@@ -194,7 +194,7 @@ const IncidentsPageContent: React.FC = () => {
   const { data: incidentsData, isLoading: incidentsLoading } = incidentsQuery;
 
   const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.getSystems.useQuery({});
+    catalogClient.listSystems.useQuery({});
 
   const incidents = useMemo(
     () =>

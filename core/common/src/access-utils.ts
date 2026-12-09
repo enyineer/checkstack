@@ -411,7 +411,7 @@ export function access(
   // source of truth. A rule-level default used to be allowed here, but a baked
   // `idParam` silently applied to every procedure that forgot its own override
   // (the "loaded gun" that masked the systemId-vs-object-id mis-scoping in
-  // getSystems / getIncidentsForSystem). Scoping is now always explicit at the
+  // listSystems / getIncidentsForSystem). Scoping is now always explicit at the
   // call site, and the boot validator requires it for team-scopable types.
   return {
     id: `${resource}.${level}`,

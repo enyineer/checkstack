@@ -27,7 +27,7 @@ async function groupMembers(
   ctx: WidgetResolveContext,
 ): Promise<Map<string, string[]>> {
   const groups = await ctx.cache("catalog.groups", async () => {
-    const all = await ctx.rpcClient.forPlugin(CatalogApi).getGroups();
+    const all = await ctx.rpcClient.forPlugin(CatalogApi).listGroups();
     return all.map((g) => ({ id: g.id, systemIds: g.systemIds }));
   });
   return new Map(groups.map((g) => [g.id, g.systemIds] as const));
@@ -60,7 +60,7 @@ async function labelsFor(
 ): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const all = await ctx.cache("catalog.systemNames", async () => {
-    const { systems } = await ctx.rpcClient.forPlugin(CatalogApi).getSystems();
+    const { systems } = await ctx.rpcClient.forPlugin(CatalogApi).listSystems();
     return new Map(systems.map((s) => [s.id, s.name] as const));
   });
   const out = new Map<string, string>();
@@ -98,7 +98,7 @@ async function envVisibleSystems(
 /**
  * The CURRENT effective set of catalog system ids this maintenance config
  * surfaces: `(systemIds ∪ members(groupIds)) − excludedSystemIds`, expanded from
- * the SAME live catalog source (`groupMembers` via `getGroups`) the DTO resolve
+ * the SAME live catalog source (`groupMembers` via `listGroups`) the DTO resolve
  * uses, then INTERSECTED with the page's published-environment scope. Shared by
  * `resolvePublic` (what the widget shows) and `resolveScopedSystems` (what the
  * subscriber fan-out is allowed to email about) so the two can NEVER diverge.

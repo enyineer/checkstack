@@ -48,16 +48,16 @@ describe("catalog-common AI exposure", () => {
   });
 
   it("keeps the established tool names and core flags", () => {
-    expect(exposed("getSystems").name).toBe("catalog.listSystems");
-    expect(exposed("getSystems").core).toBe(true);
-    expect(exposed("getGroups").name).toBe("catalog.listGroups");
+    expect(exposed("listSystems").name).toBe("catalog.listSystems");
+    expect(exposed("listSystems").core).toBe(true);
+    expect(exposed("listGroups").name).toBe("catalog.listGroups");
     expect(exposed("listEnvironments").name).toBe("catalog.listEnvironments");
-    expect(Boolean(exposed("getGroups").core)).toBe(false);
+    expect(Boolean(exposed("listGroups").core)).toBe(false);
   });
 
   it("derives effects from what the procedure does", () => {
     expect(exposed("getSystem").effect).toBe("read");
-    expect(exposed("getSystemLinks").effect).toBe("read");
+    expect(exposed("listSystemLinks").effect).toBe("read");
     expect(exposed("addSystemLink").effect).toBe("mutate");
     expect(exposed("updateEnvironment").effect).toBe("mutate");
     expect(exposed("setDefaultEnvironment").effect).toBe("mutate");
@@ -102,7 +102,7 @@ describe("catalog-common AI exposure", () => {
   });
 
   it("list reads accept an optional query and limit and stay callable with no input", () => {
-    for (const key of ["getSystems", "getGroups", "listEnvironments"]) {
+    for (const key of ["listSystems", "listGroups", "listEnvironments"]) {
       const schema = (
         procedures[key]["~orpc"] as unknown as {
           inputSchema: {

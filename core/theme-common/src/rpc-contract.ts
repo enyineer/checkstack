@@ -43,7 +43,7 @@ export const themeContract = {
   })
     .input(
       z.object({
-        theme: ThemeSchema,
+        theme: ThemeSchema.describe("light, dark or system (follow the device)."),
       })
     )
     .output(z.void()),

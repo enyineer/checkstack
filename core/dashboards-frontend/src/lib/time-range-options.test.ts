@@ -1,5 +1,5 @@
+import { TIME_RANGE_PRESETS } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
-import { TIME_RANGE_PRESETS } from "@checkstack/dashboards-common";
 import {
   parseTimeRangeKey,
   timeRangeKey,

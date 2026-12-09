@@ -181,10 +181,10 @@ const HealthCheckIDEPageContent = () => {
   // Systems, for the assignment picker (create mode) AND the "System:" preview
   // picker (both modes). This used to be create-mode only, which is why editing
   // an existing check offered no `{{ system.metadata.* }}` preview or
-  // autocomplete at all. `getSystems` returns only systems the caller may read,
+  // autocomplete at all. `listSystems` returns only systems the caller may read,
   // so the picker can never offer one the backend would refuse.
   const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.getSystems.useQuery({});
+    catalogClient.listSystems.useQuery({});
   const systems = useMemo(
     () =>
       (systemsData?.systems ?? []).map((s) => ({
@@ -201,7 +201,7 @@ const HealthCheckIDEPageContent = () => {
   // environments; otherwise the config may later be assigned to many systems,
   // so a global picker over all environments is acceptable.
   const { data: systemEnvironments = [] } =
-    catalogClient.getSystemEnvironments.useQuery(
+    catalogClient.listSystemEnvironments.useQuery(
       { systemId: systemIdFromUrl ?? "" },
       { enabled: !!systemIdFromUrl },
     );

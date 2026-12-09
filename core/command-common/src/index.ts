@@ -11,7 +11,7 @@ export * from "./rpc-contract";
  */
 export const CommandApi = createClientDefinition(
   commandContract,
-  pluginMetadata
+  pluginMetadata,
 );
 
 // =============================================================================
@@ -40,12 +40,16 @@ export function filterByAccessRules<
   T extends {
     requiredAccessRules?: string[];
     manageCapability?: { objectType: string; parentType?: string };
-  }
->(
-  items: T[],
-  userAccessRules: string[],
-  manageableTypes: ReadonlySet<string> = new Set()
-): T[] {
+  },
+>({
+  items,
+  userAccessRules,
+  manageableTypes = new Set(),
+}: {
+  items: T[];
+  userAccessRules: string[];
+  manageableTypes?: ReadonlySet<string>;
+}): T[] {
   // Wildcard access rule means access to everything
   const hasWildcard = userAccessRules.includes("*");
 

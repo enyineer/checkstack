@@ -42,7 +42,7 @@ export const AssignToSystemPanel: React.FC<AssignToSystemPanelProps> = ({
   const [query, setQuery] = useState("");
 
   const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.getSystems.useQuery({});
+    catalogClient.listSystems.useQuery({});
   const systems: SystemItem[] = useMemo(
     () => systemsData?.systems ?? [],
     [systemsData],

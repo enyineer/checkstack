@@ -14,8 +14,8 @@ export const loadCatalogStatusPageScope: StatusPageScopeSourceMetadata["loadScop
   async ({ rpcApi }): Promise<StatusPageScopeOptions> => {
     const catalog = rpcApi.forPlugin(CatalogApi);
     const [{ systems }, groups, environments] = await Promise.all([
-      catalog.getSystems({}),
-      catalog.getGroups({}),
+      catalog.listSystems({}),
+      catalog.listGroups({}),
       catalog.listEnvironments({}),
     ]);
     return {

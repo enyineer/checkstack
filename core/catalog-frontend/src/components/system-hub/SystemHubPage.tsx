@@ -141,7 +141,7 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
 
   // Systems > group > system: the first group by browse order (a system may
   // belong to several; the crumb names one stable choice).
-  const { data: groups } = catalogClient.getSystemGroups.useQuery({
+  const { data: groups } = catalogClient.listSystemGroups.useQuery({
     systemId: system.id,
   });
   // The crumb links to the Systems list filtered to the group; further groups

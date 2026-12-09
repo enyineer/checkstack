@@ -1,3 +1,4 @@
+import { REFRESH_INTERVALS } from "@checkstack/common";
 import React, { useId, useState } from "react";
 import { Copy, Download, Trash2 } from "lucide-react";
 import {
@@ -14,13 +15,7 @@ import {
   useToast,
   toastSuccess,
 } from "@checkstack/ui";
-import {
-  REFRESH_INTERVALS,
-  toDashboardExport,
-  type Dashboard,
-  type DashboardSettings,
-  type DashboardVisibility,
-} from "@checkstack/dashboards-common";
+import { toDashboardExport, type Dashboard, type DashboardSettings, type DashboardVisibility } from "@checkstack/dashboards-common";
 import { SelectField } from "./option-fields";
 import { SharingSection } from "./SharingSection";
 import {

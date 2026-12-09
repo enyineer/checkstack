@@ -19,7 +19,7 @@ export const HealthCheckLandingStat: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   const scope = useGlobalScope();
 
-  const systemsQuery = catalogClient.getSystems.useQuery({});
+  const systemsQuery = catalogClient.listSystems.useQuery({});
   const systemIds = useMemo(
     () => (systemsQuery.data?.systems ?? []).map((system) => system.id),
     [systemsQuery.data],

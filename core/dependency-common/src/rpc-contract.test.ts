@@ -23,16 +23,16 @@ function metaFor(procName: keyof typeof dependencyContract): ProcedureMetadata {
 
 describe("dependencyContract instanceAccess wiring", () => {
   // -------------------------------------------------------------------------
-  // getWarnings — bulk record endpoint; keys ARE systemIds
+  // getBulkWarnings — bulk record endpoint; keys ARE systemIds
   // -------------------------------------------------------------------------
-  describe("getWarnings", () => {
+  describe("getBulkWarnings", () => {
     test("carries instanceAccess.recordKey = 'warnings'", () => {
-      const meta = metaFor("getWarnings");
+      const meta = metaFor("getBulkWarnings");
       expect(meta.instanceAccess).toEqual({ recordKey: "warnings" });
     });
 
     test("does not carry idParam (would clash with recordKey semantics)", () => {
-      const meta = metaFor("getWarnings");
+      const meta = metaFor("getBulkWarnings");
       expect(meta.instanceAccess?.idParam).toBeUndefined();
     });
   });
@@ -54,21 +54,21 @@ describe("dependencyContract instanceAccess wiring", () => {
   });
 
   // -------------------------------------------------------------------------
-  // getDependencies — already wired; regression guard
+  // listSystemDependencies — already wired; regression guard
   // -------------------------------------------------------------------------
-  describe("getDependencies (existing wiring — regression guard)", () => {
+  describe("listSystemDependencies (existing wiring — regression guard)", () => {
     test("carries instanceAccess.idParam = 'systemId'", () => {
-      const meta = metaFor("getDependencies");
+      const meta = metaFor("listSystemDependencies");
       expect(meta.instanceAccess).toEqual({ idParam: "systemId" });
     });
   });
 
   // -------------------------------------------------------------------------
-  // getAllDependencies — global topology map, intentionally unscoped
+  // listDependencies — global topology map, intentionally unscoped
   // -------------------------------------------------------------------------
-  describe("getAllDependencies (intentionally unscoped)", () => {
+  describe("listDependencies (intentionally unscoped)", () => {
     test("carries no instanceAccess (full topology, map-rule gated)", () => {
-      const meta = metaFor("getAllDependencies");
+      const meta = metaFor("listDependencies");
       expect(meta.instanceAccess).toBeUndefined();
     });
   });
@@ -95,7 +95,7 @@ describe("dependencyContract instanceAccess wiring", () => {
       // filter itself has gone stale.
       expect(mapGated).toEqual(
         expect.arrayContaining([
-          "getAllDependencies",
+          "listDependencies",
           "getNodePositions",
           "saveNodePositions",
         ]),
@@ -106,8 +106,8 @@ describe("dependencyContract instanceAccess wiring", () => {
       }
     });
 
-    test("getAllDependencies stays 'authenticated' (users AND application principals for the AI projection)", () => {
-      expect(metaFor("getAllDependencies").userType).toBe("authenticated");
+    test("listDependencies stays 'authenticated' (users AND application principals for the AI projection)", () => {
+      expect(metaFor("listDependencies").userType).toBe("authenticated");
     });
   });
 
@@ -154,5 +154,70 @@ describe("dependencyContract instanceAccess wiring", () => {
         },
       });
     });
+  });
+});
+
+describe("dependencyContract input bounds and names", () => {
+  function inputFor(procName: keyof typeof dependencyContract) {
+    const procedure = dependencyContract[procName] as unknown as Record<
+      string,
+      unknown
+    >;
+    const orpc = procedure["~orpc"] as {
+      inputSchema?: { safeParse: (v: unknown) => { success: boolean } };
+    };
+    if (!orpc.inputSchema) throw new Error(`${String(procName)} has no input`);
+    return orpc.inputSchema;
+  }
+
+  test("getBulkWarnings caps systemIds at 500", () => {
+    const schema = inputFor("getBulkWarnings");
+    expect(
+      schema.safeParse({
+        systemIds: Array.from({ length: 501 }, (_, i) => `s${i}`),
+      }).success,
+    ).toBe(false);
+    expect(schema.safeParse({ systemIds: ["s1"] }).success).toBe(true);
+  });
+
+  test("createDependency bounds label and scope cells", () => {
+    const schema = inputFor("createDependency");
+    const base = {
+      sourceSystemId: "a",
+      targetSystemId: "b",
+      impactType: "degraded",
+    };
+    expect(schema.safeParse({ ...base, label: "l".repeat(501) }).success).toBe(
+      false,
+    );
+    expect(
+      schema.safeParse({
+        ...base,
+        healthCheckRules: Array.from({ length: 101 }, () => ({
+          overrideImpactType: "degraded",
+        })),
+      }).success,
+    ).toBe(false);
+    expect(schema.safeParse(base).success).toBe(true);
+  });
+
+  test("saveNodePositions rejects non-finite coordinates", () => {
+    const schema = inputFor("saveNodePositions");
+    expect(
+      schema.safeParse({ positions: [{ systemId: "a", x: Infinity, y: 0 }] })
+        .success,
+    ).toBe(false);
+    expect(
+      schema.safeParse({ positions: [{ systemId: "a", x: 1, y: 2 }] }).success,
+    ).toBe(true);
+  });
+
+  test("list reads are named list*", () => {
+    const keys = Object.keys(dependencyContract);
+    expect(keys).toContain("listDependencies");
+    expect(keys).toContain("listSystemDependencies");
+    expect(keys).not.toContain("getAllDependencies");
+    expect(keys).not.toContain("getDependencies");
+    expect(keys).not.toContain("getWarnings");
   });
 });

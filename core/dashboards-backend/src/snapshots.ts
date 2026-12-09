@@ -1,11 +1,8 @@
+import { type ResolvedTimeRange } from "@checkstack/common";
 import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
 import type { AccessRule, PluginMetadata } from "@checkstack/common";
 import type { TriageCreatorIssueReader } from "@checkstack/triage-backend";
-import type {
-  DataFrame,
-  DataSourceQuery,
-  ResolvedTimeRange,
-} from "@checkstack/dashboards-common";
+import type { DataFrame, DataSourceQuery } from "@checkstack/dashboards-common";
 
 /**
  * The server-side WIDGET SNAPSHOT contract.

@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+const IdSchema = z.string().min(1).max(200);
+const LabelSchema = z.string().max(500);
+
 // =============================================================================
 // ENUMS
 // =============================================================================
@@ -43,8 +46,8 @@ export type DerivedState = z.infer<typeof DerivedStateSchema>;
  * rollup at the edge's own `impactType` - the default "depend on any check in
  * any environment" behaviour.
  *
- * NOTE: kept named `HealthCheckRule` / `healthCheckRules` for wire and storage
- * compatibility; conceptually it is a scope cell.
+ * NOTE: named `HealthCheckRule` / `healthCheckRules` on the wire and in GitOps
+ * manifests; conceptually it is a scope cell.
  */
 export const HealthCheckRuleSchema = z.object({
   id: z.string(),
@@ -115,9 +118,21 @@ export type DependencyWarning = z.infer<typeof DependencyWarningSchema>;
  * check-only cell omits `environmentId`, and a cell can pin both.
  */
 export const CreateHealthCheckRuleInputSchema = z.object({
-  healthCheckId: z.string().nullable().optional().default(null),
-  environmentId: z.string().nullable().optional().default(null),
-  overrideImpactType: ImpactTypeSchema,
+  healthCheckId: IdSchema.nullable()
+    .optional()
+    .default(null)
+    .describe(
+      "Health check (configuration) id of the target to watch, or null for any check.",
+    ),
+  environmentId: IdSchema.nullable()
+    .optional()
+    .default(null)
+    .describe(
+      "Environment id of the target to watch, or null for any environment.",
+    ),
+  overrideImpactType: ImpactTypeSchema.describe(
+    "Severity applied to the source when this slice of the target is affected.",
+  ),
 });
 
 /**
@@ -125,15 +140,31 @@ export const CreateHealthCheckRuleInputSchema = z.object({
  */
 export const CreateDependencyInputSchema = z
   .object({
-    sourceSystemId: z.string().min(1, "Source system is required"),
-    targetSystemId: z.string().min(1, "Target system is required"),
-    impactType: ImpactTypeSchema,
-    transitive: z.boolean().optional().default(false),
-    label: z.string().optional(),
+    sourceSystemId: IdSchema.describe(
+      "Id of the system that depends on the target (the downstream system).",
+    ),
+    targetSystemId: IdSchema.describe(
+      "Id of the system that is depended on (the upstream system).",
+    ),
+    impactType: ImpactTypeSchema.describe(
+      "How the target's status affects the source: informational, degraded or critical.",
+    ),
+    transitive: z
+      .boolean()
+      .optional()
+      .default(false)
+      .describe("Also propagate the target's own upstream problems."),
+    label: LabelSchema.optional().describe(
+      "Short note on why the dependency exists.",
+    ),
     healthCheckRules: z
       .array(CreateHealthCheckRuleInputSchema)
+      .max(100)
       .optional()
-      .default([]),
+      .default([])
+      .describe(
+        "Scope cells that restrict which health checks and environments of the target are watched. Empty watches the target's overall status.",
+      ),
   })
   .refine(
     ({ sourceSystemId, targetSystemId }) => sourceSystemId !== targetSystemId,
@@ -145,12 +176,20 @@ export type CreateDependencyInput = z.infer<typeof CreateDependencyInputSchema>;
  * Input for updating an existing dependency.
  */
 export const UpdateDependencyInputSchema = z.object({
-  id: z.string(),
-  systemId: z.string(),
-  impactType: ImpactTypeSchema.optional(),
-  transitive: z.boolean().optional(),
-  label: z.string().nullable().optional(),
-  healthCheckRules: z.array(CreateHealthCheckRuleInputSchema).optional(),
+  id: IdSchema.describe("Id of the dependency to change."),
+  systemId: IdSchema.describe(
+    "Id of the dependency's source system (the one that depends on the target).",
+  ),
+  impactType: ImpactTypeSchema.optional().describe("New impact type."),
+  transitive: z.boolean().optional().describe("New transitive setting."),
+  label: LabelSchema.nullable()
+    .optional()
+    .describe("New label, or null to clear it."),
+  healthCheckRules: z
+    .array(CreateHealthCheckRuleInputSchema)
+    .max(100)
+    .optional()
+    .describe("New scope cells (replace the old ones)."),
 });
 export type UpdateDependencyInput = z.infer<typeof UpdateDependencyInputSchema>;
 
@@ -162,8 +201,8 @@ export type UpdateDependencyInput = z.infer<typeof UpdateDependencyInputSchema>;
  * Persisted node position for the dependency map canvas.
  */
 export const NodePositionSchema = z.object({
-  systemId: z.string(),
-  x: z.number(),
-  y: z.number(),
+  systemId: IdSchema,
+  x: z.number().finite(),
+  y: z.number().finite(),
 });
 export type NodePosition = z.infer<typeof NodePositionSchema>;

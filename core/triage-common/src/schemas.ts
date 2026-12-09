@@ -1,6 +1,22 @@
 import { z } from "zod";
 import { statusKindSchema } from "@checkstack/common";
 
+/** A system id in an input: a UUID from the catalog, bounded. */
+const SystemIdInput = z
+  .string()
+  .min(1)
+  .max(200)
+  .describe("The system's id (a UUID from the catalog system list, never a name).");
+
+/** The optional environment filter shared by the Home reads. */
+const EnvironmentIdInput = z
+  .string()
+  .max(200)
+  .nullish()
+  .describe(
+    "Only systems and issues of this environment (plus environment-less ones). Find ids with the catalog environment list.",
+  );
+
 // ─── Vocabulary ──────────────────────────────────────────────────────────────
 
 /** Issue severity, worst first: `critical` > `error` > `warn` > `info`. */
@@ -160,6 +176,7 @@ export const GetIssuesInputSchema = z.object({
   /** Narrow to one system (system page banner). A system UUID, never a name. */
   systemId: z
     .string()
+    .max(200)
     .optional()
     .describe(
       "A system UUID exactly as returned by the catalog system list, never a system name.",
@@ -169,6 +186,7 @@ export const GetIssuesInputSchema = z.object({
     .array(
       z
         .string()
+        .max(200)
         .describe(
           "A system UUID exactly as returned by the catalog system list, never a system name.",
         ),
@@ -179,9 +197,15 @@ export const GetIssuesInputSchema = z.object({
       "Optional system UUIDs (from the catalog system list) to narrow the answer. If the operator names a system, resolve the name to its id first; omit to cover all systems you can see.",
     ),
   /** Only issues of this environment (plus environment-less ones). */
-  environmentId: z.string().nullish(),
-  includeSnoozed: z.boolean().optional(),
-  includeAcknowledged: z.boolean().optional(),
+  environmentId: EnvironmentIdInput,
+  includeSnoozed: z
+    .boolean()
+    .optional()
+    .describe("Also list systems the caller snoozed."),
+  includeAcknowledged: z
+    .boolean()
+    .optional()
+    .describe("Also list systems someone acknowledged."),
 });
 export type GetIssuesInput = z.infer<typeof GetIssuesInputSchema>;
 
@@ -224,23 +248,31 @@ export const GetIssueCountOutputSchema = z.object({
 export type GetIssueCountOutput = z.infer<typeof GetIssueCountOutputSchema>;
 
 export const AcknowledgeSystemInputSchema = z.object({
-  systemId: z.string().min(1),
-  note: z.string().max(280).optional(),
+  systemId: SystemIdInput,
+  note: z
+    .string()
+    .max(280)
+    .optional()
+    .describe("Optional short note shown next to the acknowledgement."),
 });
 export const AcknowledgeSystemOutputSchema = z.object({
   acknowledgement: TriageAcknowledgementSchema,
 });
 
-export const SystemIdInputSchema = z.object({ systemId: z.string().min(1) });
+export const SystemIdInputSchema = z.object({ systemId: SystemIdInput });
 export const OkOutputSchema = z.object({ ok: z.literal(true) });
 
 /** Longest snooze allowed. */
 export const MAX_SNOOZE_MS = 7 * 24 * 3_600_000;
 
 export const SnoozeSystemInputSchema = z.object({
-  systemId: z.string().min(1),
+  systemId: SystemIdInput,
   /** RFC 3339 with offset, in the future and at most 7 days ahead. */
-  until: z.iso.datetime({ offset: true }),
+  until: z.iso
+    .datetime({ offset: true })
+    .describe(
+      "When the snooze ends: RFC 3339 with an offset, in the future and at most 7 days ahead.",
+    ),
 });
 export const SnoozeSystemOutputSchema = z.object({ snoozedUntil: z.string() });
 
@@ -265,7 +297,7 @@ export const GetMyTasksInputSchema = z
     /** Home scope to read the tasks in; default as for `getIssues`. */
     scope: TriageScopeSchema.optional(),
     /** Only systems that exist in this environment (plus environment-less ones). */
-    environmentId: z.string().nullish(),
+    environmentId: EnvironmentIdInput,
   })
   .optional();
 export type GetMyTasksInput = z.infer<typeof GetMyTasksInputSchema>;

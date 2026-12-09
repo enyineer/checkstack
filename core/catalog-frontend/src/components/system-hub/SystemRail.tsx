@@ -51,7 +51,7 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
   });
   const owners = ownership.getOwnership(system.id)?.teamNames ?? [];
   // Contacts carry PII and need a signed-in caller.
-  const { data: contacts } = client.getSystemContacts.useQuery(
+  const { data: contacts } = client.listSystemContacts.useQuery(
     { systemId: system.id },
     { enabled: !!session },
   );

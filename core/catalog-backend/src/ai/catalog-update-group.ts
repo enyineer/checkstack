@@ -37,7 +37,7 @@ export interface CatalogUpdateGroupApplyResult {
  * `effect: "mutate"` - a non-destructive change, so it auto-applies in AUTO mode
  * and is confirm-gated in APPROVE mode. `dryRun` lists groups, finds the target,
  * and returns a before -> after field diff. There is no single-group fetch on the
- * contract, so the dry-run resolves it from `getGroups()`.
+ * contract, so the dry-run resolves it from `listGroups()`.
  */
 export function createCatalogUpdateGroupTool(): RegisteredAiTool<
   CatalogUpdateGroupInput,
@@ -52,7 +52,7 @@ export function createCatalogUpdateGroupTool(): RegisteredAiTool<
     rpcClient: RpcClient;
   }): Promise<AiProposalPreview<CatalogUpdateGroupInput>> => {
     const catalogClient = rpcClient.forPlugin(CatalogApi);
-    const groups = await catalogClient.getGroups();
+    const groups = await catalogClient.listGroups();
     const group = groups.find((g) => g.id === input.id);
     if (!group) {
       throw new Error(

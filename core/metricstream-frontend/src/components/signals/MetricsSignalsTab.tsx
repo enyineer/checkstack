@@ -146,7 +146,7 @@ export function MetricsSignalsTab({
   const { data: streamList } = client.listStreams.useQuery(undefined, {
     enabled: pickerKey === "stream",
   });
-  const { data: systemList } = catalogClient.getSystems.useQuery(
+  const { data: systemList } = catalogClient.listSystems.useQuery(
     {},
     {
       enabled: needsFilterOptions({

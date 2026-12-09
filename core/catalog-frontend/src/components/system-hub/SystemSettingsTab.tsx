@@ -149,12 +149,12 @@ export const SystemSettingsTab: React.FC<{
     onError: (error) => toastError(toast, "Failed to delete system", error),
   });
 
-  const { data: contacts } = client.getSystemContacts.useQuery(
+  const { data: contacts } = client.listSystemContacts.useQuery(
     { systemId: system.id },
     { enabled: !!session },
   );
-  const { data: links } = client.getSystemLinks.useQuery({ systemId: system.id });
-  const { data: groups } = client.getSystemGroups.useQuery({ systemId: system.id });
+  const { data: links } = client.listSystemLinks.useQuery({ systemId: system.id });
+  const { data: groups } = client.listSystemGroups.useQuery({ systemId: system.id });
   const metadata = normalizeMetadata(system.metadata);
   const sectionContext: SystemSettingsSectionContext = {
     system,

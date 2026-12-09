@@ -280,7 +280,7 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
   // now surface as two rows). Same query the healthcheck overview/drawer issue,
   // so the cache entry is shared when those surfaces mount alongside this one.
   const { data: systemEnvironments = [] } =
-    catalogClient.getSystemEnvironments.useQuery(
+    catalogClient.listSystemEnvironments.useQuery(
       { systemId: system.id },
       { staleTime: 30_000 },
     );

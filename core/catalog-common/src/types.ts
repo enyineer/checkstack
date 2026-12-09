@@ -100,8 +100,17 @@ export const EnvironmentSchema = z.object({
 export type Environment = z.infer<typeof EnvironmentSchema>;
 
 export const CreateEnvironmentSchema = z.object({
-  name: z.string().trim().min(1).max(200),
-  description: z.string().optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .describe("Display name of the environment, for example production."),
+  description: z
+    .string()
+    .max(10_000)
+    .optional()
+    .describe("What the environment is for."),
   metadata: z
     .record(z.string(), z.unknown())
     .optional()
@@ -115,7 +124,7 @@ export const UpdateEnvironmentSchema = CreateEnvironmentSchema.partial();
 
 export const SetDefaultEnvironmentInputSchema = z.object({
   /** The environment to make the organization default, or `null` to clear it. */
-  environmentId: z.string().min(1).nullable(),
+  environmentId: z.string().min(1).max(200).nullable(),
 });
 export type SetDefaultEnvironmentInput = z.infer<
   typeof SetDefaultEnvironmentInputSchema

@@ -628,7 +628,7 @@ export class SubscriberService {
    * SEND-TIME SCOPING IS THE PRIVACY BOUNDARY, and it is SINGLE-SOURCE: for each
    * page we ask every event-feed widget for its CURRENT effective system scope
    * via the widget's own `resolveScopedSystems`, which expands catalog groups
-   * from the SAME live source (`getGroups`) the widget renders from. So the
+   * from the SAME live source (`listGroups`) the widget renders from. So the
    * fan-out can never over- or under-deliver relative to what the page actually
    * shows: a removed system, disabled page, emptied/removed widget, changed group
    * membership, or deleted page is honored by construction, never off a stale
@@ -664,7 +664,7 @@ export class SubscriberService {
       .from(statusPages);
 
     // One memo for the WHOLE fan-out: the widget scope resolvers read the catalog
-    // (e.g. getGroups) through this cache, so the fan-out issues a single catalog
+    // (e.g. listGroups) through this cache, so the fan-out issues a single catalog
     // fetch shared across every page instead of one per page. Per-page env scope
     // is applied via a per-page ctx that shares this cache (env-visible-system
     // lookups are cache-keyed by their env set, so same-env pages still share).

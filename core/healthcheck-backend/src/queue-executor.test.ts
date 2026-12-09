@@ -79,9 +79,9 @@ const createMockCatalogClient = () => ({
   notifySystemSubscribers: mock(async () => ({ notifiedCount: 0 })),
   // Other methods not used in queue-executor
   getEntities: mock(async () => ({ systems: [], groups: [] })),
-  getSystems: mock(async () => ({ systems: [] })),
+  listSystems: mock(async () => ({ systems: [] })),
   getSystem: mock(async () => null),
-  getGroups: mock(async () => []),
+  listGroups: mock(async () => []),
   createSystem: mock(async () => ({})),
   updateSystem: mock(async () => ({})),
   deleteSystem: mock(async () => ({ success: true })),
@@ -90,7 +90,7 @@ const createMockCatalogClient = () => ({
   deleteGroup: mock(async () => ({ success: true })),
   addSystemToGroup: mock(async () => ({ success: true })),
   removeSystemFromGroup: mock(async () => ({ success: true })),
-  getViews: mock(async () => []),
+  listViews: mock(async () => []),
   createView: mock(async () => ({})),
 });
 

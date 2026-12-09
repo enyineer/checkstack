@@ -154,7 +154,7 @@ export interface StatusPageScopeSourceMetadata {
  *   component: () => null,
  *   metadata: {
  *     loadScopeOptions: async ({ rpcApi }) => {
- *       const { systems } = await rpcApi.forPlugin(CatalogApi).getSystems({});
+ *       const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});
  *       return { systems: systems.map((s) => ({ id: s.id, name: s.name })) };
  *     },
  *   },

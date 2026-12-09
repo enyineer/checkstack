@@ -37,7 +37,7 @@ export const dependencyAccess = {
    *
    * Authenticated-only BY CONSTRUCTION: the map exposes the entire system
    * topology, so anonymous visitors never get it. No map proc is `public`
-   * (see `getAllDependencies` / the node-position procs), which keeps this
+   * (see `listDependencies` / the node-position procs), which keeps this
    * rule out of the anonymous-usable set - the role editor and auth-backend
    * refuse to grant it to the anonymous role. Authenticated users get it by
    * default (`isDefault`). Per-system dependency warnings stay on the public

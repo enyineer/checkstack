@@ -1,11 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import {
+  AcknowledgeSystemInputSchema,
+  GetIssuesInputSchema,
   GetIssuesOutputSchema,
   SnoozeSystemInputSchema,
   TriageIssueDraftSchema,
   type GetIssuesOutput,
 } from "./schemas";
 import { projectIssuesForModel } from "./ai-projection";
+import { SearchWallLinkSystemsInputSchema } from "./wall";
 import {
   SEVERITY_RANK,
   severityToTone,
@@ -142,5 +145,38 @@ describe("projectIssuesForModel", () => {
   it("returns an unexpected shape unchanged", () => {
     const odd = { something: "else" };
     expect(projectIssuesForModel(odd)).toBe(odd);
+  });
+});
+
+describe("W6 input bounds", () => {
+  it("bounds system ids and the environment filter on the Home reads", () => {
+    const tooLong = "x".repeat(201);
+    expect(
+      GetIssuesInputSchema.safeParse({ systemId: tooLong }).success,
+    ).toBe(false);
+    expect(
+      GetIssuesInputSchema.safeParse({ environmentId: tooLong }).success,
+    ).toBe(false);
+    expect(GetIssuesInputSchema.safeParse({ systemIds: [tooLong] }).success).toBe(
+      false,
+    );
+    expect(GetIssuesInputSchema.safeParse({ systemId: "sys-1" }).success).toBe(
+      true,
+    );
+    expect(AcknowledgeSystemInputSchema.safeParse({ systemId: tooLong }).success).toBe(
+      false,
+    );
+  });
+
+  it("pages the wall-link system picker with a default and a max", () => {
+    const defaults = SearchWallLinkSystemsInputSchema.parse({});
+    expect(defaults.limit).toBe(25);
+    expect(defaults.offset).toBe(0);
+    expect(
+      SearchWallLinkSystemsInputSchema.safeParse({ limit: 101 }).success,
+    ).toBe(false);
+    expect(
+      SearchWallLinkSystemsInputSchema.safeParse({ offset: 100_001 }).success,
+    ).toBe(false);
   });
 });

@@ -87,7 +87,7 @@ export function HealthCheckSystemOverview(props: SlotProps) {
   // when there is no systemId (can't happen here, but defensively typed so
   // React Query doesn't fetch in a unit test).
   const { data: assignedEnvironments = [], isLoading: assignedEnvsLoading } =
-    catalogClient.getSystemEnvironments.useQuery(
+    catalogClient.listSystemEnvironments.useQuery(
       { systemId },
       { enabled: !!systemId },
     );

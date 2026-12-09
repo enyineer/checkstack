@@ -44,7 +44,7 @@ export interface HealthCheckOverviewItem {
   environmentId?: string | null;
   /**
    * Human-readable env name for an env-scoped row. The overview fetches the
-   * system's `getSystemEnvironments` and resolves the env id → name here so
+   * system's `listSystemEnvironments` and resolves the env id → name here so
    * each row carries a stable operator-facing label.
    */
   environmentName?: string;

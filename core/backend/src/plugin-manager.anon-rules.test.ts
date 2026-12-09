@@ -18,7 +18,7 @@ describe("collectAnonymousUsableRuleIds", () => {
   test("includes rules required by a public procedure (qualified id)", () => {
     const contracts = [
       { getIncidents: proc("public", [incidentRead]) },
-      { getSystems: proc("public", [catalogRead]) },
+      { listSystems: proc("public", [catalogRead]) },
     ];
     expect(collectAnonymousUsableRuleIds(contracts).sort()).toEqual([
       "catalog.system.read",

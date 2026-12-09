@@ -108,8 +108,8 @@ function makeCtx(args: {
         createdAt: new Date(),
         updatedAt: new Date(),
       })),
-    getGroups: async () => [],
-    getSystems: async () => ({ systems }),
+    listGroups: async () => [],
+    listSystems: async () => ({ systems }),
     listIncidents: async () => ({ incidents }),
     getBulkIncidentUpdates: async ({
       incidentIds,

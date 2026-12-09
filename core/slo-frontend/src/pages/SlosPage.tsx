@@ -73,7 +73,7 @@ const SlosPageContent: React.FC = () => {
   );
 
   const objectivesQuery = sloClient.listObjectives.useQuery({});
-  const systemsQuery = catalogClient.getSystems.useQuery({});
+  const systemsQuery = catalogClient.listSystems.useQuery({});
   const objectives = useMemo(
     () => objectivesQuery.data?.objectives ?? [],
     [objectivesQuery.data],

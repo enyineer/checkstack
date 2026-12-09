@@ -1,3 +1,13 @@
+import {
+  REFRESH_INTERVALS,
+  TIME_RANGE_PRESETS,
+  TimeExpressionSchema,
+  describeTimeRange,
+  isRelativeTimeRange,
+  zoomOutTimeRange,
+  type ResolvedTimeRange,
+  type TimeRange,
+} from "@checkstack/common";
 import React, { useState } from "react";
 import { ChevronDown, Clock, RefreshCw, ZoomOut } from "lucide-react";
 import {
@@ -10,16 +20,6 @@ import {
   cn,
   usePerformance,
 } from "@checkstack/ui";
-import {
-  REFRESH_INTERVALS,
-  TIME_RANGE_PRESETS,
-  TimeExpressionSchema,
-  describeTimeRange,
-  isRelativeTimeRange,
-  zoomOutTimeRange,
-  type ResolvedTimeRange,
-  type TimeRange,
-} from "@checkstack/dashboards-common";
 import { formatTimestamp } from "../lib/format";
 
 /** Absolute ranges show their actual bounds; relative ones their label. */
@@ -50,16 +50,17 @@ const CustomRangeForm: React.FC<{
         if (fromOk && toOk) onApply({ from, to });
       }}
     >
-      <p className="text-xs font-medium text-muted-foreground">
-        Custom range
-      </p>
+      <p className="text-xs font-medium text-muted-foreground">Custom range</p>
       <label className="block space-y-1">
         <span className="text-xs text-muted-foreground">From</span>
         <Input
           value={from}
           onChange={(e) => setFrom(e.target.value)}
           aria-invalid={!fromOk}
-          className={cn("h-8 font-mono text-xs", !fromOk && "border-destructive")}
+          className={cn(
+            "h-8 font-mono text-xs",
+            !fromOk && "border-destructive",
+          )}
         />
       </label>
       <label className="block space-y-1">
@@ -72,10 +73,16 @@ const CustomRangeForm: React.FC<{
         />
       </label>
       <p className="text-[11px] leading-snug text-muted-foreground">
-        Use <code className="font-mono">now</code>, <code className="font-mono">now-6h</code>,{" "}
+        Use <code className="font-mono">now</code>,{" "}
+        <code className="font-mono">now-6h</code>,{" "}
         <code className="font-mono">now-7d</code> or an ISO timestamp.
       </p>
-      <Button type="submit" size="sm" className="w-full" disabled={!fromOk || !toOk}>
+      <Button
+        type="submit"
+        size="sm"
+        className="w-full"
+        disabled={!fromOk || !toOk}
+      >
         Apply time range
       </Button>
     </form>
@@ -99,20 +106,31 @@ export const TimeRangePicker: React.FC<{
         <PopoverTrigger asChild>
           <Button variant="outline" size="sm" className="gap-2 rounded-r-none">
             <Clock className="h-4 w-4 text-muted-foreground" />
-            <span className="max-w-[18rem] truncate">{rangeLabel({ range, resolved })}</span>
+            <span className="max-w-[18rem] truncate">
+              {rangeLabel({ range, resolved })}
+            </span>
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-[min(30rem,calc(100vw-2rem))] p-0">
+        <PopoverContent
+          align="end"
+          className="w-[min(30rem,calc(100vw-2rem))] p-0"
+        >
           {/* Stacked on phones (presets under the custom range), side by side from sm. */}
           <div className="grid divide-y divide-border sm:grid-cols-[1fr_11rem] sm:divide-x sm:divide-y-0">
             <div className="p-4">
               {/* Remount on open so the form starts from the current range. */}
-              <CustomRangeForm key={`${range.from}|${range.to}`} range={range} onApply={apply} />
+              <CustomRangeForm
+                key={`${range.from}|${range.to}`}
+                range={range}
+                onApply={apply}
+              />
             </div>
             <div className="max-h-80 overflow-y-auto p-1">
               {TIME_RANGE_PRESETS.map((preset) => {
-                const active = preset.range.from === range.from && preset.range.to === range.to;
+                const active =
+                  preset.range.from === range.from &&
+                  preset.range.to === range.to;
                 return (
                   <button
                     key={preset.label}
@@ -166,7 +184,9 @@ export const RefreshPicker: React.FC<{
           className="rounded-r-none px-2"
           onClick={onRefresh}
         >
-          <RefreshCw className={cn("h-4 w-4", fetching && !isLowPower && "animate-spin")} />
+          <RefreshCw
+            className={cn("h-4 w-4", fetching && !isLowPower && "animate-spin")}
+          />
         </Button>
       </Tooltip>
       <Popover open={open} onOpenChange={setOpen}>
@@ -180,12 +200,16 @@ export const RefreshPicker: React.FC<{
               refreshSeconds > 0 && "text-primary",
             )}
           >
-            {refreshSeconds > 0 && <span className="text-xs">{current?.label}</span>}
+            {refreshSeconds > 0 && (
+              <span className="text-xs">{current?.label}</span>
+            )}
             <ChevronDown className="h-3.5 w-3.5" />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-36 p-1">
-          <p className="px-3 py-1.5 text-xs font-medium text-muted-foreground">Auto refresh</p>
+          <p className="px-3 py-1.5 text-xs font-medium text-muted-foreground">
+            Auto refresh
+          </p>
           {REFRESH_INTERVALS.map((interval) => (
             <button
               key={interval.seconds}
@@ -196,7 +220,8 @@ export const RefreshPicker: React.FC<{
               }}
               className={cn(
                 "block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-accent",
-                interval.seconds === refreshSeconds && "bg-hover font-medium text-foreground",
+                interval.seconds === refreshSeconds &&
+                  "bg-hover font-medium text-foreground",
               )}
             >
               {interval.label}

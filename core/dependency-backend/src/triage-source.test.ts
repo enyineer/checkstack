@@ -40,7 +40,7 @@ function stubCatalogClient(
   systems: Array<{ id: string; name: string }>,
 ): InferClient<typeof CatalogApi> {
   return {
-    getSystems: async () => ({ systems }),
+    listSystems: async () => ({ systems }),
   } as unknown as InferClient<typeof CatalogApi>;
 }
 

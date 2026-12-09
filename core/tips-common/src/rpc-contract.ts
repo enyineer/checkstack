@@ -118,7 +118,9 @@ export const tipsContract = {
   })
     .input(
       z.object({
-        tipId: TipIdSchema,
+        tipId: TipIdSchema.describe(
+          "Id of the tip to dismiss, as pluginId.localTipId.",
+        ),
       }),
     )
     .output(z.void()),
@@ -141,7 +143,13 @@ export const tipsContract = {
   })
     .input(
       z.object({
-        tipIds: z.array(TipIdSchema).optional(),
+        tipIds: z
+          .array(TipIdSchema)
+          .max(500)
+          .optional()
+          .describe(
+            "Tip ids to bring back. Omit to bring back every dismissed tip.",
+          ),
       }),
     )
     .output(z.void()),

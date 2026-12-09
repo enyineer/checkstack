@@ -11,6 +11,9 @@ import {
   UpdateDashboardInputSchema,
 } from "./schemas";
 
+/** A dashboard or system id in an input: non-empty and bounded. */
+const IdSchema = z.string().min(1).max(200);
+
 /**
  * RPC contract for system dashboards.
  *
@@ -63,7 +66,7 @@ export const dashboardsContract = {
     },
     accessNote: { summary: "rows are narrowed by `canViewDashboard`: the caller sees a dashboard when a team grant, the global manage rule, or its visibility (authenticated, one of its roles, public) allows it, and its catalog system (if any) is readable." },
   })
-    .input(z.object({ systemId: z.string().min(1) }))
+    .input(z.object({ systemId: IdSchema.describe("Id of the system.") }))
     .output(z.object({ dashboards: z.array(DashboardSummarySchema) })),
 
   /**
@@ -83,7 +86,7 @@ export const dashboardsContract = {
     instanceAccess: { global: true },
     accessNote: { summary: "returns null unless `canViewDashboard` allows it: a team grant, the global manage rule, or its visibility (authenticated, one of its roles, public), and its catalog system (if any) is readable." },
   })
-    .input(z.object({ id: z.string().min(1) }))
+    .input(z.object({ id: IdSchema.describe("Id of the dashboard.") }))
     .output(DashboardSchema.nullable()),
 
   /**
@@ -105,7 +108,7 @@ export const dashboardsContract = {
         "returns the dashboard only when its visibility is `public` and its catalog system (if any) is readable by the caller; null otherwise.",
     },
   })
-    .input(z.object({ id: z.string().min(1) }))
+    .input(z.object({ id: IdSchema.describe("Id of the dashboard.") }))
     .output(DashboardSchema.nullable()),
 
   /**
@@ -159,7 +162,7 @@ export const dashboardsContract = {
     instanceAccess: { idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string().min(1) }))
+    .input(z.object({ id: IdSchema.describe("Id of the dashboard.") }))
     .output(z.object({ success: z.boolean() })),
 
   /**
@@ -197,7 +200,7 @@ export const dashboardsContract = {
       summary: "only a dashboard the caller can view (`canViewDashboard`) can be pinned.",
     },
   })
-    .input(z.object({ dashboardId: z.string().min(1) }))
+    .input(z.object({ dashboardId: IdSchema.describe("Id of the dashboard.") }))
     .output(z.object({ success: z.boolean() })),
 
   /** Drop the caller's personal home choice (back to the organization default). */
@@ -229,7 +232,11 @@ export const dashboardsContract = {
     access: [dashboardsAccess.dashboard.manage],
     instanceAccess: { global: true },
   })
-    .input(z.object({ dashboardId: z.string().min(1).nullable() }))
+    .input(z.object({
+      dashboardId: IdSchema.nullable().describe(
+        "Id of the dashboard, or null to clear it.",
+      ),
+    }))
     .output(z.object({ success: z.boolean() })),
 };
 
