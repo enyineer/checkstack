@@ -64,50 +64,39 @@ describe("dependencyContract instanceAccess wiring", () => {
   });
 
   // -------------------------------------------------------------------------
-  // listDependencies — global topology map, intentionally unscoped
+  // listDependencies - the global topology map. Same data and the same rule as
+  // the per-system lists ("View dependencies"), so a guest holding the rule may
+  // open it; the handler narrows edges to systems the caller can read.
   // -------------------------------------------------------------------------
-  describe("listDependencies (intentionally unscoped)", () => {
-    test("carries no instanceAccess (full topology, map-rule gated)", () => {
+  describe("listDependencies (the map, one capability with the per-system list)", () => {
+    test("is deliberately unscoped (handler narrows edges to readable systems)", () => {
       const meta = metaFor("listDependencies");
-      expect(meta.instanceAccess).toBeUndefined();
+      expect(meta.instanceAccess).toEqual({ global: true });
     });
-  });
 
-  // -------------------------------------------------------------------------
-  // The map is authenticated-only BY CONSTRUCTION: a rule is anonymous-usable
-  // iff at least one proc requiring it is `public` (plugin-manager's
-  // getAnonymousUsableAccessRuleIds). If any map-gated proc regresses to
-  // `public`, `dependency.map.read` becomes grantable to the anonymous role
-  // and the full system topology leaks to guests.
-  // -------------------------------------------------------------------------
-  describe("map-rule procs are never public (anonymous cannot hold the map rule)", () => {
-    const procNames = Object.keys(dependencyContract) as Array<
-      keyof typeof dependencyContract
-    >;
+    test("is public and needs dependency.read, like the per-system list", () => {
+      const meta = metaFor("listDependencies");
+      expect(meta.userType).toBe("public");
+      expect(meta.access?.map((rule) => rule.id)).toEqual([
+        dependencyAccess.dependency.read.id,
+      ]);
+    });
 
-    test("every proc requiring dependency.map is a non-public userType", () => {
-      const mapGated = procNames.filter((name) =>
+    test("no procedure enforces the deprecated map rule any more", () => {
+      const names = Object.keys(dependencyContract) as Array<
+        keyof typeof dependencyContract
+      >;
+      const gated = names.filter((name) =>
         metaFor(name).access?.some(
           (rule) => rule.id === dependencyAccess.map.id,
         ),
       );
-      // Guard the guard: the known map procs must actually be found, or the
-      // filter itself has gone stale.
-      expect(mapGated).toEqual(
-        expect.arrayContaining([
-          "listDependencies",
-          "getNodePositions",
-          "saveNodePositions",
-        ]),
-      );
-      for (const name of mapGated) {
-        expect(metaFor(name).userType).not.toBe("public");
-        expect(metaFor(name).userType).not.toBe("anonymous");
-      }
+      expect(gated).toEqual([]);
     });
 
-    test("listDependencies stays 'authenticated' (users AND application principals for the AI projection)", () => {
-      expect(metaFor("listDependencies").userType).toBe("authenticated");
+    test("per-user node positions stay signed-in only", () => {
+      expect(metaFor("getNodePositions").userType).toBe("user");
+      expect(metaFor("saveNodePositions").userType).toBe("user");
     });
   });
 

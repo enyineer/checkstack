@@ -127,7 +127,7 @@ export async function executeTool({
       `Tool "${tool.name}" is not available over ${transport}.`,
     );
   }
-  if (!resolver.isAllowed({ principal, tool, transport })) {
+  if (!(await resolver.isAllowedAsync({ principal, tool, transport }))) {
     throw new ToolExecutionError("forbidden", `Forbidden: ${tool.name}`);
   }
 

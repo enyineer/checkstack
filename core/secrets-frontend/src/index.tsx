@@ -12,8 +12,9 @@ import { KeyRound } from "lucide-react";
  * Frontend plugin for the Secrets platform.
  *
  * Route: `/settings/secrets` -> Settings > Organization > Secrets (list with
- * usage, owner team and rotation; storage backend). Gated on `secrets.manage`
- * or a team grant on a secret.
+ * usage, owner team and rotation; storage backend). Reachable with
+ * `secrets.read` (the list reads are `typeScoped` on the read rule) or a team
+ * grant on a secret; write controls are gated per row / per action inside.
  *
  * Secret VALUES are write-only: the create/rotate forms accept a value but
  * no endpoint ever returns one. The list shows only name + metadata +
@@ -28,7 +29,7 @@ export default createFrontendPlugin({
         import("./pages/SecretsSettingsPage").then((m) => ({
           default: m.SecretsSettingsPage,
         })),
-      accessRule: secretsAccess.secret.manage,
+      accessRule: secretsAccess.secret.read,
       // Team-scoped secret owners reach the page through their team grant.
       manageCapability: { objectType: secretsResourceTypes.secret },
       nav: {
@@ -42,7 +43,7 @@ export default createFrontendPlugin({
         import("./pages/SecretDetailPage").then((m) => ({
           default: m.SecretDetailPage,
         })),
-      accessRule: secretsAccess.secret.manage,
+      accessRule: secretsAccess.secret.read,
       manageCapability: { objectType: secretsResourceTypes.secret },
     },
   ],

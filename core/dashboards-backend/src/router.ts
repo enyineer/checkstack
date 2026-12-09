@@ -8,12 +8,27 @@ import { dashboardsContract } from "@checkstack/dashboards-common";
 import type { DashboardService } from "./service";
 import { GLOBAL_HOME_SCOPE, toSummary, userHomeScope } from "./service";
 import { filterDashboardsForCaller, resolveHomeDashboard } from "./read-access";
+import { computePublicAccessGaps } from "./public-access-gaps";
+import type { CapabilityDefinition } from "@checkstack/common";
+import type { DashboardDataSourceSpec } from "@checkstack/dashboards-common";
 
 function callerUserId(user: RpcContext["user"]): string | null {
   return user && user.type === "user" ? user.id : null;
 }
 
-export function createRouter({ service }: { service: DashboardService }) {
+export function createRouter({
+  service,
+  getDataSource = (): undefined => {
+    return;
+  },
+  getCapabilities = () => [],
+}: {
+  service: DashboardService;
+  /** Registered data source by id (building blocks). */
+  getDataSource?: (id: string) => DashboardDataSourceSpec | undefined;
+  /** Every capability registered on this instance. */
+  getCapabilities?: () => CapabilityDefinition[];
+}) {
   const os = implement(dashboardsContract)
     .$context<RpcContext>()
     .use(correlationMiddleware)
@@ -52,6 +67,20 @@ export function createRouter({ service }: { service: DashboardService }) {
       });
       return visible ?? null;
     }),
+
+    getPublicAccessGaps: os.getPublicAccessGaps.handler(
+      async ({ input, context }) => {
+        const anonymousRules = await context.auth.getAnonymousAccessRules();
+        return {
+          gaps: computePublicAccessGaps({
+            dataSourceIds: input.dataSourceIds,
+            getDataSource,
+            capabilities: getCapabilities(),
+            anonymousRules,
+          }),
+        };
+      },
+    ),
 
     getPublishedDashboard: os.getPublishedDashboard.handler(
       async ({ input, context }) => {

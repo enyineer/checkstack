@@ -3,7 +3,7 @@ import fs from "node:fs";
 import type { Hono } from "hono";
 import { z } from "zod";
 import { eq, and } from "drizzle-orm";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase, ShutdownHook } from "@checkstack/backend-api";
 import {
   coreServices,
   BackendPlugin,
@@ -13,7 +13,6 @@ import {
   Deps,
   ResolvedDeps,
   coreHooks,
-  HookSubscribeOptions,
   RpcContext,
 } from "@checkstack/backend-api";
 import type { AccessRule, InstanceAccessConfig } from "@checkstack/common";
@@ -41,8 +40,13 @@ import {
 import type { ExtensionPointManager } from "./extension-points";
 import { Router } from "@orpc/server";
 import { AnyContractRouter } from "@orpc/contract";
-import type { PluginMetadata } from "@checkstack/common";
+import type {
+  CapabilityDefinition,
+  PluginMetadata,
+} from "@checkstack/common";
+import { assertCapabilitiesOwnedBy } from "./capability-registration";
 import { createScopedDb } from "../utils/scoped-db";
+import { createPluginOnHook } from "./plugin-on-hook";
 import { registerVersionedRouter } from "./versioned-router";
 
 export interface PluginLoaderDeps {
@@ -52,6 +56,9 @@ export interface PluginLoaderDeps {
   extensionPointManager: ExtensionPointManager;
   registeredAccessRules: (AccessRule & { pluginId: string })[];
   getAllAccessRules: () => AccessRule[];
+  /** Backing list of every registered capability (appended by `registerCapabilities`). */
+  registeredCapabilities: CapabilityDefinition[];
+  getAllCapabilities: () => CapabilityDefinition[];
   getAnonymousUsableAccessRuleIds: () => string[];
   getResourceKinds: () => {
     resourceType: string;
@@ -68,6 +75,10 @@ export interface PluginLoaderDeps {
    * Map of pluginId -> cleanup handlers (stored in registration order, executed LIFO)
    */
   cleanupHandlers: Map<string, Array<() => Promise<void>>>;
+  /** Map of pluginId -> shutdown hooks (registration order, run LIFO at shutdown). */
+  shutdownHooks: Map<string, ShutdownHook[]>;
+  /** Receives the topological init order once it is known (for shutdown ordering). */
+  onInitOrder?: (sortedIds: string[]) => void;
   /**
    * Map of pluginId -> contract for OpenAPI generation.
    */
@@ -231,6 +242,13 @@ export function registerPlugin({
         `   -> Registered ${prefixed.length} access rules for ${pluginId}`,
       );
     },
+    registerCapabilities: (capabilities) => {
+      assertCapabilitiesOwnedBy({ pluginId, capabilities });
+      deps.registeredCapabilities.push(...capabilities);
+      rootLogger.debug(
+        `   -> Registered ${capabilities.length} capabilities for ${pluginId}`,
+      );
+    },
     registerRouter: (
       router: Router<AnyContractRouter, RpcContext>,
       contract: AnyContractRouter,
@@ -254,8 +272,15 @@ export function registerPlugin({
       deps.cleanupHandlers.set(pluginId, existing);
       rootLogger.debug(`   -> Registered cleanup handler for ${pluginId}`);
     },
+    registerShutdownHook: (hook: ShutdownHook) => {
+      const existing = deps.shutdownHooks.get(pluginId) || [];
+      existing.push(hook);
+      deps.shutdownHooks.set(pluginId, existing);
+      rootLogger.debug(`   -> Registered shutdown hook '${hook.name}' for ${pluginId}`);
+    },
     pluginManager: {
       getAllAccessRules: () => deps.getAllAccessRules(),
+      getAllCapabilities: () => deps.getAllCapabilities(),
       getAnonymousUsableAccessRuleIds: () =>
         deps.getAnonymousUsableAccessRuleIds(),
       getResourceKinds: () => deps.getResourceKinds(),
@@ -416,6 +441,7 @@ export async function loadPlugins({
   });
   const sortedIds = sortPlugins({ pendingInits, providedBy, logger });
   rootLogger.debug(`✅ Initialization Order: ${sortedIds.join(" -> ")}`);
+  deps.onInitOrder?.(sortedIds);
 
   // Register /api/* (oRPC wire format) and /rest/* (REST/OpenAPI shape) routes
   // BEFORE plugin initialization. Both routes share the same plugin RPC routers
@@ -756,18 +782,15 @@ export async function loadPlugins({
         const eventBus = await deps.registry.get(coreServices.eventBus, {
           pluginId: "core",
         });
-        resolvedDeps["onHook"] = <T>(
-          hook: { id: string },
-          listener: (payload: T) => Promise<void>,
-          options?: HookSubscribeOptions,
-        ) => {
-          return eventBus.subscribe(
-            p.metadata.pluginId,
-            hook,
-            listener,
-            options,
-          );
-        };
+        resolvedDeps["onHook"] = createPluginOnHook({
+          eventBus,
+          pluginId: p.metadata.pluginId,
+          onSubscribeError: (error) =>
+            rootLogger.error(
+              `Hook subscription failed for ${p.metadata.pluginId}:`,
+              error,
+            ),
+        });
         resolvedDeps["emitHook"] = async <T>(
           hook: { id: string },
           payload: T,
@@ -800,7 +823,7 @@ export async function loadPlugins({
  * Validate that all access rules used in a contract are registered with the plugin system.
  * Recursively traverses the contract to find all procedures and their access metadata.
  */
-function validateContractAccessRules({
+export function validateContractAccessRules({
   pluginId,
   contract,
   registeredRuleIds,
@@ -818,12 +841,14 @@ function validateContractAccessRules({
 
     // Check if this is a procedure with oRPC metadata
     const orpcData = (procedure as Record<string, unknown>)["~orpc"] as
-      | { meta?: { access?: Array<{ id: string }> } }
+      | { meta?: { access?: Array<{ id: string; pluginId?: string }> } }
       | undefined;
 
     if (orpcData?.meta?.access) {
       for (const accessRule of orpcData.meta.access) {
-        const qualifiedId = `${pluginId}.${accessRule.id}`;
+        // Qualified by the rule's OWNING plugin: a contract may reference another
+        // plugin's registered rule.
+        const qualifiedId = `${accessRule.pluginId ?? pluginId}.${accessRule.id}`;
         if (!registeredRuleIds.has(qualifiedId)) {
           validationErrors.push(
             `Plugin "${pluginId}" procedure "${procedureName}" uses unregistered access rule "${accessRule.id}" (qualified: "${qualifiedId}"). ` +

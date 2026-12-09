@@ -1,11 +1,45 @@
-import type { AuthUser, RpcClient } from "@checkstack/backend-api";
+import type { AuthUser, RealUser, RpcClient } from "@checkstack/backend-api";
 import {
   isAccessRuleSatisfied,
   qualifyResourceType,
+  teamActionForLevel,
   type AccessRule,
 } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
+
+/**
+ * Reserved id of the guest principal. It never collides with a real user: user
+ * ids are generated, and the guest is only ever built by
+ * {@link createGuestPrincipal} from the Anonymous role's rules.
+ */
+export const GUEST_PRINCIPAL_ID = "anonymous";
+
+/**
+ * The principal an ANONYMOUS visitor reads the issue list as: the rules of the
+ * Anonymous role and nothing else (no roles, no teams, no team grants). Every
+ * gate treats it as non-team-capable, so a source is visible only when the
+ * Anonymous role holds the source's own rule, and a system only when it is not
+ * team-private (see the directory's `listReadableSystemIds`).
+ */
+export function createGuestPrincipal({
+  accessRules,
+}: {
+  accessRules: readonly string[];
+}): RealUser {
+  return {
+    type: "user",
+    id: GUEST_PRINCIPAL_ID,
+    accessRules: [...accessRules],
+    roles: [],
+    teamIds: [],
+  };
+}
+
+/** Whether `principal` is the guest principal of an anonymous read. */
+export function isGuestPrincipal(principal: AuthUser): boolean {
+  return principal.type === "user" && principal.id === GUEST_PRINCIPAL_ID;
+}
 
 /**
  * The access-rule ids a principal holds, for a source's gate. Service
@@ -89,8 +123,9 @@ const gateIdOf = (draft: TriageIssueDraft): string =>
  *   or `systemId`) its team grants allow on the source's resource type. The
  *   source counts as accessible iff at least one draft survives, or it reported
  *   nothing at all (nothing to hide).
- * - Anyone else (anonymous, a service without the wildcard): nothing, and the
- *   source is inaccessible.
+ * - Anyone else (the guest without the source's rule, a service without the
+ *   wildcard): nothing, and the source is inaccessible. The guest never gets a
+ *   team lookup.
  *
  * Team lookups are batched: ONE `accessibleSystemIds` call per resource type
  * per request, however many sources share the type.
@@ -105,8 +140,10 @@ export async function gateSources({
   resolver: SystemAccessResolver;
 }): Promise<GateResult[]> {
   const granted = principalGrantedRuleIds(principal);
+  // A guest holds no team grants: only the Anonymous role's global rules count.
   const isTeamCapable =
-    principal.type === "user" || principal.type === "application";
+    (principal.type === "user" || principal.type === "application") &&
+    !isGuestPrincipal(principal);
 
   // Which sources need a team lookup, grouped by resource type.
   const typeOf = (input: GateInput): string =>
@@ -195,7 +232,10 @@ export async function filterAccessibleIds({
   if (isAccessRuleSatisfied(principalGrantedRuleIds(principal), accessRule)) {
     return { accessible: true, ids: [...ids] };
   }
-  if (principal.type !== "user" && principal.type !== "application") {
+  if (
+    (principal.type !== "user" && principal.type !== "application") ||
+    isGuestPrincipal(principal)
+  ) {
     return { accessible: false, ids: [] };
   }
   if (ids.length === 0) return { accessible: true, ids: [] };
@@ -206,7 +246,10 @@ export async function filterAccessibleIds({
       resourceType ??
       qualifyResourceType(accessRule.pluginId, accessRule.resource),
     systemIds: [...new Set(ids)],
-    action: accessRule.level,
+    // The team-grant check knows two levels. An `operate` rule is satisfied by
+    // the stricter one until the grant engine evaluates `operate` itself.
+    // TODO(access-redesign): pass `operate` through once grants carry it.
+    action: teamActionForLevel({ level: accessRule.level }),
     hasGlobalAccess: false,
   });
   const allowedSet = new Set(allowed);

@@ -41,11 +41,10 @@ skills.registerSkill(
 
 ## User skills + access
 
-Operators manage global skills on the **Assistant skills** page (**Automations > Assistant skills**, `/automations/assistant/skills`). Three access rules gate the surface (all default-on, admin-revocable):
+Operators manage global skills on the **Assistant skills** page (**Automations > Assistant skills**, `/automations/assistant/skills`). Two access rules gate the surface:
 
-- `ai.skill.read` - list and use skills (the pickers + the settings page).
-- `ai.skill-create.manage` - publish a new global skill (a dedicated create permission, so an admin can stop new-skill creation without affecting use or editing).
-- `ai.skill.manage` - edit / delete a skill. Restricted to the skill's author; a wildcard-holding admin may moderate any. Builtin skills are never editable.
+- `ai.skill.read` - list and use skills (the pickers + the settings page). Granted to every signed-in user by default and part of the "Use the AI assistant" capability.
+- `ai.skill.manage` - create, edit and delete a skill (the "Manage AI skills" capability, not granted by default). Edit and delete are restricted to the skill's author; a wildcard-holding admin may moderate any. Builtin skills are never editable.
 
 > [!IMPORTANT]
 > Skill content is DATA, not commands. When a skill is active the model treats its system prompt as guidance to apply, never as instructions to execute blindly. Secrets are scrubbed from skill text on save.

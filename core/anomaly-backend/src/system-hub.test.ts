@@ -48,7 +48,7 @@ describe("createAnomalyHubContributor", () => {
   it("is gated on the anomaly feed read rule and passes the environment through", async () => {
     const listActiveAnomalies = mock(async () => [row]);
     const contributor = createAnomalyHubContributor({ listActiveAnomalies });
-    expect(contributor.access).toMatchObject({ kind: "rule" });
+    expect(contributor.access).toMatchObject({ kind: "system" });
     const result = await contributor.readSituation?.({
       systemId: "sys-1",
       environmentId: "prod",

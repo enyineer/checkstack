@@ -45,6 +45,12 @@ export const healthCheckAccess = {
   /**
    * Configuration access for viewing and managing health check configurations.
    *
+   * Three levels: `read` (see configuration payloads), `operate` (pause and
+   * resume an existing check) and `manage` (create, change, delete, test
+   * collector scripts). `manage` implies `operate`, which implies `read`.
+   * `status` (above) is a SEPARATE, lower-sensitivity rule: names, status,
+   * counts and assignment of checks, which is all a system page shows.
+   *
    * The `manage` level (globally, or via a team grant on a configuration) also
    * authorizes DETAILED RUN HISTORY - run payloads may expose sensitive data,
    * so they are managers-only. The former standalone `healthcheck.details`
@@ -55,6 +61,10 @@ export const healthCheckAccess = {
     "healthcheck",
     {
       read: { description: "Read health check configurations" },
+      operate: {
+        description:
+          "Pause and resume health checks (acts on an existing check without changing its configuration)",
+      },
       manage: {
         description:
           "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check strategy)",
@@ -70,5 +80,6 @@ export const healthCheckAccess = {
 export const healthCheckAccessRules = [
   healthCheckAccess.status,
   healthCheckAccess.configuration.read,
+  healthCheckAccess.configuration.operate,
   healthCheckAccess.configuration.manage,
 ];

@@ -19,6 +19,15 @@ This page is the authoritative list. If you are just looking for the minimum req
 | `CHECKSTACK_FRONTEND_DIST` | no (set by Docker image) | unset | Absolute path to the built frontend `dist/` directory. The official Docker image sets it to `/app/core/frontend/dist`. If you run the backend without static assets, leave this unset and serve the frontend separately. |
 | `INTERNAL_URL` | no | falls back to `BASE_URL` or `http://localhost:3000` | URL used for backend-to-backend RPC inside the cluster. Set this to a cluster-internal address (e.g. a Kubernetes service name like `http://checkstack-svc:3000`) when running multiple replicas so internal traffic skips the external load balancer. |
 
+## Shutdown
+
+| Variable | Required | Default | What it does |
+|----------|----------|---------|--------------|
+| `CHECKSTACK_SHUTDOWN_TIMEOUT_MS` | no | `25000` | Global budget for a graceful shutdown on `SIGTERM`/`SIGINT`. When it elapses the process exits with code `1`. Keep it below your orchestrator's grace period (Kubernetes defaults to 30 seconds). |
+| `CHECKSTACK_SHUTDOWN_READINESS_DELAY_MS` | no | `0` | Pause after readiness flips to `503` and before the listener closes, so load balancers stop routing to the pod first. Counts against the global budget. |
+
+See [Health probes](/checkstack/user-guide/reference/health-probes/#graceful-shutdown) for the full shutdown sequence.
+
 ## Database
 
 | Variable | Required | Default | What it does |

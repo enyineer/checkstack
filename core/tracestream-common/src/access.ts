@@ -22,8 +22,8 @@ export const tracestreamResourceTypes = {
  * - `read`: view a stream's metadata, traces, spans, service/operation stats
  *   and events. Not a default rule - trace content can be sensitive (URLs,
  *   attributes), so streams are opt-in per team grant or global rule.
- * - `manage`: create/update/delete streams, mint and revoke source tokens,
- *   and edit sampling/retention/caps config.
+ * - `manage`: create/update/delete streams, link them to systems, and edit
+ *   sampling/retention/caps config. Ingest tokens live on telemetry sources.
  */
 export const tracestreamAccess = {
   ...accessPair(
@@ -35,7 +35,7 @@ export const tracestreamAccess = {
       },
       manage: {
         description:
-          "Manage trace streams, including source tokens (Warning: source tokens grant ingest access to the stream) and sampling/retention/caps settings",
+          "Manage trace streams, their system links and sampling/retention/caps settings",
       },
     },
     {

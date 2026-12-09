@@ -211,7 +211,13 @@ export type GetIssuesInput = z.infer<typeof GetIssuesInputSchema>;
 
 export const GetIssuesOutputSchema = z.object({
   groups: z.array(TriageGroupSchema),
-  /** Systems in scope with no issue; `null` when the size of the scope is unknown. */
+  /**
+   * Systems in scope the caller can read with NO issue in ANY source. A system
+   * whose problem sits in a source the caller cannot read (see
+   * `inaccessibleSources`) is not counted as healthy. `null` when that cannot be
+   * told honestly: the size of the scope is unknown, or a source failed so its
+   * problems may be missing.
+   */
   healthy: z.object({ count: z.number().int().nullable() }),
   totals: z.object({
     issues: z.number().int(),
@@ -229,6 +235,12 @@ export const GetIssuesOutputSchema = z.object({
   inaccessibleSources: z.array(z.string()),
   /** Sources that errored: also not reflected in `groups`. */
   failedSources: z.array(z.string()),
+  /**
+   * Human label (the source's title, e.g. "Dependency problems") for every id in
+   * `checkedSources`, `inaccessibleSources` and `failedSources`, so a client can
+   * say "Not checked: Dependency problems" instead of showing raw ids.
+   */
+  sourceLabels: z.record(z.string(), z.string()).optional(),
   generatedAt: z.string(),
 });
 export type GetIssuesOutput = z.infer<typeof GetIssuesOutputSchema>;
@@ -307,5 +319,7 @@ export const GetMyTasksOutputSchema = z.object({
   checkedSources: z.array(z.string()),
   inaccessibleSources: z.array(z.string()),
   failedSources: z.array(z.string()),
+  /** Human label for every source id above (see `GetIssuesOutput.sourceLabels`). */
+  sourceLabels: z.record(z.string(), z.string()).optional(),
 });
 export type GetMyTasksOutput = z.infer<typeof GetMyTasksOutputSchema>;

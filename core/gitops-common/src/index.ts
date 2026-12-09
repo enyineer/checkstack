@@ -20,6 +20,7 @@ export {
   type SpecSchemaDocumentationProvider,
 } from "./entity-kind-registry";
 export { gitopsAccess, gitopsAccessRules } from "./access";
+export { gitopsCapabilities } from "./capabilities";
 export {
   gitopsRoutes,
   gitopsLegacyRedirect,

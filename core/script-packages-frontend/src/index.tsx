@@ -20,7 +20,8 @@ const loadLandingPage = () =>
  * Routes:
  *  - `/settings/script-packages` -> the admin settings page (allowlist,
  *    registry/storage summary, install state + size, satellite sync). The
- *    Packages section is gated on `script-packages.manage` and the Sandbox
+ *    Packages section is gated on `script-packages.read` (read-only; each
+ *    control is gated on its own procedure) and the Sandbox
  *    section on `script-sandbox.manage` by the settings shell; the route has
  *    no rule of its own so either permission reaches the page.
  *  - `/settings/script-packages/sandbox` -> the global script-sandbox policy editor,
@@ -36,7 +37,7 @@ export default createFrontendPlugin({
   routes: [
     {
       // No route-level access rule: the settings shell gates each section
-      // (Packages on `manage`, Sandbox on the sandbox permission), so a
+      // (Packages on `read`, Sandbox on the sandbox permission), so a
       // sandbox-only caller reaches the page. The sidebar entry shows for
       // either permission.
       route: scriptPackagesRoutes.routes.settings,
@@ -44,7 +45,7 @@ export default createFrontendPlugin({
       nav: {
         icon: Package,
         isVisible: ({ accessRules }) =>
-          isAccessRuleSatisfied(accessRules, scriptPackagesAccess.manage) ||
+          isAccessRuleSatisfied(accessRules, scriptPackagesAccess.read) ||
           isAccessRuleSatisfied(accessRules, scriptSandboxAccess.manage),
       },
     },

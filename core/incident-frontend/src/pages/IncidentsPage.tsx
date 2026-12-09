@@ -40,6 +40,7 @@ import {
   PageLayout,
   StatusGlyph,
   toastError,
+  resolveSystemLabel,
 } from "@checkstack/ui";
 import {
   Plus,
@@ -210,9 +211,15 @@ const IncidentsPageContent: React.FC = () => {
   const systems = systemsData?.systems ?? [];
   const loading = incidentsLoading || systemsLoading;
 
-  // Per-resource action gate: the global rule OR a team grant on the incident.
+  // Per-resource action gates: the global rule OR a team grant on the incident.
+  // Respond (operate) covers resolving; Manage covers edit and delete.
   const incidentIds = useMemo(() => incidents.map((i) => i.id), [incidents]);
   const { canAccess } = accessApi.useResourceAccess({
+    accessRule: incidentAccess.incident.operate,
+    objectType: incidentResourceTypes.incident,
+    resourceIds: incidentIds,
+  });
+  const { canAccess: canManageIncident } = accessApi.useResourceAccess({
     accessRule: incidentAccess.incident.manage,
     objectType: incidentResourceTypes.incident,
     resourceIds: incidentIds,
@@ -228,6 +235,10 @@ const IncidentsPageContent: React.FC = () => {
     incidents,
     canAccess,
   });
+  // Bulk delete needs MANAGE; the rest of the selection (respond only) is skipped.
+  const deletableSelected = [...selectedIds].filter((id) =>
+    canManageIncident(id),
+  );
   const allSelected =
     selectableIds.length > 0 && selectableIds.every((id) => selectedIds.has(id));
 
@@ -335,7 +346,7 @@ const IncidentsPageContent: React.FC = () => {
   });
 
   const handleBulkDelete = () => {
-    const ids = [...selectedIds].filter((id) => selectableIds.includes(id));
+    const ids = deletableSelected.filter((id) => selectableIds.includes(id));
     if (ids.length === 0) return;
     bulkDeleteMutation.mutate({ ids });
   };
@@ -358,7 +369,7 @@ const IncidentsPageContent: React.FC = () => {
 
   const getSystemNames = (systemIds: string[]): string => {
     const names = systemIds
-      .map((id) => systems.find((s) => s.id === id)?.name ?? id)
+      .map((id) => resolveSystemLabel({ systems, systemId: id }))
       .slice(0, 3);
     if (systemIds.length > 3) {
       names.push(`+${systemIds.length - 3} more`);
@@ -372,11 +383,13 @@ const IncidentsPageContent: React.FC = () => {
   const rowActions = (incident: IncidentWithSystems) =>
     canAccess(incident.id) ? (
       <RowActions>
-        <RowAction
-          icon={Edit2}
-          label={`Edit ${incident.title}`}
-          onClick={() => handleEdit(incident)}
-        />
+        {canManageIncident(incident.id) && (
+          <RowAction
+            icon={Edit2}
+            label={`Edit ${incident.title}`}
+            onClick={() => handleEdit(incident)}
+          />
+        )}
         {canResolveIncident({ status: incident.status }) && (
           <RowAction
             icon={CheckCircle2}
@@ -385,12 +398,14 @@ const IncidentsPageContent: React.FC = () => {
             onClick={() => setResolveId(incident.id)}
           />
         )}
-        <RowAction
-          icon={Trash2}
-          label={`Delete ${incident.title}`}
-          tone="destructive"
-          onClick={() => setDeleteId(incident.id)}
-        />
+        {canManageIncident(incident.id) && (
+          <RowAction
+            icon={Trash2}
+            label={`Delete ${incident.title}`}
+            tone="destructive"
+            onClick={() => setDeleteId(incident.id)}
+          />
+        )}
       </RowActions>
     ) : null;
 
@@ -541,8 +556,7 @@ const IncidentsPageContent: React.FC = () => {
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">System</span>
           <span className="font-mono">
-            {systems.find((system) => system.id === systemFilter)?.name ??
-              systemFilter}
+            {resolveSystemLabel({ systems, systemId: systemFilter })}
           </span>
           <Button
             variant="ghost"
@@ -600,6 +614,7 @@ const IncidentsPageContent: React.FC = () => {
                     variant="outline"
                     size="sm"
                     onClick={() => setBulkDeleteOpen(true)}
+                    disabled={deletableSelected.length === 0}
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
                   >
                     <Trash2 className="mr-2 h-4 w-4" />
@@ -768,8 +783,8 @@ const IncidentsPageContent: React.FC = () => {
         isOpen={bulkDeleteOpen}
         onClose={() => setBulkDeleteOpen(false)}
         title="Delete incidents"
-        message={`Delete ${selectedIds.size} selected ${
-          selectedIds.size === 1 ? "incident" : "incidents"
+        message={`Delete ${deletableSelected.length} selected ${
+          deletableSelected.length === 1 ? "incident" : "incidents"
         }? This cannot be undone.`}
         confirmText="Delete"
         variant="danger"

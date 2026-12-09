@@ -3,7 +3,15 @@ import { type Context, Hono } from "hono";
 import { TrieRouter } from "hono/router/trie-router";
 import { PluginManager } from "./plugin-manager";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { db } from "./db";
+import { db, adminPool, lockPool } from "./db";
+import {
+  createShutdownCoordinator,
+  parseShutdownTimeoutMs,
+  closeSocketsGoingAway,
+  systemClock,
+  waitForDrain,
+  type ShutdownStep,
+} from "./shutdown";
 import path from "node:path";
 import fs from "node:fs";
 import { rootLogger } from "./logger";
@@ -24,6 +32,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
+  isRuleGranted,
   stripApiVersionFromPath,
 } from "@checkstack/common";
 import {
@@ -81,7 +90,10 @@ type ServerWsData =
       createdAt: number;
       pluginHandlers: WsConnectionHandlers;
       /** Mutable proxy — patched in open() to the real Bun WS */
-      wsProxy: { send: (data: string) => void; close: () => void };
+      wsProxy: {
+        send: (data: string) => void;
+        close: (code?: number, reason?: string) => void;
+      };
     };
 import {
   PLUGIN_INSTALLED,
@@ -94,7 +106,11 @@ import {
 } from "@checkstack/api-docs-common";
 
 import { cors } from "hono/cors";
-import { startMetrics, registerQueueInstruments } from "./instrumentation-sdk";
+import {
+  startMetrics,
+  stopMetrics,
+  registerQueueInstruments,
+} from "./instrumentation-sdk";
 
 // Start OpenTelemetry metrics export FIRST (before plugins init / migrations),
 // so early queries are counted. No-op unless CHECKSTACK_METRICS_ENABLED is set;
@@ -209,6 +225,16 @@ function requestOrigin(c: Context): string {
  */
 let initError: Error | undefined;
 let initialized = false;
+
+/**
+ * Services the graceful shutdown must close, filled in by `init()` as they are
+ * created. A shutdown that arrives before a service exists simply skips it.
+ */
+const shutdownTargets: {
+  queueManager?: { shutdown: () => Promise<void> };
+  cacheManager?: { shutdown: () => Promise<void> };
+  eventBus?: { shutdown: () => Promise<void> };
+} = {};
 
 /**
  * Maximum time a request will wait for init to complete before falling back
@@ -361,6 +387,15 @@ app.get("/.checkstack/health", (c) => c.json({ status: "ok" }));
  * - 200 only when init completed AND all critical probes pass
  */
 app.get("/.checkstack/ready", async (c) => {
+  // Draining: tell the load balancer to stop routing here before the
+  // listener closes.
+  if (shutdownCoordinator.isShuttingDown()) {
+    return c.json(
+      { ready: false, reason: "shutting down", checks: [] },
+      503,
+      { "Retry-After": "5" },
+    );
+  }
   if (initError) {
     return c.json(
       { ready: false, error: initError.message, checks: [] },
@@ -774,6 +809,7 @@ const init = async () => {
     queueRegistry
   );
   pluginManager.registerService(coreServices.queueManager, queueManager);
+  shutdownTargets.queueManager = queueManager;
 
   // Backlog gauge: now that the QueueManager exists, expose queue pending/
   // processing depth on the metrics endpoint (no-op unless metrics are enabled).
@@ -792,6 +828,7 @@ const init = async () => {
     cacheRegistry
   );
   pluginManager.registerService(coreServices.cacheManager, cacheManager);
+  shutdownTargets.cacheManager = cacheManager;
 
   // 1.9. Register Plugin Install Services (artifact store + installer registry)
   rootLogger.debug("Registering plugin install services...");
@@ -849,9 +886,8 @@ const init = async () => {
     // `includes(requiredAccess)` would 403 every admin on this hand-rolled
     // multipart route.
     const hasAccess =
-      accessRules.includes("*") ||
-      accessRules.includes(requiredAccess) ||
-      anonymous.includes(requiredAccess);
+      isRuleGranted({ granted: accessRules, rule: requiredAccess }) ||
+      isRuleGranted({ granted: anonymous, rule: requiredAccess });
     if (!hasAccess) {
       return c.json({ error: "Access denied" }, 403);
     }
@@ -979,6 +1015,7 @@ const init = async () => {
   // SignalService requires EventBus which is a lazy factory depending on QueueManager
   rootLogger.debug("Initializing signal service...");
   const eventBus = await pluginManager.getService(coreServices.eventBus);
+  shutdownTargets.eventBus = eventBus;
   if (!eventBus) {
     throw new Error("EventBus not available - required for SignalService");
   }
@@ -1471,7 +1508,11 @@ const IDLE_TIMEOUT_SECONDS = (() => {
   return Number.isFinite(raw) && raw >= 0 && raw <= 255 ? raw : 255;
 })();
 
-export default {
+// Every open WebSocket on this pod (signal + plugin sockets). Graceful shutdown
+// sends each a 1001 "going away" close frame so clients reconnect elsewhere.
+const openSockets = new Set<import("bun").ServerWebSocket<ServerWsData>>();
+
+const server = Bun.serve<ServerWsData>({
   // Listen port. Defaults to 3000; overridable via PORT so a second instance
   // (e.g. an isolated E2E stack) can run alongside a dev server on another port.
   port: Number(process.env.PORT) || 3000,
@@ -1479,13 +1520,13 @@ export default {
   fetch,
   websocket: {
     // Type template for ws.data
-    data: {} as ServerWsData,
-
     open(ws: import("bun").ServerWebSocket<ServerWsData>) {
+      openSockets.add(ws);
       if (ws.data.connectionType === "plugin") {
         // Patch the mutable proxy to wire through to the real Bun WebSocket
         ws.data.wsProxy.send = (data: string) => ws.send(data);
-        ws.data.wsProxy.close = () => ws.close();
+        ws.data.wsProxy.close = (code?: number, reason?: string) =>
+          ws.close(code, reason);
         return;
       }
       // Signal connection
@@ -1522,6 +1563,7 @@ export default {
       code: number,
       reason: string,
     ) {
+      openSockets.delete(ws);
       if (ws.data.connectionType === "plugin") {
         ws.data.pluginHandlers.onClose();
         return;
@@ -1533,6 +1575,165 @@ export default {
       );
     },
   },
-};
+});
+
+// =============================================================================
+// GRACEFUL SHUTDOWN
+// =============================================================================
+//
+// SIGTERM (rolling deploy) / SIGINT (Ctrl+C): stop taking traffic, let work in
+// flight finish, give plugins a chance to flush buffered state, close queue
+// workers (BullMQ lets the current job finish; anything unfinished is
+// re-delivered, never lost), then close the cache and the database pools.
+// A second signal, or the global timeout, forces exit(1). The orchestration is
+// the pure `createShutdownCoordinator`; this block only wires the real steps.
+
+/** Pause after flipping readiness so load balancers stop routing here. */
+const SHUTDOWN_READINESS_DELAY_MS = (() => {
+  const raw = Number(process.env.CHECKSTACK_SHUTDOWN_READINESS_DELAY_MS);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+})();
+const SHUTDOWN_DRAIN_TIMEOUT_MS = 10_000;
+const SHUTDOWN_TIMEOUT_MS = parseShutdownTimeoutMs({
+  raw: process.env.CHECKSTACK_SHUTDOWN_TIMEOUT_MS,
+});
+const shutdownDeadline = { at: Number.POSITIVE_INFINITY };
+
+const shutdownSteps: ShutdownStep[] = [
+  {
+    name: "readiness-delay",
+    timeoutMs: SHUTDOWN_READINESS_DELAY_MS + 1000,
+    run: async () => {
+      // /.checkstack/ready already reports 503 (isShuttingDown).
+      if (SHUTDOWN_READINESS_DELAY_MS > 0) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, SHUTDOWN_READINESS_DELAY_MS),
+        );
+      }
+    },
+  },
+  {
+    name: "stop-listening",
+    run: async () => {
+      // Refuse new HTTP and WebSocket connections; requests in flight continue.
+      void server.stop();
+    },
+  },
+  {
+    name: "quiesce-plugins",
+    // Plugins stop taking new work and end long-lived responses (SSE) so the
+    // drain below is not held up by them.
+    timeoutMs: SHUTDOWN_DRAIN_TIMEOUT_MS,
+    run: async () => {
+      const result = await pluginManager.shutdownPlugins({
+        phase: "quiesce",
+        phaseDeadline: shutdownDeadline.at,
+      });
+      rootLogger.info(
+        `Plugin quiesce: ${result.ran} ran, ${result.failed} failed, ${result.timedOut} timed out`,
+      );
+    },
+  },
+  {
+    name: "websockets-going-away",
+    run: async () => {
+      // A proper close frame (1001) so browsers and satellites reconnect to
+      // another pod at once instead of waiting for a connection reset.
+      const count = closeSocketsGoingAway({ sockets: openSockets });
+      if (count > 0) {
+        rootLogger.info(`Sent close frame 1001 to ${count} WebSocket(s)`);
+      }
+    },
+  },
+  {
+    name: "drain-requests",
+    timeoutMs: SHUTDOWN_DRAIN_TIMEOUT_MS + 1000,
+    run: async () => {
+      const pending = await waitForDrain({
+        getPending: () => server.pendingRequests,
+        timeoutMs: SHUTDOWN_DRAIN_TIMEOUT_MS,
+        clock: systemClock,
+      });
+      if (pending > 0) {
+        rootLogger.warn(`Abandoning ${pending} in-flight request(s) at shutdown`);
+      }
+    },
+  },
+  {
+    name: "plugin-hooks",
+    // Each hook has its own timeout; this bounds the whole phase.
+    timeoutMs: SHUTDOWN_TIMEOUT_MS,
+    run: async () => {
+      const result = await pluginManager.shutdownPlugins({
+        phaseDeadline: shutdownDeadline.at,
+      });
+      rootLogger.info(
+        `Plugin shutdown: ${result.ran} ran, ${result.failed} failed, ${result.timedOut} timed out, ${result.skipped} skipped`,
+      );
+    },
+  },
+  {
+    name: "close-websockets",
+    run: async () => {
+      // Force-close what is left (open sockets, abandoned requests).
+      await server.stop(true);
+    },
+  },
+  {
+    name: "event-bus",
+    run: async () => {
+      await shutdownTargets.eventBus?.shutdown();
+    },
+  },
+  {
+    name: "queues",
+    // BullMQ `worker.close()` waits for the active job to finish.
+    timeoutMs: SHUTDOWN_TIMEOUT_MS,
+    run: async () => {
+      await shutdownTargets.queueManager?.shutdown();
+    },
+  },
+  {
+    name: "cache",
+    run: async () => {
+      await shutdownTargets.cacheManager?.shutdown();
+    },
+  },
+  {
+    name: "metrics",
+    run: async () => {
+      await stopMetrics();
+    },
+  },
+  {
+    name: "database",
+    run: async () => {
+      await Promise.all([adminPool.end(), lockPool.end()]);
+    },
+  },
+];
+
+const shutdownCoordinator = createShutdownCoordinator({
+  steps: shutdownSteps,
+  globalTimeoutMs: SHUTDOWN_TIMEOUT_MS,
+  exit: (code) => {
+    // eslint-disable-next-line unicorn/no-process-exit -- terminal step of the graceful shutdown
+    process.exit(code);
+  },
+  logger: {
+    info: (message) => rootLogger.info(message),
+    warn: (message, error) => rootLogger.warn(message, error),
+    error: (message, error) => rootLogger.error(message, error),
+  },
+  clock: systemClock,
+});
+shutdownDeadline.at = Date.now() + SHUTDOWN_TIMEOUT_MS;
+
+for (const signalName of ["SIGTERM", "SIGINT"] as const) {
+  process.on(signalName, () => {
+    shutdownDeadline.at = Date.now() + SHUTDOWN_TIMEOUT_MS;
+    shutdownCoordinator.handleSignal(signalName);
+  });
+}
 
 export { jwtService } from "./services/jwt";

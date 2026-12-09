@@ -49,7 +49,7 @@ export function createMaintenanceAddUpdateTool(): RegisteredAiTool<
     effect: "mutate",
     input: AddMaintenanceUpdateInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, maintenanceAccess.maintenance.manage),
+      qualifyAccessRuleId(pluginMetadata, maintenanceAccess.maintenance.operate),
     ],
     dryRun,
     async execute({ input, rpcClient }) {

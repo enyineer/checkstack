@@ -69,3 +69,97 @@ describe("isAccessRuleSatisfied - qualified ids", () => {
     expect(isAccessRuleSatisfied([], rule)).toBe(false);
   });
 });
+
+import { isRuleGranted, parseQualifiedRuleId } from "./access-utils";
+
+describe("isRuleGranted - level implication", () => {
+  const levels = ["read", "operate", "manage"] as const;
+  const id = (level: string) => `foo.bar.${level}`;
+
+  test("wildcard grants every level", () => {
+    for (const level of levels) {
+      expect(isRuleGranted({ granted: ["*"], rule: id(level) })).toBe(true);
+    }
+  });
+
+  test("a higher level implies every lower level, never a higher one", () => {
+    for (const held of levels) {
+      for (const needed of levels) {
+        const expected = levels.indexOf(held) >= levels.indexOf(needed);
+        expect(isRuleGranted({ granted: [id(held)], rule: id(needed) })).toBe(
+          expected,
+        );
+      }
+    }
+  });
+
+  test("does not imply across resources or plugins", () => {
+    expect(
+      isRuleGranted({ granted: ["foo.baz.manage"], rule: "foo.bar.read" }),
+    ).toBe(false);
+    expect(
+      isRuleGranted({ granted: ["other.bar.manage"], rule: "foo.bar.read" }),
+    ).toBe(false);
+  });
+
+  test("does not confuse a dotted resource with its prefix", () => {
+    expect(
+      isRuleGranted({
+        granted: ["auth.roles.manage"],
+        rule: "auth.roles.create.manage",
+      }),
+    ).toBe(false);
+    expect(
+      isRuleGranted({
+        granted: ["auth.roles.create.manage"],
+        rule: "auth.roles.create.read",
+      }),
+    ).toBe(true);
+  });
+
+  test("accepts a rule object and never matches a bare id", () => {
+    const rule = access("bar", "read", "", { pluginId: "foo" });
+    expect(isRuleGranted({ granted: ["foo.bar.manage"], rule })).toBe(true);
+    expect(isRuleGranted({ granted: ["bar.read"], rule })).toBe(false);
+    expect(isRuleGranted({ granted: [], rule })).toBe(false);
+  });
+
+  test("ids without a known level only match exactly", () => {
+    expect(isRuleGranted({ granted: ["x.y.z"], rule: "x.y.z" })).toBe(true);
+    expect(isRuleGranted({ granted: ["x.y.manage"], rule: "x.y.z" })).toBe(
+      false,
+    );
+  });
+
+  test("parseQualifiedRuleId", () => {
+    expect(parseQualifiedRuleId({ qualifiedId: "a.b.operate" })).toEqual({
+      prefix: "a.b",
+      level: "operate",
+    });
+    expect(parseQualifiedRuleId({ qualifiedId: "a.b.zzz" })).toBeUndefined();
+  });
+});
+
+describe("accessPair with operate", () => {
+  test("adds an operate rule between read and manage", () => {
+    const pair = accessPair(
+      "widget",
+      {
+        read: { description: "See widgets" },
+        operate: { description: "Run widgets" },
+        manage: { description: "Edit widgets" },
+      },
+      { pluginId: "foo" },
+    );
+    expect(pair.operate.id).toBe("widget.operate");
+    expect(pair.operate.level).toBe("operate");
+    expect(isRuleGranted({ granted: ["foo.widget.manage"], rule: pair.operate })).toBe(true);
+    expect(isRuleGranted({ granted: ["foo.widget.operate"], rule: pair.read })).toBe(true);
+    expect(isRuleGranted({ granted: ["foo.widget.operate"], rule: pair.manage })).toBe(false);
+  });
+
+  test("keeps the two-level shape without operate", () => {
+    const pair = accessPair("widget", { read: { description: "a" }, manage: { description: "b" } }, { pluginId: "foo" });
+    expect(Object.keys(pair).toSorted()).toEqual(["manage", "read"]);
+  });
+});

@@ -21,6 +21,7 @@ import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import {
   healthCheckAccessRules,
+  healthcheckCapabilities,
   healthCheckAccess,
   healthCheckResourceTypes,
   pluginMetadata,
@@ -161,6 +162,7 @@ export default createBackendPlugin({
     dashboardSnapshots.registerSnapshotReader(healthMetricsSnapshotReader, pluginMetadata);
 
     env.registerAccessRules(healthCheckAccessRules);
+    env.registerCapabilities(Object.values(healthcheckCapabilities));
     env.registerSubscriptionSpecs([
       healthcheckSystemSubscription,
       healthcheckGroupSubscription,

@@ -196,7 +196,7 @@ function makeService(
     },
   };
   const service = createChatService({
-    resolver: { resolveTools: () => [] } as never,
+    resolver: { resolveTools: () => [], resolveToolsAsync: () => Promise.resolve([]) } as never,
     proposeApply: {
       describeProposal: async () => describeProposalResult,
     } as never,

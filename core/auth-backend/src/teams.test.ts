@@ -3008,6 +3008,53 @@ describe("Teams and Resource Access Control", () => {
     });
   });
 
+  describe("myAccessibleTypes (authenticated, level-aware surface gate)", () => {
+    const makeRouter = (mockDb: AuthDatabase) =>
+      createAuthRouter(
+        mockDb,
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined
+      );
+    const ctx = () => createMockRpcContext({ user: mockRegularUser });
+
+    it("returns an empty list when the caller has no teams", async () => {
+      const mockDb = createMockDb();
+      (mockDb.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() => createChain([])),
+      }));
+      const result = await call(
+        makeRouter(mockDb).myAccessibleTypes,
+        { action: "read", objectGrantsOnly: true },
+        { context: ctx() }
+      );
+      expect(result).toEqual({ types: [] });
+    });
+
+    it("returns the distinct types the caller's teams hold grants on", async () => {
+      const mockDb = createMockDb();
+      (mockDb.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() => createChain([{ teamId: "team-beta" }])),
+      }));
+      (mockDb.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() =>
+          createChain([
+            { objectType: "catalog.system" },
+            { objectType: "catalog.system" },
+          ])
+        ),
+      }));
+      const result = await call(
+        makeRouter(mockDb).myAccessibleTypes,
+        { action: "read" },
+        { context: ctx() }
+      );
+      expect(result).toEqual({ types: ["catalog.system"] });
+    });
+  });
+
   describe("setOwner (S2S)", () => {
     it("writes the owner tuple and a private marker when private", async () => {
       const mockDb = createMockDb();

@@ -1,7 +1,10 @@
 import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { z } from "zod";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
-import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
+import {
+  healthCheckAccess,
+  healthCheckResourceTypes,
+} from "@checkstack/healthcheck-common";
 import { pluginMetadata } from "./plugin-metadata";
 import { AnomalyStateSchema, AnomalySettingsSchema, PartialAnomalySettingsSchema, AnomalyKindSchema } from "./schema";
 import { anomalyAccess } from "./access";
@@ -170,7 +173,14 @@ export const anomalyContract = {
     operationType: "query",
     userType: "public",
     access: [anomalyAccess.feed.read],
-    instanceAccess: { idParam: "systemId" },
+    // The feed is system-attached data: the global rule gates the feature, and
+    // the handler narrows every row to systems the caller can READ (a named
+    // system the caller cannot read is a 403). See `accessNote`.
+    instanceAccess: { global: true },
+    accessNote: {
+      summary:
+        "Requires the anomaly read rule AND read access on the system. With systemId, a system the caller cannot read is rejected; without it, only anomalies of readable systems are returned (team-private systems stay hidden from non-members).",
+    },
   })
     .input(z.object({
       systemId: ResourceIdSchema.optional(),
@@ -203,10 +213,13 @@ export const anomalyContract = {
     operationType: "query",
     userType: "public",
     access: [anomalyAccess.feed.read],
-    // The anomaly feed is not team-scoped (no grants are ever written for
-    // `anomaly.anomaly_feed`; its read rule is a default one). Same exposure as
-    // `getAnomalies` (anomaly.list), which pre-dates this page read.
+    // The global rule gates the feature; the handler narrows rows to systems
+    // the caller can READ (see `accessNote`).
     instanceAccess: { global: true },
+    accessNote: {
+      summary:
+        "Requires the anomaly read rule AND read access on each anomaly's system: anomalies of systems the caller cannot read (team-private) are never returned, even when systemIds names them.",
+    },
   })
     .input(ListAnomaliesPageInputSchema)
     .output(AnomalyPageSchema),
@@ -220,8 +233,13 @@ export const anomalyContract = {
     operationType: "query",
     userType: "public",
     access: [anomalyAccess.feed.read],
-    // Not team-scoped, like `getAnomalies` (see listAnomaliesPage).
+    // The global rule gates the feature; counts only cover systems the caller
+    // can READ (see `accessNote`).
     instanceAccess: { global: true },
+    accessNote: {
+      summary:
+        "Requires the anomaly read rule AND read access on the system: only anomalies of systems the caller can read are counted.",
+    },
   })
     .input(
       z
@@ -262,7 +280,11 @@ export const anomalyContract = {
     operationType: "query",
     userType: "public",
     access: [anomalyAccess.feed.read],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { global: true },
+    accessNote: {
+      summary:
+        "Requires the anomaly read rule AND read access on the system; a system the caller cannot read is rejected.",
+    },
   })
     .input(z.object({
       systemId: ResourceIdSchema,
@@ -287,11 +309,13 @@ export const anomalyContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [anomalyAccess.feed.manage],
-    // The anomaly config is a child of a health-check configuration. Authorize
-    // by a READ grant on that configuration (`healthcheck.healthcheck`) so a
-    // team-scoped health-check manager can load the anomaly panel in the editor
-    // without holding the global anomaly rule (anomaly_feed is not team-scoped).
+    // Viewing the detection settings of a check is health check CONFIGURATION
+    // read (thresholds and sensitivity of a check), not anomaly feed manage:
+    // anyone who may open the check may see how its anomaly detection is set.
+    // Authorized by a READ grant on that configuration
+    // (`healthcheck.healthcheck`), so a team-scoped health-check manager can
+    // load the anomaly panel in the editor without a global rule.
+    access: [healthCheckAccess.configuration.read],
     instanceAccess: {
       parentScope: {
         resourceType: healthCheckResourceTypes.configuration,
@@ -340,7 +364,9 @@ export const anomalyContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [anomalyAccess.feed.manage],
+    // A per-system exception to a check's anomaly settings is part of the
+    // check's configuration: read level, like `getAnomalyConfig`.
+    access: [healthCheckAccess.configuration.read],
     // The per-assignment override belongs to a catalog system. Authorize by a
     // READ grant on that system (`catalog.system`) - keyed on the actual
     // team-scoped type - so a team-scoped system manager can load the panel.
@@ -422,8 +448,17 @@ export const anomalyContract = {
     },
     operationType: "mutation",
     userType: "user",
-    access: [],
-    instanceAccess: { idParam: "systemId" },
+    // PERSONAL state (only the caller's own notifications), so it stays at the
+    // view level: anyone who sees a system's anomalies may mute them for
+    // themselves. Not an operate action.
+    access: [anomalyAccess.feed.read],
+    instanceAccess: {
+      parentScope: {
+        resourceType: catalogResourceTypes.system,
+        action: "read",
+        idParam: "systemId",
+      },
+    },
   })
     .input(
       z.object({
@@ -437,7 +472,7 @@ export const anomalyContract = {
    * Globally suppress an anomaly row so it disappears from the active feed
    * until the metric "changes again". Suppression is per-row (not per-user)
    * and lives in shared Postgres so every pod sees the same active set.
-   * Gated by `feed.manage`. Idempotent.
+   * Gated by `feed.operate`. Idempotent.
    */
   suppressAnomaly: proc({
     ai: {
@@ -447,8 +482,18 @@ export const anomalyContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [anomalyAccess.feed.manage],
-    instanceAccess: { idParam: "systemId" },
+    // OPERATE: suppressing is acting on an existing anomaly, not changing
+    // detection settings. The anomaly feed type has no grants of its own, so
+    // the per-system decision is READ on the anomaly's system; the own operate
+    // rule is held globally, or via a team editor/owner grant on the system.
+    access: [anomalyAccess.feed.operate],
+    instanceAccess: {
+      parentScope: {
+        resourceType: catalogResourceTypes.system,
+        action: "read",
+        idParam: "systemId",
+      },
+    },
   })
     .route({ method: "POST" })
     .input(
@@ -461,7 +506,7 @@ export const anomalyContract = {
 
   /**
    * Manually clear suppression on an anomaly row, returning it to the active
-   * feed. Gated by `feed.manage`. Idempotent.
+   * feed. Gated by `feed.operate`. Idempotent.
    */
   unsuppressAnomaly: proc({
     ai: {
@@ -471,8 +516,18 @@ export const anomalyContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [anomalyAccess.feed.manage],
-    instanceAccess: { idParam: "systemId" },
+    // OPERATE: suppressing is acting on an existing anomaly, not changing
+    // detection settings. The anomaly feed type has no grants of its own, so
+    // the per-system decision is READ on the anomaly's system; the own operate
+    // rule is held globally, or via a team editor/owner grant on the system.
+    access: [anomalyAccess.feed.operate],
+    instanceAccess: {
+      parentScope: {
+        resourceType: catalogResourceTypes.system,
+        action: "read",
+        idParam: "systemId",
+      },
+    },
   })
     .route({ method: "POST" })
     .input(
@@ -495,8 +550,17 @@ export const anomalyContract = {
     },
     operationType: "mutation",
     userType: "user",
-    access: [],
-    instanceAccess: { idParam: "systemId" },
+    // PERSONAL state (only the caller's own notifications), so it stays at the
+    // view level: anyone who sees a system's anomalies may mute them for
+    // themselves. Not an operate action.
+    access: [anomalyAccess.feed.read],
+    instanceAccess: {
+      parentScope: {
+        resourceType: catalogResourceTypes.system,
+        action: "read",
+        idParam: "systemId",
+      },
+    },
   })
     .input(
       z.object({

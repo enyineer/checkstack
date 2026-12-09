@@ -70,6 +70,7 @@ export function createSloTriageSource({
 }): TriageIssueSource {
   return {
     sourceId: SLO_SIGNAL_SOURCE_ID,
+    title: "SLOs",
     kind: "slo",
     accessRule: sloAccess.slo.read,
     readAll: async () => {

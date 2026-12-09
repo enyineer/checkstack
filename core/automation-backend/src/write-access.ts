@@ -1,4 +1,4 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
 import {
   automationAccess,
@@ -28,7 +28,7 @@ export function hasGlobalAutomationManage(user: AuthUser | undefined): boolean {
   if (!user) return false;
   if (user.type === "service") return true;
   const rules = user.accessRules ?? [];
-  return rules.includes("*") || rules.includes(QUALIFIED_MANAGE_RULE);
+  return isRuleGranted({ granted: rules, rule: QUALIFIED_MANAGE_RULE });
 }
 
 /**

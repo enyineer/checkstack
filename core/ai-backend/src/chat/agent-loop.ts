@@ -29,7 +29,7 @@ export type AgentToolDisposition =
  * The single server-side gate for a model-requested tool. Mirrors the MCP
  * `tools/call` gate so both transports treat the model identically.
  */
-export function disposeAgentTool({
+export async function disposeAgentTool({
   toolName,
   principal,
   resolver,
@@ -39,14 +39,14 @@ export function disposeAgentTool({
   principal: AuthUser;
   resolver: AiToolResolver;
   getTool: (name: string) => RegisteredAiTool | undefined;
-}): AgentToolDisposition {
+}): Promise<AgentToolDisposition> {
   const tool = getTool(toolName);
   if (!tool) {
     return { kind: "refused", reason: `Unknown tool: ${toolName}` };
   }
   // The model is untrusted: re-check authorization server-side even though the
   // resolver only ever OFFERED allowed tools.
-  if (!resolver.isAllowed({ principal, tool })) {
+  if (!(await resolver.isAllowedAsync({ principal, tool }))) {
     return { kind: "refused", reason: `Forbidden: ${toolName}` };
   }
   if (tool.effect === "read") {
@@ -68,6 +68,6 @@ export function offeredTools({
 }: {
   principal: AuthUser;
   resolver: AiToolResolver;
-}): RegisteredAiTool[] {
-  return resolver.resolveTools(principal);
+}): Promise<RegisteredAiTool[]> {
+  return resolver.resolveToolsAsync(principal);
 }

@@ -2,6 +2,7 @@ import {
   createBackendPlugin,
   coreServices,
   createServiceRef,
+  runOnce,
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import {
@@ -13,6 +14,7 @@ import { createTelemetrySecretReferenceContributor } from "./secret-usage-contri
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 import {
   telemetryAccessRules,
+  telemetryCapabilities,
   pluginMetadata,
   telemetrySettingsPage,
 } from "@checkstack/telemetry-common";
@@ -83,6 +85,7 @@ export default createBackendPlugin({
 
   register(env) {
     env.registerAccessRules(telemetryAccessRules);
+    env.registerCapabilities(Object.values(telemetryCapabilities));
 
     // The plugin owns both registries; contributions are buffered behind the
     // extension points, so load order does not matter.
@@ -224,7 +227,19 @@ export default createBackendPlugin({
         // register().
         pushTokenVerifier = telemetry.pushTokenVerifier;
         sourceLifecycle = telemetry.sourceLifecycle;
-        env.registerCleanup(() => telemetry?.stop() ?? Promise.resolve());
+        // Stop taking telemetry in (syslog / watch listeners, derive + schedule
+        // subscriptions) BEFORE the sinks' owners (logstream, metricstream,
+        // tracestream) run their final flush, so nothing arrives after it.
+        // `quiesce` runs ahead of every `flush` hook regardless of dependency
+        // order. Idempotent: the cleanup handler may fire as well.
+        const stopTelemetry = runOnce(() => telemetry?.stop() ?? Promise.resolve());
+        env.registerShutdownHook({
+          name: "stop-telemetry-intake",
+          phase: "quiesce",
+          timeoutMs: 5000,
+          run: stopTelemetry,
+        });
+        env.registerCleanup(stopTelemetry);
 
         logger.debug(
           `Telemetry platform initialized (${sourceRegistry.list().length} source types, ${sinkRegistry.list().length} sinks at init)`,

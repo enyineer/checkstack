@@ -3,6 +3,7 @@ import type { SystemHubContributor } from "@checkstack/catalog-backend";
 import type { SystemFailingItem } from "@checkstack/catalog-common";
 import {
   SLO_AT_RISK_BUDGET_PERCENT,
+  sloAccess,
   sloRoutes,
   type SloObjective,
   type SloStatus,
@@ -63,7 +64,7 @@ export function createSloHubContributor({
 }): SystemHubContributor {
   return {
     sourceId: SLO_HUB_SOURCE_ID,
-    access: { kind: "system" },
+    access: { kind: "system", rule: sloAccess.slo.read },
     readSituation: async ({ systemId }) => ({
       accessible: true,
       value: {

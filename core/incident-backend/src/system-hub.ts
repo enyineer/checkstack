@@ -12,6 +12,7 @@ import type {
 } from "@checkstack/catalog-common";
 import {
   formatIncidentReference,
+  incidentAccess,
   incidentRoutes,
   type IncidentHealthOverride,
   type IncidentWithSystems,
@@ -140,7 +141,7 @@ export function createIncidentHubContributor({
 }): SystemHubContributor {
   return {
     sourceId: INCIDENT_HUB_SOURCE_ID,
-    access: { kind: "system" },
+    access: { kind: "system", rule: incidentAccess.incident.read },
     readSituation: async ({ systemId }) => {
       const open = await getIncidentsForSystem(systemId);
       const lastUpdateAt = new Map<string, Date>();

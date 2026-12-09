@@ -177,7 +177,7 @@ describe("resolveProcedureGate", () => {
     expect(explicit.action).toBe("manage");
   });
 
-  it("normalizes parentScope+idParam into an idParam gate on a synthetic parent rule", () => {
+  it("parentScope+idParam: own rule is the accessRule, parent access is carried separately", () => {
     const gate = resolveProcedureGate({
       procedure: procedure(
         meta([automationAccess.manage], {
@@ -190,21 +190,23 @@ describe("resolveProcedureGate", () => {
       ),
       input: { systemId: "sys-1" },
     });
-    expect(gate.kind).toBe("idParam");
-    // The team-grant check keys on the PARENT type.
+    expect(gate.kind).toBe("parentScope");
+    // The procedure's OWN rule is still required.
+    expect(gate.accessRule.id).toBe(automationAccess.manage.id);
+    // Team grants key on the PARENT type, at the action the own rule maps to.
     expect(gate.objectType).toBe("catalog.system");
     expect(gate.action).toBe("manage");
-    expect(gate.resourceId).toBe("sys-1");
-    // The synthetic parent rule reconstructs exactly the parent grant the backend
-    // checks: qualified id `catalog.system.manage`.
-    expect(gate.accessRule.pluginId).toBe("catalog");
-    expect(gate.accessRule.resource).toBe("system");
-    expect(gate.accessRule.level).toBe("manage");
-    expect(gate.accessRule.id).toBe("system.manage");
+    // Parent access: reconstructs exactly the parent grant the backend checks.
+    expect(gate.parent?.resourceId).toBe("sys-1");
+    expect(gate.parent?.action).toBe("manage");
+    expect(gate.parent?.accessRule.pluginId).toBe("catalog");
+    expect(gate.parent?.accessRule.resource).toBe("system");
+    expect(gate.parent?.accessRule.level).toBe("manage");
+    expect(gate.parent?.accessRule.id).toBe("system.manage");
   });
 
-  it("defaults a parentScope action to read", () => {
-    const gate = resolveProcedureGate({
+  it("defaults the parent action to read and derives the own-rule team action from its level", () => {
+    const readGate = resolveProcedureGate({
       procedure: procedure(
         meta([automationAccess.read], {
           parentScope: { resourceType: "catalog.system", idParam: "systemId" },
@@ -212,12 +214,26 @@ describe("resolveProcedureGate", () => {
       ),
       input: { systemId: "sys-1" },
     });
-    expect(gate.kind).toBe("idParam");
-    expect(gate.action).toBe("read");
-    expect(gate.accessRule.id).toBe("system.read");
+    expect(readGate.kind).toBe("parentScope");
+    expect(readGate.parent?.action).toBe("read");
+    expect(readGate.parent?.accessRule.id).toBe("system.read");
+    expect(readGate.action).toBe("read");
+
+    // A manage-level rule over a READ-gated parent: the team must still MANAGE
+    // the parent to satisfy the own rule, but only read it to reach it.
+    const manageGate = resolveProcedureGate({
+      procedure: procedure(
+        meta([automationAccess.manage], {
+          parentScope: { resourceType: "catalog.system", idParam: "systemId" },
+        }),
+      ),
+      input: { systemId: "sys-1" },
+    });
+    expect(manageGate.parent?.action).toBe("read");
+    expect(manageGate.action).toBe("manage");
   });
 
-  it("normalizes the parentScope recordKey (post-filter) variant into open", () => {
+  it("classifies the parentScope recordKey variant as recordScoped on the parent type, keeping the own rule", () => {
     const gate = resolveProcedureGate({
       procedure: procedure(
         meta([automationAccess.read], {
@@ -225,8 +241,23 @@ describe("resolveProcedureGate", () => {
         }),
       ),
     });
-    expect(gate.kind).toBe("open");
+    expect(gate.kind).toBe("recordScoped");
     expect(gate.objectType).toBe("catalog.system");
+    expect(gate.accessRule.id).toBe(automationAccess.read.id);
+    // A read-level own rule needs a read-level team grant on some parent.
+    expect(gate.action).toBe("read");
+  });
+
+  it("recordScoped uses the team action of the own rule level (manage and operate -> manage)", () => {
+    const manageGate = resolveProcedureGate({
+      procedure: procedure(
+        meta([automationAccess.manage], {
+          parentScope: { resourceType: "catalog.system", recordKey: "systems" },
+        }),
+      ),
+    });
+    expect(manageGate.kind).toBe("recordScoped");
+    expect(manageGate.action).toBe("manage");
   });
 
   it("throws when the procedure declares no access rule", () => {

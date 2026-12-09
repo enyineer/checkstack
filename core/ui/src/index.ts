@@ -103,6 +103,7 @@ export * from "./components/SplitPane";
 export * from "./components/VirtualList";
 export * from "./components/DensityProvider";
 export * from "./utils/toastTemplates";
+export * from "./utils/system-label";
 export * from "./formatting";
 export * from "./components/Breadcrumb";
 export * from "./components/CopyableValue";

@@ -9,6 +9,10 @@ import {
   type RpcContext,
 } from "@checkstack/backend-api";
 import type { AnomalyRouterCache } from "./router-cache";
+import {
+  assertAnomalySystemReadable,
+  resolveAnomalySystemScope,
+} from "./read-access";
 
 export interface AnomalyRouterHooks {
   /**
@@ -31,6 +35,21 @@ export function createRouter(
       logger.warn("Failed to announce anomaly suppression change", { error });
     }
   };
+  /** Readable-system scope of a feed read (see `read-access.ts`). */
+  const scopeFor = ({
+    context,
+    requested,
+  }: {
+    context: Pick<RpcContext, "user" | "auth">;
+    requested: string[] | undefined;
+  }) =>
+    resolveAnomalySystemScope({
+      user: context.user,
+      auth: context.auth,
+      requested,
+      listAllSystemIds: () => service.listAnomalySystemIds(),
+    });
+
   const os = implement(anomalyContract)
     .$context<RpcContext>()
     .use(correlationMiddleware)
@@ -38,28 +57,53 @@ export function createRouter(
 
   return os.router({
     getAnomalies: os.getAnomalies.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         logger.debug("Fetching anomalies", { input });
-        return cache.wrapAnomalies(input ?? {}, () =>
-          service.getAnomalies(input ?? {}),
+        // The cached rows are caller-independent; the readable-system scope is
+        // part of the cache key (and `undefined` for callers who can read all).
+        const query = input ?? {};
+        let systemIds: string[] | undefined;
+        if (query.systemId) {
+          await assertAnomalySystemReadable({
+            user: context.user,
+            auth: context.auth,
+            systemId: query.systemId,
+          });
+        } else {
+          systemIds = await scopeFor({ context, requested: undefined });
+        }
+        return cache.wrapAnomalies(
+          systemIds === undefined ? query : { ...query, systemIds },
+          () => service.getAnomalies({ ...query, systemIds }),
         );
       }
     ),
 
-    listAnomaliesPage: os.listAnomaliesPage.handler(async ({ input }) =>
-      // `proc` keeps the key apart from `getAnomalies` entries with the same
-      // filters; the shared `anomalies:` prefix means every detector write
-      // invalidates these pages too.
-      cache.wrapAnomalies({ proc: "page", ...input }, () =>
-        service.listAnomaliesPage(input),
-      ),
+    listAnomaliesPage: os.listAnomaliesPage.handler(
+      async ({ input, context }) => {
+        const systemIds = await scopeFor({
+          context,
+          requested: input.systemIds,
+        });
+        const scoped = systemIds === undefined ? input : { ...input, systemIds };
+        // `proc` keeps the key apart from `getAnomalies` entries with the same
+        // filters; the shared `anomalies:` prefix means every detector write
+        // invalidates these pages too.
+        return cache.wrapAnomalies({ proc: "page", ...scoped }, () =>
+          service.listAnomaliesPage(scoped),
+        );
+      },
     ),
 
-    getAnomalyCounts: os.getAnomalyCounts.handler(async ({ input }) =>
-      cache.wrapAnomalies({ proc: "counts", systemIds: input?.systemIds }, () =>
-        service.getAnomalyCounts({ systemIds: input?.systemIds }),
-      ),
-    ),
+    getAnomalyCounts: os.getAnomalyCounts.handler(async ({ input, context }) => {
+      const systemIds = await scopeFor({
+        context,
+        requested: input?.systemIds,
+      });
+      return cache.wrapAnomalies({ proc: "counts", systemIds }, () =>
+        service.getAnomalyCounts({ systemIds }),
+      );
+    }),
 
     listAnomalyRules: os.listAnomalyRules.handler(async () =>
       // Not cached: config writes are rare and the read is three small
@@ -68,8 +112,13 @@ export function createRouter(
     ),
 
     getAnomalyBaselines: os.getAnomalyBaselines.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         logger.debug("Fetching anomaly baselines", { input });
+        await assertAnomalySystemReadable({
+          user: context.user,
+          auth: context.auth,
+          systemId: input.systemId,
+        });
         return cache.wrapBaselines(input, () =>
           service.getAnomalyBaselines(input),
         );

@@ -23,6 +23,7 @@ import type { IncidentService } from "./service";
 import {
   CatalogApi,
   callerHasGlobalRule,
+  filterIdsBySystemVisibility,
   findUnattachableSystems,
 } from "@checkstack/catalog-common";
 import { qualifyAccessRuleId } from "@checkstack/common";
@@ -44,6 +45,8 @@ import {
 } from "./incident-entity";
 import {
   resolveIncidentAudience,
+  resolveIncidentManage,
+  canEditIncidentUpdate,
   filterByAudience,
   scopeEditHistory,
 } from "./read-visibility";
@@ -251,6 +254,25 @@ export function createRouter({
     .use(correlationMiddleware)
     .use(autoAuthMiddleware);
 
+  /**
+   * Private systems propagate: an incident attached ONLY to systems the caller
+   * cannot read (team-private) is hidden, whatever its own grants say. A
+   * multi-system incident is visible when ANY linked system is readable.
+   */
+  const visibleBySystem = async ({
+    context,
+    ids,
+  }: {
+    context: Pick<RpcContext, "user" | "auth">;
+    ids: string[];
+  }): Promise<Set<string>> =>
+    filterIdsBySystemVisibility({
+      user: context.user,
+      auth: context.auth,
+      ids,
+      loadSystemIds: (incidentIds) => service.listSystemIdsByIncident(incidentIds),
+    });
+
   return os.router({
     listIncidents: os.listIncidents.handler(async ({ input: rawInput, context }) => {
       // The contract defaults only apply when an input object is sent.
@@ -275,8 +297,13 @@ export function createRouter({
         listOrderedIds,
         // Absent only if the contract drops `listKey`; then every row is
         // readable and the platform post-filter is the sole gate.
-        filterReadableIds:
-          readable?.filterReadableIds ?? (({ ids }) => Promise.resolve(ids)),
+        filterReadableIds: async ({ ids }) => {
+          const readableIds = readable
+            ? await readable.filterReadableIds({ ids })
+            : ids;
+          const visible = await visibleBySystem({ context, ids: readableIds });
+          return readableIds.filter((id) => visible.has(id));
+        },
         // The ids were already narrowed by the list filters (status, resolved,
         // system, query). The by-ids read must NOT re-apply the service default
         // that hides resolved incidents, or a page of resolved rows loads empty.
@@ -286,12 +313,14 @@ export function createRouter({
       return { items, total, limit, offset };
     }),
 
-    resolveIncidentRefs: os.resolveIncidentRefs.handler(async ({ input }) => {
+    resolveIncidentRefs: os.resolveIncidentRefs.handler(async ({ input, context }) => {
       // Existence is checked here; READ permission is applied by the
       // contract's `listKey: "incidents"` post-filter on the way out. An id
       // that fails either test is simply absent from the response, so a
       // deleted incident and an unreadable one look identical to the caller.
-      const ids = await service.findExistingIncidentIds(input.ids);
+      const existing = await service.findExistingIncidentIds(input.ids);
+      const visible = await visibleBySystem({ context, ids: existing });
+      const ids = existing.filter((id) => visible.has(id));
       return { incidents: ids.map((id) => ({ id })) };
     }),
 
@@ -320,7 +349,11 @@ export function createRouter({
         service.getIncident(incidentId),
       );
       if (!result) {
-
+        return null;
+      }
+      // Private systems propagate (same answer as an unknown id: no oracle).
+      const visibleIds = await visibleBySystem({ context, ids: [incidentId] });
+      if (!visibleIds.has(incidentId)) {
         return null;
       }
       // Item 3/5: filter updates + hotlinks by the caller's audience SERVER-SIDE
@@ -376,7 +409,13 @@ export function createRouter({
 
     getBulkIncidentUpdates: os.getBulkIncidentUpdates.handler(
       async ({ input, context }) => {
-        const raw = await service.getBulkIncidentUpdates(input.incidentIds);
+        const visible = await visibleBySystem({
+          context,
+          ids: input.incidentIds,
+        });
+        const raw = await service.getBulkIncidentUpdates(
+          input.incidentIds.filter((id) => visible.has(id)),
+        );
         // Mirror getIncident's per-incident audience filter (Item 3/5) so this
         // bulk endpoint can never leak logged-in/internal updates - or author
         // identity - to a caller who is not a manager of that incident. The
@@ -633,7 +672,35 @@ export function createRouter({
       return result;
     }),
 
-    editUpdate: os.editUpdate.handler(async ({ input }) => {
+    editUpdate: os.editUpdate.handler(async ({ input, context }) => {
+      // A caller who can only RESPOND (operate) edits just their own updates;
+      // MANAGE (global or on this incident) edits any. The procedure's own
+      // access rule is operate, so this is the handler-enforced half.
+      const isManager = await resolveIncidentManage({
+        context: { user: context.user, auth: context.auth },
+        incidentId: input.incidentId,
+      });
+      if (!isManager) {
+        const existing = await service.getIncident(input.incidentId);
+        const target = existing?.updates.find((u) => u.id === input.id);
+        if (!target) {
+          throw new ORPCError("NOT_FOUND", { message: "Update not found" });
+        }
+        const userId =
+          context.user && "id" in context.user ? context.user.id : undefined;
+        if (
+          !canEditIncidentUpdate({
+            isManager,
+            updateCreatedBy: target.createdBy,
+            userId,
+          })
+        ) {
+          throw new ORPCError("FORBIDDEN", {
+            message:
+              "You can only edit updates you posted yourself. Editing another person's update needs Manage incidents.",
+          });
+        }
+      }
       // Drive the edit through the reactive `incident` entity: a `statusChange`
       // edit on the LATEST update re-derives the incident status (service
       // layer), so `apply` re-reads and returns the post-write reactive state

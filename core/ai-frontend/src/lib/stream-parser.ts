@@ -79,6 +79,10 @@ export type ChatStreamEvent =
   // heartbeat ("Working... step N") in the gaps between tool calls, which is how
   // an operator tells a slow-but-progressing turn from a stuck one.
   | { type: "step-start" }
+  // The server is shutting down (rolling deploy) and ended this stream on
+  // purpose. NOT an error: the partial answer is kept and the UI offers to
+  // resume, which a surviving server then answers.
+  | { type: "server-restarting" }
   | { type: "error"; message: string }
   | { type: "done" };
 
@@ -197,6 +201,12 @@ export function chunkToEvent(chunk: unknown): ChatStreamEvent | undefined {
   // payload we need.
   if (type === "start-step") {
     return { type: "step-start" };
+  }
+
+  // The backend ended the stream because it is shutting down (a custom AI-SDK
+  // data part sent right before `[DONE]`).
+  if (type === "data-server-shutdown") {
+    return { type: "server-restarting" };
   }
 
   if (type === "text-delta" && typeof chunk.delta === "string") {

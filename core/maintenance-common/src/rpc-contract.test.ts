@@ -262,7 +262,7 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
         expect(ia?.global).toBeUndefined();
       });
 
-      test(`${String(proc)} is gated on the maintenance.manage access rule`, () => {
+      test(`${String(proc)} is gated on the maintenance access rule (operate for resolve/close, manage for delete)`, () => {
         const procDef = maintenanceContract[proc] as unknown as Record<
           string,
           unknown
@@ -274,7 +274,9 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
         };
         const rule = orpc.meta?.access?.[0];
         expect(rule?.resource).toBe("maintenance");
-        expect(rule?.level).toBe("manage");
+        expect(rule?.level).toBe(
+        String(proc).includes("Delete") ? "manage" : "operate",
+      );
       });
     }
   });

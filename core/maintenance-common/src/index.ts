@@ -3,6 +3,7 @@ export {
   maintenanceAccessRules,
   maintenanceResourceTypes,
 } from "./access";
+export { maintenanceCapabilities } from "./capabilities";
 export {
   maintenanceContract,
   MaintenanceApi,

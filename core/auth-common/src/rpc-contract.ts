@@ -561,7 +561,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
-    access: [authAccess.users.create],
+    access: [authAccess.users.manage],
   })
     .input(CreateCredentialUserInputSchema)
     .output(CreateCredentialUserOutputSchema),
@@ -666,7 +666,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
-    access: [authAccess.roles.create],
+    access: [authAccess.roles.manage],
   })
     .input(
       z.object({
@@ -688,7 +688,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
-    access: [authAccess.roles.update],
+    access: [authAccess.roles.manage],
   })
     .route({ method: "PATCH" })
     .input(
@@ -712,7 +712,7 @@ export const authContract = {
     },
     operationType: "mutation",
     userType: "user",
-    access: [authAccess.roles.delete],
+    access: [authAccess.roles.manage],
   })
     .route({ method: "DELETE" })
     .input(
@@ -1839,6 +1839,40 @@ export const authContract = {
     userType: "authenticated",
     access: [],
   }).output(z.object({ types: z.array(z.string()) })),
+
+  // The set of resource types the CURRENT caller holds a TEAM grant on, at a
+  // chosen level. Sibling of `myManageableTypes` (whose shape is frozen in v1):
+  // `action: "read"` counts viewer/editor/owner grants on concrete objects, so a
+  // read-only team member is included; `objectGrantsOnly` drops the type-wide
+  // `creator` grant, mirroring the server's bulk-by-parent post-filter (a parent
+  // is kept only when a team grant covers that parent object). Drives the
+  // `recordScoped` surface gate.
+  myAccessibleTypes: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the resource types the caller holds team grants on, at read or manage level.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [],
+  })
+    .input(
+      z.object({
+        /**
+         * `manage` (default): types the caller can create or manage any object
+         * of. `read`: types the caller holds ANY team grant on (viewer, editor
+         * or owner on a concrete object), so read-only team members are counted.
+         */
+        action: z.enum(["read", "manage"]).optional(),
+        /**
+         * Count only grants on concrete objects (not the type-wide `creator`
+         * grant).
+         */
+        objectGrantsOnly: z.boolean().optional(),
+      }),
+    )
+    .output(z.object({ types: z.array(z.string()) })),
 
   // Which of the given `resourceIds` (of `objectType`) may the CURRENT caller
   // act on at `action` level via a TEAM grant? The frontend-facing mirror of

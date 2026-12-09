@@ -272,7 +272,7 @@ export const gitopsContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [gitopsAccess.provider.manage],
+    access: [gitopsAccess.provider.operate],
   })
     .input(z.object({ providerId: ResourceIdSchema.describe("Provider id, from gitops.listProviders.") }))
     .output(z.object({ success: z.boolean() })),

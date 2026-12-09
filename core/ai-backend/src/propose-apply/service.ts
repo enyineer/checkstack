@@ -192,7 +192,7 @@ export function createProposeApplyService({
       }
       // Authz gate (decision 5) — the same predicate the handler enforces, plus
       // the tool's transport restriction.
-      if (!resolver.isAllowed({ principal, tool, transport })) {
+      if (!(await resolver.isAllowedAsync({ principal, tool, transport }))) {
         throw new ProposeApplyError(
           "forbidden",
           forbiddenMessage({ principal, tool }),
@@ -347,7 +347,7 @@ export function createProposeApplyService({
       }
       // Re-check authz at apply time — the principal's rules may have changed
       // since propose (narrowing runs live, §6.3).
-      if (!resolver.isAllowed({ principal, tool })) {
+      if (!(await resolver.isAllowedAsync({ principal, tool }))) {
         throw new ProposeApplyError(
           "forbidden",
           forbiddenMessage({ principal, tool }),

@@ -7,6 +7,7 @@ import {
 } from "@checkstack/triage-backend";
 import {
   dependencyAccessRules,
+  dependencyCapabilities,
   dependencyAccess,
   dependencyRoutes,
   pluginMetadata,
@@ -83,6 +84,7 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerAccessRules(dependencyAccessRules);
+    env.registerCapabilities(Object.values(dependencyCapabilities));
     env.registerSubscriptionSpecs([
       dependencySystemSubscription,
       dependencyGroupSubscription,
@@ -258,7 +260,7 @@ export default createBackendPlugin({
               subtitle: "View the full system-topology graph",
               iconName: "GitBranch",
               route: resolveRoute(dependencyRoutes.routes.map),
-              requiredAccessRules: [dependencyAccess.map],
+              requiredAccessRules: [dependencyAccess.dependency.read],
             },
           ],
         });

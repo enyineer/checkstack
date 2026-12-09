@@ -25,21 +25,19 @@ import { addDependencyHref } from "./system-hub.logic";
 
 /**
  * Dependencies tab badge: the system's edges in both directions. Same query
- * (and key) the read-only panel issues. Readable by map readers and by
- * managers of THIS system (mirrors the panel's gate).
+ * (and key) the read-only panel issues. The gate is DERIVED from that
+ * procedure (`dependency.dependency.read` on this system), so the tab shows
+ * exactly when the backend would serve it - not by the unrelated map rule.
  */
 function useDependenciesTabState({
   systemId,
-  canManageSystem,
 }: SystemTabStateInput): SystemTabState {
-  const accessApi = useApi(accessApiRef);
-  const { allowed: hasMapAccess } = accessApi.useAccess(dependencyAccess.map);
-  const allowed = hasMapAccess || canManageSystem;
   const client = usePluginClient(DependencyApi);
-  const { data, isLoading } = client.listSystemDependencies.useQuery(
-    { systemId, direction: "both" },
-    { enabled: allowed },
-  );
+  const { data, isLoading, allowed } =
+    client.listSystemDependencies.useGatedQuery({
+      systemId,
+      direction: "both",
+    });
   const count = data?.dependencies.length ?? 0;
   return {
     visible: allowed && count > 0,
@@ -92,7 +90,7 @@ export const dependencySystemHubExtensions = [
       globalLink: () => ({
         href: resolveRoute(dependencyRoutes.routes.map),
         label: "Dependency map",
-        accessRule: dependencyAccess.map,
+        accessRule: dependencyAccess.dependency.read,
       }),
     },
   }),

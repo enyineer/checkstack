@@ -8,6 +8,7 @@ import {
   pluginMetadata,
   announcementContract,
   announcementAccessRules,
+  announcementCapabilities,
   announcementAccess,
   announcementRoutes,
   announcementSettingsPage,
@@ -46,6 +47,7 @@ export default createBackendPlugin({
 
     // Register access rules
     env.registerAccessRules(announcementAccessRules);
+    env.registerCapabilities(Object.values(announcementCapabilities));
 
     // Status-page "Announcements" widget, owned by announcement-backend (it
     // owns announcements + their public-safe projection). Buffered behind the

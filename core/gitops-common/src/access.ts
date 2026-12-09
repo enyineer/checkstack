@@ -17,8 +17,12 @@ export const gitopsAccess = {
       read: {
         description: "View GitOps providers and sync status",
       },
+      operate: {
+        description: "Trigger a sync of a GitOps provider now",
+      },
       manage: {
-        description: "Add, edit, and remove GitOps providers",
+        description:
+          "Add, edit, and remove GitOps providers and decide what happens to orphaned objects",
       },
     },
     {
@@ -59,6 +63,7 @@ export const gitopsAccess = {
  */
 export const gitopsAccessRules = [
   gitopsAccess.provider.read,
+  gitopsAccess.provider.operate,
   gitopsAccess.provider.manage,
   gitopsAccess.provenance.read,
   gitopsAccess.kinds.read,

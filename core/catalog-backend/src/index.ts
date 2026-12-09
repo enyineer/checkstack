@@ -44,6 +44,7 @@ import {
 } from "./catalog-entity";
 import {
   catalogAccessRules,
+  catalogCapabilities,
   catalogAccess,
   pluginMetadata,
   catalogContract,
@@ -171,6 +172,7 @@ export default createBackendPlugin({
     const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
     env.registerAccessRules(catalogAccessRules);
+    env.registerCapabilities(Object.values(catalogCapabilities));
 
     // Listeners (triage) told once per cluster when a system is deleted.
     const systemDeletedListeners: Array<

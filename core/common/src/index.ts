@@ -12,6 +12,7 @@ export * from "./plugin-source";
 export * from "./client-definition";
 export * from "./access-utils";
 export * from "./access-modes";
+export * from "./capabilities";
 export * from "./icons";
 export * from "./transport-client";
 export * from "./json-schema";

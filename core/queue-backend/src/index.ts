@@ -1,6 +1,7 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
   queueAccessRules,
+  queueCapabilities,
   pluginMetadata,
   queueContract,
   queueAndCacheSettingsPage,
@@ -12,6 +13,7 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerAccessRules(queueAccessRules);
+    env.registerCapabilities(Object.values(queueCapabilities));
 
     env.registerInit({
       deps: {

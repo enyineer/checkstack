@@ -18,6 +18,7 @@ import { useAccessRules } from "@checkstack/auth-frontend";
 import { pluginMetadata as dashboardTipMetadata } from "../pluginMetadata";
 import { QueueLagAlert } from "@checkstack/queue-frontend";
 import { GettingStartedChecklist } from "./GettingStartedChecklist";
+import { showGuestSignInCard } from "./guest-home.logic";
 import { Lightbulb, LogIn } from "lucide-react";
 
 /**
@@ -34,7 +35,11 @@ export const DashboardWelcomeSection: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   // The welcome tip talks to someone setting Checkstack up ("add a system in
   // the Catalog"); an anonymous visitor cannot act on it.
-  const { isAuthenticated, loading: sessionLoading } = useAccessRules();
+  const {
+    isAuthenticated,
+    accessRules,
+    loading: sessionLoading,
+  } = useAccessRules();
 
   const { allowed: canManageCatalog } = accessApi.useAccess(
     catalogAccess.system.manage,
@@ -54,8 +59,14 @@ export const DashboardWelcomeSection: React.FC = () => {
       {/*
         Guests see only what an admin granted to the Anonymous role (nothing by
         default), so Home would otherwise be an empty page with no way forward.
+        A guest who may View issues gets the triage Home view instead.
       */}
-      {!sessionLoading && !isAuthenticated && (
+      {showGuestSignInCard({
+        sessionLoading,
+        accessLoading: false,
+        isAuthenticated,
+        grantedRules: accessRules,
+      }) && (
         <EmptyState
           className="rounded-lg border border-border bg-card"
           icon={<LogIn className="size-5" aria-hidden="true" />}

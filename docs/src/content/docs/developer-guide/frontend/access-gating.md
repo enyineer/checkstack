@@ -63,7 +63,7 @@ dispatches to the right check automatically: `global` -> the global rule;
 `idParam` -> a per-instance grant on the resolved id; `create` -> create
 capability (incl. global-or-team manage on a `create.parent`); `typeScoped` ->
 global-or-any-team-grant of the type; `parentScope` -> the parent grant;
-`listKey`/`recordKey`/`bulkManage` -> open (the server post-filters). Because the
+`listKey`/`recordKey`/`bulkManage` -> open (the server post-filters); a `parentScope` `recordKey` bulk read (e.g. incidents for many systems) -> the own rule held globally OR a team grant on at least one parent object at the own rule's team action (the `recordScoped` gate, answered by `auth.myAccessibleTypes`, a sibling of `myManageableTypes` that takes `{ action, objectGrantsOnly }`), so `useGatedQuery` stays disabled for a caller the server would answer with FORBIDDEN instead of rendering an error state. Because the
 mode is derived, a call site can no longer gate on the wrong thing.
 
 ## Coarse surface gate: `useSurfaceAccess`

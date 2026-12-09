@@ -10,6 +10,7 @@ import type {
   Signal,
   ServerToClientMessage,
 } from "@checkstack/signal-common";
+import { computeReconnect } from "./reconnect-delay.logic";
 
 // =============================================================================
 // CONTEXT TYPES
@@ -104,17 +105,18 @@ export const SignalProvider: React.FC<SignalProviderProps> = ({
         reconnectAttemptsRef.current = 0;
       });
 
-      ws.addEventListener("close", () => {
+      ws.addEventListener("close", (event: CloseEvent) => {
         setIsConnected(false);
 
-        // Reconnect with exponential backoff
-        const delay = Math.min(
-          1000 * Math.pow(2, reconnectAttemptsRef.current),
-          30_000
-        );
-        reconnectAttemptsRef.current++;
+        // A 1001 "going away" close is a planned restart of that pod: reconnect
+        // almost at once (another pod is serving). Anything else backs off.
+        const { delayMs, nextAttempts } = computeReconnect({
+          attempts: reconnectAttemptsRef.current,
+          closeCode: event.code,
+        });
+        reconnectAttemptsRef.current = nextAttempts;
 
-        reconnectTimeoutRef.current = setTimeout(connect, delay);
+        reconnectTimeoutRef.current = setTimeout(connect, delayMs);
       });
 
       ws.addEventListener("error", (event) => {

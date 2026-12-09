@@ -24,6 +24,7 @@ import {
   ListEmptyState,
   QueryErrorState,
   formatPercent,
+  HIDDEN_SYSTEM_LABEL,
 } from "@checkstack/ui";
 import {
   Target,
@@ -55,7 +56,9 @@ const SloDetailPageContent: React.FC = () => {
 
   const { data: streaksData } = sloClient.getStreaks.useQuery({});
 
-  const { data: systemData } = catalogClient.getSystem.useQuery(
+  // Gate derived from `getSystem`'s own contract: a viewer who may read the
+  // SLO but not its system never fires the guaranteed-403 lookup.
+  const { data: systemData } = catalogClient.getSystem.useGatedQuery(
     { systemId: data?.objective?.systemId ?? "" },
     { enabled: !!data?.objective?.systemId },
   );
@@ -116,7 +119,7 @@ const SloDetailPageContent: React.FC = () => {
   }
 
   const { objective, status } = data;
-  const systemName = systemData?.name ?? objective.systemId;
+  const systemName = systemData?.name ?? HIDDEN_SYSTEM_LABEL;
 
   // Find streak for this objective
   const streak = streaksData?.streaks.find(

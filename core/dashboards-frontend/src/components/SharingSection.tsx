@@ -10,6 +10,7 @@ import {
   type DashboardVisibility,
 } from "@checkstack/dashboards-common";
 import { Button, Checkbox, cn, toastSuccess, useToast } from "@checkstack/ui";
+import { PublicAccessWarning } from "./PublicAccessWarning";
 
 const VISIBILITY_OPTIONS: Array<{
   id: DashboardVisibility;
@@ -85,7 +86,9 @@ export const SharingSection: React.FC<{
   visibility: DashboardVisibility;
   visibleRoleIds: string[];
   onChange: (next: { visibility: DashboardVisibility; visibleRoleIds: string[] }) => void;
-}> = ({ dashboardId, visibility, visibleRoleIds, onChange }) => {
+  /** Data sources the panels use, to warn about what guests could not see. */
+  dataSourceIds?: string[];
+}> = ({ dashboardId, visibility, visibleRoleIds, onChange, dataSourceIds = [] }) => {
   const toast = useToast();
   const publicUrl =
     dashboardId === ""
@@ -149,6 +152,7 @@ export const SharingSection: React.FC<{
           </Button>
         </div>
       )}
+      <PublicAccessWarning visibility={visibility} dataSourceIds={dataSourceIds} />
       {dashboardId !== "" && (
         <TeamAccessEditor
           resourceType={dashboardsResourceTypes.dashboard}

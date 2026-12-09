@@ -304,7 +304,7 @@ run time; runs fail clearly when the referenced secret is missing.
 
 Adding a new reference requires the global health check manage permission or
 the **Reference secrets in configurations you author**
-(`secrets.secret.use.manage`) permission. Team-scoped managers without either
+(`secrets.secret-reference.operate`) permission. Team-scoped managers without either
 get a "not allowed to reference the secret" error naming the secret; references
 that were already saved keep working. Secret values resolved for a run are
 masked (`****`) in stored run results and error messages.

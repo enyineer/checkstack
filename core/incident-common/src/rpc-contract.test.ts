@@ -162,7 +162,7 @@ describe("incident contract bulk actions gate per-id via bulkManage", () => {
       expect(access?.global).toBeUndefined();
     });
 
-    test(`${proc} is gated on the incident.manage access rule`, () => {
+    test(`${proc} is gated on the incident access rule (operate for resolve/close, manage for delete)`, () => {
       const procDef = incidentContract[proc] as unknown as Record<
         string,
         unknown
@@ -172,7 +172,9 @@ describe("incident contract bulk actions gate per-id via bulkManage", () => {
       };
       const rule = orpc.meta?.access?.[0];
       expect(rule?.resource).toBe("incident");
-      expect(rule?.level).toBe("manage");
+      expect(rule?.level).toBe(
+        String(proc).includes("Delete") ? "manage" : "operate",
+      );
     });
   }
 });

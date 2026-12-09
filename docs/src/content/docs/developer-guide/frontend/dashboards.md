@@ -254,12 +254,13 @@ The backend contract (`DashboardsApi`) exposes `listDashboards`, `listDashboards
 | Rule | Default | Grants |
 |------|---------|--------|
 | `dashboards.dashboard.read` | Yes | View dashboards shared with signed-in users or your roles |
-| `dashboards.dashboard.manage` | No | Create, edit and delete any dashboard; set everyone's home dashboard |
+| `dashboards.dashboard.manage` | No | Create, edit and delete any dashboard |
+| `dashboards.home.manage` | No | Set the organization-wide home dashboard (an admin setting, separate from building dashboards) |
 | `dashboards.published.read` | Yes (also anonymous) | View public dashboards without signing in |
 
 `createDashboard` is parent-gated on `catalog.system`: a team that manages the system may create a dashboard for it, and the chosen team becomes the owner. A global dashboard (no `systemId`) needs the global manage rule or a dashboards create grant. `updateDashboard` and `deleteDashboard` use `idParam`, so a team grant on the dashboard is enough.
 
-`getHomeDashboard` resolves the caller's own choice, else the organization-wide one, else `null` (the built-in layout), skipping any choice the caller cannot view (`resolveHomeDashboard`). `setGlobalHomeDashboard` is deliberately global-only.
+`getHomeDashboard` resolves the caller's own choice, else the organization-wide one, else `null` (the built-in layout), skipping any choice the caller cannot view (`resolveHomeDashboard`). `setGlobalHomeDashboard` is deliberately global-only and needs `dashboards.home.manage`; choosing or resetting your own home (`setMyHomeDashboard`, `resetMyHomeDashboard`) needs only a signed-in account. `listDashboards` and `getDashboard` also answer team-grant-only callers (post-filtered to the dashboards their team may see). `getPublicAccessGaps` reports the data sources of a dashboard that a guest cannot use because the Anonymous role lacks a capability; the editor and the `propose` dry run show it as a warning. Every data source spec declares `requiredCapabilities` explicitly (no inference).
 
 ```ts
 createDashboard: proc({

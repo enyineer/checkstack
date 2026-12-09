@@ -1,4 +1,4 @@
-import { createClientDefinition } from "@checkstack/common";
+import { createClientDefinition, isRuleGranted } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { commandContract } from "./rpc-contract";
 
@@ -64,7 +64,9 @@ export function filterByAccessRules<
     }
     // Global path: the caller holds every required rule outright.
     if (
-      item.requiredAccessRules.every((rule) => userAccessRules.includes(rule))
+      item.requiredAccessRules.every((rule) =>
+        isRuleGranted({ granted: userAccessRules, rule }),
+      )
     ) {
       return true;
     }

@@ -5,7 +5,7 @@ import { createMaintenanceRemoveLinkTool } from "./maintenance-remove-link";
 const principal: AuthUser = {
   type: "user",
   id: "u1",
-  accessRules: ["maintenance.maintenance.manage"],
+  accessRules: ["maintenance.maintenance.operate"],
 };
 
 function fakeRpcClient({
@@ -19,12 +19,12 @@ function fakeRpcClient({
 }
 
 describe("maintenance.removeLink tool", () => {
-  test("declares destructive effect + the manage rule", () => {
+  test("declares destructive effect + the operate rule", () => {
     const tool = createMaintenanceRemoveLinkTool();
     expect(tool.name).toBe("maintenance.removeLink");
     expect(tool.effect).toBe("destructive");
     expect(tool.requiredAccessRules).toEqual([
-      "maintenance.maintenance.manage",
+      "maintenance.maintenance.operate",
     ]);
     expect(typeof tool.dryRun).toBe("function");
   });

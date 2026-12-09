@@ -3,8 +3,10 @@ import type { AuthUser } from "@checkstack/backend-api";
 import { access } from "@checkstack/common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import {
+  createGuestPrincipal,
   filterAccessibleIds,
   gateSources,
+  isGuestPrincipal,
   principalGrantedRuleIds,
   type GateInput,
   type SystemAccessResolver,
@@ -77,6 +79,59 @@ describe("principalGrantedRuleIds", () => {
   it("treats services as holding the wildcard", () => {
     expect(principalGrantedRuleIds(service)).toEqual(["*"]);
     expect(principalGrantedRuleIds(teamUser)).toEqual([]);
+  });
+});
+
+describe("guest principal (anonymous visitor)", () => {
+  it("is recognised, and no real user or service is", () => {
+    expect(isGuestPrincipal(createGuestPrincipal({ accessRules: [] }))).toBe(true);
+    expect(isGuestPrincipal(globalUser)).toBe(false);
+    expect(isGuestPrincipal(service)).toBe(false);
+  });
+
+  it("sees a source only when the Anonymous role holds its rule, never through team grants", async () => {
+    const resolver = resolverWithGrants();
+    const guest = createGuestPrincipal({
+      accessRules: ["healthcheck.status.read"],
+    });
+    const out = await gateSources({ principal: guest, inputs, resolver });
+    // healthcheck: the Anonymous role holds the rule. logstream: it does not.
+    expect(out.map((r) => [r.sourceId, r.accessible, r.drafts.length])).toEqual([
+      ["healthcheck", true, 2],
+      ["logstream", false, 0],
+    ]);
+    // A guest never triggers a team-grant lookup (the resolver would grant s1).
+    expect(resolver.calls).toEqual([]);
+  });
+
+  it("an Anonymous role without the rule sees nothing at all", async () => {
+    const resolver = resolverWithGrants();
+    const out = await gateSources({
+      principal: createGuestPrincipal({ accessRules: [] }),
+      inputs,
+      resolver,
+    });
+    expect(out.every((r) => !r.accessible && r.drafts.length === 0)).toBe(true);
+    expect(resolver.calls).toEqual([]);
+  });
+
+  it("filterAccessibleIds never resolves team grants for a guest", async () => {
+    const resolver = resolverWithGrants();
+    const none = await filterAccessibleIds({
+      principal: createGuestPrincipal({ accessRules: [] }),
+      accessRule: hcRule,
+      ids: ["s1"],
+      resolver,
+    });
+    expect(none).toEqual({ accessible: false, ids: [] });
+    const all = await filterAccessibleIds({
+      principal: createGuestPrincipal({ accessRules: ["healthcheck.status.read"] }),
+      accessRule: hcRule,
+      ids: ["s1", "s2"],
+      resolver,
+    });
+    expect(all).toEqual({ accessible: true, ids: ["s1", "s2"] });
+    expect(resolver.calls).toEqual([]);
   });
 });
 

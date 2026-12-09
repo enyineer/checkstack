@@ -258,6 +258,17 @@ export class IncidentService {
   }
 
   /**
+   * The systems each of these incidents is attached to (one set-based query),
+   * for the private-system visibility filter. Incidents with no systems are
+   * absent from the map.
+   */
+  async listSystemIdsByIncident(
+    incidentIds: string[],
+  ): Promise<Map<string, string[]>> {
+    return this.getSystemsByIncident(this.db, incidentIds);
+  }
+
+  /**
    * Which of these incident ids EXIST?
    *
    * The read-permission half of the answer is applied by the contract's

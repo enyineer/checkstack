@@ -3,6 +3,7 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
   satelliteAccessRules,
+  satelliteCapabilities,
   satelliteAccess,
   satelliteRoutes,
   satelliteContract,
@@ -71,6 +72,7 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerAccessRules(satelliteAccessRules);
+    env.registerCapabilities(Object.values(satelliteCapabilities));
 
     // ─── Satellite capability extension point (dependency inversion) ─────
     // satellite-backend OWNS the telemetry/capability contract; domain plugins
@@ -384,6 +386,16 @@ export default createBackendPlugin({
         // Register satellite WebSocket endpoint via the scoped WS registry
         // pluginId "satellite" is auto-prefixed → available at /api/ws/satellite
         wsRegistry.register("/", wsHandler);
+        // Runs BEFORE the request drain and the dependents' flushes: satellites
+        // get a 1001 close frame (they reconnect to another pod), and message
+        // handlers still running (results, forwarded telemetry) finish before
+        // the plugins that consume them flush. Idempotent.
+        env.registerShutdownHook({
+          name: "close-satellite-connections",
+          phase: "quiesce",
+          timeoutMs: 5000,
+          run: ({ signal }) => wsHandler.shutdown({ signal }),
+        });
         logger.debug("✅ Satellite WebSocket endpoint registered at /api/ws/satellite");
 
         // Register the satellite notification target + seed its resources, so a

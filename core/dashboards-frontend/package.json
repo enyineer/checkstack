@@ -39,6 +39,7 @@
     "@types/react": "^19.0.0",
     "@checkstack/test-utils-frontend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@checkstack/scripts": "workspace:*",
+    "@testing-library/react": "^16.3.2"
   }
 }

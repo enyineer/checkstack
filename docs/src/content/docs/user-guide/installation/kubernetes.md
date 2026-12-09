@@ -132,6 +132,9 @@ The probes deserve a closer look:
 
 See [Health probes](/checkstack/user-guide/reference/health-probes/) for the full contract, including how plugin-contributed probes show up in the response body.
 
+> [!NOTE]
+> On `SIGTERM` the pod reports not ready, drains in-flight requests, flushes plugin buffers and closes queue workers before exiting. The default shutdown budget is 25 seconds, below the Kubernetes default `terminationGracePeriodSeconds` of 30. See [Graceful shutdown](/checkstack/user-guide/reference/health-probes/#graceful-shutdown) before raising `CHECKSTACK_SHUTDOWN_TIMEOUT_MS`.
+
 > [!TIP]
 > `strategy.type: Recreate` is the recommended setting for a single-replica deployment. Rolling updates with one replica still cause downtime; Recreate avoids the brief overlap where two pods would compete for the same database state (see the upgrade notes).
 

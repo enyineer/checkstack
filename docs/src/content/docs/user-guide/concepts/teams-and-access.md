@@ -20,7 +20,7 @@ For everyday access decisions, "real user" and "application" behave identically.
 
 ## Roles
 
-A role is a named bundle of **access rules**. An access rule is a flat string key like `catalog.systems.read` or `auth.users.manage` that a plugin registers at startup. A role grants any number of access rules; permissions union when a user holds multiple roles.
+A role is a named bundle of **access rules**. An access rule is a flat string key like `catalog.system.read` or `auth.users.manage` that a plugin registers at startup. A role grants any number of access rules; permissions union when a user holds multiple roles.
 
 Checkstack ships with these built-in roles:
 
@@ -30,7 +30,7 @@ Checkstack ships with these built-in roles:
 | `users` | The default authenticated user. Holds read-level access rules. |
 | `anonymous` | Logged-out users. Holds nothing by default except opening published status pages, public dashboards and wall links. |
 
-Guest access is opt-in. A visitor who is not signed in sees no systems, health, incidents, maintenances, SLOs or anomalies until an admin adds those read rules to the `anonymous` role. The sidebar hides every page the visitor's role cannot open, and live updates reach a guest only for data the `anonymous` role may read.
+Guest access is opt-in. A visitor who is not signed in sees no systems, health, incidents, maintenances, SLOs or anomalies until an admin adds those read rules to the `anonymous` role. A guest whose `anonymous` role holds **View issues** (`triage.issues.read`) sees the triage Home view with current issues of public systems (no detail text, owners or acknowledgements), and one that holds **View dependencies** sees the dependency map; a guest without them keeps the sign-in card on Home. The sidebar hides every page the visitor's role cannot open, and live updates reach a guest only for data the `anonymous` role may read.
 
 You can create additional roles under **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`). Roles you create are deletable and assignable. The built-in `anonymous` role is filtered out of the role-assignment UI so admins do not accidentally hand it to a person.
 
@@ -49,13 +49,13 @@ Roles answer "what kinds of things may you do?" Teams answer "which resources ma
 
 A user has access to a resource when at least one of these is true:
 
-1. They hold a role that includes the relevant **global** access rule (for example, `catalog.systems.read` or the wildcard `*`).
+1. They hold a role that includes the relevant **global** access rule (for example, `catalog.system.read` or the wildcard `*`).
 2. They are a member of a team that has a grant for that specific resource.
 
 In other words: roles let you cut access "wide" (everyone can read everything), teams let you cut access "narrow" (only the Payments team can manage the Payment API system).
 
 > [!IMPORTANT]
-> Resources you mark **team-only** opt out of the global path entirely. A team-only system requires team membership; even a user with the global `catalog.systems.read` rule cannot see it unless they are on a team with a grant for it. Logged-out visitors never see a team-only resource, even when the `anonymous` role holds its read rule. Use this for sensitive systems.
+> Resources you mark **team-only** opt out of the global path entirely. A team-only system requires team membership; even a user with the global `catalog.system.read` rule cannot see it unless they are on a team with a grant for it. Logged-out visitors never see a team-only resource, even when the `anonymous` role holds its read rule. Use this for sensitive systems.
 
 > [!NOTE]
 > Team-only is enforced on the resource you set it on. A system's sub-records (its health checks, contacts, and links) are gated by the **system's** access, so making the system team-only also hides them. Marking a sub-record team-only on its own does not hide it behind a system that everyone can still read - lock down the parent system instead.
@@ -92,6 +92,15 @@ Key takeaways:
 - **Team managers** are about running a team (members + managers). Handing out a team's access to a *specific* resource is delegated to whoever can **manage that resource**: a global `auth.teams.manage` admin, a holder of the resource's own manage rule, or a member of a team that already manages it. So a team that manages a system can add or remove other teams on that system and choose whether they manage it, without platform-admin - but a read-only team cannot, and cannot elevate itself. Granting a team the standing right to **create** a resource type is still an admin (`auth.teams.manage`) action.
 - **Reading** is scoped, not all-or-nothing: `auth.teams.read` lets you see *every* team and what manages any resource, but even without it a team member or manager always sees *their own* team(s) and can open the Teams page to run them. Read of the resources themselves stays global unless the resource is marked team-only. Catalog **Groups** and **Environments** follow this: everyone still sees them (they are shared organizing labels), but creating, renaming, and deleting them is team-scoped.
 - **Creating** a team-owned resource has four independent paths (global manage, a per-type create grant, a sibling-type create grant, or managing the parent system) - a user needs only one of them. The sibling path is what lets a team that can create Systems also create the Groups and Environments those systems belong to, without a separate grant.
+
+## Private systems and what hangs off them
+
+A system marked **Private** is visible only to its team and to holders of the global read rule. That privacy carries over to everything attached to the system:
+
+- **Incidents, maintenances and SLOs** are hidden from a caller who cannot read any system they are linked to. An incident that affects several systems stays visible when the caller can read at least one of them.
+- **Anomalies** are listed only for systems the caller can read, and suppressing one needs the **Mute and suppress anomalies** capability (`anomaly.anomaly_feed.operate`) plus read access to the system.
+- **The system hub** shows a source (incidents, SLOs, health checks, anomalies and so on) only to a caller who holds that feature's read rule, or has a team grant on the system, in addition to being able to read the system. A source the caller may not read is reported as not checked, never as "all clear".
+- **Triage and Home** list only problems on systems the caller can read, and the "healthy" count never includes a system with a problem in a source the caller cannot see. When the count cannot be stated honestly it is not shown.
 
 ## How resource access is enforced
 

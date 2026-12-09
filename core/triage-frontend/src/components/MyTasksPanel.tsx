@@ -1,6 +1,10 @@
 import React from "react";
 import { Link } from "react-router";
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   TriageApi,
   type TriageScope,
@@ -39,9 +43,16 @@ export const MyTasksPanel: React.FC<{
   environmentId?: string | null;
 }> = ({ now, scope, environmentId }) => {
   const client = usePluginClient(TriageApi);
+  // Tasks are per person (follow-ups, on-call): a guest has none, and the
+  // procedure is signed-in only.
+  const { isAuthenticated } = useApi(accessApiRef).useIsAuthenticated();
   const { data } = client.getMyTasks.useQuery(
     { scope, environmentId },
-    { staleTime: 60_000, placeholderData: (previous) => previous },
+    {
+      enabled: isAuthenticated,
+      staleTime: 60_000,
+      placeholderData: (previous) => previous,
+    },
   );
   const tasks = orderTasks({ tasks: data?.tasks ?? [] });
   if (tasks.length === 0) return null;

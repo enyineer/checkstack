@@ -90,6 +90,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### ai
 
+- **Access** `ai.skill-create.manage` is removed; use `ai.skill.manage` (create, edit and delete skills). `ai.chat.read`, `ai.skill.read` and `ai.memory.read` are now granted to signed-in users by default, so every Viewer can chat; the assistant can only use tools the person's own access allows.
 - **API** `listConversations` takes an optional `{ limit }` (default 100, maximum 200) and is bounded.
 - **Plugin** `@checkstack/ai-backend`: removed `systemSignalsExtensionPoint`, `SystemSignalsExtensionPoint`, `SystemSignalsContributor`, `SystemSignalsContribution`, `createGatedSystemSignalsContributor`, `mergeSystemSignalsMaps`, `collectSystemSignals`, `createSystemIssuesTool`, `toSystemIssuesOutput`, `SystemIssuesInputSchema` and `SystemIssuesOutputSchema` (and their types). Contribute a `TriageIssueSource` to triage instead.
 - **API** The `system_issues` AI tool keeps its name but is the projection of `triage.getIssues`: it returns `groups` per system with `issues`, plus `checkedSources`, `inaccessibleSources` and `failedSources`.
@@ -98,6 +99,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### anomaly
 
+- **Access** Suppressing, unsuppressing and muting need the new `anomaly.anomaly_feed.operate` rule and read access to the system (manage on the system is no longer required). Muting your own notifications is personal and needs only sign-in. `getAnomalyConfig` and `getAnomalyAssignmentConfig` need health check configuration read (`healthcheck.healthcheck.read`).
 - **API** `listAnomaliesPage`: input fields `from` / `to` are renamed `startDate` / `endDate`; `states` accepts at most 10 entries and `cursor` at most 500 characters. `getAnomalies.limit` is an integer 1 to 500 (default 50).
 
 ### announcement
@@ -110,6 +112,8 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### auth
 
+- **Access** `auth.users.create.manage` is removed; use `auth.users.manage`. `auth.roles.create.manage`, `auth.roles.update.manage` and `auth.roles.delete.manage` are removed; use `auth.roles.manage` (create, update and delete roles). Roles that held only one of the split rules now hold the merged rule. Assigning roles to a user needs `auth.users.manage`. The OAuth scope `checkstack:write` also expands to every `*.operate` rule.
+- **API** New `myAccessibleTypes` (`{ action?: "read" | "manage", objectGrantsOnly?: boolean }`) lists the types the caller holds team grants on at a level; `myManageableTypes` is unchanged.
 - **API** `accessRules` is renamed `getMyAccessRules` (`/api/auth/v1/getMyAccessRules`).
 - **API** `deleteUser`, `deleteRole`, `deleteApplication`, `regenerateApplicationSecret` and `deleteTeam` take `{ id }` instead of a bare string.
 - **API** The session and token inputs (`revokeMySession`, `revokePersonalAccessToken`, `listUserSessions`, `revokeUserSession`, `revokeAllUserSessions`, `deleteOAuthClient`) bound `id`, `userId` and `clientId` to 1 to 255 characters.
@@ -123,6 +127,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### automation
 
+- **Access** New `automation.automation.operate` rule: `manualRun` (Run now) and `cancelRun` no longer need manage. Per-automation run history opens with a team grant on the automation.
 - **Plugin** The automation dispatch dependency `healthCheckClient` is now `healthStateProvider` (filled through `automationHealthStateExtensionPoint`).
 - **Plugin** `automationRoutes.routes.create` moved from `/automations/new` to `/automations/templates` (the old URL redirects). `playground` is a child page of the Automations page, and `allRuns` is new.
 - **Plugin** The automation `state` condition picker shows no catalog data unless a plugin contributes it through `AutomationOptionsResolverSlot` under `AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER`; `catalog-frontend` does. `automation-frontend` no longer contributes the system hub Automations tab (`catalog-frontend` does).
@@ -154,6 +159,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### dashboards
 
+- **Access** The organization-wide home dashboard needs the new `dashboards.home.manage` rule instead of `dashboards.dashboard.manage`. Choosing your own home needs only sign-in. `listDashboards` and `getDashboard` answer team-grant-only callers. New `getPublicAccessGaps` and a warning in the editor when a public dashboard has a data source guests cannot use.
 - **Plugin** `@checkstack/dashboards-common` removed its re-exports of the time grammar (`resolveTimeExpression`, `resolveTimeRange`, `isRelativeTimeRange`, `TIME_RANGE_PRESETS`, `REFRESH_INTERVALS`, `describeTimeRange`, `pickGrain`, `zoomOutTimeRange`, `ResolvedTimeRange`, `TimeRangePreset`, `TimeExpressionSchema`, `TimeRangeSchema`, `RefreshIntervalSchema`, `TimeRange`). Import them from `@checkstack/common`.
 - **API** Dashboard, system and team ids in inputs are limited to 255 characters.
 - **Plugin** `DashboardViewProps.variant` includes `"kiosk"`; exhaustive switches must handle it.
@@ -161,12 +167,14 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### dependency
 
+- **Access** `listDependencies` is public: the dependency map is part of "View dependencies" and works for guests whose Anonymous role holds it. `dependency.map.read` is deprecated and no longer enforced; use `dependency.dependency.read`.
 - **API** Renamed procedures: `getDependencies` to `listSystemDependencies` (input `{ systemId, direction }` unchanged), `getAllDependencies` to `listDependencies` (AI tool `dependency.list` unchanged), `getWarnings` to `getBulkWarnings` (`systemIds` at most 500).
 - **API** Inputs are bounded: ids 1 to 255 characters, `label` at most 500, `healthCheckRules` at most 100 cells, `saveNodePositions.positions` at most 5000 with finite `x` and `y`.
 - **Plugin** `dependencyRoutes.routes.systemDependencies` is removed; link to the system's Dependencies tab (`catalogRoutes.routes.systemTab` with `SystemTabIds.dependencies`). The old `/dependency/system/:systemId` URL redirects.
 
 ### gitops
 
+- **Access** New `gitops.provider.operate` rule: "Trigger sync" no longer needs manage.
 - **API** The deprecated secret proxies `listSecrets`, `createSecret`, `rotateSecret`, `deleteSecret` and `getSecretUsage` and the `gitops.secret.read` / `gitops.secret.manage` access rules are removed; use the `secrets` plugin. A migration copies existing role grants to `secrets.secret.read` / `secrets.secret.manage`. Rotating or changing a secret still re-syncs referencing entities.
 - **Plugin** `@checkstack/gitops-common` removed the `secret-field` compatibility re-exports (`SECRET_NAME_REGEX`, `SECRET_TEMPLATE_REGEX`, `secretNameSchema`, `secretTemplateSchema`, `collectSecretNames`); import them from `@checkstack/secrets-common`.
 - **Plugin** `gitopsRoutes.routes.providers`, `status` and `secrets` are removed; use `home` or `section` with `{ section: "providers" | "status" }`. The kind registry moved to `/settings/developer/kind-registry`. The GitOps page has no Secrets tab (`SecretList`, `SecretEditor` and `SecretRotateDialog` were removed). Old URLs redirect.
@@ -177,6 +185,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### healthcheck
 
+- **Access** New `healthcheck.healthcheck.operate` rule: pause, resume and run now no longer need manage or manage on the system. Opening a check's configuration needs configuration read, which is an operate-level capability (Viewers see status only). `getSystemAssociations` and `getBulkAssignedHealthCheckCounts` need only the health status rule.
 - **API** Input field `configId` is renamed `configurationId` on `getConfigurationAssignments`, `resolveEnqueueEnvironments` and `disassociateSystem`.
 - **API** `getBulkSystemHeartbeat`: input fields `from` / `to` are renamed `startDate` / `endDate`.
 - **API** `getHistory` and `getDetailedHistory` require `limit` to be an integer 1 to 100 (default 10) and `offset` an integer 0 or more; `getRunsForAnalysis.limitPerAssignment` must be an integer 1 to 1000; `maxBuckets` and `targetPoints` must be integers; the bulk reads (`getBulkAssignedHealthCheckCounts`, `getBulkRunStats`, `getBulkSystemHealthStatus`, `getBulkSystemHealthMatrix`, `getBulkHealthState`) accept at most 1000 system ids (`MAX_BULK_SYSTEM_IDS`).
@@ -192,6 +201,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### incident
 
+- **Access** New `incident.incident.operate` rule (capability "Respond to incidents"): declare, update and resolve incidents, post and edit your own updates and manage links without being able to edit or delete. Internal updates need `incident-internal.read` (or manage). Incidents linked only to private systems are hidden from callers who cannot read any linked system.
 - **API** Removed procedures `createAutoIncident` and `resolveAutoIncident` (nothing called them); use `createIncident` / `resolveIncident`.
 - **API** `listIncidents` uses the platform pagination shape. The input is `{ limit (1 to 100, default 20), offset, status, systemId, includeResolved, query }` and the output is `{ items, total, limit, offset }` instead of `{ incidents }` (newest first; `total` is exact for team-scoped callers). Callers that need every incident page through with `collectAllPages` (backend) or `useAllPagesQuery` (frontend); see [Pagination](/checkstack/developer-guide/architecture/pagination/). Bulk and create inputs bound `title` (200), `description` and `message` (10000), `systemIds` and `ids` (200).
 - **API** Every incident payload has required `number` and `reference` (`INC-<n>`); clients that construct incident objects must include them. `incident.get` accepts the reference in place of the id.
@@ -200,6 +210,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### integration
 
+- **Access** New `integration.integration.read` (list providers and redacted connections) and `integration.integration.operate` (test a connection) rules; the Integrations pages open read-only for readers.
 - **API** `getConnection`, `deleteConnection` and `testConnection` take `{ id }`; `updateConnection` takes `id` instead of `connectionId`. `updateConnection` validates the merged config against the provider schema (`BAD_REQUEST` with one issue per field) and answers `NOT_FOUND` only for a genuinely missing connection; other failures are no longer reported as `NOT_FOUND`.
 - **Plugin** Provider info no longer carries `supportedEvents` / `configSchema`. `@checkstack/integration-common` removed the webhook subscription, delivery log and event info schemas and types (`DeliveryStatusSchema`, `WebhookSubscriptionSchema`, `CreateSubscriptionInputSchema`, `UpdateSubscriptionInputSchema`, `DeliveryLogSchema`, `DeliveryLogQueryInputSchema`, `IntegrationEventInfoSchema`, `IntegrationDeliveryResultSchema`, `PayloadPropertySchema`, `EventPayloadSchemaOutputSchema`) and the signals `INTEGRATION_DELIVERY_COMPLETED` and `INTEGRATION_SUBSCRIPTION_CHANGED`.
 - **API** `integration-script`: an inline script result is read from `id` only (the `externalId` alias is no longer accepted); `script` is limited to 1000000 characters, shell `env` to 200 variables (key 128, value 65536) and `workingDirectory` to 4096.
@@ -207,6 +218,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### logstream, metricstream and tracestream
 
+- **Access** New `logstream.stream.operate` rule for muting and unmuting log patterns.
 - **API** Request ids (`id`, `streamId`, `patternId`, `sourceId`, `systemId`, `systemIds`, `satelliteId`, `teamId`) are bounded to 1 to 255 characters (trace ids up to 128); the log search `text` to 1024 characters; `severityBands` / `bands` to the six bands; trace `serviceName` / `spanName` filters to 256 / 1024 characters. A request that used to pass with an oversized value now fails with `BAD_REQUEST`.
 - **API** Streams have an optional `environmentId`; `LogStream`, `MetricStream` and `TraceStream` outputs carry a required `environmentId` (`string | null`), so hand-built stream objects must set it.
 - **Plugin** `@checkstack/metricstream-common` removed `MAX_SCRAPE_INTERVAL_SECONDS` and `METRICSTREAM_TOKEN_DISPLAY_PREFIX_LENGTH`. `LogstreamService`, `MetricstreamService` and `TracestreamService` gain multi-stream and count methods and the trace storage port gains `searchSummariesInStreams` and `listForScope`; custom implementations and test doubles must add them. `PatternsTab` takes a required `streamName` prop.
@@ -214,18 +226,21 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### maintenance
 
+- **Access** New `maintenance.maintenance.operate` rule (capability "Respond to maintenance"): close windows and post updates without scheduling or deleting. Internal updates need `maintenance-internal.read` (or manage). Windows linked only to private systems are hidden from callers who cannot read any linked system.
 - **API** `listMaintenances` uses the platform pagination shape. The input is `{ limit (1 to 100, default 20), offset, status, systemId, includeCompleted, query }` and the output is `{ items, total, limit, offset }` instead of `{ maintenances }` (latest start first). Page through with `collectAllPages` (backend) or `useAllPagesQuery` (frontend). Create, update and bulk inputs bound `title` (200), `description` and `message` (10000), `systemIds` and `ids` (200).
 - **Plugin** `maintenanceRoutes.routes.config` and `systemHistory` are removed (use `overview` and the system page's Incidents tab). `/maintenance/config` and the per-system history URLs redirect.
 - **Plugin** `getMaintenanceToneAccentClass` is removed; use the status model (`getMaintenanceStatusKind` returns a `StatusOrNeutral`).
 
 ### navigation, triage and theme
 
+- **Access** `triage.acknowledgement.manage` is replaced by `triage.issues.operate` (acknowledge issues; read access to the system is enough). `getIssues` and `getIssueCount` are public: a guest whose Anonymous role holds "View issues" sees the triage Home view with current issues of non-private systems, without detail text, owners, acknowledgements or snoozes. Guests without it keep the sign-in card.
 - **API** `navigation.clearFindabilityData` returns `deletedRows` as an integer 0 or more (shape unchanged); `star`, `unstar`, `reorderStarred` and `setPreferences` inputs gained descriptions only.
 - **API** `triage.searchWallLinkSystems` defaults `limit` to 25 and `offset` to 0 and caps `offset` at 100000; system, environment, team and link ids are limited to 255 characters.
 - **Plugin** `@checkstack/triage-backend`: the exported type `LegacySystemSignal` is renamed `SystemSignalInput` (`signalToDraft` is unchanged).
 
 ### notification
 
+- **Access** `notification.notification.send.manage` is replaced by `notification.notification.operate` (send a notification to users).
 - **API** `markAsRead` and `deleteNotification` take `id` instead of `notificationId`.
 - **Plugin** Removed the unused service procedures `createGroup`, `deleteGroup`, `getGroupSubscribers` and `bulkSubscribe`, and the exports `CreateNotificationInputSchema`, `NotificationGroupInputSchema`, `ContactResolutionSchema`, `NotificationStrategyInfoSchema`, `UserNotificationPreferenceSchema`, `ExternalNotificationPayloadSchema`, `ExternalDeliveryResultSchema` and `TransactionalResultSchema` (and their types) from `@checkstack/notification-common`.
 - **Plugin** `BulkSubscriptionStatusProvider` takes a generic `resources` prop instead of `systemIds` / `groupIds`.
@@ -243,10 +258,12 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### script-packages
 
+- **Access** The Packages section opens read-only with `script-packages.read` (nine getters relaxed from manage to read; the registry token is exposed only as `hasAuthToken`); every control that changes something still needs `script-packages.manage`.
 - **Ops** Script sandbox is a tab of Settings > Script packages (`/settings/script-packages/sandbox`), not a separate sidebar entry.
 
 ### secrets
 
+- **Access** `secrets.secret.use.manage` is renamed `secrets.secret-reference.operate` ("Use secrets in configuration"). The legacy id is still honoured until the role migration.
 - **API** `deleteSecret` takes `{ name, force? }` and rejects with `CONFLICT` a secret that is still referenced (including references the caller cannot see) unless `force: true`.
 - **API** `setSecret` and `deleteSecret` authorize against the secret's team grants (`idParam: "name"`); callers without the global `secrets.secret.manage` rule need a grant on that secret. `listSecrets` items gain `rotateEveryDays`, `rotatedAt`, `rotationStatus` and `nextRotationAt`.
 - **API** A `${{ secrets.NAME }}` reference in a secret env mapping is limited to 256 characters.
@@ -258,10 +275,12 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 ### status-page
 
+- **Access** Publishing a page, custom domains and the subscriber list move to the new global `statuspage.publication.manage` rule ("Publish status pages"). Editing and unpublishing stay with `statuspage.page.manage`.
 - **API** Public reads bound `slug` (200) and subscription tokens (500); `publishedEnvironmentIds`, subscription `categories` and `systemIds` are capped (200 / 20 / 500).
 
 ### telemetry
 
+- **Access** New `telemetry.source.operate` rule (test a connection). Rotating an ingest token or webhook secret needs the new admin rule `telemetry.source-credential.manage`; a team grant on a source alone no longer rotates its credential.
 - **Plugin** `@checkstack/telemetry-backend`: `TelemetrySinkContribution.streamResourceType` is required (declare the qualified ReBAC type of your streams). `@checkstack/telemetry-common` removed `WIRE_RECORD_SCHEMAS` and `WireRecordMap`. `@checkstack/telemetry-frontend` removed `useLinkedStreamSignals`. `@checkstack/ingest-utils` no longer re-exports `@checkstack/otlp-wire`; import the OTLP wire codec (for example `encodeExportServiceResponse`) from `@checkstack/otlp-wire`.
 - **API** `intervalSeconds` on telemetry sources is limited to 1 to 86400; the Kubernetes events `namespace` to 253 and selectors and `apiServerUrl` to 2048 characters.
 

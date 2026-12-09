@@ -4,8 +4,10 @@ import { pluginMetadata } from "./plugin-metadata";
 /**
  * Access rules for the Auth plugin.
  *
- * Auth has fine-grained access rules for different operations
- * on users, roles, teams, strategies, etc.
+ * Rules are `<noun>.<level>` only: a verb never rides in the resource name
+ * (the former `users.create`, `roles.create`, `roles.update` and `roles.delete`
+ * rules are folded into `users.manage` / `roles.manage`). Admins grant them
+ * through the capabilities in `capabilities.ts`.
  */
 export const authAccess = {
   /**
@@ -15,15 +17,12 @@ export const authAccess = {
     read: access("users", "read", "List all users", {
       pluginId: pluginMetadata.pluginId,
     }),
-    create: access(
-      "users.create",
+    manage: access(
+      "users",
       "manage",
-      "Create new users (credential strategy)",
+      "Create, delete and manage users: assign roles and manage their sessions",
       { pluginId: pluginMetadata.pluginId },
     ),
-    manage: access("users", "manage", "Delete users", {
-      pluginId: pluginMetadata.pluginId,
-    }),
   },
 
   /**
@@ -33,21 +32,12 @@ export const authAccess = {
     read: access("roles", "read", "Read and list roles", {
       pluginId: pluginMetadata.pluginId,
     }),
-    create: access("roles.create", "manage", "Create new roles", {
-      pluginId: pluginMetadata.pluginId,
-    }),
-    update: access(
-      "roles.update",
+    manage: access(
+      "roles",
       "manage",
-      "Update role names and access rules",
+      "Create, update and delete roles and their access rules",
       { pluginId: pluginMetadata.pluginId },
     ),
-    delete: access("roles.delete", "manage", "Delete roles", {
-      pluginId: pluginMetadata.pluginId,
-    }),
-    manage: access("roles", "manage", "Assign roles to users", {
-      pluginId: pluginMetadata.pluginId,
-    }),
   },
 
   /**
@@ -100,12 +90,8 @@ export const authAccess = {
  */
 export const authAccessRules: AccessRule[] = [
   authAccess.users.read,
-  authAccess.users.create,
   authAccess.users.manage,
   authAccess.roles.read,
-  authAccess.roles.create,
-  authAccess.roles.update,
-  authAccess.roles.delete,
   authAccess.roles.manage,
   authAccess.strategies,
   authAccess.registration,

@@ -4,6 +4,23 @@ import type { AuthUser } from "@checkstack/backend-api";
 import { createAiToolRegistry, type RegisteredAiTool } from "./tool-registry";
 import { createAiToolResolver, principalSatisfiesRules } from "./resolver";
 
+describe("principalSatisfiesRules level implication", () => {
+  test("a higher level of the same resource satisfies a lower-level requirement", () => {
+    expect(
+      principalSatisfiesRules({
+        principalAccessRules: ["incident.incident.manage"],
+        requiredAccessRules: ["incident.incident.read"],
+      }),
+    ).toBe(true);
+    expect(
+      principalSatisfiesRules({
+        principalAccessRules: ["incident.incident.read"],
+        requiredAccessRules: ["incident.incident.manage"],
+      }),
+    ).toBe(false);
+  });
+});
+
 function tool(
   name: string,
   requiredAccessRules: string[],
@@ -152,5 +169,93 @@ describe("isAllowed mirrors autoAuthMiddleware's global-rule check", () => {
       expect(fullNames.has(name)).toBe(true);
     }
     expect(narrowedNames).toEqual(["t1"]);
+  });
+});
+
+describe("team-grant aware tool visibility", () => {
+  const teamTool = (): RegisteredAiTool => ({
+    ...tool("healthcheck_update", ["healthcheck.healthcheck.manage"]),
+    teamGate: {
+      ruleId: "healthcheck.healthcheck.manage",
+      objectType: "healthcheck.healthcheck",
+      action: "manage",
+    },
+  });
+
+  const build = ({ grants }: { grants: string[] }) => {
+    const registry = createAiToolRegistry();
+    registry.register(teamTool());
+    registry.register(tool("auth_getRoles", ["auth.roles.read"]));
+    const calls: string[] = [];
+    const resolver = createAiToolResolver({
+      registry,
+      getTeamGrants: () => ({
+        hasTypeGrant: ({ objectType, action }) => {
+          calls.push(`${objectType}:${action}`);
+          return Promise.resolve(grants.includes(`${objectType}:${action}`));
+        },
+      }),
+    });
+    return { resolver, calls };
+  };
+
+  test("a team-only manager (no global rule) is offered the tool", async () => {
+    const { resolver } = build({ grants: ["healthcheck.healthcheck:manage"] });
+    const names = (await resolver.resolveToolsAsync(userWith([]))).map(
+      (t) => t.name,
+    );
+    expect(names).toEqual(["healthcheck_update"]);
+  });
+
+  test("a user with neither the rule nor a grant does not get it", async () => {
+    const { resolver } = build({ grants: [] });
+    expect(await resolver.resolveToolsAsync(userWith([]))).toEqual([]);
+  });
+
+  test("the global-only tool is never opened by a team grant", async () => {
+    const { resolver } = build({ grants: ["auth.roles:read"] });
+    const names = (await resolver.resolveToolsAsync(userWith([]))).map(
+      (t) => t.name,
+    );
+    expect(names).not.toContain("auth_getRoles");
+  });
+
+  test("a global rule holder needs no grant lookup", async () => {
+    const { resolver, calls } = build({ grants: [] });
+    const names = (
+      await resolver.resolveToolsAsync(
+        userWith(["healthcheck.healthcheck.manage"]),
+      )
+    ).map((t) => t.name);
+    expect(names).toEqual(["healthcheck_update"]);
+    expect(calls).toEqual([]);
+  });
+
+  test("a failing grant lookup fails closed", async () => {
+    const registry = createAiToolRegistry();
+    registry.register(teamTool());
+    const resolver = createAiToolResolver({
+      registry,
+      getTeamGrants: () => ({
+        hasTypeGrant: () => Promise.reject(new Error("db down")),
+      }),
+    });
+    expect(await resolver.resolveToolsAsync(userWith([]))).toEqual([]);
+  });
+
+  test("a service principal never gets a team-gated tool", async () => {
+    const { resolver } = build({ grants: ["healthcheck.healthcheck:manage"] });
+    const service: AuthUser = { type: "service", pluginId: "automation" };
+    expect(await resolver.resolveToolsAsync(service)).toEqual([]);
+  });
+
+  test("isAllowedAsync agrees with resolveToolsAsync", async () => {
+    const { resolver } = build({ grants: ["healthcheck.healthcheck:manage"] });
+    expect(
+      await resolver.isAllowedAsync({
+        principal: userWith([]),
+        tool: teamTool(),
+      }),
+    ).toBe(true);
   });
 });

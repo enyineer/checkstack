@@ -784,7 +784,7 @@ export function createChatService({
    * and `streamDecision` (a post-confirm-card acknowledgment). Persists the
    * assistant turn on completion and surfaces the real provider error.
    */
-  const streamModel = ({
+  const streamModel = async ({
     principal,
     conversation,
     conversationId,
@@ -835,11 +835,13 @@ export function createChatService({
      * to re-fetch rather than trust tool results from earlier in the thread.
      */
     staleSinceMs?: number;
-  }): Response => {
+  }): Promise<Response> => {
     // Build the SDK tools from the resolver-allowed set only. The model is never
     // offered a tool the principal cannot use. Tool callbacks (budget + audit +
     // propose) are built by the pure, unit-tested helper.
-    const allowed = resolver.resolveTools(principal, { transport: "chat" });
+    const allowed = await resolver.resolveToolsAsync(principal, {
+      transport: "chat",
+    });
     // Only core tools are offered initially; tools the agent discovers through
     // `ai.findTools` (or already used) are activated for the rest of the
     // conversation. The SDK tool map holds every allowed tool so a discovered

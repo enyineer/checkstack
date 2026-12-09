@@ -19,6 +19,7 @@ import {
 import {
   pluginMetadata,
   metricstreamAccessRules,
+  metricstreamCapabilities,
   metricDataSourceSpec,
   METRICSTREAM_IMPORTANT_EVENT,
   metricstreamSettingsSection,
@@ -85,6 +86,7 @@ export default createBackendPlugin({
     }
 
     env.registerAccessRules(metricstreamAccessRules);
+    env.registerCapabilities(Object.values(metricstreamCapabilities));
 
     // Bridges init() -> afterPluginsReady(): maintenance scheduling waits until
     // every plugin's router is registered - the retention pass resolves
@@ -205,8 +207,15 @@ export default createBackendPlugin({
           verifier: pushTokenVerifier,
           eventBus,
         });
-        // Final flush + timer teardown on deregister/shutdown so the last
-        // buffered datapoints are not dropped (stop() is idempotent).
+        // Final flush + timer teardown so the last buffered datapoints are not
+        // dropped: on a graceful process shutdown (the hook, with its own time
+        // budget, after telemetry stopped feeding the sinks) AND when the
+        // plugin is removed (the cleanup). stop() is idempotent. Only THIS
+        // pod's buffer is written.
+        env.registerShutdownHook({
+          name: "flush-metric-ingest",
+          run: () => ingest.stop(),
+        });
         env.registerCleanup(ingest.stop);
 
         // Wire the OTLP + native metric PUSH endpoints against the shared sink.

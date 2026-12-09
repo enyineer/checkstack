@@ -1,4 +1,5 @@
 export * from "./access";
+export * from "./capabilities";
 export * from "./plugin-metadata";
 export * from "./routes";
 export * from "./schemas";

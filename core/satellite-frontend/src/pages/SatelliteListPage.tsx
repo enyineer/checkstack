@@ -47,8 +47,14 @@ const SatelliteListPageContent: React.FC = () => {
   const accessApi = useApi(accessApiRef);
   const toast = useToast();
 
-  const { allowed: canManage, loading: accessLoading } = accessApi.useAccess(
-    satelliteAccess.satellite.manage,
+  // The page is a READ surface (list + status); create / edit / reset token /
+  // delete are manage actions. The read verdict gates the page, the manage
+  // verdict (derived from the create procedure) gates the controls.
+  const { allowed: canRead, loading: accessLoading } = accessApi.useAccess(
+    satelliteAccess.satellite.read,
+  );
+  const { allowed: canManage } = accessApi.useProcedureAccess(
+    SatelliteApi.contract.createSatellite,
   );
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -85,7 +91,7 @@ const SatelliteListPageContent: React.FC = () => {
 
   const satelliteList = satellites?.satellites ?? [];
 
-  const columns: DataTableColumn<SatelliteWithStatus>[] = [
+  const baseColumns: DataTableColumn<SatelliteWithStatus>[] = [
     {
       id: "name",
       header: "Name",
@@ -157,7 +163,8 @@ const SatelliteListPageContent: React.FC = () => {
       searchValue: (sat) => sat.capabilities.join(" "),
       cell: (sat) => <CapabilityBadges capabilities={sat.capabilities} />,
     },
-    {
+  ];
+  const actionsColumn: DataTableColumn<SatelliteWithStatus> = {
       id: "actions",
       header: "Actions",
       headClassName: "w-20",
@@ -189,8 +196,9 @@ const SatelliteListPageContent: React.FC = () => {
           </RowActions>
         );
       },
-    },
-  ];
+  };
+  // Read-only viewers get the list and status without the action column.
+  const columns = canManage ? [...baseColumns, actionsColumn] : baseColumns;
 
   // The create action lives in the header; while the list is empty the empty
   // state carries it instead (SettingsPageLayout hides the header copy), so the
@@ -218,9 +226,9 @@ const SatelliteListPageContent: React.FC = () => {
       title="Satellites"
       description="Manage distributed satellite nodes for remote health check execution"
       loading={accessLoading}
-      allowed={canManage}
-      actions={createAction}
-      emptyStateOwnsActions={listIsEmpty}
+      allowed={canRead}
+      actions={canManage ? createAction : undefined}
+      emptyStateOwnsActions={listIsEmpty && canManage}
     >
       <SettingsSection
         id="satellites"
@@ -275,9 +283,9 @@ const SatelliteListPageContent: React.FC = () => {
                 <SatelliteMobileCard
                   satellite={sat}
                   lock={getLock({ kind: "Satellite", entityId: sat.id })}
-                  onEdit={setEditTarget}
-                  onRotate={setRotateTarget}
-                  onDelete={setDeleteTarget}
+                  onEdit={canManage ? setEditTarget : undefined}
+                  onRotate={canManage ? setRotateTarget : undefined}
+                  onDelete={canManage ? setDeleteTarget : undefined}
                 />
               )}
             />

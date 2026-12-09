@@ -48,11 +48,10 @@ export const dependencyContract = {
 
   /**
    * Get the full dependency graph (all dependencies, for the canvas).
-   * Gated by the map rule - the full topology is map-only. Deliberately NOT
-   * `public`: no map proc is public, so `dependency.map.read` is never
-   * anonymous-usable and cannot be granted to the anonymous role (the role
-   * editor and auth-backend both guard on that). `authenticated` (not `user`)
-   * so the AI projection below keeps working for application-token principals.
+   * Same data as the per-system lists, so it needs the same `dependency.read`
+   * rule ("View dependencies") and is `public`: a guest holding that rule
+   * (Anonymous role) sees the map, narrowed to edges whose BOTH systems are
+   * readable for the caller (team-private systems never show to a guest).
    */
   listDependencies: proc({
     ai: {
@@ -62,11 +61,14 @@ export const dependencyContract = {
         "List all cross-system dependencies (the dependency graph) between catalog systems.",
     },
     operationType: "query",
-    userType: "authenticated",
-    access: [dependencyAccess.map],
+    userType: "public",
+    access: [dependencyAccess.dependency.read],
+    // Deliberately not scoped on the dependency type: the handler narrows every
+    // edge to systems the caller can read (see `accessNote`).
+    instanceAccess: { global: true },
     accessNote: {
       summary:
-        "only edges whose source AND target catalog systems the caller can read are returned.",
+        "only edges whose source AND target catalog systems the caller can read are returned; anonymous callers see only edges between systems that are not team-private.",
     },
   }).output(z.object({ dependencies: z.array(DependencySchema) })),
 
@@ -208,8 +210,9 @@ export const dependencyContract = {
     .output(z.object({ success: z.boolean() })),
 
   // ==========================================================================
-  // NODE POSITIONS (authenticated - per-user canvas layout persistence)
-  // Gated by the map rule - canvas layout only matters to map viewers.
+  // NODE POSITIONS (signed-in users only - per-user canvas layout persistence)
+  // Gated by dependency.read - canvas layout only matters to map viewers.
+  // Guests see the default layout (nothing is saved for them).
   // ==========================================================================
 
   /** Get saved node positions for the dependency map canvas */
@@ -220,7 +223,9 @@ export const dependencyContract = {
     },
     operationType: "query",
     userType: "user",
-    access: [dependencyAccess.map],
+    access: [dependencyAccess.dependency.read],
+    // Per-user layout, not a dependency record: nothing to team-scope.
+    instanceAccess: { global: true },
   }).output(z.object({ positions: z.array(NodePositionSchema) })),
 
   /** Save node positions for the dependency map canvas */
@@ -231,7 +236,9 @@ export const dependencyContract = {
     },
     operationType: "mutation",
     userType: "user",
-    access: [dependencyAccess.map],
+    access: [dependencyAccess.dependency.read],
+    // Per-user layout, not a dependency record: nothing to team-scope.
+    instanceAccess: { global: true },
   })
     .input(z.object({ positions: z.array(NodePositionSchema).max(5000) }))
     .output(z.object({ success: z.boolean() })),

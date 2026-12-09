@@ -5,6 +5,7 @@ import {
   useMentionResolution,
   accessApiRef,
 } from "@checkstack/frontend-api";
+import { authApiRef } from "@checkstack/auth-frontend/api";
 import { MaintenanceApi } from "../api";
 import type {
   MaintenanceStatus,
@@ -88,14 +89,27 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
     null,
   );
 
-  // Per-resource action gate: ORs the global manage rule with a team grant on
-  // THIS maintenance, so team-scoped managers get the affordances too.
-  const { canAccess } = accessApi.useResourceAccess({
+  // Per-resource action gates: each ORs the global rule with a team grant on
+  // THIS maintenance. Respond (operate) posts updates and edits its OWN
+  // updates; Manage edits and deletes any update.
+  const { canAccess: canRespondTo } = accessApi.useResourceAccess({
+    accessRule: maintenanceAccess.maintenance.operate,
+    objectType: maintenanceResourceTypes.maintenance,
+    resourceIds: [maintenanceId],
+  });
+  const { canAccess: canManageMaintenance } = accessApi.useResourceAccess({
     accessRule: maintenanceAccess.maintenance.manage,
     objectType: maintenanceResourceTypes.maintenance,
     resourceIds: [maintenanceId],
   });
-  const canManage = canAccess(maintenanceId);
+  const canRespond = canRespondTo(maintenanceId);
+  const canManage = canManageMaintenance(maintenanceId);
+  const authApi = useApi(authApiRef);
+  const { data: session } = authApi.useSession();
+  const currentUserId = session?.user?.id;
+  const canEditUpdate = (update: MaintenanceUpdate): boolean =>
+    canManage ||
+    (canRespond && !!currentUserId && update.createdBy === currentUserId);
 
   const deleteUpdateMutation = maintenanceClient.deleteUpdate.useMutation({
     onSuccess: () => {
@@ -127,7 +141,7 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
           <MessageSquare className="h-5 w-5 text-muted-foreground" />
           <span className="text-base font-medium">Status updates</span>
         </div>
-        {canManage && !isFormOpen && (
+        {canRespond && !isFormOpen && (
           <Button
             variant="outline"
             size="sm"
@@ -181,30 +195,33 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
         )}
         renderMeta={(u) => <VisibilityBadge visibility={u.visibility} />}
         renderActions={
-          canManage
-            ? (u) => (
-                <div className="flex items-center gap-0.5">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Edit update"
-                    onClick={() => {
-                      setEditingUpdate(u);
-                      setShowUpdateForm(false);
-                    }}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Delete update"
-                    onClick={() => setDeletingUpdate(u)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              )
+          canRespond
+            ? (u) =>
+                canEditUpdate(u) ? (
+                  <div className="flex items-center gap-0.5">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Edit update"
+                      onClick={() => {
+                        setEditingUpdate(u);
+                        setShowUpdateForm(false);
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    {canManage && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Delete update"
+                        onClick={() => setDeletingUpdate(u)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                ) : undefined
             : undefined
         }
         showTimeline={showTimeline}

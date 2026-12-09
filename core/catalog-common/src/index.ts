@@ -1,3 +1,4 @@
+export { catalogCapabilities } from "./capabilities";
 export {
   catalogAccess,
   catalogAccessRules,
@@ -27,6 +28,10 @@ export {
   type CatalogAccessCaller,
   type CatalogAccessAuth,
 } from "./caller-access";
+export {
+  filterIdsBySystemVisibility,
+  canSeeBySystemVisibility,
+} from "./system-visibility";
 export {
   decideEnvironmentFieldsScope,
   resolveVisibleEnvironmentFieldIds,

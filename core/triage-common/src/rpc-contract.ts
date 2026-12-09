@@ -45,7 +45,13 @@ const ISSUES_ACCESS_NOTE =
   "read rule (or a service caller) sees every system it reports; a user or " +
   "application without it sees only the systems (or streams) its team grants " +
   "allow on the source's resource type; anyone else sees nothing from that " +
-  "source, which is then listed in inaccessibleSources instead of read as clear.";
+  "source, which is then listed in inaccessibleSources instead of read as clear. " +
+  "Every issue is also intersected with the systems the caller may read. An " +
+  "anonymous visitor (the Anonymous role must hold the issues rule) gets the " +
+  "same per-source gate with no team grants: only sources whose own rule the " +
+  "Anonymous role holds, only systems that are not team-private, no issue " +
+  "detail text, no acknowledgement or snooze, no owner team, and only the All " +
+  "scope.";
 
 /** Handler-enforced create gate, pinned by `wall-links.test.ts`. */
 const WALL_LINK_CREATE_NOTE =
@@ -88,7 +94,10 @@ export const SYSTEM_ISSUES_TOOL_NAME = "system.issues";
 export const triageContract = {
   getIssues: proc({
     operationType: "query",
-    userType: "authenticated",
+    // `public`: an anonymous visitor holding the (publicSafe) issues rule gets
+    // the guest view. Per-user state (tasks, snooze, Home preferences) stays on
+    // signed-in-only procedures.
+    userType: "public",
     access: [triageAccess.issues],
     accessNote: { summary: ISSUES_ACCESS_NOTE },
     ai: {
@@ -105,7 +114,7 @@ export const triageContract = {
 
   getIssueCount: proc({
     operationType: "query",
-    userType: "authenticated",
+    userType: "public",
     access: [triageAccess.issues],
     accessNote: { summary: ISSUES_ACCESS_NOTE },
     ai: {
@@ -119,12 +128,17 @@ export const triageContract = {
   acknowledgeSystem: proc({
     operationType: "mutation",
     userType: "user",
+    // Acknowledging is acting on an existing problem, not configuring: an
+    // OPERATE rule (`triage.issues.operate`, "Acknowledge issues"). The
+    // per-system decision is READ on the system (`parentScope`): a Responder
+    // acknowledges what they can see. The middleware enforces the own operate
+    // rule globally or via a team grant on the system at the manage level.
+    // Snooze is personal and stays on the read rule.
     access: [triageAccess.acknowledge],
-    // PLAN.md M9: only people who can MANAGE the system may acknowledge it.
     instanceAccess: {
       parentScope: {
         resourceType: TRIAGE_SYSTEM_RESOURCE_TYPE,
-        action: "manage",
+        action: "read",
         idParam: "systemId",
       },
     },
@@ -144,7 +158,7 @@ export const triageContract = {
     instanceAccess: {
       parentScope: {
         resourceType: TRIAGE_SYSTEM_RESOURCE_TYPE,
-        action: "manage",
+        action: "read",
         idParam: "systemId",
       },
     },

@@ -663,3 +663,4 @@ Open items reported by the subagents:
 - **Home page views are not counted** (route id `home` fails `ROUTE_ID_PATTERN`).
 - **Flushes** are normal requests (not `sendBeacon`), dropped on failure; each flush invalidates the plugin's queries (refetches `getStatus`). Error fingerprints are skipped where `crypto.subtle` is missing (plain HTTP, non-localhost).
 - **Guest access**: signed-in path verified by unit tests, not in the browser after the change.
+- **Usage reporting review fixes, not done**: no flush on SIGTERM (the plugin API has no graceful-shutdown hook; `registerCleanup` only runs on deregistration); the per-day key caps are soft across pods and the Postgres store has no direct cap test; overflow is dropped without a `dropped` counter.

@@ -79,12 +79,12 @@ describe("triage-common AI exposure", () => {
     }
   });
 
-  it("acknowledge is gated on MANAGE of the system (PLAN.md M9)", () => {
+  it("acknowledge is gated on READ of the system plus the operate rule (PLAN.md M9)", () => {
     for (const key of ["acknowledgeSystem", "unacknowledgeSystem"]) {
       const meta = procedures[key]["~orpc"].meta;
       expect(meta.instanceAccess?.parentScope).toEqual({
         resourceType: "catalog.system",
-        action: "manage",
+        action: "read",
         idParam: "systemId",
       });
     }

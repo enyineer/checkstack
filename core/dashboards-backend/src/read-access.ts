@@ -3,7 +3,7 @@ import {
   type CatalogAccessAuth,
   type CatalogAccessCaller,
 } from "@checkstack/catalog-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
 import {
   dashboardsAccess,
   dashboardsResourceTypes,
@@ -98,12 +98,12 @@ export async function toDashboardViewer({
       kind: "anonymous",
       hasReadRule: false,
       hasManageRule: false,
-      hasPublishedRule: anon.includes("*") || anon.includes(publishedRule),
+      hasPublishedRule: isRuleGranted({ granted: anon, rule: publishedRule }),
       roles: [],
     };
   }
   const rules = user.accessRules ?? [];
-  const has = (rule: string) => rules.includes("*") || rules.includes(rule);
+  const has = (rule: string) => isRuleGranted({ granted: rules, rule });
   return {
     kind: user.type === "user" ? "user" : "application",
     hasReadRule: has(readRule),

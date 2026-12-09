@@ -21,6 +21,7 @@
     }
   },
   "dependencies": {
+    "@checkstack/common": "workspace:*",
     "@happy-dom/global-registrator": "^21.0.4",
     "@testing-library/react": "^16.0.0",
     "@testing-library/dom": "^10.0.0",

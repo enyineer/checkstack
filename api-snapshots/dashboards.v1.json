@@ -888,6 +888,75 @@
         "type": "object"
       }
     },
+    "getPublicAccessGaps": {
+      "input": {
+        "properties": {
+          "dataSourceIds": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "dataSourceIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "gaps": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "missing": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "capabilityId": {
+                        "type": "string"
+                      },
+                      "publicSafe": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "capabilityId",
+                      "title",
+                      "publicSafe"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "source": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source",
+                "label",
+                "missing"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "gaps"
+        ],
+        "type": "object"
+      }
+    },
     "getPublishedDashboard": {
       "input": {
         "properties": {

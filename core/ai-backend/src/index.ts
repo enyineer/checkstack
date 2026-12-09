@@ -1,11 +1,13 @@
 import {
   createBackendPlugin,
   coreServices,
+  runOnce,
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import { PLATFORM_GUIDANCE_SECTIONS } from "./platform-guidance";
 import {
   aiAccessRules,
+  aiCapabilities,
   aiContract,
   pluginMetadata,
   OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
@@ -26,7 +28,7 @@ import { createAiSkillStore } from "./skill-store";
 import { createAiSkillResolver, aiSkillResolverRef } from "./skill-resolver";
 import { builtinAiSkills } from "./builtin-skills";
 import { createAiToolRegistry } from "./tool-registry";
-import { createAiToolResolver } from "./resolver";
+import { createAiToolResolver, type TeamGrantLookup } from "./resolver";
 import {
   createGuidanceExtensionPoint,
   createRegistryExtensionPoints,
@@ -64,6 +66,7 @@ import {
 import { createChatService } from "./chat/chat-service";
 import type { ChatConnectionResolver } from "./chat/chat-service";
 import { createChatRequestHandler } from "./chat/chat-handler";
+import { createActiveChatStreams } from "./chat/active-streams";
 import { enforceToolBudget } from "./rate-limit/tool-budget";
 import { OpenAiCompatibleConnectionSchema } from "./openai-provider";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
@@ -93,6 +96,32 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Chat turns are long-lived SSE responses. On a graceful shutdown they are
+    // ended with a "server restarting, resume" notice BEFORE the request drain
+    // (so a stream never holds the drain up and is never cut mid-event), and
+    // the client offers to resume on a surviving pod.
+    const chatStreams = createActiveChatStreams();
+    env.registerShutdownHook({
+      name: "end-chat-streams",
+      phase: "quiesce",
+      timeoutMs: 3000,
+      run: async () => {
+        await chatStreams.endAll();
+      },
+    });
+    // The proposal-expiry sweep timer (started in init). Idempotent: shared by
+    // the graceful shutdown hook and the plugin removal cleanup.
+    let sweepTimer: ReturnType<typeof setInterval> | undefined;
+    const stopProposalSweep = runOnce(async () => {
+      if (sweepTimer) clearInterval(sweepTimer);
+      sweepTimer = undefined;
+    });
+    env.registerShutdownHook({
+      name: "stop-proposal-sweep",
+      run: stopProposalSweep,
+    });
+    env.registerCleanup(stopProposalSweep);
+
     // Opt-in anonymous usage reporting (see usage-reporting-backend).
     aiToolCallsCounter.current = env
       .getExtensionPoint(usageMetricsExtensionPoint)
@@ -107,9 +136,16 @@ export default createBackendPlugin({
       );
 
     const registry = createAiToolRegistry();
-    const resolver = createAiToolResolver({ registry });
+    // The auth service resolves in init; the resolver reads it lazily so team
+    // grants can offer a tool to a caller who lacks the global rule.
+    let teamGrants: TeamGrantLookup | undefined;
+    const resolver = createAiToolResolver({
+      registry,
+      getTeamGrants: () => teamGrants,
+    });
 
     env.registerAccessRules(aiAccessRules);
+    env.registerCapabilities(Object.values(aiCapabilities));
 
     const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
 
@@ -180,6 +216,21 @@ export default createBackendPlugin({
         contractRegistry,
       }) => {
         logger.debug("🔌 Initializing AI Backend...");
+
+        teamGrants = {
+          hasTypeGrant: async ({ userId, userType, objectType, action }) => {
+            const { hasGrant } = await auth.hasAnyTypeGrant({
+              userId,
+              userType,
+              objectType,
+              action,
+              // A create-capability grant opens the authoring tools too, as
+              // the `typeScoped` gate does.
+              includeCreator: true,
+            });
+            return hasGrant;
+          },
+        };
 
         const db = database as SafeDatabase<typeof schema>;
 
@@ -276,7 +327,7 @@ export default createBackendPlugin({
         toolExt.registerTool(
           createFindToolsTool({
             getCandidates: ({ principal, transport }) =>
-              resolver.resolveTools(principal, { transport }),
+              resolver.resolveToolsAsync(principal, { transport }),
           }),
           pluginMetadata,
         );
@@ -482,7 +533,11 @@ export default createBackendPlugin({
           internalUrl,
         });
         rpc.registerHttpHandler(
-          createChatRequestHandler({ chatService, auth }),
+          createChatRequestHandler({
+            chatService,
+            auth,
+            streams: chatStreams,
+          }),
           "/chat",
         );
 
@@ -492,7 +547,7 @@ export default createBackendPlugin({
         // `proposed`, so correctness never depends on the sweep. Runs on every
         // pod against shared Postgres; the UPDATE is idempotent so concurrent
         // sweeps are harmless. `unref()` so it never holds the process open.
-        const sweepTimer = setInterval(() => {
+        sweepTimer = setInterval(() => {
           void store
             .expireStaleProposals()
             .catch((error: unknown) =>

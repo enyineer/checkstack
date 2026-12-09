@@ -1,4 +1,4 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcContext, AuthService } from "@checkstack/backend-api";
 import {
   maintenanceAccess,
@@ -14,8 +14,9 @@ import {
  *
  * - `public`: anonymous callers and the public status-page projection.
  * - `authenticated`: a logged-in user who cannot manage this maintenance.
- * - `manager`: a global maintenance manager, a team-scoped manager of THIS
- *   maintenance, or a trusted service call.
+ * - `manager`: a caller who may see internal detail (holds View internal
+ *   maintenance updates, or manages this maintenance globally / via a team
+ *   grant), or a trusted service call.
  */
 export type ReadAudience = "public" | "authenticated" | "manager";
 
@@ -54,11 +55,50 @@ export function scopeEditHistory<T extends { editHistory?: unknown }>(
 }
 
 /**
+ * Whether the caller may MANAGE this maintenance: the global manage rule OR a
+ * team grant to manage THIS maintenance. A trusted service call counts as a
+ * manager. Used for "edit any update" and as one of the two ways to see
+ * internal detail.
+ */
+export async function resolveMaintenanceManage({
+  context,
+  maintenanceId,
+}: {
+  context: { user: RpcContext["user"]; auth: Pick<AuthService, "check"> };
+  maintenanceId: string;
+}): Promise<boolean> {
+  const user = context.user;
+  if (!user) return false;
+  if (user.type === "service") return true;
+
+  const manageRuleId = qualifyAccessRuleId(
+    pluginMetadata,
+    maintenanceAccess.maintenance.manage,
+  );
+  const rules = user.accessRules ?? [];
+  if (isRuleGranted({ granted: rules, rule: manageRuleId })) return true;
+
+  if (user.type === "user" || user.type === "application") {
+    const { hasAccess } = await context.auth.check({
+      userId: user.id,
+      userType: user.type,
+      objectType: maintenanceResourceTypes.maintenance,
+      objectId: maintenanceId,
+      action: "manage",
+      hasGlobalAccess: false,
+    });
+    if (hasAccess) return true;
+  }
+  return false;
+}
+
+/**
  * Resolve the caller's audience for a specific maintenance. A trusted service
  * call is treated as `manager` (the public status page filters to `public`
  * separately in its widget). An anonymous caller (no user) is `public`.
- * Otherwise the caller is a `manager` when they hold the global manage rule OR
- * a team grant to manage THIS maintenance.
+ * Otherwise the caller sees the internal half (`manager` audience) when they
+ * hold the explicit "View internal maintenance updates" rule globally, OR can
+ * manage THIS maintenance (global manage or a team grant).
  */
 export async function resolveMaintenanceAudience({
   context,
@@ -73,25 +113,34 @@ export async function resolveMaintenanceAudience({
   if (!user) return "public";
   if (user.type === "service") return "manager";
 
-  const manageRuleId = qualifyAccessRuleId(
+  const internalRuleId = qualifyAccessRuleId(
     pluginMetadata,
-    maintenanceAccess.maintenance.manage,
+    maintenanceAccess.internal,
   );
-  const rules = user.accessRules ?? [];
-  const hasGlobalManage = rules.includes("*") || rules.includes(manageRuleId);
-  if (hasGlobalManage) return "manager";
-
-  if (user.type === "user" || user.type === "application") {
-    const { hasAccess } = await context.auth.check({
-      userId: user.id,
-      userType: user.type,
-      objectType: maintenanceResourceTypes.maintenance,
-      objectId: maintenanceId,
-      action: "manage",
-      hasGlobalAccess: false,
-    });
-    if (hasAccess) return "manager";
+  if (
+    isRuleGranted({ granted: user.accessRules ?? [], rule: internalRuleId })
+  ) {
+    return "manager";
   }
+  return (await resolveMaintenanceManage({ context, maintenanceId }))
+    ? "manager"
+    : "authenticated";
+}
 
-  return "authenticated";
+/**
+ * May the caller edit this maintenance update? A caller who can manage the
+ * maintenance edits any update; a caller who can only respond (operate) edits
+ * just the updates they posted themselves. Pure so it is unit tested.
+ */
+export function canEditMaintenanceUpdate({
+  isManager,
+  updateCreatedBy,
+  userId,
+}: {
+  isManager: boolean;
+  updateCreatedBy: string | null | undefined;
+  userId: string | undefined;
+}): boolean {
+  if (isManager) return true;
+  return !!userId && !!updateCreatedBy && updateCreatedBy === userId;
 }

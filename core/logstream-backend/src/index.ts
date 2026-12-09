@@ -24,6 +24,7 @@ import {
 import {
   pluginMetadata,
   logstreamAccessRules,
+  logstreamCapabilities,
   logsDataSourceSpec,
   LOGSTREAM_IMPORTANT_EVENT,
   logstreamSettingsSection,
@@ -80,6 +81,7 @@ export default createBackendPlugin({
     }
 
     env.registerAccessRules(logstreamAccessRules);
+    env.registerCapabilities(Object.values(logstreamCapabilities));
 
     // Contribute the SYSLOG listener source type to the telemetry platform
     // (the first listener registrant): instances carry port/TLS config and a
@@ -225,8 +227,16 @@ export default createBackendPlugin({
           // fresh id (and retention never deletes it).
           getReferencedPatternIds: health.getReferencedPatternIds,
         });
-        // Final flush + listener teardown on plugin deregister/shutdown so the
-        // last buffered lines are not dropped (stop() is idempotent).
+        // Final flush + listener teardown so the last buffered lines are not
+        // dropped: on a graceful process shutdown (the hook, with its own time
+        // budget, after telemetry stopped feeding the sinks) AND when the
+        // plugin is removed (the cleanup). stop() is idempotent. Only THIS
+        // pod's buffer is written; other pods flush their own on their own
+        // shutdown.
+        env.registerShutdownHook({
+          name: "flush-log-ingest",
+          run: () => ingest.stop(),
+        });
         env.registerCleanup(ingest.stop);
 
         // Contribute the "logstream" satellite telemetry handler so logs a

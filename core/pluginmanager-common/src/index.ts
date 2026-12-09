@@ -1,6 +1,7 @@
 export { pluginMetadata } from "./plugin-metadata";
 export { pluginManagerRoutes } from "./routes";
 export { pluginManagerAccess, pluginManagerAccessRules } from "./access";
+export { pluginmanagerCapabilities } from "./capabilities";
 export {
   pluginManagerContract,
   PluginManagerApi,

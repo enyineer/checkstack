@@ -11,7 +11,7 @@ import {
   TriageInputError,
   type TriageSourceCache,
 } from "./service";
-import type { SystemAccessResolver } from "./gate";
+import { createGuestPrincipal, type SystemAccessResolver } from "./gate";
 import {
   createTriageChangeNotifier,
   type TriageSystemDirectory,
@@ -221,6 +221,137 @@ describe("TriageService.getIssues", () => {
     expect(
       (await service.getIssues({ principal: admin, input: { scope: "starred" } })).scope,
     ).toBe("all");
+  });
+});
+
+describe("TriageService.getIssues: private systems and honest coverage", () => {
+  const readableOnly = (ids: string[]): Partial<TriageSystemDirectory> => ({
+    listReadableSystemIds: async () => ids,
+    countReadableSystems: async () => ids.length,
+  });
+
+  it("drops issues, names and counts of systems the caller cannot read", async () => {
+    // admin holds the source rules globally but cannot read s2 (team-private).
+    const { service } = setup({ directoryExtras: readableOnly(["s1", "s3"]) });
+    const out = await service.getIssues({ principal: admin, input: {} });
+    expect(out.groups.map((g) => g.systemId)).toEqual(["s1"]);
+    expect(out.groups.map((g) => g.systemName)).not.toContain("name-s2");
+    expect(out.totals.systems).toBe(1);
+    // 2 readable systems, 1 with a problem.
+    expect(out.healthy.count).toBe(1);
+  });
+
+  it("a named system the caller cannot read yields nothing", async () => {
+    const { service } = setup({ directoryExtras: readableOnly(["s1"]) });
+    const out = await service.getIssues({
+      principal: admin,
+      input: { systemIds: ["s2"] },
+    });
+    expect(out.groups).toEqual([]);
+  });
+
+  it("getIssueCount only counts readable systems", async () => {
+    const { service } = setup({ directoryExtras: readableOnly(["s1"]) });
+    const out = await service.getIssueCount({ principal: admin });
+    expect(out.total).toBe(1);
+  });
+
+  it("fails closed when the directory cannot answer", async () => {
+    const { service } = setup({
+      directoryExtras: {
+        listReadableSystemIds: async () => {
+          throw new Error("catalog down");
+        },
+      },
+    });
+    const out = await service.getIssues({ principal: admin, input: {} });
+    expect(out.groups).toEqual([]);
+  });
+
+  it("does not count a system whose only problem is in a source the caller cannot read as healthy", async () => {
+    const { service } = setup({
+      hcDrafts: [],
+      incidentRead: async () => [
+        { systemId: "s2", dedupeKey: "i1", severity: "error", title: "Down" },
+      ],
+      directoryExtras: readableOnly(["s1", "s2", "s3", "s4"]),
+    });
+    // Holds the health-check rule only: the incident source is hidden.
+    const hcOnly: AuthUser = {
+      type: "user",
+      id: "u",
+      accessRules: ["healthcheck.status.read"],
+    };
+    const out = await service.getIssues({ principal: hcOnly, input: {} });
+    expect(out.inaccessibleSources).toEqual(["incident"]);
+    expect(out.groups).toEqual([]);
+    // 4 readable systems, none visibly broken, but s2 has a hidden problem.
+    expect(out.healthy.count).toBe(3);
+  });
+
+  it("reports healthy as unknown when a source failed", async () => {
+    const { service } = setup({
+      incidentRead: async () => {
+        throw new Error("db down");
+      },
+      directoryExtras: readableOnly(["s1", "s2", "s3"]),
+    });
+    const out = await service.getIssues({ principal: admin, input: {} });
+    expect(out.failedSources).toEqual(["incident"]);
+    expect(out.healthy.count).toBeNull();
+  });
+
+  it("returns a readable label for every source, from its title", async () => {
+    const { service, registry } = setup();
+    registry.addSource(
+      {
+        sourceId: "dependency",
+        title: "Dependency problems",
+        kind: "dependency",
+        accessRule: access("dependency", "read", "d", { pluginId: "dependency" }),
+        readAll: async () => [
+          { systemId: "s1", dedupeKey: "d1", severity: "warn", title: "Upstream down" },
+        ],
+      },
+      meta,
+    );
+    const out = await service.getIssues({ principal: admin, input: {} });
+    expect(out.inaccessibleSources).toEqual(["dependency"]);
+    expect(out.sourceLabels?.dependency).toBe("Dependency problems");
+    // No title: a readable form of the id.
+    expect(out.sourceLabels?.healthcheck).toBe("Healthcheck");
+  });
+
+  it("getMyTasks drops tasks of unreadable systems and labels its sources", async () => {
+    const { service, registry } = setup({
+      directoryExtras: readableOnly(["s1"]),
+    });
+    registry.addTaskSource(
+      {
+        sourceId: "maintenance",
+        title: "Maintenance",
+        readForPrincipal: async () => ({
+          accessible: true,
+          tasks: [
+            { localId: "a", kind: "m", title: "readable", systemId: "s1" },
+            { localId: "b", kind: "m", title: "private", systemId: "s2" },
+            { localId: "c", kind: "m", title: "no system" },
+          ],
+        }),
+      },
+      meta,
+    );
+    registry.addTaskSource(
+      {
+        sourceId: "automation",
+        title: "Automation runs",
+        readForPrincipal: async () => ({ accessible: false, tasks: [] }),
+      },
+      meta,
+    );
+    const out = await service.getMyTasks({ principal: admin });
+    expect(out.tasks.map((t) => t.title).sort()).toEqual(["no system", "readable"]);
+    expect(out.sourceLabels?.automation).toBe("Automation runs");
   });
 });
 
@@ -436,6 +567,21 @@ describe("createDebouncedEmitter", () => {
     emitter.schedule({});
     emitter.flush();
     expect(emit.mock.calls[0][0]).toEqual({});
+  });
+});
+
+describe("createDebouncedEmitter flushPending", () => {
+  it("emits a waiting change broadcast once, and is a no-op when nothing is pending", () => {
+    const emit = mock((_payload: { systemIds?: string[] }) => {});
+    const emitter = createDebouncedEmitter({ emit, delayMs: 10_000 });
+    emitter.flushPending();
+    expect(emit).not.toHaveBeenCalled();
+
+    emitter.schedule({ systemIds: ["a"] });
+    emitter.flushPending();
+    emitter.flushPending();
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls[0][0]).toEqual({ systemIds: ["a"] });
   });
 });
 
@@ -678,5 +824,121 @@ describe("getMyTasks environment and recovery", () => {
     });
     await service.notifyChanged({ sourceId: "healthcheck", systemIds: ["s1"] });
     expect(store.acks.has("s1")).toBe(true);
+  });
+});
+
+describe("TriageService.getIssues for an anonymous visitor (guest principal)", () => {
+  const guestWithRules = (accessRules: string[]) =>
+    createGuestPrincipal({ accessRules });
+  /** s1 is public, s2 is team-private (hidden from guests). */
+  const publicOnly = {
+    listReadableSystemIds: async ({ principal }: { principal: AuthUser }) =>
+      principal.type === "user" &&
+      (principal.accessRules ?? []).includes("catalog.system.read")
+        ? ["s1"]
+        : [],
+  };
+
+  it("a guest whose role holds the issues sources sees current issues of public systems only", async () => {
+    const { service } = setup({
+      directoryExtras: publicOnly,
+      hcDrafts: [
+        {
+          systemId: "s1",
+          dedupeKey: "c1",
+          severity: "error",
+          title: "Check failing",
+          detail: "connection refused to 10.0.0.5",
+        },
+        { systemId: "s2", dedupeKey: "c1", severity: "warn", title: "Private" },
+      ],
+    });
+    const out = await service.getIssues({
+      principal: guestWithRules([
+        "healthcheck.status.read",
+        "catalog.system.read",
+      ]),
+      input: {},
+    });
+    expect(out.groups.map((g) => g.systemId)).toEqual(["s1"]);
+    // Guest scope is always "all", never a personal scope.
+    expect(out.scope).toBe("all");
+    expect(out.availableScopes).toEqual(["all"]);
+    // Sources the Anonymous role lacks are reported as not checked.
+    expect(out.checkedSources).toEqual(["healthcheck"]);
+    expect(out.inaccessibleSources).toEqual(["incident"]);
+    // No free-text detail for guests.
+    expect(out.groups[0].issues[0].detail).toBeUndefined();
+  });
+
+  it("hides acknowledgements, owner teams and snoozes from a guest", async () => {
+    const { service, store } = setup({
+      directoryExtras: {
+        ...publicOnly,
+        describeSystems: async ({ systemIds }) =>
+          systemIds.map((id) => ({
+            id,
+            name: `name-${id}`,
+            href: `/s/${id}`,
+            ownerTeam: { id: "t1", name: "Payments" },
+          })),
+      },
+    });
+    await service.acknowledge({
+      userId: "admin",
+      userName: "Admin",
+      systemId: "s1",
+      note: "on it",
+    });
+    expect(store.acks.has("s1")).toBe(true);
+    const rules = ["healthcheck.status.read", "catalog.system.read"];
+    const guestOut = await service.getIssues({
+      principal: guestWithRules(rules),
+      input: {},
+    });
+    expect(guestOut.groups[0].acknowledgement).toBeNull();
+    expect(guestOut.groups[0].ownerTeam).toBeNull();
+    // The signed-in view still shows who acknowledged.
+    const adminOut = await service.getIssues({
+      principal: { ...admin, accessRules: [...(admin.accessRules ?? []), ...rules] },
+      input: {},
+    });
+    expect(adminOut.groups[0].acknowledgement?.byName).toBe("Admin");
+    expect(adminOut.groups[0].ownerTeam).toEqual({ id: "t1", name: "Payments" });
+  });
+
+  it("an Anonymous role without the issues sources gets nothing, and an unknown scope falls back to all", async () => {
+    const { service } = setup({ directoryExtras: publicOnly });
+    const out = await service.getIssues({
+      principal: guestWithRules([]),
+      input: { scope: "starred" },
+    });
+    expect(out.groups).toEqual([]);
+    expect(out.checkedSources).toEqual([]);
+    expect(out.inaccessibleSources).toEqual(["healthcheck", "incident"]);
+    expect(out.scope).toBe("all");
+  });
+
+  it("fails closed when no directory can tell which systems are public", async () => {
+    const { service } = setup({
+      directoryExtras: { listReadableSystemIds: undefined },
+    });
+    const out = await service.getIssues({
+      principal: guestWithRules(["healthcheck.status.read"]),
+      input: {},
+    });
+    expect(out.groups).toEqual([]);
+  });
+
+  it("the guest count equals the guest issue list", async () => {
+    const { service } = setup({ directoryExtras: publicOnly });
+    const principal = guestWithRules([
+      "healthcheck.status.read",
+      "catalog.system.read",
+    ]);
+    const count = await service.getIssueCount({ principal });
+    const list = await service.getIssues({ principal, input: {} });
+    expect(count.total).toBe(list.totals.systems);
+    expect(count.scope).toBe("all");
   });
 });

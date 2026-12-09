@@ -11,7 +11,6 @@ import { resolveRoute } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
   DashboardsApi,
-  dashboardsAccess,
   dashboardsRoutes,
   type Dashboard,
 } from "@checkstack/dashboards-common";
@@ -88,7 +87,9 @@ export const DashboardPage: React.FC = () => {
   const client = usePluginClient(DashboardsApi);
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
-  const { allowed, loading: accessLoading } = accessApi.useAccess(dashboardsAccess.dashboard.read);
+  const { allowed, loading: accessLoading } = accessApi.useSurfaceAccess(
+    DashboardsApi.contract.getDashboard,
+  );
 
   // gcTime 0: edit mode seeds a draft from this query; never serve a stale copy.
   const { data: dashboard, isLoading } = client.getDashboard.useQuery(

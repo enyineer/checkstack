@@ -24,7 +24,7 @@ export function useHomeScope(): {
   setScope: (scope: TriageScope) => void;
 } {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { preferences, isLoading } = useHomePreferences();
+  const { userId, preferences, isLoading } = useHomePreferences();
   const client = usePluginClient(TriageApi);
   const { mutate: save } = client.setHomePreferences.useMutation();
 
@@ -37,14 +37,16 @@ export function useHomeScope(): {
 
   const setScope = useCallback(
     (scope: TriageScope) => {
-      save({ scope });
+      // Only a signed-in user has preferences to save; a guest just changes
+      // the page.
+      if (userId) save({ scope });
       setSearchParams((previous) => {
         const next = new URLSearchParams(previous);
         next.set(SCOPE_PARAM, scope);
         return next;
       });
     },
-    [save, setSearchParams],
+    [save, setSearchParams, userId],
   );
   return {
     requested,

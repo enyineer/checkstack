@@ -10,6 +10,7 @@ import {
   pluginMetadata,
 } from "@checkstack/catalog-common";
 import {
+  isGuestPrincipal,
   principalGrantedRuleIds,
   type TriageScopeProvider,
   type TriageSystemDescription,
@@ -43,6 +44,8 @@ export interface TriageAuthClient {
     action: "read" | "manage";
     hasGlobalAccess: boolean;
   }): Promise<string[]>;
+  /** Every team-private object id of a type (the anonymous privacy filter). */
+  listPrivateObjectIds(input: { objectType: string }): Promise<string[]>;
 }
 
 /** Durable system reads (the catalog's `systems` table). */
@@ -126,6 +129,26 @@ export function createTriageSystemDirectory({
   }): Promise<string[] | null> => {
     const allIds = await reader.listAllSystemIds();
     if (principal.type === "service") return allIds;
+    if (isGuestPrincipal(principal)) {
+      // An anonymous visitor holds no team grants: every system when the
+      // Anonymous role holds `catalog.system.read`, minus the team-private
+      // ones; none otherwise. The same verdict the RPC middleware gives an
+      // anonymous list read.
+      if (
+        !isAccessRuleSatisfied(
+          principalGrantedRuleIds(principal),
+          catalogAccess.system.read,
+        )
+      ) {
+        return [];
+      }
+      const privateIds = new Set(
+        await authClient.listPrivateObjectIds({
+          objectType: SYSTEM_OBJECT_TYPE,
+        }),
+      );
+      return allIds.filter((id) => !privateIds.has(id));
+    }
     if (principal.type !== "user" && principal.type !== "application") {
       return null;
     }

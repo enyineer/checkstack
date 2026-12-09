@@ -3,6 +3,7 @@ export {
   dashboardsAccessRules,
   dashboardsResourceTypes,
 } from "./access";
+export { dashboardsCapabilities } from "./capabilities";
 export {
   dashboardsContract,
   DashboardsApi,
@@ -18,3 +19,4 @@ export * from "./building-blocks";
 export * from "./status-kind";
 export * from "./explore-query";
 export * from "./wall";
+export * from "./public-access";

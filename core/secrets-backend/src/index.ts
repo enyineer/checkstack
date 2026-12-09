@@ -6,6 +6,7 @@ import {
 import {
   pluginMetadata,
   secretsAccessRules,
+  secretsCapabilities,
   secretsContract,
   secretsResourceTypes,
   secretsSettingsPage,
@@ -102,6 +103,7 @@ export default createBackendPlugin({
       | undefined;
 
     env.registerAccessRules(secretsAccessRules);
+    env.registerCapabilities(Object.values(secretsCapabilities));
 
     // Owning plugins (health checks, automations, integrations, GitOps,
     // telemetry) report where they reference secrets; buffered behind the

@@ -5,7 +5,7 @@ import { createSetPatternMutedTool } from "./set-pattern-muted-tool";
 const principal: AuthUser = {
   type: "user",
   id: "u1",
-  accessRules: ["logstream.stream.manage"],
+  accessRules: ["logstream.stream.operate"],
 };
 const NOW = new Date("2026-12-05T12:00:00Z");
 
@@ -16,11 +16,11 @@ function fakeRpcClient(setPatternMuted: ReturnType<typeof mock>): RpcClient {
 const result = { patternId: "p1", mute: null, referencingChecks: [] };
 
 describe("logstream.setPatternMuted tool", () => {
-  test("is a mutate tool gated on the stream manage rule", () => {
+  test("is a mutate tool gated on the stream operate rule", () => {
     const tool = createSetPatternMutedTool();
     expect(tool.name).toBe("logstream.setPatternMuted");
     expect(tool.effect).toBe("mutate");
-    expect(tool.requiredAccessRules).toEqual(["logstream.stream.manage"]);
+    expect(tool.requiredAccessRules).toEqual(["logstream.stream.operate"]);
     expect(typeof tool.dryRun).toBe("function");
   });
 

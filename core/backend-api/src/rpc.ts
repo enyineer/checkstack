@@ -22,7 +22,11 @@ import {
   RealUser,
   ServiceUser,
 } from "./types";
-import type { PluginMetadata } from "@checkstack/common";
+import {
+  isRuleGranted,
+  teamActionForLevel,
+  type PluginMetadata,
+} from "@checkstack/common";
 import type { Hook } from "./hooks";
 
 // =============================================================================
@@ -222,9 +226,15 @@ export const autoAuthMiddleware = os.middleware(
       ...rule,
       // Use contract-level override if provided, otherwise use rule's config
       instanceAccess: instanceAccessOverride ?? rule.instanceAccess,
-      qualifiedId: qualifyAccessRuleId(context.pluginMetadata, rule),
+      // A rule is qualified by the plugin that OWNS it (`rule.pluginId`): a
+      // contract may reference another plugin's rule (e.g. anomaly reading a
+      // health check configuration), whose grants live under the owner's id.
+      qualifiedId: qualifyAccessRuleId(
+        { pluginId: rule.pluginId ?? context.pluginMetadata.pluginId },
+        rule,
+      ),
       qualifiedResourceType: qualifyResourceType(
-        context.pluginMetadata.pluginId,
+        rule.pluginId ?? context.pluginMetadata.pluginId,
         rule.resource,
       ),
     }));
@@ -295,8 +305,7 @@ export const autoAuthMiddleware = os.middleware(
           const userAccessRules = user.accessRules || [];
           for (const rule of globalOnlyRules) {
             const hasAccess =
-              userAccessRules.includes("*") ||
-              userAccessRules.includes(rule.qualifiedId);
+              isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
             if (!hasAccess) {
               throw new ORPCError("FORBIDDEN", {
                 message: `Missing access: ${rule.qualifiedId}`,
@@ -310,7 +319,12 @@ export const autoAuthMiddleware = os.middleware(
           const anonymousAccessRules =
             await context.auth.getAnonymousAccessRules();
           for (const rule of globalOnlyRules) {
-            if (!anonymousAccessRules.includes(rule.qualifiedId)) {
+            if (
+              !isRuleGranted({
+                granted: anonymousAccessRules,
+                rule: rule.qualifiedId,
+              })
+            ) {
               throw new ORPCError("FORBIDDEN", {
                 message: `Anonymous access not permitted for this resource`,
               });
@@ -379,8 +393,7 @@ export const autoAuthMiddleware = os.middleware(
     if (requiredUserType !== "public") {
       for (const rule of globalOnlyRules) {
         const hasAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(rule.qualifiedId);
+          isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
         if (!hasAccess) {
           // Dev/e2e drift signal: a real user denied a GLOBAL-ONLY gate is the
           // canonical "global-only team-grant" case (the rule may be team-scoped
@@ -410,8 +423,7 @@ export const autoAuthMiddleware = os.middleware(
     // procedure with other instance rules still runs their handlers below.
     for (const rule of typeScopedRules) {
       const hasGlobalAccess =
-        userAccessRules.includes("*") ||
-        userAccessRules.includes(rule.qualifiedId);
+        isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
       if (hasGlobalAccess) continue;
       // A team grant requires a real (user/application) principal. Anonymous
       // callers on a (mis)configured public typeScoped endpoint have none.
@@ -420,7 +432,9 @@ export const autoAuthMiddleware = os.middleware(
           message: `Missing access: ${rule.qualifiedId}`,
         });
       }
-      const action = rule.instanceAccess?.typeScoped?.action ?? rule.level;
+      const action =
+        rule.instanceAccess?.typeScoped?.action ??
+        teamActionForLevel({ level: rule.level });
       const { hasGrant } = await context.auth.hasAnyTypeGrant({
         userId,
         userType,
@@ -447,12 +461,10 @@ export const autoAuthMiddleware = os.middleware(
         const anonymousAccessRules =
           await context.auth.getAnonymousAccessRules();
         hasGlobalAccess =
-          anonymousAccessRules.includes("*") ||
-          anonymousAccessRules.includes(rule.qualifiedId);
+          isRuleGranted({ granted: anonymousAccessRules, rule: rule.qualifiedId });
       } else {
         hasGlobalAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(rule.qualifiedId);
+          isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
       }
 
       // FAIL CLOSED: if the configured idParam does not resolve to a resource
@@ -492,7 +504,7 @@ export const autoAuthMiddleware = os.middleware(
         userType,
         resourceType: rule.qualifiedResourceType,
         resourceId,
-        action: rule.level,
+        action: teamActionForLevel({ level: rule.level }),
         hasGlobalAccess,
       });
 
@@ -505,9 +517,14 @@ export const autoAuthMiddleware = os.middleware(
 
     // Pre-check: Parent-scoped endpoints (single/multi parent id).
     // "You may access this resource iff you may access its PARENT (e.g. system)."
-    // The endpoint's own rule was already checked globally above; here we add the
-    // per-resource decision against the parent type, consulting the parent's
-    // global rule AND the caller's team grants on the parent.
+    // Two checks, BOTH required:
+    //  1. The procedure's OWN rule (e.g. `incident.incident.read`): held
+    //     globally (anonymous: via the Anonymous role), OR - real users and
+    //     applications only - satisfied by a TEAM grant on EVERY parent at the
+    //     action the rule's level maps to (a team that can read system S may read
+    //     S's incidents; a team that can manage S may manage S's attached data).
+    //  2. Access to every PARENT at `ps.action` (the parent's global rule or a
+    //     team grant; team-private parents are closed to anonymous callers).
     for (const rule of parentScopeRules) {
       const ps = rule.instanceAccess!.parentScope!;
       // The recordKey variant is a post-filter, handled after the handler runs.
@@ -516,17 +533,40 @@ export const autoAuthMiddleware = os.middleware(
       const parentGlobalRuleId = `${ps.resourceType}.${action}`;
       const parentIds = getNestedValues(input, ps.idParam);
 
+      const callerRules =
+        !userId || !userType
+          ? await context.auth.getAnonymousAccessRules()
+          : userAccessRules;
+      if (!isRuleGranted({ granted: callerRules, rule: rule.qualifiedId })) {
+        const grantedViaTeam =
+          !!userId &&
+          !!userType &&
+          parentIds.length > 0 &&
+          (await hasTeamGrantOnEveryParent({
+            auth: context.auth,
+            userId,
+            userType,
+            parentType: ps.resourceType,
+            parentIds,
+            action: teamActionForLevel({ level: rule.level }),
+          }));
+        if (!grantedViaTeam) {
+          throw new ORPCError("FORBIDDEN", {
+            message: `Missing access: ${rule.qualifiedId}`,
+          });
+        }
+      }
+
       // Caller's GLOBAL verdict on the PARENT type (anonymous uses the anonymous
       // role's rules; everyone else uses their own granted set).
       let hasGlobalParentAccess: boolean;
       if (!userId || !userType) {
         const anon = await context.auth.getAnonymousAccessRules();
         hasGlobalParentAccess =
-          anon.includes("*") || anon.includes(parentGlobalRuleId);
+          isRuleGranted({ granted: anon, rule: parentGlobalRuleId });
       } else {
         hasGlobalParentAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(parentGlobalRuleId);
+          isRuleGranted({ granted: userAccessRules, rule: parentGlobalRuleId });
       }
 
       // FAIL CLOSED: no resolvable parent id means we cannot evaluate scope.
@@ -586,8 +626,7 @@ export const autoAuthMiddleware = os.middleware(
 
       // Global admin override = this endpoint's own access rule (e.g. teams.manage).
       const hasAdminOverride =
-        userAccessRules.includes("*") ||
-        userAccessRules.includes(rule.qualifiedId);
+        isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
       if (hasAdminOverride) continue;
 
       const objectType = getNestedValue(input, objectRef.typeParam);
@@ -607,8 +646,7 @@ export const autoAuthMiddleware = os.middleware(
 
       // The object's OWN global rule, derived by the RLAC keying convention.
       const hasResourceGlobal =
-        userAccessRules.includes("*") ||
-        userAccessRules.includes(`${objectType}.${action}`);
+        isRuleGranted({ granted: userAccessRules, rule: `${objectType}.${action}` });
 
       const ok = await checkResourceAccessViaS2S({
         auth: context.auth,
@@ -647,8 +685,7 @@ export const autoAuthMiddleware = os.middleware(
           createCfg.teamIdParam ?? "teamId",
         );
         const hasGlobalManage =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(rule.qualifiedId);
+          isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
 
         // Parent-gated create: a caller who can MANAGE the referenced parent
         // resource(s) (e.g. the system(s) an incident is "for") is authorized to
@@ -660,8 +697,7 @@ export const autoAuthMiddleware = os.middleware(
           if (parentIds.length > 0) {
             const parentType = createCfg.parent.resourceType;
             const hasGlobalParentManage =
-              userAccessRules.includes("*") ||
-              userAccessRules.includes(`${parentType}.manage`);
+              isRuleGranted({ granted: userAccessRules, rule: `${parentType}.manage` });
             const checks = await Promise.all(
               parentIds.map((parentId) =>
                 checkResourceAccessViaS2S({
@@ -749,8 +785,7 @@ export const autoAuthMiddleware = os.middleware(
         const idsParam = rule.instanceAccess!.bulkManage!.idsParam;
         const requestedIds = [...new Set(getNestedValues(input, idsParam))];
         const hasGlobalAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(rule.qualifiedId);
+          isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
 
         // A global-manage caller is authorized for every id; a team-scoped
         // caller gets only the ids their grants cover (fail-closed on S2S
@@ -763,7 +798,7 @@ export const autoAuthMiddleware = os.middleware(
               userType,
               resourceType: rule.qualifiedResourceType,
               resourceIds: requestedIds,
-              action: rule.level,
+              action: teamActionForLevel({ level: rule.level }),
               hasGlobalAccess,
             });
 
@@ -911,7 +946,7 @@ export const autoAuthMiddleware = os.middleware(
             userId,
             userType,
             resourceType: rule.qualifiedResourceType,
-            action: rule.level,
+            action: teamActionForLevel({ level: rule.level }),
             hasGlobalAccess,
           }))
         ) {
@@ -965,8 +1000,7 @@ export const autoAuthMiddleware = os.middleware(
           const anonymousAccessRules =
             await context.auth.getAnonymousAccessRules();
           const hasGlobalAccess =
-            anonymousAccessRules.includes("*") ||
-            anonymousAccessRules.includes(rule.qualifiedId);
+            isRuleGranted({ granted: anonymousAccessRules, rule: rule.qualifiedId });
 
           if (!hasGlobalAccess) {
             // No global access and can't have team grants - return empty record
@@ -988,8 +1022,7 @@ export const autoAuthMiddleware = os.middleware(
         }
 
         const hasGlobalAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(rule.qualifiedId);
+          isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
 
         const accessibleIds = await getAccessibleResourceIdsViaS2S({
           auth: context.auth,
@@ -997,7 +1030,7 @@ export const autoAuthMiddleware = os.middleware(
           userType,
           resourceType: rule.qualifiedResourceType,
           resourceIds,
-          action: rule.level,
+          action: teamActionForLevel({ level: rule.level }),
           hasGlobalAccess,
         });
 
@@ -1018,7 +1051,7 @@ export const autoAuthMiddleware = os.middleware(
             userId,
             userType,
             resourceType: rule.qualifiedResourceType,
-            action: rule.level,
+            action: teamActionForLevel({ level: rule.level }),
             hasGlobalAccess,
           }))
         ) {
@@ -1074,7 +1107,9 @@ export const autoAuthMiddleware = os.middleware(
         if (!userId || !userType) {
           const anon = await context.auth.getAnonymousAccessRules();
           const hasGlobalParentAccess =
-            anon.includes("*") || anon.includes(parentGlobalRuleId);
+            isRuleGranted({ granted: anon, rule: parentGlobalRuleId }) &&
+            // The procedure's OWN rule must be in the Anonymous role too.
+            isRuleGranted({ granted: anon, rule: rule.qualifiedId });
           mutableOutput[outputKey] = hasGlobalParentAccess
             ? pickRecordKeys({
                 record: recordObj,
@@ -1091,8 +1126,7 @@ export const autoAuthMiddleware = os.middleware(
         }
 
         const hasGlobalParentAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(parentGlobalRuleId);
+          isRuleGranted({ granted: userAccessRules, rule: parentGlobalRuleId });
 
         const accessibleIds = await getAccessibleResourceIdsViaS2S({
           auth: context.auth,
@@ -1105,9 +1139,39 @@ export const autoAuthMiddleware = os.middleware(
         });
 
         const accessibleSet = new Set(accessibleIds);
+
+        // The procedure's OWN rule: without it globally, a record survives only
+        // where the caller holds a TEAM grant on that parent at the action the
+        // rule's level maps to (see the pre-check above).
+        const ownRuleGranted = isRuleGranted({
+          granted: userAccessRules,
+          rule: rule.qualifiedId,
+        });
+        let ownRuleSet: Set<string> | undefined;
+        if (!ownRuleGranted) {
+          ownRuleSet = new Set(
+            await getAccessibleResourceIdsViaS2S({
+              auth: context.auth,
+              userId,
+              userType,
+              resourceType: ps.resourceType,
+              resourceIds: parentIds,
+              action: teamActionForLevel({ level: rule.level }),
+              hasGlobalAccess: false,
+            }),
+          );
+          if (ownRuleSet.size === 0) {
+            throw new ORPCError("FORBIDDEN", {
+              message: `Missing access: ${rule.qualifiedId}`,
+            });
+          }
+        }
+
         const filteredRecord: Record<string, unknown> = {};
         for (const [key, value] of Object.entries(recordObj)) {
-          if (accessibleSet.has(key)) filteredRecord[key] = value;
+          if (accessibleSet.has(key) && (!ownRuleSet || ownRuleSet.has(key))) {
+            filteredRecord[key] = value;
+          }
         }
 
         if (
@@ -1258,6 +1322,41 @@ function getNestedValues(obj: unknown, path: string): string[] {
 /**
  * Check resource access via auth service S2S endpoint.
  */
+/**
+ * True iff the caller holds a TEAM grant (no global rule) at `action` on EVERY
+ * id in `parentIds`. Used for a parentScope procedure whose own rule the caller
+ * lacks globally: a team's role on a system extends to what is attached to it.
+ */
+async function hasTeamGrantOnEveryParent({
+  auth,
+  userId,
+  userType,
+  parentType,
+  parentIds,
+  action,
+}: {
+  auth: AuthService;
+  userId: string;
+  userType: "user" | "application";
+  parentType: string;
+  parentIds: string[];
+  action: "read" | "manage";
+}): Promise<boolean> {
+  for (const parentId of parentIds) {
+    const ok = await checkResourceAccessViaS2S({
+      auth,
+      userId,
+      userType,
+      resourceType: parentType,
+      resourceId: parentId,
+      action,
+      hasGlobalAccess: false,
+    });
+    if (!ok) return false;
+  }
+  return true;
+}
+
 async function checkResourceAccessViaS2S({
   auth,
   userId,
@@ -1315,7 +1414,11 @@ async function resolveReadableIdsForRule({
   ids,
 }: {
   auth: AuthService;
-  rule: { qualifiedId: string; qualifiedResourceType: string; level: "read" | "manage" };
+  rule: {
+    qualifiedId: string;
+    qualifiedResourceType: string;
+    level: AccessLevel;
+  };
   userId: string | undefined;
   userType: "user" | "application" | undefined;
   userAccessRules: string[];
@@ -1324,8 +1427,7 @@ async function resolveReadableIdsForRule({
   if (!userId || !userType) {
     const anonymousAccessRules = await auth.getAnonymousAccessRules();
     const hasGlobalAccess =
-      anonymousAccessRules.includes("*") ||
-      anonymousAccessRules.includes(rule.qualifiedId);
+      isRuleGranted({ granted: anonymousAccessRules, rule: rule.qualifiedId });
     if (!hasGlobalAccess) return { readableIds: [], hasGlobalAccess };
     return {
       readableIds: await filterPublicIdsForAnonymous({
@@ -1338,7 +1440,7 @@ async function resolveReadableIdsForRule({
   }
 
   const hasGlobalAccess =
-    userAccessRules.includes("*") || userAccessRules.includes(rule.qualifiedId);
+    isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
   return {
     readableIds: await getAccessibleResourceIdsViaS2S({
       auth,
@@ -1346,7 +1448,7 @@ async function resolveReadableIdsForRule({
       userType,
       resourceType: rule.qualifiedResourceType,
       resourceIds: ids,
-      action: rule.level,
+      action: teamActionForLevel({ level: rule.level }),
       hasGlobalAccess,
     }),
     hasGlobalAccess,

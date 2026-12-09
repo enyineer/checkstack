@@ -24,10 +24,10 @@ describe("summarizeSystemNames", () => {
     ).toBe("Auth, Billing");
   });
 
-  test("falls back to the raw id for unknown systems", () => {
+  test("labels systems the caller cannot read instead of printing the id", () => {
     expect(
       summarizeSystemNames({ systemIds: ["a", "zzz"], systems: SYSTEMS }),
-    ).toBe("Auth, zzz");
+    ).toBe("Auth, A system you can't see");
   });
 
   test("shows at most three names plus a +N more token", () => {

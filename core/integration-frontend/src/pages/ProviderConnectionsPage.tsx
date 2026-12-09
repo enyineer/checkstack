@@ -141,7 +141,9 @@ export const ProviderConnectionsPage = () => {
   };
 
   // Mutations
-  const createMutation = client.createConnection.useMutation({
+  // Gate-fused mutations: each verdict comes from the procedure's own contract,
+  // so a viewer (read) sees the list without any edit control.
+  const createMutation = client.createConnection.useGatedMutation({
     onSuccess: () => {
       void refetchConnections();
       setCreateDialogOpen(false);
@@ -156,7 +158,7 @@ export const ProviderConnectionsPage = () => {
     },
   });
 
-  const updateMutation = client.updateConnection.useMutation({
+  const updateMutation = client.updateConnection.useGatedMutation({
     onSuccess: () => {
       void refetchConnections();
       setEditDialogOpen(false);
@@ -170,7 +172,7 @@ export const ProviderConnectionsPage = () => {
     },
   });
 
-  const deleteMutation = client.deleteConnection.useMutation({
+  const deleteMutation = client.deleteConnection.useGatedMutation({
     onSuccess: () => {
       void refetchConnections();
       setDeleteConfirmOpen(false);
@@ -182,7 +184,7 @@ export const ProviderConnectionsPage = () => {
     },
   });
 
-  const testMutation = client.testConnection.useMutation({
+  const testMutation = client.testConnection.useGatedMutation({
     onSuccess: (result, variables) => {
       setTestResults((prev) => ({
         ...prev,
@@ -278,6 +280,13 @@ export const ProviderConnectionsPage = () => {
     setDeleteConfirmOpen(true);
   };
 
+  const connectionActionGates: ConnectionActionGates = {
+    test: testMutation.allowed,
+    edit: updateMutation.allowed,
+    delete: deleteMutation.allowed,
+  };
+  const canCreate = createMutation.allowed;
+
   const columns: DataTableColumn<ProviderConnectionRedacted>[] = [
     {
       id: "name",
@@ -314,6 +323,7 @@ export const ProviderConnectionsPage = () => {
         <ConnectionActions
           connection={conn}
           isTesting={testingId === conn.id}
+          can={connectionActionGates}
           onTest={handleTest}
           onEdit={openEditDialog}
           onDelete={openDeleteConfirm}
@@ -360,12 +370,14 @@ export const ProviderConnectionsPage = () => {
       description="Site-wide connections for this integration provider."
       loading={loading}
       actions={
-        <Button onClick={openCreateDialog}>
-          <Plus className="h-4 w-4 mr-2" />
-          New connection
-        </Button>
+        canCreate ? (
+          <Button onClick={openCreateDialog}>
+            <Plus className="h-4 w-4 mr-2" />
+            New connection
+          </Button>
+        ) : undefined
       }
-      emptyStateOwnsActions={connections.length === 0}
+      emptyStateOwnsActions={canCreate && connections.length === 0}
     >
       <SettingsSection
         id="connections"
@@ -384,16 +396,22 @@ export const ProviderConnectionsPage = () => {
           }
           title="No connections configured"
           description={`A connection holds the credentials and base configuration that ${provider?.displayName ?? "this provider"} needs in order to deliver events from Checkstack. Once a connection exists automations and subscriptions can use it.`}
-          steps={[
-            "Click “New connection” and fill in the credentials this provider needs.",
-            "Give the connection a name that says where it points (for example “Prod Jira” and “Sandbox Jira”).",
-            "Use the connection from an automation or an integration subscription.",
-          ]}
+          steps={
+            canCreate
+              ? [
+                  "Click “New connection” and fill in the credentials this provider needs.",
+                  "Give the connection a name that says where it points (for example “Prod Jira” and “Sandbox Jira”).",
+                  "Use the connection from an automation or an integration subscription.",
+                ]
+              : undefined
+          }
           actions={
-            <Button onClick={openCreateDialog}>
-              <Plus className="h-4 w-4 mr-2" />
-              Create connection
-            </Button>
+            canCreate ? (
+              <Button onClick={openCreateDialog}>
+                <Plus className="h-4 w-4 mr-2" />
+                Create connection
+              </Button>
+            ) : undefined
           }
         />
       ) : (
@@ -436,6 +454,7 @@ export const ProviderConnectionsPage = () => {
                   <ConnectionActions
                     connection={conn}
                     isTesting={isTesting}
+                    can={connectionActionGates}
                     onTest={handleTest}
                     onEdit={openEditDialog}
                     onDelete={openDeleteConfirm}
@@ -566,8 +585,16 @@ const ConnectionStatus = ({ testResult }: ConnectionStatusProps) => {
   return <StatusBadge size="sm" status={status} label={label} />;
 };
 
+/** Which per-connection actions the caller may use (from the procedure gates). */
+interface ConnectionActionGates {
+  test: boolean;
+  edit: boolean;
+  delete: boolean;
+}
+
 interface ConnectionActionsProps {
   connection: ProviderConnectionRedacted;
+  can: ConnectionActionGates;
   isTesting: boolean;
   onTest: (connectionId: string) => void;
   onEdit: (connection: ProviderConnectionRedacted) => void;
@@ -580,28 +607,36 @@ interface ConnectionActionsProps {
  */
 const ConnectionActions = ({
   connection,
+  can,
   isTesting,
   onTest,
   onEdit,
   onDelete,
-}: ConnectionActionsProps) => (
-  <RowActions>
-    <RowAction
-      icon={isTesting ? Spinner : TestTube2}
-      label={`Test ${connection.name}`}
-      disabled={isTesting}
-      onClick={() => onTest(connection.id)}
-    />
-    <RowAction
-      icon={Settings2}
-      label={`Edit ${connection.name}`}
-      onClick={() => onEdit(connection)}
-    />
-    <RowAction
-      icon={Trash2}
-      label={`Delete ${connection.name}`}
-      tone="destructive"
-      onClick={() => onDelete(connection)}
-    />
-  </RowActions>
-);
+}: ConnectionActionsProps) =>
+  can.test || can.edit || can.delete ? (
+    <RowActions>
+      {can.test && (
+        <RowAction
+          icon={isTesting ? Spinner : TestTube2}
+          label={`Test ${connection.name}`}
+          disabled={isTesting}
+          onClick={() => onTest(connection.id)}
+        />
+      )}
+      {can.edit && (
+        <RowAction
+          icon={Settings2}
+          label={`Edit ${connection.name}`}
+          onClick={() => onEdit(connection)}
+        />
+      )}
+      {can.delete && (
+        <RowAction
+          icon={Trash2}
+          label={`Delete ${connection.name}`}
+          tone="destructive"
+          onClick={() => onDelete(connection)}
+        />
+      )}
+    </RowActions>
+  ) : null;

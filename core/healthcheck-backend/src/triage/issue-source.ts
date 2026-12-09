@@ -165,6 +165,7 @@ export function createHealthcheckTriageSource({
 }): TriageIssueSource {
   return {
     sourceId: HEALTHCHECK_SIGNAL_SOURCE_ID,
+    title: "Health checks",
     kind: "check",
     accessRule: healthCheckAccess.status,
     readAll: async () => {

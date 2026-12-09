@@ -4,6 +4,9 @@ export { pluginMetadata } from "./plugin-metadata";
 // Per-action access rules (a runAs service account must hold these to run the action)
 export { jiraAccess, jiraAccessRules } from "./access";
 
+// Capabilities (what an admin grants; groups the per-action rules above)
+export { jiraCapabilities } from "./capabilities";
+
 // API response schemas
 export {
   JiraProjectSchema,

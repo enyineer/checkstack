@@ -15,7 +15,7 @@ import {
   automationTriggerExtensionPoint,
   entityExtensionPoint,
 } from "@checkstack/automation-backend";
-import { pluginMetadata, jiraAccessRules } from "@checkstack/integration-jira-common";
+import { pluginMetadata, jiraAccessRules, jiraCapabilities } from "@checkstack/integration-jira-common";
 import { createJiraProvider } from "./provider";
 import {
   createJiraActions,
@@ -36,6 +36,7 @@ export const jiraPlugin = createBackendPlugin({
     // rule for the dispatch engine to run that Jira action. Registered so they
     // appear in the access catalog and can be granted to roles.
     env.registerAccessRules(jiraAccessRules);
+    env.registerCapabilities(Object.values(jiraCapabilities));
 
     // Register the jira.issue artifact type early so downstream
     // plugins / the editor can see it. Safe in `register()` since the

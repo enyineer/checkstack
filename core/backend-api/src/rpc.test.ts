@@ -25,7 +25,7 @@ const testContracts = {
   publicGlobalEndpoint: proc({
     userType: "public",
     operationType: "query",
-    access: [access("resource", "read", "Test access", { pluginId: "test" })],
+    access: [access("resource", "read", "Test access", { pluginId: "test-plugin" })],
   }).output(z.object({ message: z.string() })),
 
   // Public endpoint with list filtering
@@ -39,7 +39,7 @@ const testContracts = {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
         },
-        { pluginId: "test" },
+        { pluginId: "test-plugin" },
       ).read,
     ],
     instanceAccess: { listKey: "systems" },
@@ -81,7 +81,7 @@ const testContracts = {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
         },
-        { pluginId: "test" },
+        { pluginId: "test-plugin" },
       ).read,
     ],
     instanceAccess: { idParam: "systemId" },
@@ -96,7 +96,7 @@ const testContracts = {
     access: [
       access("bulk", "read", "Bulk read", {
         isPublic: true,
-        pluginId: "test",
+        pluginId: "test-plugin",
       }),
     ],
     instanceAccess: { recordKey: "statuses" },
@@ -128,7 +128,7 @@ const testContracts = {
           read: { description: "View systems" },
           manage: { description: "Manage systems" },
         },
-        { pluginId: "test" },
+        { pluginId: "test-plugin" },
       ).manage,
     ],
     instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
@@ -147,7 +147,7 @@ const testContracts = {
           read: { description: "View" },
           manage: { description: "Manage" },
         },
-        { pluginId: "test" },
+        { pluginId: "test-plugin" },
       ).manage,
     ],
     instanceAccess: {
@@ -172,7 +172,7 @@ const testContracts = {
           read: { description: "View" },
           manage: { description: "Manage" },
         },
-        { pluginId: "test" },
+        { pluginId: "test-plugin" },
       ).manage,
     ],
     instanceAccess: {
@@ -198,7 +198,7 @@ const testContracts = {
           read: { description: "View widgets" },
           manage: { description: "Manage widgets" },
         },
-        { pluginId: "test" },
+        { pluginId: "test-plugin" },
       ).read,
     ],
     instanceAccess: { typeScoped: {} },
@@ -215,7 +215,7 @@ const testContracts = {
           read: { description: "View widgets" },
           manage: { description: "Manage widgets" },
         },
-        { pluginId: "test" },
+        { pluginId: "test-plugin" },
       ).manage,
     ],
     instanceAccess: { typeScoped: { action: "manage" } },
@@ -235,7 +235,7 @@ const testContracts = {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
         },
-        { pluginId: "test" },
+        { pluginId: "test-plugin" },
       ).read,
     ],
     instanceAccess: { recordKey: "statuses" },
@@ -252,7 +252,7 @@ const testContracts = {
   parentScopeSingleEndpoint: proc({
     userType: "public",
     operationType: "query",
-    access: [access("incident", "read", "View incidents", { pluginId: "test" })],
+    access: [access("incident", "read", "View incidents", { pluginId: "test-plugin" })],
     instanceAccess: {
       parentScope: {
         resourceType: "catalog.system",
@@ -276,7 +276,7 @@ const testContracts = {
           read: { description: "View systems" },
           manage: { description: "Manage systems" },
         },
-        { pluginId: "test" },
+        { pluginId: "test-plugin" },
       ).manage,
     ],
     instanceAccess: { bulkManage: { idsParam: "ids" } },
@@ -294,7 +294,7 @@ const testContracts = {
   parentScopeRecordEndpoint: proc({
     userType: "public",
     operationType: "query",
-    access: [access("incident", "read", "View incidents", { pluginId: "test" })],
+    access: [access("incident", "read", "View incidents", { pluginId: "test-plugin" })],
     instanceAccess: {
       parentScope: { resourceType: "catalog.system", recordKey: "bySystem" },
     },
@@ -904,7 +904,12 @@ describe("autoAuthMiddleware", () => {
     it("denies when the caller cannot access the parent system", async () => {
       const ctx = {
         ...mockContext,
-        user: { type: "user" as const, id: "u1", accessRules: [] },
+        // Holds the procedure's own rule, but has no access to the parent.
+        user: {
+          type: "user" as const,
+          id: "u1",
+          accessRules: ["test-plugin.incident.read"],
+        },
         auth: {
           ...mockContext.auth,
           check: () => Promise.resolve({ hasAccess: false }),
@@ -954,7 +959,7 @@ describe("autoAuthMiddleware", () => {
         auth: {
           ...mockContext.auth,
           getAnonymousAccessRules: () =>
-            Promise.resolve(["catalog.system.read"]),
+            Promise.resolve(["catalog.system.read", "test-plugin.incident.read"]),
         },
       };
       const deny = {
@@ -1663,7 +1668,7 @@ describe("autoAuthMiddleware - anonymous privacy filtering", () => {
       .use(autoAuthMiddleware)
       .handler(() => ({ incidents: [{ id: "inc-1" }] }));
     const ctx = anonymous({
-      rules: ["catalog.system.read"],
+      rules: ["catalog.system.read", "test-plugin.incident.read"],
       privateIds: ["sys-private"],
     });
 
@@ -1688,7 +1693,7 @@ describe("autoAuthMiddleware - anonymous privacy filtering", () => {
       { systemIds: ["sys-public", "sys-private"] },
       {
         context: anonymous({
-          rules: ["catalog.system.read"],
+          rules: ["catalog.system.read", "test-plugin.incident.read"],
           privateIds: ["sys-private"],
         }),
       },

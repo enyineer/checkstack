@@ -204,8 +204,11 @@ export const telemetryContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [telemetryAccess.manage],
-    instanceAccess: { idParam: "id" },
+    // Admin: the new credential grants ingest access. Global on purpose (the
+    // rule's own `source-credential` type has no team grants), so a team that
+    // owns a source cannot mint a token for it.
+    access: [telemetryAccess.credential.manage],
+    instanceAccess: { global: true },
   })
     .input(z.object({ id: SourceIdSchema }))
     .output(WebhookInfoSchema),
@@ -222,8 +225,11 @@ export const telemetryContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [telemetryAccess.manage],
-    instanceAccess: { idParam: "id" },
+    // Admin: the new credential grants ingest access. Global on purpose (the
+    // rule's own `source-credential` type has no team grants), so a team that
+    // owns a source cannot mint a token for it.
+    access: [telemetryAccess.credential.manage],
+    instanceAccess: { global: true },
   })
     .input(z.object({ id: SourceIdSchema }))
     .output(PushInfoSchema),
@@ -234,11 +240,11 @@ export const telemetryContract = {
 
   /**
    * Dry-run a fresh (inline) config without persisting anything (the editor's
-   * "Test connection", no stored secrets to reuse). `typeScoped` at manage
+   * "Test connection", no stored secrets to reuse). `typeScoped` at operate
    * level: reached from the editor BEFORE an instance exists, so there is no id
-   * to scope on, but the caller must be a source manager (global rule, any
-   * grant, or create-capability). Reusing an existing source's stored secrets is
-   * the separate `testExistingSource` (a real id → `idParam` mode).
+   * to scope on; the caller needs the global operate rule or a manage-level or
+   * create-capability team grant on sources. Reusing an existing source's
+   * stored secrets is the separate `testExistingSource` (a real id → `idParam` mode).
    */
   testSourceConfig: proc({
     ai: {
@@ -248,7 +254,9 @@ export const telemetryContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [telemetryAccess.manage],
+    access: [telemetryAccess.operate],
+    // Team grants map `operate` to manage (`teamActionForLevel`), so this stays
+    // open to global operators and to teams that can manage or create sources.
     instanceAccess: { typeScoped: {} },
   })
     .input(TestSourceConfigInlineSchema)
@@ -257,7 +265,7 @@ export const telemetryContract = {
   /**
    * Dry-run an EXISTING source's config, filling omitted secret keys from its
    * stored values. `sourceId` is required and authorized by the `idParam`
-   * instanceAccess mode (MANAGE on that source) - the middleware enforces it, so
+   * instanceAccess mode (operate on that source, which a team grant gives at manage level) - the middleware enforces it, so
    * the handler is a thin pass-through (no hand-rolled per-source check). This
    * split replaced the old "typeScoped + in-handler manage on sourceId" shape so
    * the authorization is contract-declared and self-documenting.
@@ -270,7 +278,7 @@ export const telemetryContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [telemetryAccess.manage],
+    access: [telemetryAccess.operate],
     instanceAccess: { idParam: "sourceId" },
   })
     .input(TestExistingSourceSchema)

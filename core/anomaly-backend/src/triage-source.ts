@@ -86,6 +86,7 @@ export function createAnomalyTriageSource({
 }): TriageIssueSource {
   return {
     sourceId: ANOMALY_SIGNAL_SOURCE_ID,
+    title: "Anomalies",
     kind: "anomaly",
     accessRule: anomalyAccess.feed.read,
     readAll: async () =>

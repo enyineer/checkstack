@@ -3,6 +3,7 @@ import type { AuthService } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { ChatPageContextSchema } from "@checkstack/ai-common";
 import type { ChatService } from "./chat-service";
+import type { ActiveChatStreams } from "./active-streams";
 import { forwardableAuthHeadersFrom } from "@checkstack/backend-api";
 
 /** Body of a streaming chat turn POST (a new user message). */
@@ -52,10 +53,18 @@ const ChatRequestBodySchema = z.union([
 export function createChatRequestHandler({
   chatService,
   auth,
+  streams,
 }: {
   chatService: ChatService;
   auth: AuthService;
+  /**
+   * Tracks the streaming responses so a graceful shutdown can end them with a
+   * "server restarting, resume" notice instead of cutting them off.
+   */
+  streams?: ActiveChatStreams;
 }): (req: Request) => Promise<Response> {
+  const track = (response: Response): Response =>
+    streams ? streams.track(response) : response;
   return async function handleChatRequest(req: Request): Promise<Response> {
     if (req.method !== "POST") {
       return new Response(null, { status: 405 });
@@ -92,18 +101,20 @@ export function createChatRequestHandler({
       // A decision turn (operator applied/declined a confirm card) vs a normal
       // user message turn. The union narrows on the presence of `decision`.
       if ("decision" in body) {
-        return await chatService.streamDecision({
-          principal,
-          conversationId: body.conversationId,
-          connectionId: body.connectionId,
-          model: body.model,
-          forwardHeaders,
-          token: body.decision.token,
-          decision: body.decision.kind,
-          timeZone: body.timeZone,
-        });
+        return track(
+          await chatService.streamDecision({
+            principal,
+            conversationId: body.conversationId,
+            connectionId: body.connectionId,
+            model: body.model,
+            forwardHeaders,
+            token: body.decision.token,
+            decision: body.decision.kind,
+            timeZone: body.timeZone,
+          }),
+        );
       }
-      return await chatService.streamTurn({
+      const turn = await chatService.streamTurn({
         principal,
         conversationId: body.conversationId,
         connectionId: body.connectionId,
@@ -114,6 +125,7 @@ export function createChatRequestHandler({
         skillId: body.skillId,
         pageContext: body.pageContext,
       });
+      return track(turn);
     } catch (error) {
       return Response.json(
         { error: extractErrorMessage(error, "Chat turn failed.") },

@@ -1,5 +1,9 @@
 import { describe, it, expect } from "bun:test";
-import { evaluateAccess, type ObjectTuple } from "./relation-tuple-store";
+import {
+  evaluateAccess,
+  relationsForTypeGrants,
+  type ObjectTuple,
+} from "./relation-tuple-store";
 
 /**
  * Security-critical decision logic. These cases pin the EXACT behaviour the old
@@ -123,5 +127,28 @@ describe("evaluateAccess", () => {
     expect(
       evaluateAccess({ tuples, userTeamIds: ["t"], action: "read", hasGlobalAccess: false }),
     ).toBe(false);
+  });
+});
+
+describe("relationsForTypeGrants", () => {
+  it("manage counts creator, editor and owner (the nav/route surface gate)", () => {
+    expect(
+      relationsForTypeGrants({ action: "manage", objectGrantsOnly: false }),
+    ).toEqual(["creator", "editor", "owner"]);
+  });
+
+  it("manage on concrete objects drops the type-wide creator grant", () => {
+    expect(
+      relationsForTypeGrants({ action: "manage", objectGrantsOnly: true }),
+    ).toEqual(["editor", "owner"]);
+  });
+
+  it("read counts viewers too and never the creator grant", () => {
+    expect(
+      relationsForTypeGrants({ action: "read", objectGrantsOnly: true }),
+    ).toEqual(["viewer", "editor", "owner"]);
+    expect(
+      relationsForTypeGrants({ action: "read", objectGrantsOnly: false }),
+    ).toEqual(["viewer", "editor", "owner"]);
   });
 });

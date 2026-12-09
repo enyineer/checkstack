@@ -22,10 +22,14 @@ export const notificationAccess = {
    * call `sendTransactional` / `notifyForSubscription` without the broad
    * `admin` capability. Trusted backend services bypass access checks and do
    * not need this rule.
+   *
+   * An OPERATE rule on the same `notification` noun as `admin` (it was
+   * `notification.send.manage`, a verb hidden in the resource name), so
+   * `notification.notification.manage` implies it.
    */
   send: access(
-    "notification.send",
-    "manage",
+    "notification",
+    "operate",
     "Send transactional notifications and notify subscribers",
     {
       pluginId: pluginMetadata.pluginId,

@@ -1,6 +1,7 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
   cacheAccessRules,
+  cacheCapabilities,
   pluginMetadata,
   cacheContract,
   cacheSettingsSection,
@@ -12,6 +13,7 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerAccessRules(cacheAccessRules);
+    env.registerCapabilities(Object.values(cacheCapabilities));
 
     env.registerInit({
       deps: {

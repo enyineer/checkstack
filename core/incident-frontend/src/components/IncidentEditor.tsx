@@ -100,8 +100,10 @@ export const IncidentEditor: React.FC<Props> = ({
     void queryClient.invalidateQueries({ queryKey: [["healthcheck"]] });
   };
 
+  // Creating needs the Respond (operate) rule; editing an existing incident
+  // needs Manage. Either global rule lets the picker offer every system.
   const { allowed: allowGlobal } = accessApi.useAccess(
-    incidentAccess.incident.manage,
+    incident ? incidentAccess.incident.manage : incidentAccess.incident.operate,
   );
 
   // Owning-team selection — create mode only

@@ -1,4 +1,4 @@
-import { accessPair, resourceType } from "@checkstack/common";
+import { access, accessPair, resourceType } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -15,8 +15,10 @@ export const incidentResourceTypes = {
  */
 export const incidentAccess = {
   /**
-   * Incident access with both read and manage levels.
-   * Read is public by default.
+   * Incident access with read, operate and manage levels.
+   * Read is public by default. Operate is "respond to incidents": declare,
+   * post and edit your own updates, resolve, add links. Manage edits any
+   * incident, deletes, and runs the bulk actions.
    * Uses system-level instance access for team-based filtering.
    *
    * Bulk endpoints should use the same access rule with instanceAccess
@@ -29,13 +31,31 @@ export const incidentAccess = {
         description: "View incidents",
         isDefault: true,
       },
+      operate: {
+        description:
+          "Respond to incidents - declare, post updates, resolve, and add links",
+      },
       manage: {
-        description: "Manage incidents - create, edit, resolve, and delete",
+        description:
+          "Manage incidents - edit any incident or update, delete, and use bulk actions",
       },
     },
     {
       pluginId: pluginMetadata.pluginId,
     },
+  ),
+  /**
+   * "See sensitive detail": the internal-audience updates, internal links and
+   * the edit history of incident updates. A DIFFERENT noun than `incident`, so
+   * holding `incident.incident.manage` does not imply it; the Manage incidents
+   * capability requires the View internal incident updates capability instead.
+   * Enforced in the read handlers (audience grading), not on a procedure.
+   */
+  internal: access(
+    "incident-internal",
+    "read",
+    "View internal incident updates, internal links and edit history",
+    { pluginId: pluginMetadata.pluginId },
   ),
 };
 
@@ -44,5 +64,7 @@ export const incidentAccess = {
  */
 export const incidentAccessRules = [
   incidentAccess.incident.read,
+  incidentAccess.incident.operate,
   incidentAccess.incident.manage,
+  incidentAccess.internal,
 ];

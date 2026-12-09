@@ -8,10 +8,11 @@ export const dependencyAccess = {
   /**
    * Dependency access with both read and manage levels.
    *
-   * Read is public by default so unauthenticated visitors can still see the
-   * dependency *warning* badges/alerts/signals on the catalog and dashboard.
-   * It does NOT grant the full topology map - that is gated separately by
-   * `dependencyAccess.map` (below).
+   * Read is what "View dependencies" grants: dependency warnings and a system's
+   * dependency list AND the full dependency map (the map is another view of the
+   * same data, so it is no longer gated separately). It can be held by the
+   * Anonymous role: every read only returns edges whose systems the caller may
+   * read, so team-private systems never reach a guest.
    */
   dependency: accessPair(
     "dependency",
@@ -31,19 +32,13 @@ export const dependencyAccess = {
   ),
 
   /**
-   * Access to the dependency map (the full system-topology graph) - its nav
-   * entry, page, and full-graph/canvas endpoints.
-   *
-   * Authenticated-only BY CONSTRUCTION: the map exposes the entire system
-   * topology, so anonymous visitors never get it. No map proc is `public`
-   * (see `listDependencies` / the node-position procs), which keeps this
-   * rule out of the anonymous-usable set - the role editor and auth-backend
-   * refuse to grant it to the anonymous role. Authenticated users get it by
-   * default (`isDefault`). Per-system dependency warnings stay on the public
-   * `dependency.read` rule, so withholding the map does not hide warning
-   * badges.
+   * DEPRECATED legacy rule, no longer enforced by any procedure or gate. The
+   * dependency map is covered by `dependency.read` ("View dependencies"). The
+   * rule stays registered and is claimed by the same capability so existing
+   * role rows that hold it stay valid until the role migration folds it into
+   * `dependency.dependency.read`.
    */
-  map: access("map", "read", "View the dependency map (full system topology)", {
+  map: access("map", "read", "View the dependency map (legacy: same as viewing dependencies)", {
     isDefault: true,
     pluginId: pluginMetadata.pluginId,
   }),

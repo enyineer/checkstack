@@ -1,7 +1,11 @@
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ServiceRef } from "./service-ref";
 import { ExtensionPoint } from "./extension-point";
-import type { AccessRule, PluginMetadata } from "@checkstack/common";
+import type {
+  AccessRule,
+  CapabilityDefinition,
+  PluginMetadata,
+} from "@checkstack/common";
 import type {
   Hook,
   HookEventMeta,
@@ -62,6 +66,43 @@ export type AfterPluginsReadyContext = {
   emitHook: <T>(hook: Hook<T>, payload: T) => Promise<void>;
 };
 
+/**
+ * Context handed to a shutdown hook when the backend process is draining
+ * (SIGTERM / SIGINT).
+ */
+export type ShutdownContext = {
+  /**
+   * Aborts when this hook's own time budget runs out. Pass it to `fetch`,
+   * queries or any awaitable you can cancel so the hook stops promptly; the
+   * orchestrator stops waiting for the hook at that point regardless.
+   */
+  signal: AbortSignal;
+  /** Absolute wall-clock time (epoch ms) at which this hook is abandoned. */
+  deadline: number;
+};
+
+/**
+ * A plugin shutdown hook. Registered with `env.registerShutdownHook`.
+ */
+export type ShutdownHook = {
+  /** Short name used in shutdown logs. */
+  name: string;
+  /** Flush buffers, stop timers, release resources. Must be idempotent. */
+  run: (context: ShutdownContext) => Promise<void>;
+  /** Per-hook time budget in ms. Defaults to the platform default (10s). */
+  timeoutMs?: number;
+  /**
+   * When the hook runs.
+   * - `"flush"` (default): after in-flight HTTP requests have drained. Flush
+   *   buffers, stop timers and pollers, release resources.
+   * - `"quiesce"`: right after the server stops listening and BEFORE the
+   *   request drain. Use it to stop taking new work (close intake listeners) or
+   *   to end long-lived responses (SSE streams) so the drain is not held up by
+   *   them. Keep it fast; do not flush buffers here.
+   */
+  phase?: "quiesce" | "flush";
+};
+
 export type BackendPluginRegistry = {
   registerInit: <
     D extends Deps,
@@ -106,6 +147,13 @@ export type BackendPluginRegistry = {
    */
   registerAccessRules: (accessRules: AccessRule[]) => void;
   /**
+   * Register the capabilities this plugin owns (built with
+   * `defineCapabilities` in its `*-common` package). Every capability's
+   * `pluginId` must equal this plugin's id. All loaded capabilities end up in
+   * one registry, readable through `pluginManager.getAllCapabilities()`.
+   */
+  registerCapabilities: (capabilities: readonly CapabilityDefinition[]) => void;
+  /**
    * Registers an oRPC router and its contract for this plugin.
    * The contract is used for OpenAPI generation.
    */
@@ -119,6 +167,26 @@ export type BackendPluginRegistry = {
    * Multiple cleanup handlers can be registered; they run in LIFO order.
    */
   registerCleanup: (cleanup: () => Promise<void>) => void;
+  /**
+   * Register logic to run when the backend process shuts down gracefully
+   * (SIGTERM / SIGINT, e.g. a rolling deploy).
+   *
+   * Hooks run in REVERSE dependency order: a plugin's hooks run before those of
+   * the plugins it depends on, so a hook can still use its dependencies' services.
+   * Within one plugin they run in reverse registration order (LIFO). Each hook
+   * has its own timeout (default 10s); a hook that throws or times out is
+   * logged and never blocks the others. Each hook runs at most once.
+   *
+   * By the time hooks run, the server has stopped accepting new connections
+   * and in-flight HTTP requests have drained. Queue workers, the database
+   * pools and the cache are closed AFTER all hooks, so they are still usable.
+   * Handlers registered with `registerCleanup` run after the plugin's shutdown
+   * hooks, so a shutdown implies a deregistration of everything.
+   *
+   * Use this (not `registerCleanup`) for flushing buffered state; keep the
+   * hook fast and idempotent.
+   */
+  registerShutdownHook: (hook: ShutdownHook) => void;
   /**
    * Declare notification subscription specs this plugin owns. Called
    * synchronously during `register()` so the plugin loader can derive
@@ -140,6 +208,11 @@ export type BackendPluginRegistry = {
   ) => void;
   pluginManager: {
     getAllAccessRules: () => { id: string; description?: string }[];
+    /**
+     * Every capability registered by the loaded plugins (the one registry the
+     * auth plugin reads to build roles and presets).
+     */
+    getAllCapabilities: () => CapabilityDefinition[];
     /**
      * Qualified ids of access rules an anonymous caller can actually use (rules
      * required by at least one `public` procedure). Used to guard the role

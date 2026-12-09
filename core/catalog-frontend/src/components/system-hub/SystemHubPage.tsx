@@ -28,6 +28,7 @@ import { TriageApi, triageAccess } from "@checkstack/triage-common";
 import { useProvenanceLock } from "@checkstack/gitops-frontend";
 import { useResourcesManagedBy } from "@checkstack/auth-frontend";
 import {
+  AccessDenied,
   Button,
   NotFound,
   PageLayout,
@@ -432,7 +433,16 @@ const ContributedTab: React.FC<{
 export const SystemHubPage: React.FC = () => {
   const { systemId, tab } = useParams<{ systemId: string; tab?: string }>();
   const catalogClient = usePluginClient(CatalogApi);
-  const { data: system, isLoading } = catalogClient.getSystem.useQuery(
+  // Gate derived from `getSystem`'s contract (per-instance read on THIS
+  // system, so a team grant on a team-private system counts): a caller who
+  // may not read it gets the standard access-denied page instead of a page of
+  // failed queries.
+  const {
+    data: system,
+    isLoading,
+    allowed,
+    accessLoading,
+  } = catalogClient.getSystem.useGatedQuery(
     { systemId: systemId ?? "" },
     { enabled: !!systemId },
   );
@@ -445,7 +455,14 @@ export const SystemHubPage: React.FC = () => {
     routeId: catalogRoutes.routes.systemTab.id,
     label: system?.name,
   });
-  if (!isLoading && systemId && !system) {
+  if (systemId && !accessLoading && !allowed) {
+    return (
+      <PageLayout title="System">
+        <AccessDenied message="You do not have access to this system." />
+      </PageLayout>
+    );
+  }
+  if (!isLoading && !accessLoading && systemId && !system) {
     return (
       <PageLayout title="System">
         <NotFound message="This system doesn't exist or has been removed." />

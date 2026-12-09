@@ -33,7 +33,7 @@ export function createFindToolsTool({
   getCandidates: (args: {
     principal: AuthUser;
     transport?: AiTransport;
-  }) => RegisteredAiTool[];
+  }) => RegisteredAiTool[] | Promise<RegisteredAiTool[]>;
 }): RegisteredAiTool<FindToolsInput, FindToolsOutput> {
   return {
     name: "findTools",
@@ -53,7 +53,8 @@ export function createFindToolsTool({
       qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse),
     ],
     async execute({ input, principal, transport }) {
-      const candidates = getCandidates({ principal, transport }).filter(
+      const allowed = await getCandidates({ principal, transport });
+      const candidates = allowed.filter(
         (tool) => tool.name !== FIND_TOOLS_TOOL_NAME,
       );
       const hits = rankTools({

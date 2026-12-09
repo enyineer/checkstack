@@ -53,11 +53,10 @@ export const AccessSettingsPage: React.FC = () => {
 
   const canReadUsers = accessApi.useAccess(authAccess.users.read);
   const canManageUsers = accessApi.useAccess(authAccess.users.manage);
-  const canCreateUsers = accessApi.useAccess(authAccess.users.create);
   const canReadRoles = accessApi.useAccess(authAccess.roles.read);
-  const canCreateRoles = accessApi.useAccess(authAccess.roles.create);
-  const canUpdateRoles = accessApi.useAccess(authAccess.roles.update);
-  const canDeleteRoles = accessApi.useAccess(authAccess.roles.delete);
+  // One rule each: `users.manage` creates users and assigns their roles
+  // (`updateUserRoles` is gated on it), `roles.manage` creates, edits and
+  // deletes roles.
   const canManageRoles = accessApi.useAccess(authAccess.roles.manage);
   const canManageStrategies = accessApi.useAccess(authAccess.strategies);
   const canManageApplications = accessApi.useAccess(authAccess.applications);
@@ -113,9 +112,9 @@ export const AccessSettingsPage: React.FC = () => {
           strategies={strategies as AuthStrategy[]}
           currentUserId={session.data?.user?.id}
           canReadUsers={canReadUsers.allowed}
-          canCreateUsers={canCreateUsers.allowed}
+          canCreateUsers={canManageUsers.allowed}
           canManageUsers={canManageUsers.allowed}
-          canManageRoles={canManageRoles.allowed}
+          canManageRoles={canManageUsers.allowed}
           onDataChange={handleDataChange}
         />
       )}
@@ -125,9 +124,9 @@ export const AccessSettingsPage: React.FC = () => {
           accessRulesList={accessRuleEntries as AccessRuleEntry[]}
           userRoleIds={currentUserRoleIds}
           canReadRoles={canReadRoles.allowed}
-          canCreateRoles={canCreateRoles.allowed}
-          canUpdateRoles={canUpdateRoles.allowed}
-          canDeleteRoles={canDeleteRoles.allowed}
+          canCreateRoles={canManageRoles.allowed}
+          canUpdateRoles={canManageRoles.allowed}
+          canDeleteRoles={canManageRoles.allowed}
           onDataChange={handleDataChange}
         />
       )}

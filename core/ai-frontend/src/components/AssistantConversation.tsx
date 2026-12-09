@@ -42,6 +42,7 @@ import {
   Plus,
   Trash2,
   AlertCircle,
+  RefreshCw,
   X,
   Copy,
   Check,
@@ -68,6 +69,13 @@ import { toolActivityLabel } from "../lib/tool-activity-label";
  * just to run tasks. Clicking one drops it into the composer (it is not
  * auto-sent), so the operator can edit before sending.
  */
+/**
+ * The message sent when the operator resumes a turn the server paused because
+ * it was restarting. The paused turn's user message is already saved, so this
+ * only asks the model to carry on.
+ */
+const RESUME_PROMPT = "Please continue where you left off.";
+
 const CHAT_EXAMPLE_PROMPTS = [
   "Explain SLOs and how they relate to health checks",
   "How do I add a system to the catalog?",
@@ -325,6 +333,7 @@ export function AssistantConversation({
     setMessages,
     streaming,
     error,
+    interrupted,
     send,
     sendDecision,
     clearError,
@@ -702,6 +711,44 @@ export function AssistantConversation({
         )}
         <div ref={bottomRef} />
       </div>
+
+      {/* The server ended the turn on purpose because it is restarting (a
+          rolling deploy). Not a failure: the answer so far is kept and the
+          operator's message is saved, so offer to resume on the new server. */}
+      {interrupted && !error ? (
+        <div className="border-t border-border p-2">
+          <Alert variant="info">
+            <AlertIcon>
+              <RefreshCw className="h-4 w-4" />
+            </AlertIcon>
+            <AlertContent className="min-w-0 flex-1">
+              <AlertTitle>The server restarted</AlertTitle>
+              <AlertDescription>
+                The answer was paused. Your message is saved.
+              </AlertDescription>
+            </AlertContent>
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2"
+                disabled={streaming}
+                onClick={() => onAnswer(RESUME_PROMPT)}
+              >
+                Resume
+              </Button>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={clearError}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </Alert>
+        </div>
+      ) : null}
 
       {/* Persistent error banner: a failed turn is never persisted server-side,
           so the in-bubble error would be wiped by the post-turn transcript

@@ -167,7 +167,7 @@ When a settings page replaces an older page, keep the old path working: list it 
 
 ## Pages reachable by one of several permissions
 
-A page whose sections have different gates (Script packages: Packages on `script-packages.manage`, Sandbox on `script-sandbox.manage`) must not put an `accessRule` on its route. The route guard takes one rule, so it would lock out a caller who may only see another section. Leave the rule off, let the settings shell gate each section from the descriptor, and render the body of the section the shell activated (`useSettingsPage().activeSectionId`). Give the sidebar entry an `isVisible` that accepts either permission.
+A page whose sections have different gates (Script packages: Packages on `script-packages.read`, with every control gated on its own mutation, Sandbox on `script-sandbox.manage`) must not put an `accessRule` on its route. The route guard takes one rule, so it would lock out a caller who may only see another section. Leave the rule off, let the settings shell gate each section from the descriptor, and render the body of the section the shell activated (`useSettingsPage().activeSectionId`). Give the sidebar entry an `isVisible` that accepts either permission.
 
 ```ts
 {

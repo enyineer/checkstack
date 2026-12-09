@@ -1,3 +1,4 @@
+import { isRuleGranted } from "@checkstack/common";
 import type {
   AuthService,
   AuthUser,
@@ -18,7 +19,7 @@ export function decideGlobalRead({
   readAccessRuleId: string | undefined;
 }): boolean | undefined {
   if (readAccessRuleId === undefined) return undefined;
-  return accessRules.includes("*") || accessRules.includes(readAccessRuleId);
+  return isRuleGranted({ granted: accessRules, rule: readAccessRuleId });
 }
 
 /**

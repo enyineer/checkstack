@@ -9,7 +9,7 @@ const QUALIFIED_MAP = "dependency.map.read";
 const QUALIFIED_READ = "dependency.dependency.read";
 
 describe("dependency-common access rules", () => {
-  describe("dependency.map", () => {
+  describe("dependency.map (deprecated legacy rule)", () => {
     test("is its own resource/level with the dependency pluginId", () => {
       expect(dependencyAccess.map.id).toBe("map.read");
       expect(dependencyAccess.map.resource).toBe("map");
@@ -17,24 +17,12 @@ describe("dependency-common access rules", () => {
       expect(dependencyAccess.map.pluginId).toBe("dependency");
     });
 
-    test("is NOT public - anonymous users must not get the map by default", () => {
+    test("is NOT public", () => {
       expect(dependencyAccess.map.isPublic).toBeUndefined();
     });
 
-    test("is granted to authenticated users by default", () => {
-      expect(dependencyAccess.map.isDefault).toBe(true);
-    });
-
-    test("is registered so it syncs to roles", () => {
+    test("is still registered so existing role rows stay valid", () => {
       expect(dependencyAccessRules).toContain(dependencyAccess.map);
-    });
-
-    test("the public read grant alone does NOT satisfy the map rule", () => {
-      // A visitor who only has the public `dependency.read` (warnings) grant
-      // must NOT be able to view the map - the map needs its own rule.
-      expect(
-        isAccessRuleSatisfied([QUALIFIED_READ], dependencyAccess.map),
-      ).toBe(false);
     });
 
     test("the qualified map grant satisfies the map rule", () => {

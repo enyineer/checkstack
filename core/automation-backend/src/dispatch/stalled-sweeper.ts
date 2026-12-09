@@ -45,8 +45,14 @@ export interface StalledSweeperArgs {
 export interface StalledSweeper {
   /** Run one sweep cycle. Useful in tests. */
   sweep: () => Promise<void>;
-  /** Stop the periodic polling. */
+  /** Stop the periodic polling. A sweep already running is left to finish. */
   stop: () => void;
+  /**
+   * Stop the periodic polling AND wait for a sweep that is running right now
+   * to finish (graceful shutdown: no query may be left running when the
+   * database pool closes). Idempotent.
+   */
+  stopAndWait: () => Promise<void>;
 }
 
 const DEFAULT_STALE_MS = 60_000; // 1 minute
@@ -79,21 +85,35 @@ export function startStalledSweeper(
     await sweepStalledRuns(args, staleMs);
   };
 
+  let running: Promise<void> | undefined;
   let timer: ReturnType<typeof setInterval> | undefined = setInterval(() => {
-    sweep().catch((error) => {
-      args.logger.warn(
-        `automation stalled sweeper failed: ${extractErrorMessage(error)}`,
-      );
-    });
+    // A slow sweep never overlaps the next tick.
+    if (running) return;
+    const current = sweep()
+      .catch((error) => {
+        args.logger.warn(
+          `automation stalled sweeper failed: ${extractErrorMessage(error)}`,
+        );
+      })
+      .finally(() => {
+        if (running === current) running = undefined;
+      });
+    running = current;
   }, intervalMs);
+
+  const stop = () => {
+    if (timer) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+  };
 
   return {
     sweep,
-    stop: () => {
-      if (timer) {
-        clearInterval(timer);
-        timer = undefined;
-      }
+    stop,
+    stopAndWait: async () => {
+      stop();
+      await running;
     },
   };
 }

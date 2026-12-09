@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
+import { createGuestPrincipal } from "@checkstack/triage-backend";
 import {
   createTeamsTriageScope,
   createTriageSystemDirectory,
@@ -16,6 +17,8 @@ const authClient = (): TriageAuthClient => ({
   listAccessibleObjectIds: mock(async ({ objectIds, hasGlobalAccess }) =>
     hasGlobalAccess ? objectIds : objectIds.filter((id: string) => id === "s1"),
   ),
+  // s2 is team-private.
+  listPrivateObjectIds: mock(async () => ["s2"]),
 });
 
 const reader = {
@@ -106,6 +109,26 @@ describe("triage system directory", () => {
     ).toEqual(["s1", "s2", "s3"]);
     expect(await list({ type: "user", id: "t", accessRules: [] })).toEqual(["s1"]);
     expect(await list({ type: "service", pluginId: "x" })).toEqual(["s1", "s2", "s3"]);
+  });
+
+  test("a guest reads every non-private system only when the Anonymous role holds system read", async () => {
+    const client = authClient();
+    const directory = createTriageSystemDirectory({ reader, authClient: client });
+    const withRule = createGuestPrincipal({
+      accessRules: ["catalog.system.read"],
+    });
+    expect(await directory.listReadableSystemIds?.({ principal: withRule })).toEqual([
+      "s1",
+      "s3",
+    ]);
+    expect(await directory.countReadableSystems?.({ principal: withRule })).toBe(2);
+    // No rule in the Anonymous role: nothing, and no team lookup is made.
+    const withoutRule = createGuestPrincipal({ accessRules: [] });
+    expect(
+      await directory.listReadableSystemIds?.({ principal: withoutRule }),
+    ).toEqual([]);
+    // A guest never goes through the per-user grant lookup.
+    expect(client.listAccessibleObjectIds).not.toHaveBeenCalled();
   });
 
   test("lists the systems a set of teams owns or edits (a wall link's team scope)", async () => {

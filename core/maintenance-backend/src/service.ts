@@ -147,6 +147,17 @@ export class MaintenanceService {
   }
 
   /**
+   * The systems each of these maintenances is attached to (one set-based
+   * query), for the private-system visibility filter. Maintenances with no
+   * systems are absent from the map.
+   */
+  async listSystemIdsByMaintenance(
+    maintenanceIds: string[],
+  ): Promise<Map<string, string[]>> {
+    return this.getSystemsByMaintenance(this.db, maintenanceIds);
+  }
+
+  /**
    * List maintenances with optional filters
    */
   async listMaintenances(filters?: MaintenanceListFilters & {

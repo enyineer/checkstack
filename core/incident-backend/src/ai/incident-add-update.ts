@@ -54,7 +54,7 @@ export function createIncidentAddUpdateTool(): RegisteredAiTool<
     effect: "mutate",
     input: AddIncidentUpdateInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, incidentAccess.incident.manage),
+      qualifyAccessRuleId(pluginMetadata, incidentAccess.incident.operate),
     ],
     dryRun,
     async execute({ input, rpcClient }) {

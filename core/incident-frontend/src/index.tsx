@@ -67,6 +67,9 @@ export default createFrontendPlugin({
       // Read-gated; the anonymous role holds this by default (isPublic) but an
       // admin can revoke it, so the route guard always checks the actual grant.
       accessRule: incidentAccess.incident.read,
+      // `getIncident` is object-scoped: a team grant on THIS incident opens
+      // it without the global read rule.
+      manageCapability: { objectType: incidentResourceTypes.incident },
     },
   ],
   // No APIs needed - components use usePluginClient() directly

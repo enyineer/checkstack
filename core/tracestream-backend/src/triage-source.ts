@@ -52,6 +52,7 @@ export function createTracestreamTriageSourceFromReaders({
 }): TriageIssueSource {
   return createLinkedStreamTriageSource({
     sourceId: TRACESTREAM_TRIAGE_SOURCE_ID,
+    title: "Trace streams",
     kind: "trace",
     accessRule: tracestreamAccess.read,
     resourceType: tracestreamResourceTypes.stream,

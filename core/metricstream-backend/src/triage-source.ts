@@ -52,6 +52,7 @@ export function createMetricstreamTriageSourceFromReaders({
 }): TriageIssueSource {
   return createLinkedStreamTriageSource({
     sourceId: METRICSTREAM_TRIAGE_SOURCE_ID,
+    title: "Metric streams",
     kind: "metric",
     accessRule: metricstreamAccess.read,
     resourceType: metricstreamResourceTypes.stream,

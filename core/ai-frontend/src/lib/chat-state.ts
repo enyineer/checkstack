@@ -236,6 +236,11 @@ export function applyStreamEvent({
       streaming = false;
       break;
     }
+    case "server-restarting": {
+      // Keep what was streamed; the hook surfaces a "resume" prompt.
+      streaming = false;
+      break;
+    }
     case "done": {
       streaming = false;
       break;

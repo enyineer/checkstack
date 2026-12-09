@@ -28,6 +28,7 @@ export {
 
 // Access rules
 export * from "./access";
+export * from "./capabilities";
 
 // RPC Contract
 export * from "./rpc-contract";

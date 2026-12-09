@@ -10,9 +10,10 @@ import { CapabilityBadges } from "./CapabilityBadges";
 export interface SatelliteMobileCardProps {
   satellite: SatelliteWithStatus;
   lock: ProvenanceLock;
-  onEdit: (satellite: SatelliteWithStatus) => void;
-  onRotate: (satellite: SatelliteWithStatus) => void;
-  onDelete: (satellite: SatelliteWithStatus) => void;
+  /** Omit all three for a read-only viewer: the action row is not rendered. */
+  onEdit?: (satellite: SatelliteWithStatus) => void;
+  onRotate?: (satellite: SatelliteWithStatus) => void;
+  onDelete?: (satellite: SatelliteWithStatus) => void;
 }
 
 /**
@@ -69,6 +70,7 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
         />
       )}
 
+      {onEdit && onRotate && onDelete && (
       <RowActions className="mt-3">
         <RowAction
           icon={Pencil}
@@ -92,6 +94,7 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
           onClick={() => onDelete(satellite)}
         />
       </RowActions>
+      )}
     </div>
   );
 };

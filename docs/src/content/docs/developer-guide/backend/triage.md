@@ -24,6 +24,8 @@ import type { TriageIssueDraft, TriageIssueKind } from "@checkstack/triage-commo
 interface TriageIssueSource {
   /** Stable id, part of every issue id: `${sourceId}:${systemId}:${dedupeKey}`. */
   sourceId: string;
+  /** Human title shown to a caller who cannot read the source (`sourceLabels`). */
+  title?: string;
   /** Default kind for drafts that do not set their own. */
   kind: TriageIssueKind;
   /** Global read rule. Holders (and services) see everything the source reports. */
@@ -125,12 +127,25 @@ The catalog contributes the `teams` scope (systems the principal's teams own or 
 
 `getMyTasks({ scope, environmentId })` resolves the Home scope like `getIssues`. With an environment, the directory's optional `listSystemIdsInEnvironment` (the catalog: systems assigned to it plus systems assigned to none) is intersected with the scope, and the result is handed to every source as `systemIds` (`null` = all) together with `environmentId`. Windows and on-call contacts have no environment of their own, so they follow their systems. The follow-ups come from the durable acknowledgement and snooze tables, so every pod answers the same. The frontend orders the strip follow-ups, maintenance, on-call, then the rest (`orderTasks`).
 
+## Private systems and honest counts
+
+`getIssues`, `getIssueCount` and `getMyTasks` intersect every result with the systems the caller can read, and a system name is returned only for a readable system. The catalog directory failing closes the view (nothing is shown) rather than opening it. `healthy.count` is the number of readable systems in scope with no problem in ANY source, including sources the caller cannot read; it is `null` when a source failed or a hidden problem cannot be attributed to a system. `getIssues` and `getMyTasks` also return `sourceLabels`, a source id to title map, so the UI can name a source the caller may not read.
+
+## Guests
+
+`getIssues` and `getIssueCount` are `public` procedures. An anonymous visitor passes when the Anonymous role holds `triage.issues.read` (capability "View issues", public-safe), and is served the guest view: the handler builds a guest principal from the Anonymous role's rules (`createGuestPrincipal`), so the normal gate applies with no team grants. Concretely:
+
+- A source is read only when the Anonymous role holds that source's own rule (healthcheck status, incident read, and so on); a source it lacks is listed in `inaccessibleSources`.
+- Systems are narrowed to the ones the Anonymous role may read that are not team-private (the directory's `listReadableSystemIds` answers it for a guest; without a directory a guest sees nothing).
+- The scope is always `all`. Issue `detail` text, owner teams, acknowledgements (who is on it) and snoozes are removed from the answer.
+- Everything personal stays signed-in only: `getMyTasks`, snooze, Home preferences and acknowledge.
+
 ## Acknowledge and snooze
 
 When a source reports a change (`notifyChanged`), triage re-reads the global sources and deletes the acknowledgements of the reported systems that recovered or escalated, so a follow-up disappears with the recovery. The same pass runs for every system in the periodic sweep as a backstop. Both read and write the shared database, so any pod gives the same result.
 
-- **Acknowledge** (`acknowledgeSystem` / `unacknowledgeSystem`) is shared and per system. Only principals who can MANAGE the system may call it (`parentScope` on `catalog.system`). It stores the system's GLOBAL issue fingerprint and clears itself when the system recovers or escalates (a new source or a worse severity).
-- **Snooze** (`snoozeSystem` / `unsnoozeSystem`) is personal, at most 7 days ahead, and also ends early on escalation.
+- **Acknowledge** (`acknowledgeSystem` / `unacknowledgeSystem`) is shared and per system. Acknowledging is acting on a problem, so it is an OPERATE action: the caller needs the `triage.issues.operate` rule (capability "Acknowledge issues", Responder level) and READ access to the system (`parentScope` on `catalog.system`). A team editor or owner of the system passes through the team grant. The rule replaces the former `triage.acknowledgement.manage`. It stores the system's GLOBAL issue fingerprint and clears itself when the system recovers or escalates (a new source or a worse severity).
+- **Snooze** (`snoozeSystem` / `unsnoozeSystem`) is personal, at most 7 days ahead, and also ends early on escalation. It only changes the caller's own Home, so it stays on the read rule (`triage.issues.read`), not on operate.
 
 Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes`). Expired or stale rows are also swept by a recurring queue job (`triage-state-sweep`, every 15 minutes, one pod per tick through `scheduleRecurring`; see `sweep.ts`). The sweep deletes expired snoozes and the acknowledgements of systems that recovered or escalated, but only when every source read succeeded, so a failing source never wipes an acknowledgement. A deleted user's snoozes are removed on `auth.userDeleted`. A deleted system's acknowledgement and snoozes are removed when the directory's `onSystemDeleted` listener fires; the catalog drives it from the system entity tombstone with a work-queue delivery, so it runs once per cluster.
 
@@ -145,7 +160,7 @@ Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes
 | `TriageFaviconStatusSource` (`AppStatusSlot`) | the same `getIssueCount` query | Reports `worstStatus` under source id `triage`. |
 | `HomePreferencesSynchronizer` (`ShellHeadlessSlot`) | `getHomePreferences`, `setHomePreferences` | Imports this browser's old localStorage choices once. |
 
-- **Acknowledge** uses `client.acknowledgeSystem.useGatedMutation({ gateInput: { systemId } })`, so the button only renders for users the contract's `parentScope` gate admits (system managers). **Snooze** offers 1 h, 4 h, 24 h and "until tomorrow 9:00" (local time).
+- **Acknowledge** uses `client.acknowledgeSystem.useGatedMutation({ gateInput: { systemId } })`, so the button only renders for users the contract's gate admits (operate rule plus read access to the system). **Snooze** is hidden for anonymous visitors. **Snooze** offers 1 h, 4 h, 24 h and "until tomorrow 9:00" (local time).
 - Every query belongs to the triage plugin, so `TRIAGE_ISSUES_CHANGED` invalidates them through the signal auto-invalidator; the page also refetches every 60 s as a safety net.
 - The page has no animations, so it needs no `isLowPower` fallback.
 

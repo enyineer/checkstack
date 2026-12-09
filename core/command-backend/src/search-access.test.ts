@@ -129,4 +129,14 @@ describe("createFilterAccessibleIds", () => {
     });
     expect((await filter({ pluginMetadata, rule, ids })).size).toBe(0);
   });
+
+  it("signed-in caller: a manage grant satisfies a read rule (hasGlobalAccess)", async () => {
+    const { auth, calls } = fakeAuth({ accessible: () => ["public-1"] });
+    const filter = createFilterAccessibleIds({
+      user: { type: "user", id: "u1", accessRules: ["catalog.system.manage"] },
+      auth,
+    });
+    await filter({ pluginMetadata, rule, ids });
+    expect(calls[0]?.hasGlobalAccess).toBe(true);
+  });
 });

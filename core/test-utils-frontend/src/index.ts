@@ -38,3 +38,12 @@ export {
   act,
   waitFor,
 } from "@testing-library/react";
+
+// Rule-driven fakes of the access API and plugin clients for gating tests.
+export {
+  createGateHarness,
+  type ClientDefinitionLike,
+  type GateHarness,
+  type ProcedureLike,
+  type RecordedCall,
+} from "./gate-harness";

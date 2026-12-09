@@ -14,6 +14,7 @@
  */
 
 import { ORPCError } from "@orpc/server";
+import { isRuleGranted } from "@checkstack/common";
 import type { AuthService, AuthUser } from "@checkstack/backend-api";
 
 /** A stream's identity, or null when it does not exist. */
@@ -107,7 +108,7 @@ export function createStreamBindAuthorizer({
       if (user.type === "service") return;
 
       const rules = user.accessRules ?? [];
-      if (rules.includes("*") || rules.includes(manageRuleId)) return;
+      if (isRuleGranted({ granted: rules, rule: manageRuleId })) return;
 
       const { hasAccess } = await auth.check({
         userId: user.id,
@@ -146,7 +147,7 @@ export function createStreamBindAuthorizer({
             // per-resource filter entirely (mirrors `assertBindable`).
             if (user.type === "service") return all;
             const rules = user.accessRules ?? [];
-            if (rules.includes("*") || rules.includes(manageRuleId)) return all;
+            if (isRuleGranted({ granted: rules, rule: manageRuleId })) return all;
             if (all.length === 0) return [];
 
             const accessibleIds = await auth.listAccessibleObjectIds({

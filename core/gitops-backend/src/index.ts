@@ -7,6 +7,7 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   pluginMetadata,
   gitopsAccessRules,
+  gitopsCapabilities,
   gitopsAccess,
   gitopsRoutes,
   gitopsContract,
@@ -73,6 +74,7 @@ export default createBackendPlugin({
 
     // Register access rules
     env.registerAccessRules(gitopsAccessRules);
+    env.registerCapabilities(Object.values(gitopsCapabilities));
 
     // Register the Entity Kind Extension Point
     // Other plugins call this to register their entity kinds and extensions

@@ -550,7 +550,8 @@ export const logstreamContract = {
 
   /**
    * Mute or unmute a pattern (mined or user-authored) for alerting. Gated by
-   * `manage` on the owning stream, exactly like hiding. A muted pattern is
+   * `operate` on the owning stream (a team grant gives it at manage level);
+   * hiding stays `manage` because it stops persisting raw lines. A muted pattern is
    * still stored, counted and listed, but its lines stop counting toward the
    * stream-wide alerting signals (window-metrics severity counts and error
    * rate, error-spike events, the error-triggered fast-path evaluation).
@@ -561,7 +562,7 @@ export const logstreamContract = {
     ai: { coveredBy: "logstream.setPatternMuted" },
     operationType: "mutation",
     userType: "authenticated",
-    access: [logstreamAccess.manage],
+    access: [logstreamAccess.operate],
     instanceAccess: { idParam: "streamId" },
   })
     .input(SetPatternMutedSchema)

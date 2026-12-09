@@ -1,4 +1,4 @@
-import { accessPair, resourceType } from "@checkstack/common";
+import { access, accessPair, resourceType } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -25,9 +25,14 @@ export const telemetryResourceTypes = {
  *   and the source-type catalog. NOT a default rule - source configs reveal
  *   infrastructure endpoints, so sources are opt-in per team grant or global
  *   rule.
- * - `manage`: create/update/delete source instances, rotate webhook secrets
- *   and run config tests. Binding a source to a stream ADDITIONALLY requires
- *   manage on that stream, enforced via the owning sink's `assertBindable`.
+ * - `operate`: test a source's connection (a saved source or a candidate
+ *   config) without saving anything.
+ * - `manage`: create/update/delete source instances and their stream bindings.
+ *   Binding a source to a stream ADDITIONALLY requires manage on that stream,
+ *   enforced via the owning sink's `assertBindable`.
+ * - `source-credential.manage`: rotate a source's ingest bearer token or
+ *   webhook signing secret. The new credential is shown once and grants ingest
+ *   access, so this is an admin permission (global, not team-scoped).
  */
 export const telemetryAccess = {
   ...accessPair(
@@ -37,9 +42,13 @@ export const telemetryAccess = {
         description:
           "Read telemetry source instances and the source-type catalog",
       },
+      operate: {
+        description:
+          "Test a telemetry source's connection without saving anything",
+      },
       manage: {
         description:
-          "Manage telemetry source instances, including their stream bindings, webhook secrets and connection tests (binding a stream also requires manage on that stream)",
+          "Manage telemetry source instances, including their stream bindings (binding a stream also requires manage on that stream)",
       },
     },
     {
@@ -47,9 +56,22 @@ export const telemetryAccess = {
       pluginId: pluginMetadata.pluginId,
     },
   ),
+  credential: {
+    manage: access(
+      "source-credential",
+      "manage",
+      "Rotate telemetry ingest tokens and webhook secrets (Warning: a rotated credential grants ingest access)",
+      { pluginId: pluginMetadata.pluginId },
+    ),
+  },
 };
 
 /**
  * All access rules for registration with the plugin system.
  */
-export const telemetryAccessRules = Object.values(telemetryAccess);
+export const telemetryAccessRules = [
+  telemetryAccess.read,
+  telemetryAccess.operate,
+  telemetryAccess.manage,
+  telemetryAccess.credential.manage,
+];

@@ -64,6 +64,7 @@ import type {
 import {
   SYSTEM_ACTOR,
   extractErrorMessage,
+  isRuleGranted,
   type Actor,
 } from "@checkstack/common";
 import type {
@@ -197,8 +198,9 @@ async function checkActionAccess(
   }
 
   const granted = ctx.runAsAccessRules;
-  if (granted.includes("*")) return undefined;
-  const missing = required.filter((rule) => !granted.includes(rule));
+  const missing = required.filter(
+    (rule) => !isRuleGranted({ granted, rule }),
+  );
   if (missing.length === 0) return undefined;
 
   return `Service account "${runAs}" is not permitted to run "${registered.qualifiedId}": missing access rule(s) ${missing.join(", ")}. Grant the rule(s) to the service account's role.`;

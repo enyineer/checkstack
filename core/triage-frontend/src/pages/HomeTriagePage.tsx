@@ -33,6 +33,7 @@ import {
   systemNameMap,
 } from "../logic/group.logic";
 import { scopeOptions, scopeSuffix } from "../logic/scope.logic";
+import { sourceTitles } from "../logic/source-labels.logic";
 import { MyTasksPanel } from "../components/MyTasksPanel";
 import { TriageGroupCard } from "../components/TriageGroupCard";
 import { SignedInWall } from "../components/SignedInWall";
@@ -50,10 +51,10 @@ const SURFACE_ROW_CLASSES =
 const CoverageNote: React.FC<{ data: GetIssuesOutput }> = ({ data }) => {
   const parts: string[] = [];
   if (data.inaccessibleSources.length > 0) {
-    parts.push(`not visible to you: ${data.inaccessibleSources.join(", ")}`);
+    parts.push(`not visible to you: ${sourceTitles({ sourceIds: data.inaccessibleSources })}`);
   }
   if (data.failedSources.length > 0) {
-    parts.push(`failed to load: ${data.failedSources.join(", ")}`);
+    parts.push(`failed to load: ${sourceTitles({ sourceIds: data.failedSources })}`);
   }
   if (parts.length === 0) return null;
   return (

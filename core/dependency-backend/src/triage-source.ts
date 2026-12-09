@@ -203,6 +203,7 @@ export function createDependencyTriageSource({
 
   return {
     sourceId: DEPENDENCY_SIGNAL_SOURCE_ID,
+    title: "Dependency problems",
     kind: "dependency",
     accessRule: dependencyAccess.dependency.read,
     readAll: async () =>

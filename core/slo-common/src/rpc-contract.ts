@@ -69,6 +69,10 @@ export const sloContract = {
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { idParam: "id" },
+    accessNote: {
+      summary:
+        "ADDITIONALLY requires read access on the objective's system: an objective of a team-private system the caller cannot read is treated as unknown (null / empty).",
+    },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(
@@ -230,6 +234,10 @@ export const sloContract = {
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { idParam: "objectiveId" },
+    accessNote: {
+      summary:
+        "ADDITIONALLY requires read access on the objective's system: an objective of a team-private system the caller cannot read is treated as unknown (null / empty).",
+    },
   })
     .input(
       z.object({
@@ -260,6 +268,10 @@ export const sloContract = {
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { idParam: "objectiveId" },
+    accessNote: {
+      summary:
+        "ADDITIONALLY requires read access on the objective's system: an objective of a team-private system the caller cannot read is treated as unknown (null / empty).",
+    },
   })
     .input(
       z.object({

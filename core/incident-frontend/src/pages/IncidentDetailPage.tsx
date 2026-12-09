@@ -39,6 +39,7 @@ import {
   MarkdownBlock,
   ReferencedItems,
   LinksEditor,
+  resolveSystemLabel,
 } from "@checkstack/ui";
 import { TeamAccessEditor } from "@checkstack/auth-frontend";
 import { INCIDENT_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
@@ -86,6 +87,11 @@ const IncidentDetailPageContent: React.FC = () => {
   // incident. Empty ids until the incident loads; global managers get access
   // to everything automatically.
   const { canAccess } = accessApi.useResourceAccess({
+    accessRule: incidentAccess.incident.operate,
+    objectType: incidentResourceTypes.incident,
+    resourceIds: incident ? [incident.id] : [],
+  });
+  const { canAccess: canManageIncident } = accessApi.useResourceAccess({
     accessRule: incidentAccess.incident.manage,
     objectType: incidentResourceTypes.incident,
     resourceIds: incident ? [incident.id] : [],
@@ -177,7 +183,7 @@ const IncidentDetailPageContent: React.FC = () => {
   };
 
   const getSystemName = (systemId: string): string => {
-    return systems.find((s) => s.id === systemId)?.name ?? systemId;
+    return resolveSystemLabel({ systems, systemId });
   };
 
   if (loading) {
@@ -202,7 +208,10 @@ const IncidentDetailPageContent: React.FC = () => {
     );
   }
 
+  // `canManage` = may respond (operate): resolve, post updates, links.
   const canManage = canAccess(incident.id);
+  // Editing the incident itself, deleting it and its team access need Manage.
+  const canAdminister = canManageIncident(incident.id);
   const canResolve = canManage && incident.status !== "resolved";
   // Use 'from' query param for back navigation, fallback to first affected system
   const sourceSystemId = readFromSystemParam({ params: searchParams }) ?? incident.systemIds[0];
@@ -445,7 +454,7 @@ const IncidentDetailPageContent: React.FC = () => {
 
         {/* Team access editor - self-persisting, managers only. Renders its own
             card (nothing when the incident is not team-scopable). */}
-        {canManage && (
+        {canAdminister && (
           <TeamAccessEditor
             resourceType="incident.incident"
             resourceId={incident.id}

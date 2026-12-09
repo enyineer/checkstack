@@ -1,4 +1,4 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
 import { catalogAccess, catalogResourceTypes } from "./access";
 import type { CatalogAccessAuth, CatalogAccessCaller } from "./caller-access";
 import { pluginMetadata } from "./plugin-metadata";
@@ -58,9 +58,8 @@ export function decideEnvironmentFieldsScope({
   // Anonymous callers hold no team grants and can never attach a system.
   if (principal === "anonymous") return "none";
   if (
-    accessRules.includes("*") ||
-    accessRules.includes(SYSTEM_MANAGE_RULE) ||
-    accessRules.includes(ENVIRONMENT_MANAGE_RULE)
+    isRuleGranted({ granted: accessRules, rule: SYSTEM_MANAGE_RULE }) ||
+    isRuleGranted({ granted: accessRules, rule: ENVIRONMENT_MANAGE_RULE })
   ) {
     return "all";
   }

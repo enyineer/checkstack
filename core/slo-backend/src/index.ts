@@ -13,6 +13,7 @@ import {
 } from "@checkstack/triage-backend";
 import {
   sloAccessRules,
+  sloCapabilities,
   sloAccess,
   pluginMetadata,
   sloContract,
@@ -149,6 +150,7 @@ export default createBackendPlugin({
       .registerSnapshotReader(sloObjectivesSnapshotReader, pluginMetadata);
 
     env.registerAccessRules(sloAccessRules);
+    env.registerCapabilities(Object.values(sloCapabilities));
 
     // Register hooks as automation triggers
     const automationTriggers = env.getExtensionPoint(

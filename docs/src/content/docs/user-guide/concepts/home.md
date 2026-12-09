@@ -33,7 +33,7 @@ The **Environment** picker in the top bar applies too: with an environment selec
 
 ## Acknowledge and snooze
 
-- **Acknowledge** tells everyone that someone is on it: the card shows "Acknowledged by Nico · 12m ago" and moves below the unacknowledged ones. It is shared and it does not silence any notification. It clears itself when the system recovers or gets worse (a new kind of problem or a higher severity). Only people who can manage the system see the button.
+- **Acknowledge** tells everyone that someone is on it: the card shows "Acknowledged by Nico · 12m ago" and moves below the unacknowledged ones. It is shared and it does not silence any notification. It clears itself when the system recovers or gets worse (a new kind of problem or a higher severity). Only people with the **Acknowledge issues** capability (the Responder role and above, or an owning team) who can see the system get the button.
 - **Snooze** hides a system from your own Home and badge for 1 hour, 4 hours, 24 hours or until tomorrow at 9:00. Nobody else's Home changes. A snoozed system comes back early if it gets worse. Home tells you how many systems you snoozed and lets you show them again.
 
 Expired snoozes and acknowledgements are cleaned up in the background every 15 minutes, and a deleted system takes its acknowledgement and snoozes with it.

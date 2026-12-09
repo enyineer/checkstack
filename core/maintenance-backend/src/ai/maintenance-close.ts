@@ -58,7 +58,7 @@ export function createMaintenanceCloseTool(): RegisteredAiTool<
     effect: "mutate",
     input: MaintenanceCloseInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, maintenanceAccess.maintenance.manage),
+      qualifyAccessRuleId(pluginMetadata, maintenanceAccess.maintenance.operate),
     ],
     dryRun,
     async execute({ input, rpcClient }) {

@@ -31,11 +31,13 @@ import {
 /**
  * Script-packages RPC contract.
  *
- * Management endpoints are gated by the dedicated `script-packages.manage`
- * permission (install-time RCE / supply-chain vector). The read-only
- * editor / runtime endpoints (`getInstallState`, `getManifest`,
- * `downloadBlob`) are gated by `script-packages.read` so editors and
- * reconcilers can use them.
+ * Changing endpoints (and the registry-facing search) are gated by the
+ * dedicated `script-packages.manage` permission (install-time RCE /
+ * supply-chain vector). Everything that only reads state (the allowlist,
+ * install state, registry and storage settings WITHOUT any token, audit
+ * findings, satellite sync) is gated by `script-packages.read`, so a viewer
+ * sees the settings page read-only and editors and reconcilers can use the
+ * manifest and blobs.
  *
  * NOTE: package-type IntelliSense is NOT an RPC procedure. It is served as
  * a raw, HTTP-cacheable route (`GET /api/script-packages/types/:hash/:spec`)
@@ -53,7 +55,7 @@ export const scriptPackagesContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(z.object({ items: z.array(PackageSpecSchema) })),
 
   addPackage: proc({
@@ -155,7 +157,7 @@ export const scriptPackagesContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(RegistryConfigSchema),
 
   setRegistryConfig: proc({
@@ -203,7 +205,7 @@ export const scriptPackagesContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(SizeCapConfigSchema),
 
   setSizeCapConfig: proc({
@@ -229,7 +231,7 @@ export const scriptPackagesContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(StorageConfigSchema),
 
   /** Registered blob-store backend ids available as migration targets. */
@@ -241,7 +243,7 @@ export const scriptPackagesContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(z.object({ backends: z.array(z.string()) })),
 
   setStorageBackend: proc({
@@ -294,7 +296,7 @@ export const scriptPackagesContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(StorageConfigSchema),
 
   // ─── Garbage collection (manage) ───────────────────────────────────────
@@ -326,7 +328,7 @@ export const scriptPackagesContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(BlobGcStateSchema),
 
   // ─── Vulnerability audit (manage) ──────────────────────────────────────
@@ -344,7 +346,7 @@ export const scriptPackagesContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(AuditReportSchema),
 
   /**
@@ -376,7 +378,7 @@ export const scriptPackagesContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(z.object({ items: z.array(SatelliteSyncStateSchema) })),
 
   /**

@@ -7,6 +7,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   notificationAccessRules,
+  notificationCapabilities,
   notificationRoutes,
   pluginMetadata,
   notificationContract,
@@ -145,6 +146,7 @@ export default createBackendPlugin({
 
     // Register static access rules
     env.registerAccessRules(notificationAccessRules);
+    env.registerCapabilities(Object.values(notificationCapabilities));
 
     // Register the extension point
     env.registerExtensionPoint(notificationStrategyExtensionPoint, {

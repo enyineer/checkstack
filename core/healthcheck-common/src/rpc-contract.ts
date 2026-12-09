@@ -243,9 +243,9 @@ export const healthCheckContract = {
    * sandboxed runner the real collector uses. Lets operators test a
    * collector script in the editor without scheduling a real execution.
    *
-   * Gated by `configuration.manage` because authoring a collector script
-   * already executes code on the central backend - same privilege. The
-   * run is central-only and time-bounded.
+   * Gated by `configuration.manage` (edit level, NOT operate) because
+   * authoring a collector script already executes code on the central
+   * backend - same privilege. The run is central-only and time-bounded.
    */
   testCollectorScript: proc({
     ai: { coveredBy: "healthcheck.testScript" },
@@ -430,7 +430,9 @@ export const healthCheckContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [healthCheckAccess.configuration.manage],
+    // OPERATE: acts on an existing check without changing its configuration.
+    // A team grant at the manage level (editor/owner) also passes.
+    access: [healthCheckAccess.configuration.operate],
     instanceAccess: { idParam: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
@@ -444,7 +446,9 @@ export const healthCheckContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [healthCheckAccess.configuration.manage],
+    // OPERATE: acts on an existing check without changing its configuration.
+    // A team grant at the manage level (editor/owner) also passes.
+    access: [healthCheckAccess.configuration.operate],
     instanceAccess: { idParam: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
@@ -478,8 +482,11 @@ export const healthCheckContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [healthCheckAccess.configuration.read],
-    // Reads association details (per-assignment config) for a specific system.
+    // STATUS level, not configuration read: this is the assignment view a
+    // system page shows (which checks run, thresholds, where, enabled), not
+    // the check's strategy configuration payload. Signed-in callers only
+    // (satellite ids and notification policy are not guest-safe).
+    access: [healthCheckAccess.status],
     instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
   })
     .input(z.object({ systemId: ResourceIdSchema }))
@@ -534,7 +541,8 @@ export const healthCheckContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [healthCheckAccess.configuration.read],
+    // STATUS level: counts only (a system page / catalog badge shows them).
+    access: [healthCheckAccess.status],
     instanceAccess: {
       parentScope: {
         resourceType: "catalog.system",

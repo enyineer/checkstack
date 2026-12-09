@@ -12,6 +12,7 @@ import {
   trustedProxyHopsFromEnv,
 } from "@checkstack/auth-backend";
 import type { HomePreferencesStore } from "./home-preferences-store";
+import { createGuestPrincipal } from "./gate";
 import { TriageInputError, type TriageService } from "./service";
 import type { TriageWallViewProvider } from "./extension-points";
 import { createCreatorIssueReader } from "./creator-issues";
@@ -29,6 +30,18 @@ function principalOf(context: RpcContext): AuthUser {
   const user = context.user;
   if (!user) throw new ORPCError("UNAUTHORIZED");
   return user;
+}
+
+/**
+ * The principal of a public issue read: the caller, or, for an anonymous
+ * visitor, the guest principal built from the Anonymous role's rules (the
+ * contract already refused callers whose role lacks the issues rule).
+ */
+async function issuePrincipalOf(context: RpcContext): Promise<AuthUser> {
+  if (context.user) return context.user;
+  return createGuestPrincipal({
+    accessRules: await context.auth.getAnonymousAccessRules(),
+  });
 }
 
 function realUserOf(context: RpcContext): RealUser {
@@ -50,8 +63,10 @@ async function asBadRequest<T>(run: () => Promise<T>): Promise<T> {
 
 /**
  * Triage router. Global rules are enforced by `autoAuthMiddleware` from the
- * contract; acknowledge's per-system MANAGE check is the contract's
- * `parentScope`; the per-source issue gate is applied inside the service
+ * contract; acknowledge's per-system READ check is the contract's
+ * `parentScope` (the own operate rule is enforced by the middleware too);
+ * `getIssues` / `getIssueCount` are public and serve an anonymous visitor the
+ * guest view; the per-source issue gate is applied inside the service
  * (`gateSources`, pinned by `gate.test.ts`).
  */
 export function createTriageRouter({
@@ -82,13 +97,13 @@ export function createTriageRouter({
     .use(autoAuthMiddleware);
 
   return os.router({
-    getIssues: os.getIssues.handler(({ input, context }) =>
-      service.getIssues({ principal: principalOf(context), input }),
+    getIssues: os.getIssues.handler(async ({ input, context }) =>
+      service.getIssues({ principal: await issuePrincipalOf(context), input }),
     ),
 
-    getIssueCount: os.getIssueCount.handler(({ input, context }) =>
+    getIssueCount: os.getIssueCount.handler(async ({ input, context }) =>
       service.getIssueCount({
-        principal: principalOf(context),
+        principal: await issuePrincipalOf(context),
         scope: input.scope,
       }),
     ),

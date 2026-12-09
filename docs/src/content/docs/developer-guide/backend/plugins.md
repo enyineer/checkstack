@@ -506,6 +506,133 @@ register: (env) => {
 }
 ```
 
+### Registering shutdown hooks
+
+`registerCleanup` only runs when a plugin is deregistered. To flush buffered
+state or stop timers when the backend process itself shuts down (SIGTERM or
+SIGINT, for example during a rolling deploy), register a shutdown hook:
+
+```typescript
+register: (env) => {
+  env.registerShutdownHook({
+    name: "flush-buffer",
+    timeoutMs: 5000, // optional, default 10s
+    run: async ({ signal, deadline }) => {
+      // Idempotent: write buffered rows, stop the flush timer.
+      await buffer.flush({ signal });
+    },
+  });
+}
+```
+
+The hook is declared in `register` (like `registerCleanup`) rather than as a
+callback next to `init`, so it can close over state that `init` creates and still
+run when `init` never completed.
+
+Semantics:
+
+- **Order**: plugins shut down in reverse dependency order (dependents first), so
+  a hook can still use the services of the plugins it depends on. Within one
+  plugin, hooks run in reverse registration order.
+- **Once**: each hook runs at most once. Handlers registered with
+  `registerCleanup` also run at shutdown, after the plugin's hooks, and are not
+  run again afterwards.
+- **Timeout and isolation**: every hook has its own budget (`timeoutMs`, default
+  10s), also capped by the global shutdown budget. A hook that throws or times
+  out is logged and never blocks other hooks. `signal` aborts when the budget
+  runs out; pass it to `fetch` and other cancellable calls.
+- **What is still available**: hooks run after the HTTP server stopped accepting
+  connections and in-flight requests drained. Queue workers, the cache and the
+  database pools are closed after all hooks, so they are still usable.
+
+See [Graceful shutdown](/checkstack/user-guide/reference/health-probes/#graceful-shutdown)
+for the full sequence and the deployment settings.
+
+#### What to stop and flush
+
+Any plugin that holds state inside the process needs a hook (or a cleanup that
+already does the job). Audit your plugin for:
+
+| State | What the hook does |
+| --- | --- |
+| `setInterval` / `setTimeout` loops started in `init` or `afterPluginsReady` | Clear the timer. Wait for a run that is in progress (`stopAndWait`) so no query is left running when the database closes. |
+| Write-behind buffers and batches (ingest writers, counters, debounced broadcasts) | Write what THIS pod holds, within `deadline`, then stop the flush timer. |
+| Consumers and subscriptions you created | Dispose them (event-bus subscriptions, queue consumers). The platform also closes queue workers, but only after the hooks. |
+| Listeners, sockets and long-lived responses | Stop them in a `quiesce` hook (below). |
+| Child processes | Spawn through `trackSubprocess(...)` from `@checkstack/backend-api`; any child still running when the process exits is killed. |
+
+Rules for every hook:
+
+- **Idempotent.** The hook and a `registerCleanup` handler can both fire (process
+  shutdown, then plugin removal). Share one function with `runOnce` from
+  `@checkstack/backend-api`: the first call does the work, later calls return the
+  same promise.
+- **Only your own state, and never assume you are the last pod.** The platform
+  runs as N pods sharing one database. A flush writes what this pod buffered;
+  other pods flush theirs on their own shutdown. Do not delete shared rows, mark
+  shared work "done" or reset shared counters from a shutdown hook.
+- **A flush that cannot finish must not corrupt data.** Write in a transaction or
+  with an idempotent upsert, and give up when `signal` aborts. Data that is not
+  flushed is lost only if it was never durable; keep a budget (`timeoutMs`) that
+  fits the write.
+- **Do not keep serving.** Stop taking new work first, then flush, so nothing
+  arrives after the flush.
+
+```typescript
+import { runOnce } from "@checkstack/backend-api";
+
+register: (env) => {
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const stop = runOnce(async () => {
+    if (timer) clearInterval(timer);
+    timer = undefined;
+    await buffer.flush();
+  });
+  env.registerShutdownHook({ name: "flush-buffer", run: stop });
+  env.registerCleanup(stop);
+  // ... init starts `timer` and fills `buffer`
+}
+```
+
+#### Quiesce hooks: stop intake and end long-lived streams
+
+A hook declared with `phase: "quiesce"` runs right after the server stops
+listening and BEFORE the request drain, in reverse dependency order, ahead of
+every `flush` hook. Use it for two things:
+
+1. **Stop intake** so a dependent's final flush is really final. The telemetry
+   platform stops its syslog and watch listeners here, so the log, metric and
+   trace ingest buffers (which depend on it and flush later) receive nothing after
+   their last write. Satellite connections get a close frame and their in-flight
+   message handlers finish here for the same reason.
+2. **End long-lived HTTP responses.** An open stream (for example the AI chat
+   SSE response) would hold the 10 second drain up and then be cut mid-event.
+   End it from a quiesce hook with a final event the client understands.
+
+```typescript
+env.registerShutdownHook({
+  name: "end-chat-streams",
+  phase: "quiesce",
+  timeoutMs: 3000,
+  run: async () => {
+    await chatStreams.endAll(); // final "server restarting" event, then [DONE]
+  },
+});
+```
+
+Keep quiesce hooks fast and do not flush buffers in them.
+
+#### WebSockets
+
+After the quiesce hooks the backend sends a close frame with code `1001`
+("going away") on every open WebSocket, signal and plugin sockets alike, so
+clients reconnect to another pod at once instead of waiting for a connection
+reset. A plugin does not need to do anything for this. `WsConnection.close`
+accepts an optional `code` and `reason` if you close a socket yourself during
+shutdown. Clients should treat `1001` as a planned restart: reconnect right away
+(with a little jitter) and do not count it as a failed attempt. The frontend
+signal client does this.
+
 #### `env.registerService<S>(ref: ServiceRef<S>, impl: S)`
 
 Register a service that other plugins can use.

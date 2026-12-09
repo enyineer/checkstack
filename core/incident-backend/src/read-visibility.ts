@@ -1,4 +1,4 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcContext, AuthService } from "@checkstack/backend-api";
 import {
   incidentAccess,
@@ -14,8 +14,9 @@ import {
  *
  * - `public`: anonymous callers and the public status-page projection.
  * - `authenticated`: a logged-in user who cannot manage this incident.
- * - `manager`: a global incident manager, a team-scoped manager of THIS
- *   incident, or a trusted service call.
+ * - `manager`: a caller who may see internal detail (holds View internal
+ *   incident updates, or manages this incident globally / via a team grant), or
+ *   a trusted service call.
  */
 export type ReadAudience = "public" | "authenticated" | "manager";
 
@@ -55,11 +56,50 @@ export function scopeEditHistory<T extends { editHistory?: unknown }>(
 }
 
 /**
+ * Whether the caller may MANAGE this incident: the global manage rule OR a team
+ * grant to manage THIS incident. A trusted service call counts as a manager.
+ * Used for "edit any update" and as one of the two ways to see internal detail.
+ */
+export async function resolveIncidentManage({
+  context,
+  incidentId,
+}: {
+  context: { user: RpcContext["user"]; auth: Pick<AuthService, "check"> };
+  incidentId: string;
+}): Promise<boolean> {
+  const user = context.user;
+  if (!user) return false;
+  if (user.type === "service") return true;
+
+  const manageRuleId = qualifyAccessRuleId(
+    pluginMetadata,
+    incidentAccess.incident.manage,
+  );
+  const rules = user.accessRules ?? [];
+  if (isRuleGranted({ granted: rules, rule: manageRuleId })) return true;
+
+  if (user.type === "user" || user.type === "application") {
+    const { hasAccess } = await context.auth.check({
+      userId: user.id,
+      userType: user.type,
+      objectType: incidentResourceTypes.incident,
+      objectId: incidentId,
+      action: "manage",
+      hasGlobalAccess: false,
+    });
+    if (hasAccess) return true;
+  }
+  return false;
+}
+
+/**
  * Resolve the caller's audience for a specific incident. A trusted service call
  * is treated as `manager` (server-to-server reads are not the public surface -
  * the public status page filters to `public` separately in its widget). An
- * anonymous caller (no user) is `public`. Otherwise the caller is a `manager`
- * when they hold the global manage rule OR a team grant to manage THIS incident.
+ * anonymous caller (no user) is `public`. Otherwise the caller sees the internal
+ * half (`manager` audience) when they hold the explicit "View internal incident
+ * updates" rule globally, OR can manage THIS incident (global manage or a team
+ * grant). Everyone else is `authenticated`.
  */
 export async function resolveIncidentAudience({
   context,
@@ -74,26 +114,34 @@ export async function resolveIncidentAudience({
   if (!user) return "public";
   if (user.type === "service") return "manager";
 
-  const manageRuleId = qualifyAccessRuleId(
+  const internalRuleId = qualifyAccessRuleId(
     pluginMetadata,
-    incidentAccess.incident.manage,
+    incidentAccess.internal,
   );
-  const rules = user.accessRules ?? [];
-  const hasGlobalManage =
-    rules.includes("*") || rules.includes(manageRuleId);
-  if (hasGlobalManage) return "manager";
-
-  if (user.type === "user" || user.type === "application") {
-    const { hasAccess } = await context.auth.check({
-      userId: user.id,
-      userType: user.type,
-      objectType: incidentResourceTypes.incident,
-      objectId: incidentId,
-      action: "manage",
-      hasGlobalAccess: false,
-    });
-    if (hasAccess) return "manager";
+  if (
+    isRuleGranted({ granted: user.accessRules ?? [], rule: internalRuleId })
+  ) {
+    return "manager";
   }
+  return (await resolveIncidentManage({ context, incidentId }))
+    ? "manager"
+    : "authenticated";
+}
 
-  return "authenticated";
+/**
+ * May the caller edit this incident update? A caller who can manage the incident
+ * edits any update; a caller who can only respond (operate) edits just the
+ * updates they posted themselves. Pure so the decision is unit tested.
+ */
+export function canEditIncidentUpdate({
+  isManager,
+  updateCreatedBy,
+  userId,
+}: {
+  isManager: boolean;
+  updateCreatedBy: string | null | undefined;
+  userId: string | undefined;
+}): boolean {
+  if (isManager) return true;
+  return !!userId && !!updateCreatedBy && updateCreatedBy === userId;
 }

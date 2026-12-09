@@ -29,11 +29,16 @@ export function HealthMetricsQueryEditor({
 }: TypedQueryEditorProps<HealthMetricsQuery>) {
   const client = usePluginClient(HealthCheckApi);
   const catalogClient = usePluginClient(CatalogApi);
-  const { data: configurations = [] } =
-    client.getSystemConfigurations.useQuery(
-      { systemId },
-      { enabled: systemId !== "" },
-    );
+  // Status-level overview (names and ids), so a dashboard author without
+  // health check configuration access can still pick a check.
+  const { data: overview } = client.getSystemHealthOverview.useQuery(
+    { systemId },
+    { enabled: systemId !== "" },
+  );
+  const configurations = (overview?.checks ?? []).map((check) => ({
+    id: check.configurationId,
+    name: check.configurationName,
+  }));
   const { data: environments = [] } =
     catalogClient.listSystemEnvironments.useQuery(
       { systemId },

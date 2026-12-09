@@ -87,6 +87,14 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
     objectType: healthCheckResourceTypes.configuration,
     resourceIds: configurations.map((c) => c.id),
   });
+  // Pause / resume is an OPERATE action: the operate rule (held globally, or
+  // implied by manage) or a team grant on the check. Gated separately so a
+  // Responder sees Pause / Resume without Edit / Delete.
+  const { canAccess: canOperate } = accessApi.useResourceAccess({
+    accessRule: healthCheckAccess.configuration.operate,
+    objectType: healthCheckResourceTypes.configuration,
+    resourceIds: configurations.map((c) => c.id),
+  });
   // One bulk provenance query for every row; `getLock` is a plain lookup safe
   // to call from column cell renderers (which cannot call hooks).
   const { getLock } = useProvenanceLocks();
@@ -181,6 +189,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
           onPause={onPause}
           onResume={onResume}
           canManage={canAccess(config.id)}
+          canOperate={canOperate(config.id)}
         />
       ),
     },
@@ -216,6 +225,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
           onPause={onPause}
           onResume={onResume}
           canManage={canAccess(config.id)}
+          canOperate={canOperate(config.id)}
         />
       )}
     />
@@ -313,6 +323,7 @@ interface HealthCheckMobileCardProps {
   onPause?: (id: string) => void;
   onResume?: (id: string) => void;
   canManage: boolean;
+  canOperate: boolean;
 }
 
 const HealthCheckMobileCard: React.FC<HealthCheckMobileCardProps> = ({
@@ -325,6 +336,7 @@ const HealthCheckMobileCard: React.FC<HealthCheckMobileCardProps> = ({
   onPause,
   onResume,
   canManage,
+  canOperate,
 }) => (
   <div className="rounded-md border border-border bg-card p-3">
     <div className="flex items-start justify-between gap-2">
@@ -349,6 +361,7 @@ const HealthCheckMobileCard: React.FC<HealthCheckMobileCardProps> = ({
         onPause={onPause}
         onResume={onResume}
         canManage={canManage}
+        canOperate={canOperate}
       />
     </div>
   </div>
@@ -362,6 +375,7 @@ interface HealthCheckActionButtonsProps {
   onPause?: (id: string) => void;
   onResume?: (id: string) => void;
   canManage: boolean;
+  canOperate: boolean;
 }
 
 const HealthCheckActionButtons: React.FC<HealthCheckActionButtonsProps> = ({
@@ -372,9 +386,10 @@ const HealthCheckActionButtons: React.FC<HealthCheckActionButtonsProps> = ({
   onPause,
   onResume,
   canManage,
+  canOperate,
 }) => (
   <RowActions>
-    {canManage &&
+    {canOperate &&
       onPause &&
       onResume &&
       (config.paused ? (

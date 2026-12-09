@@ -18,6 +18,7 @@ import {
 import { toDashboardExport, type Dashboard, type DashboardSettings, type DashboardVisibility } from "@checkstack/dashboards-common";
 import { SelectField } from "./option-fields";
 import { SharingSection } from "./SharingSection";
+import { panelDataSourceIds } from "../lib/public-access";
 import {
   parseTimeRangeKey,
   timeRangeKey,
@@ -145,6 +146,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
         visibility={sharing.visibility}
         visibleRoleIds={sharing.visibleRoleIds}
         onChange={setSharing}
+        dataSourceIds={panelDataSourceIds({ panels: dashboard.panels })}
       />
 
       <div className="space-y-2 rounded-lg border border-border bg-surface-inset p-3">

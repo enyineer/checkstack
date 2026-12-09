@@ -4,6 +4,7 @@ export {
   secretsAccessRules,
   secretsResourceTypes,
 } from "./access";
+export { secretsCapabilities } from "./capabilities";
 export {
   MAX_ROTATE_EVERY_DAYS,
   ROTATION_DUE_FRACTION,
@@ -91,6 +92,7 @@ export {
 } from "./rpc-contract";
 export {
   SECRET_USE_ACCESS_RULE_ID,
+  LEGACY_SECRET_USE_ACCESS_RULE_ID,
   collectSecretReferenceNames,
   findAddedSecretReferences,
   holdsSecretUseRule,

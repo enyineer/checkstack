@@ -14,6 +14,7 @@ import {
   dashboardsRoutes,
   pluginMetadata,
 } from "@checkstack/dashboards-common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { builtinVisualizations } from "./visualizations/builtins";
 
 export default createFrontendPlugin({
@@ -24,7 +25,12 @@ export default createFrontendPlugin({
       load: () =>
         import("./pages/DashboardsListPage").then((m) => ({ default: m.DashboardsListPage })),
       // Read-gated (default rule); creating is gated per system in the page.
+      // A team that may build dashboards (or manage a system) reaches it too.
       accessRule: dashboardsAccess.dashboard.read,
+      manageCapability: {
+        objectType: dashboardsResourceTypes.dashboard,
+        parentType: catalogResourceTypes.system,
+      },
       nav: { icon: LayoutDashboard },
     },
     {
@@ -36,12 +42,18 @@ export default createFrontendPlugin({
           default: m.ExploreQueryPage,
         })),
       accessRule: dashboardsAccess.dashboard.read,
+      manageCapability: {
+        objectType: dashboardsResourceTypes.dashboard,
+        parentType: catalogResourceTypes.system,
+      },
       scope: { time: true },
     },
     {
       route: dashboardsRoutes.routes.view,
       load: () => import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
       accessRule: dashboardsAccess.dashboard.read,
+      // getDashboard is type-scoped: a team grant on this dashboard opens it.
+      manageCapability: { objectType: dashboardsResourceTypes.dashboard },
       // Uses the global time range; supports wall (kiosk) mode; starrable.
       scope: { time: true },
       kiosk: true,

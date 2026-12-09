@@ -4,6 +4,7 @@ import {
   systemHubChangeHook,
   type SystemHubContributor,
 } from "@checkstack/catalog-backend";
+import { healthCheckAccess } from "@checkstack/healthcheck-common";
 import * as schema from "../schema";
 import { listConfigChangesForSystem } from "../config-change-log";
 import { healthCheckHooks } from "../hooks";
@@ -38,7 +39,7 @@ export function createHealthcheckHubContributor({
 }): SystemHubContributor {
   return {
     sourceId: HEALTHCHECK_HUB_SOURCE_ID,
-    access: { kind: "system" },
+    access: { kind: "system", rule: healthCheckAccess.status },
     readSituation: async ({ systemId, environmentId }) => {
       const transitions = schema.healthCheckStateTransitions;
       const runs = schema.healthCheckRuns;

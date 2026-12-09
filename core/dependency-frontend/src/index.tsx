@@ -32,7 +32,7 @@ export default createFrontendPlugin({
         import("./components/DependencyMapPage").then((m) => ({
           default: m.DependencyMapPage,
         })),
-      accessRule: dependencyAccess.map,
+      accessRule: dependencyAccess.dependency.read,
       nav: { icon: GitBranch },
     },
   ],

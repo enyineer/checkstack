@@ -6,7 +6,7 @@ import { createIncidentResolveTool } from "./incident-resolve";
 const principal: AuthUser = {
   type: "user",
   id: "u1",
-  accessRules: ["incident.incident.manage"],
+  accessRules: ["incident.incident.operate"],
 };
 
 const input = { id: "inc1", message: "All clear" };
@@ -22,11 +22,11 @@ function fakeRpcClient({
 }
 
 describe("incident.resolve tool", () => {
-  test("declares mutate effect + the manage rule", () => {
+  test("declares mutate effect + the operate rule", () => {
     const tool = createIncidentResolveTool();
     expect(tool.name).toBe("incident.resolve");
     expect(tool.effect).toBe("mutate");
-    expect(tool.requiredAccessRules).toEqual(["incident.incident.manage"]);
+    expect(tool.requiredAccessRules).toEqual(["incident.incident.operate"]);
     expect(typeof tool.dryRun).toBe("function");
   });
 

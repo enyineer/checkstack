@@ -1,3 +1,4 @@
+import { isRuleGranted } from "@checkstack/common";
 import type { AuthUser, AuthService } from "@checkstack/backend-api";
 import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
@@ -25,7 +26,6 @@ import { catalogResourceTypes } from "@checkstack/catalog-common";
  */
 
 const SYSTEM_READ_RULE = `${catalogResourceTypes.system}.read`;
-const SYSTEM_MANAGE_RULE = `${catalogResourceTypes.system}.manage`;
 
 /**
  * The resolved filter. A key is present ONLY when the caller is restricted on
@@ -69,11 +69,7 @@ export function resolveStatusRunFilter({
 
 /** Whether a rule set grants global `catalog.system` read. */
 export function hasGlobalSystemRead(rules: readonly string[]): boolean {
-  return (
-    rules.includes("*") ||
-    rules.includes(SYSTEM_READ_RULE) ||
-    rules.includes(SYSTEM_MANAGE_RULE)
-  );
+  return isRuleGranted({ granted: rules, rule: SYSTEM_READ_RULE });
 }
 
 /**

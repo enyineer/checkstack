@@ -1,3 +1,4 @@
+export { sloCapabilities } from "./capabilities";
 export { sloAccess, sloAccessRules, sloResourceTypes } from "./access";
 export { sloContract, SloApi, type SloContract } from "./rpc-contract";
 export {

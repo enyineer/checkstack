@@ -11,6 +11,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   tracestreamAccessRules,
+  tracestreamCapabilities,
   pluginMetadata,
   tracesDataSourceSpec,
   TRACESTREAM_IMPORTANT_EVENT,
@@ -67,6 +68,7 @@ export default createBackendPlugin({
       .registerSnapshotReader(tracesSnapshotReader, pluginMetadata);
 
     env.registerAccessRules(tracestreamAccessRules);
+    env.registerCapabilities(Object.values(tracestreamCapabilities));
 
     // The traces SINK for the telemetry platform (registration is buffered
     // behind the extension point, so load order does not matter).
@@ -174,7 +176,14 @@ export default createBackendPlugin({
           logger,
           onIngestFlush: health.onIngestFlush,
         });
-        // Final flush + timer teardown on deregister/shutdown (stop is idempotent).
+        // Final flush + timer teardown: on a graceful process shutdown (the hook,
+        // with its own time budget, after telemetry stopped feeding the sinks)
+        // AND when the plugin is removed (the cleanup). stop() is idempotent.
+        // Only THIS pod's buffered spans are written.
+        env.registerShutdownHook({
+          name: "flush-trace-ingest",
+          run: () => ingest.stop(),
+        });
         env.registerCleanup(ingest.stop);
 
         // Contribute the "tracestream" satellite telemetry handler so spans a

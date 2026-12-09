@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { isRuleGranted } from "@checkstack/common";
 import {
   SCOPE_BUNDLE,
   expandBundles,
@@ -7,6 +8,7 @@ import {
 
 const CATALOG = [
   "incident.incident.read",
+  "incident.incident.operate",
   "incident.incident.manage",
   "healthcheck.config.read",
   "healthcheck.config.manage",
@@ -27,7 +29,7 @@ describe("expandBundles", () => {
     );
   });
 
-  test("checkstack:write expands to every *.read + *.manage rule", () => {
+  test("checkstack:write expands to every *.read + *.operate + *.manage rule", () => {
     expect(
       expandBundles({
         requested: [SCOPE_BUNDLE.write],
@@ -71,6 +73,23 @@ describe("narrowScopes", () => {
       catalog: CATALOG,
     });
     expect(narrowed).toEqual(["incident.incident.read"]);
+  });
+
+  test("a principal holding only manage can carry the implied operate and read rules", () => {
+    expect(
+      narrowScopes({
+        requested: [SCOPE_BUNDLE.read],
+        principalRules: ["incident.incident.manage"],
+        catalog: CATALOG,
+      }),
+    ).toEqual(["incident.incident.read"]);
+    expect(
+      narrowScopes({
+        requested: [SCOPE_BUNDLE.write],
+        principalRules: ["incident.incident.operate"],
+        catalog: CATALOG,
+      }).sort(),
+    ).toEqual(["incident.incident.operate", "incident.incident.read"]);
   });
 
   test("admin (*) can carry any granted rule but NEVER the bare wildcard", () => {
@@ -145,10 +164,14 @@ describe("narrowScopes", () => {
       });
 
       const isAdmin = principalRules.includes("*");
-      const effective = new Set(isAdmin ? CATALOG : principalRules);
       for (const rule of narrowed) {
-        // Never widens: every narrowed rule is within the effective ceiling.
-        expect(effective.has(rule)).toBe(true);
+        // Never widens: every narrowed rule is granted by the principal's own
+        // rules (with level implication), or is in the catalog for an admin.
+        expect(
+          isAdmin
+            ? CATALOG.includes(rule)
+            : isRuleGranted({ granted: principalRules, rule }),
+        ).toBe(true);
         // Never the bare god-scope.
         expect(rule).not.toBe("*");
       }

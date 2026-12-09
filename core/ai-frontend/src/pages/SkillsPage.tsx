@@ -79,8 +79,10 @@ const SkillsContent: React.FC = () => {
   const { allowed: canRead, loading: accessLoading } = accessApi.useAccess(
     aiAccess.skillRead,
   );
-  const { allowed: canCreate } = accessApi.useAccess(aiAccess.skillCreate);
+  // One rule covers create, edit and delete (the handler still limits edit and
+  // delete to the skill's author).
   const { allowed: canManage } = accessApi.useAccess(aiAccess.skillManage);
+  const canCreate = canManage;
 
   const query = client.listSkills.useQuery();
   const skills = query.data?.skills ?? [];

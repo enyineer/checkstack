@@ -1,5 +1,4 @@
 import React, { memo, useEffect } from "react";
-import { accessApiRef, useApi } from "@checkstack/frontend-api";
 import type { AccessRule } from "@checkstack/common";
 import type {
   System,
@@ -8,6 +7,7 @@ import type {
   SystemTabState,
   SystemTabStateInput,
 } from "@checkstack/catalog-common";
+import { useHubReadAccess } from "./hubReadGate";
 
 /**
  * Headless probes. A tab's (or section's, or action's) state hook lives in
@@ -37,7 +37,10 @@ const StateProbe = memo(function StateProbe({
   return null;
 });
 
-/** A probe behind a coarse read rule: without it the tab or section is hidden. */
+/**
+ * A probe behind a coarse, team-aware read gate: without it the tab or section
+ * is hidden.
+ */
 const AccessGatedProbe: React.FC<{
   rule: AccessRule;
   reportKey: string;
@@ -45,8 +48,7 @@ const AccessGatedProbe: React.FC<{
   input: SystemTabStateInput;
   onReport: ReportState;
 }> = ({ rule, ...probe }) => {
-  const accessApi = useApi(accessApiRef);
-  const { allowed, loading } = accessApi.useAccess(rule);
+  const { allowed, loading } = useHubReadAccess({ rule });
   const { onReport, reportKey } = probe;
   useEffect(() => {
     if (!loading && !allowed) {

@@ -9,6 +9,7 @@ export {
   incidentAccessRules,
   incidentResourceTypes,
 } from "./access";
+export { incidentCapabilities } from "./capabilities";
 export {
   incidentContract,
   IncidentApi,

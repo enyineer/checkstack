@@ -1,4 +1,5 @@
 import { spawn, type Subprocess } from "bun";
+import { trackSubprocess } from "./tracked-subprocess";
 import { realpathSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -511,7 +512,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         "utf8",
       );
 
-      proc = spawn({
+      proc = trackSubprocess(spawn({
         // The sandbox may prepend an rlimit prelude (e.g. `prlimit --as=... --`)
         // to the argv. CWD stays the per-run dir.
         cmd: hardening.wrapCmd([process.execPath, runnerPath]),
@@ -534,7 +535,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         // observability-only. See wrapper.ts.
         stdout: "pipe",
         stderr: "pipe",
-      });
+      }));
 
       let stdout: string;
       let stderr: string;

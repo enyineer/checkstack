@@ -5,9 +5,13 @@ import type { PluginMetadata } from "./plugin-metadata";
 // =============================================================================
 
 /**
- * The two fundamental access levels.
+ * The rule levels, ordered `read < operate < manage`. A grant of a higher level
+ * of the same `<pluginId>.<resource>` implies every lower level (see
+ * {@link isRuleGranted}). `operate` covers acting on existing things without
+ * changing configuration (acknowledge, run now, pause, post an update).
  */
-export type AccessLevel = "read" | "manage";
+export const ACCESS_LEVELS = ["read", "operate", "manage"] as const;
+export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
 /**
  * Configuration for instance-level (team-based) access control.
@@ -31,9 +35,16 @@ export interface InstanceAccessConfig {
    * Scope this endpoint by access to a PARENT resource type (a cross-plugin,
    * single-hop delegation) instead of by grants on this endpoint's own resource
    * type. Use this for "for-system" reads: "you may see incidents/maintenances/
-   * SLOs/health for system X iff you may see system X". The endpoint's own
-   * `access` rule stays the feature-level global gate; `parentScope` adds the
-   * per-resource decision against the parent (e.g. `catalog.system`).
+   * SLOs/health for system X iff you may see system X". BOTH checks apply:
+   *
+   * 1. The endpoint's OWN `access` rule: held globally (anonymous: via the
+   *    Anonymous role), OR - real users and applications only - satisfied by a
+   *    TEAM grant on EVERY parent at the action the rule's level maps to (see
+   *    {@link teamActionForLevel}): a team that can read system S may read S's
+   *    incidents, a team that can manage S may do manage-level things on S's
+   *    attached data.
+   * 2. The per-resource decision against the parent (e.g. `catalog.system`) at
+   *    `action`.
    *
    * The parent's own grants and its global rule (`{resourceType}.{action}`) are
    * consulted via the same auth engine used for native scoping, so a team grant
@@ -342,28 +353,93 @@ export function resourceType(
   return `${pluginMetadata.pluginId}.${localType}` as ResourceType;
 }
 
+/** Rank of each level: a higher rank implies every lower one. */
+const LEVEL_RANK: Record<AccessLevel, number> = {
+  read: 0,
+  operate: 1,
+  manage: 2,
+};
+
+function isAccessLevel(value: string): value is AccessLevel {
+  return Object.hasOwn(LEVEL_RANK, value);
+}
+
 /**
- * Pure predicate: does a set of granted access-rule ids satisfy a rule?
+ * Split a qualified rule id (`<pluginId>.<resource>.<level>`) into the
+ * `<pluginId>.<resource>` prefix and its level. Returns undefined when the id
+ * does not end in a known level (it then only ever matches exactly).
+ */
+export function parseQualifiedRuleId({
+  qualifiedId,
+}: {
+  qualifiedId: string;
+}): { prefix: string; level: AccessLevel } | undefined {
+  const dot = qualifiedId.lastIndexOf(".");
+  if (dot <= 0) return undefined;
+  const level = qualifiedId.slice(dot + 1);
+  if (!isAccessLevel(level)) return undefined;
+  return { prefix: qualifiedId.slice(0, dot), level };
+}
+
+/** The two levels team (per-resource) grants can express today. */
+export type TeamAccessAction = "read" | "manage";
+
+/**
+ * Map a rule level to the team-grant action it needs. Team grants only know
+ * `read` and `manage` (viewer / editor / owner); until a team Responder role
+ * exists, `operate` is fail-closed to `manage`: a team grant authorizes an
+ * operate-level rule only when it authorizes managing the resource.
+ */
+export function teamActionForLevel({
+  level,
+}: {
+  level: AccessLevel;
+}): TeamAccessAction {
+  return level === "read" ? "read" : "manage";
+}
+
+/**
+ * THE rule check. Returns true when `granted` (fully-qualified rule ids, possibly
+ * containing the wildcard `*`) satisfies `rule`: the caller holds `*`, the exact
+ * qualified id, or a HIGHER level of the same `<pluginId>.<resource>` (so
+ * `x.y.manage` implies `x.y.operate` and `x.y.read`, `x.y.operate` implies
+ * `x.y.read`). Matching is only ever on the qualified form, never a bare id, so
+ * one plugin's grant can never satisfy another plugin's identically-named rule.
  *
- * This is the single source of truth for client-side access checks - the
- * `useAccess` API and the sidebar both delegate here so nav visibility always
- * matches page accessibility. A rule is satisfied by the wildcard `*`, an exact
- * id match, or (for `read` rules) a `manage` grant on the same resource.
+ * Every backend and frontend rule check must go through this function.
+ */
+export function isRuleGranted({
+  granted,
+  rule,
+}: {
+  granted: readonly string[];
+  rule: string | Pick<AccessRule, "id" | "pluginId">;
+}): boolean {
+  const qualifiedId =
+    typeof rule === "string" ? rule : `${rule.pluginId}.${rule.id}`;
+  if (granted.includes("*")) return true;
+  if (granted.includes(qualifiedId)) return true;
+  const parsed = parseQualifiedRuleId({ qualifiedId });
+  if (!parsed) return false;
+  const needed = LEVEL_RANK[parsed.level];
+  for (const level of ACCESS_LEVELS) {
+    if (LEVEL_RANK[level] > needed && granted.includes(`${parsed.prefix}.${level}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Thin wrapper over {@link isRuleGranted} for call sites that hold an
+ * {@link AccessRule}: the `useAccess` API and the sidebar delegate here so nav
+ * visibility always matches page accessibility.
  */
 export function isAccessRuleSatisfied(
   grantedRuleIds: readonly string[],
   rule: Pick<AccessRule, "id" | "resource" | "level" | "pluginId">,
 ): boolean {
-  if (grantedRuleIds.includes("*")) return true;
-  // Granted ids are ALWAYS fully-qualified (`{pluginId}.{id}`). We match ONLY the
-  // qualified form - never the bare id - so one plugin's grant can never satisfy
-  // another plugin's identically-named rule (a cross-plugin escalation flaw).
-  const qualify = (id: string): string => `${rule.pluginId}.${id}`;
-  if (grantedRuleIds.includes(qualify(rule.id))) return true;
-  if (rule.level === "read") {
-    return grantedRuleIds.includes(qualify(`${rule.resource}.manage`));
-  }
-  return false;
+  return isRuleGranted({ granted: grantedRuleIds, rule });
 }
 
 /**
@@ -477,17 +553,42 @@ export function accessPair(
     /** Owning plugin id (REQUIRED) - rules are matched only as `{pluginId}.{id}`. */
     pluginId: string;
   },
-): { read: AccessRule; manage: AccessRule } {
+): { read: AccessRule; manage: AccessRule };
+/**
+ * Three-level variant: pass `operate` for actions on existing objects that do
+ * not change configuration (acknowledge, run now, pause, post an update,
+ * mute). `manage` implies `operate`, which implies `read`.
+ */
+export function accessPair(
+  resource: string,
+  levels: {
+    read: AccessLevelConfig;
+    operate: AccessLevelConfig;
+    manage: AccessLevelConfig;
+  },
+  options: {
+    /** Owning plugin id (REQUIRED) - rules are matched only as `{pluginId}.{id}`. */
+    pluginId: string;
+  },
+): { read: AccessRule; operate: AccessRule; manage: AccessRule };
+export function accessPair(
+  resource: string,
+  levels: {
+    read: AccessLevelConfig;
+    operate?: AccessLevelConfig;
+    manage: AccessLevelConfig;
+  },
+  options: { pluginId: string },
+): { read: AccessRule; operate?: AccessRule; manage: AccessRule } {
+  const make = (level: AccessLevel, config: AccessLevelConfig) =>
+    access(resource, level, config.description, {
+      isDefault: config.isDefault,
+      isPublic: config.isPublic,
+      pluginId: options.pluginId,
+    });
   return {
-    read: access(resource, "read", levels.read.description, {
-      isDefault: levels.read.isDefault,
-      isPublic: levels.read.isPublic,
-      pluginId: options.pluginId,
-    }),
-    manage: access(resource, "manage", levels.manage.description, {
-      isDefault: levels.manage.isDefault,
-      isPublic: levels.manage.isPublic,
-      pluginId: options.pluginId,
-    }),
+    read: make("read", levels.read),
+    ...(levels.operate ? { operate: make("operate", levels.operate) } : {}),
+    manage: make("manage", levels.manage),
   };
 }

@@ -815,6 +815,72 @@ describe("Automation Router", () => {
     });
   });
 
+  describe("manualRun access level (operate)", () => {
+    // No team grants: an instance is reachable only through the caller's
+    // global rules (the real auth service answers `hasGlobalAccess` back for an
+    // object that is not team-private).
+    const asUser = (accessRules: string[]) =>
+      createMockRpcContext({
+        user: { type: "user", id: "u-1", accessRules },
+        pluginMetadata: { pluginId: "automation" },
+        auth: {
+          check: async ({ hasGlobalAccess }: { hasGlobalAccess: boolean }) => ({
+            hasAccess: hasGlobalAccess,
+          }),
+          listAccessibleObjectIds: async () => [],
+          hasAnyTypeGrant: async () => ({ hasGrant: false }),
+        } as unknown as RpcContext["auth"],
+      });
+
+    async function seedAutomation() {
+      return h.automationStore.create({
+        name: "X",
+        status: "enabled",
+        definition: sampleDefinition,
+        runAs: "app-test",
+      });
+    }
+
+    it("lets an operator run an automation without being able to edit it", async () => {
+      const created = await seedAutomation();
+      const operator = asUser(["automation.automation.operate"]);
+      const res = await call(
+        h.router.manualRun,
+        { automationId: created.id, payload: {} },
+        { context: operator },
+      );
+      expect(res.runId).toMatch(/^run-/);
+      await expect(
+        call(
+          h.router.updateAutomation,
+          { id: created.id, name: "Renamed" },
+          { context: operator },
+        ),
+      ).rejects.toThrow(/FORBIDDEN|Missing access|Access denied/i);
+    });
+
+    it("denies a viewer who only holds read", async () => {
+      const created = await seedAutomation();
+      await expect(
+        call(
+          h.router.manualRun,
+          { automationId: created.id, payload: {} },
+          { context: asUser(["automation.automation.read"]) },
+        ),
+      ).rejects.toThrow(/FORBIDDEN|Missing access|Access denied/i);
+    });
+
+    it("still lets a manager run (manage implies operate)", async () => {
+      const created = await seedAutomation();
+      const res = await call(
+        h.router.manualRun,
+        { automationId: created.id, payload: {} },
+        { context: asUser(["automation.automation.manage"]) },
+      );
+      expect(res.runId).toMatch(/^run-/);
+    });
+  });
+
   // ─── cancelRun ───────────────────────────────────────────────────────
 
   describe("cancelRun", () => {

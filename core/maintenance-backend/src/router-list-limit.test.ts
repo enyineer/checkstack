@@ -49,7 +49,12 @@ function buildRouter() {
   );
 
   const router = createRouter({
-    service: { listMaintenanceIds, listMaintenances } as unknown as Parameters<
+    service: {
+      listMaintenanceIds,
+      listMaintenances,
+      // No system links: these tests are about the per-maintenance grants.
+      listSystemIdsByMaintenance: async () => new Map(),
+    } as unknown as Parameters<
       typeof createRouter
     >[0]["service"],
     signalService: {} as never,

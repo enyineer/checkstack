@@ -4,10 +4,12 @@ import { pluginMetadata } from "./plugin-metadata";
 /**
  * Triage access rules.
  *
- * Neither rule is team-scoped on its own: which SYSTEMS a caller sees comes
- * from each issue source's own gate (its global rule or the caller's team
- * grants), and acknowledging is additionally gated on MANAGE access to the
- * system (`parentScope` on `catalog.system`, see the contract).
+ * None of the issue rules is team-scoped on its own: which SYSTEMS a caller sees
+ * comes from each issue source's own gate (its global rule or the caller's team
+ * grants), and acknowledging is additionally gated on READ access to the
+ * system (`parentScope` on `catalog.system`, see the contract). Anonymous
+ * visitors may hold `issues.read` (a guest Home shows current issues) and get
+ * the same per-source gate with no team grants and no private systems.
  */
 export const triageAccess = {
   /** See the Home triage queue, issue counts and your own tasks; snooze for yourself. */
@@ -16,16 +18,21 @@ export const triageAccess = {
     isDefault: true,
   }),
   /**
-   * Acknowledge a system's current problems (shared, UI-only). Granted to
-   * users by default; the per-system decision is MANAGE on the system.
+   * Acknowledge a system's current problems (shared, UI-only). An OPERATE rule:
+   * acting on an existing problem without changing configuration. Replaces the
+   * former `triage.acknowledgement.manage`. The per-system decision is READ
+   * access to the system (`parentScope`), so a Responder can acknowledge what
+   * they can see. Not granted by default: it belongs to the Responder level.
+   *
+   * Snooze and unsnooze are PERSONAL (they only change the caller's own Home),
+   * so they stay on `issues.read`.
    */
   acknowledge: access(
-    "acknowledgement",
-    "manage",
+    "issues",
+    "operate",
     "Acknowledge system problems on Home",
     {
       pluginId: pluginMetadata.pluginId,
-      isDefault: true,
     },
   ),
   /**

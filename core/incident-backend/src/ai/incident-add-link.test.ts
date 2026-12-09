@@ -6,7 +6,7 @@ import { createIncidentAddLinkTool } from "./incident-add-link";
 const principal: AuthUser = {
   type: "user",
   id: "u1",
-  accessRules: ["incident.incident.manage"],
+  accessRules: ["incident.incident.operate"],
 };
 
 const input: AddIncidentLinkInput = {
@@ -26,11 +26,11 @@ function fakeRpcClient({
 }
 
 describe("incident.addLink tool", () => {
-  test("declares mutate effect + the manage rule", () => {
+  test("declares mutate effect + the operate rule", () => {
     const tool = createIncidentAddLinkTool();
     expect(tool.name).toBe("incident.addLink");
     expect(tool.effect).toBe("mutate");
-    expect(tool.requiredAccessRules).toEqual(["incident.incident.manage"]);
+    expect(tool.requiredAccessRules).toEqual(["incident.incident.operate"]);
     expect(typeof tool.dryRun).toBe("function");
   });
 

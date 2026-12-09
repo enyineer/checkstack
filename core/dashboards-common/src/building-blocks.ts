@@ -62,6 +62,15 @@ export interface DashboardDataSourceSpec<
   /** Fields that must be non-empty for the query to return data. */
   requiredFields: Array<keyof Q & string>;
   ai: DataSourceAiGuide;
+  /**
+   * Ids of the capabilities (`<pluginId>.<key>`) a viewer needs for this data
+   * source to return data, e.g. `["healthcheck.viewHistory"]`. Panels are
+   * queried through the owning plugin's API as the viewing user, so a public
+   * dashboard's panel is empty for a guest unless the Anonymous role holds
+   * these. Required: use the owning plugin's `*Capabilities` exports for the
+   * ids, and `[]` only for a source that needs nothing.
+   */
+  requiredCapabilities: readonly string[];
 }
 
 /**
@@ -265,6 +274,13 @@ export function checkDataSourceSpec<Q extends DataSourceQuery>({
   spec: DashboardDataSourceSpec<Q>;
 }): string[] {
   const problems: string[] = [];
+  // Typed as required, but registrations cross package boundaries as data: a
+  // spec built from a stale copy must not silently skip the guest-access check.
+  if (!Array.isArray(spec.requiredCapabilities)) {
+    problems.push(
+      "requiredCapabilities is missing: declare the capability ids the viewer needs (use [] only for a source that needs nothing)",
+    );
+  }
   const parsed = spec.querySchema.safeParse(spec.ai.exampleQuery);
   if (parsed.success) {
     for (const field of spec.requiredFields) {

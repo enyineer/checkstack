@@ -1,4 +1,4 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
 import type { AuthService, RpcContext } from "@checkstack/backend-api";
 import {
   incidentAccess,
@@ -45,7 +45,7 @@ export async function canReadIncidentById({
   try {
     if (!user) {
       const anonymousRules = await auth.getAnonymousAccessRules();
-      if (!anonymousRules.includes("*") && !anonymousRules.includes(readRuleId)) {
+      if (!isRuleGranted({ granted: anonymousRules, rule: readRuleId })) {
         return false;
       }
       const visible = await auth.filterPublicObjectIds({
@@ -61,7 +61,7 @@ export async function canReadIncidentById({
       objectType: incidentResourceTypes.incident,
       objectIds: [incidentId],
       action: "read",
-      hasGlobalAccess: rules.includes("*") || rules.includes(readRuleId),
+      hasGlobalAccess: isRuleGranted({ granted: rules, rule: readRuleId }),
     });
     return accessible.includes(incidentId);
   } catch {

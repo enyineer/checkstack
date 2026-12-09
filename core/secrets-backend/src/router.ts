@@ -17,7 +17,11 @@ import {
   type SecretUsage,
   type SetBackendConfigInput,
 } from "@checkstack/secrets-common";
-import { extractErrorMessage, qualifyAccessRuleId } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  isRuleGranted,
+  qualifyAccessRuleId,
+} from "@checkstack/common";
 import { createFilterAccessibleIds } from "@checkstack/command-backend";
 import type { SecretBackendRegistry } from "./secret-backend-registry";
 import {
@@ -54,7 +58,7 @@ export function canSeeBackendConnectionMeta(
   if (!user) return false;
   if (user.type === "service") return true;
   const rules = user.accessRules ?? [];
-  return rules.includes("*") || rules.includes(QUALIFIED_MANAGE_RULE);
+  return isRuleGranted({ granted: rules, rule: QUALIFIED_MANAGE_RULE });
 }
 
 /**

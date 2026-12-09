@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import {
   Badge,
   Button,
@@ -37,6 +37,8 @@ export interface SourceInstanceListProps {
   typeIndex: Map<string, SourceTypeDescriptor>;
   /** Per-row manage verdict (ReBAC-aware), from the parent's useResourceAccess. */
   canManage: (id: string) => boolean;
+  /** Per-row operate verdict (test the connection), same source as `canManage`. */
+  canOperate: (id: string) => boolean;
 }
 
 /**
@@ -45,14 +47,26 @@ export interface SourceInstanceListProps {
  * manage actions (edit, delete, and - for webhook and push types - rotate the
  * secret/token). Push types show a "last received" liveness hint instead of the
  * run timestamp. Pull types expose an inline "Test connection" that reuses the
- * instance's stored secrets. All writes are gated on the per-row manage verdict.
+ * instance's stored secrets (operate level). Edits are gated on the per-row
+ * manage verdict; rotating a credential is an admin permission, gated on the
+ * rotate procedures themselves.
  */
 export function SourceInstanceList({
   sources,
   typeIndex,
   canManage,
+  canOperate,
 }: SourceInstanceListProps) {
   const client = usePluginClient(TelemetryApi);
+  const accessApi = useApi(accessApiRef);
+  // Rotating mints a credential that grants ingest access: an admin rule, global
+  // (not per source), so one verdict each serves every row.
+  const { allowed: canRotatePush } = accessApi.useProcedureAccess(
+    TelemetryApi.contract.rotatePushToken,
+  );
+  const { allowed: canRotateWebhook } = accessApi.useProcedureAccess(
+    TelemetryApi.contract.rotateWebhookSecret,
+  );
   const toast = useToast();
 
   const [editState, setEditState] = useState<{
@@ -195,9 +209,9 @@ export function SourceInstanceList({
                     <Pencil className="size-4" />
                   </Button>
                 )}
-                {manageable &&
-                  descriptor &&
-                  (isWebhookType(descriptor) || isPushType(descriptor)) && (
+                {descriptor &&
+                  ((isPushType(descriptor) && canRotatePush) ||
+                    (isWebhookType(descriptor) && canRotateWebhook)) && (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -224,7 +238,7 @@ export function SourceInstanceList({
               </div>
             </div>
 
-            {manageable && descriptor && isPullType(descriptor) && (
+            {canOperate(source.id) && descriptor && isPullType(descriptor) && (
               <TestConnectionButton
                 sourceTypeId={source.sourceTypeId}
                 config={source.config}

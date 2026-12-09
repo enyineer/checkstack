@@ -91,7 +91,7 @@ Posting an update with status `resolved` closes the incident:
 
 ## 8. Manage access to the incident
 
-By default, anyone with the global `incident.incidents.read` rule can see this incident. If the incident contains sensitive context (security disclosures, customer-identifying details), restrict it:
+By default, anyone with the global `incident.incident.read` rule (the **View incidents** capability) can see this incident, except one that is linked only to private systems they cannot read. Declaring, updating and resolving an incident needs the **Respond to incidents** capability (`incident.incident.operate`); scheduling nothing here changes, editing or deleting an incident needs **Manage incidents** (`incident.incident.manage`). Internal updates are visible to holders of **View internal incident updates** (`incident-internal.read`) and to managers. If the incident contains sensitive context (security disclosures, customer-identifying details), restrict it:
 
 1. Open the incident's page.
 2. Scroll to **Team access**.

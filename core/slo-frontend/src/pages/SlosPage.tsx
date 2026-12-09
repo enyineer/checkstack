@@ -34,6 +34,8 @@ import {
   toastError,
   toastSuccess,
   useToast,
+  HIDDEN_SYSTEM_LABEL,
+  resolveSystemLabel,
 } from "@checkstack/ui";
 import { Edit2, Plus, Trash2 } from "lucide-react";
 import { SloEditor } from "../components/SloEditor";
@@ -100,7 +102,7 @@ const SlosPageContent: React.FC = () => {
       .map((item) => ({
         objective: item.objective,
         view: sloRowView({ status: item.status }),
-        systemName: names.get(item.objective.systemId) ?? "Unknown system",
+        systemName: names.get(item.objective.systemId) ?? HIDDEN_SYSTEM_LABEL,
       }))
       .toSorted((a, b) => compareSloRows({ a, b }));
   }, [objectives, systems, systemFilter]);
@@ -271,8 +273,7 @@ const SlosPageContent: React.FC = () => {
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">System</span>
           <span className="font-mono">
-            {systems.find((system) => system.id === systemFilter)?.name ??
-              systemFilter}
+            {resolveSystemLabel({ systems, systemId: systemFilter })}
           </span>
           <Button
             variant="ghost"

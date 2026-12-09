@@ -74,5 +74,6 @@ export function projectIssuesForModel(output: unknown): unknown {
     checkedSources: data.checkedSources,
     inaccessibleSources: data.inaccessibleSources,
     failedSources: data.failedSources,
+    ...(data.sourceLabels ? { sourceLabels: data.sourceLabels } : {}),
   };
 }

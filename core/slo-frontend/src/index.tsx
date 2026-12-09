@@ -8,6 +8,7 @@ import {
   sloRoutes,
   pluginMetadata,
   sloAccess,
+  sloResourceTypes,
 } from "@checkstack/slo-common";
 import { sloSystemHubExtensions } from "./system-hub";
 import { SystemSloBadge } from "./components/SystemSloBadge";
@@ -44,6 +45,11 @@ export default createFrontendPlugin({
         })),
       // Read-gated; anonymous holds this by default (isPublic), admin-revocable.
       accessRule: sloAccess.slo.read,
+      // `getObjective` is object-scoped: a team grant on THIS objective opens
+      // it without the global read rule. (The overview stays global-only:
+      // `listObjectives` is a `global: true` read, so a capability there would
+      // reveal a page whose list call is refused.)
+      manageCapability: { objectType: sloResourceTypes.slo },
     },
   ],
   apis: [],

@@ -21,6 +21,7 @@ import {
 import {
   qualifyAccessRuleId,
   isAccessRuleSatisfied,
+  isRuleGranted,
   extractErrorMessage,
 } from "@checkstack/common";
 import {
@@ -227,11 +228,10 @@ async function assertTeamManagementAccess({
   // Services are trusted via middleware
   if (user?.type === "service") return;
 
-  const hasGlobalManage =
-    user?.accessRules?.includes("*") ||
-    user?.accessRules?.includes(
-      qualifyAccessRuleId(pluginMetadata, authAccess.teams.manage),
-    );
+  const hasGlobalManage = isRuleGranted({
+    granted: user?.accessRules ?? [],
+    rule: qualifyAccessRuleId(pluginMetadata, authAccess.teams.manage),
+  });
 
   if (hasGlobalManage) return; // Global manage allows all teams
 
@@ -477,11 +477,10 @@ export const createAuthRouter = (
     if (user?.type === "service") {
       // Trusted S2S caller; no directory restriction.
     } else {
-      const hasGlobalManage =
-        user?.accessRules?.includes("*") ||
-        user?.accessRules?.includes(
-          qualifyAccessRuleId(pluginMetadata, authAccess.teams.manage),
-        );
+      const hasGlobalManage = isRuleGranted({
+        granted: user?.accessRules ?? [],
+        rule: qualifyAccessRuleId(pluginMetadata, authAccess.teams.manage),
+      });
       if (!hasGlobalManage) {
         let managesAnyTeam = false;
         if (isRealUser(user)) {
@@ -2482,8 +2481,10 @@ export const createAuthRouter = (
     // global manage rule is `${objectType}.manage` by the RLAC keying convention
     // (resourceType `${pluginId}.${resource}` <-> rule id `${resource}.manage`).
     const rules = user?.accessRules ?? [];
-    const hasResourceManage =
-      rules.includes("*") || rules.includes(`${objectType}.manage`);
+    const hasResourceManage = isRuleGranted({
+      granted: rules,
+      rule: `${objectType}.manage`,
+    });
     const userTeamIds =
       user && (user.type === "user" || user.type === "application")
         ? await resolveUserTeamIds(user.id, user.type)
@@ -2885,6 +2886,24 @@ export const createAuthRouter = (
       const userTeamIds = await resolveUserTeamIds(user.id, user.type);
       if (userTeamIds.length === 0) return { types: [] };
       const types = await tupleStore.manageableTypesForTeams({ userTeamIds });
+      return { types };
+    },
+  );
+
+  // Sibling of `myManageableTypes` with a level and an object-grants-only switch.
+  const myAccessibleTypes = os.myAccessibleTypes.handler(
+    async ({ context, input }) => {
+      const user = context.user;
+      if (!user || (user.type !== "user" && user.type !== "application")) {
+        return { types: [] };
+      }
+      const userTeamIds = await resolveUserTeamIds(user.id, user.type);
+      if (userTeamIds.length === 0) return { types: [] };
+      const types = await tupleStore.manageableTypesForTeams({
+        userTeamIds,
+        action: input.action,
+        objectGrantsOnly: input.objectGrantsOnly,
+      });
       return { types };
     },
   );
@@ -3399,6 +3418,7 @@ export const createAuthRouter = (
     listTeamCreateGrants,
     canCreate,
     myManageableTypes,
+    myAccessibleTypes,
     listMyAccessibleResources,
     hasCreateCapability,
     authorizeCreate,

@@ -25,8 +25,10 @@ export const logstreamResourceTypes = {
  * - `read`: view a stream's metadata, events, patterns and aggregates. Not a
  *   default/public rule - log content can be sensitive, so streams are opt-in
  *   per team grant or global rule.
- * - `manage`: create/update/delete streams, mint and revoke source tokens, and
- *   edit sampling/retention config.
+ * - `operate`: mute or unmute a log pattern (reversible, alert-only).
+ * - `manage`: create/update/delete streams, define and hide patterns, link
+ *   streams to systems, and edit sampling/retention config. Ingest tokens live
+ *   on telemetry sources.
  */
 export const logstreamAccess = {
   ...accessPair(
@@ -35,9 +37,13 @@ export const logstreamAccess = {
       read: {
         description: "Read log streams, events, patterns and aggregates",
       },
+      operate: {
+        description:
+          "Mute or unmute a log pattern so its lines stop counting toward alerts",
+      },
       manage: {
         description:
-          "Manage log streams, including source tokens (Warning: source tokens grant ingest access to the stream) and sampling/retention settings",
+          "Manage log streams, their patterns, system links and sampling/retention settings",
       },
     },
     {

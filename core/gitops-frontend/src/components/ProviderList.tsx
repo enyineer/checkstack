@@ -112,7 +112,9 @@ export const ProviderList = () => {
     },
   });
 
-  const syncMutation = client.triggerSync.useMutation({
+  // Gate-fused: "sync now" is the operate level, so a responder can sync a
+  // provider they cannot edit.
+  const syncMutation = client.triggerSync.useGatedMutation({
     onSuccess: () => {
       toast.success("Sync triggered successfully");
       void refetch();
@@ -162,44 +164,53 @@ export const ProviderList = () => {
 
   type ProviderRow = (typeof providerRows)[number];
 
-  // Sync/edit/delete cluster, gated on manage, shared by the desktop row and
-  // the mobile card so the two stay in lock-step.
+  const canSync = syncMutation.allowed;
+
+  // Sync (operate) and edit/delete (manage) cluster, each action on its own
+  // gate, shared by the desktop row and the mobile card so the two stay in
+  // lock-step.
   const renderActions = ({ provider }: ProviderRow): ReactNode =>
-    canManage ? (
+    canSync || canManage ? (
       <RowActions>
-        <RowAction
-          icon={RefreshCw}
-          label="Trigger sync"
-          onClick={() => syncMutation.mutate({ providerId: provider.id })}
-        />
-        <RowAction
-          icon={Pencil}
-          label="Edit provider"
-          onClick={() => {
-            setEditingProvider({
-              id: provider.id,
-              type: provider.type,
-              target: provider.target,
-              pathPattern: provider.pathPattern,
-              baseUrl: provider.baseUrl ?? undefined,
-              syncInterval: provider.syncInterval,
-              deletionPolicy: provider.deletionPolicy,
-            });
-            setIsEditorOpen(true);
-          }}
-        />
-        <RowAction
-          icon={Trash2}
-          label="Delete provider"
-          tone="destructive"
-          onClick={() =>
-            setConfirmModal({
-              isOpen: true,
-              providerId: provider.id,
-              providerTarget: provider.target,
-            })
-          }
-        />
+        {canSync && (
+          <RowAction
+            icon={RefreshCw}
+            label="Trigger sync"
+            onClick={() => syncMutation.mutate({ providerId: provider.id })}
+          />
+        )}
+        {canManage && (
+          <RowAction
+            icon={Pencil}
+            label="Edit provider"
+            onClick={() => {
+              setEditingProvider({
+                id: provider.id,
+                type: provider.type,
+                target: provider.target,
+                pathPattern: provider.pathPattern,
+                baseUrl: provider.baseUrl ?? undefined,
+                syncInterval: provider.syncInterval,
+                deletionPolicy: provider.deletionPolicy,
+              });
+              setIsEditorOpen(true);
+            }}
+          />
+        )}
+        {canManage && (
+          <RowAction
+            icon={Trash2}
+            label="Delete provider"
+            tone="destructive"
+            onClick={() =>
+              setConfirmModal({
+                isOpen: true,
+                providerId: provider.id,
+                providerTarget: provider.target,
+              })
+            }
+          />
+        )}
       </RowActions>
     ) : null;
 
@@ -389,7 +400,7 @@ export const ProviderList = () => {
                         </div>
                       )}
                     </div>
-                    {canManage && (
+                    {(canSync || canManage) && (
                       <div className="mt-2 flex justify-end">
                         {renderActions(row)}
                       </div>

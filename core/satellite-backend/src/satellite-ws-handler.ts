@@ -212,6 +212,12 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
    * transport infrastructure, not state.
    */
   private connections = new Map<string, SatelliteConnection>();
+  /**
+   * Message handlers and disconnect mirrors still running on this pod. Tracked
+   * so a graceful shutdown can wait for them before the database closes
+   * (pod-local, in-flight work only, never a source of truth).
+   */
+  private inflight = new Set<Promise<unknown>>();
 
   constructor(
     private service: SatelliteService,
@@ -600,7 +606,10 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       }
     };
 
-    const onMessage = async (message: string) => {
+    const onMessage = (message: string): Promise<void> =>
+      this.track(processMessage(message));
+
+    const processMessage = async (message: string) => {
       try {
         await handleMessage(message);
       } catch (error) {
@@ -633,18 +642,20 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
           // "never connected" representation, but `lastConnectionEvent` stays
           // `"disconnected"` (non-null), so the entity still HAS state — the
           // read only omits a satellite whose `lastConnectionEvent` is null.
-          void this.connectionEntitySink
-            .mirror({
-              satelliteId: closedSatellite.id,
-              lastEvent: "disconnected",
-              lastHeartbeatAt: null,
-            })
-            .catch((error: unknown) => {
-              this.logger.error(
-                `Failed to mirror satellite-connection (disconnected) for ${closedSatellite.name}:`,
-                error,
-              );
-            });
+          void this.track(
+            this.connectionEntitySink
+              .mirror({
+                satelliteId: closedSatellite.id,
+                lastEvent: "disconnected",
+                lastHeartbeatAt: null,
+              })
+              .catch((error: unknown) => {
+                this.logger.error(
+                  `Failed to mirror satellite-connection (disconnected) for ${closedSatellite.name}:`,
+                  error,
+                );
+              }),
+          );
         }
       }
     };
@@ -1020,6 +1031,68 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
     } catch (error) {
       this.logger.error("Failed to resolve desired lockfile hash:", error);
       return undefined;
+    }
+  }
+
+  /** Registers an in-flight task so {@link shutdown} can wait for it. */
+  private track<T>(task: Promise<T>): Promise<T> {
+    this.inflight.add(task);
+    const forget = () => void this.inflight.delete(task);
+    task.then(forget, forget);
+    return task;
+  }
+
+  /**
+   * Graceful process shutdown. Sends every connected satellite a close frame
+   * (1001 "going away", so it reconnects to another pod at once), waits briefly
+   * for the sockets to close, then waits for the in-flight message handlers
+   * and the "disconnected" liveness mirrors so they are written before the
+   * database closes. Only this pod's own connections are touched. Idempotent.
+   */
+  async shutdown({
+    signal,
+    graceMs = 1500,
+  }: {
+    signal?: AbortSignal;
+    graceMs?: number;
+  } = {}): Promise<void> {
+    for (const { ws } of this.connections.values()) {
+      try {
+        ws.close(1001, "Server shutting down");
+      } catch {
+        // Already closing.
+      }
+    }
+    const graceEnd = Date.now() + graceMs;
+    while (
+      this.connections.size > 0 &&
+      Date.now() < graceEnd &&
+      !signal?.aborted
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    // A peer that never answers the close frame: record it as disconnected now.
+    const stragglers = [...this.connections.values()];
+    this.connections.clear();
+    for (const conn of stragglers) {
+      if (!this.connectionEntitySink) continue;
+      void this.track(
+        this.connectionEntitySink
+          .mirror({
+            satelliteId: conn.satellite.id,
+            lastEvent: "disconnected",
+            lastHeartbeatAt: null,
+          })
+          .catch((error: unknown) => {
+            this.logger.error(
+              `Failed to mirror satellite-connection (disconnected) for ${conn.satellite.name}:`,
+              error,
+            );
+          }),
+      );
+    }
+    while (this.inflight.size > 0 && !signal?.aborted) {
+      await Promise.allSettled(this.inflight);
     }
   }
 

@@ -4,7 +4,12 @@ import type { Dashboard } from "@checkstack/dashboards-common";
 import { ToolValidationError } from "@checkstack/ai-backend";
 import { createBuildingBlocksRegistry } from "../building-blocks";
 import { describeBuildingBlocks } from "./building-blocks-tool";
-import { createDashboardsProposeTool, type DashboardsProposeInput } from "./propose-tool";
+import {
+  createDashboardsProposeTool,
+  publicAccessWarnings,
+  type DashboardsProposeInput,
+} from "./propose-tool";
+import { defineCapabilities } from "@checkstack/common";
 import { buildDashboardsGuidance } from "./guidance";
 import { createInspectDashboardTool } from "./inspect-tool";
 import { appBaseUrl } from "./view-links";
@@ -47,6 +52,74 @@ const existing: Dashboard = {
   panels: [metricPanel({ id: "a" })],
   settings: { timeRange: { from: "now-6h", to: "now" }, refreshSeconds: 0 },
 };
+
+describe("describeBuildingBlocks: what each data source needs", () => {
+  it("names the capabilities a viewer needs, as the data source declares them", () => {
+    const capabilities = Object.values(
+      defineCapabilities(
+        { pluginId: "metricstream" },
+        {
+          view: {
+            title: "View metric streams",
+            description: "See metrics.",
+            level: "view",
+            rules: [],
+          },
+        },
+      ),
+    );
+    const blocks = describeBuildingBlocks({
+      registry: testRegistry(),
+      capabilities,
+    });
+    expect(blocks.dataSources[0].requiredCapabilities).toEqual([
+      { id: "metricstream.view", title: "View metric streams", publicSafe: false },
+    ]);
+  });
+});
+
+describe("propose: public dashboards", () => {
+  it("warns (never blocks) about data sources a guest cannot use", async () => {
+    const api = {
+      getPublicAccessGaps: async () => ({
+        gaps: [
+          {
+            source: "metricstream.metric",
+            label: "Metrics",
+            missing: [
+              { capabilityId: "metricstream.view", title: "View metric streams", publicSafe: false },
+            ],
+          },
+        ],
+      }),
+    };
+    const warnings = await publicAccessWarnings({
+      rpcClient: { forPlugin: () => api } as unknown as RpcClient,
+      panels: [metricPanel({ id: "p1" })],
+    });
+    expect(warnings).toEqual([
+      {
+        path: "visibility",
+        message:
+          "Metrics: guests need View metric streams (cannot be granted to guests).",
+      },
+    ]);
+  });
+
+  it("skips the advice when the check itself fails", async () => {
+    const api = {
+      getPublicAccessGaps: async () => {
+        throw new Error("boom");
+      },
+    };
+    expect(
+      await publicAccessWarnings({
+        rpcClient: { forPlugin: () => api } as unknown as RpcClient,
+        panels: [metricPanel({ id: "p1" })],
+      }),
+    ).toEqual([]);
+  });
+});
 
 describe("describeBuildingBlocks", () => {
   it("lists visualizations, data sources with JSON schemas and widgets", () => {

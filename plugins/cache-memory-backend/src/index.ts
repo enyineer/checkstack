@@ -1,13 +1,10 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { InMemoryCachePlugin } from "./plugin";
-import { cacheMemoryAccessRules } from "@checkstack/cache-memory-common";
 import { pluginMetadata } from "./plugin-metadata";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules(cacheMemoryAccessRules);
-
     env.registerInit({
       deps: {
         cachePluginRegistry: coreServices.cachePluginRegistry,

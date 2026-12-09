@@ -1,0 +1,177 @@
+import { isAccessRuleSatisfied, type AccessRule } from "@checkstack/common";
+
+/**
+ * A rule-driven fake of the frontend access API and plugin clients, for tests
+ * that prove a control is hidden without its access rule and shown with it.
+ *
+ * Every gate verdict is derived from the REAL contract metadata (`access` of the
+ * procedure a control calls), so a test fails when a control is gated on the
+ * wrong rule, not only when the component forgets to gate.
+ *
+ * ```ts
+ * const harness = createGateHarness();
+ * mock.module("@checkstack/frontend-api", () => ({
+ *   ...realFrontendApi,
+ *   useApi: harness.useApi,
+ *   usePluginClient: harness.usePluginClient,
+ * }));
+ * harness.hold(["gitops.provider.operate"]);
+ * ```
+ */
+
+/** The slice of an oRPC contract procedure the harness reads. */
+export interface ProcedureLike {
+  "~orpc": { meta: { access?: readonly AccessRule[] } };
+}
+
+/** The slice of a client definition (`XApi`) the harness reads. */
+export interface ClientDefinitionLike {
+  pluginId: string;
+  contract: Record<string, unknown>;
+}
+
+/** One recorded `mutate` / `mutateAsync` call. */
+export interface RecordedCall {
+  pluginId: string;
+  procedure: string;
+  input: unknown;
+}
+
+export interface GateHarness {
+  /** Replace the set of rule ids the fake caller holds (`"*"` allowed). */
+  hold: (rules: readonly string[]) => void;
+  /** Answers served by `useQuery` / `useGatedQuery`, keyed `"<pluginId>.<procedure>"`. */
+  setQueryData: (data: Record<string, unknown>) => void;
+  /** Register a value `useApi` returns for an api ref id (e.g. `core.auth`). */
+  setApi: (refId: string, value: unknown) => void;
+  /** Mutations the component fired, in order. */
+  calls: RecordedCall[];
+  /** Forget held rules, query data, apis and recorded calls (call in `beforeEach`). */
+  reset: () => void;
+  useApi: (ref: { id: string }) => unknown;
+  usePluginClient: (definition: ClientDefinitionLike) => unknown;
+}
+
+export function createGateHarness(): GateHarness {
+  let held: readonly string[] = [];
+  let queryData: Record<string, unknown> = {};
+  const apis = new Map<string, unknown>();
+  const calls: RecordedCall[] = [];
+
+  const ruleAllowed = (rule: AccessRule): boolean =>
+    isAccessRuleSatisfied([...held], rule);
+  const procedureAllowed = (procedure: ProcedureLike | undefined): boolean => {
+    const rule = procedure?.["~orpc"]?.meta?.access?.[0];
+    return rule === undefined ? true : ruleAllowed(rule);
+  };
+
+  const accessApi = {
+    useAccess: (rule: AccessRule) => ({
+      loading: false,
+      allowed: ruleAllowed(rule),
+    }),
+    useCanAccessType: ({ accessRule }: { accessRule: AccessRule }) => ({
+      loading: false,
+      allowed: ruleAllowed(accessRule),
+    }),
+    useSurfaceAccess: (procedure: ProcedureLike) => ({
+      loading: false,
+      allowed: procedureAllowed(procedure),
+    }),
+    useRouteAccess: ({ accessRule }: { accessRule?: AccessRule }) => ({
+      loading: false,
+      allowed: accessRule === undefined ? true : ruleAllowed(accessRule),
+    }),
+    useResourceAccess: ({ accessRule }: { accessRule: AccessRule }) => {
+      const hasGlobal = ruleAllowed(accessRule);
+      return { loading: false, hasGlobal, canAccess: () => hasGlobal };
+    },
+    useIsAuthenticated: () => ({ loading: false, isAuthenticated: true }),
+    useProcedureAccess: (procedure: ProcedureLike) => ({
+      loading: false,
+      allowed: procedureAllowed(procedure),
+    }),
+  };
+
+  const queryResult = (key: string) => ({
+    data: queryData[key],
+    isLoading: false,
+    isPending: false,
+    isFetching: false,
+    isError: false,
+    error: null,
+    refetch: async () => ({}),
+  });
+
+  const createClient = ({
+    pluginId,
+    contract,
+  }: ClientDefinitionLike): Record<string, unknown> => {
+    const client: Record<string, unknown> = {};
+    for (const procedure of Object.keys(contract)) {
+      const proc = contract[procedure] as ProcedureLike;
+      const key = `${pluginId}.${procedure}`;
+      const mutation = () => ({
+        isPending: false,
+        isSuccess: false,
+        isError: false,
+        error: null,
+        data: undefined,
+        reset: () => {},
+        mutate: (input: unknown) => {
+          calls.push({ pluginId, procedure, input });
+        },
+        mutateAsync: async (input: unknown) => {
+          calls.push({ pluginId, procedure, input });
+          return {};
+        },
+      });
+      client[procedure] = {
+        useQuery: () => queryResult(key),
+        useGatedQuery: () => ({
+          ...queryResult(key),
+          allowed: procedureAllowed(proc),
+          accessLoading: false,
+        }),
+        useMutation: mutation,
+        useGatedMutation: () => ({
+          ...mutation(),
+          allowed: procedureAllowed(proc),
+          accessLoading: false,
+        }),
+        call: async () => queryData[key] ?? {},
+      };
+    }
+    return client;
+  };
+
+  const clients = new Map<string, Record<string, unknown>>();
+
+  return {
+    hold: (rules) => {
+      held = rules;
+    },
+    setQueryData: (data) => {
+      queryData = data;
+    },
+    setApi: (refId, value) => {
+      apis.set(refId, value);
+    },
+    calls,
+    reset: () => {
+      held = [];
+      queryData = {};
+      apis.clear();
+      calls.length = 0;
+    },
+    useApi: (ref) => (ref.id === "core.access" ? accessApi : apis.get(ref.id)),
+    usePluginClient: (definition) => {
+      let client = clients.get(definition.pluginId);
+      if (!client) {
+        client = createClient(definition);
+        clients.set(definition.pluginId, client);
+      }
+      return client;
+    },
+  };
+}

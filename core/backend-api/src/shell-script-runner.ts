@@ -1,4 +1,5 @@
 import { spawn, type Subprocess } from "bun";
+import { trackSubprocess } from "./tracked-subprocess";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -249,7 +250,7 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
       // substitution, etc. — i.e. behave like a real shell script
       // rather than a single argv vector. The sandbox may prepend an
       // rlimit prelude (e.g. `prlimit --cpu=... --`) to the argv.
-      proc = spawn({
+      proc = trackSubprocess(spawn({
         cmd: hardening.wrapCmd(["sh", "-c", script]),
         // Default the CWD to the per-run scratch dir so unconfined runs still
         // write temp files somewhere disposable; an explicit caller `cwd` wins.
@@ -265,7 +266,7 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
         // creation. `hardening.uid` is observability-only. See wrapper.ts.
         stdout: "pipe",
         stderr: "pipe",
-      });
+      }));
 
       // Bounded-buffering capture: count bytes off stdout/stderr against the
       // shared `maxOutputBytes` budget and kill + flag the child the moment it

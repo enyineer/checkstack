@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
+import { healthcheckCapabilities } from "./capabilities";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -41,6 +42,7 @@ export const healthMetricsDataSourceSpec =
     produces: ["timeseries"],
     querySchema: HealthMetricsQuerySchema,
     requiredFields: [],
+    requiredCapabilities: [healthcheckCapabilities.viewStatus.id],
     ai: {
       useFor:
         "Latency, availability (successRate) and failures of a system's health checks. The first thing to chart for almost any system.",
@@ -69,6 +71,7 @@ export const healthStatusDataSourceSpec =
     produces: ["table"],
     querySchema: HealthStatusQuerySchema,
     requiredFields: [],
+    requiredCapabilities: [healthcheckCapabilities.viewStatus.id],
     ai: {
       useFor:
         "The current up/degraded/down state of a system and each of its checks, as colored tiles. A good top-left panel.",

@@ -96,6 +96,7 @@ export function createIncidentTriageSource({
 }): TriageIssueSource {
   return {
     sourceId: INCIDENT_SIGNAL_SOURCE_ID,
+    title: "Incidents",
     kind: "incident",
     accessRule: incidentAccess.incident.read,
     readAll: async () =>
@@ -176,6 +177,7 @@ export function createIncidentTaskSource({
 }): TriageTaskSource {
   return {
     sourceId: INCIDENT_SIGNAL_SOURCE_ID,
+    title: "Incidents",
     readForPrincipal: async ({ principal, systemIds }) => {
       const candidates = deriveStaleIncidentTasks({
         incidentsBySystem: await service.listOpenIncidentsBySystem(),
@@ -184,7 +186,7 @@ export function createIncidentTaskSource({
       });
       const { accessible, ids } = await filterAccessibleIds({
         principal,
-        accessRule: incidentAccess.incident.manage,
+        accessRule: incidentAccess.incident.operate,
         resourceType: incidentResourceTypes.incident,
         ids: candidates.map((t) => t.incidentId),
         resolver,

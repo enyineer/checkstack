@@ -54,17 +54,17 @@ const power: AuthUser = {
 };
 
 describe("agent loop tool gating (matrix #14)", () => {
-  test("the loop only offers resolver-allowed tools", () => {
+  test("the loop only offers resolver-allowed tools", async () => {
     const { resolver } = setup();
-    const offered = offeredTools({ principal: limited, resolver }).map((t) => t.name);
+    const offered = (await offeredTools({ principal: limited, resolver })).map((t) => t.name);
     expect(offered).toEqual(["incident_list"]);
     expect(offered).not.toContain("automation_propose");
     expect(offered).not.toContain("incident_delete");
   });
 
-  test("a model-requested tool OUTSIDE the principal's set is refused server-side", () => {
+  test("a model-requested tool OUTSIDE the principal's set is refused server-side", async () => {
     const { resolver, registry } = setup();
-    const d = disposeAgentTool({
+    const d = await disposeAgentTool({
       toolName: "automation_propose",
       principal: limited,
       resolver,
@@ -73,9 +73,9 @@ describe("agent loop tool gating (matrix #14)", () => {
     expect(d.kind).toBe("refused");
   });
 
-  test("an unknown tool name is refused", () => {
+  test("an unknown tool name is refused", async () => {
     const { resolver, registry } = setup();
-    const d = disposeAgentTool({
+    const d = await disposeAgentTool({
       toolName: "does.not.exist",
       principal: power,
       resolver,
@@ -84,9 +84,9 @@ describe("agent loop tool gating (matrix #14)", () => {
     expect(d.kind).toBe("refused");
   });
 
-  test("a read tool auto-runs", () => {
+  test("a read tool auto-runs", async () => {
     const { resolver, registry } = setup();
-    const d = disposeAgentTool({
+    const d = await disposeAgentTool({
       toolName: "incident_list",
       principal: limited,
       resolver,
@@ -95,9 +95,9 @@ describe("agent loop tool gating (matrix #14)", () => {
     expect(d.kind).toBe("run");
   });
 
-  test("a mutate tool requires a confirm card (never silently mutates)", () => {
+  test("a mutate tool requires a confirm card (never silently mutates)", async () => {
     const { resolver, registry } = setup();
-    const d = disposeAgentTool({
+    const d = await disposeAgentTool({
       toolName: "automation_propose",
       principal: power,
       resolver,
@@ -106,9 +106,9 @@ describe("agent loop tool gating (matrix #14)", () => {
     expect(d.kind).toBe("confirm");
   });
 
-  test("a destructive tool requires a confirm card", () => {
+  test("a destructive tool requires a confirm card", async () => {
     const { resolver, registry } = setup();
-    const d = disposeAgentTool({
+    const d = await disposeAgentTool({
       toolName: "incident_delete",
       principal: power,
       resolver,

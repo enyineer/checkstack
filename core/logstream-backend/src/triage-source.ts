@@ -50,6 +50,7 @@ export function createLogstreamTriageSourceFromReaders({
 }): TriageIssueSource {
   return createLinkedStreamTriageSource({
     sourceId: LOGSTREAM_TRIAGE_SOURCE_ID,
+    title: "Log streams",
     kind: "log_pattern",
     accessRule: logstreamAccess.read,
     resourceType: logstreamResourceTypes.stream,

@@ -432,6 +432,7 @@
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/integration-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/template-engine": "workspace:*",
         "@orpc/contract": "^1.15.7",
@@ -933,6 +934,7 @@
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
@@ -1217,7 +1219,9 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
@@ -1442,7 +1446,9 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
@@ -1518,7 +1524,9 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
@@ -1708,7 +1716,9 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
@@ -2233,7 +2243,9 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
       },
@@ -2740,6 +2752,7 @@
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "@types/react-dom": "^19.0.0",
         "typescript": "^5.7.2",
@@ -2781,6 +2794,7 @@
       "name": "@checkstack/test-utils-frontend",
       "version": "0.1.5",
       "dependencies": {
+        "@checkstack/common": "workspace:*",
         "@happy-dom/global-registrator": "^21.0.4",
         "@testing-library/dom": "^10.0.0",
         "@testing-library/jest-dom": "^6.0.0",

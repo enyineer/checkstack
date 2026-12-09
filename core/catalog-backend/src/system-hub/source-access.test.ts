@@ -39,22 +39,116 @@ function fakeAuth({
 }
 
 describe("resolveSourceAccess", () => {
-  describe("system-scoped sources (parentScope semantics)", () => {
-    it("is readable for every principal: system read is enforced by the procedure", async () => {
-      for (const user of [
-        undefined,
-        { type: "service" as const },
-        { type: "user" as const, id: "u1", accessRules: [] },
-      ]) {
-        expect(
-          await resolveSourceAccess({
-            access: { kind: "system" },
-            user,
-            auth: fakeAuth({ throws: true }),
-            systemId: "sys-1",
-          }),
-        ).toBe(true);
-      }
+  describe("delegated sources", () => {
+    it("reads nothing through the hub, so nothing is gated", async () => {
+      expect(
+        await resolveSourceAccess({
+          access: { kind: "delegated" },
+          user: undefined,
+          auth: fakeAuth({ throws: true }),
+          systemId: "sys-1",
+        }),
+      ).toBe(true);
+    });
+  });
+
+  describe("system-scoped sources (feature rule OR team grant on the system)", () => {
+    const featureRule = access("incident", "read", "Read incidents", {
+      pluginId: "incident",
+    });
+    const FEATURE = "incident.incident.read";
+    const gate = { kind: "system" as const, rule: featureRule };
+
+    it("holder of the feature rule: allowed", async () => {
+      expect(
+        await resolveSourceAccess({
+          access: gate,
+          user: { type: "user", id: "u1", accessRules: [FEATURE] },
+          auth: fakeAuth(),
+          systemId: "sys-1",
+        }),
+      ).toBe(true);
+    });
+
+    it("wildcard holder: allowed", async () => {
+      expect(
+        await resolveSourceAccess({
+          access: gate,
+          user: { type: "user", id: "u1", accessRules: ["*"] },
+          auth: fakeAuth(),
+          systemId: "sys-1",
+        }),
+      ).toBe(true);
+    });
+
+    it("system read without the feature rule and without a team grant: denied (the bypass)", async () => {
+      expect(
+        await resolveSourceAccess({
+          access: gate,
+          user: {
+            type: "user",
+            id: "u1",
+            accessRules: ["catalog.system.read"],
+          },
+          auth: fakeAuth(),
+          systemId: "sys-1",
+        }),
+      ).toBe(false);
+    });
+
+    it("team grant on the system without the feature rule: allowed for that system only", async () => {
+      const auth = fakeAuth({ grantedIds: ["sys-1"] });
+      const user = { type: "user" as const, id: "u1", accessRules: [] };
+      expect(
+        await resolveSourceAccess({ access: gate, user, auth, systemId: "sys-1" }),
+      ).toBe(true);
+      expect(
+        await resolveSourceAccess({ access: gate, user, auth, systemId: "sys-2" }),
+      ).toBe(false);
+      // The grant is asked about the SYSTEM type, never as a global holder.
+      expect(auth.calls[0]).toMatchObject({
+        objectType: "catalog.system",
+        action: "read",
+        hasGlobalAccess: false,
+      });
+    });
+
+    it("anonymous: needs the feature rule in the anonymous role", async () => {
+      expect(
+        await resolveSourceAccess({
+          access: gate,
+          user: undefined,
+          auth: fakeAuth({ anonymousRules: [FEATURE] }),
+          systemId: "sys-1",
+        }),
+      ).toBe(true);
+      expect(
+        await resolveSourceAccess({
+          access: gate,
+          user: undefined,
+          auth: fakeAuth({ anonymousRules: ["catalog.system.read"] }),
+          systemId: "sys-1",
+        }),
+      ).toBe(false);
+    });
+
+    it("service: trusted; auth errors fail closed", async () => {
+      expect(
+        await resolveSourceAccess({
+          access: gate,
+          user: { type: "service" },
+          auth: fakeAuth({ throws: true }),
+          systemId: "sys-1",
+        }),
+      ).toBe(true);
+      expect(
+        await resolveSourceAccess({
+          access: gate,
+          user: { type: "user", id: "u1", accessRules: [] },
+          auth: fakeAuth({ throws: true }),
+          systemId: "sys-1",
+        }),
+      ).toBe(false);
     });
   });
 

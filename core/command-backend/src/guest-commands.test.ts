@@ -37,3 +37,14 @@ describe("filterGuestCommands", () => {
     ).toEqual([systemResult]);
   });
 });
+
+describe("filterGuestCommands - level implication", () => {
+  test("a manage grant on the Anonymous role satisfies a read-gated command", () => {
+    expect(
+      filterGuestCommands({
+        items: [manageSlos],
+        anonymousRules: ["slo.slo.manage"],
+      }),
+    ).toEqual([manageSlos]);
+  });
+});

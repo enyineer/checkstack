@@ -36,8 +36,11 @@ export function useHealthMetricsData({
   const active = enabled && systemId !== "";
 
   // Always loaded: the check list both drives the "all checks" fan-out and
-  // names the series of a single selected check.
-  const configsQuery = client.getSystemConfigurations.useQuery(
+  // names the series of a single selected check. Read from the STATUS-level
+  // overview (names and ids only), not `getSystemConfigurations`, so a viewer
+  // who may see health status (but not check configuration) can render the
+  // chart.
+  const overviewQuery = client.getSystemHealthOverview.useQuery(
     { systemId },
     { enabled: active, placeholderData: keepPreviousData },
   );
@@ -46,9 +49,12 @@ export function useHealthMetricsData({
     () =>
       resolveTargetChecks({
         configurationId: query.configurationId,
-        configurations: configsQuery.data ?? [],
+        configurations: (overviewQuery.data?.checks ?? []).map((check) => ({
+          id: check.configurationId,
+          name: check.configurationName,
+        })),
       }),
-    [query.configurationId, configsQuery.data],
+    [query.configurationId, overviewQuery.data],
   );
 
   const startMs = timeRange.from.getTime();
@@ -113,7 +119,7 @@ export function useHealthMetricsData({
 
   return {
     frames,
-    isLoading: configsQuery.isLoading || history.isLoading,
-    error: configsQuery.error?.message ?? history.error,
+    isLoading: overviewQuery.isLoading || history.isLoading,
+    error: overviewQuery.error?.message ?? history.error,
   };
 }

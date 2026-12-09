@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { access } from "@checkstack/common";
+import { triageAccess } from "@checkstack/triage-common";
 import {
   allowedHomeViews,
   orderHomeViews,
@@ -105,5 +106,29 @@ describe("allowedHomeViews", () => {
       grantedRules: ["other.issues.read"],
     });
     expect(allowed.map((v) => v.id)).toEqual(["dashboard"]);
+  });
+});
+
+describe("guest Home: triage view for an Anonymous role holding View issues", () => {
+  const views = orderHomeViews({
+    views: [{ ...triage, accessRule: triageAccess.issues }, dashboard],
+  });
+
+  it("selects the triage view for a guest who may View issues", () => {
+    const allowed = allowedHomeViews({
+      views,
+      grantedRules: ["triage.issues.read"],
+    });
+    expect(selectHomeView({ views: allowed })?.id).toBe("triage");
+  });
+
+  it("keeps a guest without it on the dashboard view (the sign-in card)", () => {
+    const allowed = allowedHomeViews({
+      views,
+      grantedRules: ["catalog.system.read"],
+    });
+    expect(selectHomeView({ views: allowed, requested: "triage" })?.id).toBe(
+      "dashboard",
+    );
   });
 });

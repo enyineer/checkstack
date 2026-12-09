@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  accessApiRef,
   ExtensionComponent,
-  useApi,
   useSlotExtensions,
   type SlotExtensionEntry,
 } from "@checkstack/frontend-api";
@@ -14,6 +12,7 @@ import {
   type SystemOverviewCardContext,
 } from "@checkstack/catalog-common";
 import { Skeleton, cn } from "@checkstack/ui";
+import { useHubReadAccess } from "./hubReadGate";
 
 /** Cards that never report are revealed anyway after this long. */
 const CARD_GRACE_MS = 8000;
@@ -26,8 +25,7 @@ const GatedCard: React.FC<{
   extension: CardExtension;
   context: SystemOverviewCardContext;
 }> = ({ rule, extension, context }) => {
-  const accessApi = useApi(accessApiRef);
-  const { allowed, loading } = accessApi.useAccess(rule);
+  const { allowed, loading } = useHubReadAccess({ rule });
   const { onLoadingChange } = context;
   useEffect(() => {
     if (!loading && !allowed) onLoadingChange(extension.id, false);

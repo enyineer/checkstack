@@ -4,6 +4,7 @@ export {
   metricstreamAccessRules,
   metricstreamResourceTypes,
 } from "./access";
+export { metricstreamCapabilities } from "./capabilities";
 
 // Routes
 export { metricstreamRoutes } from "./routes";

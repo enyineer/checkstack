@@ -79,6 +79,10 @@ export const maintenanceContract = {
     // list returns the paginated `{ items: [...] }`; each item has a string `.id` that
     // equals the grant resourceId, so post-filter by `items`.
     instanceAccess: { listKey: "items" },
+    accessNote: {
+      summary:
+        "ADDITIONALLY an maintenance attached only to systems the caller cannot read (team-private) is omitted; an maintenance touching at least one readable system stays visible. Maintenances with no system follow their own grants.",
+    },
   })
     .input(ListMaintenancesInputSchema.optional())
     .output(PaginatedResult(MaintenanceWithSystemsSchema)),
@@ -106,6 +110,10 @@ export const maintenanceContract = {
     // Same per-id read post-filter as `listMaintenances`, so this can never be
     // more permissive than the list.
     instanceAccess: { listKey: "maintenances" },
+    accessNote: {
+      summary:
+        "ADDITIONALLY an maintenance attached only to systems the caller cannot read (team-private) is omitted; an maintenance touching at least one readable system stays visible. Maintenances with no system follow their own grants.",
+    },
   })
     .input(z.object({ ids: z.array(ResourceIdSchema).max(200) }))
     .output(z.object({ maintenances: z.array(z.object({ id: z.string() })) })),
@@ -128,8 +136,10 @@ export const maintenanceContract = {
       summary:
         "the base read is gated above; ADDITIONALLY the response is audience-" +
         "graded in the handler: internal-audience updates and edit history are " +
-        "shown only to a caller who can MANAGE the maintenance, everyone else sees " +
-        "the public-audience subset.",
+        "shown only to a caller who holds the View internal maintenance updates " +
+        "rule, can MANAGE the maintenance, or is a trusted service; everyone else sees " +
+        "the public-audience subset. A maintenance attached only to systems the " +
+        "caller cannot read (team-private) returns null, like an unknown id.",
     },
   })
     .input(z.object({ id: ResourceIdSchema }))
@@ -211,7 +221,7 @@ export const maintenanceContract = {
     ai: {
       effect: "read",
       description:
-        "Get the update timelines of several maintenances in one call, keyed by maintenance id. Find the ids with {{tool:maintenance.list}}; internal updates appear only for maintenances the caller can manage.",
+        "Get the update timelines of several maintenances in one call, keyed by maintenance id. Find the ids with {{tool:maintenance.list}}; internal updates appear only to callers allowed to see internal maintenance updates.",
     },
     operationType: "query",
     userType: "public",
@@ -221,7 +231,8 @@ export const maintenanceContract = {
       summary:
         "per-record read is gated above; ADDITIONALLY each maintenance's updates " +
         "are audience-graded in the handler - internal-audience updates appear " +
-        "only to a caller who can MANAGE that maintenance.",
+        "only to a caller who holds the View internal maintenance updates rule or " +
+        "can MANAGE that maintenance.",
     },
   })
     .route({ method: "POST" })
@@ -325,7 +336,7 @@ export const maintenanceContract = {
     ai: { coveredBy: "maintenance.addUpdate" },
     operationType: "mutation",
     userType: "authenticated",
-    access: [maintenanceAccess.maintenance.manage],
+    access: [maintenanceAccess.maintenance.operate],
     // OBJECT-scoped: input carries the maintenance id as `maintenanceId`.
     instanceAccess: { idParam: "maintenanceId" },
   })
@@ -346,8 +357,15 @@ export const maintenanceContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [maintenanceAccess.maintenance.manage],
+    access: [maintenanceAccess.maintenance.operate],
     instanceAccess: { idParam: "maintenanceId" },
+    accessNote: {
+      summary:
+        "ADDITIONALLY the handler lets a caller who can only RESPOND (operate " +
+        "without manage on the maintenance) edit just the updates they posted " +
+        "themselves; editing someone else's update needs MANAGE (global or a " +
+        "manager of the maintenance).",
+    },
   })
     .route({ method: "PATCH" })
     .input(EditMaintenanceUpdateInputSchema)
@@ -374,7 +392,7 @@ export const maintenanceContract = {
     ai: { coveredBy: "maintenance.close" },
     operationType: "mutation",
     userType: "authenticated",
-    access: [maintenanceAccess.maintenance.manage],
+    access: [maintenanceAccess.maintenance.operate],
     // OBJECT-scoped: pre-check the maintenance's own grant (G9 fix).
     instanceAccess: { idParam: "id" },
   })
@@ -386,7 +404,7 @@ export const maintenanceContract = {
     ai: { coveredBy: "maintenance.addLink" },
     operationType: "mutation",
     userType: "authenticated",
-    access: [maintenanceAccess.maintenance.manage],
+    access: [maintenanceAccess.maintenance.operate],
     // OBJECT-scoped: input carries the maintenance id as `maintenanceId`.
     instanceAccess: { idParam: "maintenanceId" },
   })
@@ -408,7 +426,7 @@ export const maintenanceContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [maintenanceAccess.maintenance.manage],
+    access: [maintenanceAccess.maintenance.operate],
     instanceAccess: { idParam: "maintenanceId" },
   })
     .route({ method: "PATCH" })
@@ -420,7 +438,7 @@ export const maintenanceContract = {
     ai: { coveredBy: "maintenance.removeLink" },
     operationType: "mutation",
     userType: "authenticated",
-    access: [maintenanceAccess.maintenance.manage],
+    access: [maintenanceAccess.maintenance.operate],
     // Object-scoped on the OWNING maintenance via `maintenanceId` (mirrors
     // addLink), so a team-scoped maintenance manager may remove links on their
     // own maintenance without the global rule. The handler additionally scopes
@@ -482,7 +500,7 @@ export const maintenanceContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [maintenanceAccess.maintenance.manage],
+    access: [maintenanceAccess.maintenance.operate],
     instanceAccess: { bulkManage: { idsParam: "ids" } },
   })
     .route({ method: "POST" })

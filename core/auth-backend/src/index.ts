@@ -12,6 +12,7 @@ import {
   createBackendPlugin,
   coreServices,
   coreHooks,
+  runOnce,
   authenticationStrategyServiceRef,
   assertMigrationChainFromV1,
   type AuthStrategy,
@@ -20,6 +21,7 @@ import {
 import {
   pluginMetadata,
   authAccessRules,
+  authCapabilities,
   authAccess,
   authContract,
   authRoutes,
@@ -204,6 +206,7 @@ export default createBackendPlugin({
     };
 
     env.registerAccessRules(authAccessRules);
+    env.registerCapabilities(Object.values(authCapabilities));
 
     env.registerExtensionPoint(betterAuthExtensionPoint, {
       addStrategy: (s) => {
@@ -425,6 +428,21 @@ export default createBackendPlugin({
     });
 
     // 3. Register Init logic
+    // The auth-settings reconcile poller (started in init). Stopping it on a
+    // graceful shutdown keeps a tick from reloading better-auth while the
+    // database is closing. Idempotent: shared by the shutdown hook and the
+    // plugin removal cleanup.
+    let reconcileTimer: ReturnType<typeof setInterval> | undefined;
+    const stopAuthReconcile = runOnce(async () => {
+      if (reconcileTimer) clearInterval(reconcileTimer);
+      reconcileTimer = undefined;
+    });
+    env.registerShutdownHook({
+      name: "stop-auth-settings-reconcile",
+      run: stopAuthReconcile,
+    });
+    env.registerCleanup(stopAuthReconcile);
+
     env.registerInit({
       schema,
       deps: {
@@ -950,7 +968,7 @@ export default createBackendPlugin({
             );
           }
         };
-        const reconcileTimer = setInterval(() => {
+        reconcileTimer = setInterval(() => {
           void reconcileAuth?.();
         }, AUTH_SETTINGS_RECONCILE_INTERVAL_MS);
         reconcileTimer.unref?.();
@@ -1090,7 +1108,7 @@ export default createBackendPlugin({
               route:
                 resolveRoute(authRoutes.routes.accessSection, { section: "users" }) +
                 "?action=create",
-              requiredAccessRules: [authAccess.users.create],
+              requiredAccessRules: [authAccess.users.manage],
             },
             {
               id: "roles",

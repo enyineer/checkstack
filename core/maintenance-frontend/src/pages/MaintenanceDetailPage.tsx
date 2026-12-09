@@ -47,6 +47,7 @@ import {
   MarkdownBlock,
   ReferencedItems,
   LinksEditor,
+  resolveSystemLabel,
 } from "@checkstack/ui";
 import { TeamAccessEditor } from "@checkstack/auth-frontend";
 import { MAINTENANCE_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
@@ -79,6 +80,11 @@ const MaintenanceDetailPageContent: React.FC = () => {
   // maintenance (global-manage users pass automatically). Gates the
   // "Complete" and "Add Update" actions.
   const { canAccess } = accessApi.useResourceAccess({
+    accessRule: maintenanceAccess.maintenance.operate,
+    objectType: maintenanceResourceTypes.maintenance,
+    resourceIds: [maintenanceId ?? ""],
+  });
+  const { canAccess: canManageMaintenance } = accessApi.useResourceAccess({
     accessRule: maintenanceAccess.maintenance.manage,
     objectType: maintenanceResourceTypes.maintenance,
     resourceIds: [maintenanceId ?? ""],
@@ -172,7 +178,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
   };
 
   const getSystemName = (systemId: string): string => {
-    return systems.find((s) => s.id === systemId)?.name ?? systemId;
+    return resolveSystemLabel({ systems, systemId });
   };
 
   if (!maintenanceId) {
@@ -204,7 +210,10 @@ const MaintenanceDetailPageContent: React.FC = () => {
   // Use 'from' query param for back navigation, fallback to first affected system
   const sourceSystemId = readFromSystemParam({ params: searchParams }) ??
     maintenance.systemIds[0];
+  // `canManage` = may respond (operate): complete, post updates, links.
   const canManage = canAccess(maintenanceId);
+  // The team access editor needs Manage.
+  const canAdminister = canManageMaintenance(maintenanceId);
   const canComplete =
     canManage &&
     maintenance.status !== "completed" &&
@@ -445,7 +454,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
 
         {/* Team access editor - self-persisting, managers only. Renders its own
             card (nothing when the maintenance is not team-scopable). */}
-        {canManage && (
+        {canAdminister && (
           <TeamAccessEditor
             resourceType="maintenance.maintenance"
             resourceId={maintenanceId}

@@ -1,5 +1,6 @@
 export * from "./schemas";
 export * from "./access";
+export { notificationCapabilities } from "./capabilities";
 export * from "./rpc-contract";
 export * from "./signals";
 export * from "./plugin-metadata";

@@ -118,3 +118,23 @@ describe("assertMayRemoveRoles", () => {
     ).not.toThrow();
   });
 });
+
+describe("rulesNotHeldByCaller - level implication", () => {
+  it("a caller holding x.manage holds x.read and x.operate", () => {
+    expect(
+      rulesNotHeldByCaller({
+        callerRules: ["a.thing.manage"],
+        rules: ["a.thing.read", "a.thing.operate"],
+      }),
+    ).toEqual([]);
+  });
+
+  it("a caller holding x.read does not hold x.manage", () => {
+    expect(
+      rulesNotHeldByCaller({
+        callerRules: ["a.thing.read"],
+        rules: ["a.thing.manage"],
+      }),
+    ).toEqual(["a.thing.manage"]);
+  });
+});

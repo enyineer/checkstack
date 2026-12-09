@@ -84,6 +84,7 @@ function buildRouter() {
     closeMaintenance,
     addUpdate,
     findExistingMaintenanceIds,
+    listSystemIdsByMaintenance: async () => new Map<string, string[]>(),
   } as unknown as Parameters<typeof createRouter>[0]["service"];
 
   // Fake entity handle: run apply directly (mirrors withEntityWrite's no-handle

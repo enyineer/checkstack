@@ -89,6 +89,7 @@ export function createOnCallTaskSource({
 }): TriageTaskSource {
   return {
     sourceId: CATALOG_ON_CALL_SOURCE_ID,
+    title: "On-call contacts",
     readForPrincipal: async ({ principal, systemIds }) => {
       if (principal.type !== "user") return { accessible: true, tasks: [] };
       const assignments = deriveOnCallAssignments({

@@ -24,7 +24,7 @@ import {
  */
 export const integrationContract = {
   // ==========================================================================
-  // PROVIDER DISCOVERY (Admin only)
+  // PROVIDER DISCOVERY (read)
   // ==========================================================================
 
   /** List all registered integration providers (connection-capable plugins) */
@@ -36,7 +36,7 @@ export const integrationContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [integrationAccess.manage],
+    access: [integrationAccess.read],
   }).output(z.array(IntegrationProviderInfoSchema)),
 
   /** Test a provider connection with given config */
@@ -62,7 +62,7 @@ export const integrationContract = {
     .output(TestConnectionResultSchema),
 
   // ==========================================================================
-  // CONNECTION MANAGEMENT (Admin only)
+  // CONNECTION MANAGEMENT (read the redacted list, manage to change)
   // ==========================================================================
 
   /** List all connections for a provider */
@@ -74,7 +74,9 @@ export const integrationContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [integrationAccess.manage],
+    // Read level: the preview is redacted (secret fields removed), so a viewer
+    // sees the integrations page read-only.
+    access: [integrationAccess.read],
   })
     .input(
       z.object({
@@ -86,11 +88,10 @@ export const integrationContract = {
 
   /**
    * List name-only connection summaries for a provider. Unlike
-   * `listConnections` (admin-only, returns the redacted config preview), this
-   * returns just `{ id, providerId, name }` and is callable by any
-   * authenticated principal - so an automation author who is NOT an integration
-   * admin can still discover which `connectionId` to wire into an integration
-   * action. Carries no config or secrets.
+   * `listConnections` (returns the redacted config preview), this returns just
+   * `{ id, providerId, name }` - so an automation author can discover which
+   * `connectionId` to wire into an integration action. Carries no config or
+   * secrets.
    */
   listConnectionSummaries: proc({
     ai: {
@@ -119,7 +120,7 @@ export const integrationContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [integrationAccess.manage],
+    access: [integrationAccess.read],
   })
     .input(
       z.object({
@@ -185,7 +186,8 @@ export const integrationContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [integrationAccess.manage],
+    // Operate level: testing a saved connection changes nothing.
+    access: [integrationAccess.operate],
   })
     .input(
       z.object({

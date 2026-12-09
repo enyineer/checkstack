@@ -307,6 +307,23 @@ ws://{backend-url}/api/signals/ws
 - **Authenticated connections** - receive every broadcast + private user channel
 - Authentication uses the session cookie (same as HTTP requests)
 
+### Closing and reconnecting
+
+When a backend pod shuts down (a rolling deploy) it sends a WebSocket close frame with code `1001` ("going away") on every open signal socket. A client must treat `1001` as a planned restart: reconnect right away, with a little random jitter, and do not count it as a failed attempt. `SignalProvider` does this; any other close reconnects with exponential backoff (1s, 2s, 4s, up to 30s).
+
+```ts
+import { computeReconnect } from "./reconnect-delay.logic";
+
+ws.addEventListener("close", (event) => {
+  const { delayMs, nextAttempts } = computeReconnect({
+    attempts,
+    closeCode: event.code, // 1001: reconnect within one second, backoff stays reset
+  });
+  attempts = nextAttempts;
+  setTimeout(connect, delayMs);
+});
+```
+
 ### Message Types
 
 #### Server → Client

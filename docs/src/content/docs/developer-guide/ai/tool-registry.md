@@ -188,7 +188,14 @@ const tools = resolver.resolveTools(principal); // tools the principal may see
 const ok = resolver.isAllowed({ principal, tool }); // re-checked at execute / apply
 ```
 
-This is the exact predicate `autoAuthMiddleware` applies to global rules, so the resolver can never surface a tool the handler would then reject, and a scope-narrowed principal (a strictly smaller `accessRules` set) can only ever see fewer tools. Team-scoped (instance) rules are not pre-filtered here; per-call team checks run handler-side. The handler is the single enforcement point: the resolver hiding a tool is defense in depth, not the authorization boundary.
+This sync form is the exact predicate `autoAuthMiddleware` applies to global rules. Every transport uses the async twins, which also offer a tool to a caller who lacks the global rule but holds a team grant that authorizes the procedure (the verdict the frontend's `useProcedureAccess` reaches):
+
+```ts
+const tools = await resolver.resolveToolsAsync(principal, { transport: "chat" });
+const ok = await resolver.isAllowedAsync({ principal, tool });
+```
+
+A projected tool carries a `teamGate` (`{ ruleId, objectType, action }`) derived from the procedure's `instanceAccess` with `resolveProcedureGate`; global-only procedures have none. A caller is offered a gated tool when the only rule they lack is the gate's rule and they hold a team grant of `objectType` (a creator grant counts, as for `typeScoped`). The grant lookup fails closed, and a scope-narrowed principal still sees only what its rules allow. The handler is the single enforcement point: the resolver is defense in depth, not the authorization boundary.
 
 ## The serializer
 

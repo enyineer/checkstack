@@ -3,7 +3,7 @@ import {
   type CatalogAccessAuth,
   type CatalogAccessCaller,
 } from "@checkstack/catalog-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
 import {
   pluginMetadata,
   sloAccess,
@@ -41,7 +41,7 @@ export async function readableObjectiveIds({
   try {
     if (!user) {
       const anon = await auth.getAnonymousAccessRules();
-      if (!anon.includes("*") && !anon.includes(ruleId)) return new Set();
+      if (!isRuleGranted({ granted: anon, rule: ruleId })) return new Set();
       // Anonymous holds no team grants: team-private objectives stay hidden.
       return new Set(
         await auth.filterPublicObjectIds({
@@ -58,7 +58,7 @@ export async function readableObjectiveIds({
         objectType: sloResourceTypes.slo,
         objectIds: unique,
         action: "read",
-        hasGlobalAccess: rules.includes("*") || rules.includes(ruleId),
+        hasGlobalAccess: isRuleGranted({ granted: rules, rule: ruleId }),
       }),
     );
   } catch {
@@ -104,4 +104,30 @@ export async function filterSloRowsForCaller<T>({
       systems.has(getSystemId(row)) &&
       (!objectives || !getObjectiveId || objectives.has(getObjectiveId(row))),
   );
+}
+
+/**
+ * Whether the caller may read the SYSTEM an objective belongs to. The
+ * per-objective reads (`getObjective`, `getDowntimeEvents`, `getDailySnapshots`)
+ * are scoped by the objective's own grant, which a team-private system does not
+ * imply, so the handler also requires system read: private systems propagate to
+ * their SLOs. An SLO has exactly one system, so "any linked system" is that one.
+ * Fails closed.
+ */
+export async function canReadObjectiveSystem({
+  user,
+  auth,
+  systemId,
+}: {
+  user: CatalogAccessCaller;
+  auth: CatalogAccessAuth;
+  systemId: string;
+}): Promise<boolean> {
+  const readable = await filterCatalogIdsForCaller({
+    user,
+    auth,
+    kind: "system",
+    ids: [systemId],
+  });
+  return readable.has(systemId);
 }

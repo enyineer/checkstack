@@ -71,7 +71,7 @@ Sign out and sign back in as a non-admin user who is a member of the team.
 What the user should see:
 
 - **Systems** lists only systems they can reach via:
-  - A role that grants the global `catalog.systems.read` rule (or the wildcard `*`).
+  - A role that grants the global `catalog.system.read` rule (or the wildcard `*`).
   - A team grant on a specific system.
 - Health-check configurations are filtered by their own team grant: the configuration list shows only those the user can reach via the global rule or a team grant.
 - Incidents and maintenances follow the same model: their lists are filtered, and a user with team `read` on the resource sees it. (A caller with neither the global rule nor any team grant for a resource type gets a clear "not authorized" error rather than a silently empty list.)

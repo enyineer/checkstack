@@ -4,6 +4,7 @@ import {
   pluginMetadata,
   REPORT_SEND_TIME_UTC,
   usageReportingAccessRules,
+  usageReportingCapabilities,
   usageReportingContract,
 } from "@checkstack/usage-reporting-common";
 import * as schema from "./schema";
@@ -23,6 +24,7 @@ import {
 } from "./facts";
 import { fingerprintError } from "./fingerprint";
 import { createUsageRecorder } from "./recorder";
+import { createStopAndFlush } from "./stop-and-flush";
 import { runDailyReport } from "./report-job";
 import { createUsageReportingRouter } from "./router";
 import { createUsageReportingService } from "./service";
@@ -52,6 +54,7 @@ export default createBackendPlugin({
 
   register(env) {
     env.registerAccessRules(usageReportingAccessRules);
+    env.registerCapabilities(Object.values(usageReportingCapabilities));
 
     // Domain plugins contribute sizes, gauges and counters through this point;
     // the registry exists from `register` so load order does not matter.
@@ -61,10 +64,16 @@ export default createBackendPlugin({
       registry.extensionPoint,
     );
 
-    const cleanups: Array<() => Promise<void>> = [];
-    env.registerCleanup(async () => {
-      for (const cleanup of cleanups.toReversed()) await cleanup();
+    // Stops the recorder and writes the buffered counters. Idempotent: runs on
+    // a graceful process shutdown (the shutdown hook) AND when the plugin is
+    // stopped or removed (the cleanup handler), whichever comes first.
+    const stopAndFlush = createStopAndFlush();
+    env.registerShutdownHook({
+      name: "flush-usage-counters",
+      timeoutMs: 5000,
+      run: stopAndFlush.run,
     });
+    env.registerCleanup(stopAndFlush.run);
 
     env.registerInit({
       schema,
@@ -161,10 +170,8 @@ export default createBackendPlugin({
         // Counters from contributing plugins land in the recorder's buffer.
         registry.attachSink(({ key, by }) => recorder.recordFeature({ key, by }));
         const stopRecorder = recorder.start();
-        // Write the buffered counters when the plugin is stopped or removed.
-        // (The platform has no process-level graceful-shutdown hook; this is
-        // the lifecycle the plugin API offers.)
-        cleanups.push(async () => {
+        // Write the buffered counters on shutdown or when the plugin is removed.
+        stopAndFlush.add(async () => {
           stopRecorder();
           await recorder.flush();
         });

@@ -23,7 +23,7 @@ const contracts = {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
         },
-        { pluginId: "test" },
+        { pluginId: "test-plugin" },
       ).read,
     ],
     instanceAccess: { listKey: "systems" },

@@ -85,6 +85,7 @@ export function createMaintenanceTriageSource({
 }): TriageIssueSource {
   return {
     sourceId: MAINTENANCE_SIGNAL_SOURCE,
+    title: "Maintenance",
     kind: "maintenance",
     accessRule: maintenanceAccess.maintenance.read,
     readAll: async () =>
@@ -222,6 +223,7 @@ export function createMaintenanceTaskSource({
 }): TriageTaskSource {
   return {
     sourceId: MAINTENANCE_SIGNAL_SOURCE,
+    title: "Maintenance",
     readForPrincipal: async ({ principal, systemIds }) => {
       const maintenances = await service.listMaintenances({
         status: "scheduled",

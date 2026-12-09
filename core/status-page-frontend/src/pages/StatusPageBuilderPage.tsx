@@ -38,7 +38,12 @@ import {
   ChevronDown,
   ChevronRight,
 } from "lucide-react";
-import { usePluginClient, useSlotExtensions } from "@checkstack/frontend-api";
+import {
+  usePluginClient,
+  useSlotExtensions,
+  useApi,
+  accessApiRef,
+} from "@checkstack/frontend-api";
 import { Link } from "react-router";
 import { useInitOnceForKey } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
@@ -910,9 +915,8 @@ function describeSubscriberScope(s: StatusPageSubscriber): string {
 
 /**
  * Admin panel listing a page's anonymous EMAIL subscribers (double-opt-in), with
- * per-row removal. Rendered inside the manage-gated builder, so it inherits the
- * page's `manage` capability; the backend list/delete procs are additionally
- * team-scoped by MANAGE on this page.
+ * per-row removal. Rendered only for callers holding the publication rule (the
+ * list/delete procedures are global-only).
  */
 const SubscribersSection: React.FC<{
   pageId: string;
@@ -1138,6 +1142,12 @@ export const StatusPageBuilderPage: React.FC = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const client = usePluginClient(StatusPageApi);
+  // Publishing, custom domains and subscribers are an admin rule (global),
+  // separate from editing the page, so derive the verdict from the procedure.
+  const accessApi = useApi(accessApiRef);
+  const { allowed: canPublish } = accessApi.useProcedureAccess(
+    StatusPageApi.contract.publishStatusPage,
+  );
 
   const {
     data: page,
@@ -1361,10 +1371,12 @@ export const StatusPageBuilderPage: React.FC = () => {
             >
               <Save className="mr-1.5 h-4 w-4" /> Save draft
             </Button>
-            <Button size="sm" onClick={publish} disabled={busy}>
-              <Send className="mr-1.5 h-4 w-4" />{" "}
-              {page.published ? "Publish changes" : "Publish"}
-            </Button>
+            {canPublish && (
+              <Button size="sm" onClick={publish} disabled={busy}>
+                <Send className="mr-1.5 h-4 w-4" />{" "}
+                {page.published ? "Publish changes" : "Publish"}
+              </Button>
+            )}
           </div>
         }
       >
@@ -1372,9 +1384,16 @@ export const StatusPageBuilderPage: React.FC = () => {
           {/* Builder */}
           <div className="space-y-4">
             <p className="text-xs text-muted-foreground">
-              <strong>Save draft</strong> stores your changes privately.{" "}
-              <strong>Publish</strong> makes the current draft public at{" "}
-              <code>/statuspage/view/{slug || "your-slug"}</code>.
+              <strong>Save draft</strong> stores your changes privately.
+              {canPublish ? (
+                <>
+                  {" "}
+                  <strong>Publish</strong> makes the current draft public at{" "}
+                  <code>/statuspage/view/{slug || "your-slug"}</code>.
+                </>
+              ) : (
+                <> Someone with the Publish status pages permission publishes it.</>
+              )}
             </p>
             <Card className="space-y-3 p-4">
               <div className="grid gap-3 sm:grid-cols-2">
@@ -1467,18 +1486,22 @@ export const StatusPageBuilderPage: React.FC = () => {
               </div>
             </Card>
 
-            <CustomDomainSection
-              pageId={id}
-              published={page.published}
-              customDomain={page.customDomain}
-            />
+            {canPublish && (
+              <>
+                <CustomDomainSection
+                  pageId={id}
+                  published={page.published}
+                  customDomain={page.customDomain}
+                />
 
-            <SubscribersSection
-              pageId={id}
-              enabled={page.emailSubscriptionsEnabled}
-              quota={page.emailSubscribersHourlyQuota}
-              verificationRequired={page.emailVerificationRequired}
-            />
+                <SubscribersSection
+                  pageId={id}
+                  enabled={page.emailSubscriptionsEnabled}
+                  quota={page.emailSubscribersHourlyQuota}
+                  verificationRequired={page.emailVerificationRequired}
+                />
+              </>
+            )}
 
             {blocks.map((block, i) => {
               const descriptor = widgetTypes.find((w) => w.id === block.type);

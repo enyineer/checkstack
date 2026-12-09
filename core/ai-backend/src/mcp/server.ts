@@ -355,20 +355,20 @@ export function createMcpRequestHandler({
    * mutate / destructive tool without a `dryRun` cannot go through propose/apply,
    * so it is not offered (every listed tool is callable).
    */
-  const listableTools = ({
+  const listableTools = async ({
     principal,
     policy,
   }: {
     principal: AuthUser;
     policy: McpWriteToolsPolicy;
-  }): RegisteredAiTool[] =>
-    resolver
-      .resolveTools(principal, { transport: "mcp" })
-      .filter(
+  }): Promise<RegisteredAiTool[]> =>
+    resolver.resolveToolsAsync(principal, { transport: "mcp" }).then((tools) =>
+      tools.filter(
         (tool) =>
           isEffectPermittedByPolicy({ effect: tool.effect, policy }) &&
           (tool.effect === "read" || tool.dryRun !== undefined),
-      );
+      ),
+    );
 
   const guidanceFor = ({
     principalTools,
@@ -386,7 +386,7 @@ export function createMcpRequestHandler({
    * `compact`: only the core tools, plus the gateway that calls the rest. Both
    * list `ai_getGuidance` when the principal has a guide to read.
    */
-  const listedDescriptors = ({
+  const listedDescriptors = async ({
     principal,
     policy,
     toolset,
@@ -394,8 +394,8 @@ export function createMcpRequestHandler({
     principal: AuthUser;
     policy: McpWriteToolsPolicy;
     toolset: McpToolset;
-  }): McpToolDescriptor[] => {
-    const listable = listableTools({ principal, policy });
+  }): Promise<McpToolDescriptor[]> => {
+    const listable = await listableTools({ principal, policy });
     const guidance =
       guidanceFor({ principalTools: listable }).length > 0
         ? [describeGetGuidanceTool()]
@@ -466,7 +466,7 @@ export function createMcpRequestHandler({
     const { topic } = GetGuidanceInputSchema.parse(validated.data);
     const policy = await readPolicy();
     const sections = guidanceFor({
-      principalTools: listableTools({ principal, policy }),
+      principalTools: await listableTools({ principal, policy }),
     });
     const section = sections.find(
       (candidate) => candidate.id === topic,
@@ -614,7 +614,7 @@ export function createMcpRequestHandler({
     // Resolver gate: the model can only call a tool the principal may see on
     // this transport. (Handler-side authz is the authority and re-runs below;
     // this gate refuses a misbehaving model server-side BEFORE re-entry.)
-    if (!resolver.isAllowed({ principal, tool, transport: "mcp" })) {
+    if (!(await resolver.isAllowedAsync({ principal, tool, transport: "mcp" }))) {
       return jsonResponse(rpcError(id, RPC_FORBIDDEN, `Forbidden: ${name}`), {
         status: 403,
       });
@@ -795,7 +795,7 @@ export function createMcpRequestHandler({
     switch (payload.method) {
       case "initialize": {
         const policy = await readPolicy();
-        const principalTools = listableTools({ principal, policy });
+        const principalTools = await listableTools({ principal, policy });
         const instructions = buildMcpInstructions({
           availableNames: new Set(principalTools.map((tool) => tool.name)),
           guidanceSections: guidanceFor({ principalTools }),
@@ -827,7 +827,7 @@ export function createMcpRequestHandler({
         const policy = await readPolicy();
         try {
           const { page, nextCursor } = paginated({
-            items: listedDescriptors({ principal, policy, toolset }),
+            items: await listedDescriptors({ principal, policy, toolset }),
             getKey: (descriptor) => descriptor.name,
             params,
           });

@@ -86,7 +86,8 @@ export type DismissedTip = z.infer<typeof DismissedTipSchema>;
  * Tips RPC Contract.
  *
  * All endpoints are scoped to the requesting user — there is no cross-user
- * read or admin surface.
+ * read or admin surface. Personal state: `access: []` is deliberate (no
+ * capability, nothing to grant).
  */
 export const tipsContract = {
   /** List tip IDs the current user has dismissed. */

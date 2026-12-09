@@ -8,7 +8,6 @@ import {
 import { SystemTabsSlot, CatalogApi } from "@checkstack/catalog-common";
 import {
   AnomalyApi,
-  anomalyAccess,
   anomalyRoutes,
   type AnomalyDto,
 } from "@checkstack/anomaly-common";
@@ -78,7 +77,7 @@ function AnomalyRow({
   isSuppressing: boolean;
   /** Whether the user may mute notifications (any logged-in user). */
   canMute: boolean;
-  /** Whether the user may suppress the anomaly (anomalyAccess.feed.manage). */
+  /** Whether the user may suppress the anomaly (anomalyAccess.feed.operate). */
   canManage: boolean;
 }) {
   const isSuspicious = anomaly.state === "suspicious";
@@ -248,13 +247,25 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
   const catalogClient = usePluginClient(CatalogApi);
   const toast = useToast();
   const accessApi = useApi(accessApiRef);
-  // Muting notifications is a per-user preference any LOGGED-IN user may set
-  // (contract: userType "user", access []), so it is gated on authentication,
-  // not on manage. Suppressing an anomaly is an operator action gated on
-  // anomalyAccess.feed.manage. Anonymous visitors get neither. The server
-  // enforces both regardless.
-  const { isAuthenticated: canMute } = accessApi.useIsAuthenticated();
-  const { allowed: canManage } = accessApi.useAccess(anomalyAccess.feed.manage);
+  // Muting notifications is a per-user preference (contract: userType "user"):
+  // anyone who may see this system's anomalies may mute them for themselves,
+  // so it is gated on the procedure's own verdict (anomaly read + system read),
+  // never on the operate rule. Suppressing an anomaly is an OPERATE action for
+  // everyone, derived from `suppressAnomaly` below. Anonymous visitors get
+  // neither. The server enforces both regardless.
+  const { isAuthenticated } = accessApi.useIsAuthenticated();
+  const { allowed: muteAllowed } = accessApi.useProcedureAccess(
+    AnomalyApi.contract.muteAnomalyNotification,
+    { systemId: system.id },
+  );
+  const canMute = isAuthenticated && muteAllowed;
+  // Suppress/unsuppress gate DERIVED from the procedure: a holder of the
+  // operate rule (or a manager of THIS system via a team grant) with read
+  // access to the system may suppress.
+  const { allowed: canManage } = accessApi.useProcedureAccess(
+    AnomalyApi.contract.suppressAnomaly,
+    { systemId: system.id },
+  );
 
   // Fetch only active anomalies — exclude recovered ones.
   // Two queries with React Query deduplication: confirmed anomalies + suspicious.

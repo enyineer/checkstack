@@ -64,9 +64,9 @@ export function deriveDependencySignals({
           ? `${upstreamCount} upstream ${upstreamCount === 1 ? "system" : "systems"} affected`
           : undefined,
       href: resolveRoute(dependencyRoutes.routes.map),
-      // The dependency map is gated by its own rule; users who can see the
-      // warning (dependency.read) but not the map get plain text, not a link.
-      accessRule: dependencyAccess.map,
+      // The map needs the same rule as the warning (dependency.read), so the
+      // link is shown to everyone who can see the warning.
+      accessRule: dependencyAccess.dependency.read,
       iconName: "GitBranch",
     };
     result[systemId] = [signal];

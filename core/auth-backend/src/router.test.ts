@@ -82,9 +82,9 @@ describe("Auth Router", () => {
 
   const mockAccessRuleRegistry = {
     getAccessRules: () => [
-      { id: "auth-backend.users.read", description: "List all users" },
-      { id: "auth-backend.users.manage", description: "Delete users" },
-      { id: "auth-backend.roles.read", description: "Read and list roles" },
+      { id: "auth.users.read", description: "List all users" },
+      { id: "auth.users.manage", description: "Delete users" },
+      { id: "auth.roles.read", description: "Read and list roles" },
     ],
   };
 
@@ -1107,7 +1107,7 @@ describe("Auth Router", () => {
       {
         name: "Custom Role",
         description: "A custom role",
-        accessRules: ["auth-backend.users.read"],
+        accessRules: ["auth.users.read"],
       },
       { context },
     );
@@ -1140,7 +1140,7 @@ describe("Auth Router", () => {
     const nonAdminWithRole = {
       type: "user" as const,
       id: "non-admin-user",
-      accessRules: ["test-plugin.roles.delete.manage"],
+      accessRules: ["auth.roles.manage"],
       roles: ["custom-role"],
     } as ReturnType<typeof createMockRpcContext>["user"];
     const context = createMockRpcContext({ user: nonAdminWithRole });
@@ -1169,7 +1169,7 @@ describe("Auth Router", () => {
 
     const result = await call(router.getAccessRules, undefined, { context });
     expect(
-      result.some((r: { id: string }) => r.id === "auth-backend.users.read"),
+      result.some((r: { id: string }) => r.id === "auth.users.read"),
     ).toBe(true);
   });
 
@@ -1434,12 +1434,11 @@ describe("Auth Router", () => {
   });
 
   describe("delegation guard (no privilege escalation)", () => {
-    // `createMockRpcContext` runs the procedures as the "test-plugin" plugin,
-    // so the contract's rules are qualified with that id here.
-    const testPlugin = { ...pluginMetadata, pluginId: "test-plugin" };
+    // A rule is qualified by the plugin that owns it, here `auth`.
+    const testPlugin = pluginMetadata;
     const usersManage = qualifyAccessRuleId(testPlugin, authAccess.users.manage);
-    const rolesCreate = qualifyAccessRuleId(testPlugin, authAccess.roles.create);
-    const rolesUpdate = qualifyAccessRuleId(testPlugin, authAccess.roles.update);
+    const rolesCreate = qualifyAccessRuleId(testPlugin, authAccess.roles.manage);
+    const rolesUpdate = rolesCreate;
     const applicationsRule = qualifyAccessRuleId(
       testPlugin,
       authAccess.applications,
@@ -1522,7 +1521,7 @@ describe("Auth Router", () => {
           router.createRole,
           {
             name: "Escalated",
-            accessRules: ["auth-backend.users.manage"],
+            accessRules: ["auth.users.manage"],
           },
           { context },
         ),
@@ -1531,11 +1530,11 @@ describe("Auth Router", () => {
 
     it("createRole: a delegated role creator may grant a subset of their rules", async () => {
       const context = createMockRpcContext({
-        user: delegate([rolesCreate, "auth-backend.users.read"]),
+        user: delegate([rolesCreate, "auth.users.read"]),
       });
       await call(
         router.createRole,
-        { name: "Readers", accessRules: ["auth-backend.users.read"] },
+        { name: "Readers", accessRules: ["auth.users.read"] },
         { context },
       );
     });
@@ -1551,7 +1550,7 @@ describe("Auth Router", () => {
           {
             id: "ops",
             name: "Ops",
-            accessRules: ["auth-backend.users.manage"],
+            accessRules: ["auth.users.manage"],
           },
           { context },
         ),
@@ -1561,14 +1560,14 @@ describe("Auth Router", () => {
     it("updateRole: a delegated role editor may keep rules already on the role", async () => {
       const context = createMockRpcContext({ user: delegate([rolesUpdate]) });
       selectOnce([{ id: "ops", name: "Ops" }]);
-      selectOnce([{ accessRuleId: "auth-backend.users.manage" }]);
+      selectOnce([{ accessRuleId: "auth.users.manage" }]);
 
       await call(
         router.updateRole,
         {
           id: "ops",
           name: "Ops renamed",
-          accessRules: ["auth-backend.users.manage"],
+          accessRules: ["auth.users.manage"],
         },
         { context },
       );

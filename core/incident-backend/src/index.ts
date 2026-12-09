@@ -13,6 +13,7 @@ import {
 } from "@checkstack/triage-backend";
 import {
   incidentAccessRules,
+  incidentCapabilities,
   incidentAccess,
   incidentResourceTypes,
   pluginMetadata,
@@ -91,6 +92,7 @@ export default createBackendPlugin({
       .registerFeatureCounter({ name: "incidents_opened" }, pluginMetadata);
 
     env.registerAccessRules(incidentAccessRules);
+    env.registerCapabilities(Object.values(incidentCapabilities));
     env.registerSubscriptionSpecs([
       incidentSystemSubscription,
       incidentGroupSubscription,
@@ -306,7 +308,7 @@ export default createBackendPlugin({
               iconName: "CircleAlert",
               route:
                 resolveRoute(incidentRoutes.routes.overview) + "?action=create",
-              requiredAccessRules: [incidentAccess.incident.manage],
+              requiredAccessRules: [incidentAccess.incident.operate],
               // Team-scoped: a team that may create/manage incidents sees this
               // even without the global rule (see command-common filterByAccessRules).
               manageCapability: { objectType: incidentResourceTypes.incident },

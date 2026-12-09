@@ -15,7 +15,6 @@ import {
 import { useSignal } from "@checkstack/signal-frontend";
 import {
   ScriptPackagesApi,
-  scriptPackagesAccess,
   PackageVersionSchema,
   SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL,
   auditSeverityToKind,
@@ -86,8 +85,10 @@ function mbToBytes(value: number): number {
 const SettingsContent: React.FC = () => {
   const client = usePluginClient(ScriptPackagesApi);
   const accessApi = useApi(accessApiRef);
-  const { allowed, loading: accessLoading } = accessApi.useAccess(
-    scriptPackagesAccess.manage,
+  // The page is readable with the read rule (derived from the list procedure);
+  // every control that changes something is gated by its own mutation below.
+  const { allowed, loading: accessLoading } = accessApi.useProcedureAccess(
+    ScriptPackagesApi.contract.listPackages,
   );
 
   const packagesQuery = client.listPackages.useQuery();
@@ -118,16 +119,16 @@ const SettingsContent: React.FC = () => {
     void auditQuery.refetch();
   });
 
-  const addMutation = client.addPackage.useMutation();
-  const removeMutation = client.removePackage.useMutation();
-  const setEnabledMutation = client.setPackageEnabled.useMutation();
-  const installMutation = client.installNow.useMutation();
-  const migrateMutation = client.migrateStorage.useMutation();
-  const gcMutation = client.gcBlobs.useMutation();
-  const setRegistryMutation = client.setRegistryConfig.useMutation();
-  const setSizeCapMutation = client.setSizeCapConfig.useMutation();
-  const setStorageBackendMutation = client.setStorageBackend.useMutation();
-  const auditMutation = client.auditNow.useMutation();
+  const addMutation = client.addPackage.useGatedMutation();
+  const removeMutation = client.removePackage.useGatedMutation();
+  const setEnabledMutation = client.setPackageEnabled.useGatedMutation();
+  const installMutation = client.installNow.useGatedMutation();
+  const migrateMutation = client.migrateStorage.useGatedMutation();
+  const gcMutation = client.gcBlobs.useGatedMutation();
+  const setRegistryMutation = client.setRegistryConfig.useGatedMutation();
+  const setSizeCapMutation = client.setSizeCapConfig.useGatedMutation();
+  const setStorageBackendMutation = client.setStorageBackend.useGatedMutation();
+  const auditMutation = client.auditNow.useGatedMutation();
 
   const { isLowPower } = usePerformance();
   const [name, setName] = React.useState("");
@@ -362,20 +363,22 @@ const SettingsContent: React.FC = () => {
               status={installStatusKind(installState?.status)}
               label={installState?.status ?? "unknown"}
             />
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleInstall}
-              disabled={
-                installMutation.isPending ||
-                installState?.status === "installing"
-              }
-            >
-              <Download className="h-4 w-4" />
-              {installState?.status === "installing"
-                ? "Installing…"
-                : "Install now"}
-            </Button>
+            {installMutation.allowed && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleInstall}
+                disabled={
+                  installMutation.isPending ||
+                  installState?.status === "installing"
+                }
+              >
+                <Download className="h-4 w-4" />
+                {installState?.status === "installing"
+                  ? "Installing…"
+                  : "Install now"}
+              </Button>
+            )}
           </>
         }
       >
@@ -404,21 +407,23 @@ const SettingsContent: React.FC = () => {
         hero={String(auditAdvisories.length)}
         caption={auditAdvisories.length === 0 ? "clean" : "open advisories"}
         trailing={
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={handleAudit}
-            disabled={auditMutation.isPending || migrating}
-          >
-            <RefreshCw
-              className={cn(
-                "h-4 w-4",
-                auditMutation.isPending && !isLowPower && "animate-spin",
-              )}
-            />
-            {auditMutation.isPending ? "Auditing…" : "Audit now"}
-          </Button>
+          auditMutation.allowed ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={handleAudit}
+              disabled={auditMutation.isPending || migrating}
+            >
+              <RefreshCw
+                className={cn(
+                  "h-4 w-4",
+                  auditMutation.isPending && !isLowPower && "animate-spin",
+                )}
+              />
+              {auditMutation.isPending ? "Auditing…" : "Audit now"}
+            </Button>
+          ) : undefined
         }
         meta={
           <>
@@ -519,6 +524,7 @@ const SettingsContent: React.FC = () => {
         description="Pinned, lightweight pure-JS packages scripts may import. Disable a package to keep its pin without installing it."
       >
         <div className="space-y-4">
+          {addMutation.allowed && (
           <div className="flex items-end gap-2">
             <div className="flex-1">
               <Label htmlFor="pkg-name">Package</Label>
@@ -573,7 +579,8 @@ const SettingsContent: React.FC = () => {
               Add
             </Button>
           </div>
-          {versionError && (
+          )}
+          {addMutation.allowed && versionError && (
             <p className="text-xs text-destructive">{versionError}</p>
           )}
 
@@ -590,21 +597,34 @@ const SettingsContent: React.FC = () => {
                     {pkg.name}@{pkg.version}
                   </span>
                   <div className="flex shrink-0 items-center gap-2">
-                    <Toggle
-                      checked={pkg.enabled}
-                      onCheckedChange={(enabled) =>
-                        setEnabledMutation.mutate({ name: pkg.name, enabled })
-                      }
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive"
-                      onClick={() => removeMutation.mutate({ name: pkg.name })}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    {setEnabledMutation.allowed ? (
+                      <Toggle
+                        checked={pkg.enabled}
+                        onCheckedChange={(enabled) =>
+                          setEnabledMutation.mutate({ name: pkg.name, enabled })
+                        }
+                      />
+                    ) : (
+                      <StatusBadge
+                        size="sm"
+                        status={pkg.enabled ? "up" : "paused"}
+                        label={pkg.enabled ? "Enabled" : "Disabled"}
+                      />
+                    )}
+                    {removeMutation.allowed && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive"
+                        aria-label={`Remove ${pkg.name}`}
+                        onClick={() =>
+                          removeMutation.mutate({ name: pkg.name })
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </SurfaceListRow>
               ))}
@@ -635,6 +655,7 @@ const SettingsContent: React.FC = () => {
                     id="registry-url"
                     value={registryUrl}
                     onChange={(e) => setRegistryUrl(e.target.value)}
+                    disabled={!setRegistryMutation.allowed}
                     placeholder="https://registry.npmjs.org/"
                     className="font-mono"
                   />
@@ -643,12 +664,14 @@ const SettingsContent: React.FC = () => {
                   <Toggle
                     checked={ignoreScripts}
                     onCheckedChange={setIgnoreScripts}
+                    disabled={!setRegistryMutation.allowed}
                     aria-label="Ignore install scripts"
                   />
                   <span className="text-muted-foreground">
                     Ignore install scripts
                   </span>
                 </div>
+                {setRegistryMutation.allowed && (
                 <div>
                   <Label htmlFor="registry-token">Auth token</Label>
                   <Input
@@ -663,6 +686,8 @@ const SettingsContent: React.FC = () => {
                     }
                   />
                 </div>
+                )}
+                {setRegistryMutation.allowed && (
                 <div className="flex items-center gap-2">
                   <Button
                     type="button"
@@ -686,6 +711,7 @@ const SettingsContent: React.FC = () => {
                     </Button>
                   )}
                 </div>
+                )}
               </AccordionContent>
             </AccordionItem>
 
@@ -713,7 +739,7 @@ const SettingsContent: React.FC = () => {
                     <Select
                       value={storageBackend}
                       onValueChange={setStorageBackend}
-                      disabled={migrating}
+                      disabled={migrating || !setStorageBackendMutation.allowed}
                     >
                       <SelectTrigger id="active-backend">
                         <SelectValue placeholder="Select backend" />
@@ -727,6 +753,7 @@ const SettingsContent: React.FC = () => {
                       </SelectContent>
                     </Select>
                   </div>
+                  {setStorageBackendMutation.allowed && (
                   <Button
                     type="button"
                     onClick={handleSaveStorageBackend}
@@ -739,6 +766,7 @@ const SettingsContent: React.FC = () => {
                   >
                     Set active
                   </Button>
+                  )}
                   {migrating && (
                     <Badge variant="secondary">
                       <RefreshCw
@@ -774,7 +802,7 @@ const SettingsContent: React.FC = () => {
                 {/* Migrate: copy all blobs to a target backend, then flip.
                     Guarded by a confirmation modal so the destructive flow
                     is never a single stray click. */}
-                {migrationTargets.length > 0 && (
+                {migrateMutation.allowed && migrationTargets.length > 0 && (
                   <div className="flex items-end gap-2">
                     <div className="w-48">
                       <Label htmlFor="migrate-target">Migrate blobs to</Label>
@@ -834,6 +862,7 @@ const SettingsContent: React.FC = () => {
                       min={1}
                       value={warnMb}
                       onChange={(e) => setWarnMb(e.target.value)}
+                      disabled={!setSizeCapMutation.allowed}
                       placeholder="150"
                     />
                   </div>
@@ -845,9 +874,11 @@ const SettingsContent: React.FC = () => {
                       min={1}
                       value={blockMb}
                       onChange={(e) => setBlockMb(e.target.value)}
+                      disabled={!setSizeCapMutation.allowed}
                       placeholder="300"
                     />
                   </div>
+                  {setSizeCapMutation.allowed && (
                   <Button
                     type="button"
                     onClick={handleSaveSizeCap}
@@ -859,6 +890,7 @@ const SettingsContent: React.FC = () => {
                   >
                     Save thresholds
                   </Button>
+                  )}
                 </div>
               </AccordionContent>
             </AccordionItem>
@@ -898,16 +930,18 @@ const SettingsContent: React.FC = () => {
                     {formatBytes(blobGc.totalBytesReclaimed)}
                   </div>
                 )}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleGc}
-                  disabled={gcMutation.isPending || migrating}
-                >
-                  <Recycle className="h-4 w-4" />
-                  {gcMutation.isPending ? "Cleaning up…" : "Run cleanup now"}
-                </Button>
+                {gcMutation.allowed && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleGc}
+                    disabled={gcMutation.isPending || migrating}
+                  >
+                    <Recycle className="h-4 w-4" />
+                    {gcMutation.isPending ? "Cleaning up…" : "Run cleanup now"}
+                  </Button>
+                )}
               </AccordionContent>
             </AccordionItem>
 
@@ -956,6 +990,8 @@ const SettingsContent: React.FC = () => {
 /**
  * Admin Settings -> Script Packages page. Curates the pinned allowlist,
  * shows install state + size, summarises registry / storage config, and
- * surfaces per-satellite sync status. Gated by `script-packages.manage`.
+ * surfaces per-satellite sync status. Readable with `script-packages.read`;
+ * every control that changes something is gated on its own procedure
+ * (`script-packages.manage`).
  */
 export const ScriptPackagesSettingsPage = wrapInSuspense(SettingsContent);

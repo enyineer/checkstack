@@ -11,12 +11,23 @@ import {
   filterByAudience,
   scopeEditHistory,
   resolveMaintenanceAudience,
+  resolveMaintenanceManage,
+  canEditMaintenanceUpdate,
   type ReadAudience,
 } from "./read-visibility";
 
 const MANAGE_ID = qualifyAccessRuleId(
   pluginMetadata,
   maintenanceAccess.maintenance.manage,
+);
+
+const INTERNAL_ID = qualifyAccessRuleId(
+  pluginMetadata,
+  maintenanceAccess.internal,
+);
+const OPERATE_ID = qualifyAccessRuleId(
+  pluginMetadata,
+  maintenanceAccess.maintenance.operate,
 );
 
 /** Auth stub whose `check` returns a fixed verdict. */
@@ -148,5 +159,79 @@ describe("resolveMaintenanceAudience", () => {
         maintenanceId: "m1",
       }),
     ).toBe("authenticated");
+  });
+});
+
+describe("internal detail is its own rule (View internal maintenance updates)", () => {
+  test("holding only the internal rule => manager audience (sees internal)", async () => {
+    const user: RealUser = { type: "user", id: "u1", accessRules: [INTERNAL_ID] };
+    expect(
+      await resolveMaintenanceAudience({
+        context: { user, auth: fakeAuth(false) },
+        maintenanceId: "m1",
+      }),
+    ).toBe("manager");
+  });
+
+  test("responding (operate) alone does NOT reveal internal detail", async () => {
+    const user: RealUser = { type: "user", id: "u1", accessRules: [OPERATE_ID] };
+    expect(
+      await resolveMaintenanceAudience({
+        context: { user, auth: fakeAuth(false) },
+        maintenanceId: "m1",
+      }),
+    ).toBe("authenticated");
+  });
+
+  test("the internal rule does not make the caller a manager", async () => {
+    const user: RealUser = {
+      type: "user",
+      id: "u1",
+      accessRules: [INTERNAL_ID, OPERATE_ID],
+    };
+    expect(
+      await resolveMaintenanceManage({
+        context: { user, auth: fakeAuth(false) },
+        maintenanceId: "m1",
+      }),
+    ).toBe(false);
+  });
+
+  test("global manage and a team grant both manage", async () => {
+    const withRule: RealUser = { type: "user", id: "u1", accessRules: [MANAGE_ID] };
+    const withoutRule: RealUser = { type: "user", id: "u2", accessRules: [] };
+    expect(
+      await resolveMaintenanceManage({
+        context: { user: withRule, auth: fakeAuth(false) },
+        maintenanceId: "m1",
+      }),
+    ).toBe(true);
+    expect(
+      await resolveMaintenanceManage({
+        context: { user: withoutRule, auth: fakeAuth(true) },
+        maintenanceId: "m1",
+      }),
+    ).toBe(true);
+  });
+});
+
+describe("canEditMaintenanceUpdate (respond edits own updates, manage edits any)", () => {
+  test("manager edits anyone's update", () => {
+    expect(
+      canEditMaintenanceUpdate({ isManager: true, updateCreatedBy: "a", userId: "b" }),
+    ).toBe(true);
+  });
+  test("responder edits their own update", () => {
+    expect(
+      canEditMaintenanceUpdate({ isManager: false, updateCreatedBy: "a", userId: "a" }),
+    ).toBe(true);
+  });
+  test("responder cannot edit someone else's or an unattributed update", () => {
+    expect(
+      canEditMaintenanceUpdate({ isManager: false, updateCreatedBy: "a", userId: "b" }),
+    ).toBe(false);
+    expect(
+      canEditMaintenanceUpdate({ isManager: false, updateCreatedBy: undefined, userId: "b" }),
+    ).toBe(false);
   });
 });

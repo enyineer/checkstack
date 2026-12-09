@@ -1,3 +1,4 @@
+export * from "./capabilities";
 export * from "./access";
 export * from "./docs-tools";
 export * from "./find-tools";

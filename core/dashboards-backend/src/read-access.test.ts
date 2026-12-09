@@ -145,6 +145,21 @@ describe("filterDashboardsForCaller", () => {
     expect(await run(globalReader, auth)).toEqual(["d-auth", "d-team", "g-public"]);
   });
 
+  it("a team viewer with NO global rule sees exactly the dashboards their grants allow", async () => {
+    // No dashboards rule at all (only the system read a viewer has): the
+    // middleware lets them in through the team grant (typeScoped), and the
+    // handler narrows to the granted dashboards plus nothing else (the
+    // signed-in/public visibility needs the read rule).
+    const teamOnly = {
+      type: "user" as const,
+      id: "t",
+      accessRules: ["catalog.system.read"],
+    };
+    const auth = makeAuth({ systems: ["s-pub"], granted: ["d-team"] });
+    expect(await run(teamOnly, auth)).toEqual(["d-team"]);
+    expect(await run(teamOnly, makeAuth({ systems: ["s-pub"] }))).toEqual([]);
+  });
+
   it("anonymous visitors only see public dashboards", async () => {
     expect(await run(undefined, makeAuth({ systems: ["s-pub"] }))).toEqual(["g-public"]);
     expect(await run(undefined, makeAuth({ anonymousRules: [] }))).toEqual([]);

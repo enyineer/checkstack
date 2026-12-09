@@ -49,15 +49,21 @@
  * Requires Bun >= 1.3.13. CI uses the version pinned in `packageManager`.
  *
  * Excludes: core/e2e (Playwright specs) and *.it.test.ts (the CHECKSTACK_IT
- * integration lane). Extra args pass through to `bun test`
- * (e.g. `bun run test --bail`).
+ * integration lane). Positional args narrow the run to matching test files
+ * (`bun run test core/backend-api/src/rpc.test.ts`, substring match); flags pass
+ * through to `bun test` (e.g. `bun run test --bail`).
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { applyPathFilters, parseTestArgs } from "./run-tests.logic";
 
-const passthroughArgs = process.argv.slice(2);
+// Positional args are path filters (narrow the discovered files); flags are
+// forwarded to `bun test`. See run-tests.logic.ts.
+const { filters: pathFilters, flags: passthroughArgs } = parseTestArgs({
+  args: process.argv.slice(2),
+});
 
-const allFiles = (
+const discoveredFiles = (
   spawnSync(
     "git",
     [
@@ -90,6 +96,14 @@ const allFiles = (
       // crash discovery with ENOENT. Run what actually exists.
       existsSync(file),
   );
+
+const allFiles = applyPathFilters({ files: discoveredFiles, filters: pathFilters });
+if (pathFilters.length > 0 && allFiles.length === 0) {
+  console.error(
+    `No test files match: ${pathFilters.join(", ")} (paths are matched as substrings of repo-relative test file paths).`,
+  );
+  process.exit(1);
+}
 
 // `ink` pulls in `yoga-layout`, which crashes under Bun's per-file isolation.
 // Ink files must run in the shared (non-isolated) pass; this check wins over

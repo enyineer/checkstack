@@ -11,12 +11,10 @@ import { resolveRoute } from "@checkstack/common";
 import {
   CatalogApi,
   SystemRailSectionsSlot,
-  catalogAccess,
-  catalogResourceTypes,
   catalogRoutes,
 } from "@checkstack/catalog-common";
-import { DependencyApi, dependencyAccess } from "@checkstack/dependency-common";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { DependencyApi } from "@checkstack/dependency-common";
+import { HealthCheckApi, healthCheckAccess } from "@checkstack/healthcheck-common";
 import {
   TriageApi,
   triageAccess,
@@ -37,18 +35,15 @@ type Props = SlotContext<typeof SystemRailSectionsSlot>;
  */
 export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
   const accessApi = useApi(accessApiRef);
-  const { allowed: hasMapAccess } = accessApi.useAccess(dependencyAccess.map);
-  const { canAccess } = accessApi.useResourceAccess({
-    accessRule: catalogAccess.system.manage,
-    objectType: catalogResourceTypes.system,
-    resourceIds: [system.id],
-  });
-  const allowed = hasMapAccess || canAccess(system.id);
   const depClient = usePluginClient(DependencyApi);
   const catalogClient = usePluginClient(CatalogApi);
-  const { data } = depClient.listSystemDependencies.useQuery(
-    { systemId: system.id, direction: "both" },
-    { enabled: allowed },
+  // Gate derived from the procedure this section reads.
+  const { data, allowed } = depClient.listSystemDependencies.useGatedQuery({
+    systemId: system.id,
+    direction: "both",
+  });
+  const { allowed: canReadStatus } = accessApi.useAccess(
+    healthCheckAccess.status,
   );
   const upstream = (data?.dependencies ?? []).filter(
     (dep) => dep.sourceSystemId === system.id,
@@ -61,7 +56,7 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
   const upstreamIds = [...new Set(upstream.map((dep) => dep.targetSystemId))];
   const { data: healthData } = healthClient.getBulkSystemHealthStatus.useQuery(
     { systemIds: upstreamIds },
-    { enabled: allowed && upstreamIds.length > 0 },
+    { enabled: allowed && canReadStatus && upstreamIds.length > 0 },
   );
 
   // The triage verdict (open major incidents, breaching SLOs, ...), batched

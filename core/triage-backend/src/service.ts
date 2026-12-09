@@ -8,6 +8,7 @@ import {
   type GetIssuesOutput,
   type GetMyTasksOutput,
   type TriageAcknowledgement,
+  type TriageGroup,
   type TriageIssue,
   type TriageIssueDraft,
   type TriageScope,
@@ -32,6 +33,7 @@ import type { TriageAckStore } from "./ack-store";
 import {
   filterAccessibleIds,
   gateSources,
+  isGuestPrincipal,
   type SystemAccessResolver,
 } from "./gate";
 import type { TriageTimeline, TriageTimelineWindow } from "./extension-points";
@@ -156,6 +158,27 @@ const fingerprintsOf = (
     ]),
   );
 
+/**
+ * What a guest may see of a group: no issue `detail` text (free text a source
+ * wrote for operators), no owner team, no acknowledgement or snooze. Titles,
+ * severities, statuses and links stay, which is what a status overview shows.
+ */
+function redactGroupForGuest({ group }: { group: TriageGroup }): TriageGroup {
+  return {
+    ...group,
+    ownerTeam: null,
+    acknowledgement: null,
+    snoozedUntil: null,
+    issues: group.issues.map((issue) => ({ ...issue, detail: undefined })),
+  };
+}
+
+/** `my-source_id` -> `My source id`: the label of a source with no title. */
+function humanizeSourceId(sourceId: string): string {
+  const words = sourceId.replaceAll(/[-_.]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function createTriageService({
   registry,
   cache,
@@ -207,6 +230,20 @@ export function createTriageService({
       }
     }
     return { ok, failed };
+  };
+
+  /** Title of every source id (issue and task sources), for readable coverage notes. */
+  const labelSources = (sourceIds: readonly string[]): Record<string, string> => {
+    const titles = new Map<string, string>([[FOLLOW_UP_SOURCE_ID, "Follow-ups"]]);
+    for (const source of [...registry.tasks, ...registry.sources]) {
+      if (source.title) titles.set(source.sourceId, source.title);
+    }
+    return Object.fromEntries(
+      [...new Set(sourceIds)].map((id) => [
+        id,
+        titles.get(id) ?? humanizeSourceId(id),
+      ]),
+    );
   };
 
   const collect = async ({
@@ -389,26 +426,48 @@ export function createTriageService({
       sources: collected.gatedSources,
     });
 
+    // An anonymous visitor (guest principal) reads the shared, public-safe
+    // view: every system they may see ("all"), no personal state (no starred or
+    // team scope, no snoozes), and no names of people or teams (see below).
+    const guest = isGuestPrincipal(principal);
+
     const filterIds =
       input.systemIds ?? (input.systemId ? [input.systemId] : undefined);
     const scoped = filterIds
       ? {
           scope: "all" as const,
           systemIds: new Set(filterIds),
-          availableScopes: [...registry.scopes.keys(), "all" as const],
+          availableScopes: guest
+            ? ["all" as const]
+            : [...registry.scopes.keys(), "all" as const],
         }
-      : await resolveScope({ principal, requested: input.scope });
+      : guest
+        ? {
+            scope: "all" as const,
+            systemIds: null,
+            availableScopes: ["all" as const],
+          }
+        : await resolveScope({ principal, requested: input.scope });
+
+    // Private systems stay private: a source gate (global rule OR team grant on
+    // the source's own type) says nothing about whether the caller may READ the
+    // system, so every issue is intersected with the readable systems before it
+    // is grouped or described. `null` = the directory cannot tell (no catalog).
+    const readable = await readableSystemIds({ principal });
 
     const inScope = new Map<string, TriageIssue[]>();
     for (const [systemId, issues] of gatedIssues) {
       if (scoped.systemIds && !scoped.systemIds.has(systemId)) continue;
+      if (readable && !readable.has(systemId)) continue;
       inScope.set(systemId, issues);
     }
 
     const [described, acks, snoozes] = await Promise.all([
       describe([...inScope.keys()]),
-      store.listAcks(),
-      principal.type === "user"
+      // Who acknowledged what is internal: a guest sees neither the
+      // acknowledgements nor the snoozes (both are per-person state).
+      guest ? Promise.resolve(new Map()) : store.listAcks(),
+      principal.type === "user" && !guest
         ? store.listSnoozes({ userId: principal.id })
         : Promise.resolve(new Map()),
     ]);
@@ -440,9 +499,21 @@ export function createTriageService({
       }
     }
 
+    // Systems whose problems sit ONLY in sources this caller cannot read (or
+    // read only in part): not visible above, but not healthy either.
+    const hiddenProblemSystems = new Set<string>();
+    for (const systemId of globalIssues.keys()) {
+      if (inScope.has(systemId)) continue;
+      if (scoped.systemIds && !scoped.systemIds.has(systemId)) continue;
+      if (readable && !readable.has(systemId)) continue;
+      hiddenProblemSystems.add(systemId);
+    }
+
     let scopeSize: number | null = null;
     if (scoped.systemIds) {
-      scopeSize = scoped.systemIds.size;
+      scopeSize = readable
+        ? [...scoped.systemIds].filter((id) => readable.has(id)).length
+        : scoped.systemIds.size;
     } else if (registry.directory?.countReadableSystems) {
       try {
         scopeSize = await registry.directory.countReadableSystems({
@@ -453,13 +524,25 @@ export function createTriageService({
       }
     }
 
-    const groups = built.groups;
+    // Honest "healthy" count: exclude systems with a problem in a source the
+    // caller cannot see. It is unknown (null) when a source failed (its
+    // problems may be missing) or when hidden problems cannot be attributed to
+    // readable systems (no directory to tell which systems the caller reads).
+    const cannotAttributeHidden =
+      !readable && !scoped.systemIds && hiddenProblemSystems.size > 0;
+    const healthyCount =
+      scopeSize === null ||
+      collected.failedSources.length > 0 ||
+      cannotAttributeHidden
+        ? null
+        : Math.max(0, scopeSize - inScope.size - hiddenProblemSystems.size);
+
+    const groups = guest
+      ? built.groups.map((group) => redactGroupForGuest({ group }))
+      : built.groups;
     return {
       groups,
-      healthy: {
-        count:
-          scopeSize === null ? null : Math.max(0, scopeSize - inScope.size),
-      },
+      healthy: { count: healthyCount },
       totals: {
         issues: groups.reduce((sum, g) => sum + g.issues.length, 0),
         systems: groups.length,
@@ -471,6 +554,11 @@ export function createTriageService({
       checkedSources: collected.checkedSources,
       inaccessibleSources: collected.inaccessibleSources,
       failedSources: collected.failedSources,
+      sourceLabels: labelSources([
+        ...collected.checkedSources,
+        ...collected.inaccessibleSources,
+        ...collected.failedSources,
+      ]),
       generatedAt: at.toISOString(),
     };
   };
@@ -479,7 +567,11 @@ export function createTriageService({
     principal,
   }) => {
     const directory = registry.directory;
-    if (!directory?.listReadableSystemIds) return null;
+    if (!directory?.listReadableSystemIds) {
+      // A guest must never fall back to "everything": without a directory that
+      // can tell which systems are public, show none (fail closed).
+      return isGuestPrincipal(principal) ? new Set() : null;
+    }
     try {
       const ids = await directory.listReadableSystemIds({ principal });
       return ids ? new Set(ids) : new Set();
@@ -487,7 +579,9 @@ export function createTriageService({
       logger.warn(
         `[triage] readable systems failed: ${extractErrorMessage(error)}`,
       );
-      return null;
+      // Fail CLOSED: when the directory errors we cannot tell which systems the
+      // caller may read, so none are shown (never "everything").
+      return new Set();
     }
   };
 
@@ -755,6 +849,8 @@ export function createTriageService({
 
     async getMyTasks({ principal, scope, environmentId }) {
       const resolved = await resolveScope({ principal, requested: scope });
+      // Tasks naming a system the caller cannot read (team-private) are dropped.
+      const readable = await readableSystemIds({ principal });
       let systemIds = resolved.systemIds;
       // The top-bar environment: keep the systems that exist in it (systems
       // assigned to no environment apply everywhere).
@@ -812,6 +908,7 @@ export function createTriageService({
           if (draft.dueAt !== undefined) task.dueAt = draft.dueAt;
           if (draft.href !== undefined) task.href = draft.href;
           if (draft.systemId !== undefined) task.systemId = draft.systemId;
+          if (task.systemId && readable && !readable.has(task.systemId)) continue;
           tasks.push(task);
         }
       }
@@ -828,7 +925,11 @@ export function createTriageService({
           }
           for (const systemId of snoozes.keys()) candidateIds.add(systemId);
           const described = await describe(
-            [...candidateIds].filter((id) => !systemIds || systemIds.has(id)),
+            [...candidateIds].filter(
+              (id) =>
+                (!systemIds || systemIds.has(id)) &&
+                (!readable || readable.has(id)),
+            ),
           );
           tasks.push(
             ...deriveFollowUpTasks({
@@ -836,7 +937,8 @@ export function createTriageService({
               acks,
               snoozes,
               systemIds,
-              describe: (id) => described.get(id),
+              describe: (id) =>
+                readable && !readable.has(id) ? undefined : described.get(id),
               now: now(),
             }),
           );
@@ -852,7 +954,17 @@ export function createTriageService({
       tasks.sort((a, b) =>
         (a.dueAt ?? "￿").localeCompare(b.dueAt ?? "￿"),
       );
-      return { tasks, checkedSources, inaccessibleSources, failedSources };
+      return {
+        tasks,
+        checkedSources,
+        inaccessibleSources,
+        failedSources,
+        sourceLabels: labelSources([
+          ...checkedSources,
+          ...inaccessibleSources,
+          ...failedSources,
+        ]),
+      };
     },
 
     async notifyChanged({ sourceId, systemIds }) {
@@ -896,6 +1008,12 @@ export function createDebouncedEmitter({
 }): {
   schedule: (args: { systemIds?: string[] }) => void;
   flush: () => void;
+  /**
+   * Emits the pending change broadcast NOW, but only when one is waiting
+   * (graceful shutdown: a debounced nudge is not lost with the process).
+   * A no-op when nothing is pending, so it is safe to call repeatedly.
+   */
+  flushPending: () => void;
 } {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let all = false;
@@ -918,5 +1036,8 @@ export function createDebouncedEmitter({
       }
     },
     flush,
+    flushPending: () => {
+      if (timer) flush();
+    },
   };
 }

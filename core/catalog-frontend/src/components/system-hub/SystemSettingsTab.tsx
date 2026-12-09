@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import {
-  accessApiRef,
   ExtensionComponent,
   useApi,
   usePluginClient,
@@ -36,6 +35,7 @@ import { SystemLinksEditor } from "../SystemLinksEditor";
 import { SystemEditor } from "../SystemEditor";
 import { SystemAccessMeta } from "../SystemAccessMeta";
 import { railContacts } from "./systemRail.logic";
+import { useHubReadAccess } from "./hubReadGate";
 
 /** One settings section: an opaque card with a heading. */
 const SettingsSection: React.FC<{
@@ -71,8 +71,7 @@ const GatedSettingsSection: React.FC<{
   rule: AccessRule;
   children: React.ReactNode;
 }> = ({ rule, children }) => {
-  const accessApi = useApi(accessApiRef);
-  const { allowed, loading } = accessApi.useAccess(rule);
+  const { allowed, loading } = useHubReadAccess({ rule });
   if (loading || !allowed) return null;
   return <>{children}</>;
 };

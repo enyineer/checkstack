@@ -25,6 +25,7 @@ import { createAnomalyRouterCache, type AnomalyRouterCache } from "./router-cach
 import {
   anomalyContract,
   anomalyAccessRules,
+  anomalyCapabilities,
   anomalySystemSubscription,
   anomalyGroupSubscription,
   ANOMALY_STATE_CHANGED,
@@ -48,6 +49,7 @@ export const plugin = createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerAccessRules(anomalyAccessRules);
+    env.registerCapabilities(Object.values(anomalyCapabilities));
     // How to investigate and tune anomaly detection (discover -> read -> update).
     const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
     for (const section of buildAnomalyGuidance()) {

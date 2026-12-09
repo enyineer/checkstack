@@ -10,6 +10,9 @@ export const anomalyAccess = {
         description: "View anomaly feed and status badges",
         isDefault: true,
       },
+      operate: {
+        description: "Suppress and unsuppress anomalies",
+      },
       manage: {
         description: "Manage anomaly configuration and noise floors",
       },
@@ -22,5 +25,6 @@ export const anomalyAccess = {
 
 export const anomalyAccessRules = [
   anomalyAccess.feed.read,
+  anomalyAccess.feed.operate,
   anomalyAccess.feed.manage,
 ];

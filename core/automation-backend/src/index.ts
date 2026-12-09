@@ -4,11 +4,13 @@ import { createAutomationSecretReferenceContributor } from "./secret-usage-contr
 import {
   createBackendPlugin,
   coreServices,
+  runOnce,
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import {
   automationAccess,
   automationAccessRules,
+  automationCapabilities,
   automationContract,
   automationRoutes,
   pluginMetadata,
@@ -226,6 +228,7 @@ export default createBackendPlugin({
     let stage1Router: Stage1Router | undefined;
 
     env.registerAccessRules(automationAccessRules);
+    env.registerCapabilities(Object.values(automationCapabilities));
 
     // Phase 1: register the entity extension point so other plugins can
     // resolve it and call `defineEntity` during their own register/init.
@@ -671,16 +674,26 @@ export default createBackendPlugin({
           ],
         });
 
-        env.registerCleanup(async () => {
+        // Stops the stalled-run sweeper timer, the trigger/entity-change
+        // subscriptions and the queue consumers (an in-flight run job is
+        // allowed to finish; an unfinished one is re-delivered to another pod
+        // and recovered, never lost). Idempotent: shared by the graceful
+        // process shutdown (hook) and the plugin removal (cleanup).
+        const stopAutomation = runOnce(async () => {
+          await stalledSweeper?.stopAndWait();
           await triggerSubscriptions?.dispose();
           await stage1Router?.dispose();
           await entityChangedSubscriptions.disposeAll();
-          stalledSweeper?.stop();
           await delayConsumer?.stop();
           await dwellConsumer?.stop();
           await waitTimeoutConsumer?.stop();
           await dispatchConsumer?.stop();
         });
+        env.registerShutdownHook({
+          name: "stop-automation",
+          run: stopAutomation,
+        });
+        env.registerCleanup(stopAutomation);
 
         logger.debug("✅ Automation Backend initialized.");
       },

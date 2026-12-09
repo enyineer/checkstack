@@ -94,6 +94,7 @@ function buildRouter() {
     resolveIncident,
     updateIncident,
     findExistingIncidentIds,
+    listSystemIdsByIncident: async () => new Map<string, string[]>(),
   } as unknown as Parameters<typeof createRouter>[0]["service"];
 
   const invalidateForMutation = mock(async () => {});

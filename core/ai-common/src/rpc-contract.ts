@@ -385,7 +385,7 @@ export const aiContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [aiAccess.skillCreate],
+    access: [aiAccess.skillManage],
   })
     .input(CreateSkillInputSchema)
     .output(AiSkillSchema),

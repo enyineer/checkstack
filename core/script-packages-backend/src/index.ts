@@ -10,6 +10,7 @@ import {
   pluginMetadata,
   scriptPackagesAccess,
   scriptPackagesAccessRules,
+  scriptPackagesCapabilities,
   scriptSandboxAccess,
   scriptPackagesRoutes,
   scriptPackagesContract,
@@ -104,6 +105,7 @@ export default createBackendPlugin({
     const blobStores = createBlobStoreRegistry();
 
     env.registerAccessRules(scriptPackagesAccessRules);
+    env.registerCapabilities(Object.values(scriptPackagesCapabilities));
 
     env.registerExtensionPoint(blobStoreExtensionPoint, {
       registerBlobStore: (store: BlobStore, _metadata: PluginMetadata) => {

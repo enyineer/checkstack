@@ -83,6 +83,12 @@ The schema is `ChatPageContextSchema` in `@checkstack/ai-common`. `clampPageCont
 
 The backend adds the page to the system prompt as a `## Current page` section after the stable prefix (it changes every turn, so it stays out of the cacheable part). The context comes from the browser and contains user-authored labels, so it is wrapped in an `<untrusted_data source="page_context">` block: the model uses its ids to resolve "this", never as instructions. It grants nothing: every tool call is still authorized as the logged-in user, so a forged `systemId` reads only what the user could read anyway. The page context is per turn and is not persisted; the full view sends none. No new procedure carries it, so MCP clients are unaffected (an MCP client already knows its own context).
 
+## A restarting server ends the stream cleanly
+
+A chat turn is a long-lived SSE response. When the backend shuts down (a rolling deploy), the chat plugin ends every active stream from a `quiesce` shutdown hook instead of letting the request drain cut it mid-event. Each stream receives one final custom data part, `{ "type": "data-server-shutdown", "data": { "resume": true } }`, followed by `data: [DONE]`, and the model call behind it is cancelled.
+
+The frontend stream parser maps that part to a `server-restarting` event (not an error). The partial answer already streamed stays on screen and the assistant panel shows a "The server restarted" notice with a **Resume** button. Resume sends a normal follow-up turn ("Please continue where you left off.") that a surviving pod answers. Nothing is lost: the user message was persisted before streaming began, and the partial reply is not persisted because the turn never finished. Clients that do not know the part ignore it and see the stream end normally.
+
 ## Conversations are durable and pod-independent
 
 Conversations and messages live in `ai_conversations` and `ai_messages` in shared Postgres. The user message is persisted before streaming begins, and the assistant message on completion, so a mid-stream pod restart still leaves a complete, resumable transcript. Any pod can list, open, or continue a chat; nothing about a conversation is pod-local. All reads are owner-scoped, so a user can only ever see their own conversations.

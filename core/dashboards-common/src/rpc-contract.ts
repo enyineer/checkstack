@@ -28,7 +28,9 @@ export const dashboardsContract = {
    * Handler-enforced: the rows are narrowed to dashboards the caller can read
    * (global rule or team grant) on catalog systems the caller can read. Items
    * carry an `id`, but `listKey` alone cannot also require the parent system to
-   * be readable, so this is `global` + a pure, tested filter.
+   * be readable, so this is `typeScoped` (the global read rule OR a team grant
+   * on any dashboard) + a pure, tested filter. A team viewer without the global
+   * read rule can therefore open the list and only sees what their grants allow.
    */
   listDashboards: proc({
     ai: {
@@ -39,7 +41,7 @@ export const dashboardsContract = {
     operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
-    instanceAccess: { global: true },
+    instanceAccess: { typeScoped: {} },
     accessNote: { summary: "rows are narrowed by `canViewDashboard`: the caller sees a dashboard when a team grant, the global manage rule, or its visibility (authenticated, one of its roles, public) allows it, and its catalog system (if any) is readable." },
   }).output(z.object({ dashboards: z.array(DashboardSummarySchema) })),
 
@@ -82,11 +84,60 @@ export const dashboardsContract = {
     operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
-    instanceAccess: { global: true },
+    // The global read rule OR a team grant opens the call; visibility (team,
+    // signed-in, roles, public) is decided per dashboard in the handler.
+    instanceAccess: { typeScoped: {} },
     accessNote: { summary: "returns null unless `canViewDashboard` allows it: a team grant, the global manage rule, or its visibility (authenticated, one of its roles, public), and its catalog system (if any) is readable." },
   })
     .input(z.object({ id: ResourceIdSchema.describe("Id of the dashboard.") }))
     .output(DashboardSchema.nullable()),
+
+  /**
+   * Which data sources of a draft would return nothing for a guest. Used by the
+   * dashboard editor when a dashboard is (about to be) published as `public`:
+   * panels are queried as the visitor, so the Anonymous role must hold what
+   * each data source needs. Reports, per source, the missing capabilities.
+   */
+  getPublicAccessGaps: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check which data sources of a dashboard would show nothing to guests when it is published publicly, and which capabilities the Anonymous role lacks for them. Pass the data source ids the panels use (from {{tool:dashboards.getBuildingBlocks}}). Run it before setting visibility to public.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [dashboardsAccess.dashboard.manage],
+    // An editor helper reached by team-scoped dashboard builders too.
+    instanceAccess: { typeScoped: {} },
+  })
+    .route({ method: "POST" })
+    .input(
+      z.object({
+        dataSourceIds: z
+          .array(z.string().min(1).max(200))
+          .max(100)
+          .describe("Data source ids used by the dashboard's panels."),
+      }),
+    )
+    .output(
+      z.object({
+        gaps: z.array(
+          z.object({
+            source: z.string().describe("A data source id, or `dashboards`."),
+            label: z.string(),
+            missing: z.array(
+              z.object({
+                capabilityId: z.string(),
+                title: z.string(),
+                publicSafe: z
+                  .boolean()
+                  .describe("False: it cannot be granted to the Anonymous role."),
+              }),
+            ),
+          }),
+        ),
+      }),
+    ),
 
   /**
    * A dashboard published to `public`, for viewers who are not signed in.
@@ -177,7 +228,7 @@ export const dashboardsContract = {
     operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
-    instanceAccess: { global: true },
+    instanceAccess: { typeScoped: {} },
     accessNote: {
       summary:
         "resolves only a dashboard the caller can read (dashboard and its catalog system); an unreadable choice falls through to the next level.",
@@ -193,8 +244,10 @@ export const dashboardsContract = {
     },
     operationType: "mutation",
     userType: "user",
-    access: [dashboardsAccess.dashboard.read],
-    instanceAccess: { global: true },
+    // Personal state: any signed-in user. The handler only lets them pin a
+    // dashboard they can already view, so no rule is needed (and a team viewer
+    // without the global read rule can use it).
+    access: [],
     accessNote: {
       summary: "only a dashboard the caller can view (`canViewDashboard`) can be pinned.",
     },
@@ -211,14 +264,13 @@ export const dashboardsContract = {
     },
     operationType: "mutation",
     userType: "user",
-    access: [dashboardsAccess.dashboard.read],
-    // Only ever touches the caller's own preference row.
-    instanceAccess: { global: true },
+    // Personal state: only ever touches the caller's own preference row.
+    access: [],
   }).output(z.object({ success: z.boolean() })),
 
   /**
    * Set (or clear, with null) the organization-wide home dashboard. An admin
-   * setting: deliberately global-only, not team-scoped.
+   * setting (its own rule): deliberately global-only, not team-scoped.
    */
   setGlobalHomeDashboard: proc({
     ai: {
@@ -228,7 +280,7 @@ export const dashboardsContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [dashboardsAccess.dashboard.manage],
+    access: [dashboardsAccess.home],
     instanceAccess: { global: true },
   })
     .input(z.object({

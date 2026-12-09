@@ -14,7 +14,7 @@ import { CatalogApi } from "@checkstack/catalog-common";
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 import type { SloCache } from "./cache";
-import { filterSloRowsForCaller } from "./read-access";
+import { canReadObjectiveSystem, filterSloRowsForCaller } from "./read-access";
 
 export function createRouter({
   service,
@@ -79,17 +79,29 @@ export function createRouter({
       };
     }),
 
-    getObjective: os.getObjective.handler(async ({ input }) =>
-      cache.wrapObjective(input.id, async () => {
+    getObjective: os.getObjective.handler(async ({ input, context }) => {
+      const result = await cache.wrapObjective(input.id, async () => {
         const objective = await service.getObjective({ id: input.id });
         if (!objective) {
-           
           return null;
         }
         const status = await computeStatusFresh(objective);
         return { objective, status };
-      }),
-    ),
+      });
+      // Private systems propagate: an SLO of a system the caller cannot read is
+      // indistinguishable from an unknown id (no existence oracle).
+      if (
+        result &&
+        !(await canReadObjectiveSystem({
+          user: context.user,
+          auth: context.auth,
+          systemId: result.objective.systemId,
+        }))
+      ) {
+        return null;
+      }
+      return result;
+    }),
 
     getObjectivesForSystem: os.getObjectivesForSystem.handler(
       async ({ input }) =>
@@ -219,12 +231,24 @@ export function createRouter({
     // DOWNTIME EVENTS & SNAPSHOTS
     // =========================================================================
 
-    getDowntimeEvents: os.getDowntimeEvents.handler(async ({ input }) => {
+    getDowntimeEvents: os.getDowntimeEvents.handler(async ({ input, context }) => {
       // Self-heal a missed recovery before listing: an orphaned open window
       // (system long since healthy, but the recovery edge was never delivered)
       // would otherwise render as "ongoing" here forever — the exact mismatch
       // where status reads 100% but the list still shows a live downtime.
       const objective = await service.getObjective({ id: input.objectiveId });
+      // Private systems propagate: nothing for an SLO whose system the caller
+      // cannot read (same empty answer as an unknown objective).
+      if (
+        objective &&
+        !(await canReadObjectiveSystem({
+          user: context.user,
+          auth: context.auth,
+          systemId: objective.systemId,
+        }))
+      ) {
+        return { events: [] };
+      }
       if (objective) {
         await engine.reconcileOrphanedDowntime({ objective });
       }
@@ -235,7 +259,19 @@ export function createRouter({
       return { events };
     }),
 
-    getDailySnapshots: os.getDailySnapshots.handler(async ({ input }) => {
+    getDailySnapshots: os.getDailySnapshots.handler(async ({ input, context }) => {
+      // Private systems propagate (see getDowntimeEvents).
+      const objective = await service.getObjective({ id: input.objectiveId });
+      if (
+        objective &&
+        !(await canReadObjectiveSystem({
+          user: context.user,
+          auth: context.auth,
+          systemId: objective.systemId,
+        }))
+      ) {
+        return { snapshots: [] };
+      }
       const snapshots = await service.getDailySnapshots({
         objectiveId: input.objectiveId,
         startDate: input.startDate,

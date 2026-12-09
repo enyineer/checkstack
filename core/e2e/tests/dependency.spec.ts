@@ -34,7 +34,7 @@ const TARGET_SYSTEM = `Payments API ${NS}`;
 
 // A dedicated read-only actor for the map-visibility regression test. Fresh
 // self-registration yields a plain member whose default role carries
-// `dependency.dependency.read` + `dependency.map.read` (both `isDefault`) but
+// `dependency.dependency.read` (`isDefault`; the map is part of it) but
 // NO manage rule on any system — the exact cohort that lost all map edges.
 const READONLY_MEMBER = {
   name: `Dep ReadOnly ${NS}`,
@@ -234,7 +234,7 @@ test.describe("dependency map", () => {
         memberPage.getByRole("button", { name: READONLY_MEMBER.name }),
       ).toBeVisible({ timeout: 30_000 });
 
-      // The member reaches the map (map read is a default rule) and sees the
+      // The member reaches the map (the dependency read rule is a default one) and sees the
       // system nodes created by the previous test.
       await memberPage.goto("/systems/map");
       await expect(

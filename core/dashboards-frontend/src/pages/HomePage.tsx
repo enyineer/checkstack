@@ -96,10 +96,18 @@ export const HomePage: React.FC<SlotContext<typeof HomeViewSlot>> = ({
 }) => {
   const client = usePluginClient(DashboardsApi);
   const accessApi = useApi(accessApiRef);
-  const { allowed: canRead } = accessApi.useAccess(dashboardsAccess.dashboard.read);
+  // Derived from the procedure the page calls, so a team grant counts.
+  const { allowed: canRead } = accessApi.useSurfaceAccess(
+    DashboardsApi.contract.getHomeDashboard,
+  );
   // Saving the built-in layout creates a global dashboard and sets it as
-  // everyone's home - both need the global manage rule.
-  const { allowed: canManageHome } = accessApi.useAccess(dashboardsAccess.dashboard.manage);
+  // everyone's home: that needs the global manage rule AND the organization
+  // home rule (an admin setting).
+  const { allowed: canBuild } = accessApi.useAccess(dashboardsAccess.dashboard.manage);
+  const { allowed: canSetHome } = accessApi.useProcedureAccess(
+    DashboardsApi.contract.setGlobalHomeDashboard,
+  );
+  const canManageHome = canBuild && canSetHome;
   const widgets = useDashboardWidgets();
   // Wall mode (`/?kiosk&view=dashboard`): the read-only kiosk layout.
   const kiosk = useKioskMode();

@@ -108,6 +108,9 @@ export default createFrontendPlugin({
       route: automationRoutes.routes.runs,
       load: () => import("./pages/RunsPage").then((m) => ({ default: m.RunsPage })),
       accessRule: automationAccess.read,
+      // Per-automation runs are authorized on the automation (`parentScope`),
+      // so a team grant on it opens them without the global read rule.
+      manageCapability: { objectType: automationResourceTypes.automation },
     },
     {
       route: automationRoutes.routes.runDetail,
@@ -116,6 +119,7 @@ export default createFrontendPlugin({
           default: m.RunDetailPage,
         })),
       accessRule: automationAccess.read,
+      manageCapability: { objectType: automationResourceTypes.automation },
     },
     {
       route: automationRoutes.routes.playground,

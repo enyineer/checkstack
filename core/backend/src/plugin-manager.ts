@@ -22,16 +22,24 @@ import {
   coreServices,
   coreHooks,
   HookUnsubscribe,
+  type ShutdownHook,
 } from "@checkstack/backend-api";
+import { systemClock, type ShutdownClock } from "./shutdown/run-with-timeout";
+import {
+  runPluginShutdown,
+  type PluginShutdownResult,
+} from "./shutdown/plugin-shutdown";
 import type { AnyContractRouter } from "@orpc/contract";
 import type {
   AccessRule,
+  CapabilityDefinition,
   PluginMetadata,
   ProcedureMetadata,
 } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 
 // Extracted modules
+import { assertCapabilitiesOwnedBy } from "./plugin-manager/capability-registration";
 import { registerCoreServices } from "./plugin-manager/core-services";
 import { createExtensionPointManager } from "./plugin-manager/extension-points";
 import { loadPlugins as loadPluginsImpl } from "./plugin-manager/plugin-loader";
@@ -155,12 +163,20 @@ export class PluginManager {
 
   // Access rule registry - stores all registered access rules with pluginId for hook emission
   private registeredAccessRules: (AccessRule & { pluginId: string })[] = [];
+  private registeredCapabilities: CapabilityDefinition[] = [];
 
   // Plugin metadata registry - stores PluginMetadata for request-time context injection
   private pluginMetadataRegistry = new Map<string, PluginMetadata>();
 
   // Cleanup handlers registered by plugins (LIFO execution)
   private cleanupHandlers = new Map<string, Array<() => Promise<void>>>();
+
+  // Shutdown hooks registered by plugins (run LIFO per plugin, plugins in
+  // reverse dependency order, once, at process shutdown)
+  private shutdownHooks = new Map<string, ShutdownHook[]>();
+
+  // Topological init order (dependencies first); reversed for shutdown
+  private pluginInitOrder: string[] = [];
 
   // Contract registry - stores plugin contracts for OpenAPI generation
   private pluginContractRegistry = new ObservableContractMap();
@@ -323,6 +339,11 @@ export class PluginManager {
     return [...this.registeredAccessRules];
   }
 
+  /** Every capability registered by the loaded plugins, in registration order. */
+  getAllCapabilities(): CapabilityDefinition[] {
+    return [...this.registeredCapabilities];
+  }
+
   /**
    * Get all registered contracts for OpenAPI generation.
    * Returns a map of pluginId -> contract.
@@ -384,12 +405,18 @@ export class PluginManager {
         extensionPointManager: this.extensionPointManager,
         registeredAccessRules: this.registeredAccessRules,
         getAllAccessRules: () => this.getAllAccessRules(),
+        registeredCapabilities: this.registeredCapabilities,
+        getAllCapabilities: () => this.getAllCapabilities(),
         getAnonymousUsableAccessRuleIds: () =>
           this.getAnonymousUsableAccessRuleIds(),
         getResourceKinds: () => this.getResourceKinds(),
         db,
         pluginMetadataRegistry: this.pluginMetadataRegistry,
         cleanupHandlers: this.cleanupHandlers,
+        shutdownHooks: this.shutdownHooks,
+        onInitOrder: (sortedIds) => {
+          this.pluginInitOrder = sortedIds;
+        },
         pluginContractRegistry: this.pluginContractRegistry,
         onApiRouteRegistered: () => this.resolveRoutesReady(),
       },
@@ -398,6 +425,43 @@ export class PluginManager {
     // (e.g. zero plugins discovered and no api route registered), unblock
     // the server gate anyway — by this point Hono is fully configured.
     this.resolveRoutesReady();
+  }
+
+  /**
+   * Graceful-shutdown phase for plugins: runs every shutdown hook and cleanup
+   * handler once, dependents first (reverse init order), each with its own
+   * timeout. Errors are logged and never block other plugins.
+   */
+  async shutdownPlugins({
+    defaultTimeoutMs,
+    phaseDeadline,
+    phase,
+    clock = systemClock,
+  }: {
+    defaultTimeoutMs?: number;
+    phaseDeadline?: number;
+    /**
+     * `"quiesce"` runs only the hooks that stop intake / end long-lived
+     * streams (before the request drain); the default `"flush"` runs the rest
+     * plus the cleanup handlers.
+     */
+    phase?: "quiesce" | "flush";
+    clock?: ShutdownClock;
+  } = {}): Promise<PluginShutdownResult> {
+    return runPluginShutdown({
+      initOrder: this.pluginInitOrder,
+      hooks: this.shutdownHooks,
+      cleanups: this.cleanupHandlers,
+      defaultTimeoutMs,
+      phaseDeadline,
+      phase,
+      clock,
+      logger: {
+        info: (message) => rootLogger.info(message),
+        warn: (message, error) => rootLogger.warn(message, error),
+        error: (message, error) => rootLogger.error(message, error),
+      },
+    });
   }
 
   /**
@@ -925,6 +989,13 @@ export class PluginManager {
             accessRules: prefixed,
           });
         },
+        registerCapabilities: (capabilities) => {
+          assertCapabilitiesOwnedBy({
+            pluginId: metaPluginId,
+            capabilities,
+          });
+          this.registeredCapabilities.push(...capabilities);
+        },
         registerService: (ref, impl) => {
           this.registry.register(ref, impl);
         },
@@ -941,6 +1012,11 @@ export class PluginManager {
           const handlers = this.cleanupHandlers.get(metaPluginId) || [];
           handlers.push(cleanup);
           this.cleanupHandlers.set(metaPluginId, handlers);
+        },
+        registerShutdownHook: (hook) => {
+          const hooks = this.shutdownHooks.get(metaPluginId) || [];
+          hooks.push(hook);
+          this.shutdownHooks.set(metaPluginId, hooks);
         },
         registerSubscriptionSpecs: () => {
           // No-op in this single-plugin registration path; ordering
@@ -964,6 +1040,7 @@ export class PluginManager {
         },
         pluginManager: {
           getAllAccessRules: () => this.getAllAccessRules(),
+          getAllCapabilities: () => this.getAllCapabilities(),
           getAnonymousUsableAccessRuleIds: () =>
             this.getAnonymousUsableAccessRuleIds(),
           getResourceKinds: () => this.getResourceKinds(),

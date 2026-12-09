@@ -13,7 +13,7 @@ const principal: AuthUser = {
   type: "application",
   id: "svc",
   name: "Svc",
-  accessRules: ["notification.notification.send.manage"],
+  accessRules: ["notification.notification.operate"],
   teamIds: [],
 };
 
@@ -31,7 +31,7 @@ describe("notify-subscriber tools", () => {
     expect(tool.name).toBe("healthcheck.notifySystemSubscribers");
     expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual([
-      "notification.notification.send.manage",
+      "notification.notification.operate",
     ]);
     expect(typeof tool.dryRun).toBe("function");
 

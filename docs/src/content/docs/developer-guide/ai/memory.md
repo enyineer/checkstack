@@ -44,7 +44,7 @@ Scoping is enforced in the store and the tool/handler layer, not assumed:
 
 - `user` memories filter by `ownerId` - one principal can never read another's.
 - `system` memories are gated by the same per-system team grants the catalog's own list endpoints apply, via the system access resolver (`listAccessibleObjectIds`). Saving a `system` memory requires read access to the system; saving one with `alwaysInject: true` (which shapes every reader's turns) requires manage; deleting one requires manage.
-- The tools are gated by dedicated rules `ai.memory.read` and `ai.memory.manage` (both default-on, admin-revocable), so an admin can disable recall or writes per role. The automation agent uses memory only if its service account holds these rules.
+- The tools are gated by dedicated rules `ai.memory.read` and `ai.memory.manage` (`ai.memory.read` is granted to signed-in users by default as part of "Use the AI assistant"; `ai.memory.manage` is the "Manage AI memory" capability and is not), so an admin can disable recall or writes per role. The automation agent uses memory only if its service account holds these rules.
 
 ## Safety
 

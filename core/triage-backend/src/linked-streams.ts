@@ -84,6 +84,7 @@ export function deriveLinkedStreamDrafts({
  */
 export function createLinkedStreamTriageSource({
   sourceId,
+  title,
   kind,
   accessRule,
   resourceType,
@@ -94,6 +95,8 @@ export function createLinkedStreamTriageSource({
   notifier,
 }: {
   sourceId: string;
+  /** Human title of the source, shown when the caller cannot read it. */
+  title?: string;
   kind: TriageIssueKind;
   /** The stream read rule; also the link rule. */
   accessRule: AccessRule;
@@ -109,6 +112,7 @@ export function createLinkedStreamTriageSource({
 }): TriageIssueSource {
   return {
     sourceId,
+    title,
     kind,
     accessRule,
     resourceType,

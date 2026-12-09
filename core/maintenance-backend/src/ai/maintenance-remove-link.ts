@@ -58,7 +58,7 @@ export function createMaintenanceRemoveLinkTool(): RegisteredAiTool<
     effect: "destructive",
     input: MaintenanceRemoveLinkInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, maintenanceAccess.maintenance.manage),
+      qualifyAccessRuleId(pluginMetadata, maintenanceAccess.maintenance.operate),
     ],
     dryRun,
     async execute({ input, rpcClient }) {

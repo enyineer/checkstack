@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { LayoutDashboard, Plus, Search } from "lucide-react";
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
-import { DashboardsApi, dashboardsAccess } from "@checkstack/dashboards-common";
+import { DashboardsApi } from "@checkstack/dashboards-common";
 import { Button, EmptyState, Input, PageLayout } from "@checkstack/ui";
 import { DashboardCard } from "../components/DashboardCard";
 import { CreateDashboardDialog } from "../components/CreateDashboardDialog";
@@ -12,7 +12,9 @@ export const DashboardsListPage: React.FC = () => {
   const client = usePluginClient(DashboardsApi);
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
-  const { allowed, loading: accessLoading } = accessApi.useAccess(dashboardsAccess.dashboard.read);
+  const { allowed, loading: accessLoading } = accessApi.useSurfaceAccess(
+    DashboardsApi.contract.listDashboards,
+  );
   const { allowed: canCreate } = accessApi.useProcedureAccess(DashboardsApi.contract.createDashboard);
 
   const { data, isLoading } = client.listDashboards.useQuery({});

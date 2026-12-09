@@ -47,13 +47,19 @@ export const secretsAccess = {
    * Without it, a team-scoped manager could point a check / script they own at
    * an arbitrary platform secret and exfiltrate its value. Holders of the
    * resource's GLOBAL manage rule (and `*` admins) may reference secrets
-   * without it. Deliberately NOT default-granted. Qualified id:
-   * `secrets.secret.use.manage`.
+   * without it. Deliberately NOT default-granted.
+   *
+   * A separate `secret-reference` resource (not `secret.operate`) on purpose:
+   * managing secrets (`secret.manage`) must NOT silently imply using every
+   * secret in a script, so the two stay independent grants.
+   *
+   * Qualified id: `secrets.secret-reference.operate`. It replaces the old
+   * `secrets.secret.use.manage` (see `LEGACY_SECRET_USE_ACCESS_RULE_ID`).
    */
-  use: access(
-    "secret.use",
-    "manage",
-    "Reference secrets (${{ secrets.NAME }}) in configurations you author without global manage of that resource",
+  reference: access(
+    "secret-reference",
+    "operate",
+    "Use secrets (${{ secrets.NAME }}) in configurations you author without global manage of that resource",
     { pluginId: pluginMetadata.pluginId },
   ),
 };
@@ -62,5 +68,5 @@ export const secretsAccess = {
 export const secretsAccessRules = [
   secretsAccess.secret.read,
   secretsAccess.secret.manage,
-  secretsAccess.use,
+  secretsAccess.reference,
 ];

@@ -8,19 +8,17 @@ import {
 import { STATUS_WORD, resolveRoute, type StatusKind } from "@checkstack/common";
 import {
   CatalogApi,
-  catalogAccess,
-  catalogResourceTypes,
   catalogRoutes,
   type System,
 } from "@checkstack/catalog-common";
 import {
   HealthCheckApi,
+  healthCheckAccess,
   healthStatusToKind,
   type SystemHealthStatus,
 } from "@checkstack/healthcheck-common";
 import {
   DependencyApi,
-  dependencyAccess,
   type Dependency,
   type ImpactType,
 } from "@checkstack/dependency-common";
@@ -174,18 +172,19 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
   const catalogClient = usePluginClient(CatalogApi);
   const healthClient = usePluginClient(HealthCheckApi);
 
-  // Gate: global map read OR team manage-on-this-system.
-  const { allowed: hasMapAccess } = accessApi.useAccess(dependencyAccess.map);
-  const { canAccess: canManageSystem } = accessApi.useResourceAccess({
-    accessRule: catalogAccess.system.manage,
-    objectType: catalogResourceTypes.system,
-    resourceIds: systemId ? [systemId] : [],
-  });
-  const allowed = Boolean(systemId) && (hasMapAccess || canManageSystem(systemId));
-
-  const { data: depsData, isLoading } = depClient.listSystemDependencies.useQuery(
+  // Gate: derived from the procedure this panel reads (same verdict the tab
+  // badge uses), not from the unrelated map rule.
+  const {
+    data: depsData,
+    isLoading,
+    allowed: canReadDependencies,
+  } = depClient.listSystemDependencies.useGatedQuery(
     { systemId, direction: "both" },
-    { enabled: allowed && Boolean(systemId) },
+    { enabled: Boolean(systemId) },
+  );
+  const allowed = Boolean(systemId) && canReadDependencies;
+  const { allowed: canReadStatus } = accessApi.useAccess(
+    healthCheckAccess.status,
   );
 
   const { data: systemsData } = catalogClient.listSystems.useQuery(
@@ -216,7 +215,7 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
 
   const { data: healthData } = healthClient.getBulkSystemHealthStatus.useQuery(
     { systemIds: neighbourIds },
-    { enabled: allowed && neighbourIds.length > 0 },
+    { enabled: allowed && canReadStatus && neighbourIds.length > 0 },
   );
   const healthStatuses = healthData?.statuses ?? {};
 

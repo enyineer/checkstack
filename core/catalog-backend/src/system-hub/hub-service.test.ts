@@ -86,9 +86,13 @@ function registered(
   return { contributor, pluginId: contributor.sourceId };
 }
 
+const featureRule = access("feature", "read", "Read the feature", {
+  pluginId: "feature",
+});
+
 const healthcheck: SystemHubContributor = {
   sourceId: "healthcheck",
-  access: { kind: "system" },
+  access: { kind: "system", rule: featureRule },
   readSituation: async () => ({
     accessible: true,
     value: {
@@ -141,7 +145,7 @@ function service(contributors: SystemHubContributor[], extra = {}) {
 const reader = {
   type: "user" as const,
   id: "u1",
-  accessRules: ["catalog.system.read"],
+  accessRules: ["catalog.system.read", "feature.feature.read"],
 };
 
 describe("system hub service: situation", () => {
@@ -202,10 +206,22 @@ describe("system hub service: situation", () => {
     expect(situation.reach.hiddenDownstreamCount).toBe(4);
   });
 
+  it("a system reader without the feature rule gets the source as inaccessible, not its data", async () => {
+    const situation = await service([healthcheck]).readSituation({
+      systemId: "sys-1",
+      environmentId: null,
+      user: { type: "user", id: "u2", accessRules: ["catalog.system.read"] },
+      auth,
+      clients: clients(),
+    });
+    expect(situation.coverage.inaccessibleSources).toContain("healthcheck");
+    expect(situation.failing).toEqual([]);
+  });
+
   it("a failing or slow contributor lands in failedSources, the rest still answers", async () => {
     const broken: SystemHubContributor = {
       sourceId: "slo",
-      access: { kind: "system" },
+      access: { kind: "system", rule: featureRule },
       readSituation: () => new Promise(() => {}),
     };
     const situation = await service([healthcheck, broken], {
@@ -326,7 +342,7 @@ describe("system hub service: situation", () => {
   describe("downstream carries the one system status", () => {
     const downstreamContributor: SystemHubContributor = {
       sourceId: "dependency",
-      access: { kind: "system" },
+      access: { kind: "system", rule: featureRule },
       readSituation: async () => ({
         accessible: true,
         value: {
@@ -422,7 +438,7 @@ describe("system hub service: situation", () => {
     let seen: string | null | undefined;
     const spy: SystemHubContributor = {
       sourceId: "healthcheck",
-      access: { kind: "system" },
+      access: { kind: "system", rule: featureRule },
       readSituation: async ({ environmentId }) => {
         seen = environmentId;
         return { accessible: true, value: {} };

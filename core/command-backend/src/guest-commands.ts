@@ -1,3 +1,5 @@
+import { isRuleGranted } from "@checkstack/common";
+
 /**
  * Default deny for guests: a COMMAND reaches a visitor who is not signed in only
  * when it declares `requiredAccessRules` and the Anonymous role holds every one
@@ -15,11 +17,12 @@ export function filterGuestCommands<
   items: T[];
   anonymousRules: readonly string[];
 }): T[] {
-  const wildcard = anonymousRules.includes("*");
   return items.filter((item) => {
     if (item.type !== "command") return true;
     const rules = item.requiredAccessRules ?? [];
     if (rules.length === 0) return false;
-    return wildcard || rules.every((rule) => anonymousRules.includes(rule));
+    return rules.every((rule) =>
+      isRuleGranted({ granted: anonymousRules, rule }),
+    );
   });
 }

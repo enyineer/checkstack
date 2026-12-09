@@ -98,8 +98,12 @@ const HealthCheckHistoryDetailPageContent = () => {
   // Pagination state
   const pagination = usePagination({ defaultLimit: 25 });
 
-  // Fetch satellites for the source filter dropdown
-  const { data: satellitesData } = satelliteClient.listSatellites.useQuery({});
+  // Fetch satellites for the source filter dropdown. Gated on the procedure's
+  // own rule (`satellite.read` is not default): a manager without it gets no
+  // source filter instead of a failed call.
+  const { data: satellitesData } = satelliteClient.listSatellites.useGatedQuery(
+    {},
+  );
   const satellites = satellitesData?.satellites ?? [];
 
   // Environment names for the run rows (per-environment fan-out). Uses ALL

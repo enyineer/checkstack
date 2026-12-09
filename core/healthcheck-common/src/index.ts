@@ -1,6 +1,7 @@
 export * from "./config-secret-markers";
 export * from "./assertion-analytics";
 export * from "./access";
+export * from "./capabilities";
 export * from "./schemas";
 export * from "./run-timing-phases";
 export * from "./zod-health-result";

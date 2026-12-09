@@ -63,7 +63,7 @@ function describeChange({
  * `effect: "mutate"` - reversible (unmute restores alerting), so it auto-applies
  * in AUTO mode and is confirm-gated in APPROVE mode via propose/apply. Calls the
  * real `setPatternMuted` procedure through the USER-SCOPED client, so the
- * contract's `manage` + per-stream team gate applies exactly as in the UI, and
+ * contract's `operate` + per-stream team gate applies exactly as in the UI, and
  * the mute is recorded as that user.
  */
 export function createSetPatternMutedTool({
@@ -78,7 +78,7 @@ export function createSetPatternMutedTool({
     effect: "mutate",
     input: SetPatternMutedToolInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, logstreamAccess.manage),
+      qualifyAccessRuleId(pluginMetadata, logstreamAccess.operate),
     ],
     async dryRun({ input }) {
       return { summary: describeChange({ input }), payload: input };

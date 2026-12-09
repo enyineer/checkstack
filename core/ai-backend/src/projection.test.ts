@@ -6,6 +6,7 @@ import type { AnyContractProcedure } from "@orpc/contract";
 import {
   buildProjectedTool,
   collectContractExposures,
+  deriveTeamGate,
   planProjectedInput,
   unwrapProjectedInput,
   type AiToolExposure,
@@ -387,5 +388,65 @@ describe("collectContractExposures", () => {
       "malformed",
       "serviceOnly",
     ]);
+  });
+});
+
+describe("deriveTeamGate", () => {
+  const hcManage = access("healthcheck", "manage", "Manage", {
+    pluginId: "healthcheck",
+  });
+  const make = ({
+    instanceAccess,
+  }: {
+    instanceAccess?: Record<string, unknown>;
+  }) =>
+    proc({
+      operationType: "mutation",
+      userType: "authenticated",
+      access: [hcManage],
+      ai: exposure({ effect: "mutate" }),
+      ...(instanceAccess ? { instanceAccess } : {}),
+    }).input(z.object({ id: z.string() })) as unknown as AnyContractProcedure;
+
+  test("a global-only procedure has no team gate", () => {
+    expect(
+      deriveTeamGate({ procedure: make({ instanceAccess: { global: true } }) }),
+    ).toBeUndefined();
+  });
+
+  test("an idParam procedure is reachable by a team grant on its type", () => {
+    expect(
+      deriveTeamGate({ procedure: make({ instanceAccess: { idParam: "id" } }) }),
+    ).toEqual({
+      ruleId: "healthcheck.healthcheck.manage",
+      objectType: "healthcheck.healthcheck",
+      action: "manage",
+    });
+  });
+
+  test("a parentScope procedure needs its OWN rule or a team grant on the parent type", () => {
+    // A team grant on the PARENT type at the action the own rule's level maps
+    // to; holding only the parent's global rule is not enough.
+    expect(
+      deriveTeamGate({
+        procedure: make({
+          instanceAccess: {
+            parentScope: { resourceType: "catalog.system", idParam: "id" },
+          },
+        }),
+      }),
+    ).toEqual({
+      ruleId: "healthcheck.healthcheck.manage",
+      objectType: "catalog.system",
+      action: "manage",
+    });
+  });
+
+  test("a typeScoped procedure is reachable by a team grant on its type", () => {
+    expect(
+      deriveTeamGate({
+        procedure: make({ instanceAccess: { typeScoped: {} } }),
+      })?.objectType,
+    ).toBe("healthcheck.healthcheck");
   });
 });

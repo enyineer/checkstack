@@ -31,6 +31,12 @@ export type TriageChangeListener = (args: { systemIds?: string[] }) => void;
 export interface TriageIssueSource {
   /** Stable id, e.g. "healthcheck" | "incident" | "slo". Part of every issue id. */
   sourceId: string;
+  /**
+   * Human title of the source ("Health checks", "Dependency problems"), shown
+   * when the caller cannot read it ("Not checked: Dependency problems").
+   * Defaults to a readable form of `sourceId`.
+   */
+  title?: string;
   /** Default kind for drafts that do not set their own. */
   kind: TriageIssueKind;
   /**
@@ -223,6 +229,8 @@ export interface TriageTaskDraft {
  */
 export interface TriageTaskSource {
   sourceId: string;
+  /** Human title of the task source; defaults to a readable form of `sourceId`. */
+  title?: string;
   readForPrincipal(args: {
     principal: AuthUser;
     /**

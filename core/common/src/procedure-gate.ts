@@ -1,4 +1,4 @@
-import type { AccessRule } from "./access-utils";
+import { teamActionForLevel, type AccessRule } from "./access-utils";
 import type { ProcedureMetadata } from "./types";
 import { qualifyResourceType } from "./types";
 
@@ -19,9 +19,12 @@ import { qualifyResourceType } from "./types";
  * (`accessApi.useProcedureAccess`) dispatches on `kind`. Because the mapping is
  * derived, a call site can no longer pick the wrong check.
  *
- * `parentScope` (a for-parent read/write, e.g. "incidents for system X") is
- * NORMALIZED here into a plain `idParam`/`open` gate on a SYNTHETIC parent rule +
- * the parent type, so it needs no special dispatch and no explicit-hook fallback.
+ * `parentScope` (a for-parent read/write, e.g. "incidents for system X") needs
+ * BOTH the procedure's own rule AND access to the parent. The own rule is held
+ * globally, OR (real users) by a TEAM grant on the parent at the action the
+ * rule's level maps to (a team that can read system S may read S's incidents).
+ * The gate carries the own rule as `accessRule`, the parent type as
+ * `objectType`, and the parent-access requirement as `parent`.
  */
 
 /**
@@ -33,6 +36,16 @@ export type ProcedureGateKind =
    *  server, so there is no pre-gate - the surface is reachable and shows the
    *  caller's authorized subset. */
   | "open"
+  /**
+   * `parentScope` + `recordKey` (a bulk read keyed by parent id). The server
+   * post-filters the records, but throws FORBIDDEN when the caller holds neither
+   * the procedure's own rule globally NOR any team grant on a requested parent
+   * at the action the own rule maps to. So the surface is reachable only with
+   * the global own rule OR a grant on ANY object of the parent type
+   * (`objectType`, at `action`, concrete objects only: a `creator` grant does
+   * not count). Lets `useGatedQuery` stay disabled instead of erroring.
+   */
+  | "recordScoped"
   /** No `instanceAccess`, or `instanceAccess.global`: require the GLOBAL rule. */
   | "global"
   /** `idParam`: per-instance read/manage grant on the resolved resource id. */
@@ -40,15 +53,19 @@ export type ProcedureGateKind =
   /** `create`: create-capability (global manage OR a team creator/parent grant). */
   | "create"
   /** `typeScoped`: the GLOBAL rule OR ANY team grant of the resource type. */
-  | "typeScoped";
+  | "typeScoped"
+  /**
+   * `parentScope` + `idParam`: the procedure's own rule (global, or a team grant
+   * on the parent at `action`) AND access to the parent (`parent`).
+   */
+  | "parentScope";
 
 /** The resolved, ready-to-check gate for a single procedure call. */
 export interface ProcedureGate {
   kind: ProcedureGateKind;
   /**
-   * The access rule the global-RBAC check runs against. For most gates this is
-   * the procedure's own rule; for a `parentScope` gate it is the SYNTHETIC
-   * PARENT rule reconstructed from the parent type + action (see the resolver).
+   * The access rule the global-RBAC check runs against: the procedure's own
+   * rule (for a `parentScope` gate too; the parent's rule is in `parent`).
    */
   accessRule: AccessRule;
   /**
@@ -57,6 +74,18 @@ export interface ProcedureGate {
    * type the check is delegated to.
    */
   objectType: string;
+  /**
+   * `parentScope` only: the parent-access requirement. The caller needs
+   * `parent.action` access to the parent `resourceId`, via the parent's global
+   * rule (`parent.accessRule`, a SYNTHETIC rule reconstructed from the parent
+   * type + action) or a team grant on it. `action` on the gate itself is the
+   * team action that satisfies the procedure's OWN rule.
+   */
+  parent?: {
+    accessRule: AccessRule;
+    action: "read" | "manage";
+    resourceId?: string;
+  };
   /** Parent qualified type for `create.parent` (create gated by a parent grant). */
   parentType?: string;
   /**
@@ -156,19 +185,19 @@ export function resolveProcedureGate({
 
   // No instance scoping, or the deliberate global opt-out: pure global-rule gate.
   if (!ia || ia.global === true) {
-    return { kind: "global", accessRule, objectType, action: accessRule.level };
+    return { kind: "global", accessRule, objectType, action: teamActionForLevel({ level: accessRule.level }) };
   }
   // Post-filtered reads/bulk writes: reachable surface, server returns the
   // caller's authorized subset. No client pre-gate.
   if (ia.listKey || ia.recordKey || ia.bulkManage) {
-    return { kind: "open", accessRule, objectType, action: accessRule.level };
+    return { kind: "open", accessRule, objectType, action: teamActionForLevel({ level: accessRule.level }) };
   }
   if (ia.idParam) {
     return {
       kind: "idParam",
       accessRule,
       objectType,
-      action: accessRule.level,
+      action: teamActionForLevel({ level: accessRule.level }),
       resourceId: resolvedId(input, ia.idParam),
     };
   }
@@ -194,31 +223,42 @@ export function resolveProcedureGate({
       kind: "typeScoped",
       accessRule,
       objectType,
-      action: ia.typeScoped.action ?? accessRule.level,
+      action: ia.typeScoped.action ?? teamActionForLevel({ level: accessRule.level }),
     };
   }
   if (ia.parentScope) {
-    // Delegated to a PARENT type. This IS derivable: the parent grant string the
-    // backend checks is exactly `${resourceType}.${action}`, so we reconstruct a
-    // SYNTHETIC parent AccessRule (id/resource/level/pluginId are all the global
-    // check reads) from the qualified parent type + action. The gate then behaves
-    // like a native `idParam`/`open` gate on the parent rule + parent type.
+    // Delegated to a PARENT type. The procedure's OWN rule still applies (global,
+    // or a team grant on the parent at the rule's level), AND the caller needs
+    // `ps.action` access to the parent. The parent grant string the backend
+    // checks is exactly `${resourceType}.${action}`, so a SYNTHETIC parent rule
+    // reconstructs it (id/resource/level/pluginId are all the global check reads).
     const ps = ia.parentScope;
-    const action = ps.action ?? "read";
-    const parentRule = syntheticRule(ps.resourceType, action);
-    // recordKey variant is a post-filter (no single id) → open surface; idParam
-    // variant is a per-parent pre-check.
+    const parentAction = ps.action ?? "read";
+    const ownTeamAction = teamActionForLevel({ level: accessRule.level });
+    // recordKey variant is a post-filter (no single id): the server keeps the
+    // records the caller may see, but throws FORBIDDEN when the caller has
+    // neither the own rule globally nor any team grant on a parent at the
+    // own-rule team action. Mirror that so a gated query never errors.
     if (!ps.idParam) {
-      return { kind: "open", accessRule: parentRule, objectType: ps.resourceType, action };
+      return {
+        kind: "recordScoped",
+        accessRule,
+        objectType: ps.resourceType,
+        action: ownTeamAction,
+      };
     }
     return {
-      kind: "idParam",
-      accessRule: parentRule,
+      kind: "parentScope",
+      accessRule,
       objectType: ps.resourceType,
-      action,
-      resourceId: resolvedId(input, ps.idParam),
+      action: ownTeamAction,
+      parent: {
+        accessRule: syntheticRule(ps.resourceType, parentAction),
+        action: parentAction,
+        resourceId: resolvedId(input, ps.idParam),
+      },
     };
   }
   // Unknown/empty instanceAccess: fall back to the safe global-rule gate.
-  return { kind: "global", accessRule, objectType, action: accessRule.level };
+  return { kind: "global", accessRule, objectType, action: teamActionForLevel({ level: accessRule.level }) };
 }

@@ -175,7 +175,7 @@ export function createAiRouter({
       if (!principal) {
         return { tools: [] };
       }
-      const tools = resolver.resolveTools(principal);
+      const tools = await resolver.resolveToolsAsync(principal);
       return { tools: serializeTools({ tools }) };
     }),
 

@@ -1,5 +1,9 @@
 import React, { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { TriageApi } from "@checkstack/triage-common";
 import {
   Button,
@@ -13,8 +17,9 @@ import { SNOOZE_PRESETS, snoozeUntil } from "../logic/snooze.logic";
 
 /**
  * Acknowledge / un-acknowledge a system (shared, UI-only, PLAN.md M9). The
- * gate is derived from the contract (`parentScope` MANAGE on the system), so
- * a user who cannot manage the system never sees the button.
+ * gate is derived from the contract (the operate rule "Acknowledge issues" plus
+ * `parentScope` READ on the system), so a user who may not acknowledge never
+ * sees the button.
  */
 export const AcknowledgeButton: React.FC<{
   systemId: string;
@@ -69,6 +74,9 @@ export const SnoozeMenu: React.FC<{
 }> = ({ systemId, systemName, snoozed }) => {
   const client = usePluginClient(TriageApi);
   const toast = useToast();
+  // Snooze is per-person state: a guest (anonymous visitor who may see issues)
+  // has no Home to hide a system from.
+  const { isAuthenticated } = useApi(accessApiRef).useIsAuthenticated();
   const [open, setOpen] = useState(false);
   const snooze = client.snoozeSystem.useGatedMutation({
     onError: (error) => toastError(toast, "Could not snooze", error),
@@ -77,6 +85,7 @@ export const SnoozeMenu: React.FC<{
     onError: (error) => toastError(toast, "Could not end the snooze", error),
   });
 
+  if (!isAuthenticated) return null;
   if (snoozed) {
     if (!unsnooze.allowed) return null;
     return (

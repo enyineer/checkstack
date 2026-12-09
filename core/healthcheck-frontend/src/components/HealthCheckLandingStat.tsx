@@ -1,6 +1,14 @@
 import React, { useMemo } from "react";
-import { useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import {
+  accessApiRef,
+  useApi,
+  useGlobalScope,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import {
+  HealthCheckApi,
+  healthCheckAccess,
+} from "@checkstack/healthcheck-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
   countFailingChecks,
@@ -19,16 +27,25 @@ export const HealthCheckLandingStat: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   const scope = useGlobalScope();
 
-  const systemsQuery = catalogClient.listSystems.useQuery({});
+  const accessApi = useApi(accessApiRef);
+  const { allowed: canReadStatus } = accessApi.useAccess(
+    healthCheckAccess.status,
+  );
+
+  const systemsQuery = catalogClient.listSystems.useQuery(
+    {},
+    { enabled: canReadStatus },
+  );
   const systemIds = useMemo(
     () => (systemsQuery.data?.systems ?? []).map((system) => system.id),
     [systemsQuery.data],
   );
   const matrixQuery = healthCheckClient.getBulkSystemHealthMatrix.useQuery(
     { systemIds },
-    { enabled: systemIds.length > 0 },
+    { enabled: canReadStatus && systemIds.length > 0 },
   );
 
+  if (!canReadStatus) return <></>;
   if (!systemsQuery.data) return <></>;
   if (systemIds.length > 0 && !matrixQuery.data) return <></>;
 

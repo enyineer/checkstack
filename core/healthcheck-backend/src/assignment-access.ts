@@ -1,4 +1,4 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
 import type { AuthUser, AuthService } from "@checkstack/backend-api";
 import {
   healthCheckAccess,
@@ -21,10 +21,6 @@ const QUALIFIED_READ_RULE = qualifyAccessRuleId(
   pluginMetadata,
   healthCheckAccess.configuration.read,
 );
-const QUALIFIED_MANAGE_RULE = qualifyAccessRuleId(
-  pluginMetadata,
-  healthCheckAccess.configuration.manage,
-);
 
 /**
  * The parent (catalog.system) global rules. Follows the middleware's
@@ -32,7 +28,6 @@ const QUALIFIED_MANAGE_RULE = qualifyAccessRuleId(
  * grants AND its global `{resourceType}.{action}` rule. Manage implies read.
  */
 const QUALIFIED_SYSTEM_READ_RULE = `${catalogResourceTypes.system}.read`;
-const QUALIFIED_SYSTEM_MANAGE_RULE = `${catalogResourceTypes.system}.manage`;
 
 /** A user/application principal (the only kinds that can hold team grants). */
 type GrantHolder = AuthUser & { type: "user" | "application" };
@@ -52,11 +47,7 @@ export function hasGlobalConfigurationRead(
   if (!user) return false;
   if (user.type === "service") return true;
   const rules = user.accessRules ?? [];
-  return (
-    rules.includes("*") ||
-    rules.includes(QUALIFIED_READ_RULE) ||
-    rules.includes(QUALIFIED_MANAGE_RULE)
-  );
+  return isRuleGranted({ granted: rules, rule: QUALIFIED_READ_RULE });
 }
 
 /** The outcome of authorizing the assignment-row read for the caller. */
@@ -141,10 +132,7 @@ export async function listReadableSystemIds({
   if (!isGrantHolder(user)) return [];
   if (allSystemIds.length === 0) return [];
   const rules = user.accessRules ?? [];
-  if (
-    rules.includes(QUALIFIED_SYSTEM_READ_RULE) ||
-    rules.includes(QUALIFIED_SYSTEM_MANAGE_RULE)
-  ) {
+  if (isRuleGranted({ granted: rules, rule: QUALIFIED_SYSTEM_READ_RULE })) {
     return allSystemIds;
   }
   try {

@@ -11,6 +11,7 @@ import {
 } from "@checkstack/catalog-common";
 import {
   MAINTENANCE_UPDATED,
+  maintenanceAccess,
   maintenanceRoutes,
   type MaintenanceWithSystems,
 } from "@checkstack/maintenance-common";
@@ -123,7 +124,7 @@ export function createMaintenanceHubContributor({
 }): SystemHubContributor {
   return {
     sourceId: MAINTENANCE_HUB_SOURCE_ID,
-    access: { kind: "system" },
+    access: { kind: "system", rule: maintenanceAccess.maintenance.read },
     readSituation: async ({ systemId }) => ({
       accessible: true,
       value: buildMaintenanceSituation({

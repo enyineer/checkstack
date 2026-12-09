@@ -4,6 +4,7 @@ export {
   logstreamAccessRules,
   logstreamResourceTypes,
 } from "./access";
+export { logstreamCapabilities } from "./capabilities";
 
 // Routes
 export { logstreamRoutes } from "./routes";

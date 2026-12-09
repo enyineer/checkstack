@@ -43,7 +43,7 @@ listing tabs) and so policies that should only apply to humans (e.g.
 ## Roles: access-rule bundles
 
 A role is a named set of access rules. Access rules are flat string keys
-plugins register at startup (e.g. `auth.users.manage`, `catalog.systems.read`).
+plugins register at startup (e.g. `auth.users.manage`, `catalog.system.read`).
 The wildcard `"*"` grants everything and is reserved for the built-in
 administrator role.
 
@@ -93,7 +93,7 @@ readable. So a user has access to a resource when either of the following is
 true:
 
 1. The object has no team grants and is not private, and they hold a role that
-   includes the relevant *global* access rule (e.g. `catalog.systems.read` or
+   includes the relevant *global* access rule (e.g. `catalog.system.read` or
    `*`). This is the default-open path most objects take.
 2. They are a member of a team holding a relation that satisfies the action
    (read needs `viewer`/`editor`/`owner`; manage needs `editor`/`owner`).

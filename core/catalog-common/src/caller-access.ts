@@ -1,4 +1,4 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
 import { catalogAccess, catalogResourceTypes } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -75,9 +75,10 @@ export async function filterCatalogIdsForCaller({
   try {
     if (!user) {
       const anonymousRules = await auth.getAnonymousAccessRules();
-      const hasGlobal =
-        anonymousRules.includes("*") ||
-        anonymousRules.includes(qualifiedRuleId);
+      const hasGlobal = isRuleGranted({
+        granted: anonymousRules,
+        rule: qualifiedRuleId,
+      });
       if (!hasGlobal) return new Set();
       return new Set(
         await auth.filterPublicObjectIds({
@@ -93,7 +94,7 @@ export async function filterCatalogIdsForCaller({
       objectType: catalogResourceTypes[kind],
       objectIds: unique,
       action,
-      hasGlobalAccess: rules.includes("*") || rules.includes(qualifiedRuleId),
+      hasGlobalAccess: isRuleGranted({ granted: rules, rule: qualifiedRuleId }),
     });
     return new Set(accessible);
   } catch {
@@ -169,5 +170,5 @@ export function callerHasGlobalRule({
   if (!user) return false;
   if (user.type === "service") return true;
   const rules = user.accessRules ?? [];
-  return rules.includes("*") || rules.includes(qualifiedRuleId);
+  return isRuleGranted({ granted: rules, rule: qualifiedRuleId });
 }

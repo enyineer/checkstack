@@ -120,12 +120,23 @@ function DependencyMapContent() {
     refetch: refetchDeps,
   } = depClient.listDependencies.useQuery();
 
-  // Fetch saved positions
+  // Saved layout positions are per user, so only signed-in users have any. A
+  // guest (Anonymous role holding "View dependencies") gets the automatic
+  // layout and no Save button.
+  const accessApi = useApi(accessApiRef);
+  const { isAuthenticated } = accessApi.useIsAuthenticated();
   const {
-    data: posData,
-    isLoading: posLoading,
+    data: savedPosData,
+    isLoading: posQueryLoading,
     refetch: refetchPositions,
-  } = depClient.getNodePositions.useQuery();
+  } = depClient.getNodePositions.useQuery(undefined, {
+    enabled: isAuthenticated,
+  });
+  const posData = useMemo(
+    () => (isAuthenticated ? savedPosData : { positions: [] }),
+    [isAuthenticated, savedPosData],
+  );
+  const posLoading = isAuthenticated && posQueryLoading;
 
   // Fetch warnings for all systems
   const systemIds = useMemo(
@@ -143,7 +154,6 @@ function DependencyMapContent() {
   // `createDependency` requires MANAGE on the SOURCE (the target is not
   // access-checked). Gate the drag-to-connect source handle and the create
   // mutation on this, so users don't attempt a guaranteed-to-fail request.
-  const accessApi = useApi(accessApiRef);
   const { canAccess: canManageSystem } = accessApi.useResourceAccess({
     accessRule: catalogAccess.system.manage,
     objectType: catalogResourceTypes.system,
@@ -400,7 +410,8 @@ function DependencyMapContent() {
         (c) => c.type === "position" && c.dragging === false,
       );
 
-      if (hasPositionChange) {
+      // Layout is saved per user: a guest can drag boxes but nothing persists.
+      if (hasPositionChange && isAuthenticated) {
         setHasUnsaved(true);
 
         // Auto-save after 2 seconds of inactivity
@@ -413,7 +424,7 @@ function DependencyMapContent() {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handleSave reads from nodesRef (always current); including it would cause infinite re-render loops via setHasUnsaved
-    [onNodesChange],
+    [onNodesChange, isAuthenticated],
   );
 
   // Save positions — reads from nodesRef to avoid stale closure
@@ -570,23 +581,25 @@ function DependencyMapContent() {
               Unsaved
             </Badge>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSave}
-            disabled={saveMutation.isPending || !hasUnsaved}
-            className="bg-card"
-          >
-            <Save className="h-4 w-4 mr-1" />
-            {saveMutation.isPending ? "Saving..." : "Save layout"}
-          </Button>
+          {isAuthenticated && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleSave}
+              disabled={saveMutation.isPending || !hasUnsaved}
+              className="bg-card"
+            >
+              <Save className="h-4 w-4 mr-1" />
+              {saveMutation.isPending ? "Saving..." : "Save layout"}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
             onClick={() => {
               void refetchDeps();
               void refetchWarnings();
-              void refetchPositions();
+              if (isAuthenticated) void refetchPositions();
             }}
             className="bg-card"
           >

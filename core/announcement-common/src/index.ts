@@ -1,4 +1,5 @@
 export { announcementAccess, announcementAccessRules } from "./access";
+export { announcementCapabilities } from "./capabilities";
 export {
   announcementContract,
   AnnouncementApi,

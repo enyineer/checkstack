@@ -7,6 +7,7 @@ import { extractErrorMessage } from "@checkstack/common";
 import {
   findabilitySettingsPage,
   navigationAccessRules,
+  navigationCapabilities,
   navigationContract,
   pluginMetadata,
 } from "@checkstack/navigation-common";
@@ -37,6 +38,7 @@ export default createBackendPlugin({
   register(env) {
     // Findability telemetry settings and report (admins only by default).
     env.registerAccessRules(navigationAccessRules);
+    env.registerCapabilities(Object.values(navigationCapabilities));
 
     // How agents should use the user's Starred / Recent items.
     const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);

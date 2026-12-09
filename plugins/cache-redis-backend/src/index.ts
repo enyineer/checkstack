@@ -1,13 +1,10 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { RedisCachePlugin } from "./plugin";
-import { cacheRedisAccessRules } from "@checkstack/cache-redis-common";
 import { pluginMetadata } from "./plugin-metadata";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules(cacheRedisAccessRules);
-
     env.registerInit({
       deps: {
         cachePluginRegistry: coreServices.cachePluginRegistry,

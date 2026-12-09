@@ -15,6 +15,7 @@ import {
 import {
   MaintenanceApi,
   maintenanceAccess,
+  maintenanceResourceTypes,
 } from "@checkstack/maintenance-common";
 import {
   HeartbeatAxis,
@@ -65,9 +66,12 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
   const client = usePluginClient(HealthCheckApi);
   const maintenanceClient = usePluginClient(MaintenanceApi);
   const accessApi = useApi(accessApiRef);
-  const { allowed: maintenanceReadable } = accessApi.useAccess(
-    maintenanceAccess.maintenance.read,
-  );
+  // Team-aware: maintenance windows are team-scopable, so a team grant opens
+  // the hatch just like the global read rule.
+  const { allowed: maintenanceReadable } = accessApi.useCanAccessType({
+    accessRule: maintenanceAccess.maintenance.read,
+    objectType: maintenanceResourceTypes.maintenance,
+  });
 
   const nowMs = useNow({ intervalMs: WINDOW_TICK_MS }).getTime();
   const { windowStart, windowEnd } = useMemo(() => {

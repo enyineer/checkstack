@@ -4,6 +4,7 @@ export {
   tracestreamAccessRules,
   tracestreamResourceTypes,
 } from "./access";
+export { tracestreamCapabilities } from "./capabilities";
 
 // Routes
 export { tracestreamRoutes } from "./routes";

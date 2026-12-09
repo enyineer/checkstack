@@ -65,8 +65,18 @@ export function anomalyAssignmentKey(
 export class AnomalyService {
   constructor(private readonly db: SafeDatabase<typeof schema>) {}
 
+  /** Distinct system ids that have anomaly rows (any state). */
+  async listAnomalySystemIds(): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ systemId: schema.anomalies.systemId })
+      .from(schema.anomalies);
+    return rows.map((row) => row.systemId);
+  }
+
   async getAnomalies(params: {
     systemId?: string;
+    /** Restrict to these systems (the caller's readable scope). */
+    systemIds?: string[];
     configurationId?: string;
     state?: schema.AnomalyState;
     kind?: schema.AnomalyKind;
@@ -89,6 +99,10 @@ export class AnomalyService {
   }) {
     const conditions = [];
 
+    if (params.systemIds !== undefined) {
+      if (params.systemIds.length === 0) return [];
+      conditions.push(inArray(schema.anomalies.systemId, params.systemIds));
+    }
     if (params.systemId) {
       conditions.push(eq(schema.anomalies.systemId, params.systemId));
     }

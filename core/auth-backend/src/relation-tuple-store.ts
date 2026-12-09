@@ -24,6 +24,25 @@ export const PUBLIC_SUBJECT_TYPE = "public";
 export const PUBLIC_SUBJECT_ID = "*";
 export const PRIVATE_RELATION = "private";
 export const TYPE_OBJECT_ID = "*";
+
+/**
+ * The tuple relations that count as "a team grant on this type" for the
+ * frontend surface gate. `manage` (default) is creator + editor + owner; `read`
+ * adds the viewer relation and, with `objectGrantsOnly`, drops `creator`
+ * (a type-wide grant that covers no existing object).
+ */
+export function relationsForTypeGrants({
+  action,
+  objectGrantsOnly,
+}: {
+  action: "read" | "manage";
+  objectGrantsOnly: boolean;
+}): Relation[] {
+  const relations: Relation[] =
+    action === "read" ? ["viewer", "editor", "owner"] : ["editor", "owner"];
+  if (action === "manage" && !objectGrantsOnly) relations.unshift("creator");
+  return relations;
+}
 export type Relation = "viewer" | "editor" | "owner" | "creator";
 
 /** Relations that grant access to a concrete object (not `creator`). */
@@ -304,13 +323,24 @@ export class RelationTupleStore {
    * least one concrete object of the type (may manage an existing one). Powers
    * the frontend nav/route/page "should this management surface be visible?"
    * gate for team-scoped users who hold no global manage rule.
+   *
+   * `action: "read"` widens it to any viewer/editor/owner grant on a concrete
+   * object (a read-only team member), and `objectGrantsOnly` drops the
+   * type-wide `creator` grant: together they answer "does a team grant cover at
+   * least one object of this type at this action", which is what a bulk-by-parent
+   * read needs to be reachable.
    */
   async manageableTypesForTeams({
     userTeamIds,
+    action = "manage",
+    objectGrantsOnly = false,
   }: {
     userTeamIds: string[];
+    action?: "read" | "manage";
+    objectGrantsOnly?: boolean;
   }): Promise<string[]> {
     if (userTeamIds.length === 0) return [];
+    const relations = relationsForTypeGrants({ action, objectGrantsOnly });
     const rows = await this.db
       .select({ objectType: schema.relationTuple.objectType })
       .from(schema.relationTuple)
@@ -318,7 +348,10 @@ export class RelationTupleStore {
         and(
           eq(schema.relationTuple.subjectType, "team"),
           inArray(schema.relationTuple.subjectId, userTeamIds),
-          inArray(schema.relationTuple.relation, ["creator", "editor", "owner"]),
+          inArray(schema.relationTuple.relation, relations),
+          objectGrantsOnly
+            ? ne(schema.relationTuple.objectId, TYPE_OBJECT_ID)
+            : undefined,
         ),
       );
     return [...new Set(rows.map((r) => r.objectType))];

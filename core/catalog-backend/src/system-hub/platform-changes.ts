@@ -19,7 +19,7 @@ export function createPlatformChangeContributors(): RegisteredSystemHubContribut
       pluginId: "status-page",
       contributor: {
         sourceId: PLATFORM_SOURCE_IDS.statusPages,
-        access: { kind: "system" },
+        access: { kind: "delegated" },
         changeHooks: [
           systemHubChangeHook({
             hook: statusPageHooks.systemReferencesChanged,
@@ -32,7 +32,7 @@ export function createPlatformChangeContributors(): RegisteredSystemHubContribut
       pluginId: "automation",
       contributor: {
         sourceId: PLATFORM_SOURCE_IDS.automations,
-        access: { kind: "system" },
+        access: { kind: "delegated" },
         changeHooks: [
           systemHubChangeHook({
             hook: automationHooks.runChanged,
@@ -46,7 +46,7 @@ export function createPlatformChangeContributors(): RegisteredSystemHubContribut
       pluginId: "gitops",
       contributor: {
         sourceId: PLATFORM_SOURCE_IDS.gitops,
-        access: { kind: "system" },
+        access: { kind: "delegated" },
         changeHooks: [
           systemHubChangeHook({
             hook: gitopsHooks.syncEventRecorded,

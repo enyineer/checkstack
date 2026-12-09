@@ -59,10 +59,13 @@ import { systemHubExtensionPoint, systemHubChangeHook } from "@checkstack/catalo
 env.getExtensionPoint(systemHubExtensionPoint).contribute(
   {
     sourceId: "incident",
-    // "system": follows the system's readability (parentScope semantics).
+    // { kind: "system", rule }: the caller needs system read AND `rule` globally
+    // (or a team grant on the system), e.g. incidentAccess.incident.read.
     // { kind: "rule", rule }: the caller needs `rule` for this system
     // (idParam: systemId semantics), e.g. dependency.read.
-    access: { kind: "system" },
+    // { kind: "delegated" }: the contributor reads only data every system reader
+    // may see (platform changes such as renames), so no feature rule applies.
+    access: { kind: "system", rule: incidentAccess.incident.read },
     readSituation: async ({ systemId, environmentId, user, auth }) => ({
       accessible: true,
       value: { incidents: await openIncidentsFor(systemId) },
@@ -85,7 +88,7 @@ env.getExtensionPoint(systemHubExtensionPoint).contribute(
 Rules for a contributor:
 
 - Read **shared, durable storage** with an indexed per-system query. Never fan out over a list, never read process-local state (see the state-and-scale rule).
-- Pick `access` to mirror the domain's own per-system read endpoint, so the hub never shows more than that endpoint would.
+- Pick `access` to mirror the domain's own per-system read endpoint, so the hub never shows more than that endpoint would. A `system` source without the feature's read rule (or a team grant on the system) lands in `inaccessibleSources`.
 - Activity item ids are `${sourceId}:${nativeId}`; every item carries `kind`, `at`, a one-line `title` and an optional `href`, `actor` and `status`.
 - Return `{ accessible: false }` when a finer check denies the caller; throwing lands the source in `failedSources`.
 

@@ -2729,6 +2729,39 @@
         "type": "object"
       }
     },
+    "myAccessibleTypes": {
+      "input": {
+        "properties": {
+          "action": {
+            "enum": [
+              "read",
+              "manage"
+            ],
+            "type": "string"
+          },
+          "objectGrantsOnly": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "types"
+        ],
+        "type": "object"
+      }
+    },
     "myManageableTypes": {
       "input": null,
       "operationType": "query",

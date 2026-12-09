@@ -6,6 +6,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   integrationAccessRules,
+  integrationCapabilities,
   integrationAccess,
   pluginMetadata,
   integrationContract,
@@ -82,6 +83,7 @@ export default createBackendPlugin({
     const providerRegistry = createIntegrationProviderRegistry();
 
     env.registerAccessRules(integrationAccessRules);
+    env.registerCapabilities(Object.values(integrationCapabilities));
 
     env.registerExtensionPoint(integrationProviderExtensionPoint, {
       addProvider: (provider, metadata) => {

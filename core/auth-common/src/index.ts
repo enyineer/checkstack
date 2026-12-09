@@ -1,4 +1,5 @@
 export * from "./access";
+export * from "./capabilities";
 export * from "./cache-keys";
 export * from "./rpc-contract";
 export * from "./mcp-oauth-settings";

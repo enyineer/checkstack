@@ -1,3 +1,4 @@
+import { isRuleGranted } from "@checkstack/common";
 import {
   type NotificationStrategy,
   type RegisteredNotificationStrategy,
@@ -104,7 +105,10 @@ export function createNotificationStrategyRegistry(): NotificationStrategyRegist
       // role to it) - honour it like every other access-rule check.
       return [...strategies.values()].filter(
         (s) =>
-          userAccessRules.has("*") || userAccessRules.has(s.accessRuleId)
+          isRuleGranted({
+            granted: [...userAccessRules],
+            rule: s.accessRuleId,
+          })
       );
     },
 

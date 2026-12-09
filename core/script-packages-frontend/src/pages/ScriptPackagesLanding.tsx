@@ -6,7 +6,7 @@ import { pickLandingBody } from "./landing.logic";
 
 /**
  * `/settings/script-packages`. The route itself carries no access rule: the
- * settings shell gates each section (Packages on `script-packages.manage`,
+ * settings shell gates each section (Packages on `script-packages.read`,
  * Sandbox on `script-sandbox.manage`), so a caller who may only see the
  * sandbox reaches the page and gets the sandbox policy, not an access-denied
  * packages page.

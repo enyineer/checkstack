@@ -381,10 +381,11 @@ const AutomationEditContent: React.FC = () => {
     ReadonlyArray<Trigger> | undefined
   >();
 
-  // Compound-gated: the "Run now" control is rendered only under `canManage`
-  // (itself the fused update gate), so its enablement is already contract-derived.
-  // eslint-disable-next-line checkstack/prefer-gated-mutation -- compound-gated by canManage (fused from updateAutomation)
-  const manualRunMutation = client.manualRun.useMutation({
+  // Gate-fused run: "Run now" is the operate level, so a responder who may not
+  // edit the automation can still run it. The verdict comes from `manualRun`'s
+  // own contract (per-instance on this automation id).
+  const manualRunMutation = client.manualRun.useGatedMutation({
+    gateInput: !isNew && automationId ? { automationId } : undefined,
     onSuccess: (data) => {
       setRunNowTriggers(undefined);
       toast.success(`Manual run queued`);
@@ -575,7 +576,7 @@ const AutomationEditContent: React.FC = () => {
                   Runs
                 </Button>
               </Link>
-              {canManage && (
+              {manualRunMutation.allowed && (
                 <Button
                   variant="outline"
                   size="sm"

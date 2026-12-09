@@ -9,6 +9,7 @@ import {
   pluginMetadata,
   type Dashboard,
   type Panel,
+  describePublicAccessGap,
 } from "@checkstack/dashboards-common";
 import type { AiFieldDiff, AiProposalPreview } from "@checkstack/ai-common";
 import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
@@ -151,6 +152,34 @@ function appliedResult({
 }
 
 /**
+ * Warnings for a public draft: the data sources whose panels would be empty for
+ * a guest, with the capability the Anonymous role lacks. A failed check is
+ * skipped (it is advice, not validation).
+ */
+export async function publicAccessWarnings({
+  rpcClient,
+  panels,
+}: {
+  rpcClient: RpcClient;
+  panels: Panel[];
+}): Promise<DraftIssue[]> {
+  const dataSourceIds = [
+    ...new Set(panels.flatMap((p) => (p.queries ?? []).map((q) => q.dataSourceId))),
+  ];
+  try {
+    const { gaps } = await rpcClient
+      .forPlugin(DashboardsApi)
+      .getPublicAccessGaps({ dataSourceIds });
+    return gaps.map((gap) => ({
+      path: "visibility",
+      message: describePublicAccessGap({ gap }),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
  * `dashboards.propose` - create or edit a dashboard from a drafted panel list.
  * The dry run validates every panel against the registered data sources,
  * visualizations and widgets and the grid, and renders a text picture of the
@@ -199,6 +228,15 @@ export function createDashboardsProposeTool({
         registry,
       });
       if (errors.length > 0) throw draftError(errors);
+
+      // A public dashboard is queried as the visitor: warn (never block) about
+      // data sources the Anonymous role cannot use, naming the capability.
+      const visibility = input.visibility ?? current?.visibility;
+      if (visibility === "public") {
+        warnings.push(
+          ...(await publicAccessWarnings({ rpcClient, panels })),
+        );
+      }
 
       const layoutPreview = renderLayoutPreview({ panels });
       const warningText =

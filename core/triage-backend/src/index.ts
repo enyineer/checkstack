@@ -12,6 +12,7 @@ import {
   pluginMetadata,
   TRIAGE_ISSUES_CHANGED,
   triageAccessRules,
+  triageCapabilities,
   triageContract,
   wallLinksSettingsPage,
 } from "@checkstack/triage-common";
@@ -82,6 +83,7 @@ export default createBackendPlugin({
 
   register(env) {
     env.registerAccessRules(triageAccessRules);
+    env.registerCapabilities(Object.values(triageCapabilities));
 
     const registry = createTriageRegistry();
     // Set in init; a change reported before init only misses a cache that
@@ -159,6 +161,15 @@ export default createBackendPlugin({
                 ),
               );
           },
+        });
+
+        // A debounced change nudge still waiting when the process shuts down is
+        // sent now instead of being lost (the event bus is still up while
+        // plugin hooks run). Idempotent; a no-op when nothing is pending.
+        env.registerShutdownHook({
+          name: "flush-triage-change-broadcast",
+          timeoutMs: 3000,
+          run: async () => emitter.flushPending(),
         });
 
         const service = createTriageService({
@@ -306,9 +317,12 @@ export type {
 } from "./extension-points";
 export { withTriageNotify } from "./notify";
 export {
+  createGuestPrincipal,
   createSystemAccessResolver,
   filterAccessibleIds,
   gateSources,
+  GUEST_PRINCIPAL_ID,
+  isGuestPrincipal,
   principalGrantedRuleIds,
   type SystemAccessResolver,
 } from "./gate";

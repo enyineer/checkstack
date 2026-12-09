@@ -27,6 +27,7 @@ export function testRegistry(): BuildingBlocksRegistry {
     produces: ["timeseries"],
     querySchema: MetricQuerySchema,
     requiredFields: ["streamId", "metricName"],
+    requiredCapabilities: ["metricstream.view"],
     ai: {
       useFor: "metrics",
       howToFill: "streamId from {{tool:metricstream.listStreamsForSystem}}.",

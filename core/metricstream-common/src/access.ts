@@ -25,8 +25,9 @@ export const metricstreamResourceTypes = {
  * - `read`: view a stream's metadata, metrics, series, buckets and events. Not a
  *   default/public rule - metric content can be sensitive, so streams are opt-in
  *   per team grant or global rule.
- * - `manage`: create/update/delete streams, mint and revoke source tokens,
- *   manage scrape targets, and edit caps/retention config.
+ * - `manage`: create/update/delete streams, link them to systems, and edit
+ *   caps/retention config. Ingest tokens and scrape targets live on telemetry
+ *   sources.
  */
 export const metricstreamAccess = {
   ...accessPair(
@@ -37,7 +38,7 @@ export const metricstreamAccess = {
       },
       manage: {
         description:
-          "Manage metric streams, including source tokens (Warning: source tokens grant ingest access to the stream), scrape targets and caps/retention settings",
+          "Manage metric streams, their system links and caps/retention settings",
       },
     },
     {

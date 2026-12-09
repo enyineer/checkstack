@@ -12,6 +12,7 @@ import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   maintenanceAccessRules,
+  maintenanceCapabilities,
   maintenanceAccess,
   maintenanceResourceTypes,
   pluginMetadata,
@@ -113,6 +114,7 @@ export default createBackendPlugin({
       .registerWidgetSnapshotReader(upcomingMaintenanceWidgetReader, pluginMetadata);
 
     env.registerAccessRules(maintenanceAccessRules);
+    env.registerCapabilities(Object.values(maintenanceCapabilities));
     env.registerSubscriptionSpecs([
       maintenanceSystemSubscription,
       maintenanceGroupSubscription,

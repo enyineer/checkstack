@@ -9,7 +9,7 @@ import { createIncidentCreateTool } from "./incident-create";
 const principal: AuthUser = {
   type: "user",
   id: "u1",
-  accessRules: ["incident.incident.manage"],
+  accessRules: ["incident.incident.operate"],
 };
 
 const input: CreateIncidentInput = {
@@ -30,11 +30,11 @@ function fakeRpcClient({
 }
 
 describe("incident.create tool", () => {
-  test("declares mutate effect + the manage rule", () => {
+  test("declares mutate effect + the operate rule", () => {
     const tool = createIncidentCreateTool();
     expect(tool.name).toBe("incident.create");
     expect(tool.effect).toBe("mutate");
-    expect(tool.requiredAccessRules).toEqual(["incident.incident.manage"]);
+    expect(tool.requiredAccessRules).toEqual(["incident.incident.operate"]);
     expect(typeof tool.dryRun).toBe("function");
   });
 

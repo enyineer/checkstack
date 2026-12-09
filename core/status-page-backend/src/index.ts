@@ -11,6 +11,7 @@ import {
   pluginMetadata,
   statusPageContract,
   statusPageAccessRules,
+  statusPageCapabilities,
   statusPageAccess,
   statusPageRoutes,
 } from "@checkstack/status-page-common";
@@ -45,6 +46,7 @@ export default createBackendPlugin({
     const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
     env.registerAccessRules(statusPageAccessRules);
+    env.registerCapabilities(Object.values(statusPageCapabilities));
 
     // The widget-type registry is created here (register phase) and seeded with
     // the built-ins, then exposed so ANY plugin can contribute widget types via

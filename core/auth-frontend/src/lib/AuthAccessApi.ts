@@ -269,10 +269,19 @@ export class AuthAccessApi implements AccessApi {
     // `create.parent` gate we ALSO OR in global manage on the parent type, so a
     // global parent-manager is offered the create affordance (mirrors the
     // backend's parent-gated create).
+    //
+    // A `parentScope` gate needs BOTH its own rule AND parent access, so each
+    // half is resolved separately (global rule, else a team grant on the parent).
+    const ownGlobal = isAccessRuleSatisfied(accessRules, gate.accessRule);
+    const parentGlobal = gate.parent
+      ? isAccessRuleSatisfied(accessRules, gate.parent.accessRule)
+      : false;
     const globalAllowed =
-      isAccessRuleSatisfied(accessRules, gate.accessRule) ||
-      (gate.parentAccessRule !== undefined &&
-        isAccessRuleSatisfied(accessRules, gate.parentAccessRule));
+      gate.kind === "parentScope"
+        ? ownGlobal && parentGlobal
+        : ownGlobal ||
+          (gate.parentAccessRule !== undefined &&
+            isAccessRuleSatisfied(accessRules, gate.parentAccessRule));
     const teamEnabled = !rulesLoading && !globalAllowed && isAuthenticated;
 
     const createQuery = authClient.canCreate.useQuery(
@@ -283,11 +292,23 @@ export class AuthAccessApi implements AccessApi {
       },
       { enabled: teamEnabled && gate.kind === "create" },
     );
+    // `typeScoped`: any team creator/manager grant of the type. `recordScoped`
+    // (a bulk-by-parent read): ANY team grant on a concrete parent object at the
+    // own rule's team action, so a read-only team member counts - exactly what
+    // the backend post-filter requires before it stops throwing FORBIDDEN.
     const typesQuery = authClient.myManageableTypes.useQuery(
       {},
       { enabled: teamEnabled && gate.kind === "typeScoped" },
     );
-    const idResourceIds = gate.resourceId ? [gate.resourceId] : [];
+    const accessibleTypesQuery = authClient.myAccessibleTypes.useQuery(
+      { action: gate.action, objectGrantsOnly: true },
+      { enabled: teamEnabled && gate.kind === "recordScoped" },
+    );
+    const parentResourceId = gate.parent?.resourceId ?? gate.resourceId;
+    const idResourceIds = parentResourceId ? [parentResourceId] : [];
+    // `idParam`: grant on the resource. `parentScope`: the team grant on the
+    // parent that satisfies the procedure's OWN rule (only when it is not held
+    // globally).
     const idQuery = authClient.listMyAccessibleResources.useQuery(
       {
         objectType: gate.objectType,
@@ -296,13 +317,32 @@ export class AuthAccessApi implements AccessApi {
       },
       {
         enabled:
-          teamEnabled && gate.kind === "idParam" && idResourceIds.length > 0,
+          teamEnabled &&
+          idResourceIds.length > 0 &&
+          (gate.kind === "idParam" ||
+            (gate.kind === "parentScope" && !ownGlobal)),
+      },
+    );
+    // `parentScope`: access to the parent itself (when its global rule is not
+    // held). Same key as `idQuery` when the actions coincide, so it dedupes.
+    const parentQuery = authClient.listMyAccessibleResources.useQuery(
+      {
+        objectType: gate.objectType,
+        resourceIds: idResourceIds,
+        action: gate.parent?.action ?? gate.action,
+      },
+      {
+        enabled:
+          teamEnabled &&
+          gate.kind === "parentScope" &&
+          !parentGlobal &&
+          idResourceIds.length > 0,
       },
     );
 
-    // Post-filtered surfaces (list/record/bulk, and the parentScope recordKey
-    // variant) have no pre-gate: the server returns the caller's authorized
-    // subset.
+    // Post-filtered surfaces (list/record/bulk) have no pre-gate: the server
+    // returns the caller's authorized subset. (The parentScope recordKey variant
+    // is `recordScoped`: it throws without the own rule or a parent grant.)
     if (gate.kind === "open") return { loading: false, allowed: true };
     if (rulesLoading) return { loading: true, allowed: false };
     if (globalAllowed) return { loading: false, allowed: true };
@@ -317,12 +357,33 @@ export class AuthAccessApi implements AccessApi {
           allowed: createQuery.data?.allowed ?? false,
         };
       }
+      case "recordScoped": {
+        // Own rule not held globally: needs a team grant on a parent object.
+        const types = new Set(accessibleTypesQuery.data?.types);
+        return {
+          loading: accessibleTypesQuery.isLoading,
+          allowed: types.has(gate.objectType),
+        };
+      }
       case "typeScoped": {
         const types = new Set(typesQuery.data?.types);
         const allowed =
           types.has(gate.objectType) ||
           (gate.parentType !== undefined && types.has(gate.parentType));
         return { loading: typesQuery.isLoading, allowed };
+      }
+      case "parentScope": {
+        if (!parentResourceId) return { loading: false, allowed: false };
+        const ownOk =
+          ownGlobal ||
+          new Set(idQuery.data?.accessibleIds).has(parentResourceId);
+        const parentOk =
+          parentGlobal ||
+          new Set(parentQuery.data?.accessibleIds).has(parentResourceId);
+        const loading =
+          (!ownGlobal && idQuery.isLoading) ||
+          (!parentGlobal && parentQuery.isLoading);
+        return { loading, allowed: ownOk && parentOk };
       }
       case "idParam": {
         if (!gate.resourceId) return { loading: false, allowed: false };

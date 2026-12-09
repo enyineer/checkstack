@@ -98,7 +98,7 @@ The window now shows as completed on each affected system's **Incidents** tab.
 
 ## 9. Manage access
 
-By default, anyone with `maintenance.maintenances.read` can see this window. Restrict it via the **Team access** editor on the maintenance's page if it should only be visible to a specific team.
+By default, anyone with `maintenance.maintenance.read` (**View maintenance**) can see this window, except one that is linked only to private systems they cannot read. Closing a window and posting updates needs **Respond to maintenance** (`maintenance.maintenance.operate`); scheduling, editing and deleting needs **Manage maintenance** (`maintenance.maintenance.manage`). Internal updates are visible to holders of `maintenance-internal.read` and to managers. Restrict it via the **Team access** editor on the maintenance's page if it should only be visible to a specific team.
 
 ## See also
 

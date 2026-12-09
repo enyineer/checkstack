@@ -2,6 +2,7 @@ export * from "./schemas";
 export * from "./type-acquisition";
 export * from "./sdk-types-path";
 export * from "./access";
+export * from "./capabilities";
 export * from "./signals";
 export * from "./hooks";
 export * from "./routes";

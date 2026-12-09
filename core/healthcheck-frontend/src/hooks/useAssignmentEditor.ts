@@ -72,7 +72,9 @@ export function useAssignmentEditor({
     [assignmentRows],
   );
 
-  const { data: satellitesData } = satelliteClient.listSatellites.useQuery(
+  // Gated on `satellite.read` (not default): a check manager without it gets
+  // no satellite picker instead of a failed call.
+  const { data: satellitesData } = satelliteClient.listSatellites.useGatedQuery(
     {},
     { enabled: !!configId },
   );

@@ -5,7 +5,7 @@ import { createMaintenanceCloseTool } from "./maintenance-close";
 const principal: AuthUser = {
   type: "user",
   id: "u1",
-  accessRules: ["maintenance.maintenance.manage"],
+  accessRules: ["maintenance.maintenance.operate"],
 };
 
 function fakeRpcClient({
@@ -19,12 +19,12 @@ function fakeRpcClient({
 }
 
 describe("maintenance.close tool", () => {
-  test("declares mutate effect + the manage rule", () => {
+  test("declares mutate effect + the operate rule", () => {
     const tool = createMaintenanceCloseTool();
     expect(tool.name).toBe("maintenance.close");
     expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual([
-      "maintenance.maintenance.manage",
+      "maintenance.maintenance.operate",
     ]);
     expect(typeof tool.dryRun).toBe("function");
   });

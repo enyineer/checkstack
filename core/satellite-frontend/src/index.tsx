@@ -16,10 +16,10 @@ export default createFrontendPlugin({
         import("./pages/SatelliteListPage").then((m) => ({
           default: m.SatelliteListPage,
         })),
-      // The page is entirely manage-gated (no read-only view), so gate the route
-      // AND its sidebar entry on manage - otherwise read-only users see the nav
-      // item, click it, and immediately hit "Access denied".
-      accessRule: satelliteAccess.satellite.manage,
+      // The page is a read surface (list and status): `satellite.read` opens it
+      // (`listSatellites` / `getSatellite` are read-gated). Create, edit,
+      // reset-token and delete are gated on manage inside the page.
+      accessRule: satelliteAccess.satellite.read,
       nav: { icon: Satellite },
     },
   ],

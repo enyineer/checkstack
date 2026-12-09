@@ -23,7 +23,7 @@ export const scriptPackagesSettingsPage = defineSettingsPage({
       label: "Packages",
       description: "Allowed packages, registry, storage and install state.",
       keywords: ["install", "registry", "audit", "storage", "size cap"],
-      gate: { accessRule: scriptPackagesAccess.manage },
+      gate: { accessRule: scriptPackagesAccess.read },
       aiTools: [
         "script-packages.listPackages",
         "script-packages.addPackage",

@@ -64,19 +64,24 @@ describe("dashboardsContract authorization wiring", () => {
   });
 
   test("dashboard reads are handler-enforced by visibility", () => {
-    expect(metaFor("getDashboard").instanceAccess).toEqual({ global: true });
+    // typeScoped: the global read rule OR a team grant opens it (a team viewer
+    // without the global rule is not 403'd); visibility is decided per row.
+    expect(metaFor("getDashboard").instanceAccess).toEqual({ typeScoped: {} });
+    expect(metaFor("listDashboards").instanceAccess).toEqual({ typeScoped: {} });
     expect(metaFor("getPublishedDashboard").userType).toBe("public");
     expect(metaFor("getPublishedDashboard").access).toEqual([dashboardsAccess.published]);
     expect(metaFor("getPublishedDashboard").accessNote?.summary.length).toBeGreaterThan(0);
   });
 
-  test("home: reading and picking your own home need only the read rule", () => {
-    for (const name of [
-      "getHomeDashboard",
-      "setMyHomeDashboard",
-      "resetMyHomeDashboard",
-    ] as const) {
-      expect(metaFor(name).access).toEqual([dashboardsAccess.dashboard.read]);
+  test("home: reading your home needs the read rule or a team grant; picking your own is personal state", () => {
+    expect(metaFor("getHomeDashboard").access).toEqual([
+      dashboardsAccess.dashboard.read,
+    ]);
+    expect(metaFor("getHomeDashboard").instanceAccess).toEqual({ typeScoped: {} });
+    // Personal state: no rule, any signed-in user (userType "user").
+    for (const name of ["setMyHomeDashboard", "resetMyHomeDashboard"] as const) {
+      expect(metaFor(name).access).toEqual([]);
+      expect(metaFor(name).userType).toBe("user");
     }
     // You can only pin a dashboard you can view (handler-enforced).
     expect(metaFor("setMyHomeDashboard").accessNote?.summary.length).toBeGreaterThan(0);
@@ -85,7 +90,7 @@ describe("dashboardsContract authorization wiring", () => {
 
   test("home: the organization-wide home is a global-only manage setting", () => {
     expect(metaFor("setGlobalHomeDashboard").access).toEqual([
-      dashboardsAccess.dashboard.manage,
+      dashboardsAccess.home,
     ]);
     expect(metaFor("setGlobalHomeDashboard").instanceAccess).toEqual({ global: true });
   });

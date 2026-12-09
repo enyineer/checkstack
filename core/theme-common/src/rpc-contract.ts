@@ -11,6 +11,8 @@ export const ThemeSchema = z.enum(["light", "dark", "system"]);
 export type Theme = z.infer<typeof ThemeSchema>;
 
 // Theme RPC Contract
+// Personal state: every procedure is scoped to the caller and deliberately has
+// `access: []` (no capability, nothing to grant).
 export const themeContract = {
   // Get current user's theme preference
   // User-only - each user reads their own theme

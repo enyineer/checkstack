@@ -48,7 +48,13 @@ export const DASHBOARD_BUILDING_INSTRUCTION =
   "dashboard omits it and sets systemId on each query, and may use widgets " +
   "(type dashboards.widget). To make a dashboard the start page use " +
   "{{tool:dashboards.setMyHomeDashboard}} (just for the operator) or " +
-  "{{tool:dashboards.setGlobalHomeDashboard}} (for everyone).";
+  "{{tool:dashboards.setGlobalHomeDashboard}} (for everyone). " +
+  "Before you publish a dashboard publicly (visibility public), run " +
+  "{{tool:dashboards.getPublicAccessGaps}} with the data source ids its panels " +
+  "use: panels are queried as the visitor, so a data source the Anonymous role " +
+  "may not use shows an empty panel to guests. The result names the missing " +
+  "capability; tell the operator (a role admin grants it on the Anonymous role) " +
+  "rather than granting it yourself, and drop panels that guests must not see.";
 
 /** The tools whose availability makes the dashboard playbook relevant. */
 export const DASHBOARD_BUILDING_TOOLS = [

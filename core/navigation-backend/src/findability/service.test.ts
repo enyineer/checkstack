@@ -117,7 +117,7 @@ describe("findability router", () => {
   const admin: RealUser = {
     type: "user",
     id: "admin",
-    accessRules: ["test-plugin.findability.manage"],
+    accessRules: ["navigation.findability.manage"],
   };
   const asAdmin = { context: createMockRpcContext({ user: admin }) };
   const memory = createInMemoryFindabilityStore();

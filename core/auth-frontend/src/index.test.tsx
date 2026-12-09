@@ -42,6 +42,12 @@ let manageableTypesQueryResult: {
 let lastCanCreateQueryEnabled: boolean | undefined;
 let lastAccessibleQueryEnabled: boolean | undefined;
 let lastManageableTypesQueryEnabled: boolean | undefined;
+let accessibleTypesQueryResult: {
+  data?: { types: string[] };
+  isLoading: boolean;
+} = { data: undefined, isLoading: false };
+let lastAccessibleTypesQueryEnabled: boolean | undefined;
+let lastAccessibleTypesQueryInput: unknown;
 
 // Override only `usePluginClient` so `useProcedureAccess` / `useResourceAccess`
 // read from controllable query stubs; everything else stays real.
@@ -64,6 +70,13 @@ mock.module("@checkstack/frontend-api", () => ({
       useQuery: (_input: unknown, options?: { enabled?: boolean }) => {
         lastManageableTypesQueryEnabled = options?.enabled;
         return manageableTypesQueryResult;
+      },
+    },
+    myAccessibleTypes: {
+      useQuery: (input: unknown, options?: { enabled?: boolean }) => {
+        lastAccessibleTypesQueryInput = input;
+        lastAccessibleTypesQueryEnabled = options?.enabled;
+        return accessibleTypesQueryResult;
       },
     },
   }),
@@ -309,6 +322,188 @@ describe("AuthAccessApi", () => {
         loading: true,
         allowed: false,
       });
+    });
+  });
+
+  describe("useProcedureAccess (parentScope gate)", () => {
+    // "Test things for system X": own rule test.test.read/manage + access to X.
+    const readForSystem: ProcedureWithMeta = {
+      "~orpc": {
+        meta: {
+          userType: "authenticated",
+          operationType: "query",
+          access: [testReadAccess],
+          instanceAccess: {
+            parentScope: { resourceType: "catalog.system", idParam: "systemId" },
+          },
+        },
+      },
+    };
+    const manageForSystem = proc({
+      parentScope: { resourceType: "catalog.system", idParam: "systemId" },
+    });
+
+    beforeEach(() => {
+      accessibleQueryResult = { data: undefined, isLoading: false };
+    });
+
+    const rules = (accessRules: string[]) =>
+      (useAccessRules as ReturnType<typeof mock>).mockReturnValue({
+        accessRules,
+        loading: false,
+        isAuthenticated: true,
+      });
+
+    it("system read WITHOUT the procedure's own rule is not enough", () => {
+      rules(["catalog.system.read"]);
+      // No team grant either.
+      accessibleQueryResult = { data: { accessibleIds: [] }, isLoading: false };
+      expect(
+        accessApi.useProcedureAccess(readForSystem, { systemId: "s1" }),
+      ).toEqual({ loading: false, allowed: false });
+    });
+
+    it("allows own rule + system read, both held globally", () => {
+      rules(["test.test.read", "catalog.system.read"]);
+      expect(
+        accessApi.useProcedureAccess(readForSystem, { systemId: "s1" }),
+      ).toEqual({ loading: false, allowed: true });
+    });
+
+    it("allows a team viewer on the system without the global rules", () => {
+      rules([]);
+      accessibleQueryResult = {
+        data: { accessibleIds: ["s1"] },
+        isLoading: false,
+      };
+      expect(
+        accessApi.useProcedureAccess(readForSystem, { systemId: "s1" }),
+      ).toEqual({ loading: false, allowed: true });
+      expect(lastAccessibleQueryEnabled).toBe(true);
+    });
+
+    it("denies a team grant on a different system", () => {
+      rules([]);
+      accessibleQueryResult = {
+        data: { accessibleIds: ["s2"] },
+        isLoading: false,
+      };
+      expect(
+        accessApi.useProcedureAccess(readForSystem, { systemId: "s1" }),
+      ).toEqual({ loading: false, allowed: false });
+    });
+
+    it("denies without a resolved parent id when the rules are not global", () => {
+      rules([]);
+      expect(accessApi.useProcedureAccess(manageForSystem)).toEqual({
+        loading: false,
+        allowed: false,
+      });
+    });
+
+    it("does not fire team queries for anonymous callers", () => {
+      (useAccessRules as ReturnType<typeof mock>).mockReturnValue({
+        accessRules: ["test.test.read", "catalog.system.read"],
+        loading: false,
+        isAuthenticated: false,
+      });
+      expect(
+        accessApi.useProcedureAccess(readForSystem, { systemId: "s1" }),
+      ).toEqual({ loading: false, allowed: true });
+    });
+  });
+
+  describe("useProcedureAccess (parentScope recordKey gate)", () => {
+    // A bulk-by-parent read: the server throws FORBIDDEN unless the own rule is
+    // held globally OR a team grant covers a requested parent.
+    const bulkRead: ProcedureWithMeta = {
+      "~orpc": {
+        meta: {
+          userType: "authenticated",
+          operationType: "query",
+          access: [testReadAccess],
+          instanceAccess: {
+            parentScope: { resourceType: "catalog.system", recordKey: "byId" },
+          },
+        },
+      },
+    };
+    const rules = (accessRules: string[], isAuthenticated = true) =>
+      (useAccessRules as ReturnType<typeof mock>).mockReturnValue({
+        accessRules,
+        loading: false,
+        isAuthenticated,
+      });
+
+    beforeEach(() => {
+      accessibleTypesQueryResult = { data: undefined, isLoading: false };
+      lastAccessibleTypesQueryEnabled = undefined;
+      lastAccessibleTypesQueryInput = undefined;
+    });
+
+    it("allows when the own rule is held globally, without asking the server", () => {
+      rules(["test.test.read"]);
+      expect(accessApi.useProcedureAccess(bulkRead)).toEqual({
+        loading: false,
+        allowed: true,
+      });
+      expect(lastAccessibleTypesQueryEnabled).toBe(false);
+    });
+
+    it("denies a caller with neither the own rule nor any team grant (the query stays disabled instead of erroring)", () => {
+      rules(["catalog.system.read"]);
+      accessibleTypesQueryResult = { data: { types: [] }, isLoading: false };
+      expect(accessApi.useProcedureAccess(bulkRead)).toEqual({
+        loading: false,
+        allowed: false,
+      });
+    });
+
+    it("allows a team viewer: asks for read-level grants on concrete parents", () => {
+      rules([]);
+      accessibleTypesQueryResult = {
+        data: { types: ["catalog.system"] },
+        isLoading: false,
+      };
+      expect(accessApi.useProcedureAccess(bulkRead)).toEqual({
+        loading: false,
+        allowed: true,
+      });
+      expect(lastAccessibleTypesQueryEnabled).toBe(true);
+      expect(lastAccessibleTypesQueryInput).toEqual({
+        action: "read",
+        objectGrantsOnly: true,
+      });
+    });
+
+    it("denies a team grant on a different type", () => {
+      rules([]);
+      accessibleTypesQueryResult = {
+        data: { types: ["incident.incident"] },
+        isLoading: false,
+      };
+      expect(accessApi.useProcedureAccess(bulkRead)).toEqual({
+        loading: false,
+        allowed: false,
+      });
+    });
+
+    it("reports loading while the grant lookup resolves", () => {
+      rules([]);
+      accessibleTypesQueryResult = { data: undefined, isLoading: true };
+      expect(accessApi.useProcedureAccess(bulkRead)).toEqual({
+        loading: true,
+        allowed: false,
+      });
+    });
+
+    it("never fires the authenticated-only lookup for anonymous callers", () => {
+      rules([], false);
+      expect(accessApi.useProcedureAccess(bulkRead)).toEqual({
+        loading: false,
+        allowed: false,
+      });
+      expect(lastAccessibleTypesQueryEnabled).toBe(false);
     });
   });
 

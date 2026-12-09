@@ -38,6 +38,7 @@ import {
   PageLayout,
   StatusGlyph,
   toastError,
+  resolveSystemLabel,
 } from "@checkstack/ui";
 import { Plus, Wrench, Trash2, Edit2, CheckCircle2 } from "lucide-react";
 import { MaintenanceEditor } from "../components/MaintenanceEditor";
@@ -160,7 +161,13 @@ const MaintenancesPageContent: React.FC = () => {
     () => maintenances.map((m) => m.id),
     [maintenances],
   );
+  // Respond (operate) covers completing; Manage covers edit and delete.
   const { canAccess } = accessApi.useResourceAccess({
+    accessRule: maintenanceAccess.maintenance.operate,
+    objectType: maintenanceResourceTypes.maintenance,
+    resourceIds: maintenanceIds,
+  });
+  const { canAccess: canManageMaintenance } = accessApi.useResourceAccess({
     accessRule: maintenanceAccess.maintenance.manage,
     objectType: maintenanceResourceTypes.maintenance,
     resourceIds: maintenanceIds,
@@ -176,6 +183,10 @@ const MaintenancesPageContent: React.FC = () => {
     maintenances,
     canAccess,
   });
+  // Bulk delete needs MANAGE; the rest of the selection (respond only) is skipped.
+  const deletableSelected = [...selectedIds].filter((id) =>
+    canManageMaintenance(id),
+  );
   const allSelected =
     selectableIds.length > 0 && selectableIds.every((id) => selectedIds.has(id));
 
@@ -279,7 +290,7 @@ const MaintenancesPageContent: React.FC = () => {
     });
 
   const handleBulkDelete = () => {
-    const ids = [...selectedIds].filter((id) => selectableIds.includes(id));
+    const ids = deletableSelected.filter((id) => selectableIds.includes(id));
     if (ids.length === 0) return;
     bulkDeleteMutation.mutate({ ids });
   };
@@ -308,11 +319,13 @@ const MaintenancesPageContent: React.FC = () => {
   const rowActions = (maintenance: MaintenanceWithSystems) =>
     canAccess(maintenance.id) ? (
       <RowActions>
-        <RowAction
-          icon={Edit2}
-          label={`Edit ${maintenance.title}`}
-          onClick={() => handleEdit(maintenance)}
-        />
+        {canManageMaintenance(maintenance.id) && (
+          <RowAction
+            icon={Edit2}
+            label={`Edit ${maintenance.title}`}
+            onClick={() => handleEdit(maintenance)}
+          />
+        )}
         {canComplete({ status: maintenance.status }) && (
           <RowAction
             icon={CheckCircle2}
@@ -321,12 +334,14 @@ const MaintenancesPageContent: React.FC = () => {
             onClick={() => setCompleteId(maintenance.id)}
           />
         )}
-        <RowAction
-          icon={Trash2}
-          label={`Delete ${maintenance.title}`}
-          tone="destructive"
-          onClick={() => setDeleteId(maintenance.id)}
-        />
+        {canManageMaintenance(maintenance.id) && (
+          <RowAction
+            icon={Trash2}
+            label={`Delete ${maintenance.title}`}
+            tone="destructive"
+            onClick={() => setDeleteId(maintenance.id)}
+          />
+        )}
       </RowActions>
     ) : null;
 
@@ -441,8 +456,7 @@ const MaintenancesPageContent: React.FC = () => {
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">System</span>
           <span className="font-mono">
-            {systems.find((system) => system.id === systemFilter)?.name ??
-              systemFilter}
+            {resolveSystemLabel({ systems, systemId: systemFilter })}
           </span>
           <Button
             variant="ghost"
@@ -500,6 +514,7 @@ const MaintenancesPageContent: React.FC = () => {
                     variant="outline"
                     size="sm"
                     onClick={() => setBulkDeleteOpen(true)}
+                    disabled={deletableSelected.length === 0}
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
                   >
                     <Trash2 className="mr-2 h-4 w-4" />
@@ -663,8 +678,8 @@ const MaintenancesPageContent: React.FC = () => {
         isOpen={bulkDeleteOpen}
         onClose={() => setBulkDeleteOpen(false)}
         title="Delete maintenance windows"
-        message={`Delete ${selectedIds.size} selected ${
-          selectedIds.size === 1 ? "window" : "windows"
+        message={`Delete ${deletableSelected.length} selected ${
+          deletableSelected.length === 1 ? "window" : "windows"
         }? This cannot be undone.`}
         confirmText="Delete"
         variant="danger"

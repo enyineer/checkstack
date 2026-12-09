@@ -134,7 +134,7 @@ export const statusPageContract = {
 
   /**
    * Snapshot the draft layout into the published layout. The middleware checks
-   * `manage` on the page; the handler additionally verifies the editor can
+   * `publication` rule (admin, global); the handler additionally verifies the editor can
    * access every resource a widget binds (you cannot publish what you cannot
    * see) and emits an audit event (the deliberate public-exposure record).
    */
@@ -146,8 +146,10 @@ export const statusPageContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [statusPageAccess.page.manage],
-    instanceAccess: { idParam: "id" },
+    access: [statusPageAccess.publication],
+    // Global-only on purpose: publishing to the internet is an admin decision,
+    // not something a team grant on the page confers.
+    instanceAccess: { global: true },
     accessNote: {
       summary:
         "beyond MANAGE on the page, you must additionally be able to READ every " +
@@ -187,7 +189,7 @@ export const statusPageContract = {
     .input(z.object({ id: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),
 
-  // ----- Custom domain (authenticated, team-scoped via the page) -----
+  // ----- Custom domain (authenticated, global publication rule) -----
 
   /**
    * Set (or replace) the page's custom domain. Generates a fresh DNS TXT
@@ -203,8 +205,10 @@ export const statusPageContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [statusPageAccess.page.manage],
-    instanceAccess: { idParam: "id" },
+    access: [statusPageAccess.publication],
+    // Global-only on purpose: publishing to the internet is an admin decision,
+    // not something a team grant on the page confers.
+    instanceAccess: { global: true },
   })
     .input(z.object({ id: ResourceIdSchema, domain: CustomDomainSchema }))
     .output(StatusPageSchema),
@@ -222,8 +226,10 @@ export const statusPageContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [statusPageAccess.page.manage],
-    instanceAccess: { idParam: "id" },
+    access: [statusPageAccess.publication],
+    // Global-only on purpose: publishing to the internet is an admin decision,
+    // not something a team grant on the page confers.
+    instanceAccess: { global: true },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema),
@@ -237,8 +243,10 @@ export const statusPageContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [statusPageAccess.page.manage],
-    instanceAccess: { idParam: "id" },
+    access: [statusPageAccess.publication],
+    // Global-only on purpose: publishing to the internet is an admin decision,
+    // not something a team grant on the page confers.
+    instanceAccess: { global: true },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema),
@@ -253,7 +261,8 @@ export const statusPageContract = {
     operationType: "query",
     userType: "authenticated",
     access: [statusPageAccess.page.read],
-    instanceAccess: { global: true },
+    // A no-instance editor catalogue: a team-scoped page editor reaches it too.
+    instanceAccess: { typeScoped: {} },
   })
     .input(z.object({}).optional())
     .output(z.object({ widgetTypes: z.array(WidgetTypeDescriptorSchema) })),
@@ -422,9 +431,9 @@ export const statusPageContract = {
     .input(z.object({ token: z.string().min(1).max(500) }))
     .output(z.object({ ok: z.boolean() })),
 
-  // ----- Subscriber admin (authenticated, team-scoped via the page) -----
+  // ----- Subscriber admin (authenticated, global publication rule) -----
 
-  /** List a page's email subscribers (admin). Team-scoped by MANAGE on the page. */
+  /** List a page's email subscribers (admin). Global publication rule only. */
   listStatusPageSubscribers: proc({
     ai: {
       effect: "read",
@@ -433,13 +442,15 @@ export const statusPageContract = {
     },
     operationType: "query",
     userType: "authenticated",
-    access: [statusPageAccess.page.manage],
-    instanceAccess: { idParam: "statusPageId" },
+    access: [statusPageAccess.publication],
+    // Global-only on purpose: publishing to the internet is an admin decision,
+    // not something a team grant on the page confers.
+    instanceAccess: { global: true },
   })
     .input(z.object({ statusPageId: ResourceIdSchema }))
     .output(z.object({ subscribers: z.array(StatusPageSubscriberSchema) })),
 
-  /** Remove a subscriber (admin). Team-scoped by MANAGE on the owning page. */
+  /** Remove a subscriber (admin). Global publication rule only. */
   deleteStatusPageSubscriber: proc({
     ai: {
       effect: "destructive",
@@ -448,8 +459,10 @@ export const statusPageContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [statusPageAccess.page.manage],
-    instanceAccess: { idParam: "statusPageId" },
+    access: [statusPageAccess.publication],
+    // Global-only on purpose: publishing to the internet is an admin decision,
+    // not something a team grant on the page confers.
+    instanceAccess: { global: true },
   })
     .route({ method: "DELETE" })
     .input(z.object({ statusPageId: ResourceIdSchema, id: ResourceIdSchema }))

@@ -4,6 +4,7 @@ export {
   telemetryAccessRules,
   telemetryResourceTypes,
 } from "./access";
+export { telemetryCapabilities } from "./capabilities";
 
 // Plugin metadata
 export * from "./plugin-metadata";

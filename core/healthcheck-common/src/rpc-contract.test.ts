@@ -300,3 +300,41 @@ describe("getBulkAssignedHealthCheckCounts gating (bulk badge, no N+1)", () => {
     ).toBe(true);
   });
 });
+
+describe("access levels by data sensitivity", () => {
+  const rulesOf = (procName: keyof typeof healthCheckContract) =>
+    (metaFor(procName).access ?? []) as Array<{ id: string; level: string }>;
+
+  test("pause and resume need the OPERATE rule, not manage", () => {
+    for (const procName of ["pauseConfiguration", "resumeConfiguration"] as const) {
+      expect(rulesOf(procName).map((rule) => rule.id)).toEqual([
+        healthCheckAccess.configuration.operate.id,
+      ]);
+    }
+  });
+
+  test("testing a collector script stays at the manage (edit) level", () => {
+    expect(rulesOf("testCollectorScript").map((rule) => rule.id)).toEqual([
+      healthCheckAccess.configuration.manage.id,
+    ]);
+  });
+
+  test("what a system page shows (assignment, counts) is the status rule", () => {
+    for (const procName of [
+      "getSystemAssociations",
+      "getBulkAssignedHealthCheckCounts",
+    ] as const) {
+      expect(rulesOf(procName).map((rule) => rule.id)).toEqual([
+        healthCheckAccess.status.id,
+      ]);
+      // Signed-in only: satellite ids and notification policy are not guest-safe.
+      expect(metaFor(procName).userType).toBe("authenticated");
+    }
+  });
+
+  test("check configuration payloads stay on the configuration read rule", () => {
+    expect(rulesOf("getSystemConfigurations").map((rule) => rule.id)).toEqual([
+      healthCheckAccess.configuration.read.id,
+    ]);
+  });
+});

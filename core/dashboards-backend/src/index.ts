@@ -21,6 +21,7 @@ import {
 import {
   dashboardsAccess,
   dashboardsAccessRules,
+  dashboardsCapabilities,
   dashboardsContract,
   dashboardsResourceTypes,
   dashboardsRoutes,
@@ -63,6 +64,7 @@ export default createBackendPlugin({
     const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
     env.registerAccessRules(dashboardsAccessRules);
+    env.registerCapabilities(Object.values(dashboardsCapabilities));
     const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
     // Data sources and widgets, contributed by their owning plugins, so AI
@@ -122,7 +124,10 @@ export default createBackendPlugin({
 
     const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
     aiToolExt.registerTool(
-      createGetBuildingBlocksTool({ registry: buildingBlocks }),
+      createGetBuildingBlocksTool({
+        registry: buildingBlocks,
+        getCapabilities: () => env.pluginManager.getAllCapabilities(),
+      }),
       pluginMetadata,
     );
     aiToolExt.registerTool(
@@ -172,7 +177,14 @@ export default createBackendPlugin({
         const service = new DashboardService(
           database as SafeDatabase<typeof schema>,
         );
-        rpc.registerRouter(createRouter({ service }), dashboardsContract);
+        rpc.registerRouter(
+          createRouter({
+            service,
+            getDataSource: (id) => buildingBlocks.getDataSource(id),
+            getCapabilities: () => env.pluginManager.getAllCapabilities(),
+          }),
+          dashboardsContract,
+        );
 
         const snapshotCache = createCachedScope({
           cacheManager,

@@ -25,7 +25,7 @@ the JWT plugin remains enabled only for signing keys and ID tokens.
 A scope string is a fully-qualified access-rule ID, the same vocabulary the authorization middleware enforces (for example `incident.incident.read`). On top of that there is a thin, two-bundle umbrella layer:
 
 - `checkstack:read` expands to every registered `*.read` rule.
-- `checkstack:write` expands to every registered `*.read` and `*.manage` rule.
+- `checkstack:write` expands to every registered `*.read`, `*.operate` and `*.manage` rule. Narrowing honours level implication: a principal holding only `manage` still carries the implied `operate` and `read` rules.
 
 Bundles are expanded from the live access-rule catalog before any intersection, so a bundle can only ever narrow. They never drift, because they are derived from the catalog rather than a hand-maintained list.
 

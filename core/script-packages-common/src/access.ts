@@ -8,16 +8,18 @@ import { pluginMetadata } from "./plugin-metadata";
  * Installing npm packages is an install-time RCE / supply-chain vector
  * (postinstall scripts, transitive deps), so management gets its own
  * dedicated, grantable permission (`script-packages.manage`) rather than
- * riding a general role. The read-only editor / runtime endpoints
- * (`getInstallState`, `getManifest`, `downloadBlob`, and the cacheable
- * package-type-closure HTTP route) are gated by the existing
- * script-authoring access so editors and reconcilers can use them; we
- * model that as `script-packages.read`.
+ * riding a general role. Everything that only reads state (the allowlist,
+ * install state, registry and storage settings without any token, audit
+ * findings, `getManifest`, `downloadBlob`, and the cacheable
+ * package-type-closure HTTP route) is `script-packages.read`, so a viewer sees
+ * the settings page read-only and editors and reconcilers can use the
+ * manifest.
  */
 export const scriptPackagesAccess = {
   /**
-   * Read-only access for editor IntelliSense + runtime reconcilers:
-   * desired manifest, install state, blob download, package `.d.ts`.
+   * Read-only access: the allowlist and settings (no tokens), install state,
+   * and for editor IntelliSense + runtime reconcilers the desired manifest,
+   * blob download and package `.d.ts`.
    */
   read: access(
     "script-packages",
@@ -53,8 +55,9 @@ export const scriptPackagesAccess = {
  * posture, so the read endpoint is gated by the same permission as the write.
  *
  * Modeled as a single `manage` level on a dedicated `script-sandbox` resource
- * (the `access` helper supports `read` | `manage`; one admin-only level is the
- * right shape here since read and write share the same gate).
+ * (one admin-only level is the right shape here since read and write share the
+ * same gate). The resource is a noun, not a verb workaround, so the id stays.
+ * Capability: `script-packages.manageSandbox` (admin).
  */
 export const scriptSandboxAccess = {
   /**

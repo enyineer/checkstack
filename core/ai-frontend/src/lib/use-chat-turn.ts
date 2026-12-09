@@ -48,6 +48,9 @@ export function useChatTurn({
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  // True when the server ended the last turn on purpose because it is
+  // restarting (not a failure): the UI offers to resume the answer.
+  const [interrupted, setInterrupted] = useState(false);
   const aborter = useRef<AbortController | undefined>(undefined);
 
   // Shared streaming driver: POST `body` to /chat, start a fresh assistant
@@ -63,6 +66,7 @@ export function useChatTurn({
       userText?: string;
     }) => {
       setError(undefined);
+      setInterrupted(false);
       setStreaming(true);
       setMessages((prev) => {
         const base =
@@ -96,6 +100,7 @@ export function useChatTurn({
           // (which re-hydrates from the persisted transcript that never captured
           // this failed turn) cannot wipe it from view.
           if (event.type === "error") setError(event.message);
+          if (event.type === "server-restarting") setInterrupted(true);
           setMessages((prev) => applyStreamEvent({ messages: prev, event }));
         }
       } catch (error_) {
@@ -176,13 +181,17 @@ export function useChatTurn({
     aborter.current?.abort();
   }, []);
 
-  const clearError = useCallback(() => setError(undefined), []);
+  const clearError = useCallback(() => {
+    setError(undefined);
+    setInterrupted(false);
+  }, []);
 
   return {
     messages,
     setMessages,
     streaming,
     error,
+    interrupted,
     send,
     sendDecision,
     stop,

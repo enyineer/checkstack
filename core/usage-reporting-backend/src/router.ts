@@ -1,4 +1,5 @@
 import { implement, ORPCError } from "@orpc/server";
+import { isRuleGranted } from "@checkstack/common";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
@@ -21,10 +22,10 @@ export function canDecideFor({
 }: {
   accessRules: readonly string[] | undefined;
 }): boolean {
-  return (
-    accessRules?.includes("*") === true ||
-    accessRules?.includes(USAGE_REPORTING_MANAGE_RULE_ID) === true
-  );
+  return isRuleGranted({
+    granted: accessRules ?? [],
+    rule: USAGE_REPORTING_MANAGE_RULE_ID,
+  });
 }
 
 const decisionRights = (context: RpcContext): boolean => {

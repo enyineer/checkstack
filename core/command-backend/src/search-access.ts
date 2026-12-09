@@ -1,5 +1,6 @@
 import type { AuthService, AuthUser } from "@checkstack/backend-api";
 import {
+  isRuleGranted,
   qualifyAccessRuleId,
   qualifyResourceType,
   type AccessRule,
@@ -60,9 +61,10 @@ export function createFilterAccessibleIds({
     try {
       if (!user) {
         const anonymousRules = await auth.getAnonymousAccessRules();
-        const hasGlobal =
-          anonymousRules.includes("*") ||
-          anonymousRules.includes(qualifiedRuleId);
+        const hasGlobal = isRuleGranted({
+          granted: anonymousRules,
+          rule: qualifiedRuleId,
+        });
         if (!hasGlobal) return new Set();
         return new Set(
           await auth.filterPublicObjectIds({ objectType, objectIds: ids }),
@@ -70,8 +72,10 @@ export function createFilterAccessibleIds({
       }
 
       const userRules = user.accessRules ?? [];
-      const hasGlobalAccess =
-        userRules.includes("*") || userRules.includes(qualifiedRuleId);
+      const hasGlobalAccess = isRuleGranted({
+        granted: userRules,
+        rule: qualifiedRuleId,
+      });
       const accessible = await auth.listAccessibleObjectIds({
         userId: user.id,
         userType: user.type,

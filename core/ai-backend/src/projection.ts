@@ -2,9 +2,12 @@ import { z } from "zod";
 import {
   qualifyAccessRuleId,
   replaceAiToolPlaceholders,
+  resolveProcedureGate,
 } from "@checkstack/common";
+import type { AiToolTeamGate } from "@checkstack/ai-common";
 import type {
   AccessRule,
+  ProcedureWithMeta,
   AiProcedureExposure,
   ProcedureMetadata,
 } from "@checkstack/common";
@@ -254,6 +257,32 @@ function firstSentence(description: string): string {
  * zod-validates the input and previews the validated payload; a plugin that
  * wants a richer diff authors a hand-authored tool instead.
  */
+/**
+ * The team-grant gate of a procedure, derived from its contract exactly as the
+ * frontend derives its button gate (`resolveProcedureGate`). Undefined for
+ * global-only procedures, whose tool needs the global rule.
+ */
+export function deriveTeamGate({
+  procedure,
+}: {
+  procedure: AnyContractProcedure;
+}): AiToolTeamGate | undefined {
+  const rules = (procedure as unknown as { "~orpc": ProjectableProcedureDef })[
+    "~orpc"
+  ].meta?.access;
+  if (!rules || rules.length === 0) return undefined;
+  const gate = resolveProcedureGate({
+    procedure: procedure as unknown as ProcedureWithMeta,
+  });
+  if (gate.kind === "global") return undefined;
+  const rule = gate.accessRule;
+  return {
+    ruleId: qualifyAccessRuleId({ pluginId: rule.pluginId }, rule),
+    objectType: gate.objectType,
+    action: gate.action,
+  };
+}
+
 export function buildProjectedTool({
   procedure,
   pluginId,
@@ -282,6 +311,7 @@ export function buildProjectedTool({
   );
   const plan = planProjectedInput({ schema: def.inputSchema });
   const input = plan.schema;
+  const teamGate = deriveTeamGate({ procedure });
 
   const tool: RegisteredAiTool = {
     name: projectedToolName({ pluginId, procedureKey, exposure }),
@@ -292,6 +322,7 @@ export function buildProjectedTool({
     input,
     output: def.outputSchema,
     requiredAccessRules,
+    teamGate,
     transports: exposure.transports,
     core: exposure.core,
     projectResult: exposure.projectResult,

@@ -89,6 +89,10 @@ export const incidentContract = {
     // returned item is an `IncidentWithSystems` whose `.id` is the incident id,
     // so the list post-filter matches grants correctly.
     instanceAccess: { listKey: "items" },
+    accessNote: {
+      summary:
+        "ADDITIONALLY an incident attached only to systems the caller cannot read (team-private) is omitted; an incident touching at least one readable system stays visible. Incidents with no system follow their own grants.",
+    },
   })
     .input(ListIncidentsInputSchema.optional())
     .output(PaginatedResult(IncidentWithSystemsSchema)),
@@ -125,6 +129,10 @@ export const incidentContract = {
     userType: "public",
     access: [incidentAccess.incident.read],
     instanceAccess: { listKey: "incidents" },
+    accessNote: {
+      summary:
+        "ADDITIONALLY an incident attached only to systems the caller cannot read (team-private) is omitted; an incident touching at least one readable system stays visible. Incidents with no system follow their own grants.",
+    },
   })
     .input(z.object({ ids: z.array(ResourceIdSchema).max(200) }))
     .output(z.object({ incidents: z.array(z.object({ id: z.string() })) })),
@@ -149,12 +157,15 @@ export const incidentContract = {
       summary:
         "the base read is gated above; ADDITIONALLY the response is audience-" +
         "graded in the handler: internal-audience updates, links and edit history " +
-        "are shown only to a caller who can MANAGE the incident (global manage or " +
-        "a manager of its system), everyone else sees the public-audience subset. " +
+        "are shown only to a caller who holds the View internal incident updates " +
+        "rule, can MANAGE the incident (global manage or a manager of it), or is a " +
+        "trusted service; everyone else sees the public-audience subset. " +
         "When `id` is an INC-<n> reference, the handler resolves it and re-checks " +
         "read access on the resolved incident (team-private incidents stay " +
         "hidden; an unknown or unreadable reference returns null). A caller " +
-        "whose only access is a team grant must pass the incident id.",
+        "whose only access is a team grant must pass the incident id. " +
+        "An incident attached only to systems the caller cannot read " +
+        "(team-private) returns null, like an unknown id.",
     },
   })
     .input(
@@ -232,7 +243,7 @@ export const incidentContract = {
     ai: {
       effect: "read",
       description:
-        "Get the update timelines of several incidents in one call, keyed by incident id. Find the incident ids with {{tool:incident.list}}; internal updates appear only for incidents the caller can manage.",
+        "Get the update timelines of several incidents in one call, keyed by incident id. Find the incident ids with {{tool:incident.list}}; internal updates appear only to callers allowed to see internal incident updates.",
     },
     operationType: "query",
     userType: "public",
@@ -242,7 +253,8 @@ export const incidentContract = {
       summary:
         "per-record read is gated above; ADDITIONALLY each incident's updates are " +
         "audience-graded in the handler - internal-audience updates appear only to " +
-        "a caller who can MANAGE that incident.",
+        "a caller who holds the View internal incident updates rule or can MANAGE " +
+        "that incident.",
     },
   })
     .route({ method: "POST" })
@@ -258,7 +270,7 @@ export const incidentContract = {
     ai: { coveredBy: "incident.create" },
     operationType: "mutation",
     userType: "authenticated",
-    access: [incidentAccess.incident.manage],
+    access: [incidentAccess.incident.operate],
     // CREATE-mode team ownership: the autoAuthMiddleware reads `input.teamId`
     // (optional) to resolve the owning team and, post-handler, writes a
     // team-scoped grant keyed `incident.incident / {incident.id}` via
@@ -302,7 +314,7 @@ export const incidentContract = {
     ai: { coveredBy: "incident.addUpdate" },
     operationType: "mutation",
     userType: "authenticated",
-    access: [incidentAccess.incident.manage],
+    access: [incidentAccess.incident.operate],
     // Object-scoped: gate on the incident's OWN grant. This input carries the
     // incident id as `incidentId` (not `id`). Overrides the rule's
     // `idParam: "systemId"` (G9 bug — no `systemId` here).
@@ -326,8 +338,15 @@ export const incidentContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [incidentAccess.incident.manage],
+    access: [incidentAccess.incident.operate],
     instanceAccess: { idParam: "incidentId" },
+    accessNote: {
+      summary:
+        "ADDITIONALLY the handler lets a caller who can only RESPOND (operate " +
+        "without manage on the incident) edit just the updates they posted " +
+        "themselves; editing someone else's update needs MANAGE (global or a " +
+        "manager of the incident).",
+    },
   })
     .route({ method: "PATCH" })
     .input(EditIncidentUpdateInputSchema)
@@ -354,7 +373,7 @@ export const incidentContract = {
     ai: { coveredBy: "incident.resolve" },
     operationType: "mutation",
     userType: "authenticated",
-    access: [incidentAccess.incident.manage],
+    access: [incidentAccess.incident.operate],
     // Object-scoped: gate on the incident's OWN grant via the `id` input.
     // Overrides the rule's `idParam: "systemId"` (G9 bug — no `systemId` here).
     instanceAccess: { idParam: "id" },
@@ -367,7 +386,7 @@ export const incidentContract = {
     ai: { coveredBy: "incident.addLink" },
     operationType: "mutation",
     userType: "authenticated",
-    access: [incidentAccess.incident.manage],
+    access: [incidentAccess.incident.operate],
     // Object-scoped: gate on the incident's OWN grant via the `incidentId`
     // input. Overrides the rule's `idParam: "systemId"` (G9 bug).
     instanceAccess: { idParam: "incidentId" },
@@ -390,7 +409,7 @@ export const incidentContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [incidentAccess.incident.manage],
+    access: [incidentAccess.incident.operate],
     instanceAccess: { idParam: "incidentId" },
   })
     .route({ method: "PATCH" })
@@ -402,7 +421,7 @@ export const incidentContract = {
     ai: { coveredBy: "incident.removeLink" },
     operationType: "mutation",
     userType: "authenticated",
-    access: [incidentAccess.incident.manage],
+    access: [incidentAccess.incident.operate],
     // Object-scoped on the OWNING incident via `incidentId` (mirrors addLink),
     // so a team-scoped incident manager may remove links on their own incident
     // without the global rule. The handler additionally scopes the delete by
@@ -466,7 +485,7 @@ export const incidentContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [incidentAccess.incident.manage],
+    access: [incidentAccess.incident.operate],
     instanceAccess: { bulkManage: { idsParam: "ids" } },
   })
     .route({ method: "POST" })

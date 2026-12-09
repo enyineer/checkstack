@@ -24,6 +24,18 @@ export const dashboardsAccess = {
     { pluginId: pluginMetadata.pluginId },
   ),
   /**
+   * The organization-wide home dashboard (everyone's start page unless they pick
+   * their own). A different noun than `dashboard`: changing what every user sees
+   * on Home is a settings decision (admin), not dashboard building (edit).
+   * Global-only.
+   */
+  home: access(
+    "home",
+    "manage",
+    "Set the organization-wide home dashboard",
+    { pluginId: pluginMetadata.pluginId },
+  ),
+  /**
    * Gates the anonymous read of dashboards published as `public`. Granted to
    * the anonymous role by default; revoke it there to switch off public
    * dashboards platform-wide. Per-dashboard visibility is enforced in the
@@ -39,5 +51,6 @@ export const dashboardsAccess = {
 export const dashboardsAccessRules = [
   dashboardsAccess.dashboard.read,
   dashboardsAccess.dashboard.manage,
+  dashboardsAccess.home,
   dashboardsAccess.published,
 ];

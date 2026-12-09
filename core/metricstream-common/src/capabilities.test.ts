@@ -1,0 +1,48 @@
+import { describe, expect, it } from "bun:test";
+import {
+  qualifyAccessRuleId,
+  validateCapabilityRegistry,
+} from "@checkstack/common";
+
+import { metricstreamAccessRules } from "./access";
+import { metricstreamCapabilities } from "./capabilities";
+import { pluginMetadata } from "./plugin-metadata";
+
+describe("metricstreamCapabilities", () => {
+  const own = Object.values(metricstreamCapabilities);
+  // Include the capabilities this plugin requires from other plugins so
+  // `requires` resolves.
+  const registry = [
+    ...own,
+  ];
+
+  it("is a valid registry with no issues", () => {
+    expect(validateCapabilityRegistry({ capabilities: registry })).toEqual([]);
+  });
+
+  it("claims every access rule of the plugin exactly once", () => {
+    const claimed = own.flatMap((c) => c.ruleIds);
+    expect(new Set(claimed).size).toBe(claimed.length);
+    for (const rule of metricstreamAccessRules) {
+      expect(claimed).toContain(qualifyAccessRuleId(pluginMetadata, rule));
+    }
+  });
+
+  it("claims no rule the plugin does not register", () => {
+    const registered = new Set(
+      metricstreamAccessRules.map((rule) => qualifyAccessRuleId(pluginMetadata, rule)),
+    );
+    for (const capability of own) {
+      for (const ruleId of capability.ruleIds) {
+        expect(registered.has(ruleId)).toBe(true);
+      }
+    }
+  });
+
+  it("is owned by the plugin and never public-safe", () => {
+    for (const capability of own) {
+      expect(capability.pluginId).toBe(pluginMetadata.pluginId);
+      expect(capability.publicSafe).toBe(false);
+    }
+  });
+});

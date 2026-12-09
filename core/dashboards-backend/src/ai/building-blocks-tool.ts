@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { qualifyAccessRuleId } from "@checkstack/common";
 import { toJsonSchema } from "@checkstack/backend-api";
+import type { CapabilityDefinition } from "@checkstack/common";
 import {
   BUILTIN_VISUALIZATION_SPECS,
   DASHBOARD_GRID_COLUMNS,
@@ -8,6 +9,7 @@ import {
   DASHBOARD_WIDGET_PANEL_TYPE,
   dashboardsAccess,
   pluginMetadata,
+  resolveDataSourceRequirement,
 } from "@checkstack/dashboards-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 import type { BuildingBlocksRegistry } from "../building-blocks";
@@ -31,14 +33,20 @@ export type GetBuildingBlocksInput = z.infer<typeof GetBuildingBlocksInputSchema
 export function describeBuildingBlocks({
   registry,
   dataSourceId,
+  capabilities = [],
 }: {
   registry: BuildingBlocksRegistry;
   dataSourceId?: string;
+  /** Every capability on this instance, to name what each data source needs. */
+  capabilities?: readonly CapabilityDefinition[];
 }) {
+  const byId = new Map(capabilities.map((c) => [c.id, c]));
   const dataSources = registry
     .dataSources()
     .filter((spec) => !dataSourceId || spec.dataSourceId === dataSourceId)
-    .map((spec) => ({
+    .map((spec) => {
+      const requirement = resolveDataSourceRequirement({ spec });
+      return {
       dataSourceId: spec.dataSourceId,
       label: spec.label,
       description: spec.description,
@@ -49,7 +57,16 @@ export function describeBuildingBlocks({
       querySchema: toJsonSchema(spec.querySchema, { io: "input" }),
       exampleQuery: spec.ai.exampleQuery,
       recommendedVisualizations: spec.ai.visualizations,
-    }));
+      // What a viewer must be allowed to do for this data source to return
+      // data. For a public dashboard the Anonymous role must hold these (check
+      // with {{tool:dashboards.getPublicAccessGaps}} before publishing).
+      requiredCapabilities: requirement.capabilityIds.map((id) => ({
+        id,
+        title: byId.get(id)?.title ?? id,
+        publicSafe: byId.get(id)?.publicSafe ?? false,
+      })),
+      };
+    });
   if (dataSourceId) return { dataSources };
 
   return {
@@ -110,13 +127,15 @@ export function describeBuildingBlocks({
 /** `dashboards.getBuildingBlocks` - discovery for dashboard drafting. */
 export function createGetBuildingBlocksTool({
   registry,
+  getCapabilities = () => [],
 }: {
   registry: BuildingBlocksRegistry;
+  getCapabilities?: () => CapabilityDefinition[];
 }): RegisteredAiTool<GetBuildingBlocksInput, unknown> {
   return {
     name: "dashboards.getBuildingBlocks",
     description:
-      "Describe what dashboards can be built from: the 24-column grid, every panel type (visualization) with its options, every data source (health checks, metrics, logs, traces, SLOs, ...) with its query schema, an example query and which tools find the ids it needs, and the widgets for home dashboards. Call this before drafting a dashboard with {{tool:dashboards.propose}}.",
+      "Describe what dashboards can be built from: the 24-column grid, every panel type (visualization) with its options, every data source (health checks, metrics, logs, traces, SLOs, ...) with its query schema, an example query and which tools find the ids it needs, the capabilities a viewer needs for it (guests included), and the widgets for home dashboards. Call this before drafting a dashboard with {{tool:dashboards.propose}}.",
     effect: "read",
     input: GetBuildingBlocksInputSchema,
     requiredAccessRules: [
@@ -126,6 +145,7 @@ export function createGetBuildingBlocksTool({
       return describeBuildingBlocks({
         registry,
         dataSourceId: input.dataSourceId,
+        capabilities: getCapabilities(),
       });
     },
   };

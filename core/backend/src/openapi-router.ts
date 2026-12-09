@@ -10,6 +10,7 @@ import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
 import type { AnyContractRouter } from "@orpc/contract";
 import type { PluginManager } from "./plugin-manager";
 import type { AuthService } from "@checkstack/backend-api";
+import { isRuleGranted } from "@checkstack/common";
 import type {
   AccessRule,
   InstanceAccessConfig,
@@ -31,9 +32,7 @@ function hasAccess(
   accessRule: string
 ): boolean {
   if (!user.accessRules) return false;
-  return (
-    user.accessRules.includes("*") || user.accessRules.includes(accessRule)
-  );
+  return isRuleGranted({ granted: user.accessRules, rule: accessRule });
 }
 
 /**

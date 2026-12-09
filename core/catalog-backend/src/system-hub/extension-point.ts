@@ -29,10 +29,15 @@ import type {
 /**
  * How the hub decides whether the caller may read a source for one system.
  *
- * - `system`: the source follows the system's own readability, exactly like
- *   the domain's per-system read endpoint (`instanceAccess.parentScope` on
- *   `catalog.system`). The hub procedure already requires `catalog.system`
- *   read on the system, so nothing more is checked.
+ * - `system`: the source is a system-attached child (health, incidents,
+ *   maintenance, SLOs, anomalies): the caller must be able to read the system
+ *   (the hub procedure already enforces `catalog.system` read) AND hold the
+ *   feature's read `rule` globally, OR hold a team grant on the system itself
+ *   (the `parentScope` semantics of the domain's per-system endpoint). A
+ *   contributor therefore NAMES its rule: a role with system read but without
+ *   the feature rule no longer sees the feature's data through the hub.
+ * - `delegated`: the contributor reads nothing through the hub itself (only a
+ *   change feed), so there is nothing to gate here.
  * - `rule`: the caller must hold `rule` for this system: globally, or via a
  *   team grant on the rule's resource type keyed by the system id (the
  *   `instanceAccess.idParam: "systemId"` semantics of e.g.
@@ -40,7 +45,8 @@ import type {
  *   anonymous role and a non-private system.
  */
 export type SystemHubSourceAccess =
-  | { kind: "system" }
+  | { kind: "system"; rule: AccessRule }
+  | { kind: "delegated" }
   | { kind: "rule"; rule: AccessRule };
 
 /** What every contributor read receives. */

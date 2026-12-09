@@ -1,7 +1,9 @@
+import { isRuleGranted } from "@checkstack/common";
+
 /**
  * Is `ruleId` (a qualified `<plugin>.<rule>` id, as issues carry it) covered by
- * `granted`? `*` grants everything, and a `.read` rule is also satisfied by its
- * `.manage` sibling, mirroring `isAccessRuleSatisfied`.
+ * `granted`? Delegates to the shared `isRuleGranted`: `*` grants everything and a
+ * higher level of the same resource implies the lower ones.
  */
 export function isQualifiedRuleGranted({
   granted,
@@ -10,9 +12,5 @@ export function isQualifiedRuleGranted({
   granted: readonly string[];
   ruleId: string;
 }): boolean {
-  if (granted.includes("*") || granted.includes(ruleId)) return true;
-  if (ruleId.endsWith(".read")) {
-    return granted.includes(`${ruleId.slice(0, -".read".length)}.manage`);
-  }
-  return false;
+  return isRuleGranted({ granted, rule: ruleId });
 }

@@ -1,5 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import type { AuthUser } from "@checkstack/backend-api";
+import { isRuleGranted } from "@checkstack/common";
 import { isApplicationBindable } from "@checkstack/auth-common";
 import { ADMIN_ROLE_ID } from "./role-ids";
 
@@ -31,8 +32,11 @@ export function rulesNotHeldByCaller({
   if (isApplicationBindable({ appAccessRules: rules, callerAccessRules: callerRules })) {
     return [];
   }
-  const held = new Set(callerRules);
-  return [...new Set(rules.filter((rule) => !held.has(rule)))];
+  return [
+    ...new Set(
+      rules.filter((rule) => !isRuleGranted({ granted: callerRules, rule })),
+    ),
+  ];
 }
 
 /** Throw FORBIDDEN unless the caller holds every rule in `rules`. */

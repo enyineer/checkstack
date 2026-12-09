@@ -1,4 +1,4 @@
-import { access, resourceType } from "@checkstack/common";
+import { accessPair, resourceType } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -15,23 +15,20 @@ export const automationResourceTypes = {
  * Access rules for the Automation plugin.
  */
 export const automationAccess = {
-  /**
-   * Read access to automations and run history. Required to list automations
-   * and inspect past runs.
-   */
-  read: access(
+  ...accessPair(
     "automation",
-    "read",
-    "View automations and run history",
-    { pluginId: pluginMetadata.pluginId },
-  ),
-  /**
-   * Manage automations: create, edit, enable/disable, delete, manually run.
-   */
-  manage: access(
-    "automation",
-    "manage",
-    "Create, edit, enable, disable, delete, and manually run automations",
+    {
+      read: {
+        description: "View automations and run history",
+      },
+      operate: {
+        description: "Run an automation now and cancel a running one",
+      },
+      manage: {
+        description:
+          "Create, edit, enable, disable, delete and test the scripts of automations",
+      },
+    },
     { pluginId: pluginMetadata.pluginId },
   ),
 };
@@ -41,5 +38,6 @@ export const automationAccess = {
  */
 export const automationAccessRules = [
   automationAccess.read,
+  automationAccess.operate,
   automationAccess.manage,
 ];

@@ -12,7 +12,11 @@
  * drift on WHICH modes exist. Consolidating enforcement into this registry is a
  * deliberate future step (it is the security-critical request path).
  */
-import type { AccessRule, InstanceAccessConfig } from "./access-utils";
+import {
+  teamActionForLevel,
+  type AccessRule,
+  type InstanceAccessConfig,
+} from "./access-utils";
 import { qualifyResourceType } from "./types";
 
 /**
@@ -259,7 +263,7 @@ export function buildAuthorizationSpec(
       const c = ACCESS_MODE_DESCRIPTORS[key].describe(effective, {
         qualifiedRuleId,
         qualifiedResourceType,
-        action: rule.level,
+        action: teamActionForLevel({ level: rule.level }),
       });
       if (c) instance.push(c);
     }

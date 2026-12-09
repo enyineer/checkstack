@@ -173,7 +173,7 @@ Every automation runs as a **service account**: an application identity with its
 - Every action authenticates as that service account, so an automation can never do more than its account is allowed.
 - You can only choose a service account whose permissions are a **subset of your own**. You can never grant an automation more authority than you hold.
 - The same check applies when you change the **actions or triggers** of an automation that already runs as a service account: you can only rewrite what it does if you could have chosen that account yourself. Renaming, regrouping, or enabling and disabling it does not need this.
-- Referencing a secret (`${{ secrets.NAME }}`, or a script action's secret-to-env mapping) that the automation did not already use requires the global automation manage permission or the **Reference secrets in configurations you author** (`secrets.secret.use.manage`) permission.
+- Referencing a secret (`${{ secrets.NAME }}`, or a script action's secret-to-env mapping) that the automation did not already use requires the global automation manage permission or the **Reference secrets in configurations you author** (`secrets.secret-reference.operate`) permission.
 - Individual actions require specific permissions. An integration action like "create a Jira issue" needs that capability granted to the service account's role, and the platform checks this before the action runs (and again when the assistant proposes the automation), so a missing permission shows up as a clear error rather than a first-run failure.
 
 If more than one service account qualifies, you choose which to use. See [API keys and service accounts](/checkstack/user-guide/reference/api-keys/) for creating and granting them.

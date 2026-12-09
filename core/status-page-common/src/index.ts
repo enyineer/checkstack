@@ -4,6 +4,7 @@ export {
   statusPageAccessRules,
   statusPageResourceTypes,
 } from "./access";
+export { statusPageCapabilities } from "./capabilities";
 export { statusPageContract, StatusPageApi } from "./rpc-contract";
 export { statusPageRoutes, statusPublicRoutes } from "./routes";
 export * from "./schemas";

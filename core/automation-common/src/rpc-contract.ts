@@ -260,9 +260,10 @@ export const automationContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [automationAccess.manage],
+    access: [automationAccess.operate],
     // ManualRunInputSchema has `.automationId` — the automation being run.
-    // Pre-check ensures the caller has manage access to this specific automation.
+    // Pre-check ensures the caller may operate (run) this specific automation;
+    // a team grant authorizes operate at its manage level.
     instanceAccess: { idParam: "automationId" },
   })
     .input(ManualRunInputSchema)
@@ -354,7 +355,7 @@ export const automationContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [automationAccess.manage],
+    access: [automationAccess.operate],
     // Scope by the PARENT automation (MANAGE): the caller passes the owning
     // `automationId` and the handler filters the run fetch by it, so a caller
     // cannot cancel another automation's run by pairing its run id with an

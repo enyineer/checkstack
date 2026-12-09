@@ -62,6 +62,9 @@ export default createFrontendPlugin({
       },
       // Read-gated; anonymous holds this by default (isPublic), admin-revocable.
       accessRule: maintenanceAccess.maintenance.read,
+      // `getMaintenance` is object-scoped: a team grant on THIS window opens it
+      // without the global read rule.
+      manageCapability: { objectType: maintenanceResourceTypes.maintenance },
     },
   ],
   // No APIs needed - components use usePluginClient() directly
