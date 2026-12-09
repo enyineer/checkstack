@@ -227,7 +227,28 @@ export default createBackendPlugin({
           },
         });
 
-        const cache = createIncidentCache({ cacheManager, logger });
+        // Team access inheritance: an incident follows the system(s) it is
+        // attached to. Operational: a Responder (or higher) on ANY attached
+        // system may read, acknowledge and resolve it; changing it needs the
+        // Editor role on any attached system; a system a team cannot see
+        // hides the incidents attached only to private systems.
+        resourceResolverRegistry.inheritance.register({
+          childType: incidentResourceTypes.incident,
+          parentType: "catalog.system",
+          kind: "operational",
+          parentsOf: ({ childIds }) => service.listSystemIdsByIncident(childIds),
+          childrenOf: ({ parentIds }) =>
+            service.listIncidentIdsBySystems(parentIds),
+        });
+
+        const cache = createIncidentCache({
+          cacheManager,
+          logger,
+          onLinksChanged: () =>
+            resourceResolverRegistry.inheritance.linksChanged({
+              childType: incidentResourceTypes.incident,
+            }),
+        });
         incidentCache = cache;
         const router = createRouter({
           service,

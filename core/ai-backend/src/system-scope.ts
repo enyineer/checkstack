@@ -37,12 +37,13 @@ export class AiSystemScopeRegistry implements AiSystemScopeExtensionPoint {
   }
 
   /** The access rule gating `action` on a system. */
-  ruleFor({ action }: { action: "read" | "manage" }): AccessRule {
+  ruleFor({ action }: { action: "read" | "operate" | "manage" }): AccessRule {
     if (!this.scope) {
       throw new Error(
         "No plugin registered an AI system scope; system-scoped memories are unavailable.",
       );
     }
-    return this.scope[action];
+    // Systems carry read and manage rules only; operate needs the manage rule.
+    return this.scope[action === "read" ? "read" : "manage"];
   }
 }

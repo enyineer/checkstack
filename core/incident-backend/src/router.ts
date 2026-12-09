@@ -23,7 +23,6 @@ import type { IncidentService } from "./service";
 import {
   CatalogApi,
   callerHasGlobalRule,
-  filterIdsBySystemVisibility,
   findUnattachableSystems,
 } from "@checkstack/catalog-common";
 import { qualifyAccessRuleId } from "@checkstack/common";
@@ -254,25 +253,6 @@ export function createRouter({
     .use(correlationMiddleware)
     .use(autoAuthMiddleware);
 
-  /**
-   * Private systems propagate: an incident attached ONLY to systems the caller
-   * cannot read (team-private) is hidden, whatever its own grants say. A
-   * multi-system incident is visible when ANY linked system is readable.
-   */
-  const visibleBySystem = async ({
-    context,
-    ids,
-  }: {
-    context: Pick<RpcContext, "user" | "auth">;
-    ids: string[];
-  }): Promise<Set<string>> =>
-    filterIdsBySystemVisibility({
-      user: context.user,
-      auth: context.auth,
-      ids,
-      loadSystemIds: (incidentIds) => service.listSystemIdsByIncident(incidentIds),
-    });
-
   return os.router({
     listIncidents: os.listIncidents.handler(async ({ input: rawInput, context }) => {
       // The contract defaults only apply when an input object is sent.
@@ -297,13 +277,11 @@ export function createRouter({
         listOrderedIds,
         // Absent only if the contract drops `listKey`; then every row is
         // readable and the platform post-filter is the sole gate.
-        filterReadableIds: async ({ ids }) => {
-          const readableIds = readable
-            ? await readable.filterReadableIds({ ids })
-            : ids;
-          const visible = await visibleBySystem({ context, ids: readableIds });
-          return readableIds.filter((id) => visible.has(id));
-        },
+        // Private systems propagate in the platform's access decision
+        // (`filterReadableIds` already hides incidents attached only to
+        // systems the caller cannot reach), so nothing extra is filtered here.
+        filterReadableIds: async ({ ids }) =>
+          readable ? readable.filterReadableIds({ ids }) : ids,
         // The ids were already narrowed by the list filters (status, resolved,
         // system, query). The by-ids read must NOT re-apply the service default
         // that hides resolved incidents, or a page of resolved rows loads empty.
@@ -313,15 +291,13 @@ export function createRouter({
       return { items, total, limit, offset };
     }),
 
-    resolveIncidentRefs: os.resolveIncidentRefs.handler(async ({ input, context }) => {
+    resolveIncidentRefs: os.resolveIncidentRefs.handler(async ({ input }) => {
       // Existence is checked here; READ permission is applied by the
       // contract's `listKey: "incidents"` post-filter on the way out. An id
       // that fails either test is simply absent from the response, so a
       // deleted incident and an unreadable one look identical to the caller.
       const existing = await service.findExistingIncidentIds(input.ids);
-      const visible = await visibleBySystem({ context, ids: existing });
-      const ids = existing.filter((id) => visible.has(id));
-      return { incidents: ids.map((id) => ({ id })) };
+      return { incidents: existing.map((id) => ({ id })) };
     }),
 
     getIncident: os.getIncident.handler(async ({ input, context }) => {
@@ -349,11 +325,6 @@ export function createRouter({
         service.getIncident(incidentId),
       );
       if (!result) {
-        return null;
-      }
-      // Private systems propagate (same answer as an unknown id: no oracle).
-      const visibleIds = await visibleBySystem({ context, ids: [incidentId] });
-      if (!visibleIds.has(incidentId)) {
         return null;
       }
       // Item 3/5: filter updates + hotlinks by the caller's audience SERVER-SIDE
@@ -409,13 +380,9 @@ export function createRouter({
 
     getBulkIncidentUpdates: os.getBulkIncidentUpdates.handler(
       async ({ input, context }) => {
-        const visible = await visibleBySystem({
-          context,
-          ids: input.incidentIds,
-        });
-        const raw = await service.getBulkIncidentUpdates(
-          input.incidentIds.filter((id) => visible.has(id)),
-        );
+        // The contract's `listKey` post-filter drops incidents the caller may
+        // not read (private systems propagate in the platform decision).
+        const raw = await service.getBulkIncidentUpdates(input.incidentIds);
         // Mirror getIncident's per-incident audience filter (Item 3/5) so this
         // bulk endpoint can never leak logged-in/internal updates - or author
         // identity - to a caller who is not a manager of that incident. The

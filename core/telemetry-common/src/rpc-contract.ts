@@ -255,8 +255,9 @@ export const telemetryContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.operate],
-    // Team grants map `operate` to manage (`teamActionForLevel`), so this stays
-    // open to global operators and to teams that can manage or create sources.
+    // An `operate` rule is satisfied by a team Responder-or-higher role, so this
+    // stays open to global operators and to teams that can operate, manage or
+    // create sources.
     instanceAccess: { typeScoped: {} },
   })
     .input(TestSourceConfigInlineSchema)

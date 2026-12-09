@@ -1,4 +1,9 @@
-import { ClientDefinition, InferClient } from "@checkstack/common";
+import {
+  ClientDefinition,
+  InferClient,
+  type ObjectAccessAction,
+  type TeamAccessAction,
+} from "@checkstack/common";
 
 /**
  * The canonical `Logger` definition lives in `@checkstack/common` so that
@@ -80,7 +85,8 @@ export interface AuthService {
     userType: "user" | "application";
     objectType: string;
     objectId: string;
-    action: "read" | "manage";
+    /** `share` is the owner-only act of granting other teams access. */
+    action: ObjectAccessAction;
     hasGlobalAccess: boolean;
   }): Promise<{ hasAccess: boolean }>;
   /**
@@ -92,7 +98,7 @@ export interface AuthService {
     userType: "user" | "application";
     objectType: string;
     objectIds: string[];
-    action: "read" | "manage";
+    action: TeamAccessAction;
     hasGlobalAccess: boolean;
   }): Promise<string[]>;
   /**
@@ -118,7 +124,7 @@ export interface AuthService {
     userId: string;
     userType: "user" | "application";
     objectType: string;
-    action: "read" | "manage";
+    action: TeamAccessAction;
     /**
      * Also count a type-level `creator` (create-capability) grant. Used by the
      * `typeScoped` instanceAccess gate so a team member who may CREATE the type

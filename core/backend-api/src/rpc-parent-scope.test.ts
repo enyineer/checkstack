@@ -104,7 +104,7 @@ function ctxFor({
     id,
     hasGlobalAccess,
   }: {
-    action: "read" | "manage";
+    action: "read" | "operate" | "manage" | "share";
     id: string;
     hasGlobalAccess: boolean;
   }) =>

@@ -42,16 +42,17 @@ The entire **resource-access layer is a single relation-tuple store** -
                      │ teamManager  │     │ subject_id    (PK)  teamId|"*" │
 ┌──────────────────┐ ├──────────────┤     └──────────────────────────────┘
 │ applicationTeam  │ │ teamId (FK)  │
-├──────────────────┤ │ userId (FK)  │   relation ∈ viewer | editor | owner | creator
-│ applicationId    │ └──────────────┘   (owner ⊃ editor ⊃ viewer)
+├──────────────────┤ │ userId (FK)  │   relation ∈ viewer | responder | editor | owner | creator
+│ applicationId    │ └──────────────┘   (owner ⊃ editor ⊃ responder ⊃ viewer)
 │ teamId (FK)      │
 └──────────────────┘
 ```
 
 One row means **"`<subject>` has `<relation>` on `<object>`"**:
 
-- A **team** subject with `viewer` (read), `editor` (read+manage), or `owner`
-  on a concrete object `{objectType}:{objectId}`.
+- A **team** subject with `viewer` (read), `responder` (read+operate), `editor`
+  (read+operate+manage), or `owner` (editor, and may share) on a concrete object
+  `{objectType}:{objectId}`.
 - A **team** with `creator` on the type-level object `{objectType}:*` - the
   authority to create resources of that type.
 - The special **`public:*`** subject with a `private` relation is the **privacy
@@ -67,6 +68,120 @@ One row means **"`<subject>` has `<relation>` on `<object>`"**:
 > became `viewer`/`editor`; teamOnly became the presence/absence of the private
 > marker; create-capability became `creator` tuples. `subject_id` is polymorphic,
 > so the table has no FK - team deletion clears the team's tuples explicitly.
+
+### Team roles and the actions they satisfy
+
+A team's role on an object is checked against an **action**. The actions are the
+rule levels (`read`, `operate`, `manage`) plus `share`, the owner-only act of
+granting other teams access. The pure mapping lives in
+`@checkstack/common` (`teamRolesSatisfying`):
+
+| Action | Satisfied by |
+|--------|--------------|
+| `read` | viewer, responder, editor, owner |
+| `operate` | responder, editor, owner |
+| `manage` | editor, owner |
+| `share` | owner |
+
+A procedure's rule level picks the action: an `operate` rule is checked at
+`operate` (a team Responder passes), a `manage` rule at `manage`. Every
+`instanceAccess` mode, `auth.check`, `auth.listAccessibleObjectIds` and
+`auth.hasAnyTypeGrant` accept `operate`. `writeRelation`, `removeRelation` and
+`setObjectPublic` are gated on `share`. One owning team per object: making a team
+`owner` demotes the previous owner to `editor`.
+
+### Inheriting access through a system
+
+Teams own systems, and the things attached to a system follow the team's role on
+it. A **domain plugin** that owns such a type (incidents, maintenances, health
+check assignments, SLOs, streams, automations, ...) registers one **inheritance
+edge**. The auth backend stays free of domain imports: it only consults the
+registry while deciding access.
+
+```ts
+import { incidentResourceTypes } from "@checkstack/incident-common";
+
+// in the plugin's init, with `resourceResolverRegistry` from coreServices
+resourceResolverRegistry.inheritance.register({
+  childType: incidentResourceTypes.incident, // "incident.incident"
+  parentType: "catalog.system",
+  // operational: any linked system covers read, operate and manage.
+  // configuration: read needs any linked system, operate/manage need every one.
+  kind: "operational",
+  // ONE set-based query each, over the plugin's own link table.
+  parentsOf: ({ childIds }) => service.listSystemIdsByIncident(childIds),
+  childrenOf: ({ parentIds }) => service.listIncidentIdsBySystems(parentIds),
+});
+
+// After EVERY committed change to a child's links (create with links, edit the
+// links, delete), tell the registry so derived data is dropped on every pod:
+await resourceResolverRegistry.inheritance.linksChanged({
+  childType: incidentResourceTypes.incident,
+});
+```
+
+The decision, one function (`evaluateAccess` in `@checkstack/common`), for a
+child with linked systems:
+
+1. **Private** when the child has its own privacy marker, or it has at least one
+   linked system and every linked system is private. A private child is
+   reachable only through a team role (direct, or on a linked system), whatever
+   global rules the caller holds.
+2. Otherwise the caller's global verdict **or** a team role. A team role is
+   direct (a tuple on the child) or inherited: `read` needs a role on **any**
+   linked system; `operate`, `manage` and `share` need a role on **any** linked
+   system for an `operational` edge and on **every** one for a `configuration`
+   edge.
+3. A child with **no** linked system inherits nothing and gets direct grants only.
+
+Everything is computed on read, from the shared database: `auth.check`,
+`listAccessibleObjectIds` (the list post-filters), `hasAnyTypeGrant`,
+`myAccessibleTypes`, `myManageableTypes` and `listMyAccessibleResources` all
+honour edges, so no plugin repeats the logic. There is deliberately **no
+pod-local cache** of any decision. The one cached derivative is the anonymous
+privacy filter's per-type private-id set (shared cache, key per type); it
+includes children of private systems, and `linksChanged` (or a change of the
+parent's privacy marker) invalidates it cluster-wide.
+
+Queries per call, for N children of one type: `check` is 1 read of the child's
+tuples plus the plugin's `parentsOf` plus 1 read of the parents' tuples;
+`listAccessibleObjectIds` is the same three for the whole batch (not N);
+`hasAnyTypeGrant` is 1; `listObjectsForTeams` with `inheritedAction` adds the
+teams' roles on systems plus `childrenOf` (and `parentsOf` for configuration
+write actions).
+
+Checklist when making a type inherit:
+
+1. Register the edge (above) and call `linksChanged` from every link mutation.
+2. Give the write procedures the right level: `operate` for what a Responder
+   does (acknowledge, post updates, resolve), `manage` for configuration. A
+   `create.parent` on `catalog.system` is checked at the create rule's level.
+3. Delete any per-plugin "hide when the system is private" filter: privacy now
+   propagates in the platform decision.
+4. For a create, the owning team is optional: the creator's team role on the
+   system already applies. Keep the optional `TeamOwnershipPicker`.
+5. Test it end to end: a fake auth built on `evaluateAccess` driven through the
+   real router (see `core/incident-backend/src/team-inheritance.test.ts`).
+
+### Explaining a decision
+
+`auth.explainAccess` answers "why can or can't this principal do that?" for a
+capability, a procedure (with its input) or an object and action. It is a read
+tool (`meta.ai`) and returns `{ allowed, summary, sources, blockers, missing }`:
+
+```ts
+const answer = await client.explainAccess({
+  principal: { type: "team", id: teamId },
+  target: { objectType: "incident.incident", objectId, action: "operate" },
+});
+// answer.sources: [{ kind: "inherited", label: "Team Payments via Checkout", ... }]
+```
+
+The verdict inside is the same `evaluateAccess`; the explanation only adds the
+trace. A user may explain themselves; explaining anyone else needs
+`auth.roles.read` plus `auth.users.read` (user, application) or
+`auth.teams.read` (team). The delegation rule is pure (`canExplainPrincipal`) and
+pinned by tests.
 
 ### User Identity Enrichment
 

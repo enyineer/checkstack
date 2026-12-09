@@ -236,7 +236,7 @@ describe("filterAccessibleIds (task-source authz)", () => {
         userId: string;
         resourceType: string;
         systemIds: string[];
-        action: "read" | "manage";
+        action: "read" | "operate" | "manage";
       }) =>
         userId === "u-team" &&
         resourceType === "incident.incident" &&

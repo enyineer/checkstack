@@ -1,4 +1,8 @@
-import { teamActionForLevel, type AccessRule } from "./access-utils";
+import {
+  teamActionForLevel,
+  type AccessRule,
+  type TeamAccessAction,
+} from "./access-utils";
 import type { ProcedureMetadata } from "./types";
 import { qualifyResourceType } from "./types";
 
@@ -83,27 +87,34 @@ export interface ProcedureGate {
    */
   parent?: {
     accessRule: AccessRule;
-    action: "read" | "manage";
+    action: TeamAccessAction;
     resourceId?: string;
   };
   /** Parent qualified type for `create.parent` (create gated by a parent grant). */
   parentType?: string;
   /**
-   * For a `create.parent` gate, the SYNTHETIC parent MANAGE rule the global-RBAC
-   * check ORs in - so a caller with global manage on the PARENT type (e.g. a
-   * global system manager creating an incident "for" a system) is offered the
-   * create affordance, matching the backend's parent-gated create. Absent for
-   * gates with no parent.
+   * For a `create.parent` gate, the SYNTHETIC parent rule the global-RBAC check
+   * ORs in (at the create rule's own level, see `parentAction`) - so a caller
+   * with that global rule on the PARENT type (e.g. a global system manager
+   * creating an incident "for" a system) is offered the create affordance,
+   * matching the backend's parent-gated create. Absent for gates with no parent.
    */
   parentAccessRule?: AccessRule;
+  /**
+   * For a `create.parent` gate, the role the caller needs on the parent: the
+   * create rule's own level (`operate` for "respond to incidents", `manage` for
+   * configuration). A team Responder on a system may create what an `operate`
+   * rule creates for it.
+   */
+  parentAction?: TeamAccessAction;
   /**
    * For a `create.alsoAcceptCreatorOf` gate, the sibling qualified types whose
    * `creator` capability also authorizes this create. Passed to the `canCreate`
    * query so the team-side verdict matches the backend sibling gate.
    */
   alsoAcceptCreatorOf?: string[];
-  /** The access level the check runs at (`read` / `manage`). */
-  action: "read" | "manage";
+  /** The access level the check runs at (`read` / `operate` / `manage`). */
+  action: TeamAccessAction;
   /**
    * Resolved resource id for `idParam` (or the parent id, for a `parentScope`
    * gate normalized to `idParam`), pulled from the call input via the contract's
@@ -146,7 +157,7 @@ function resolvedId(input: unknown, path: string): string | undefined {
  */
 function syntheticRule(
   qualifiedType: string,
-  level: "read" | "manage",
+  level: TeamAccessAction,
 ): AccessRule {
   const dot = qualifiedType.indexOf(".");
   const pluginId = dot === -1 ? qualifiedType : qualifiedType.slice(0, dot);
@@ -203,15 +214,20 @@ export function resolveProcedureGate({
   }
   if (ia.create) {
     const parentType = ia.create.parent?.resourceType;
+    const parentAction = teamActionForLevel({ level: accessRule.level });
     return {
       kind: "create",
       accessRule,
       objectType,
       parentType,
-      // A parent-gated create is also authorized by MANAGE on the parent (global
-      // or team). Carry the synthetic parent-manage rule so the global path ORs
-      // it in; the team side is covered by the `canCreate` query's parentType.
-      parentAccessRule: parentType ? syntheticRule(parentType, "manage") : undefined,
+      // A parent-gated create is also authorized by a role satisfying the create
+      // rule's level on the parent (global or team). Carry the synthetic parent
+      // rule so the global path ORs it in; the team side is covered by the
+      // `canCreate` query's parentType + parentAction.
+      parentAccessRule: parentType
+        ? syntheticRule(parentType, parentAction)
+        : undefined,
+      parentAction: parentType ? parentAction : undefined,
       // A sibling-gated create is also authorized by a `creator` grant on any of
       // these types; the team side is covered by the `canCreate` query.
       alsoAcceptCreatorOf: ia.create.alsoAcceptCreatorOf,

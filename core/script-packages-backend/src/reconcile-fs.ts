@@ -5,7 +5,7 @@ import path from "node:path";
 import type { ManifestEntry } from "@checkstack/script-packages-common";
 import type { ReconcileDeps } from "./reconciler";
 import { unpackInto } from "./cache-archive";
-import { verifyBlobSha256 } from "./blob-hash";
+import { BlobIntegrityError, verifyBlobSha256 } from "./blob-hash";
 import { atomicSymlinkSwap, readCurrentTarget } from "./atomic-symlink";
 import { storePaths } from "./data-dir";
 import { sweepTreeGc } from "./tree-gc";
@@ -80,11 +80,11 @@ export function createReconcileFsDeps(input: {
       // before `blobSha256` skip verification — backward-safe.)
       const verdict = verifyBlobSha256({ entry, bytes });
       if (!verdict.ok) {
-        throw new Error(
-          `Blob integrity check failed for ${entry.name}@${entry.version} ` +
-            `(${entry.integrity}): expected sha256 ${verdict.expected}, got ` +
-            `${verdict.actual}. Refusing to seed.`,
-        );
+        throw new BlobIntegrityError({
+          entry,
+          expected: verdict.expected,
+          actual: verdict.actual,
+        });
       }
       await mkdir(paths.cache, { recursive: true });
       await unpackInto({ targetDir: paths.cache, bytes });

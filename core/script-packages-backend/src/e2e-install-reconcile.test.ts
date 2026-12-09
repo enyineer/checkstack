@@ -54,6 +54,8 @@ describe.skipIf(!E2E_ENABLED)("e2e: install + reconcile + import", () => {
         id: "memory",
         has: async ({ integrity }: { integrity: string }) =>
           blobs.has(integrity),
+        get: async ({ integrity }: { integrity: string }) =>
+          blobs.get(integrity),
         put: async ({
           integrity,
           bytes,

@@ -121,7 +121,7 @@ export interface AccessApi {
     accessRule: AccessRule;
     objectType: ResourceType;
     resourceIds: string[];
-    action?: "read" | "manage";
+    action?: "read" | "operate" | "manage";
   }): {
     loading: boolean;
     /** True when the user has the global rule (every id is accessible). */

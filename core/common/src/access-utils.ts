@@ -56,7 +56,7 @@ export interface InstanceAccessConfig {
     /** Qualified parent resource type, e.g. "catalog.system". */
     resourceType: string;
     /** Required access level on the parent. Defaults to "read". */
-    action?: "read" | "manage";
+    action?: TeamAccessAction;
     /**
      * Single/multi pre-check: input path to the parent id, or an array of parent
      * ids (dot notation). The caller must have `action` access to ALL of them or
@@ -183,7 +183,7 @@ export interface InstanceAccessConfig {
    */
   typeScoped?: {
     /** Required capability level. Defaults to the access rule's own level. */
-    action?: "read" | "manage";
+    action?: TeamAccessAction;
   };
 
   /**
@@ -210,8 +210,12 @@ export interface InstanceAccessConfig {
     typeParam: string;
     /** Input path to the object id, e.g. "objectId". */
     idParam: string;
-    /** Required action on the referenced object. Defaults to "manage". */
-    action?: "read" | "manage";
+    /**
+     * Required action on the referenced object. Defaults to "manage". `share`
+     * is the owner-only act of granting other teams access (the relation
+     * writes use it); the object's global rule for it is its `manage` rule.
+     */
+    action?: TeamAccessAction | "share";
   };
 }
 
@@ -383,21 +387,24 @@ export function parseQualifiedRuleId({
   return { prefix: qualifiedId.slice(0, dot), level };
 }
 
-/** The two levels team (per-resource) grants can express today. */
-export type TeamAccessAction = "read" | "manage";
+/**
+ * The actions team (per-resource) grants express: `read` (viewer and up),
+ * `operate` (responder and up) and `manage` (editor and up). It is the same
+ * ladder as the rule levels, so a rule's level IS the team action it needs.
+ */
+export type TeamAccessAction = AccessLevel;
 
 /**
- * Map a rule level to the team-grant action it needs. Team grants only know
- * `read` and `manage` (viewer / editor / owner); until a team Responder role
- * exists, `operate` is fail-closed to `manage`: a team grant authorizes an
- * operate-level rule only when it authorizes managing the resource.
+ * Map a rule level to the team-grant action it needs: `read` needs a viewer
+ * (or higher) role, `operate` a responder (or higher), `manage` an editor (or
+ * owner).
  */
 export function teamActionForLevel({
   level,
 }: {
   level: AccessLevel;
 }): TeamAccessAction {
-  return level === "read" ? "read" : "manage";
+  return level;
 }
 
 /**

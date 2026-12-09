@@ -3,6 +3,7 @@ import {
   proc,
   lucideIconSchema,
   ResourceIdSchema,
+  TEAM_ROLES,
 } from "@checkstack/common";
 import { z } from "zod";
 import { authAccess } from "./access";
@@ -12,6 +13,10 @@ import {
   mcpWriteToolsPolicySchema,
 } from "./mcp-oauth-settings";
 import { pluginMetadata } from "./plugin-metadata";
+import {
+  ExplainAccessInputSchema,
+  ExplainAccessOutputSchema,
+} from "./explain-access";
 import {
   CapabilityCatalogSchema,
   CustomRoleFieldsSchema,
@@ -35,6 +40,18 @@ import {
   revokePersonalAccessTokenInputSchema,
   revokePersonalAccessTokenOutputSchema,
 } from "./personal-access-tokens";
+
+/**
+ * A team's role on a resource: viewer (read), responder (read + operate),
+ * editor (read + operate + manage), owner (editor + may share the resource).
+ */
+const TeamRoleSchema = z.enum(TEAM_ROLES);
+
+/** What a team grant is checked against on a resource. */
+const TeamActionSchema = z.enum(["read", "operate", "manage"]);
+
+/** {@link TeamActionSchema} plus the owner-only `share`. */
+const ObjectActionSchema = z.enum(["read", "operate", "manage", "share"]);
 
 // Zod schemas for return types
 const UserDtoSchema = z.object({
@@ -656,6 +673,26 @@ export const authContract = {
     userType: "user",
     access: [authAccess.roles.read],
   }).output(CapabilityCatalogSchema),
+
+  explainAccess: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Explain why a user, application, guest, role or team can or cannot do something. The target is a capability (from {{tool:auth.getCapabilities}}), a procedure (<plugin id>.<procedure name>) with its input, or an object (type, id and action read, operate, manage or share). Returns allowed or denied with every source (role, the team's role on the object, the team's role on a system the object is attached to, public) and every blocker (private marker, missing rule, missing role), and when denied the smallest fix. Ids come from {{tool:auth.getUsers}}, {{tool:auth.getRoles}}, {{tool:auth.getTeams}} and {{tool:auth.getApplications}}. Use it before changing a role or a team grant.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "a caller may always explain THEMSELVES (their own user or application); " +
+        "explaining anyone else needs `auth.roles.read` plus the read rule of that " +
+        "principal type (`auth.users.read` for a user or application, " +
+        "`auth.teams.read` for a team); a role or the guest needs `auth.roles.read` only.",
+    },
+  })
+    .input(ExplainAccessInputSchema)
+    .output(ExplainAccessOutputSchema),
 
   previewRoleChange: proc({
     ai: {
@@ -1512,7 +1549,7 @@ export const authContract = {
             teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
             teamName: z.string(),
-            relation: z.enum(["viewer", "editor", "owner"]),
+            relation: TeamRoleSchema,
           }),
         ),
         isPublic: z.boolean(),
@@ -1562,7 +1599,7 @@ export const authContract = {
                 teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
                 teamName: z.string(),
-                relation: z.enum(["viewer", "editor", "owner"]),
+                relation: TeamRoleSchema,
               }),
             ),
             isPublic: z.boolean(),
@@ -1592,7 +1629,9 @@ export const authContract = {
       objectRef: {
         typeParam: "objectType",
         idParam: "objectId",
-        action: "manage",
+        // Sharing a resource with other teams is the OWNER's act (an editor
+        // changes the resource, an owner decides who else sees it).
+        action: "share",
       },
     },
   })
@@ -1607,9 +1646,9 @@ export const authContract = {
           .describe("Id of the resource, from the owning plugin's list tool."),
         teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
-        relation: z
-          .enum(["viewer", "editor"])
-          .describe("viewer can read; editor can read and manage."),
+        relation: TeamRoleSchema.describe(
+          "The team's role on the resource: viewer can read; responder can also operate (acknowledge, respond, run); editor can also change and delete; owner is an editor that may also share the resource with other teams (one owning team per resource: making a team the owner moves the previous owner to editor).",
+        ),
       }),
     )
     .output(z.void()),
@@ -1629,7 +1668,9 @@ export const authContract = {
       objectRef: {
         typeParam: "objectType",
         idParam: "objectId",
-        action: "manage",
+        // Sharing a resource with other teams is the OWNER's act (an editor
+        // changes the resource, an owner decides who else sees it).
+        action: "share",
       },
     },
   })
@@ -1664,7 +1705,9 @@ export const authContract = {
       objectRef: {
         typeParam: "objectType",
         idParam: "objectId",
-        action: "manage",
+        // Sharing a resource with other teams is the OWNER's act (an editor
+        // changes the resource, an owner decides who else sees it).
+        action: "share",
       },
     },
   })
@@ -1751,7 +1794,7 @@ export const authContract = {
           .describe("Resource type, from auth.getResourceKinds."),
             objectId: ResourceIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
-            relation: z.enum(["viewer", "editor", "owner"]),
+            relation: TeamRoleSchema,
           }),
         ),
       }),
@@ -1897,6 +1940,14 @@ export const authContract = {
           .max(200)
           .optional()
           .describe("Resource type of the parent the object is created under."),
+        /**
+         * The role the caller needs on `parentType`: the create rule's own level
+         * (`operate` when responders may create, `manage` for configuration).
+         * Defaults to `manage`, the pre-responder behaviour.
+         */
+        parentAction: TeamActionSchema.optional().describe(
+          "Role level needed on the parent type. Defaults to manage.",
+        ),
         // Sibling self-service: also allow when the caller holds a `creator`
         // grant on any of these types (mirrors the backend
         // `instanceAccess.create.alsoAcceptCreatorOf`). Supplied by the caller
@@ -1938,7 +1989,7 @@ export const authContract = {
     ai: {
       effect: "read",
       description:
-        "List the resource types the caller holds team grants on, at read or manage level.",
+        "List the resource types the caller holds team grants on, at read, operate or manage level. Includes types that follow a system (incidents, maintenances, ...) when the caller's team has the role on any system.",
     },
     operationType: "query",
     userType: "authenticated",
@@ -1948,10 +1999,13 @@ export const authContract = {
       z.object({
         /**
          * `manage` (default): types the caller can create or manage any object
-         * of. `read`: types the caller holds ANY team grant on (viewer, editor
-         * or owner on a concrete object), so read-only team members are counted.
+         * of. `operate`: any responder-or-higher grant. `read`: types the caller
+         * holds ANY team grant on (viewer, responder, editor or owner on a
+         * concrete object), so read-only team members are counted. Types that
+         * inherit through a system (incidents, ...) are included when the
+         * caller holds a role satisfying the action on any system.
          */
-        action: z.enum(["read", "manage"]).optional(),
+        action: TeamActionSchema.optional(),
         /**
          * Count only grants on concrete objects (not the type-wide `creator`
          * grant).
@@ -1973,7 +2027,7 @@ export const authContract = {
     ai: {
       effect: "read",
       description:
-        "Given a resource type, ids and an action (read or manage), return which of those ids the caller can access.",
+        "Given a resource type, ids and an action (read, operate, manage or share), return which of those ids the caller can access through a team role, directly or inherited from the systems they are attached to.",
     },
     operationType: "query",
     userType: "authenticated",
@@ -1989,7 +2043,7 @@ export const authContract = {
         resourceIds: z.array(ResourceIdSchema)
           .max(500)
           .describe("Ids of the resources."),
-        action: z.enum(["read", "manage"]).describe("Access level to check."),
+        action: ObjectActionSchema.describe("Access level to check (share = may share it with other teams)."),
       }),
     )
     .output(z.object({ accessibleIds: z.array(ResourceIdSchema) })),
@@ -2014,7 +2068,7 @@ export const authContract = {
           .describe("Resource type, from auth.getResourceKinds."),
         objectId: ResourceIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
-        action: z.enum(["read", "manage"]),
+        action: ObjectActionSchema,
         hasGlobalAccess: z.boolean(),
       }),
     )
@@ -2037,7 +2091,7 @@ export const authContract = {
         objectIds: z.array(ResourceIdSchema)
           .max(500)
           .describe("Ids of the resources."),
-        action: z.enum(["read", "manage"]),
+        action: ObjectActionSchema,
         hasGlobalAccess: z.boolean(),
       }),
     )
@@ -2061,7 +2115,13 @@ export const authContract = {
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
         teamIds: z.array(ResourceIdSchema).max(500),
-        relations: z.array(z.enum(["viewer", "editor", "owner"])).min(1),
+        relations: z.array(TeamRoleSchema).min(1),
+        /**
+         * Also return children of a type that inherits through a system (the
+         * ids reachable through the teams' roles on their systems), resolved at
+         * this action. Omitted: direct grants only (the pre-inheritance result).
+         */
+        inheritedAction: TeamActionSchema.optional(),
       }),
     )
     .output(z.object({ objectIds: z.array(ResourceIdSchema) })),
@@ -2143,7 +2203,7 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        action: z.enum(["read", "manage"]),
+        action: TeamActionSchema,
         /**
          * Also count a type-level `creator` grant (for the `typeScoped` gate, so
          * a team member who may create the type is authorized before owning any

@@ -207,6 +207,35 @@ describe("team-grant aware tool visibility", () => {
     expect(names).toEqual(["healthcheck_update"]);
   });
 
+  test("an operate-level tool follows the team's Responder verdict, not manage", async () => {
+    const registry = createAiToolRegistry();
+    registry.register({
+      ...tool("incident_resolve", ["incident.incident.operate"]),
+      teamGate: {
+        ruleId: "incident.incident.operate",
+        objectType: "incident.incident",
+        action: "operate",
+      },
+    });
+    const resolverFor = (grants: string[]) =>
+      createAiToolResolver({
+        registry,
+        getTeamGrants: () => ({
+          hasTypeGrant: ({ objectType, action }) =>
+            Promise.resolve(grants.includes(`${objectType}:${action}`)),
+        }),
+      });
+    // A Responder (operate) is offered it; a Viewer-only team (read) is not.
+    expect(
+      (await resolverFor(["incident.incident:operate"]).resolveToolsAsync(userWith([]))).map(
+        (t) => t.name,
+      ),
+    ).toEqual(["incident_resolve"]);
+    expect(
+      await resolverFor(["incident.incident:read"]).resolveToolsAsync(userWith([])),
+    ).toEqual([]);
+  });
+
   test("a user with neither the rule nor a grant does not get it", async () => {
     const { resolver } = build({ grants: [] });
     expect(await resolver.resolveToolsAsync(userWith([]))).toEqual([]);

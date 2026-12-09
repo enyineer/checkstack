@@ -146,9 +146,9 @@ describe("relationsForTypeGrants", () => {
   it("read counts viewers too and never the creator grant", () => {
     expect(
       relationsForTypeGrants({ action: "read", objectGrantsOnly: true }),
-    ).toEqual(["viewer", "editor", "owner"]);
+    ).toEqual(["viewer", "responder", "editor", "owner"]);
     expect(
       relationsForTypeGrants({ action: "read", objectGrantsOnly: false }),
-    ).toEqual(["viewer", "editor", "owner"]);
+    ).toEqual(["viewer", "responder", "editor", "owner"]);
   });
 });

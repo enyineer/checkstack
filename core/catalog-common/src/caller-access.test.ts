@@ -33,7 +33,7 @@ function makeAuth({
       listAccessibleObjectIds: async (params: {
         objectType: string;
         objectIds: string[];
-        action: "read" | "manage";
+        action: "read" | "operate" | "manage";
         hasGlobalAccess: boolean;
       }) => {
         if (fail) throw new Error("down");
@@ -204,7 +204,7 @@ describe("findUnattachableSystems (update-time create.parent gate)", () => {
     }: {
       objectIds: string[];
       hasGlobalAccess: boolean;
-      action: "read" | "manage";
+      action: "read" | "operate" | "manage";
     }) => {
       expect(action).toBe("manage");
       return objectIds.filter(

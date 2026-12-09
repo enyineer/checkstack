@@ -76,7 +76,7 @@ export type EnvironmentFieldsAuth = Pick<
     userId: string;
     userType: "user" | "application";
     objectType: string;
-    action: "read" | "manage";
+    action: "read" | "operate" | "manage";
     includeCreator?: boolean;
   }): Promise<{ hasGrant: boolean }>;
 };

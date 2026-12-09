@@ -9,6 +9,8 @@ import {
 } from "@checkstack/cache-api";
 import {
   type AccessLevel,
+  type ObjectAccessAction,
+  type TeamAccessAction,
   ProcedureMetadata,
   qualifyAccessRuleId,
   qualifyResourceType,
@@ -645,8 +647,12 @@ export const autoAuthMiddleware = os.middleware(
       }
 
       // The object's OWN global rule, derived by the RLAC keying convention.
-      const hasResourceGlobal =
-        isRuleGranted({ granted: userAccessRules, rule: `${objectType}.${action}` });
+      // `share` (owner-only) has no rule level of its own: the object's global
+      // path for it is its `manage` rule.
+      const hasResourceGlobal = isRuleGranted({
+        granted: userAccessRules,
+        rule: `${objectType}.${action === "share" ? "manage" : action}`,
+      });
 
       const ok = await checkResourceAccessViaS2S({
         auth: context.auth,
@@ -696,8 +702,13 @@ export const autoAuthMiddleware = os.middleware(
           const parentIds = getNestedValues(input, createCfg.parent.idParam);
           if (parentIds.length > 0) {
             const parentType = createCfg.parent.resourceType;
+            // The role needed on the parent is the create rule's own level: a
+            // team Responder on a system may create what an `operate` rule
+            // ("respond to incidents") creates for it; a `manage`-level create
+            // (configuration) still needs an Editor.
+            const parentAction = teamActionForLevel({ level: rule.level });
             const hasGlobalParentManage =
-              isRuleGranted({ granted: userAccessRules, rule: `${parentType}.manage` });
+              isRuleGranted({ granted: userAccessRules, rule: `${parentType}.${parentAction}` });
             const checks = await Promise.all(
               parentIds.map((parentId) =>
                 checkResourceAccessViaS2S({
@@ -706,7 +717,7 @@ export const autoAuthMiddleware = os.middleware(
                   userType,
                   resourceType: parentType,
                   resourceId: parentId,
-                  action: "manage",
+                  action: parentAction,
                   hasGlobalAccess: hasGlobalParentManage,
                 }),
               ),
@@ -1340,7 +1351,7 @@ async function hasTeamGrantOnEveryParent({
   userType: "user" | "application";
   parentType: string;
   parentIds: string[];
-  action: "read" | "manage";
+  action: TeamAccessAction;
 }): Promise<boolean> {
   for (const parentId of parentIds) {
     const ok = await checkResourceAccessViaS2S({
@@ -1371,7 +1382,7 @@ async function checkResourceAccessViaS2S({
   userType: "user" | "application";
   resourceType: string;
   resourceId: string;
-  action: "read" | "manage";
+  action: ObjectAccessAction;
   hasGlobalAccess: boolean;
 }): Promise<boolean> {
   try {
@@ -1531,7 +1542,7 @@ async function getAccessibleResourceIdsViaS2S({
   userType: "user" | "application";
   resourceType: string;
   resourceIds: string[];
-  action: "read" | "manage";
+  action: TeamAccessAction;
   hasGlobalAccess: boolean;
 }): Promise<string[]> {
   if (resourceIds.length === 0) return [];
@@ -1574,7 +1585,7 @@ async function isCategoricallyUnauthorizedViaS2S({
   userId: string;
   userType: "user" | "application";
   resourceType: string;
-  action: "read" | "manage";
+  action: TeamAccessAction;
   hasGlobalAccess: boolean;
 }): Promise<boolean> {
   if (hasGlobalAccess) return false;

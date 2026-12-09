@@ -82,7 +82,11 @@ import {
   pruneExpiredBetterAuthRateLimits,
 } from "./better-auth-rate-limit-store";
 import { registerSearchProvider } from "@checkstack/command-backend";
-import { resolveRoute, extractErrorMessage} from "@checkstack/common";
+import {
+  resolveRoute,
+  extractErrorMessage,
+  type ProcedureWithMeta,
+} from "@checkstack/common";
 import {
   CLIENT_IP_HEADER,
   resolveClientIp,
@@ -477,6 +481,7 @@ export default createBackendPlugin({
         resourceResolverRegistry: coreServices.resourceResolverRegistry,
         queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
+        contractRegistry: coreServices.contractRegistry,
       },
       init: async ({
         database,
@@ -488,6 +493,7 @@ export default createBackendPlugin({
         resourceResolverRegistry,
         queueManager,
         cacheManager,
+        contractRegistry,
       }) => {
         usageMetrics.registerSizeMetric(
           {
@@ -1015,6 +1021,13 @@ export default createBackendPlugin({
           resourceResolverRegistry,
           resolvedAuthCache,
           {
+            // `auth.explainAccess` on a procedure reads its contract metadata.
+            resolveProcedure: ({ pluginId, procedure }) => {
+              const router = contractRegistry.getContracts().get(pluginId) as
+                | Record<string, unknown>
+                | undefined;
+              return router?.[procedure] as ProcedureWithMeta | undefined;
+            },
             // The caller's own browser session id (never the cookie-cached
             // copy), so "sign out everywhere" can keep it and the list can
             // mark it current. Undefined for bearer / service callers.

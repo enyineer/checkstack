@@ -442,6 +442,24 @@ describe("deriveTeamGate", () => {
     });
   });
 
+  test("an operate-level procedure gates on the operate team action", () => {
+    const incOperate = access("incident", "operate", "Operate", {
+      pluginId: "incident",
+    });
+    const procedure = proc({
+      operationType: "mutation",
+      userType: "authenticated",
+      access: [incOperate],
+      ai: exposure({ effect: "mutate" }),
+      instanceAccess: { idParam: "id" },
+    }).input(z.object({ id: z.string() })) as unknown as AnyContractProcedure;
+    expect(deriveTeamGate({ procedure })).toEqual({
+      ruleId: "incident.incident.operate",
+      objectType: "incident.incident",
+      action: "operate",
+    });
+  });
+
   test("a typeScoped procedure is reachable by a team grant on its type", () => {
     expect(
       deriveTeamGate({

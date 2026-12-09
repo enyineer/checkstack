@@ -56,8 +56,8 @@ const testSystemAccess = accessPair(
   },
   { pluginId: "catalog" },
 );
-const systemAccessRule = ({ action }: { action: "read" | "manage" }) =>
-  testSystemAccess[action];
+const systemAccessRule = ({ action }: { action: "read" | "operate" | "manage" }) =>
+  testSystemAccess[action === "read" ? "read" : "manage"];
 
 /** A resolver that grants access to exactly `allowed` system ids. */
 function fakeResolver(allowed: string[]): ScopedSystemAccessResolver {
@@ -210,7 +210,7 @@ function levelResolver({
         action,
       }: {
         systemIds: string[];
-        action: "read" | "manage";
+        action: "read" | "operate" | "manage";
       }) =>
         systemIds.filter((id) => (action === "manage" ? manage : read).includes(id)),
     ),

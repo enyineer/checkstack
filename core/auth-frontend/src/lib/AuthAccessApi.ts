@@ -179,7 +179,7 @@ export class AuthAccessApi implements AccessApi {
     accessRule: AccessRule;
     objectType: ResourceType;
     resourceIds: string[];
-    action?: "read" | "manage";
+    action?: "read" | "operate" | "manage";
   }): {
     loading: boolean;
     hasGlobal: boolean;
@@ -288,6 +288,7 @@ export class AuthAccessApi implements AccessApi {
       {
         objectType: gate.objectType,
         parentType: gate.parentType,
+        parentAction: gate.parentAction,
         alsoAcceptCreatorOf: gate.alsoAcceptCreatorOf,
       },
       { enabled: teamEnabled && gate.kind === "create" },

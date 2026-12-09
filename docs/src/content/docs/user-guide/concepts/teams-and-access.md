@@ -66,26 +66,64 @@ Instead of choosing capabilities one by one, apply a guest preset on the Anonymo
 
 A guest whose Anonymous role holds **View issues** sees the triage Home view with current issues of public systems (no detail text, owners or acknowledgements), and one that holds **View dependencies** sees the dependency map; a guest without them keeps the sign-in card on Home. The sidebar hides every page the visitor's role cannot open, and live updates reach a guest only for data the Anonymous role may read.
 
-## Teams
+## Teams own systems
 
-Roles answer "what kinds of things may you do?" Teams answer "which resources may you do them to?" A team carries:
+Roles answer "what kinds of things may you do?" Teams answer "to which resources?". The simplest way to run Checkstack with several teams is: **a team owns systems, and everything attached to a system follows the team's role on it.** You give the Payments team a role on the Checkout system once. Its incidents, maintenances, health checks and SLOs then follow that role, with nothing to grant per incident or per check.
+
+A team carries:
 
 - A list of **members**, by user or application ID.
-- A list of **team managers**, who can manage that team's membership and managers without holding global admin (granting the team access to resources stays an admin action - see the permissions table below).
-- A list of **resource grants**, each of which says "this team may `read` or `manage` resource `<resourceType>/<resourceId>`".
+- A list of **team managers**, who can manage that team's membership and managers without holding global admin.
+- A list of **roles on resources**: "this team is a `<role>` of `<resource>`".
+
+### The four team roles
+
+A team has one of four roles on a resource. Each role includes the ones before it.
+
+| Role | The team can | Typical use |
+|------|--------------|-------------|
+| Viewer | See the resource and what is attached to it. | Stakeholders, support. |
+| Responder | Also act on it: acknowledge, post updates, resolve an incident, run a check now. | On-call. |
+| Editor | Also change and delete it, and change its configuration. | The team that runs the system. |
+| Owner | Also share it: give other teams a role on it. There is one owning team per resource. | The accountable team. |
+
+Making a team the owner of a resource moves the previous owner down to Editor.
+
+### Attached things follow the system
+
+Some things hang off a system: incidents and maintenances (operational records), and health-check assignments, SLOs, log, metric and trace streams, automations and dashboards (configuration). A team's role on the system applies to them:
+
+| What you do | Incidents and maintenances | Health checks, SLOs, streams, automations |
+|-------------|----------------------------|--------------------------------------------|
+| See it | Role on **any** linked system | Role on **any** linked system |
+| Act on it (operate) | Responder or higher on **any** linked system | Responder or higher on **every** linked system |
+| Change or delete it (manage) | Editor or higher on **any** linked system | Editor or higher on **every** linked system |
+
+The rule behind the table: records people work during an incident are shared by every system they touch, so one system's team can handle them. Configuration is only changed by someone who may change everything it covers, so an SLO across two systems needs the role on both.
+
+A thing with no linked system gets only the roles granted directly on it. You can still grant a team a role on one incident or one check; that works alongside what it inherits.
+
+> [!NOTE]
+> Inheritance is rolling out type by type. Incidents follow their systems today. Other attached things follow in later releases and keep their existing per-resource grants until then.
+
+### Who can access a resource
 
 A user has access to a resource when at least one of these is true:
 
-1. They hold a role that includes the relevant **global** access (for example the View systems capability, which stands for `catalog.system.read`, or the wildcard `*`).
-2. They are a member of a team that has a grant for that specific resource.
+1. They hold a role with the relevant **global** access (for example the View incidents capability, which stands for `incident.incident.read`, or the wildcard `*`).
+2. They are a member of a team with a role on the resource, or on a system it is attached to, that covers what they want to do.
 
-In other words: roles let you cut access "wide" (everyone can read everything), teams let you cut access "narrow" (only the Payments team can manage the Payment API system).
+In other words: roles cut access "wide" (everyone can read everything), teams cut it "narrow" (only the Payments team can manage the Checkout system).
+
+### Private systems
 
 > [!IMPORTANT]
-> Resources you mark **team-only** opt out of the global path entirely. A team-only system requires team membership; even a user with the global `catalog.system.read` rule cannot see it unless they are on a team with a grant for it. Logged-out visitors never see a team-only resource, even when the `anonymous` role holds its read rule. Use this for sensitive systems.
+> A system marked **Private** opts out of the global path entirely. Only teams with a role on it reach it, even a user with the global `catalog.system.read` rule cannot see it. **Private carries over to everything attached to it.** An incident, maintenance, SLO or health check whose systems are all private is private too, and is hidden from everyone without a team role, whatever their global rules. Logged-out visitors never see a private resource. Use this for sensitive systems.
+
+An incident that also touches a system that is not private stays visible to people who can read that system.
 
 > [!NOTE]
-> Team-only is enforced on the resource you set it on. A system's sub-records (its health checks, contacts, and links) are gated by the **system's** access, so making the system team-only also hides them. Marking a sub-record team-only on its own does not hide it behind a system that everyone can still read - lock down the parent system instead.
+> Private is enforced on the resource you set it on, plus what is attached to it. A system's sub-records (contacts and links) follow the **system's** access, so making the system private also hides them.
 
 ## Admin vs member
 
@@ -109,44 +147,49 @@ Every team-related action maps to an access rule (granted via a role) and, for s
 | Rename / edit a team's details | be a manager of that team (or `auth.teams.manage`) |
 | Add / remove team members | be a manager of that team (or `auth.teams.manage`) |
 | Promote / demote team managers | be a manager of that team (or `auth.teams.manage`) |
-| Grant or revoke a team's access to a resource (the **Team access** editor, **Scope to team**) | **manage** on that resource: `auth.teams.manage` (admin), the resource's own `<plugin>.<resource>.manage` rule, or membership of a team that already **manages** (editor/owner) that resource. A team that only **reads** it, or has no grant, is read-only and cannot elevate. The first grant on an otherwise-unscoped resource still needs one of the global rules. |
-| Make a resource **team-only** (private) | Same **manage-on-the-resource** rule as granting access |
+| Grant or revoke a team's access to a resource (the **Team access** editor, **Scope to team**) | **share** on that resource: `auth.teams.manage` (admin), the resource's own `<plugin>.<resource>.manage` rule, or membership of a team that is **Owner** of that resource. A team that is only Viewer, Responder or Editor of it, or has no role, cannot share it or elevate itself. The first grant on an otherwise-unscoped resource still needs one of the global rules. |
+| Make a resource **team-only** (private) | Same **share-on-the-resource** rule as granting access |
 | Allow a team to **create** a resource type (create-capability) | `auth.teams.manage` |
-| Create a resource **owned by a team** | one of: the global `<plugin>.<resource>.manage` rule; membership of a team that has a create-capability grant for that type; a create-capability grant on a **sibling** type (e.g. a team that may create Systems may also create catalog Groups and Environments); or (incidents/maintenances) manage access to the target system |
+| Create a resource **owned by a team** | one of: the global `<plugin>.<resource>.manage` rule; membership of a team that has a create-capability grant for that type; a create-capability grant on a **sibling** type (e.g. a team that may create Systems may also create catalog Groups and Environments); or (incidents) a Responder-or-higher role on the target system, with no owning team needed |
 
 Key takeaways:
 
-- **Team managers** are about running a team (members + managers). Handing out a team's access to a *specific* resource is delegated to whoever can **manage that resource**: a global `auth.teams.manage` admin, a holder of the resource's own manage rule, or a member of a team that already manages it. So a team that manages a system can add or remove other teams on that system and choose whether they manage it, without platform-admin - but a read-only team cannot, and cannot elevate itself. Granting a team the standing right to **create** a resource type is still an admin (`auth.teams.manage`) action.
+- **Team managers** are about running a team (members + managers). Handing out a team's access to a *specific* resource is delegated to whoever can **manage that resource**: a global `auth.teams.manage` admin, a holder of the resource's own manage rule, or an Owner team of it. So the owning team of a system can add or remove other teams on that system and choose their role, without platform-admin. A Viewer, Responder or Editor team cannot, and cannot elevate itself. Granting a team the standing right to **create** a resource type is still an admin (`auth.teams.manage`) action.
 - **Reading** is scoped, not all-or-nothing: `auth.teams.read` lets you see *every* team and what manages any resource, but even without it a team member or manager always sees *their own* team(s) and can open the Teams page to run them. Read of the resources themselves stays global unless the resource is marked team-only. Catalog **Groups** and **Environments** follow this: everyone still sees them (they are shared organizing labels), but creating, renaming, and deleting them is team-scoped.
-- **Creating** a team-owned resource has four independent paths (global manage, a per-type create grant, a sibling-type create grant, or managing the parent system) - a user needs only one of them. The sibling path is what lets a team that can create Systems also create the Groups and Environments those systems belong to, without a separate grant.
+- **Creating** a team-owned resource has four independent paths (global manage, a per-type create grant, a sibling-type create grant, or a role on the parent system that covers the action) - a user needs only one of them. The sibling path is what lets a team that can create Systems also create the Groups and Environments those systems belong to, without a separate grant.
 
-## Private systems and what hangs off them
+## What a private system hides
 
-A system marked **Private** is visible only to its team and to holders of the global read rule. That privacy carries over to everything attached to the system:
+A private system is visible only to teams with a role on it. The privacy carries over to what is attached to it:
 
-- **Incidents, maintenances and SLOs** are hidden from a caller who cannot read any system they are linked to. An incident that affects several systems stays visible when the caller can read at least one of them.
+- **Incidents and maintenances** attached only to private systems are hidden from a caller without a team role on one of them. One that also affects a system the caller can read stays visible.
 - **Anomalies** are listed only for systems the caller can read, and suppressing one needs the **Mute and suppress anomalies** capability (`anomaly.anomaly_feed.operate`) plus read access to the system.
-- **The system hub** shows a source (incidents, SLOs, health checks, anomalies and so on) only to a caller who holds that feature's read rule, or has a team grant on the system, in addition to being able to read the system. A source the caller may not read is reported as not checked, never as "all clear".
+- **The system hub** shows a source (incidents, SLOs, health checks, anomalies and so on) only to a caller who holds that feature's read rule, or has a team role on the system, in addition to being able to read the system. A source the caller may not read is reported as not checked, never as "all clear".
 - **Triage and Home** list only problems on systems the caller can read, and the "healthy" count never includes a system with a problem in a source the caller cannot see. When the count cannot be stated honestly it is not shown.
 
 ## How resource access is enforced
 
-When a plugin needs to know whether the current user can see a particular resource, it does not reimplement team-grant logic. The auth backend exposes two service-to-service endpoints that every other plugin uses:
+When a plugin needs to know whether the current user can see or change a particular resource, it does not reimplement team logic. The auth backend exposes service-to-service endpoints that every other plugin uses:
 
-- A single-resource access check for fast-path decisions ("can this user see system X?").
-- A list filter for list paths ("of these system IDs, which ones can this user see?").
+- A single-resource check for fast-path decisions ("can this user resolve incident X?").
+- A list filter for list paths ("of these incident IDs, which ones can this user see?").
 
-Both take a `hasGlobalAccess` argument (the caller's role-based verdict). If global access is granted, the backend returns true. Otherwise it consults team grants in a single query.
+Both take a `hasGlobalAccess` argument (the caller's role-based verdict). On a private resource the global verdict is ignored. Otherwise the backend returns true when global access is granted, or when a team role covers the action. For a thing attached to systems, "a team role" includes the team's role on those systems, resolved in a fixed number of set-based queries however many items are listed.
 
-This means consistency: every plugin that respects team access uses the same engine. If you grant a team manage access on a system, the catalog UI, the health-check UI, the dependency map, and any third-party plugin that integrates correctly all honour it.
+Every plugin that respects team access uses the same engine. If you make a team Editor of a system, the catalog, the incident list, the dependency map and any third-party plugin that integrates correctly all honour it.
+
+## Why can or can't someone do this?
+
+Ask the assistant, or call `auth.explainAccess`: pick a user, application, guest, role or team, and what they want to do (a capability, an action, or an object). The answer says allowed or denied, which role or team role grants it (and through which system), what blocks it (a private marker, a missing rule, a missing role on every system), and the cheapest fix. You can always explain your own access. Explaining someone else needs permission to read roles and users or teams.
 
 ## Common configurations
 
 A few patterns that show up often:
 
 - **Open read, locked write.** Default: new users get Viewer, which can see everything but change nothing; managing anything requires a higher role. Everyone sees everything; only admins and editors change it.
-- **Per-team ownership.** Default users have global read. Manage access is granted via teams that own specific systems (Payments team owns Payment API, etc.).
-- **Tight read scoping.** Some systems are marked team-only. Default users do not see them; only their team does. Useful for compliance-sensitive systems.
+- **Per-team ownership.** Default users have global read. A team is Editor of the systems it runs (Payments team owns Payment API, etc.) and its incidents, checks and SLOs follow.
+- **On-call without admin.** Give the on-call team the Responder role on the systems it covers. They acknowledge and resolve incidents there, and cannot reconfigure anything.
+- **Tight read scoping.** Some systems are marked private. Default users do not see them or anything attached to them; only their team does. Useful for compliance-sensitive systems.
 
 ## UI tour
 
@@ -165,7 +208,7 @@ There are two complementary places to wire teams to resources, and they share on
 - **From the resource** ("Who can change this" editor on a system / health-check / incident / maintenance): scope *this* resource to one or more teams. Best when you are already looking at the resource.
 - **From the team** (Teams page): review everything a team can touch **by name**, change a grant's level, revoke it, or add a new grant by searching for a resource. Best for review, offboarding, or setting a team up across many resources at once.
 
-Create forms also expose an **Owning team** picker to assign a new resource to a team at creation time.
+Create forms also expose an optional **Owning team** picker to give a team a role on a new resource at creation time. For incidents and maintenances you can leave it empty: the team's role on the system already applies.
 
 ## Deferred for later
 

@@ -1,3 +1,5 @@
+import { ResourceInheritanceRegistry } from "./resource-inheritance";
+
 /**
  * Cross-plugin resource resolution.
  *
@@ -43,6 +45,14 @@ export interface ResourceResolver {
  */
 export class ResourceResolverRegistry {
   private readonly resolvers = new Map<string, ResourceResolver>();
+
+  /**
+   * Team access inheritance: child types register how they attach to a parent
+   * system here (see {@link ResourceInheritanceRegistry}). Hosted on this
+   * registry because it is the one shared, in-process, per-type registry every
+   * domain plugin and the auth backend already receive.
+   */
+  readonly inheritance = new ResourceInheritanceRegistry();
 
   register(resourceType: string, resolver: ResourceResolver): void {
     this.resolvers.set(resourceType, resolver);

@@ -55,6 +55,8 @@ import { createCentralResolver } from "./resolver";
 import { resolveRegistryRequestConfig } from "./registry-request-config";
 import { createReconcileFsDeps } from "./reconcile-fs";
 import { reconcileToHash } from "./reconciler";
+import { serializeCalls } from "./serialize";
+import { convergeOnStartup } from "./reconcile-self-heal";
 import { scriptPackagesChangedHook, sandboxPolicyChangedHook } from "./hooks";
 import {
   createSandboxPolicyService,
@@ -93,6 +95,11 @@ let storedRegistryToken: RegistryTokenStore | undefined;
 // Blob-GC trigger built in `init` (wires stores + the installer lock). Reused
 // by the scheduled recurring job registered in `afterPluginsReady`.
 let storedTriggerBlobGc: (() => Promise<BlobGcSummary>) | undefined;
+// Installer trigger built in `init`; the startup reconcile uses it to
+// self-heal a stale manifest (blob hash mismatch) in `afterPluginsReady`.
+let storedTriggerInstall:
+  | (() => Promise<{ started: boolean; reason?: string }>)
+  | undefined;
 // Vulnerability-audit trigger built in `init` (wires the scanner, stores,
 // installer lock, and notification path). Reused by the scheduled recurring job
 // registered in `afterPluginsReady`.
@@ -309,6 +316,7 @@ export default createBackendPlugin({
               id: store.id,
               has: (i) => store.has(i),
               put: (i) => store.put(i),
+              get: (i) => store.get(i),
             },
             blobIndex,
             loadInstallInputs: async () => ({
@@ -334,6 +342,7 @@ export default createBackendPlugin({
         // while a migration is in flight via `isMigrationInFlight`; this
         // refuses while an install holds the lock). Returns immediately;
         // progress is polled via `getStorageMigrationState`.
+        storedTriggerInstall = triggerInstall;
         const triggerMigration = async ({ target }: { target: string }) => {
           const current = await storage.get();
           if (current.migrationStatus === "migrating") {
@@ -582,7 +591,7 @@ export default createBackendPlugin({
 
         // Reconcile this instance to a desired hash using the shared blob
         // store (delta pull from whichever backend holds each blob).
-        const reconcileLocal = async (input: {
+        const reconcileLocal = serializeCalls(async (input: {
           lockfileHash: string;
           manifest: Awaited<ReturnType<typeof installState.load>>["manifest"];
         }) => {
@@ -609,7 +618,7 @@ export default createBackendPlugin({
             manifest: input.manifest,
             deps,
           });
-        };
+        });
 
         // Broadcast subscription: EVERY core instance reconciles on change
         // (the deliberate inverse of installer-election). Best-effort
@@ -629,13 +638,31 @@ export default createBackendPlugin({
         // of whether this pod ever saw the broadcast. Idempotent (no-op when
         // already at the hash).
         try {
-          const state = await installState.load();
-          if (state.lockfileHash && state.status === "ready") {
-            await reconcileLocal({
-              lockfileHash: state.lockfileHash,
-              manifest: state.manifest,
-            });
-          }
+          const reconcileFromState = async () => {
+            const state = await installState.load();
+            if (state.lockfileHash && state.status === "ready") {
+              await reconcileLocal({
+                lockfileHash: state.lockfileHash,
+                manifest: state.manifest,
+              });
+            }
+          };
+          await convergeOnStartup({
+            loadStatus: async () => {
+              const state = await installState.load();
+              return {
+                status: state.status,
+                hasLockfile: Boolean(state.lockfileHash),
+              };
+            },
+            reconcile: reconcileFromState,
+            reinstall: async () =>
+              (await storedTriggerInstall?.()) ?? {
+                started: false,
+                reason: "installer unavailable",
+              },
+            logger,
+          });
         } catch (error) {
           logger.error(
             `Startup script-package reconcile failed: ${extractErrorMessage(error)}`,

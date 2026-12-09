@@ -194,7 +194,7 @@ export const TeamResourceGrantsEditor: React.FC<
     resourceType: g.objectType,
     resourceId: g.objectId,
     canRead: true,
-    canManage: g.relation !== "viewer",
+    canManage: g.relation === "editor" || g.relation === "owner",
   }));
   const kinds = kindsData?.kinds ?? [];
   const labelByType = new Map(kinds.map((k) => [k.resourceType, k.label]));

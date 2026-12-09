@@ -131,6 +131,14 @@
             "minLength": 1,
             "type": "string"
           },
+          "parentAction": {
+            "enum": [
+              "read",
+              "operate",
+              "manage"
+            ],
+            "type": "string"
+          },
           "parentType": {
             "maxLength": 200,
             "minLength": 1,
@@ -196,7 +204,9 @@
           "action": {
             "enum": [
               "read",
-              "manage"
+              "operate",
+              "manage",
+              "share"
             ],
             "type": "string"
           },
@@ -958,6 +968,216 @@
             "type": "null"
           }
         ]
+      }
+    },
+    "explainAccess": {
+      "input": {
+        "properties": {
+          "principal": {
+            "properties": {
+              "id": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "user",
+                  "application",
+                  "guest",
+                  "role",
+                  "team"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "properties": {
+                  "capabilityId": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "capabilityId"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "input": {
+                    "additionalProperties": {},
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "procedure": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "procedure"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "read",
+                      "operate",
+                      "manage",
+                      "share"
+                    ],
+                    "type": "string"
+                  },
+                  "objectId": {
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "objectType": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "objectType",
+                  "objectId",
+                  "action"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "principal",
+          "target"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "blockers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "detail": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "private",
+                    "missing-rule",
+                    "no-role",
+                    "not-all-systems",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "label",
+                "detail"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "missing": {
+            "additionalProperties": false,
+            "properties": {
+              "cheapestFix": {
+                "type": "string"
+              },
+              "options": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "detail"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "cheapestFix",
+              "options"
+            ],
+            "type": "object"
+          },
+          "sources": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "detail": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "role",
+                    "team",
+                    "inherited",
+                    "public"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "label",
+                "detail"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "allowed",
+          "summary",
+          "sources",
+          "blockers"
+        ],
+        "type": "object"
       }
     },
     "filterUsersByAccessRule": {
@@ -2247,6 +2467,7 @@
           "action": {
             "enum": [
               "read",
+              "operate",
               "manage"
             ],
             "type": "string"
@@ -2342,7 +2563,9 @@
           "action": {
             "enum": [
               "read",
-              "manage"
+              "operate",
+              "manage",
+              "share"
             ],
             "type": "string"
           },
@@ -2400,7 +2623,9 @@
           "action": {
             "enum": [
               "read",
-              "manage"
+              "operate",
+              "manage",
+              "share"
             ],
             "type": "string"
           },
@@ -2635,6 +2860,7 @@
                 "relation": {
                   "enum": [
                     "viewer",
+                    "responder",
                     "editor",
                     "owner"
                   ],
@@ -2713,6 +2939,7 @@
                       "relation": {
                         "enum": [
                           "viewer",
+                          "responder",
                           "editor",
                           "owner"
                         ],
@@ -2756,6 +2983,14 @@
     "listObjectsForTeams": {
       "input": {
         "properties": {
+          "inheritedAction": {
+            "enum": [
+              "read",
+              "operate",
+              "manage"
+            ],
+            "type": "string"
+          },
           "objectType": {
             "maxLength": 200,
             "minLength": 1,
@@ -2765,6 +3000,7 @@
             "items": {
               "enum": [
                 "viewer",
+                "responder",
                 "editor",
                 "owner"
               ],
@@ -2933,6 +3169,7 @@
                 "relation": {
                   "enum": [
                     "viewer",
+                    "responder",
                     "editor",
                     "owner"
                   ],
@@ -3086,6 +3323,7 @@
           "action": {
             "enum": [
               "read",
+              "operate",
               "manage"
             ],
             "type": "string"
@@ -4317,7 +4555,9 @@
           "relation": {
             "enum": [
               "viewer",
-              "editor"
+              "responder",
+              "editor",
+              "owner"
             ],
             "type": "string"
           },

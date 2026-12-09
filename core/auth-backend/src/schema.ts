@@ -361,7 +361,7 @@ export const relationTuple = pgTable(
   {
     objectType: text("object_type").notNull(), // e.g. "catalog.system"
     objectId: text("object_id").notNull(), // resource id, or "*" for type-level
-    relation: text("relation").notNull(), // viewer | editor | owner | creator
+    relation: text("relation").notNull(), // viewer | responder | editor | owner | creator
     subjectType: text("subject_type").notNull(), // team | public
     subjectId: text("subject_id").notNull(), // teamId, or "*" for public
     createdAt: timestamp("created_at").notNull().defaultNow(),

@@ -19,7 +19,7 @@ export interface CatalogAccessAuth {
     userType: "user" | "application";
     objectType: string;
     objectIds: string[];
-    action: "read" | "manage";
+    action: "read" | "operate" | "manage";
     hasGlobalAccess: boolean;
   }): Promise<string[]>;
   /** Ids of the type that are NOT team-private (anonymous privacy filter). */

@@ -24,6 +24,7 @@ import {
   isRuleGranted,
   extractErrorMessage,
   type CapabilityDefinition,
+  type TeamRole,
 } from "@checkstack/common";
 import {
   canMintPersonalAccessToken,
@@ -33,13 +34,27 @@ import {
 import { hashPassword } from "better-auth/crypto";
 import * as schema from "./schema";
 import { RelationTupleStore } from "./relation-tuple-store";
+import { createExplainAccess, type ProcedureResolver } from "./explain-access-handler";
 
-/** Narrow the store's string relation to the access-relation union. */
-function asRelation(r: string): "viewer" | "editor" | "owner" {
-  return r === "owner" ? "owner" : r === "editor" ? "editor" : "viewer";
+/** Narrow the store's string relation to the team-role union. */
+function asRelation(r: string): TeamRole {
+  switch (r) {
+    case "owner":
+    case "editor":
+    case "responder": {
+      return r;
+    }
+    default: {
+      return "viewer";
+    }
+  }
 }
 import { eq, inArray, and, or, ilike, sql } from "drizzle-orm";
-import type { SafeDatabase, ResourceResolver } from "@checkstack/backend-api";
+import type {
+  SafeDatabase,
+  ResourceResolver,
+  ResourceInheritanceRegistry,
+} from "@checkstack/backend-api";
 import { authHooks } from "./hooks";
 import {
   enrichUser,
@@ -356,6 +371,11 @@ export const createAuthRouter = (
    */
   resourceResolverRegistry?: {
     get(resourceType: string): ResourceResolver | undefined;
+    /**
+     * Team access inheritance (child type -> parent system), contributed by the
+     * domain plugins. Absent in tests that only exercise direct grants.
+     */
+    inheritance?: ResourceInheritanceRegistry;
   },
   /**
    * Shared auth read-path cache. Defaults to a no-op cache (uncached, no-op
@@ -378,6 +398,11 @@ export const createAuthRouter = (
     patStore?: PersonalAccessTokenStore;
     /** Role reads; defaults to the real one on `internalDb` (a test seam). */
     roleRepository?: RoleRepository;
+    /**
+     * Looks up a procedure of any plugin contract (for `explainAccess` on a
+     * procedure). Absent in tests that do not explain procedures.
+     */
+    resolveProcedure?: ProcedureResolver;
   } = {},
 ) => {
   const accountSessions =
@@ -2499,7 +2524,23 @@ export const createAuthRouter = (
   );
 
   // The single ReBAC store (relation tuples) backing the whole access layer.
-  const tupleStore = new RelationTupleStore(internalDb);
+  const inheritance = resourceResolverRegistry?.inheritance;
+  const tupleStore = new RelationTupleStore(internalDb, inheritance);
+
+  // The anonymous privacy filter caches the private-id set PER TYPE. A child
+  // type's set (children of private systems) also depends on its parent links,
+  // so a contributor reports link changes here and the cached entry is dropped
+  // cluster-wide (shared cache). A parent type's privacy change drops its child
+  // types' entries too (see `invalidatePrivacyOf`).
+  inheritance?.onLinksChanged(({ childType }) =>
+    authCache.invalidatePrivateObjectIds(childType),
+  );
+  const invalidatePrivacyOf = async (objectType: string) => {
+    await authCache.invalidatePrivateObjectIds(objectType);
+    for (const childType of inheritance?.childTypesOf(objectType) ?? []) {
+      await authCache.invalidatePrivateObjectIds(childType);
+    }
+  };
 
   // Resolve a principal's team ids (users and applications use distinct tables).
   const resolveUserTeamIds = async (
@@ -2645,9 +2686,11 @@ export const createAuthRouter = (
     ) {
       return true;
     }
-    // Otherwise the caller must be able to MANAGE this exact object. The object's
-    // global manage rule is `${objectType}.manage` by the RLAC keying convention
-    // (resourceType `${pluginId}.${resource}` <-> rule id `${resource}.manage`).
+    // Otherwise the caller must be able to SHARE this exact object: be an Owner
+    // of it (directly, or through the system it is attached to), or hold its
+    // global manage rule on a non-private object. The object's global manage rule
+    // is `${objectType}.manage` by the RLAC keying convention (resourceType
+    // `${pluginId}.${resource}` <-> rule id `${resource}.manage`).
     const rules = user?.accessRules ?? [];
     const hasResourceManage = isRuleGranted({
       granted: rules,
@@ -2661,7 +2704,7 @@ export const createAuthRouter = (
       objectType,
       objectId,
       userTeamIds,
-      action: "manage",
+      action: "share",
       hasGlobalAccess: hasResourceManage,
     });
   };
@@ -2698,8 +2741,9 @@ export const createAuthRouter = (
       objectId: input.objectId,
       isPublic: input.isPublic,
     });
-    // The anonymous privacy filter caches the private-id set per type.
-    await authCache.invalidatePrivateObjectIds(input.objectType);
+    // The anonymous privacy filter caches the private-id set per type (and a
+    // system's privacy decides the private set of everything attached to it).
+    await invalidatePrivacyOf(input.objectType);
   });
 
   const canManageObjectAccess = os.canManageObjectAccess.handler(
@@ -2731,6 +2775,7 @@ export const createAuthRouter = (
         objectType: input.objectType,
         teamIds: input.teamIds,
         relations: input.relations,
+        inheritedAction: input.inheritedAction,
       }),
     }),
   );
@@ -2781,7 +2826,7 @@ export const createAuthRouter = (
           ),
         );
       // A deleted object may have carried the privacy marker.
-      await authCache.invalidatePrivateObjectIds(input.objectType);
+      await invalidatePrivacyOf(input.objectType);
     },
   );
 
@@ -3028,15 +3073,16 @@ export const createAuthRouter = (
       }
     }
 
-    // Parent gate: managing any object of the parent type authorizes creating
-    // the child for it (e.g. manage a system -> open an incident/maintenance).
+    // Parent gate: a role satisfying the create rule's level on any object of
+    // the parent type authorizes creating the child for it (e.g. Responder on a
+    // system -> open an incident for it; Editor -> configuration).
     if (input.parentType) {
-      const hasParentManage = await tupleStore.hasAnyTypeGrant({
+      const hasParentRole = await tupleStore.hasAnyTypeGrant({
         objectType: input.parentType,
         userTeamIds,
-        action: "manage",
+        action: input.parentAction ?? "manage",
       });
-      if (hasParentManage) return { allowed: true };
+      if (hasParentRole) return { allowed: true };
     }
 
     return { allowed: false };
@@ -3148,6 +3194,15 @@ export const createAuthRouter = (
         }
         return { ownerTeamId: requestedTeamId, isPrivate: false };
       }
+      // A child type that INHERITS through its systems needs no owning team:
+      // the creator's team already holds a role on the system(s) it is created
+      // for, and that role flows to the new object, so it is reachable (and
+      // editable at the role's level) without a direct grant. Naming a team
+      // above still writes one. This is what removes the "choose an owning
+      // team" friction for multi-team users.
+      if (inheritance?.has(objectType)) {
+        return { ownerTeamId: null, isPrivate: false };
+      }
       // No team requested. A parent-gated creator has NO global manage (that
       // branch returned above), so an object with no owning team would be
       // UNEDITABLE by them afterwards (no team grant, no global rule). If the
@@ -3228,7 +3283,7 @@ export const createAuthRouter = (
     });
     // Only a private create writes the privacy marker.
     if (input.isPrivate) {
-      await authCache.invalidatePrivateObjectIds(input.objectType);
+      await invalidatePrivacyOf(input.objectType);
     }
   });
 
@@ -3496,7 +3551,26 @@ export const createAuthRouter = (
     }),
   );
 
+  const explainAccessImpl = createExplainAccess({
+    db: internalDb,
+    tupleStore,
+    getCapabilities,
+    getAccessRuleTitle: (ruleId) =>
+      accessRuleRegistry.getAccessRules().find((r) => r.id === ruleId)
+        ?.description,
+    resourceResolverRegistry,
+    resolveProcedure: sessionDeps.resolveProcedure,
+    getResourceKindLabel: (resourceType) =>
+      accessRuleRegistry
+        .getResourceKinds?.()
+        .find((k) => k.resourceType === resourceType)?.label,
+  });
+  const explainAccess = os.explainAccess.handler(async ({ input, context }) =>
+    explainAccessImpl({ input, caller: context.user }),
+  );
+
   return os.router({
+    explainAccess,
     createPersonalAccessToken,
     listPersonalAccessTokens,
     revokePersonalAccessToken,

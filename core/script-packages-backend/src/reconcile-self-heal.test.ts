@@ -1,0 +1,134 @@
+import { describe, expect, test } from "bun:test";
+import { BlobIntegrityError } from "./blob-hash";
+import { convergeOnStartup, reconcileWithSelfHeal } from "./reconcile-self-heal";
+
+const mismatch = () =>
+  new BlobIntegrityError({
+    entry: { name: "a", version: "1.0.0", integrity: "sha-a" },
+    expected: "x",
+    actual: "y",
+  });
+
+describe("reconcileWithSelfHeal", () => {
+  test("no reinstall when reconcile succeeds", async () => {
+    let reinstalls = 0;
+    await reconcileWithSelfHeal({
+      reconcile: async () => {},
+      reinstall: async () => {
+        reinstalls++;
+        return { started: true };
+      },
+    });
+    expect(reinstalls).toBe(0);
+  });
+
+  test("on a blob mismatch: warns, reinstalls, retries reconcile once", async () => {
+    let calls = 0;
+    const warns: string[] = [];
+    await reconcileWithSelfHeal({
+      reconcile: async () => {
+        if (++calls === 1) throw mismatch();
+      },
+      reinstall: async () => ({ started: true }),
+      logger: { warn: (m) => warns.push(m) },
+    });
+    expect(calls).toBe(2);
+    expect(warns).toHaveLength(1);
+  });
+
+  test("a second mismatch propagates (never accepted, no loop)", async () => {
+    let calls = 0;
+    await expect(
+      reconcileWithSelfHeal({
+        reconcile: async () => {
+          calls++;
+          throw mismatch();
+        },
+        reinstall: async () => ({ started: true }),
+      }),
+    ).rejects.toBeInstanceOf(BlobIntegrityError);
+    expect(calls).toBe(2);
+  });
+
+  test("other errors propagate without reinstall", async () => {
+    let reinstalls = 0;
+    await expect(
+      reconcileWithSelfHeal({
+        reconcile: async () => {
+          throw new Error("boom");
+        },
+        reinstall: async () => {
+          reinstalls++;
+          return { started: true };
+        },
+      }),
+    ).rejects.toThrow("boom");
+    expect(reinstalls).toBe(0);
+  });
+
+  test("reports when the reinstall could not run", async () => {
+    await expect(
+      reconcileWithSelfHeal({
+        reconcile: async () => {
+          throw mismatch();
+        },
+        reinstall: async () => ({ started: false, reason: "locked" }),
+      }),
+    ).rejects.toThrow("locked");
+  });
+});
+
+describe("convergeOnStartup", () => {
+  const mk = (status: string, loads: string[] = []) => {
+    const calls: string[] = [];
+    let current = status;
+    return {
+      calls,
+      args: {
+        loadStatus: async () => {
+          loads.push(current);
+          return { status: current, hasLockfile: true };
+        },
+        reconcile: async () => {
+          calls.push("reconcile");
+        },
+        reinstall: async () => {
+          calls.push("reinstall");
+          current = "ready";
+          return { started: true };
+        },
+      },
+    };
+  };
+
+  test("ready: just reconciles", async () => {
+    const t = mk("ready");
+    await convergeOnStartup(t.args);
+    expect(t.calls).toEqual(["reconcile"]);
+  });
+
+  test("error: retries the install once, then reconciles the fresh state", async () => {
+    const t = mk("error");
+    await convergeOnStartup(t.args);
+    expect(t.calls).toEqual(["reinstall", "reconcile"]);
+  });
+
+  test("installing (crashed installer): retried; the install lock guards stampedes", async () => {
+    const t = mk("installing");
+    await convergeOnStartup(t.args);
+    expect(t.calls).toEqual(["reinstall", "reconcile"]);
+  });
+
+  test("error + install not started (lock held elsewhere): no throw, no reconcile", async () => {
+    const t = mk("error");
+    t.args.reinstall = async () => ({ started: false, reason: "locked" });
+    await convergeOnStartup(t.args);
+    expect(t.calls).toEqual([]);
+  });
+
+  test("idle: nothing to do", async () => {
+    const t = mk("idle");
+    await convergeOnStartup(t.args);
+    expect(t.calls).toEqual([]);
+  });
+});

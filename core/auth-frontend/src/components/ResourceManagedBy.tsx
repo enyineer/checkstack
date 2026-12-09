@@ -115,7 +115,7 @@ export const ResourceManagedBy: React.FC<ResourceManagedByProps> = ({
     teamId: t.teamId,
     teamName: t.teamName,
     canRead: true,
-    canManage: t.relation !== "viewer",
+    canManage: t.relation === "editor" || t.relation === "owner",
   }));
   const teamOnly = !relations.isPublic;
   const summary = deriveTeamAccessSummary({

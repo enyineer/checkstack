@@ -269,6 +269,33 @@ export class IncidentService {
   }
 
   /**
+   * The incidents attached to each of these systems (one set-based query): the
+   * `childrenOf` half of the team-access inheritance edge. Systems with no
+   * incident are absent from the map.
+   */
+  async listIncidentIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .select({
+          systemId: incidentSystems.systemId,
+          incidentId: incidentSystems.incidentId,
+        })
+        .from(incidentSystems)
+        .where(inArray(incidentSystems.systemId, [...new Set(systemIds)])),
+    );
+    for (const r of rows) {
+      const list = bySystem.get(r.systemId);
+      if (list) list.push(r.incidentId);
+      else bySystem.set(r.systemId, [r.incidentId]);
+    }
+    return bySystem;
+  }
+
+  /**
    * Which of these incident ids EXIST?
    *
    * The read-permission half of the answer is applied by the contract's

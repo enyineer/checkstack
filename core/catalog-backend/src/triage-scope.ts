@@ -41,7 +41,7 @@ export interface TriageAuthClient {
     userType: "user" | "application";
     objectType: string;
     objectIds: string[];
-    action: "read" | "manage";
+    action: "read" | "operate" | "manage";
     hasGlobalAccess: boolean;
   }): Promise<string[]>;
   /** Every team-private object id of a type (the anonymous privacy filter). */

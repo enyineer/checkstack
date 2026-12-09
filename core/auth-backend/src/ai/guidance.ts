@@ -30,6 +30,29 @@ export const DESIGNING_ROLES_INSTRUCTION =
   "tell the operator private systems stay hidden. To give someone a role use " +
   "{{tool:auth.updateUserRoles}}.";
 
+/**
+ * How to answer "why can / can't X do Y?" and how teams own systems. Teams hold
+ * four roles on a resource; things attached to a system follow the team's role
+ * on it.
+ */
+export const EXPLAINING_ACCESS_INSTRUCTION =
+  "To answer why someone can or cannot do something, call {{tool:auth.explainAccess}} " +
+  "instead of guessing. Pass the principal (user, application, guest, role or team, with " +
+  "the id from {{tool:auth.getUsers}}, {{tool:auth.getRoles}}, {{tool:auth.getTeams}} or " +
+  "{{tool:auth.getApplications}}) and ONE target: a capability id from " +
+  "{{tool:auth.getCapabilities}}, a procedure as <plugin id>.<procedure name> with its " +
+  "input, or an object (type, id and action read, operate, manage or share). It returns " +
+  "allowed or denied, every source and blocker and, when denied, the cheapest fix. " +
+  "How access works: a role grants global rules; a team has a role on a resource " +
+  "(Viewer reads, Responder also acknowledges, responds and runs, Editor also changes and " +
+  "deletes, Owner is an Editor that may also share it with other teams). Teams own " +
+  "SYSTEMS and what is attached to a system follows the team's role on it: incidents and " +
+  "maintenances follow ANY attached system; configuration (health checks, SLOs, streams) " +
+  "needs the role on EVERY attached system to change. A private system hides what is " +
+  "attached to it from everyone without a team role, whatever their global rules. " +
+  "To change access, grant the team the role on the system rather than on each object " +
+  "({{tool:auth.writeRelation}}), and confirm with {{tool:auth.explainAccess}} afterwards.";
+
 /** Guidance sections the auth plugin contributes. */
 export function buildAuthGuidance(): AiGuidanceSection[] {
   return [
@@ -42,6 +65,12 @@ export function buildAuthGuidance(): AiGuidanceSection[] {
         "auth.previewRoleChange",
         "auth.proposeRole",
       ],
+    },
+    {
+      id: "explaining-access",
+      title: "Explaining and changing who can do what",
+      body: EXPLAINING_ACCESS_INSTRUCTION,
+      tools: ["auth.explainAccess", "auth.writeRelation"],
     },
   ];
 }

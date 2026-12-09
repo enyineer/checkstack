@@ -24,6 +24,7 @@ import type { PlatformInfo } from "./platform-info";
 
 export * from "./types";
 export * from "./resource-resolver";
+export * from "./resource-inheritance";
 
 export const authenticationStrategyServiceRef = createServiceRef<unknown>(
   "internal.authenticationStrategy",

@@ -166,6 +166,7 @@ describe.skipIf(!E2E_ENABLED)("run_script + npm packages (real action path)", ()
       const blobStore = {
         id: "memory",
         has: async ({ integrity }: { integrity: string }) => blobs.has(integrity),
+        get: async ({ integrity }: { integrity: string }) => blobs.get(integrity),
         put: async ({ integrity, bytes }: { integrity: string; bytes: Uint8Array }) => {
           blobs.set(integrity, bytes);
         },

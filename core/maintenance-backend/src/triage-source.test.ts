@@ -119,7 +119,7 @@ describe("createMaintenanceTaskSource (handler-enforced authz)", () => {
       }: {
         userId: string;
         systemIds: string[];
-        action: "read" | "manage";
+        action: "read" | "operate" | "manage";
       }) =>
         userId === "u" && action === "manage"
           ? systemIds.filter((id) => id === "m-2")

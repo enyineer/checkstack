@@ -72,7 +72,7 @@ export interface GrantBackfillAuthClient {
     teams: {
       teamId: string;
       teamName: string;
-      relation: "viewer" | "editor" | "owner";
+      relation: "viewer" | "responder" | "editor" | "owner";
     }[];
     isPublic: boolean;
   }>;
@@ -86,7 +86,7 @@ export interface GrantBackfillAuthClient {
     objectType: string;
     objectId: string;
     teamId: string;
-    relation: "viewer" | "editor";
+    relation: "viewer" | "responder" | "editor";
   }): Promise<void>;
   setObjectPublic(input: {
     objectType: string;

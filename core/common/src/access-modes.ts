@@ -16,6 +16,7 @@ import {
   teamActionForLevel,
   type AccessRule,
   type InstanceAccessConfig,
+  type TeamAccessAction,
 } from "./access-utils";
 import { qualifyResourceType } from "./types";
 
@@ -52,7 +53,7 @@ export interface AccessModeDescribeContext {
   /** Fully-qualified resource type of the rule, e.g. "catalog.system". */
   qualifiedResourceType: string;
   /** The rule's own level. */
-  action: "read" | "manage";
+  action: TeamAccessAction;
 }
 
 /** One rendered instance-authorization clause for the API docs. */
@@ -135,7 +136,7 @@ export const ACCESS_MODE_DESCRIPTORS: Record<
       const parts = [`a team create-capability grant for ${ctx.qualifiedResourceType}`];
       if (cfg.create.parent) {
         parts.push(
-          `MANAGE on the parent ${cfg.create.parent.resourceType} identified by \`${cfg.create.parent.idParam}\``,
+          `a team role satisfying the rule's level (${ctx.action}) on the parent ${cfg.create.parent.resourceType} identified by \`${cfg.create.parent.idParam}\``,
         );
       }
       if (cfg.create.alsoAcceptCreatorOf?.length) {
@@ -194,7 +195,7 @@ export const ACCESS_MODE_DESCRIPTORS: Record<
       const action = cfg.objectRef.action ?? "manage";
       return clause(
         "objectRef",
-        `you can ${action} the object identified by \`${cfg.objectRef.typeParam}\`/\`${cfg.objectRef.idParam}\` (its own \`<type>.${action}\` rule, or a team editor/owner grant on it); team-private objects require a team grant`,
+        `you can ${action} the object identified by \`${cfg.objectRef.typeParam}\`/\`${cfg.objectRef.idParam}\` (its own \`<type>.${action === "share" ? "manage" : action}\` rule, or a team role satisfying ${action} on it); team-private objects require a team grant`,
         { typeParam: cfg.objectRef.typeParam, idParam: cfg.objectRef.idParam, action, dynamicType: true },
       );
     },

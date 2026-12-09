@@ -90,9 +90,16 @@ export interface IncidentCache {
 export function createIncidentCache({
   cacheManager,
   logger,
+  onLinksChanged,
 }: {
   cacheManager: CacheManager;
   logger: Logger;
+  /**
+   * Called after every incident mutation (which may add, change or remove an
+   * incident -> system link), so the team-access inheritance edge can drop what
+   * it derived from the links. Failures are logged, never thrown.
+   */
+  onLinksChanged?: () => Promise<void>;
 }): IncidentCache {
   const scope = createCachedScope({
     cacheManager,
@@ -115,6 +122,9 @@ export function createIncidentCache({
           scope.invalidate(systemKey(systemId)),
         ),
         scope.invalidatePrefix(LIST_PREFIX),
+        onLinksChanged?.().catch((error: unknown) => {
+          logger.warn(`incident link-change hook failed: ${String(error)}`);
+        }),
       ]);
     },
 

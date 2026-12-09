@@ -14,7 +14,7 @@ export interface SystemAccessResolver {
     userType: "user" | "application";
     resourceType: string;
     systemIds: string[];
-    action: "read" | "manage";
+    action: "read" | "operate" | "manage";
     hasGlobalAccess: boolean;
   }): Promise<string[]>;
 }
@@ -56,7 +56,7 @@ export function createSystemAccessResolver(
  */
 export interface ScopedSystemAccessResolver extends SystemAccessResolver {
   /** The access rule that gates `action` on a system. */
-  systemAccessRule(args: { action: "read" | "manage" }): AccessRule;
+  systemAccessRule(args: { action: "read" | "operate" | "manage" }): AccessRule;
 }
 
 /**

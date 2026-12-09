@@ -39,6 +39,8 @@ export interface Resolver {
 export interface BlobPublisher {
   has(input: { integrity: string }): Promise<boolean>;
   put(input: { integrity: string; bytes: Uint8Array }): Promise<void>;
+  /** Fetch the stored bytes (undefined if absent from the active backend). */
+  get(input: { integrity: string }): Promise<Uint8Array | undefined>;
   /** Active backend id, recorded in the blob index. */
   readonly id: string;
 }
@@ -87,14 +89,25 @@ export async function performInstall({
   const publishedIntegrities: string[] = [];
   let totalSizeBytes = 0;
 
-  for (const { entry, blob } of resolved) {
+  for (const { entry, blob: freshBlob } of resolved) {
+    // The archive is NOT byte-deterministic (tar embeds mtimes), so a rebuild
+    // of an already-published `integrity` differs from the stored bytes. The
+    // store is content-addressed by integrity and never overwritten, so the
+    // blob hosts will actually fetch is the STORED one: stamp ITS hash (and
+    // size) in the manifest, never the fresh rebuild's, or every host fails
+    // the transport integrity check on reconcile.
+    const stored = (await blobStore.has({ integrity: entry.integrity }))
+      ? await blobStore.get({ integrity: entry.integrity })
+      : undefined;
+    const blob = stored ?? freshBlob;
+
     // Stamp the distributed-blob hash so every host can verify the
     // transported bytes before extraction (the SRI `integrity` hashes the
     // npm tarball, not our archive).
     manifest.push({ ...entry, blobSha256: blobSha256(blob) });
     totalSizeBytes += blob.byteLength;
 
-    if (!(await blobStore.has({ integrity: entry.integrity }))) {
+    if (!stored) {
       await blobStore.put({ integrity: entry.integrity, bytes: blob });
       await blobIndex.record({
         integrity: entry.integrity,

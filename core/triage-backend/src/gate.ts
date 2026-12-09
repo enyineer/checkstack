@@ -64,7 +64,7 @@ export interface SystemAccessResolver {
     userType: "user" | "application";
     resourceType: string;
     systemIds: string[];
-    action: "read" | "manage";
+    action: "read" | "operate" | "manage";
     hasGlobalAccess: boolean;
   }): Promise<string[]>;
 }
@@ -246,9 +246,6 @@ export async function filterAccessibleIds({
       resourceType ??
       qualifyResourceType(accessRule.pluginId, accessRule.resource),
     systemIds: [...new Set(ids)],
-    // The team-grant check knows two levels. An `operate` rule is satisfied by
-    // the stricter one until the grant engine evaluates `operate` itself.
-    // TODO(access-redesign): pass `operate` through once grants carry it.
     action: teamActionForLevel({ level: accessRule.level }),
     hasGlobalAccess: false,
   });

@@ -75,7 +75,7 @@ export function useResourcesManagedBy({
       // ResourceManagedBy / TeamAccessEditor).
       const accessList = obj.teams.map((t) => ({
         teamName: t.teamName,
-        canManage: t.relation !== "viewer",
+        canManage: t.relation === "editor" || t.relation === "owner",
       }));
       const summary = deriveTeamAccessSummary({
         accessList,

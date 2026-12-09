@@ -73,7 +73,7 @@ export interface AiToolTeamGate {
   /** Qualified resource type team grants are keyed on. */
   objectType: string;
   /** Grant level the caller needs on that type. */
-  action: "read" | "manage";
+  action: "read" | "operate" | "manage";
 }
 
 export interface AiTool<

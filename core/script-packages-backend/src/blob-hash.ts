@@ -54,3 +54,29 @@ export function verifyBlobSha256({
   if (actual === entry.blobSha256) return { ok: true };
   return { ok: false, expected: entry.blobSha256, actual };
 }
+
+/**
+ * Thrown when a transported blob does not match the manifest's recorded
+ * `blobSha256`. Typed so callers can self-heal (re-resolve + re-stamp the
+ * manifest) instead of string-matching the message.
+ */
+export class BlobIntegrityError extends Error {
+  readonly integrity: string;
+  constructor({
+    entry,
+    expected,
+    actual,
+  }: {
+    entry: Pick<ManifestEntry, "name" | "version" | "integrity">;
+    expected: string;
+    actual: string;
+  }) {
+    super(
+      `Blob integrity check failed for ${entry.name}@${entry.version} ` +
+        `(${entry.integrity}): expected sha256 ${expected}, got ` +
+        `${actual}. Refusing to seed.`,
+    );
+    this.name = "BlobIntegrityError";
+    this.integrity = entry.integrity;
+  }
+}

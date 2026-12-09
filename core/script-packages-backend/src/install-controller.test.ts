@@ -79,6 +79,7 @@ function baseDeps(
     blobStore: {
       id: "postgres",
       has: async () => false,
+      get: async () => undefined,
       put: async () => {},
     },
     blobIndex: { record: async () => {} },

@@ -149,7 +149,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
     teamId: t.teamId,
     teamName: t.teamName,
     canRead: true,
-    canManage: t.relation !== "viewer",
+    canManage: t.relation === "editor" || t.relation === "owner",
   }));
   const teamOnly = relations ? !relations.isPublic : false;
 

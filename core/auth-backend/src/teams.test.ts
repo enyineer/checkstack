@@ -1465,6 +1465,7 @@ describe("Teams and Resource Access Control", () => {
       );
 
     const grant = (subjectId: string, relation: string) => ({
+      objectId: "sys-1",
       relation,
       subjectType: "team",
       subjectId,
@@ -1534,7 +1535,7 @@ describe("Teams and Resource Access Control", () => {
         expect.objectContaining({
           objectType: "catalog.system",
           objectId: "sys-1",
-          action: "manage",
+          action: "share",
           hasGlobalAccess: true,
         })
       );
@@ -1595,7 +1596,7 @@ describe("Teams and Resource Access Control", () => {
     it("canManageObjectAccess (verdict query) returns true for a managing member", async () => {
       const mockDb = seedAuthz({
         memberTeams: [{ teamId: "team-1" }],
-        objectTuples: [grant("team-1", "editor")],
+        objectTuples: [grant("team-1", "owner")],
       });
       const context = createMockRpcContext({ user: mockScopedUser });
       const result = await call(
@@ -1852,6 +1853,7 @@ describe("Teams and Resource Access Control", () => {
     }: {
       teamRows: Array<{ teamId: string }>;
       tupleRows: Array<{
+        objectId: string;
         relation: string;
         subjectType: string;
         subjectId: string;
@@ -1868,11 +1870,13 @@ describe("Teams and Resource Access Control", () => {
     };
 
     const team = (subjectId: string, relation: string) => ({
+      objectId: "sys-1",
       relation,
       subjectType: "team",
       subjectId,
     });
     const PRIVATE = {
+      objectId: "sys-1",
       relation: "private",
       subjectType: "public",
       subjectId: "*",

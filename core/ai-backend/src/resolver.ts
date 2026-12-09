@@ -116,7 +116,7 @@ export interface TeamGrantLookup {
     userId: string;
     userType: "user" | "application";
     objectType: string;
-    action: "read" | "manage";
+    action: "read" | "operate" | "manage";
   }): Promise<boolean>;
 }
 
@@ -134,7 +134,7 @@ export async function isAllowedByTeamGrant({
   tool: RegisteredAiTool;
   hasTypeGrant: (args: {
     objectType: string;
-    action: "read" | "manage";
+    action: "read" | "operate" | "manage";
   }) => Promise<boolean>;
 }): Promise<boolean> {
   if (principal.type !== "user" && principal.type !== "application") {
