@@ -7,13 +7,13 @@ import { RPCLink } from "@orpc/client/fetch";
 import { proc } from "@checkstack/common";
 import {
   coreServices,
-  createMockRpcContext,
   autoAuthMiddleware,
   correlationMiddleware,
   type AuthService,
   type EventBus,
   type RpcContext,
 } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { ServiceRegistry } from "../services/service-registry";
 import { ObservableContractMap } from "../services/contract-registry";
 import {
