@@ -1,4 +1,5 @@
 ---
+"@checkstack/release": major
 "@checkstack/about-common": major
 "@checkstack/about-frontend": major
 "@checkstack/ai-backend": major
@@ -179,7 +180,9 @@
 
 Checkstack 1.0.0.
 
-Every public package takes a major bump for the 1.0 release: packages on 0.x
+The platform release (`@checkstack/release`, the Docker tag, About page and
+stamped SDK version) goes from 0.149 to 1.0.0. Every public package takes a
+major bump for the 1.0 release: packages on 0.x
 become 1.0.0, and the few packages already past 1.0 move to their next major.
 From here on the RPC contracts, `*-common` exports, extension points, slots,
 routes, GitOps kinds and the SDK follow semantic versioning and the API
