@@ -24,6 +24,7 @@ import {
 } from "@checkstack/secrets-common";
 import type { ResourceOwnership } from "@checkstack/auth-frontend";
 import { ResourceOwnerBadge } from "@checkstack/auth-frontend";
+import { ReferenceLink } from "./ReferenceLink";
 import {
   hiddenUsageLabel,
   isUnused,
@@ -239,16 +240,7 @@ export function UsedByCell({
                   key={`${reference.objectType}:${reference.objectId}`}
                   className="flex items-center justify-between gap-2"
                 >
-                  {reference.href ? (
-                    <a
-                      className="truncate text-link hover:underline"
-                      href={reference.href}
-                    >
-                      {reference.objectName}
-                    </a>
-                  ) : (
-                    <span className="truncate">{reference.objectName}</span>
-                  )}
+                  <ReferenceLink reference={reference} />
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {reference.kindLabel}
                   </span>

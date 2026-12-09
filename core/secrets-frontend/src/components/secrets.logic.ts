@@ -132,6 +132,14 @@ export function usedByNames({
   };
 }
 
+/**
+ * Whether a reference href is an in-app path (SPA navigation) rather than an
+ * external or protocol-relative URL (a normal anchor).
+ */
+export function isInternalHref({ href }: { href: string }): boolean {
+  return href.startsWith("/") && !href.startsWith("//");
+}
+
 /** The detail page's rotation policy line ("Rotate every 30 days"). */
 export function rotationPolicyLine({
   rotateEveryDays,
