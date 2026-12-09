@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import {
   accessApiRef,
   useApi,
+  useGlobalScopeOptional,
   usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
@@ -15,11 +16,14 @@ import {
   catalogRoutes,
 } from "@checkstack/catalog-common";
 import { DependencyApi, dependencyAccess } from "@checkstack/dependency-common";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
-  HealthCheckApi,
-  healthStatusToKind,
-} from "@checkstack/healthcheck-common";
+  TriageApi,
+  triageAccess,
+  verdictsFromGroups,
+} from "@checkstack/triage-common";
 import { StatusRow, statusMetaText } from "@checkstack/ui";
+import { resolveUpstreamStatus } from "./upstreamStatus.logic";
 
 type Props = SlotContext<typeof SystemRailSectionsSlot>;
 
@@ -59,6 +63,24 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
     { enabled: allowed && upstreamIds.length > 0 },
   );
 
+  // The triage verdict (open major incidents, breaching SLOs, ...), batched
+  // for all upstream systems: the same status the Systems list shows.
+  const triageClient = usePluginClient(TriageApi);
+  const triageRead = accessApi.useAccess(triageAccess.issues);
+  const globalScope = useGlobalScopeOptional();
+  const { data: issuesData } = triageClient.getIssues.useQuery(
+    {
+      systemIds: upstreamIds,
+      environmentId: globalScope?.environmentId ?? null,
+      includeAcknowledged: true,
+      includeSnoozed: true,
+    },
+    { enabled: allowed && triageRead.allowed && upstreamIds.length > 0 },
+  );
+  const verdicts = issuesData
+    ? verdictsFromGroups({ groups: issuesData.groups })
+    : undefined;
+
   if (!allowed || upstream.length === 0) return null;
   const names = new Map(
     (systemsData?.systems ?? []).map((item) => [item.id, item.name]),
@@ -69,7 +91,10 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
       {upstream.map((dep) => {
         const name = names.get(dep.targetSystemId) ?? "Unknown system";
         const health = healthData?.statuses[dep.targetSystemId];
-        const status = health ? healthStatusToKind({ status: health.status }) : null;
+        const status = resolveUpstreamStatus({
+          health: health?.status,
+          verdict: verdicts?.get(dep.targetSystemId),
+        });
         return (
           <StatusRow
             key={dep.id}

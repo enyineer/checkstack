@@ -35,6 +35,9 @@
       "path": "../signal-frontend"
     },
     {
+      "path": "../triage-common"
+    },
+    {
       "path": "../ui"
     }
   ]

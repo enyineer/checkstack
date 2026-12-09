@@ -25,6 +25,7 @@
     "@checkstack/gitops-frontend": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
+    "@checkstack/triage-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "@xyflow/react": "^12.11.0",
     "lucide-react": "^1.17.0",

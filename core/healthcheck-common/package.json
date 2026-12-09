@@ -19,6 +19,7 @@
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/secrets-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
+    "@checkstack/triage-common": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {

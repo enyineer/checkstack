@@ -35,6 +35,37 @@ const response: HealthStatusInput = {
   ],
 };
 
+describe("buildHealthStatusFrame verdict", () => {
+  const healthy: HealthStatusInput = {
+    status: "healthy",
+    checkStatuses: [
+      {
+        configurationId: "a",
+        configurationName: "API",
+        status: "healthy",
+        sliceCount: 1,
+        failingSliceCount: 0,
+      },
+    ],
+  };
+  const statuses = (verdict?: "down" | null) =>
+    buildHealthStatusFrame({
+      response: healthy,
+      includeSystemRow: true,
+      verdict,
+    }).rows.map((row) => row.status);
+
+  it("shows a system with healthy checks and an open major incident as down", () => {
+    // System row follows the verdict; the check row stays per-check.
+    expect(statuses("down")).toEqual(["unhealthy", "healthy"]);
+  });
+
+  it("keeps a minor-incident-only system (neutral verdict) and a missing verdict healthy", () => {
+    expect(statuses(null)).toEqual(["healthy", "healthy"]);
+    expect(statuses()).toEqual(["healthy", "healthy"]);
+  });
+});
+
 describe("buildHealthStatusFrame", () => {
   it("leads with string + status columns for the status visualization", () => {
     const frame = buildHealthStatusFrame({ response, includeSystemRow: true });

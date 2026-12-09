@@ -996,6 +996,7 @@
         "@checkstack/gitops-frontend": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/signal-frontend": "workspace:*",
+        "@checkstack/triage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@xyflow/react": "^12.11.0",
         "lucide-react": "^1.17.0",
@@ -1281,6 +1282,7 @@
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "@checkstack/triage-common": "workspace:*",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -1326,6 +1328,7 @@
         "@checkstack/secrets-frontend": "workspace:*",
         "@checkstack/signal-frontend": "workspace:*",
         "@checkstack/tips-frontend": "workspace:*",
+        "@checkstack/triage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@tanstack/react-query": "^5.100.14",
         "ajv": "^8.18.0",

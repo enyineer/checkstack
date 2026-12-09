@@ -2,7 +2,9 @@ import React from "react";
 import { Link } from "react-router";
 import {
   ExtensionComponent,
+  accessApiRef,
   useApi,
+  useGlobalScopeOptional,
   usePluginClient,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
@@ -23,7 +25,12 @@ import {
   formatCompactSpan,
   statusMetaText,
 } from "@checkstack/ui";
-import { railContacts } from "./systemRail.logic";
+import {
+  TriageApi,
+  triageAccess,
+  verdictsFromGroups,
+} from "@checkstack/triage-common";
+import { downstreamWithVerdicts, railContacts } from "./systemRail.logic";
 
 const RailSection: React.FC<{
   title: string;
@@ -95,6 +102,36 @@ const DownstreamSection: React.FC<{
   situation: SystemSituation | undefined;
   now: Date;
 }> = ({ situation, now }) => {
+  // The hub reports each downstream system's check health; overlay the triage
+  // verdict (one batched read for all of them) so the status is the ONE system
+  // status the Systems list shows.
+  const accessApi = useApi(accessApiRef);
+  const triageClient = usePluginClient(TriageApi);
+  const triageRead = accessApi.useAccess(triageAccess.issues);
+  const globalScope = useGlobalScopeOptional();
+  const downstreamIds = React.useMemo(
+    () => (situation?.reach.downstream ?? []).map((item) => item.systemId),
+    [situation],
+  );
+  const { data: issuesData } = triageClient.getIssues.useQuery(
+    {
+      systemIds: downstreamIds,
+      environmentId: globalScope?.environmentId ?? null,
+      includeAcknowledged: true,
+      includeSnoozed: true,
+    },
+    { enabled: triageRead.allowed && downstreamIds.length > 0 },
+  );
+  const downstreamItems = React.useMemo(
+    () =>
+      downstreamWithVerdicts({
+        items: situation?.reach.downstream ?? [],
+        verdicts: issuesData
+          ? verdictsFromGroups({ groups: issuesData.groups })
+          : undefined,
+      }),
+    [situation, issuesData],
+  );
   if (!situation) {
     return (
       <RailSection title="Affected downstream">
@@ -102,8 +139,8 @@ const DownstreamSection: React.FC<{
       </RailSection>
     );
   }
-  const { downstream, hiddenDownstreamCount, statusPageComponents } =
-    situation.reach;
+  const { hiddenDownstreamCount, statusPageComponents } = situation.reach;
+  const downstream = downstreamItems;
   const empty =
     downstream.length === 0 &&
     hiddenDownstreamCount === 0 &&

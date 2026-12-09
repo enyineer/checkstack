@@ -3,7 +3,11 @@ import {
   type TableColumn,
   type TableFrame,
 } from "@checkstack/dashboards-common";
+import type { StatusKind } from "@checkstack/common";
+import { resolveSystemStatus } from "@checkstack/triage-common";
 import type { HealthStatusQuery } from "./dashboard-data-sources";
+import type { SystemHealthStatus } from "./schemas";
+import { healthStatusToKind } from "./status-kind";
 
 /**
  * Pure mapping for the `healthcheck.status` dashboard data source:
@@ -42,12 +46,42 @@ function toEpoch(value: Date | string | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
+/**
+ * The rolled-up "System" row status: the ONE system status model, i.e. the
+ * worst of the triage verdict (open major incident, breaching SLO, ...) and the
+ * checks' health. Without a verdict (`undefined`: triage did not answer, or the
+ * caller may not read it) it is the checks' health alone.
+ */
+export function resolveSystemRowStatus({
+  response,
+  verdict,
+}: {
+  response: HealthStatusInput;
+  verdict: StatusKind | null | undefined;
+}): string {
+  if (verdict === undefined) return response.status;
+  const resolved = resolveSystemStatus({
+    issueStatus: verdict,
+    healthStatus: healthStatusToKind({
+      status: response.status as SystemHealthStatus,
+    }),
+  });
+  return resolved;
+}
+
 export function buildHealthStatusFrame({
   response,
   includeSystemRow,
+  verdict,
 }: {
   response: HealthStatusInput;
   includeSystemRow: boolean;
+  /**
+   * The system's triage verdict (`triage.getIssues` group status; `null` =
+   * only neutral issues). Folded into the "System" row only: the check rows
+   * deliberately stay per-check. `undefined` = not known.
+   */
+  verdict?: StatusKind | null;
 }): TableFrame {
   const checkRows = response.checkStatuses.map((check) => ({
     check: check.configurationName,
@@ -67,7 +101,7 @@ export function buildHealthStatusFrame({
     .filter((t): t is number => t !== null);
   const systemRow = {
     check: "System",
-    status: toDashboardStatus(response.status),
+    status: toDashboardStatus(resolveSystemRowStatus({ response, verdict })),
     lastRunAt: lastRuns.length > 0 ? Math.max(...lastRuns) : null,
     failing: checkRows.reduce((sum, r) => sum + r.failing, 0),
     slices: checkRows.reduce((sum, r) => sum + r.slices, 0),

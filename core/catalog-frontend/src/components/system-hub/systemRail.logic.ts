@@ -1,4 +1,26 @@
-import type { SystemContact } from "@checkstack/catalog-common";
+import type { StatusKind } from "@checkstack/common";
+import type {
+  SystemContact,
+  SystemDownstreamItem,
+} from "@checkstack/catalog-common";
+import { overlayStatusVerdicts } from "@checkstack/triage-common";
+
+/**
+ * The "Affected downstream" rows with the ONE system status: the hub reports
+ * each downstream system's check health, and the triage verdict (an open major
+ * incident, a breaching SLO, ...) is overlaid so a system that is down because
+ * of an incident reads down here too. `verdicts` is `undefined` while triage
+ * has not answered (or the caller may not read it): health is kept.
+ */
+export function downstreamWithVerdicts({
+  items,
+  verdicts,
+}: {
+  items: readonly SystemDownstreamItem[];
+  verdicts: ReadonlyMap<string, StatusKind | null> | undefined;
+}): SystemDownstreamItem[] {
+  return overlayStatusVerdicts({ items, verdicts });
+}
 
 /** Contact labels that mark someone as on call ("On-call", "oncall", "On call"). */
 const ON_CALL_LABEL = /\bon[\s-]?call\b/i;

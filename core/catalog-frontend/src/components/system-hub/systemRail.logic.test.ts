@@ -1,8 +1,41 @@
 import { describe, expect, it } from "bun:test";
 import type { SystemContact } from "@checkstack/catalog-common";
-import { railContacts } from "./systemRail.logic";
+import { downstreamWithVerdicts, railContacts } from "./systemRail.logic";
 
 const createdAt = new Date("2026-01-01T00:00:00Z");
+
+describe("downstreamWithVerdicts", () => {
+  const item = (systemId: string) => ({
+    systemId,
+    name: systemId,
+    status: "up" as const,
+    since: null,
+    depth: 1,
+  });
+  const verdicts = new Map<string, "down" | null>([
+    ["major", "down"],
+    ["minor", null],
+  ]);
+
+  it("shows a downstream system with healthy checks and an open major incident as down", () => {
+    const [row] = downstreamWithVerdicts({ items: [item("major")], verdicts });
+    expect(row?.status).toBe("down");
+    expect(row?.name).toBe("major");
+  });
+
+  it("keeps a minor-incident-only system up and health when triage did not answer", () => {
+    const rows = downstreamWithVerdicts({
+      items: [item("minor"), item("clean")],
+      verdicts,
+    });
+    expect(rows.map((r) => r.status)).toEqual(["up", "up"]);
+    const [unanswered] = downstreamWithVerdicts({
+      items: [item("major")],
+      verdicts: undefined,
+    });
+    expect(unanswered?.status).toBe("up");
+  });
+});
 
 describe("railContacts", () => {
   it("puts on-call contacts first and resolves names and addresses", () => {

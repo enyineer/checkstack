@@ -24,6 +24,9 @@
     },
     {
       "path": "../signal-common"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }
