@@ -31,7 +31,7 @@ describe("anomalyToneStyles", () => {
   it("returns the warn triad classes", () => {
     const styles = anomalyToneStyles("warn");
     expect(styles.accent).toBe("bg-border");
-    expect(styles.pill).toContain("text-status-degraded");
+    expect(styles.pill).toContain("text-status-degraded-text");
     expect(styles.dot).toBe("bg-status-degraded");
   });
 
