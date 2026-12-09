@@ -11,7 +11,6 @@ Porcelain foundation: new design tokens, Tailwind preset and self-hosted fonts.
 - Fonts: Atkinson Hyperlegible Next (UI) and Atkinson Hyperlegible Mono (identifiers, numbers, code - including the Monaco editor) are self-hosted from `@fontsource` (SIL OFL 1.1). The production build preloads only the latin 400 and 700 faces.
 
 BREAKING CHANGES:
-
 - Tokens change globally (there is no opt-in scope). Legacy names stay but are re-pointed: `--primary` is now ink (no longer violet), `--ring` is cobalt, `--accent` stays the neutral hover tint, `--info` / `--status-info` are neutral grey (never blue), `--success` / `--warning` / `--status-ok` / `--status-warn` use the AA text variants, `--surface-2` equals `--surface`.
 - The `aurora` colours (`--aurora-1..3`, Tailwind `aurora-*`) and the `.aurora-blob`, `.ambient-grid*`, `.aurora-icon-stroke` and `aurora-float-*` CSS are removed.
 - The preset overrides the type scale (`text-sm` 13/18, `text-base` 14/20, `text-2xl`/`text-3xl` 26/32), maps `font-semibold` to 700, clamps radius (`rounded` / `rounded-md` 4px, `rounded-lg` and larger 6px) and removes resting shadows (`shadow-sm`, `shadow`, `shadow-md` render nothing; `shadow-lg` and larger share one floating shadow). Every plugin built with `@checkstack/frontend/tailwind-preset` picks this up.

@@ -20,7 +20,6 @@ Secrets become team-scoped, get a rotation policy and show where they are used.
 - GitOps secret procedures are deprecated proxies and excluded from AI exposure.
 
 BREAKING CHANGES:
-
 - `deleteSecret` now takes `{ name, force? }` and rejects (CONFLICT) a secret that is still referenced, including references the caller cannot see, unless `force: true`.
 - `setSecret` and `deleteSecret` now authorize against the secret's team grants (`idParam: "name"`); callers without the global `secrets.secret.manage` rule need a grant on that secret.
 - `listSecrets` items gain `rotateEveryDays`, `rotatedAt`, `rotationStatus` and `nextRotationAt`.

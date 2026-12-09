@@ -231,6 +231,46 @@ Two built-ins ship from inside the platform (registered through the same source 
 - **log-to-metric** (`telemetry.log-to-metric`, `core/telemetry-backend/src/derive-sources/log-to-metric.ts`): `fromSignal: "logs"`, `signals: ["metrics"]`. Folds matching log lines into counter-delta or gauge metric points (a `count` mode or an `extractNumber` mode).
 - **log-to-trace** (`telemetry.log-to-trace`, `core/telemetry-backend/src/derive-sources/log-to-trace.ts`): `fromSignal: "logs"`, `signals: ["traces"]`. Synthesizes `internal` spans from logs that carry a valid W3C trace id and span id.
 
+### Feeding derive sources (`telemetryDeriveTapExtensionPoint`)
+
+A derive source can only consume a signal whose owning plugin connects a tap. The tap is the seam that hands each committed flush to the platform's derive dispatcher. Use `telemetryDeriveTapExtensionPoint` when you OWN a signal's sink (for example a logs or traces store) and want derive sources over it. A plugin that never connects a tap simply has no derive sources over its signal, so the seam is opt-in per signal. Source-type authors do not use it: they declare `derive.fromSignal` and are fed by the dispatcher.
+
+```ts
+export interface TelemetryDeriveTapExtensionPoint {
+  connectTap(
+    input: {
+      /** The signal whose flushed batches the caller will dispatch. */
+      signal: TelemetrySignal;
+      /** Called once with the dispatch function when the dispatcher exists. */
+      onReady(dispatch: TelemetryDeriveDispatch): void;
+    },
+    meta: PluginMetadata,
+  ): void;
+}
+
+export type TelemetryDeriveDispatch = (input: {
+  streamId: string;
+  // An array, or a lazy thunk the dispatcher materializes only when at least
+  // one enabled derive instance matches the stream.
+  records: readonly TelemetryRecord<TelemetrySignal>[] | (() => readonly TelemetryRecord<TelemetrySignal>[]);
+}) => Promise<void>;
+```
+
+Call `connectTap` in `register()` or `init()`, keep the dispatch function in a holder, and call it AFTER your flush commits. The logs plugin does exactly this:
+
+```ts
+const deriveTap = createLogDeriveTap();
+env.getExtensionPoint(telemetryDeriveTapExtensionPoint).connectTap(
+  { signal: "logs", onReady: (dispatch) => deriveTap.connect(dispatch) },
+  pluginMetadata,
+);
+
+// In the ingest pipeline, post-commit:
+await deriveTap.onDeriveFlush({ streamId, lines });
+```
+
+Pass `records` as a thunk when mapping your storage rows to normalized records is not free: a stream with no derive source then pays nothing. The dispatcher isolates errors, so a failing deriver never breaks your ingest.
+
 ## Reference source types
 
 The two satellite-capable pull types below are the reference implementations for the pull seam plus `supportsSatellite`:

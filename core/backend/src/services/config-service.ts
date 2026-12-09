@@ -11,6 +11,7 @@ import {
   DecryptionError,
   isEncrypted,
   isSecretSchema,
+  parseStoredConfig,
   type Logger,
 } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
@@ -297,8 +298,21 @@ export class ConfigServiceImpl implements ConfigService {
       await this.set(configId, schema, version, decryptedData as T, migrations);
     }
 
-    // Validate with schema
-    return schema.parse(decryptedData);
+    // Validate with schema. Bounds enforce on WRITE; a stored config that only
+    // exceeds a limit tightened since it was saved still loads (with ONE
+    // warning) so an upgrade never locks an operator out. Any other validation
+    // issue still throws.
+    return parseStoredConfig({
+      schema,
+      data: decryptedData,
+      onBoundViolation: ({ paths }) => {
+        this.logger.warn(
+          `Stored config "${configId}" of plugin "${this.pluginId}" exceeds the 1.0 limit ` +
+            `at: ${paths.join(", ") || "(root)"}. Loaded as stored; save the config to fix.`,
+          { pluginId: this.pluginId, configId, paths }
+        );
+      },
+    });
   }
 
   async getRedacted<T>(

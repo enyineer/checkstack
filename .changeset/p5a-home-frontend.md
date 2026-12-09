@@ -14,6 +14,5 @@ Home (`/`) is now the triage queue: current problems grouped by system, worst fi
 - `@checkstack/healthcheck-frontend`: removed the health-only favicon source; triage reports the favicon status across every issue source in one read.
 
 BREAKING CHANGES:
-
 - `HomePageSlot` is deprecated in favour of `HomeViewSlot`. A remaining filler still renders, as an extra Home view titled "Home page" listed after every `HomeViewSlot` view; it is removed in a later minor.
 - `/` no longer opens the home dashboard by default; use `/?view=dashboard` (or the view switch, which is remembered).

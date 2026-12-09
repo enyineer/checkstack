@@ -23,7 +23,8 @@ import {
   KpiValue,
   StatusBadge,
 } from "@checkstack/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { computePagerState, offsetAfterEmptyPage } from "./listPager.logic";
 import { CheckCircle, AlertTriangle, XCircle, Trash2, X } from "lucide-react";
 
 /**
@@ -61,6 +62,50 @@ const SummaryStat = ({
 
 const SYNCED_PAGE_SIZE = 50;
 
+/** Previous/Next footer shared by the synced, error and orphaned lists. */
+const ListPager = ({
+  offset,
+  shown,
+  total,
+  onOffsetChange,
+}: {
+  offset: number;
+  shown: number;
+  total: number;
+  onOffsetChange: (offset: number) => void;
+}) => {
+  const pager = computePagerState({
+    offset,
+    shown,
+    total,
+    pageSize: SYNCED_PAGE_SIZE,
+  });
+  if (!pager.visible) return <></>;
+  return (
+    <div className="flex items-center justify-between mt-3 text-xs text-muted-foreground">
+      <span>{pager.label}</span>
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!pager.canPrevious}
+          onClick={() => onOffsetChange(pager.previousOffset)}
+        >
+          Previous
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!pager.canNext}
+          onClick={() => onOffsetChange(pager.nextOffset)}
+        >
+          Next
+        </Button>
+      </div>
+    </div>
+  );
+};
+
 export const ProvenanceStatus = () => {
   const client = usePluginClient(GitOpsApi);
   const accessApi = useApi(accessApiRef);
@@ -77,6 +122,8 @@ export const ProvenanceStatus = () => {
   }>({ isOpen: false, provenanceId: "", entityName: "" });
 
   const [syncedOffset, setSyncedOffset] = useState(0);
+  const [errorOffset, setErrorOffset] = useState(0);
+  const [orphanedOffset, setOrphanedOffset] = useState(0);
   const {
     data: syncedPage,
     isLoading,
@@ -87,9 +134,17 @@ export const ProvenanceStatus = () => {
     offset: syncedOffset,
   });
   const { data: errorPage, refetch: refetchErrors } =
-    client.listProvenance.useQuery({ status: "error", limit: 100 });
+    client.listProvenance.useQuery({
+      status: "error",
+      limit: SYNCED_PAGE_SIZE,
+      offset: errorOffset,
+    });
   const { data: orphanedPage, refetch: refetchOrphaned } =
-    client.listProvenance.useQuery({ status: "orphaned", limit: 100 });
+    client.listProvenance.useQuery({
+      status: "orphaned",
+      limit: SYNCED_PAGE_SIZE,
+      offset: orphanedOffset,
+    });
   const refetch = () => {
     void refetchSynced();
     void refetchErrors();
@@ -121,6 +176,33 @@ export const ProvenanceStatus = () => {
   const errors = errorPage?.items ?? [];
   const orphaned = orphanedPage?.items ?? [];
   const syncedTotal = syncedPage?.total ?? 0;
+  const errorTotal = errorPage?.total ?? 0;
+  const orphanedTotal = orphanedPage?.total ?? 0;
+  // Deleting/dismissing the last entry of the last page leaves an empty page;
+  // step back so the list does not vanish while entries remain.
+  useEffect(() => {
+    const errorFix = offsetAfterEmptyPage({
+      offset: errorOffset,
+      shown: errors.length,
+      total: errorTotal,
+      pageSize: SYNCED_PAGE_SIZE,
+    });
+    if (errorFix !== undefined) setErrorOffset(errorFix);
+    const orphanedFix = offsetAfterEmptyPage({
+      offset: orphanedOffset,
+      shown: orphaned.length,
+      total: orphanedTotal,
+      pageSize: SYNCED_PAGE_SIZE,
+    });
+    if (orphanedFix !== undefined) setOrphanedOffset(orphanedFix);
+  }, [
+    errorOffset,
+    errors.length,
+    errorTotal,
+    orphanedOffset,
+    orphaned.length,
+    orphanedTotal,
+  ]);
   const withWarnings = synced.filter((e) => e.warnings.length > 0);
 
   const statusIcon = (status: Provenance["status"]) => {
@@ -262,7 +344,15 @@ export const ProvenanceStatus = () => {
                 These entities were removed from Git. Confirm deletion or dismiss to keep the entity.
               </p>
             </CardHeader>
-            <CardContent>{renderEntryList(orphaned, true)}</CardContent>
+            <CardContent>
+              {renderEntryList(orphaned, true)}
+              <ListPager
+                offset={orphanedOffset}
+                shown={orphaned.length}
+                total={orphanedTotal}
+                onOffsetChange={setOrphanedOffset}
+              />
+            </CardContent>
           </Card>
         )}
 
@@ -291,7 +381,15 @@ export const ProvenanceStatus = () => {
                 Sync Errors
               </CardTitle>
             </CardHeader>
-            <CardContent>{renderEntryList(errors, false)}</CardContent>
+            <CardContent>
+              {renderEntryList(errors, false)}
+              <ListPager
+                offset={errorOffset}
+                shown={errors.length}
+                total={errorTotal}
+                onOffsetChange={setErrorOffset}
+              />
+            </CardContent>
           </Card>
         )}
 
@@ -314,38 +412,12 @@ export const ProvenanceStatus = () => {
             ) : (
               <>
                 {renderEntryList(synced, false)}
-                {syncedTotal > SYNCED_PAGE_SIZE && (
-                  <div className="flex items-center justify-between mt-3 text-xs text-muted-foreground">
-                    <span>
-                      {syncedOffset + 1}-{syncedOffset + synced.length} of{" "}
-                      {syncedTotal}
-                    </span>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={syncedOffset === 0}
-                        onClick={() =>
-                          setSyncedOffset(
-                            Math.max(0, syncedOffset - SYNCED_PAGE_SIZE),
-                          )
-                        }
-                      >
-                        Previous
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={syncedOffset + SYNCED_PAGE_SIZE >= syncedTotal}
-                        onClick={() =>
-                          setSyncedOffset(syncedOffset + SYNCED_PAGE_SIZE)
-                        }
-                      >
-                        Next
-                      </Button>
-                    </div>
-                  </div>
-                )}
+                <ListPager
+                  offset={syncedOffset}
+                  shown={synced.length}
+                  total={syncedTotal}
+                  onOffsetChange={setSyncedOffset}
+                />
               </>
             )}
           </CardContent>

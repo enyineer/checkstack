@@ -13,7 +13,11 @@
 
 import type { Logger } from "@checkstack/backend-api";
 import { createBoundSink } from "./bound-sink";
-import { createGuardedFetch, type GuardedLookupFn } from "@checkstack/backend-api";
+import {
+  createGuardedFetch,
+  parseStoredConfig,
+  type GuardedLookupFn,
+} from "@checkstack/backend-api";
 import type {
   TelemetrySinkRegistry,
   TelemetrySourceRegistry,
@@ -140,7 +144,14 @@ export function createPullRunner({
           config: row.config,
           sourceId: row.id,
         });
-        config = type.configSchema.parse(resolved);
+        config = parseStoredConfig({
+          schema: type.configSchema,
+          data: resolved,
+          onBoundViolation: ({ paths }) =>
+            logger.warn(
+              `telemetry: source ${row.id} config exceeds the 1.0 limit at: ${paths.join(", ")}. Running with stored values; save the source to fix.`,
+            ),
+        });
       } catch (error) {
         await recordFailure(`config resolution failed: ${String(error)}`);
         return;

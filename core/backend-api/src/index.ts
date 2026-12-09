@@ -17,6 +17,7 @@ export * from "./render-templatable-config";
 export * from "./config-service";
 export * from "zod";
 export * from "./config-versioning";
+export * from "./stored-config";
 export * from "./rpc";
 export * from "./fill-readable-page";
 export * from "./hooks";

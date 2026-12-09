@@ -65,6 +65,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 - **Ops** The favicon and document title change while the app is open when a system is degraded, down or in maintenance.
 - **Ops** Emails use a new layout. The SMTP default button colour is ink; a stored button colour equal to the old blue default (`#3b82f6`) is treated as not customised and also becomes ink, a custom brand colour is kept. Slack attachment colours use the new status hexes. A status page's brand colour now colours links and the focus ring, not the primary button.
 - **Ops** Plugin migrations build indexes on existing tables online automatically; there is nothing to run beforehand (see [Upgrading](/checkstack/user-guide/installation/upgrading/)).
+- **Ops** The 1.0 release tightened limits on many configuration fields (authentication strategies such as LDAP, SAML and GitHub, integration connections, notification channels, queue and cache settings, health-check strategies). A configuration saved by 0.x that exceeds a new limit still loads after the upgrade, so nobody is locked out. Checkstack logs one warning per configuration naming the plugin, the config id and the field paths ("exceeds the 1.0 limit; save the config to fix"). Open the configuration and save it to bring it within the limit; a new value that exceeds the limit is rejected on save.
 - **Ops** Settings are reorganized into Personal, Organization and Platform. GitOps secrets are managed on Settings > Secrets.
 
 ## Plugins
