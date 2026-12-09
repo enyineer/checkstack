@@ -11,15 +11,15 @@ const lockKey = ({ kind, entityId }: { kind: string; entityId: string }) =>
   `${kind}::${entityId}`;
 
 /**
- * Bulk variant of `useProvenanceLock`. Issues a single `listProvenance` query
+ * Bulk variant of `useProvenanceLock`. Issues a single `listSyncedProvenance` query
  * for the whole tenant and returns a `getLock(kind, entityId)` lookup, so
  * callers rendering many rows can avoid an N-query fan-out.
  */
 export const useProvenanceLocks = () => {
   const gitopsClient = usePluginClient(GitOpsApi);
 
-  const { data: provenances, isLoading } =
-    gitopsClient.listProvenance.useQuery();
+  const { data, isLoading } = gitopsClient.listSyncedProvenance.useQuery({});
+  const provenances = data?.items;
 
   const lockMap = useMemo(() => {
     const map = new Map<string, Provenance>();

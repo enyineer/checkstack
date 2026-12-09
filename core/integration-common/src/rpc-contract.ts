@@ -4,6 +4,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import {
   createClientDefinition,
   proc,
+  idSchema,
 } from "@checkstack/common";
 import {
   IntegrationProviderInfoSchema,
@@ -51,10 +52,7 @@ export const integrationContract = {
   })
     .input(
       z.object({
-        providerId: z
-          .string()
-          .min(1)
-          .max(200)
+        providerId: idSchema
           .describe("Qualified provider id from the provider list."),
         config: z
           .record(z.string(), z.unknown())
@@ -80,10 +78,7 @@ export const integrationContract = {
   })
     .input(
       z.object({
-        providerId: z
-          .string()
-          .min(1)
-          .max(200)
+        providerId: idSchema
           .describe("Qualified provider id from the provider list."),
       }),
     )
@@ -109,10 +104,7 @@ export const integrationContract = {
   })
     .input(
       z.object({
-        providerId: z
-          .string()
-          .min(1)
-          .max(200)
+        providerId: idSchema
           .describe("Qualified provider id from the provider list."),
       }),
     )
@@ -131,7 +123,7 @@ export const integrationContract = {
   })
     .input(
       z.object({
-        id: z.string().min(1).max(200).describe("Id of the connection."),
+        id: idSchema.describe("Id of the connection."),
       }),
     )
     .output(ProviderConnectionRedactedSchema),
@@ -179,7 +171,7 @@ export const integrationContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        id: z.string().min(1).max(200).describe("Id of the connection."),
+        id: idSchema.describe("Id of the connection."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -197,7 +189,7 @@ export const integrationContract = {
   })
     .input(
       z.object({
-        id: z.string().min(1).max(200).describe("Id of the connection."),
+        id: idSchema.describe("Id of the connection."),
       }),
     )
     .output(TestConnectionResultSchema),
@@ -257,12 +249,12 @@ export const integrationContract = {
   }).output(
     z.array(
       z.object({
-        id: z.string(),
+        id: idSchema,
         name: z.string(),
         description: z.string().optional(),
-        providerId: z.string(),
+        providerId: idSchema,
         providerConfig: z.record(z.string(), z.unknown()),
-        eventId: z.string(),
+        eventId: idSchema,
         systemFilter: z.array(z.string()).optional(),
         enabled: z.boolean(),
       }),

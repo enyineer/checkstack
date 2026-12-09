@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc,
+  idSchema,
+} from "@checkstack/common";
 import { aiAccess } from "./access";
 import { AiPermissionModeSchema } from "./permission";
 import { pluginMetadata } from "./plugin-metadata";
@@ -32,7 +34,7 @@ export const AiProposalSchema = z.object({
   token: z.string(),
   summary: z.string(),
   payload: z.unknown(),
-  toolCallId: z.string(),
+  toolCallId: idSchema,
   expiresAt: z.coerce.date(),
 });
 export type AiProposal = z.infer<typeof AiProposalSchema>;
@@ -43,7 +45,7 @@ export type AiProposal = z.infer<typeof AiProposalSchema>;
  */
 export const AiChatIntegrationSchema = z.object({
   /** Qualified connection id. */
-  connectionId: z.string(),
+  connectionId: idSchema,
   name: z.string(),
   /** The connection's default model id (the picker defaults to this). */
   defaultModel: z.string(),
@@ -54,9 +56,9 @@ export type AiChatIntegration = z.infer<typeof AiChatIntegrationSchema>;
 
 /** A chat conversation summary (Phase 4). Never carries a secret. */
 export const AiConversationSchema = z.object({
-  id: z.string(),
+  id: idSchema,
   title: z.string().nullable(),
-  integrationId: z.string().nullable(),
+  integrationId: idSchema.nullable(),
   model: z.string().nullable(),
   /**
    * Per-conversation permission mode (Phase 4). Governs the `mutate` tool branch
@@ -75,9 +77,9 @@ export type AiConversation = z.infer<typeof AiConversationSchema>;
  * `system` scope only.
  */
 export const AiMemorySchema = z.object({
-  id: z.string(),
+  id: idSchema,
   scope: z.enum(["user", "system"]),
-  systemId: z.string().nullable(),
+  systemId: idSchema.nullable(),
   recallHint: z.string(),
   content: z.string(),
   tags: z.array(z.string()),
@@ -89,8 +91,8 @@ export type AiMemory = z.infer<typeof AiMemorySchema>;
 
 /** A persisted chat message (Phase 4). */
 export const AiMessageSchema = z.object({
-  id: z.string(),
-  conversationId: z.string(),
+  id: idSchema,
+  conversationId: idSchema,
   role: z.enum(["system", "user", "assistant", "tool"]),
   content: z.record(z.string(), z.unknown()),
   toolCalls: z.array(z.record(z.string(), z.unknown())).nullable(),
@@ -156,7 +158,7 @@ export const aiContract = {
           .describe("Proposal token returned by proposeTool."),
       }),
     )
-    .output(z.object({ toolCallId: z.string(), result: z.unknown() })),
+    .output(z.object({ toolCallId: idSchema, result: z.unknown() })),
 
   // ─── Phase 4: chat conversation management ──────────────────────────────
   // The streaming turn itself is a raw HTTP handler at /api/ai/chat (SSE);
@@ -214,7 +216,7 @@ export const aiContract = {
     .input(
       z.object({
         title: z.string().max(200).optional(),
-        integrationId: z.string().min(1).max(200).optional(),
+        integrationId: idSchema.optional(),
         model: z.string().min(1).max(200).optional(),
         permissionMode: AiPermissionModeSchema.optional(),
       }),
@@ -249,7 +251,7 @@ export const aiContract = {
   })
     .input(
       z.object({
-        id: z.string().min(1).max(200),
+        id: idSchema,
         title: z.string().max(200).optional(),
         model: z.string().min(1).max(200).optional(),
         permissionMode: AiPermissionModeSchema.optional(),
@@ -306,10 +308,7 @@ export const aiContract = {
     .input(
       z
         .object({
-          systemId: z
-            .string()
-            .min(1)
-            .max(200)
+          systemId: idSchema
             .optional()
             .describe("Only memories about this system."),
         })
@@ -347,7 +346,7 @@ export const aiContract = {
   })
     .input(
       z.object({
-        id: z.string().min(1).max(200).describe("Id of the memory."),
+        id: idSchema.describe("Id of the memory."),
         alwaysInject: z
           .boolean()
           .describe("true injects the memory into every prompt."),

@@ -15,7 +15,10 @@ import {
 } from "@checkstack/integration-common";
 
 import type { IntegrationProviderRegistry } from "./provider-registry";
-import type { ConnectionStore } from "./connection-store";
+import {
+  ConnectionNotFoundError,
+  type ConnectionStore,
+} from "./connection-store";
 import { buildConfigValidationErrorData } from "./connection-validation-error";
 import { withTimeout } from "./with-timeout";
 import * as schema from "./schema";
@@ -218,6 +221,32 @@ export function createIntegrationRouter(deps: RouterDeps) {
     updateConnection: os.updateConnection.handler(async ({ input }) => {
       const { id: connectionId, updates } = input;
 
+      // Validate the config the connection will END UP with (existing values
+      // overlaid by the patch) against the provider's schema, exactly like
+      // create does, so an invalid patch is a BAD_REQUEST and never stored.
+      if (updates.config) {
+        const existing =
+          await connectionStore.getConnectionWithCredentials(connectionId);
+        if (!existing) {
+          throw new ORPCError("NOT_FOUND", {
+            message: `Connection not found: ${connectionId}`,
+          });
+        }
+        const provider = providerRegistry.getProvider(existing.providerId);
+        if (provider?.connectionSchema) {
+          const parseResult = provider.connectionSchema.safeValidate({
+            ...existing.config,
+            ...updates.config,
+          });
+          if (!parseResult.success) {
+            throw new ORPCError("BAD_REQUEST", {
+              message: `Invalid connection config: ${parseResult.error.message}`,
+              data: buildConfigValidationErrorData(parseResult.error),
+            });
+          }
+        }
+      }
+
       try {
         const connection = await connectionStore.updateConnection({
           connectionId,
@@ -225,7 +254,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
         });
 
         // Return the REDACTED preview rather than echoing the submitted
-        // config — credentials must never cross back to the browser.
+        // config - credentials must never cross back to the browser.
         const redacted = await connectionStore.getConnection(connection.id);
         return {
           id: connection.id,
@@ -236,9 +265,10 @@ export function createIntegrationRouter(deps: RouterDeps) {
           updatedAt: connection.updatedAt,
         };
       } catch (error) {
-        throw new ORPCError("NOT_FOUND", {
-          message: extractErrorMessage(error, "Connection not found"),
-        });
+        if (error instanceof ConnectionNotFoundError) {
+          throw new ORPCError("NOT_FOUND", { message: error.message });
+        }
+        throw error;
       }
     }),
 

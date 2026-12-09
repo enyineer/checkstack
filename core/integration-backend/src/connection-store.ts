@@ -76,6 +76,14 @@ function getConnectionIndexKey(providerId: string): string {
   return `integration_connection_index_${sanitizedProvider}`;
 }
 
+/** Thrown by the store when a connection id does not resolve. */
+export class ConnectionNotFoundError extends Error {
+  constructor(connectionId: string) {
+    super(`Connection not found: ${connectionId}`);
+    this.name = "ConnectionNotFoundError";
+  }
+}
+
 export interface ConnectionStore {
   /** List all connections for a provider (secrets redacted) */
   listConnections(providerId: string): Promise<ProviderConnectionRedacted[]>;
@@ -517,7 +525,7 @@ export function createConnectionStore(
         (await this.findConnectionProvider(connectionId));
 
       if (!providerId) {
-        throw new Error(`Connection not found: ${connectionId}`);
+        throw new ConnectionNotFoundError(connectionId);
       }
 
       const metadata = await getConnectionMetadata(providerId, connectionId);
@@ -527,7 +535,7 @@ export function createConnectionStore(
       );
 
       if (!metadata || !existingConfig) {
-        throw new Error(`Connection not found: ${connectionId}`);
+        throw new ConnectionNotFoundError(connectionId);
       }
 
       const updatedMetadata = {

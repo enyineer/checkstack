@@ -1,4 +1,6 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc,
+  idSchema,
+} from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 import { secretsAccess } from "./access";
@@ -117,15 +119,12 @@ export const secretsContract = {
         rotateEveryDays: rotateEveryDaysSchema
           .optional()
           .describe("Rotation policy in days; null or omitted for none."),
-        teamId: z
-          .string()
-          .min(1)
-          .max(200)
+        teamId: idSchema
           .optional()
           .describe("Id of the team that owns the secret."),
       }),
     )
-    .output(z.object({ id: z.string(), name: z.string() })),
+    .output(z.object({ id: idSchema, name: z.string() })),
 
   /**
    * Create or rotate a secret. Write-only: the value is accepted as input
@@ -157,7 +156,7 @@ export const secretsContract = {
         description: z.string().max(500).optional().describe("What the secret is for."),
       }),
     )
-    .output(z.object({ id: z.string(), name: z.string() })),
+    .output(z.object({ id: idSchema, name: z.string() })),
 
   /**
    * Change a secret's rotation policy. Never touches the value.

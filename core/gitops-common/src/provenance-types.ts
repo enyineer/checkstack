@@ -7,15 +7,15 @@ export const deletionPolicySchema = z.enum(["orphan", "auto"]);
 export type DeletionPolicy = z.infer<typeof deletionPolicySchema>;
 
 export const provenanceSchema = z.object({
-  id: z.string(),
-  apiVersion: z.string(),
-  kind: z.string(),
-  entityName: z.string(),
+  id: z.string().max(255).describe("Provenance entry id."),
+  apiVersion: z.string().max(100).describe("API version of the manifest."),
+  kind: z.string().max(100).describe("Entity kind, for example System."),
+  entityName: z.string().max(255).describe("Name of the entity in the manifest."),
   /** Plugin-specific entity ID (e.g., catalog system UUID). Set by the reconciler engine. */
-  entityId: z.string(),
-  providerId: z.string(),
-  repository: z.string(),
-  filePath: z.string(),
+  entityId: z.string().max(255).describe("Id of the platform entity the manifest created."),
+  providerId: z.string().max(255).describe("Provider that syncs the entity."),
+  repository: z.string().max(500).describe("Repository the manifest lives in."),
+  filePath: z.string().max(1000).describe("Path of the manifest file in the repository."),
   /**
    * Browsable web URL pointing to the entity's defining file in its source
    * provider, derived from the provider type, baseUrl, repository and filePath.

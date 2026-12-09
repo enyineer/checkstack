@@ -59,6 +59,8 @@ const SummaryStat = ({
   );
 };
 
+const SYNCED_PAGE_SIZE = 50;
+
 export const ProvenanceStatus = () => {
   const client = usePluginClient(GitOpsApi);
   const accessApi = useApi(accessApiRef);
@@ -74,17 +76,31 @@ export const ProvenanceStatus = () => {
     entityName: string;
   }>({ isOpen: false, provenanceId: "", entityName: "" });
 
+  const [syncedOffset, setSyncedOffset] = useState(0);
   const {
-    data: provenanceEntries,
+    data: syncedPage,
     isLoading,
-    refetch,
-  } = client.listProvenance.useQuery({});
+    refetch: refetchSynced,
+  } = client.listProvenance.useQuery({
+    status: "synced",
+    limit: SYNCED_PAGE_SIZE,
+    offset: syncedOffset,
+  });
+  const { data: errorPage, refetch: refetchErrors } =
+    client.listProvenance.useQuery({ status: "error", limit: 100 });
+  const { data: orphanedPage, refetch: refetchOrphaned } =
+    client.listProvenance.useQuery({ status: "orphaned", limit: 100 });
+  const refetch = () => {
+    void refetchSynced();
+    void refetchErrors();
+    void refetchOrphaned();
+  };
 
   const confirmDeleteMutation = client.confirmOrphanDeletion.useMutation({
     onSuccess: () => {
       toastSuccess(toast, "Orphan deleted successfully");
       setConfirmModal({ isOpen: false, provenanceId: "", entityName: "" });
-      void refetch();
+      refetch();
     },
     onError: (error) => {
       toastError(toast, "Failed to delete orphan", error);
@@ -94,20 +110,18 @@ export const ProvenanceStatus = () => {
   const dismissMutation = client.dismissOrphan.useMutation({
     onSuccess: () => {
       toastSuccess(toast, "Orphan dismissed - entity is no longer tracked by GitOps");
-      void refetch();
+      refetch();
     },
     onError: (error) => {
       toastError(toast, "Failed to dismiss orphan", error);
     },
   });
 
-  const entries = provenanceEntries ?? [];
-  const synced = entries.filter((e) => e.status === "synced");
-  const errors = entries.filter((e) => e.status === "error");
-  const orphaned = entries.filter((e) => e.status === "orphaned");
-  const withWarnings = entries.filter(
-    (e) => e.warnings.length > 0 && e.status === "synced",
-  );
+  const synced = syncedPage?.items ?? [];
+  const errors = errorPage?.items ?? [];
+  const orphaned = orphanedPage?.items ?? [];
+  const syncedTotal = syncedPage?.total ?? 0;
+  const withWarnings = synced.filter((e) => e.warnings.length > 0);
 
   const statusIcon = (status: Provenance["status"]) => {
     switch (status) {
@@ -209,19 +223,19 @@ export const ProvenanceStatus = () => {
         {/* Summary */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <SummaryStat
-            count={synced.length}
+            count={syncedTotal}
             label="Synced"
             status="up"
             animate={!isLowPower}
           />
           <SummaryStat
-            count={errors.length}
+            count={errorPage?.total ?? 0}
             label="Errors"
             status="down"
             animate={!isLowPower}
           />
           <SummaryStat
-            count={orphaned.length}
+            count={orphanedPage?.total ?? 0}
             label="Orphaned"
             status="degraded"
             animate={!isLowPower}
@@ -298,7 +312,41 @@ export const ProvenanceStatus = () => {
                 description="Once a sync run finds and applies YAML descriptors from your Git providers, the resulting Checkstack entities (systems, groups, health checks, …) appear here with provenance - what file they came from and which commit. That's how you know which resources are managed in Git versus created in the UI."
               />
             ) : (
-              renderEntryList(synced, false)
+              <>
+                {renderEntryList(synced, false)}
+                {syncedTotal > SYNCED_PAGE_SIZE && (
+                  <div className="flex items-center justify-between mt-3 text-xs text-muted-foreground">
+                    <span>
+                      {syncedOffset + 1}-{syncedOffset + synced.length} of{" "}
+                      {syncedTotal}
+                    </span>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={syncedOffset === 0}
+                        onClick={() =>
+                          setSyncedOffset(
+                            Math.max(0, syncedOffset - SYNCED_PAGE_SIZE),
+                          )
+                        }
+                      >
+                        Previous
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={syncedOffset + SYNCED_PAGE_SIZE >= syncedTotal}
+                        onClick={() =>
+                          setSyncedOffset(syncedOffset + SYNCED_PAGE_SIZE)
+                        }
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </CardContent>
         </Card>
