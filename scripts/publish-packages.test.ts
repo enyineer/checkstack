@@ -1,6 +1,8 @@
 import { describe, test, expect } from "bun:test";
 import path from "node:path";
 import {
+  buildPublishArgs,
+  parsePublishArgs,
   determinePackageStatus,
   getPackageDirectories,
   getPackageJson,
@@ -74,11 +76,7 @@ describe("publish-packages", () => {
         pkg: PackageJson;
         npmVersion: string | undefined;
         expectedStatus:
-          | "new"
-          | "update"
-          | "up-to-date"
-          | "private"
-          | "ahead-of-local";
+          "new" | "update" | "up-to-date" | "private" | "ahead-of-local";
       }> = [
         {
           description: "brand new package",
@@ -273,7 +271,10 @@ New tag: @checkstack/backend@0.4.9
 
     test("@checkstack/sdk never published yet → status 'new'", async () => {
       const pkg = await getPackageJson({ dir: path.join(ROOT, "core", "sdk") });
-      const status = determinePackageStatus({ pkg: pkg!, npmVersion: undefined });
+      const status = determinePackageStatus({
+        pkg: pkg!,
+        npmVersion: undefined,
+      });
       expect(status).toBe("new");
     });
 
@@ -314,6 +315,33 @@ New tag: @checkstack/backend@0.4.9
       const tagName = `${pkg.name}@${pkg.version}`;
 
       expect(tagName).toBe("@checkstack/healthcheck-http-backend@1.2.3");
+    });
+  });
+
+  describe("dist-tag publishing (release candidates)", () => {
+    test("a plain run publishes to latest", () => {
+      expect(parsePublishArgs({ args: [] })).toEqual({ dryRun: false });
+      expect(buildPublishArgs({})).toEqual(["--access", "public"]);
+    });
+
+    test("--tag rc publishes under the rc dist-tag", () => {
+      const parsed = parsePublishArgs({ args: ["--tag", "rc", "--dry-run"] });
+      expect(parsed).toEqual({ dryRun: true, distTag: "rc" });
+      expect(buildPublishArgs({ distTag: parsed.distTag })).toEqual([
+        "--access",
+        "public",
+        "--tag",
+        "rc",
+      ]);
+    });
+
+    test("refuses --tag latest, a missing name and an invalid name", () => {
+      expect(() => parsePublishArgs({ args: ["--tag", "latest"] })).toThrow();
+      expect(() => parsePublishArgs({ args: ["--tag"] })).toThrow();
+      expect(() =>
+        parsePublishArgs({ args: ["--tag", "--dry-run"] }),
+      ).toThrow();
+      expect(() => parsePublishArgs({ args: ["--tag", "1.0"] })).toThrow();
     });
   });
 });

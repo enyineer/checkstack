@@ -40,6 +40,33 @@ export interface PackageInfo {
   status: "new" | "update" | "up-to-date" | "private" | "ahead-of-local";
 }
 
+/**
+ * `--dry-run` and `--tag <name>`. A dist-tag publishes a pre-release (e.g. a
+ * release candidate under `rc`) without moving npm's `latest`, and creates no
+ * git tags. `latest` itself is refused: that is what a plain publish does.
+ */
+export function parsePublishArgs({ args }: { args: string[] }): {
+  dryRun: boolean;
+  distTag?: string;
+} {
+  const dryRun = args.includes("--dry-run");
+  const tagIndex = args.indexOf("--tag");
+  if (tagIndex === -1) return { dryRun };
+  const distTag = args[tagIndex + 1];
+  if (!distTag || !/^[a-z][a-z0-9-]*$/.test(distTag) || distTag === "latest") {
+    throw new Error(
+      `--tag needs a dist-tag name other than "latest" (got ${distTag ?? "nothing"})`,
+    );
+  }
+  return { dryRun, distTag };
+}
+
+export function buildPublishArgs({ distTag }: { distTag?: string }): string[] {
+  return distTag
+    ? ["--access", "public", "--tag", distTag]
+    : ["--access", "public"];
+}
+
 export async function getPackageDirectories({
   rootDir,
 }: {
@@ -164,10 +191,13 @@ export async function publishPackage({
   dir,
   dryRun,
   rootDir,
+  distTag,
 }: {
   dir: string;
   dryRun: boolean;
   rootDir: string;
+  /** npm dist-tag to publish under (e.g. `rc`). Unset = npm's `latest`. */
+  distTag?: string;
 }): Promise<PublishResult> {
   const pkg = await getPackageJson({ dir });
 
@@ -202,11 +232,14 @@ export async function publishPackage({
 
   try {
     // Use bun publish which resolves workspace:* to actual versions
-    await $`bun publish --access public`.cwd(dir);
+    await $`bun publish ${buildPublishArgs({ distTag })}`.cwd(dir);
 
-    // Create git tag for the package (same as changeset publish does)
-    const tagName = `${pkg.name}@${pkg.version}`;
-    await $`git tag ${tagName}`.quiet();
+    // Create git tag for the package (same as changeset publish does). A
+    // dist-tagged (pre-release) publish gets no per-package git tags.
+    if (!distTag) {
+      const tagName = `${pkg.name}@${pkg.version}`;
+      await $`git tag ${tagName}`.quiet();
+    }
 
     // Output in the format changesets action expects to detect published packages
     // The action parses stdout for: /New tag:\s+(@[^/]+\/[^@]+|[^/]+)@([^\s]+)/
@@ -250,9 +283,11 @@ export async function discoverPackages({
 export async function runPublish({
   rootDir,
   dryRun,
+  distTag,
 }: {
   rootDir: string;
   dryRun: boolean;
+  distTag?: string;
 }): Promise<{ successful: PublishResult[]; failed: PublishResult[] }> {
   if (dryRun) {
     console.log("🧪 DRY RUN MODE - No packages will be published\n");
@@ -311,7 +346,7 @@ export async function runPublish({
   for (const { dir, pkg } of packagesToPublish) {
     const verb = dryRun ? "Would publish" : "Publishing";
     console.log(`${verb} ${pkg.name}@${pkg.version}...`);
-    const result = await publishPackage({ dir, dryRun, rootDir });
+    const result = await publishPackage({ dir, dryRun, rootDir, distTag });
     results.push(result);
 
     if (result.success) {
@@ -329,11 +364,16 @@ export async function runPublish({
 }
 
 async function main() {
-  const args = process.argv.slice(2);
-  const dryRun = args.includes("--dry-run");
+  const { dryRun, distTag } = parsePublishArgs({
+    args: process.argv.slice(2),
+  });
   const rootDir = path.join(import.meta.dirname, "..");
 
-  const { successful, failed } = await runPublish({ rootDir, dryRun });
+  const { successful, failed } = await runPublish({
+    rootDir,
+    dryRun,
+    distTag,
+  });
 
   // Summary
   console.log("\n📊 Summary:");
@@ -351,7 +391,7 @@ async function main() {
   }
 
   // Push all tags to remote (same as changeset publish does)
-  if (successful.length > 0 && !dryRun) {
+  if (successful.length > 0 && !dryRun && !distTag) {
     console.log("\n📤 Pushing git tags...");
     await $`git push --tags`;
     console.log("✅ Tags pushed successfully");

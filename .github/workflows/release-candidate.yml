@@ -1,14 +1,19 @@
 name: Release candidate
 
-# Builds the Docker images for a release candidate from any commit, so a change
-# can be deployed and tried before it is merged and released. Push a tag such as
-# `v1.0.0-rc.1` on the commit to build. A tag push runs the workflow file of the
-# tagged commit, so this works for a branch that is not merged yet.
+# Builds and publishes a release candidate from any commit, so a change can be
+# deployed and tried before it is merged and released. Push a tag such as
+# `v1.0.0-rc.1` on the commit. A tag push runs the workflow file of the tagged
+# commit, so this works for a branch that is not merged yet.
 #
-# Unlike release.yml this never publishes to npm, never versions packages, and
-# never moves the `latest` image tag or the latest GitHub release: the images
-# are tagged with the release-candidate version only, and the GitHub release is
-# marked as a pre-release.
+# Every job versions the packages in its own checkout with
+# `bun run version-release-candidate` (changesets in snapshot mode, so a bumped
+# package gets `<next version>-rc.<n>`); nothing is committed. The version in
+# the tag must be the Checkstack version the pending changesets produce.
+#
+# Unlike release.yml this never moves anything "latest": the images are tagged
+# with the candidate version only, npm packages go to the `rc` dist-tag (a plain
+# `npm install` still gets the release), no per-package git tags are pushed,
+# and the GitHub release is marked as a pre-release.
 
 on:
   push:
@@ -45,6 +50,37 @@ jobs:
             exit 1
           fi
           echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+
+  # Publish the npm packages under the `rc` dist-tag. Runs after the images are
+  # built so a failed build leaves nothing half-published.
+  npm:
+    name: Publish npm packages (rc)
+    needs: [version, docker-merge]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # No dependency cache in a publishing job: a cache entry written by a PR
+      # run must never be restored where the npm token lives.
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+
+      - name: Version the packages as the candidate
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bun run version-release-candidate "${VERSION}"
+
+      - name: Publish under the rc dist-tag
+        env:
+          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: bun run scripts/publish-packages.ts --tag rc
 
   # Same native multi-arch build by digest as release.yml (see the notes there).
   docker:
@@ -86,6 +122,18 @@ jobs:
 
       - name: Cache & pull Git LFS
         uses: ./.github/actions/lfs-cache
+
+      # Version the tree before building, so the image reports the candidate
+      # version and bundles the candidate lockfile.
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+
+      - name: Version the packages as the candidate
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bun run version-release-candidate "${VERSION}"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -169,7 +217,7 @@ jobs:
 
   github-prerelease:
     name: Create GitHub pre-release
-    needs: [version, docker-merge]
+    needs: [version, npm]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -181,8 +229,8 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           cat > /tmp/notes.md <<EOF
-          Release candidate built from ${SHA}. Not a release: no npm packages
-          are published and the \`latest\` image tag is unchanged.
+          Release candidate built from ${SHA}. Not a release: the \`latest\`
+          image tag and npm's \`latest\` dist-tag are unchanged.
 
           ## Docker images
 
@@ -190,6 +238,11 @@ jobs:
           docker pull ghcr.io/${OWNER}/checkstack:${VERSION}
           docker pull ghcr.io/${OWNER}/checkstack-satellite:${VERSION}
           \`\`\`
+
+          ## npm packages
+
+          Published under the \`rc\` dist-tag, e.g.
+          \`bun add @checkstack/common@rc\`.
           EOF
 
       - name: Create the pre-release

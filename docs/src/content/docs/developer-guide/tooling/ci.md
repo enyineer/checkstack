@@ -14,7 +14,7 @@ must follow.
 |----------|---------|--------------|
 | `pr-checks.yml` | Pull request into `main` | Every gate a PR must pass, aggregated into one `Report` check |
 | `release.yml` | Push to `main` | Opens the Version Packages PR or publishes to npm, then builds and tags the Docker images and the GitHub release |
-| `release-candidate.yml` | Push of a `v<major>.<minor>.<patch>-rc.<n>` tag | Builds both Docker images from the tagged commit, tags them with the candidate version only (never `latest`) and creates a GitHub pre-release. Publishes nothing to npm, so a branch can be deployed and tried before it is merged |
+| `release-candidate.yml` | Push of a `v<major>.<minor>.<patch>-rc.<n>` tag | Versions the tagged commit as a release candidate, builds both Docker images tagged with the candidate version only (never `latest`), publishes the npm packages under the `rc` dist-tag and creates a GitHub pre-release, so a branch can be deployed and tried before it is merged |
 | `deploy-docs.yml` | Push to `main` touching `docs/` or `core/ui/` | Builds the docs and Storybook, then deploys them to GitHub Pages |
 | `deploy-usage-ingest.yml` | Push to `main` touching `core/usage-ingest/` or the shared report schema, or manual | Tests the usage-reporting ingest Worker, applies its D1 migrations and deploys it to Cloudflare (environment `usage-ingest`, secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`) |
 | `security-maintenance.yml` | Daily, 06:00 UTC | Scans the published image and the dependency graph, prunes redundant overrides, opens remediation PRs (see [Security maintenance](/checkstack/developer-guide/tooling/security-maintenance/)) |
@@ -65,10 +65,17 @@ git tag v1.0.0-rc.1
 git push origin v1.0.0-rc.1
 ```
 
-A tag push runs the workflow file of the tagged commit, so this works on a branch that is not merged yet. When it finishes, deploy `ghcr.io/enyineer/checkstack:1.0.0-rc.1`. The app still reports the version in `core/release/package.json`, because the candidate does not bump packages.
+A tag push runs the workflow file of the tagged commit, so this works on a branch that is not merged yet. Each job runs `bun run version-release-candidate 1.0.0-rc.1` in its own checkout: changesets in snapshot mode give every bumped package `<next version>-rc.1`, and nothing is committed. The version in the tag must be the Checkstack version the pending changesets produce, or the run fails and names the right tag.
+
+When it finishes:
+
+- Deploy `ghcr.io/enyineer/checkstack:1.0.0-rc.1`. The app reports `1.0.0-rc.1`.
+- Install a package with `bun add @checkstack/common@rc`. A plain install still resolves to the release, because the candidate never moves npm's `latest` dist-tag.
 
 > [!WARNING]
 > A candidate runs its database migrations on startup. Deploying it over an existing installation upgrades that database, and the previous release may not start on it again. Back up the database first.
+
+`bun run check:changesets` (part of the Repository checks) validates every pending changeset, because `changeset version` aborts on the first malformed one.
 
 ## Shared composite actions
 

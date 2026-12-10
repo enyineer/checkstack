@@ -56,6 +56,8 @@
     "security:remediate": "bun run scripts/remediate-vulns.ts",
     "playwright:install": "bun run scripts/install-playwright.ts",
     "changeset": "changeset",
+    "check:changesets": "bun run scripts/check-changesets.ts",
+    "version-release-candidate": "bun run scripts/version-release-candidate.ts",
     "version-packages": "bun run scripts/inject-release.ts && changeset version && bun install --lockfile-only && bun run scripts/generate-sdk.ts && bun run scripts/generate-docs-index.ts && bun run scripts/generate-release-version.ts",
     "publish-packages": "bun run scripts/publish-packages.ts",
     "create": "bun run core/scripts/src/commands/create.ts"

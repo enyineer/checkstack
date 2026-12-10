@@ -187,6 +187,11 @@ jobs:
         if: success() || failure()
         run: bun run check:tour 2>&1 | tee -a "$OUT"
 
+      # `changeset version` aborts a release on the first malformed changeset.
+      - name: Every changeset parses
+        if: success() || failure()
+        run: bun run check:changesets 2>&1 | tee -a "$OUT"
+
       # Platform packages never depend on domain packages
       # (.claude/rules/dependencies.md).
       - name: Platform packages do not depend on domain packages
