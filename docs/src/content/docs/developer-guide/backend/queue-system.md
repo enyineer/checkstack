@@ -386,6 +386,62 @@ This ensures backward compatibility when queue configuration evolves.
 
 ---
 
+## Scheduled jobs and workers
+
+Most plugins never touch `queueManager`. Declare a scheduled job or a queue worker on the plugin environment and the platform wires the queue, the consumer group, the recurring schedule and the error handling.
+
+```ts
+import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
+
+// jobs.ts - a plain spec, so tests and the persisted-ids guard can read it
+export const sweepJob = { id: "sweep", cron: "17 * * * *" } satisfies JobSpec;
+export const exportWorker = { id: "export", retries: 3 } satisfies WorkerSpec;
+
+// index.ts
+register(env) {
+  env.registerInit({
+    deps: { logger: coreServices.logger },
+    init: async ({ logger }) => {
+      env.registerJob({
+        ...sweepJob,
+        run: async ({ logger }) => {
+          await pruneOldRows();
+        },
+      });
+
+      const exports = env.registerWorker<ExportRequest>({
+        ...exportWorker,
+        handler: async (request) => {
+          await buildExport(request);
+        },
+      });
+      // Anywhere later (a router, a hook): enqueue typed work.
+      await exports.enqueue({ reportId: "r1" }, { startDelay: 5_000 });
+    },
+  });
+}
+```
+
+### Naming and persisted ids
+
+Queue names, consumer groups and recurring-job keys are persisted in the queue backend, so the defaults are derived from the plugin id and the job id and never change on their own:
+
+| Value | Default |
+|---|---|
+| Queue | `<pluginId>-<id>` |
+| Consumer group | `<queue>-worker` |
+| Recurring job id | the queue name |
+
+A job that predates this convention pins its historic strings with `names: { queue, group, jobId }` so an existing install keeps exactly one schedule per job. `scripts/persisted-ids.test.ts` holds a hand-written table of every job and fails when a derived string drifts.
+
+### Behavior
+
+- A job runs once per tick across all pods. Jobs of one plugin that share a queue and group share one consumer and are dispatched by their `id`.
+- A failing `run` is caught and logged. With `retries` above 0 it is rethrown so the queue retries; the default for a job is 0 because the next tick is the retry. A worker uses the queue default of 3 retries and rethrows after logging.
+- Schedules left behind by a job that no longer exists are removed when the plugin starts.
+- Jobs start after every plugin has initialised. A job registered in `afterPluginsReady` starts right after that hook.
+- `queueManager` stays available for dynamic per-record schedules (for example one schedule per health check assignment).
+
 ## Implementing Custom Queue Plugins
 
 This section guides you through creating a custom queue plugin, such as a Redis-based backend.

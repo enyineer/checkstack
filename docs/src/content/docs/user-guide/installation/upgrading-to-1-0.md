@@ -352,6 +352,16 @@ Routes, visibility and settings pages now share one model. These breaks affect e
 
 - **API** `reset.tipIds` has at most 500 entries.
 
+### Plugin development
+
+- **Plugin** `@checkstack/backend-api`: new `env.registerJob`, `env.registerWorker`, `env.onUserDeleted`, `registerInit({ clients })` with `optional(...)`, `notFound` and `orThrow`. Hand-written `queueManager.consume` plus `scheduleRecurring` pairs, per-plugin `authHooks.userDeleted` subscriptions and `ORPCError("NOT_FOUND")` throws are replaced by them across the repository. Queue names, consumer groups, recurring-job keys, signal ids and the `auth.user.deleted` hook id are unchanged, so existing installs keep exactly one schedule per job and need no migration.
+- **Plugin** `@checkstack/auth-backend`: `authHooks.userDeleted` is removed. Use `env.onUserDeleted`.
+- **Plugin** `@checkstack/signal-common`: `createSignal` requires `scope` (`"plugin"` or `{ resourceKey }`). The envelope carries `resourceKey`. New `emitsSignal` helper; procedures may declare `meta.emits`.
+- **Plugin** `@checkstack/frontend-api`: the `signals:` registry on `createFrontendPlugin` is removed; invalidation is derived from the signal envelope.
+- **Plugin** `@checkstack/test-utils-backend`: new `createMockRpcClient`, `mockApi` and `mockClient`.
+- **Plugin** `@checkstack/automation-backend`: `ActionDefinition.requiredAccessRules` takes access rule objects (not strings) and `connectionProviderId` is typed `<pluginId>.<providerId>`.
+- **Ops** New root commands `bun run generate` and `bun run check` run every generator and check; CI still runs them individually.
+
 ## Where to find the full list
 
 Every package lists its breaking changes under a `BREAKING CHANGES:` heading in its changelog and in the GitHub release notes. For the policy that governs future changes, see [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/). For where each page moved, see [Navigation changes](/checkstack/user-guide/reference/navigation-changes/).
