@@ -1,6 +1,6 @@
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { LoadingSpinner, QueryErrorState } from "@checkstack/ui";
+import { LoadingSpinner, QueryBoundary } from "@checkstack/ui";
 import {
   UsageReportingApi,
   type ReportLevel,
@@ -25,29 +25,27 @@ export function ReportPreview({
     { gcTime: 0, staleTime: 0 },
   );
 
-  if (query.isLoading) {
-    return (
-      <div className="flex justify-center py-6">
-        <LoadingSpinner />
-      </div>
-    );
-  }
-  if (query.error) {
-    return (
-      <QueryErrorState
-        error={query.error}
-        onRetry={() => void query.refetch()}
-        resource="the preview"
-      />
-    );
-  }
-  const report = query.data?.report;
-  if (!report) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Reporting is off, so nothing would be sent.
-      </p>
-    );
-  }
-  return <ReportViewer report={report} />;
+  return (
+    <QueryBoundary
+      query={query}
+      resource="the preview"
+      loading={
+        <div className="flex justify-center py-6">
+          <LoadingSpinner />
+        </div>
+      }
+    >
+      {(data) => {
+        const report = data.report;
+        if (!report) {
+          return (
+            <p className="text-sm text-muted-foreground">
+              Reporting is off, so nothing would be sent.
+            </p>
+          );
+        }
+        return <ReportViewer report={report} />;
+      }}
+    </QueryBoundary>
+  );
 }

@@ -12,7 +12,7 @@ import {
   RowActions,
   RowAction,
   LoadingSpinner,
-  QueryErrorState,
+  QueryBoundary,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -54,7 +54,7 @@ export const StatusPagesListPage: React.FC = () => {
   );
 
   const listQuery = client.listStatusPages.useQuery({});
-  const { data, isLoading, isError } = listQuery;
+  const { data } = listQuery;
   const pages = data?.pages ?? [];
 
   // Per-resource gate: a user may manage a specific page via a team grant on
@@ -193,17 +193,16 @@ export const StatusPagesListPage: React.FC = () => {
         ) : undefined
       }
     >
-      {isLoading ? (
-        <div className="flex justify-center py-12">
-          <LoadingSpinner />
-        </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={listQuery.error}
-          onRetry={() => listQuery.refetch()}
-          resource="status pages"
-        />
-      ) : (
+      <QueryBoundary
+        query={listQuery}
+        resource="status pages"
+        loading={
+          <div className="flex justify-center py-12">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        {() => (
         <DataTable
           data={pages}
           columns={columns}
@@ -236,7 +235,8 @@ export const StatusPagesListPage: React.FC = () => {
             </div>
           )}
         />
-      )}
+        )}
+      </QueryBoundary>
 
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent>
