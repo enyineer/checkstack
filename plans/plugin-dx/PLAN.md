@@ -92,7 +92,7 @@ Backend: `env.registerResource(incident, { resolver, inherits })` registers rule
 
 **A8. Dev loop.** `checkstack-dev --as <role>` (synthetic auth that is not all-powerful); embedded Postgres fallback; bundle-mode `plugin-pack` runs typecheck and lint.
 
-**A9 (largest, optional for 1.0).** Single-package plugins (`checkstack.type: "plugin"` with `src/{common,backend,frontend}` entry points).
+**A9 (in 1.0, see Decisions).** Single-package plugins (`checkstack.type: "plugin"` with `src/{common,backend,frontend}` entry points).
 
 ## Phase 3b: platform services and shared patterns (second audit + research)
 
@@ -148,12 +148,13 @@ Added after a gap audit of the code and research into Backstage, Grafana, VS Cod
 
 **D7. `checkstack-plugin migrate`.** A codemod for third-party plugins across the pre-1.0 breaks. No compatibility bridge: 1.0.0 ships only the new forms.
 
-## Decisions to make before 1.0 (not implementation)
+## Decisions (settled 2026-12-10)
 
-- **i18n.** No localization exists; `label` / `description` are plain strings on every definition. Adding it later changes every definition type. Decide: English-only for 1.x (document it), or make labels `string | MessageRef` now.
-- **Declarative extension visibility.** VS Code `when` clauses and Backstage per-extension config let operators enable, disable and order extensions as data, and let the host evaluate visibility without loading plugin code. Decide whether `isVisible` stays a function or becomes a serializable expression in 1.0.
-- **Query-level authorization.** Backstage pushes conditional decisions down into the owning plugin's database query; our `listKey` post-filtering is the weaker form. Likely post-1.0 and additive, but confirm.
-- **Single-package plugins (A9).** In 1.0 or explicitly later.
+- **i18n: prepare labels in 1.0 (L1).** Every user-facing `label` / `description` / `title` on plugin definitions (routes, settings descriptors, slots, actions, triggers, strategies, providers, kinds, capabilities, tour chapters) becomes `Text = string | MessageRef`. A `MessageRef` is `{ key, default }` declared through a plugin-scoped `defineMessages(pluginMetadata, { ... })`; the host resolves it with an English-only resolver in 1.0. Translations can then ship after 1.0 without a type change. Backend-rendered text (notifications, emails, AI tool descriptions) uses the same `Text` type.
+- **Visibility gates become data (V1).** The only code gates today are ~8 nav `isVisible` functions, and every one reads `isAuthenticated`, `accessRules` or `managesAnyTeam`. Together with F2 they become one serializable `Gate`: `{ procedure } | { signedIn: true } | { anyRule: [...] } | { managesAnyTeam: true } | { public: true } | { all: Gate[] } | { any: Gate[] }`. The shell, command palette, AI tools, docs generator and `doctor` evaluate the same gate without loading plugin code. Function `isVisible` is removed.
+- **Operator enable / disable / reorder of extensions: not adopted.** Checkstack's IA is fixed by design (`ia-placement.md`), unlike Backstage where adopters assemble the app; reordering would contradict it, and whole plugins can already be disabled in the plugin manager. Revisit only with a product need.
+- **Single-package plugins in 1.0 (A9, now required).** `checkstack.type: "plugin"`, one package with `common`, `backend` and `frontend` entry points (package `exports`), split by the loader and `plugin-pack`. The three-package form stays supported (core plugins keep it); the scaffold defaults to one package for third parties.
+- **Query-level authorization in 1.0 (Z1).** A new `instanceAccess` list mode where the owning plugin turns the caller's grants into a database filter (`listFilter: ({ grants }) => SQL`), replacing post-filtering (`listKey`) for list endpoints, so pages are filtered before limit/offset. `listKey` is removed once every list endpoint is migrated; behavioural tests per principal kind (rlac.md) cover each.
 
 ## Rejected from the research
 
@@ -172,7 +173,7 @@ In the same changes as the code (architecture rule): rewrite `developer-guide/ba
 4. B6, B7, F5, F6, F7, F8.
 5. P1, P2, P3, P4, P5 (platform services; P3 and P4 touch every registry, so before third parties build on them), then P6 to P9.
 6. G1 to G4, A3 to A8, D1 to D7, docs throughout.
-7. The "decisions" section is settled before step 2 starts where it changes types (i18n, extension visibility).
-8. A9 only if decided for 1.0.
+7. L1 (Text type) and V1 (Gate type) land with B2 / F1 / F2, since they change the same definition types; Z1 lands with B2's `instanceAccess` union.
+8. A9 after A3 to A7 (it reuses the scaffold, pack and federation helpers).
 
 Each step: migrate every caller, regenerate snapshots / SDK / docs index, changeset with `BREAKING CHANGES:`, `bun run typecheck`, `bun run lint`, `bun run test`.
