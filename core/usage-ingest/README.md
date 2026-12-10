@@ -58,10 +58,11 @@ reads or stores the client IP.
    exactly: Account / Workers Scripts / Edit, Account / D1 / Edit, Zone /
    Workers Routes / Edit on the `checkstack.dev` zone. Add DNS edit on that zone
    only if the first custom-domain deploy reports a missing DNS permission.
-6. In GitHub, add the repository secrets `CLOUDFLARE_API_TOKEN` (the token) and
-   `CLOUDFLARE_ACCOUNT_ID` (the account id). Create the environment
-   `usage-ingest` (Settings, Environments) and add protection rules if wanted;
-   the deploy workflow runs in it.
+6. In GitHub, create the environment `usage-ingest` (Settings, Environments)
+   and add the secrets `CLOUDFLARE_API_TOKEN` (the token) and
+   `CLOUDFLARE_ACCOUNT_ID` (the account id) to it, so only the deploy job can
+   read them. Repository secrets of the same names also work. Add protection
+   rules to the environment if wanted.
 
 ## Local development
 

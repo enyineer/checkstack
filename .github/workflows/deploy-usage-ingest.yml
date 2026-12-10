@@ -8,12 +8,16 @@ name: Deploy usage ingest
 # token): core/usage-ingest/README.md.
 
 on:
+  # The two Cloudflare secrets may be environment secrets of `usage-ingest`
+  # (preferred: only this job can read them) or repository secrets passed in
+  # by release.yml. An environment secret wins over a passed one, so neither is
+  # required here.
   workflow_call:
     secrets:
       CLOUDFLARE_API_TOKEN:
-        required: true
+        required: false
       CLOUDFLARE_ACCOUNT_ID:
-        required: true
+        required: false
   workflow_dispatch:
 
 # One deployment at a time; a newer push waits instead of cancelling a deploy
