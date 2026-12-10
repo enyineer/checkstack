@@ -1,7 +1,7 @@
 import { usePluginClient } from "@checkstack/frontend-api";
 import { {{pluginNamePascal}}Api } from "{{scoped pluginBaseName}}-common";
 import type { {{pluginNamePascal}}Item } from "../api";
-import { Button, Card, PageLayout } from "@checkstack/ui";
+import { Button, Card, PageLayout, useConfirm } from "@checkstack/ui";
 
 export const {{pluginNamePascal}}ListPage = () => {
   const client = usePluginClient({{pluginNamePascal}}Api);
@@ -9,12 +9,22 @@ export const {{pluginNamePascal}}ListPage = () => {
   // Query for items - automatic loading and error states
   const { data: items = [], isLoading, error } = client.listItems.useQuery({});
 
-  // Mutations invalidate this plugin's queries on success, so the list
-  // refreshes without a manual refetch.
-  const deleteMutation = client.deleteItem.useMutation();
+  const confirm = useConfirm();
 
-  const handleDelete = (id: string) => {
-    deleteMutation.mutate({ id });
+  // Mutations invalidate this plugin's queries on success, so the list
+  // refreshes without a manual refetch; `toast` reports the outcome.
+  const deleteMutation = client.deleteItem.useMutation({
+    toast: { ok: "Item deleted", fail: "Failed to delete item" },
+  });
+
+  const handleDelete = async (item: {{pluginNamePascal}}Item) => {
+    const confirmed = await confirm({
+      title: "Delete item",
+      description: `Delete "${item.name}"? This cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: item.id });
   };
 
   if (error) {
@@ -44,7 +54,7 @@ export const {{pluginNamePascal}}ListPage = () => {
                 <Button
                   variant="destructive"
                   size="sm"
-                  onClick={() => handleDelete(item.id)}
+                  onClick={() => void handleDelete(item)}
                   disabled={deleteMutation.isPending}
                 >
                   {deleteMutation.isPending ? "Deleting..." : "Delete"}

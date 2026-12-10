@@ -372,6 +372,13 @@ The developer guide pages [Plugin settings](/checkstack/developer-guide/backend/
 
 - **API** `reset.tipIds` has at most 500 entries.
 
+### Plugin UX hooks
+
+- **Plugin** `useMutation` / `useGatedMutation` take `toast: { ok?, fail }`. Replace hand-written `onSuccess: () => toast.success(...)` and `onError: (e) => toastError(toast, "...", e)` handlers with it; the text is unchanged (`"{fail}: {message}"`). Same-plugin `refetch()` calls in `onSuccess` are redundant and removed.
+- **Plugin** `@checkstack/ui` has `useConfirm()` (mounted once by the host through `ConfirmProvider`). Replace a `[deleteId, setDeleteId]` state plus `<ConfirmationModal>` with `if (await confirm({ title, description, confirmLabel, variant })) mutate(...)`. A plugin test that renders a component calling `useConfirm` wraps it in `<ConfirmProvider>`.
+- **Plugin** `@checkstack/ui` has `useEditorForm` (loader with `gcTime: 0`, one-shot seeding, dirty tracking, `submit`) and `QueryBoundary` (loading, error, empty, data). `DashboardView` lost its unused `deleting` prop.
+- **Plugin** `@checkstack/catalog-common` has `defineSystemTab` and `defineSystemTabSection`. A system hub declares its tab from one typed query procedure instead of a hand-written `useTabState` / `useSectionState`; the read access is derived from the procedure, so a tab without a `readAccess` (dependencies) is now gated by its query's read rule. Tab ids and routes are unchanged. `@checkstack/frontend-api` exports `PluginClient`, `QueryProcedureName`, `QueryProcedureInput`, `QueryProcedureOutput` and `GatedQueryResult`, and `createRegisteredContext` (still re-exported by `@checkstack/ui`).
+
 ### Plugin development
 
 - **Plugin** `@checkstack/backend-api`: new `env.registerJob`, `env.registerWorker`, `env.onUserDeleted`, `registerInit({ clients })` with `optional(...)`, `notFound` and `orThrow`. Hand-written `queueManager.consume` plus `scheduleRecurring` pairs, per-plugin `authHooks.userDeleted` subscriptions and `ORPCError("NOT_FOUND")` throws are replaced by them across the repository. Queue names, consumer groups, recurring-job keys, signal ids and the `auth.user.deleted` hook id are unchanged, so existing installs keep exactly one schedule per job and need no migration.

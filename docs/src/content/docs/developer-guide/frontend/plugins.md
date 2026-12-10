@@ -366,17 +366,13 @@ export const ItemListPage = () => {
 ### Mutations with Cache Invalidation
 
 ```typescript
-import { useQueryClient } from "@checkstack/frontend-api";
-
 export const CreateItemForm = () => {
   const client = usePluginClient(MyPluginApi);
-  const queryClient = useQueryClient();
 
+  // A mutation already invalidates this plugin's queries on success, so the
+  // list refetches without extra code; `toast` reports the outcome.
   const createMutation = client.createItem.useMutation({
-    onSuccess: () => {
-      // Invalidate cache to refetch list
-      queryClient.invalidateQueries({ queryKey: ["myplugin"] });
-    },
+    toast: { ok: "Item created", fail: "Failed to create item" },
   });
 
   const handleSubmit = (data: CreateItem) => {
@@ -786,17 +782,10 @@ const { data } = client.getItems.useQuery({ filter }, {
 ```typescript
 export const ItemForm = () => {
   const client = usePluginClient(MyPluginApi);
-  const queryClient = useQueryClient();
 
+  // Invalidates this plugin's queries itself; `toast` reports the outcome.
   const createMutation = client.createItem.useMutation({
-    onSuccess: () => {
-      // Invalidate cache to refetch list
-      queryClient.invalidateQueries({ queryKey: ['items'] });
-      toast.success("Item created!");
-    },
-    onError: (error) => {
-      toast.error(error.message);
-    },
+    toast: { ok: "Item created", fail: "Failed to create item" },
   });
 
   const handleSubmit = (data: CreateItem) => {
