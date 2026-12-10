@@ -312,11 +312,11 @@ async function main(): Promise<void> {
         ...job,
       });
       // axe results on async content (Monaco, virtualised lists) can differ
-      // between runs: re-check a failing story once, slower, before failing.
-      if (
-        isFailure(result.outcome) &&
-        result.outcome.status !== "render-error"
-      ) {
+      // between runs, and Playwright itself can fail transiently under load
+      // ("Resulting promise was garbage collected"): re-check a failing story
+      // once, slower, before failing. A story that really cannot render fails
+      // the retry too.
+      if (isFailure(result.outcome)) {
         result = await checkStory({
           context,
           baseUrl,
