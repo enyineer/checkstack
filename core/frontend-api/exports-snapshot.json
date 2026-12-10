@@ -262,6 +262,7 @@
       "remoteShared": "function"
     },
     "./federation-shared": {
+      "FEDERATION_EDITOR_KEY": "const",
       "FEDERATION_SHARED": "const",
       "FederationShare": "interface"
     }
