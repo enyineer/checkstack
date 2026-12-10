@@ -19,6 +19,7 @@ import {
 
 const ADMIN_RULE = {
   id: "secret.manage",
+  qualifiedId: "secrets.secret.manage",
   pluginId: "secrets",
   resource: "secret",
   level: "manage" as const,

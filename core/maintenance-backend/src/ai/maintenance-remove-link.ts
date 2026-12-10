@@ -1,11 +1,8 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   MaintenanceApi,
-  maintenanceAccess,
-  pluginMetadata,
-} from "@checkstack/maintenance-common";
+  maintenanceAccess } from "@checkstack/maintenance-common";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 
@@ -58,7 +55,7 @@ export function createMaintenanceRemoveLinkTool(): RegisteredAiTool<
     effect: "destructive",
     input: MaintenanceRemoveLinkInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, maintenanceAccess.maintenance.operate),
+      maintenanceAccess.maintenance.operate.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

@@ -1,13 +1,10 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   AutomationApi,
   UpdateAutomationInputSchema,
   automationAccess,
-  pluginMetadata as automationPluginMetadata,
   type Automation,
-  type UpdateAutomationInput,
-} from "@checkstack/automation-common";
+  type UpdateAutomationInput } from "@checkstack/automation-common";
 import {
   computeFieldDiff,
   type AiProposalPreview,
@@ -94,7 +91,7 @@ export function createAutomationUpdateTool(): RegisteredAiTool<
     effect: "mutate",
     input: UpdateAutomationInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(automationPluginMetadata, automationAccess.manage),
+      automationAccess.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

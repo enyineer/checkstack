@@ -1,16 +1,13 @@
 import type { InferClient } from "@checkstack/common";
 import {
   isAccessRuleSatisfied,
-  qualifyAccessRuleId,
 } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
 import {
   catalogAccess,
   catalogGroupTarget,
   catalogResourceTypes,
-  catalogSystemTarget,
-  pluginMetadata,
-} from "@checkstack/catalog-common";
+  catalogSystemTarget } from "@checkstack/catalog-common";
 import type {
   NotificationReadPrincipal,
   NotificationResourceAccessResolver,
@@ -51,14 +48,14 @@ function catalogTargetAccess(targetTypeId: string):
   if (targetTypeId === catalogSystemTarget.targetTypeId) {
     return {
       readRule: catalogAccess.system.read,
-      manageRuleId: qualifyAccessRuleId(pluginMetadata, catalogAccess.system.manage),
+      manageRuleId: catalogAccess.system.manage.qualifiedId,
       objectType: catalogResourceTypes.system,
     };
   }
   if (targetTypeId === catalogGroupTarget.targetTypeId) {
     return {
       readRule: catalogAccess.group.read,
-      manageRuleId: qualifyAccessRuleId(pluginMetadata, catalogAccess.group.manage),
+      manageRuleId: catalogAccess.group.manage.qualifiedId,
       objectType: catalogResourceTypes.group,
     };
   }
@@ -154,7 +151,7 @@ async function resolveGlobalReaders({
     }
   }
   if (unknown.length > 0) {
-    const readRuleId = qualifyAccessRuleId(pluginMetadata, readRule);
+    const readRuleId = readRule.qualifiedId;
     const [readers, managers] = await Promise.all([
       authClient.filterUsersByAccessRule({
         userIds: unknown,

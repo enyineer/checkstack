@@ -2004,15 +2004,9 @@ export const authContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
-    instanceAccess: {
-      objectRef: {
-        typeParam: "objectType",
-        idParam: "objectId",
-        // Sharing a resource with other teams is the OWNER's act (an editor
-        // changes the resource, an owner decides who else sees it).
-        action: "share",
-      },
-    },
+    // Sharing a resource with other teams is the OWNER's act (an editor
+    // changes the resource, an owner decides who else sees it).
+    instanceAccess: { by: "object", typeParam: "objectType", idParam: "objectId", action: "share" },
   })
     .input(
       z.object({
@@ -2050,15 +2044,9 @@ export const authContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
-    instanceAccess: {
-      objectRef: {
-        typeParam: "objectType",
-        idParam: "objectId",
-        // Sharing a resource with other teams is the OWNER's act (an editor
-        // changes the resource, an owner decides who else sees it).
-        action: "share",
-      },
-    },
+    // Sharing a resource with other teams is the OWNER's act (an editor
+    // changes the resource, an owner decides who else sees it).
+    instanceAccess: { by: "object", typeParam: "objectType", idParam: "objectId", action: "share" },
   })
     .route({ method: "DELETE" })
     .input(
@@ -2098,15 +2086,9 @@ export const authContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
-    instanceAccess: {
-      objectRef: {
-        typeParam: "objectType",
-        idParam: "objectId",
-        // Sharing a resource with other teams is the OWNER's act (an editor
-        // changes the resource, an owner decides who else sees it).
-        action: "share",
-      },
-    },
+    // Sharing a resource with other teams is the OWNER's act (an editor
+    // changes the resource, an owner decides who else sees it).
+    instanceAccess: { by: "object", typeParam: "objectType", idParam: "objectId", action: "share" },
   })
     .input(
       z.object({
@@ -2562,6 +2544,40 @@ export const authContract = {
       }),
     )
     .output(z.array(z.string())),
+
+  // The caller's READ SCOPE over one type, for a list endpoint that filters in
+  // its own database (`instanceAccess: { by: "listFilter" }`). A caller with the
+  // global rule gets `all` minus the team-private objects they hold no team grant
+  // on; a caller without it gets exactly the ids their team grants reach (direct,
+  // or inherited through a parent system). Omit `userId` for an anonymous caller.
+  resolveReadScope: proc({
+    docs: {
+      summary: "Resolve a principal's read scope over an object type (service only)",
+      description: "Backs the `listFilter` instance-access mode: returns either every object except some (`all` + `except`) or an explicit id list, which the owning plugin turns into a database filter before pagination. `hasGlobalAccess` is the caller's verdict on the type's global rule.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        userId: ResourceIdSchema.optional(),
+        userType: z.enum(["user", "application"]).optional(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        action: TeamActionSchema,
+        hasGlobalAccess: z.boolean(),
+      }),
+    )
+    .output(
+      z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("all"), except: z.array(z.string()) }),
+        z.object({ kind: z.literal("ids"), ids: z.array(z.string()) }),
+      ]),
+    ),
 
   // Every object id of `objectType` on which one of `teamIds` holds one of
   // `relations` (type-level `*` creator rows are never returned). Backs

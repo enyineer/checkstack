@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { defineAccessRule, defineResource } from "./access-utils";
-import type { InstanceAccessConfig } from "./access-utils";
+import type { InstanceAccess } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import {
   describeAccessRuleAction,
@@ -21,7 +21,7 @@ function procedure({
   instanceAccess,
 }: {
   access: ProcedureMetadata["access"];
-  instanceAccess?: InstanceAccessConfig;
+  instanceAccess?: InstanceAccess;
 }): ProcedureWithMeta {
   return {
     "~orpc": {
@@ -59,7 +59,7 @@ describe("describeWhoCanChange", () => {
           {
             procedure: procedure({
               access: [secretAccess.manage],
-              instanceAccess: { global: true },
+              instanceAccess: { by: "global" },
             }),
           },
         ],
@@ -71,7 +71,7 @@ describe("describeWhoCanChange", () => {
           {
             procedure: procedure({
               access: [secretAccess.manage],
-              instanceAccess: { idParam: "id" },
+              instanceAccess: { by: "id", param: "id" },
             }),
           },
         ],

@@ -1,13 +1,10 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   IncidentApi,
   incidentAccess,
-  pluginMetadata,
   AddIncidentLinkInputSchema,
   type AddIncidentLinkInput,
-  type IncidentLink,
-} from "@checkstack/incident-common";
+  type IncidentLink } from "@checkstack/incident-common";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 
@@ -51,7 +48,7 @@ export function createIncidentAddLinkTool(): RegisteredAiTool<
     effect: "mutate",
     input: AddIncidentLinkInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, incidentAccess.incident.operate),
+      incidentAccess.incident.operate.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

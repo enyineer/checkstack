@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ProcedureMetadata } from "@checkstack/common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { dependencyContract } from "./rpc-contract";
 import { dependencyAccess, dependencyResourceTypes } from "./access";
 
@@ -26,14 +27,9 @@ describe("dependencyContract instanceAccess wiring", () => {
   // getBulkWarnings — bulk record endpoint; keys ARE systemIds
   // -------------------------------------------------------------------------
   describe("getBulkWarnings", () => {
-    test("carries instanceAccess.recordKey = 'warnings'", () => {
+    test("is a record-keyed read on 'warnings'", () => {
       const meta = metaFor("getBulkWarnings");
-      expect(meta.instanceAccess).toEqual({ recordKey: "warnings" });
-    });
-
-    test("does not carry idParam (would clash with recordKey semantics)", () => {
-      const meta = metaFor("getBulkWarnings");
-      expect(meta.instanceAccess?.idParam).toBeUndefined();
+      expect(meta.instanceAccess).toEqual({ by: "record", key: "warnings" });
     });
   });
 
@@ -41,15 +37,9 @@ describe("dependencyContract instanceAccess wiring", () => {
   // getWarningsForSystem — single-system endpoint, input has systemId
   // -------------------------------------------------------------------------
   describe("getWarningsForSystem", () => {
-    test("carries instanceAccess.idParam = 'systemId'", () => {
+    test("authorizes on the 'systemId' input", () => {
       const meta = metaFor("getWarningsForSystem");
-      expect(meta.instanceAccess).toEqual({ idParam: "systemId" });
-    });
-
-    test("does not carry recordKey or listKey", () => {
-      const meta = metaFor("getWarningsForSystem");
-      expect(meta.instanceAccess?.recordKey).toBeUndefined();
-      expect(meta.instanceAccess?.listKey).toBeUndefined();
+      expect(meta.instanceAccess).toEqual({ by: "id", param: "systemId" });
     });
   });
 
@@ -57,9 +47,9 @@ describe("dependencyContract instanceAccess wiring", () => {
   // listSystemDependencies — already wired; regression guard
   // -------------------------------------------------------------------------
   describe("listSystemDependencies (existing wiring — regression guard)", () => {
-    test("carries instanceAccess.idParam = 'systemId'", () => {
+    test("authorizes on the 'systemId' input", () => {
       const meta = metaFor("listSystemDependencies");
-      expect(meta.instanceAccess).toEqual({ idParam: "systemId" });
+      expect(meta.instanceAccess).toEqual({ by: "id", param: "systemId" });
     });
   });
 
@@ -71,7 +61,7 @@ describe("dependencyContract instanceAccess wiring", () => {
   describe("listDependencies (the map, one capability with the per-system list)", () => {
     test("is deliberately unscoped (handler narrows edges to readable systems)", () => {
       const meta = metaFor("listDependencies");
-      expect(meta.instanceAccess).toEqual({ global: true });
+      expect(meta.instanceAccess).toEqual({ by: "global" });
     });
 
     test("is public and needs dependency.read, like the per-system list", () => {
@@ -95,27 +85,28 @@ describe("dependencyContract instanceAccess wiring", () => {
   // team needs the Editor role on the source AND the target.
   // -------------------------------------------------------------------------
   describe("createDependency parent-scopes on the source system", () => {
-    test("carries parentScope catalog.system manage on 'sourceSystemId'", () => {
+    test("carries a parent catalog.system manage gate on 'sourceSystemId'", () => {
       const meta = metaFor("createDependency");
       expect(meta.instanceAccess).toEqual({
-        parentScope: {
-          resourceType: "catalog.system",
-          action: "manage",
-          idParam: "sourceSystemId",
-        },
+        by: "parent",
+        type: catalogResourceTypes.system,
+        action: "manage",
+        idParam: "sourceSystemId",
       });
     });
   });
 
   describe("updateDependency / deleteDependency authorize the edge by its id", () => {
-    test("updateDependency uses idParam 'id'", () => {
+    test("updateDependency authorizes on the 'id' input", () => {
       expect(metaFor("updateDependency").instanceAccess).toEqual({
-        idParam: "id",
+        by: "id",
+        param: "id",
       });
     });
-    test("deleteDependency uses idParam 'id'", () => {
+    test("deleteDependency authorizes on the 'id' input", () => {
       expect(metaFor("deleteDependency").instanceAccess).toEqual({
-        idParam: "id",
+        by: "id",
+        param: "id",
       });
     });
     test("the edge resource type is the access rule's keyed type", () => {

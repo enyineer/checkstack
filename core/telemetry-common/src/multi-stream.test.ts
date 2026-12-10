@@ -1,48 +1,38 @@
 import { describe, expect, it } from "bun:test";
+import type { ReadScope } from "@checkstack/common";
 import {
   MAX_COUNTED_STREAMS,
   MAX_SCOPED_STREAMS,
   streamMatchesEnvironment,
-  STREAM_SCOPE_LIST_KEY,
   decideStreamReadScope,
   resolveStreamScopeCandidates,
-  streamReadPrincipalFromContext,
-  type StreamReadContext,
 } from "./multi-stream";
 
 /**
- * Behavioural drift guard for the handler-enforced multi-stream read
- * authorization (rlac.md: "behavioral tests are the drift guard"). The
- * middleware's `filterReadableIds` hook is simulated per principal kind:
- * a global read rule returns every id, a team grant returns the granted ids,
- * neither returns none, and a service never consults it.
+ * Behavioural drift guard for the multi-stream read authorization (rlac.md:
+ * "behavioral tests are the drift guard"). The middleware resolves the
+ * caller's read scope per principal kind: a global read rule is "all" (minus
+ * private streams without a grant), a team grant is the granted ids, neither
+ * is empty, and a service is unrestricted. A scope that was never resolved
+ * cannot reach the decision (the type requires one).
  */
 
 const ALL = ["s1", "s2", "s3"];
 
-function contextFor(
-  kind: "global" | "team" | "neither" | "service" | "no-hook",
-): StreamReadContext {
-  if (kind === "service") return { user: { type: "service" } };
-  if (kind === "no-hook") return { user: { type: "user" } };
-  const granted = kind === "global" ? ALL : kind === "team" ? ["s2"] : [];
-  return {
-    user: { type: "user" },
-    listAccess: {
-      [STREAM_SCOPE_LIST_KEY]: {
-        filterReadableIds: async ({ ids }) =>
-          ids.filter((id) => granted.includes(id)),
-      },
-    },
-  };
-}
+const SCOPES: Record<
+  "global" | "team" | "neither" | "service" | "global-private",
+  ReadScope
+> = {
+  global: { kind: "all", except: [] },
+  "global-private": { kind: "all", except: ["s3"] },
+  team: { kind: "ids", ids: ["s2"] },
+  neither: { kind: "ids", ids: [] },
+  service: { kind: "all", except: [] },
+};
 
-async function decide(
-  kind: Parameters<typeof contextFor>[0],
-  explicitIds: string[] = [],
-) {
+function decide(kind: keyof typeof SCOPES, explicitIds: string[] = []) {
   return decideStreamReadScope({
-    principal: streamReadPrincipalFromContext({ context: contextFor(kind) }),
+    readScope: SCOPES[kind],
     candidateIds: ALL,
     explicitIds,
   });
@@ -50,43 +40,43 @@ async function decide(
 
 describe("decideStreamReadScope", () => {
   it("a global read-rule holder reads every candidate", async () => {
-    const decision = await decide("global");
+    const decision = decide("global");
     expect(decision.authorizedIds).toEqual(ALL);
     expect(decision.deniedIds).toEqual([]);
   });
 
   it("a team-grant holder reads only the granted streams", async () => {
-    const decision = await decide("team", ["s1", "s2"]);
+    const decision = decide("team", ["s1", "s2"]);
     expect(decision.authorizedIds).toEqual(["s2"]);
     expect(decision.deniedIds).toEqual(["s1"]);
   });
 
   it("a caller with neither a rule nor a grant reads nothing", async () => {
-    const decision = await decide("neither", ["s3"]);
+    const decision = decide("neither", ["s3"]);
     expect(decision.authorizedIds).toEqual([]);
     expect(decision.deniedIds).toEqual(["s3"]);
   });
 
   it("a service reads every candidate without consulting grants", async () => {
-    const decision = await decide("service");
+    const decision = decide("service");
     expect(decision.authorizedIds).toEqual(ALL);
   });
 
-  it("fails closed when the read-visibility hook is missing", async () => {
-    const decision = await decide("no-hook", ["s1"]);
-    expect(decision.authorizedIds).toEqual([]);
-    expect(decision.deniedIds).toEqual(["s1"]);
+  it("a global-rule holder never reads a private stream without a grant", () => {
+    const decision = decide("global-private", ["s3"]);
+    expect(decision.authorizedIds).toEqual(["s1", "s2"]);
+    expect(decision.deniedIds).toEqual(["s3"]);
   });
 
   it("never reports an implicit (unnamed) stream as denied", async () => {
-    const decision = await decide("team");
+    const decision = decide("team");
     expect(decision.deniedIds).toEqual([]);
   });
 
   it("caps the scope and flags truncation", async () => {
     const many = Array.from({ length: MAX_SCOPED_STREAMS + 3 }, (_, i) => `x${i}`);
-    const decision = await decideStreamReadScope({
-      principal: { kind: "service" },
+    const decision = decideStreamReadScope({
+      readScope: SCOPES.service,
       candidateIds: many,
       explicitIds: [],
     });
@@ -207,8 +197,8 @@ describe("environment filter", () => {
 describe("count scope cap", () => {
   it("lets a count read cover more streams than a row read", async () => {
     const ids = Array.from({ length: 200 }, (_, i) => `s${i}`);
-    const decision = await decideStreamReadScope({
-      principal: { kind: "service" },
+    const decision = decideStreamReadScope({
+      readScope: SCOPES.service,
       candidateIds: ids,
       explicitIds: [],
       max: MAX_COUNTED_STREAMS,

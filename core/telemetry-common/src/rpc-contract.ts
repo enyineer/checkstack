@@ -55,7 +55,7 @@ export const telemetryContract = {
     operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.read],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
     .input(z.object({ signal: TelemetrySignalSchema.optional() }).optional())
     .output(z.object({ sourceTypes: z.array(SourceTypeDescriptorSchema) })),
@@ -81,7 +81,7 @@ export const telemetryContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
-    instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
   })
     .input(CreateTelemetrySourceSchema.extend({ teamId: OwningTeamIdSchema }))
     .output(
@@ -101,7 +101,7 @@ export const telemetryContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .route({ method: "PATCH" })
     .input(z.object({ id: SourceIdSchema, body: UpdateTelemetrySourceSchema }))
@@ -116,7 +116,7 @@ export const telemetryContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     deletes: { resourceType: telemetryResourceTypes.source, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -133,7 +133,7 @@ export const telemetryContract = {
     operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.read],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .input(z.object({ id: SourceIdSchema }))
     .output(TelemetrySourceSchema),
@@ -152,7 +152,7 @@ export const telemetryContract = {
     operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.read],
-    instanceAccess: { listKey: "sources" },
+    instanceAccess: { by: "listFilter" },
   })
     .input(
       z
@@ -185,7 +185,7 @@ export const telemetryContract = {
     operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.manage],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
     .input(z.object({ signal: TelemetrySignalSchema }))
     .output(z.object({ streams: z.array(BindableStreamSchema) })),
@@ -220,7 +220,7 @@ export const telemetryContract = {
     // rule's own `source-credential` type has no team grants), so a team that
     // owns a source cannot mint a token for it.
     access: [telemetryAccess.credential.manage],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({ id: SourceIdSchema }))
     .output(WebhookInfoSchema),
@@ -252,7 +252,7 @@ export const telemetryContract = {
     // rule's own `source-credential` type has no team grants), so a team that
     // owns a source cannot mint a token for it.
     access: [telemetryAccess.credential.manage],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({ id: SourceIdSchema }))
     .output(PushInfoSchema),
@@ -281,7 +281,7 @@ export const telemetryContract = {
     // An `operate` rule is satisfied by a team Responder-or-higher role, so this
     // stays open to global operators and to teams that can operate, manage or
     // create sources.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
     .input(TestSourceConfigInlineSchema)
     .output(TestSourceConfigResultSchema),
@@ -303,7 +303,7 @@ export const telemetryContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.operate],
-    instanceAccess: { idParam: "sourceId" },
+    instanceAccess: { by: "id", param: "sourceId" },
   })
     .input(TestExistingSourceSchema)
     .output(TestSourceConfigResultSchema),

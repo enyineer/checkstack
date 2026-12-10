@@ -13,7 +13,6 @@ import {
   CountAcrossStreamsSchema,
   MULTI_STREAM_ACCESS_NOTE,
   MULTI_STREAM_COUNT_ACCESS_NOTE,
-  STREAM_SCOPE_LIST_KEY,
   OwningTeamIdSchema,
 } from "@checkstack/telemetry-common";
 import {
@@ -71,7 +70,7 @@ export const metricstreamContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [metricstreamAccess.manage],
-    instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
   })
     .input(CreateMetricStreamSchema.extend({ teamId: OwningTeamIdSchema }))
     .output(MetricStreamSchema),
@@ -85,7 +84,7 @@ export const metricstreamContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [metricstreamAccess.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .route({ method: "PATCH" })
     .input(z.object({ id: MetricStreamIdSchema, body: UpdateMetricStreamSchema }))
@@ -100,7 +99,7 @@ export const metricstreamContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [metricstreamAccess.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     deletes: { resourceType: metricstreamResourceTypes.stream, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -119,7 +118,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { listKey: "streams" },
+    instanceAccess: { by: "listFilter" },
   }).output(z.object({ streams: z.array(MetricStreamSchema) })),
 
   /**
@@ -136,7 +135,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { listKey: "summaries" },
+    instanceAccess: { by: "listFilter" },
   }).output(ListStreamSummariesResultSchema),
 
   /** Read a single stream, authorized against the caller's grant on its id. */
@@ -149,7 +148,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .input(z.object({ id: MetricStreamIdSchema }))
     .output(MetricStreamSchema),
@@ -170,7 +169,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(z.array(StreamForPickerSchema)),
 
   // ==========================================================================
@@ -188,7 +187,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(ListMetricNamesSchema)
     .output(ListMetricNamesResultSchema),
@@ -209,7 +208,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    instanceAccess: { by: "listFilter" },
     accessNote: MULTI_STREAM_ACCESS_NOTE,
   })
     .input(ListMetricNamesAcrossStreamsSchema)
@@ -225,7 +224,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    instanceAccess: { by: "listFilter" },
     accessNote: MULTI_STREAM_COUNT_ACCESS_NOTE,
   })
     .input(CountAcrossStreamsSchema)
@@ -241,7 +240,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(ListLabelKeysSchema)
     .output(ListLabelKeysResultSchema),
@@ -261,7 +260,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(ListSystemLinksSchema)
     .output(ListSystemLinksResultSchema),
@@ -283,7 +282,7 @@ export const metricstreamContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [metricstreamAccess.manage],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
     accessNote: {
       summary:
         "beyond MANAGE on the stream, every system you ADD to the links must be " +
@@ -308,7 +307,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { listKey: "streams" },
+    instanceAccess: { by: "listFilter" },
   })
     .input(ListStreamsForSystemSchema)
     .output(ListStreamsForSystemResultSchema),
@@ -327,7 +326,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { listKey: "matches" },
+    instanceAccess: { by: "listFilter" },
   })
     .input(ListLinkedStreamStatusesSchema)
     .output(ListLinkedStreamStatusesResultSchema),
@@ -342,7 +341,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(ListLabelValuesSchema)
     .output(ListLabelValuesResultSchema),
@@ -357,7 +356,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(ListMetricSeriesSchema)
     .output(ListMetricSeriesResultSchema),
@@ -373,7 +372,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(GetMetricBucketsSchema)
     .output(GetMetricBucketsResultSchema),
@@ -387,7 +386,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(ListImportantEventsSchema)
     .output(ListImportantEventsResultSchema),
@@ -401,7 +400,7 @@ export const metricstreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(z.object({ streamId: MetricStreamIdSchema }))
     .output(StreamOverviewSchema),

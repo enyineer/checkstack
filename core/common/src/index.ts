@@ -13,6 +13,7 @@ export * from "./client-definition";
 export * from "./access-utils";
 export * from "./access-modes";
 export * from "./team-access";
+export * from "./read-scope";
 export * from "./capabilities";
 export * from "./icons";
 export * from "./transport-client";

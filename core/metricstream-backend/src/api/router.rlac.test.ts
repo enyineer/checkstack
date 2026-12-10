@@ -2,6 +2,7 @@ import { describe, it, expect, mock } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import type { RpcContext } from "@checkstack/backend-api";
+import { filterIdsByReadScope, type ReadScope } from "@checkstack/common";
 import {
   DEFAULT_METRIC_STREAM_CONFIG,
   type MetricStream,
@@ -9,6 +10,22 @@ import {
 import { createMetricstreamRouter } from "./router";
 import type { MetricstreamService } from "./service";
 import type { SystemLinksReadableAuthorizer } from "./system-links-auth";
+
+
+/** Applies a read scope to canned rows, as the service's query would. */
+function inScope<T extends { id: string }>({
+  scope,
+  items,
+}: {
+  scope?: ReadScope;
+  items: T[];
+}): T[] {
+  if (!scope) return items;
+  const readable = new Set(
+    filterIdsByReadScope({ scope, ids: items.map((item) => item.id) }),
+  );
+  return items.filter((item) => readable.has(item.id));
+}
 
 /**
  * RLAC partitioning tests. These exercise the FULL auth middleware (via `call`,
@@ -44,9 +61,11 @@ function stubService(
     createStream: async (input) => ({ ...stream("created-id", input.name) }),
     updateStream: notImplemented("updateStream"),
     deleteStream: async () => {},
-    listStreams: async () => ({ streams: [STREAM_1, STREAM_2] }),
-    listStreamSummaries: async () => ({
-      summaries: [
+    listStreams: async ({ scope } = {}) => ({
+      streams: inScope({ scope, items: [STREAM_1, STREAM_2] }),
+    }),
+    listStreamSummaries: async ({ scope } = {}) => ({
+      summaries: inScope({ scope, items: [
         {
           id: STREAM_1.id,
           lastReceivedAt: null,
@@ -63,7 +82,7 @@ function stubService(
           seriesCap: 5000,
           droppedSeriesCount: 0,
         },
-      ],
+      ] }),
     }),
     getStream: async ({ id }) => stream(id, "Some stream"),
     listStreamsForPicker: async () => [
@@ -100,17 +119,17 @@ function stubService(
     getStreamOverview: notImplemented("getStreamOverview"),
     listSystemLinks: async () => ({ systemIds: [] }),
     setSystemLinks: async () => {},
-    listStreamsForSystem: async () => ({
-      streams: [
+    listStreamsForSystem: async ({ scope }) => ({
+      streams: inScope({ scope, items: [
         { id: STREAM_1.id, name: STREAM_1.name },
         { id: STREAM_2.id, name: STREAM_2.name },
-      ],
+      ] }),
     }),
-    listLinkedStreamStatuses: async () => ({
-      matches: [
+    listLinkedStreamStatuses: async ({ scope }) => ({
+      matches: inScope({ scope, items: [
         { id: STREAM_1.id, name: STREAM_1.name, systemIds: ["sys-1"], lastImportantEvent: null },
         { id: STREAM_2.id, name: STREAM_2.name, systemIds: ["sys-1"], lastImportantEvent: null },
-      ],
+      ] }),
     }),
     ...overrides,
   };
@@ -139,6 +158,10 @@ function grantAuth(grantedIds: string[]): Partial<RpcContext> {
         async ({ objectIds }: { objectIds: string[] }) =>
           objectIds.filter((id) => granted.has(id)),
       ),
+      resolveReadScope: mock(async () => ({
+        kind: "ids" as const,
+        ids: [...granted],
+      })),
       hasAnyTypeGrant: mock(async () => ({ hasGrant: granted.size > 0 })),
     } as unknown as RpcContext["auth"],
   };

@@ -1,11 +1,9 @@
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import {
   automationAccess,
   automationResourceTypes,
-  automationRoutes,
-  pluginMetadata,
-} from "@checkstack/automation-common";
+  automationRoutes } from "@checkstack/automation-common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import {
   filterAccessibleIds,
@@ -95,7 +93,7 @@ export function deriveAutomationTriageDrafts({
     if (run.startedAt > group.newest.startedAt) group.newest = run;
     if (run.startedAt < group.oldest.startedAt) group.oldest = run;
   }
-  const linkRule = qualifyAccessRuleId(pluginMetadata, automationAccess.read);
+  const linkRule = automationAccess.read.qualifiedId;
   const drafts: TriageIssueDraft[] = [];
   for (const [key, { newest, oldest, count }] of groups) {
     if ((lastSuccess.get(key) ?? 0) > newest.startedAt.getTime()) continue;

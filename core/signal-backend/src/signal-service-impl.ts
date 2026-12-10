@@ -1,5 +1,4 @@
 import type { EventBus, Logger } from "@checkstack/backend-api";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type {
   Signal,
   SignalMessage,
@@ -117,7 +116,7 @@ export class SignalServiceImpl implements SignalService {
     userIds: string[],
     payload: T,
     pluginMetadata: { pluginId: string },
-    accessRule: { id: string }
+    accessRule: { qualifiedId: string }
   ): Promise<void> {
     if (userIds.length === 0) return;
 
@@ -128,8 +127,8 @@ export class SignalServiceImpl implements SignalService {
       return;
     }
 
-    // Construct fully-qualified access rule ID: ${pluginMetadata.pluginId}.${accessRule.id}
-    const qualifiedAccessRule = qualifyAccessRuleId(pluginMetadata, accessRule);
+    // The rule carries its fully-qualified id.
+    const qualifiedAccessRule = accessRule.qualifiedId;
 
     // Filter users via auth RPC. Best-effort like the send itself: if the auth
     // lookup transiently fails, skip the live nudge rather than fail the caller's

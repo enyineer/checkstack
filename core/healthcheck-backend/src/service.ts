@@ -24,7 +24,7 @@ import { evaluateCollectorAssertionOutcomes } from "./collector-assertions";
 import { notifyLinksChanged } from "./links-changed";
 import { summarizeRuns, type StatRun } from "./run-stats.logic";
 import type { ConfigService } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, ReadScope } from "@checkstack/common";
 import type { CatalogApi, Environment } from "@checkstack/catalog-common";
 import {
   notificationDefaultsConfigV1,
@@ -65,7 +65,7 @@ import {
   resolveSatelliteEnvironments,
 } from "./effective-environments";
 import { incrementHourlyAggregate } from "./realtime-aggregation";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
 import type {
   HealthCheckRegistry,
   SafeDatabase,
@@ -404,8 +404,10 @@ export class HealthCheckService {
     return configuration ? this.redactConfiguration(configuration) : undefined;
   }
 
-  async getConfigurationsRedacted(): Promise<HealthCheckConfiguration[]> {
-    const configurations = await this.getConfigurations();
+  async getConfigurationsRedacted({
+    scope,
+  }: { scope?: ReadScope } = {}): Promise<HealthCheckConfiguration[]> {
+    const configurations = await this.getConfigurations({ scope });
     return configurations.map((c) => this.redactConfiguration(c));
   }
 
@@ -675,8 +677,17 @@ export class HealthCheckService {
     return rows.map((row) => row.id);
   }
 
-  async getConfigurations(): Promise<HealthCheckConfiguration[]> {
-    const configs = await this.db.select().from(healthCheckConfigurations);
+  async getConfigurations({
+    scope,
+  }: { scope?: ReadScope } = {}): Promise<HealthCheckConfiguration[]> {
+    const configs = await this.db
+      .select()
+      .from(healthCheckConfigurations)
+      .where(
+        scope
+          ? readScopeSql({ scope, column: healthCheckConfigurations.id })
+          : undefined,
+      );
     return Promise.all(configs.map((c) => this.mapConfig(c)));
   }
 

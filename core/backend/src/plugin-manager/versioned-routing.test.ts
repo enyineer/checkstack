@@ -41,6 +41,8 @@ function buildContract({ deprecated }: { deprecated?: boolean } = {}) {
     whoami: proc({
       operationType: "query",
       userType: "public",
+      docs: { summary: "Test procedure" },
+      ai: { exclude: "Test fixture." },
       access: [],
       ...(deprecated
         ? { deprecated: { since: "1.2.0", removeIn: "v2", use: "multi.whoamiNext" } }
@@ -80,6 +82,9 @@ const anonymousAuth: AuthService = {
   },
   async listAccessibleObjectIds({ objectIds }) {
     return objectIds;
+  },
+  async resolveReadScope() {
+    return { kind: "all" as const, except: [] };
   },
   async filterPublicObjectIds({ objectIds }) {
     return objectIds;

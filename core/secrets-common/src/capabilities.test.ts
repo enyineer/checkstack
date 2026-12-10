@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 
 import { secretsAccess } from "./access";
 import { secretsCapabilities } from "./capabilities";
@@ -15,7 +15,7 @@ describe("secretsCapabilities", () => {
   it("claims every access rule of the plugin", () => {
     const claimed = new Set(capabilities.flatMap((c) => c.ruleIds));
     for (const rule of flattenAccessRules(secretsAccess)) {
-      expect(claimed.has(qualifyAccessRuleId(pluginMetadata, rule))).toBe(true);
+      expect(claimed.has(rule.qualifiedId)).toBe(true);
     }
   });
 

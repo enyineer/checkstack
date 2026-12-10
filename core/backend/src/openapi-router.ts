@@ -13,7 +13,7 @@ import type { AuthService } from "@checkstack/backend-api";
 import { isRuleGranted } from "@checkstack/common";
 import type {
   AccessRule,
-  InstanceAccessConfig,
+  InstanceAccess,
   AuthorizationSpec,
   ProcedureDeprecation,
 } from "@checkstack/common";
@@ -61,7 +61,7 @@ interface ExposedProcedureMeta {
 }
 
 type RawProcedureMeta = DocumentableMeta & {
-  instanceAccess?: InstanceAccessConfig;
+  instanceAccess?: InstanceAccess;
   accessNote?: { summary: string };
   access?: AccessRule[];
 };

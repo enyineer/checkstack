@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import type { AnyContractRouter } from "@orpc/contract";
-import { defineAccessRule, type AccessRule, type InstanceAccessConfig } from "@checkstack/common";
+import { defineAccessRule, type AccessRule, type InstanceAccess } from "@checkstack/common";
 import { buildMetadataLookup } from "./openapi-router";
 
 /**
@@ -17,7 +17,7 @@ function fakeContracts(
       pluginId: string;
       userType?: string;
       access?: AccessRule[];
-      instanceAccess?: InstanceAccessConfig;
+      instanceAccess?: InstanceAccess;
     }
   >,
 ): Map<string, AnyContractRouter> {
@@ -48,9 +48,7 @@ describe("openapi authorization metadata", () => {
           pluginId: "auth",
           userType: "authenticated",
           access: [rule("teams", "manage", "auth")],
-          instanceAccess: {
-            objectRef: { typeParam: "objectType", idParam: "objectId", action: "manage" },
-          },
+          instanceAccess: { by: "object", typeParam: "objectType", idParam: "objectId", action: "manage" },
         },
       }),
     );
@@ -59,7 +57,7 @@ describe("openapi authorization metadata", () => {
     expect(meta).toBeDefined();
     expect(meta?.accessRules).toEqual(["auth.teams.manage"]);
     expect(meta?.authorization?.globalRules).toEqual(["auth.teams.manage"]);
-    expect(meta?.authorization?.instance[0]?.mode).toBe("objectRef");
+    expect(meta?.authorization?.instance[0]?.mode).toBe("object");
     expect(meta?.authorization?.summary).toContain("`objectType`/`objectId`");
   });
 
@@ -69,13 +67,14 @@ describe("openapi authorization metadata", () => {
         getSystem: {
           pluginId: "catalog",
           userType: "authenticated",
-          access: [{ ...rule("system", "read", "catalog"), instanceAccess: { idParam: "systemId" } }],
+          access: [rule("system", "read", "catalog")],
+          instanceAccess: { by: "id", param: "systemId" },
         },
       }),
     );
 
     const meta = lookup.get("catalog.getSystem");
-    expect(meta?.authorization?.instance[0]?.mode).toBe("idParam");
+    expect(meta?.authorization?.instance[0]?.mode).toBe("id");
     expect(meta?.authorization?.summary).toContain("team read grant on the catalog.system");
   });
 

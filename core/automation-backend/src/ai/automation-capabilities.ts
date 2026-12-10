@@ -1,10 +1,7 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   AutomationApi,
-  automationAccess,
-  pluginMetadata as automationPluginMetadata,
-} from "@checkstack/automation-common";
+  automationAccess } from "@checkstack/automation-common";
 import {
   type GetCapabilitySchemaOutput,
   type ListCapabilitiesOutput,
@@ -25,10 +22,7 @@ import type { RegisteredAiTool } from "@checkstack/ai-backend";
  * client passed at call time, so handler-side authorization (access rules AND
  * per-resource/team scope) is enforced exactly as a direct UI/RPC call.
  */
-const AUTOMATION_READ_RULE = qualifyAccessRuleId(
-  automationPluginMetadata,
-  automationAccess.read,
-);
+const AUTOMATION_READ_RULE = automationAccess.read.qualifiedId;
 
 /**
  * A fully-derived catalog entry that ALSO carries its full config JSON Schema.

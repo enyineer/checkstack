@@ -82,6 +82,7 @@ mock.module(coreServicesPath, () => ({
       }: {
         objectIds: string[];
       }) => objectIds,
+      resolveReadScope: async () => ({ kind: "all" as const, except: [] }),
       filterPublicObjectIds: async ({
         objectIds,
       }: {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { defineResource } from "./access-utils";
-import type { InstanceAccessConfig } from "./access-utils";
+import type { InstanceAccess } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import type { ProcedureMetadata } from "./types";
 import {
@@ -25,7 +25,7 @@ function procedure({
   instanceAccess,
 }: {
   access: ProcedureMetadata["access"];
-  instanceAccess?: InstanceAccessConfig;
+  instanceAccess?: InstanceAccess;
 }): ProcedureWithMeta {
   return {
     "~orpc": {
@@ -217,15 +217,15 @@ describe("evaluateSettingsGate", () => {
     const global = procedure({ access: [secretAccess.manage] });
     const typeScoped = procedure({
       access: [secretAccess.manage],
-      instanceAccess: { typeScoped: {} },
+      instanceAccess: { by: "type" },
     });
     const create = procedure({
       access: [secretAccess.manage],
-      instanceAccess: { create: { teamIdParam: "teamId", idField: "name" } },
+      instanceAccess: { by: "create", teamIdParam: "teamId", idField: "name" },
     });
     const open = procedure({
       access: [secretAccess.read],
-      instanceAccess: { listKey: "secrets" },
+      instanceAccess: { by: "listFilter" },
     });
     const teamManager = principal({ manageableTypes: new Set([SECRET_TYPE]) });
     const ruleHolder = principal({ accessRules: ["secrets.secret.manage"] });

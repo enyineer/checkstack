@@ -1,11 +1,8 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   AutomationApi,
-  automationAccess,
-  pluginMetadata as automationPluginMetadata,
-} from "@checkstack/automation-common";
+  automationAccess } from "@checkstack/automation-common";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 
@@ -61,7 +58,7 @@ export function createAutomationDeleteTool(): RegisteredAiTool<
     effect: "destructive",
     input: AutomationDeleteInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(automationPluginMetadata, automationAccess.manage),
+      automationAccess.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

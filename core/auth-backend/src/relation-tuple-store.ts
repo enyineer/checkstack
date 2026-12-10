@@ -13,6 +13,7 @@ import {
   type InheritedAccess,
   type ObjectAccessAction,
   type ObjectTuple,
+  type ReadScope,
   type TeamAccessAction,
   type TeamRole,
 } from "@checkstack/common";
@@ -322,6 +323,55 @@ export class RelationTupleStore {
       action,
       hasGlobalAccess,
     });
+  }
+
+  /**
+   * The caller's READ SCOPE over `objectType` at `action`, for list endpoints
+   * that filter in their own database. Mirrors {@link decide} for every object:
+   *
+   * - team-granted ids = direct roles satisfying `action` plus roles reached
+   *   through a parent system (a team grant never restricts, it only adds);
+   * - a PRIVATE object (own marker, or every linked system private) closes the
+   *   global path, so it is readable only through a team role;
+   * - hence global caller: everything except the private objects with no team
+   *   role; non-global caller: exactly the team-granted ids.
+   *
+   * Set-based: one `listObjectsForTeams` (+ inheritance reads) and, only for a
+   * global caller, one `listPrivateObjectIds` (served by the caller from cache).
+   */
+  async resolveReadScope({
+    objectType,
+    userTeamIds,
+    action,
+    hasGlobalAccess,
+    loadPrivateIds,
+  }: {
+    objectType: string;
+    userTeamIds: string[];
+    action: TeamAccessAction;
+    hasGlobalAccess: boolean;
+    /** Private object ids of the type (cache-first in the router). */
+    loadPrivateIds: () => Promise<string[]>;
+  }): Promise<ReadScope> {
+    if (!hasGlobalAccess && userTeamIds.length === 0) {
+      return { kind: "ids", ids: [] };
+    }
+    const granted =
+      userTeamIds.length === 0
+        ? []
+        : await this.listObjectsForTeams({
+            objectType,
+            teamIds: userTeamIds,
+            relations: [...teamRolesSatisfying({ action })],
+            inheritedAction: action,
+          });
+    if (!hasGlobalAccess) return { kind: "ids", ids: granted };
+    const grantedSet = new Set(granted);
+    const privateIds = await loadPrivateIds();
+    return {
+      kind: "all",
+      except: privateIds.filter((id) => !grantedSet.has(id)),
+    };
   }
 
   /**

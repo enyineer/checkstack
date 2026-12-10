@@ -29,6 +29,8 @@ const echoContract = {
   echo: proc({
     operationType: "query",
     userType: "public",
+    docs: { summary: "Test procedure" },
+    ai: { exclude: "Test fixture." },
     access: [],
   })
     .input(
@@ -80,6 +82,9 @@ const anonymousAuth: AuthService = {
   },
   async listAccessibleObjectIds({ objectIds }) {
     return objectIds;
+  },
+  async resolveReadScope() {
+    return { kind: "all" as const, except: [] };
   },
   async filterPublicObjectIds({ objectIds }) {
     return objectIds;

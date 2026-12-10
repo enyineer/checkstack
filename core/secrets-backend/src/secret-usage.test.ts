@@ -16,7 +16,7 @@ const checks: SecretReferenceContributor = {
   kindLabel: "Health check",
   access: {
     pluginMetadata: { pluginId: "healthcheck" },
-    rule: { id: "configuration.read", resource: "configuration", level: "read" },
+    rule: { qualifiedId: "healthcheck.configuration.read", resource: "configuration", level: "read" },
   },
   async listReferences() {
     return [

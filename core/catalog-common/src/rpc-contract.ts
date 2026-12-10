@@ -155,7 +155,7 @@ export const catalogContract = {
     userType: "public",
     access: [catalogAccess.system.read],
     // Filters the systems array to those the caller has access to; each system has .id.
-    instanceAccess: { listKey: "systems" },
+    instanceAccess: { by: "listFilter" },
     accessNote: {
       summary:
         "group `systemIds` omit member systems the caller cannot read (counted in `hiddenSystemCount`).",
@@ -179,7 +179,7 @@ export const catalogContract = {
     userType: "public",
     access: [catalogAccess.system.read],
     // Output is { systems: SystemSchema[] }; each item has .id = system id.
-    instanceAccess: { listKey: "systems" },
+    instanceAccess: { by: "listFilter" },
   })
     .input(CatalogListFilterSchema)
     .output(z.object({ systems: z.array(SystemSchema) })),
@@ -193,7 +193,7 @@ export const catalogContract = {
     operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
   })
     .input(SystemIdInputSchema)
     .output(SystemSchema.nullable()),
@@ -213,7 +213,7 @@ export const catalogContract = {
     // "this read is not team-filtered" marker (the group WRITE procs mark
     // catalog.group scopable, so the boot validator requires an explicit
     // decision here).
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: {
       summary:
         "group `systemIds` omit member systems the caller cannot read (counted in `hiddenSystemCount`).",
@@ -237,7 +237,7 @@ export const catalogContract = {
     operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
     accessNote: {
       summary:
         "group `systemIds` omit member systems the caller cannot read (counted in `hiddenSystemCount`).",
@@ -259,7 +259,7 @@ export const catalogContract = {
     operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
     accessNote: {
       summary:
         "each section comes from a source the caller must be able to read for this system (health status, incidents, maintenance, dependencies, SLOs, anomalies, status pages); sources the caller may not read are listed in coverage.inaccessibleSources instead of being reported as clear; downstream systems the caller cannot read are counted in reach.hiddenDownstreamCount and never named.",
@@ -277,7 +277,7 @@ export const catalogContract = {
     operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
     accessNote: {
       summary:
         "entries from a source the caller may not read for this system are omitted and the source is listed in coverage.inaccessibleSources; automation runs, GitOps syncs and status pages are read with the caller's own permissions.",
@@ -315,7 +315,7 @@ export const catalogContract = {
     // grants (or falls back to global-manage), resolves the owning team from
     // `input.teamId`, and post-handler writes a teamOnly grant keyed by
     // `catalog.system` / `response.id`. idField "id" matches SystemSchema.id.
-    instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
   })
     .input(CreateSystemInputSchema)
     .output(SystemSchema),
@@ -348,7 +348,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateSystemInputSchema)
@@ -377,7 +377,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     deletes: { resourceType: catalogResourceTypes.system, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -401,7 +401,7 @@ export const catalogContract = {
     operationType: "query",
     userType: "authenticated",
     access: [catalogAccess.system.read],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
   })
     .input(SystemIdInputSchema)
     .output(z.array(SystemContactSchema)),
@@ -426,7 +426,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
   })
     .input(
       z.object({
@@ -477,7 +477,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
   })
     .route({ method: "DELETE" })
     .input(
@@ -502,7 +502,7 @@ export const catalogContract = {
     operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
   })
     .input(SystemIdInputSchema)
     .output(z.array(SystemLinkSchema)),
@@ -526,7 +526,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
   })
     .input(
       z.object({
@@ -568,7 +568,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
   })
     .route({ method: "PATCH" })
     .input(
@@ -605,7 +605,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
   })
     .route({ method: "DELETE" })
     .input(
@@ -643,13 +643,7 @@ export const catalogContract = {
     // owner grant for the created id. `alsoAcceptCreatorOf: ["catalog.system"]`
     // lets a caller who may create SYSTEMS also create groups (sibling
     // self-service) without a separate group creator grant.
-    instanceAccess: {
-      create: {
-        teamIdParam: "teamId",
-        idField: "id",
-        alsoAcceptCreatorOf: [catalogResourceTypes.system],
-      },
-    },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id", alsoAcceptCreatorOf: [catalogResourceTypes.system] },
   })
     .input(CreateGroupInputSchema)
     .output(GroupSchema),
@@ -675,7 +669,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.group.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateGroupInputSchema)
@@ -703,7 +697,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.group.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     deletes: { resourceType: catalogResourceTypes.group, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -735,7 +729,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.group.manage],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .route({ method: "PATCH" })
     .input(
@@ -776,7 +770,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
     accessNote: {
       summary:
         "the caller must also be able to READ the target group (NOT_FOUND otherwise), so team-private groups cannot be joined by outsiders.",
@@ -806,7 +800,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
   })
     .route({ method: "DELETE" })
     .input(
@@ -836,7 +830,7 @@ export const catalogContract = {
     // environment; guests only when the Anonymous role holds the read rule);
     // only WRITES are team-scoped. `global: true` is the deliberate
     // "not team-filtered" marker. The FIELDS are handler-scoped (accessNote).
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: {
       summary:
         "environment key/value fields (`metadata`) are returned only to callers who manage any system (and so may attach systems to every environment), hold the global environment-manage rule, or may edit that environment; others get `metadata: null` with `fieldsHidden: true`.",
@@ -855,7 +849,7 @@ export const catalogContract = {
     userType: "public",
     access: [catalogAccess.environment.read],
     // Read stays public (see listEnvironments); fields are handler-scoped.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: {
       summary:
         "environment key/value fields (`metadata`) are returned only to callers who manage any system (and so may attach systems to every environment), hold the global environment-manage rule, or may edit that environment; others get `metadata: null` with `fieldsHidden: true`.",
@@ -885,13 +879,7 @@ export const catalogContract = {
     // UpdateEnvironmentSchema's `.partial()` stays clean) and destructured out in
     // the handler. `alsoAcceptCreatorOf: ["catalog.system"]` lets a system
     // creator also create environments.
-    instanceAccess: {
-      create: {
-        teamIdParam: "teamId",
-        idField: "id",
-        alsoAcceptCreatorOf: [catalogResourceTypes.system],
-      },
-    },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id", alsoAcceptCreatorOf: [catalogResourceTypes.system] },
   })
     .input(CreateEnvironmentSchema.extend({
         teamId: ResourceIdSchema.optional().describe(
@@ -924,7 +912,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
-    instanceAccess: { idParam: "environmentId" },
+    instanceAccess: { by: "id", param: "environmentId" },
   })
     .route({ method: "PATCH" })
     .input(
@@ -957,7 +945,7 @@ export const catalogContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
-    instanceAccess: { idParam: "environmentId" },
+    instanceAccess: { by: "id", param: "environmentId" },
     deletes: { resourceType: catalogResourceTypes.environment, idParam: "environmentId" },
   })
     .route({ method: "DELETE" })
@@ -993,7 +981,7 @@ export const catalogContract = {
     // user, so a team's editor/owner grant on one environment must not let
     // that team change everyone's default. Only the GLOBAL environment-manage
     // rule authorizes it (`global: true` is enforced against global rules).
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(SetDefaultEnvironmentInputSchema)
     .output(SetDefaultEnvironmentOutputSchema),
@@ -1025,13 +1013,7 @@ export const catalogContract = {
     // not an environment-scoped one: attaching an environment to a system is
     // authorized by MANAGE on the parent SYSTEM (a system creator/manager may
     // attach any environment), independent of who owns the environment.
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "manage",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "manage", idParam: "systemId" },
   })
     .input(
       z.object({
@@ -1063,13 +1045,7 @@ export const catalogContract = {
     // This is a system-scoped read (a system's env memberships), not an
     // environment-scoped one. Scope by the parent system's read grant,
     // independent of who owns the environment.
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
     accessNote: {
       summary:
         "environment key/value fields (`metadata`) are returned only to callers who manage any system (and so may attach systems to every environment), hold the global environment-manage rule, or may edit that environment; others get `metadata: null` with `fieldsHidden: true`.",

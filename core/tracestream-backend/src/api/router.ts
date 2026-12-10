@@ -2,18 +2,16 @@ import { implement, ORPCError } from "@orpc/server";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
+  readScopeOf,
   type RpcContext,
 } from "@checkstack/backend-api";
 import {
-  pluginMetadata,
   tracestreamAccess,
-  tracestreamContract,
-} from "@checkstack/tracestream-common";
+  tracestreamContract } from "@checkstack/tracestream-common";
 import {
   callerHasGlobalRule,
   findUnattachableSystems,
 } from "@checkstack/catalog-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   authorizeStreamScope,
   MAX_COUNTED_STREAMS,
@@ -63,10 +61,12 @@ export function createTracestreamRouter({
       await service.deleteStream({ id: input.id });
     }),
 
-    listStreams: os.listStreams.handler(async () => service.listStreams()),
+    listStreams: os.listStreams.handler(async ({ context }) =>
+      service.listStreams({ scope: readScopeOf({ context }) }),
+    ),
 
-    listStreamSummaries: os.listStreamSummaries.handler(async () =>
-      service.listStreamSummaries(),
+    listStreamSummaries: os.listStreamSummaries.handler(async ({ context }) =>
+      service.listStreamSummaries({ scope: readScopeOf({ context }) }),
     ),
 
     getStream: os.getStream.handler(async ({ input }) =>
@@ -101,7 +101,7 @@ export function createTracestreamRouter({
       async ({ input, context }) => {
         const { streamIds, systemIds, environmentId, ...query } = input;
         const scope = await authorizeStreamScope({
-          context,
+          readScope: readScopeOf({ context }),
           scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
         });
@@ -117,7 +117,7 @@ export function createTracestreamRouter({
       async ({ input, context }) => {
         const { streamIds, systemIds, environmentId, from, to } = input;
         const scope = await authorizeStreamScope({
-          context,
+          readScope: readScopeOf({ context }),
           scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
           max: MAX_COUNTED_STREAMS,
@@ -134,7 +134,7 @@ export function createTracestreamRouter({
     listServicesAcrossStreams: os.listServicesAcrossStreams.handler(
       async ({ input, context }) => {
         const scope = await authorizeStreamScope({
-          context,
+          readScope: readScopeOf({ context }),
           scope: input,
           loadCandidates: (s) => service.resolveStreamScope(s),
         });
@@ -157,8 +157,8 @@ export function createTracestreamRouter({
       service.listImportantEvents(input),
     ),
 
-    findTraceById: os.findTraceById.handler(async ({ input }) =>
-      service.findTraceById(input),
+    findTraceById: os.findTraceById.handler(async ({ input, context }) =>
+      service.findTraceById({ ...input, scope: readScopeOf({ context }) }),
     ),
 
     // ── System links ────────────────────────────────────────────────────
@@ -193,10 +193,7 @@ export function createTracestreamRouter({
         nextSystemIds: requested,
         hasGlobalOverride: callerHasGlobalRule({
           user: context.user,
-          qualifiedRuleId: qualifyAccessRuleId(
-            pluginMetadata,
-            tracestreamAccess.manage,
-          ),
+          qualifiedRuleId: tracestreamAccess.manage.qualifiedId,
         }),
       });
       if (unmanageable.length > 0) {
@@ -210,12 +207,20 @@ export function createTracestreamRouter({
       });
     }),
 
-    listStreamsForSystem: os.listStreamsForSystem.handler(async ({ input }) =>
-      service.listStreamsForSystem(input),
+    listStreamsForSystem: os.listStreamsForSystem.handler(
+      async ({ input, context }) =>
+        service.listStreamsForSystem({
+          ...input,
+          scope: readScopeOf({ context }),
+        }),
     ),
 
     listLinkedStreamStatuses: os.listLinkedStreamStatuses.handler(
-      async ({ input }) => service.listLinkedStreamStatuses(input),
+      async ({ input, context }) =>
+        service.listLinkedStreamStatuses({
+          ...input,
+          scope: readScopeOf({ context }),
+        }),
     ),
   });
 }

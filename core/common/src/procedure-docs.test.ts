@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { foreignResourceType } from "./access-utils";
 import {
   auditContractDocs,
   auditProcedureDocs,
@@ -70,7 +71,7 @@ describe("procedureEffect", () => {
       procedureEffect({
         meta: {
           operationType: "mutation",
-          deletes: { resourceType: "a.b", idParam: "id" },
+          deletes: { resourceType: foreignResourceType({ qualified: "a.b" }), idParam: "id" },
         },
       }),
     ).toBe("destructive");
@@ -137,7 +138,7 @@ describe("resolveProcedureDocs", () => {
       meta: {
         ...base,
         operationType: "mutation",
-        deletes: { resourceType: "a.b", idParam: "id" },
+        deletes: { resourceType: foreignResourceType({ qualified: "a.b" }), idParam: "id" },
         docs: { summary: "Delete a thing" },
       },
     });

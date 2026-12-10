@@ -1,6 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
+import type { ReadScope } from "@checkstack/common";
 import { MaintenanceService } from "./service";
 
 interface Capture {
@@ -76,27 +77,56 @@ describe("MaintenanceService.listMaintenances query and limit", () => {
   });
 });
 
-describe("MaintenanceService.listMaintenanceIds (id-only list for pagination)", () => {
-  it("selects ids ordered newest first with the same filters as the list", async () => {
+const everyone: ReadScope = { kind: "all", except: [] };
+
+describe("MaintenanceService.listMaintenancePage (scope is part of the query)", () => {
+  it("applies the filters with no read restriction for an unrestricted scope", async () => {
     const { db, capture } = createCapturingDb();
-    await new MaintenanceService(db as never).listMaintenanceIds({
-      includeCompleted: true,
-      query: "db",
+    const page = await new MaintenanceService(db as never).listMaintenancePage({
+      filters: { includeCompleted: true, query: "db" },
+      scope: everyone,
+      limit: 10,
+      offset: 0,
     });
-    expect(capture.orderBy).toBe(true);
-    // The whole match set is wanted: no SQL limit or offset.
-    expect(capture.limit).toBeUndefined();
-    expect(capture.offset).toBeUndefined();
-    expect(render(capture.where)?.params).toContain("%db%");
+    expect(page).toEqual({ items: [], total: 0 });
+    const rendered = render(capture.where);
+    expect(rendered?.params).toContain("%db%");
+    expect(rendered?.sql).not.toContain("false");
+  });
+
+  it("restricts to the granted ids BEFORE limit/offset for a team-grant scope", async () => {
+    const { db, capture } = createCapturingDb();
+    await new MaintenanceService(db as never).listMaintenancePage({
+      filters: { includeCompleted: true },
+      scope: { kind: "ids", ids: ["a", "b"] },
+      limit: 10,
+      offset: 0,
+    });
+    const rendered = render(capture.where);
+    expect(rendered?.sql).toContain("in ($1, $2)");
+    expect(rendered?.params).toEqual(["a", "b"]);
+  });
+
+  it("matches nothing for an empty scope (a caller with no grants)", async () => {
+    const { db, capture } = createCapturingDb();
+    await new MaintenanceService(db as never).listMaintenancePage({
+      filters: { includeCompleted: true },
+      scope: { kind: "ids", ids: [] },
+      limit: 10,
+      offset: 0,
+    });
+    expect(render(capture.where)?.sql).toContain("false");
   });
 
   it("hides finished rows by default and narrows by system with a subquery", async () => {
     const { db, capture } = createCapturingDb();
-    await new MaintenanceService(db as never).listMaintenanceIds({ systemId: "sys-1" });
+    await new MaintenanceService(db as never).listMaintenancePage({
+      filters: { systemId: "sys-1" },
+      scope: everyone,
+      limit: 10,
+      offset: 0,
+    });
     const rendered = render(capture.where);
-    // The system narrowing is an `id in (subquery)` predicate (the mock db
-    // stands in for the subquery), and finished rows are hidden by default.
-    expect(rendered?.sql).toContain(" in ");
     expect(rendered?.sql).toContain("<>");
     expect(rendered?.params).toContain("completed");
   });

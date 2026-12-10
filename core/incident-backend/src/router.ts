@@ -4,14 +4,12 @@ import {
   incidentAccess,
   incidentContract,
   INCIDENT_UPDATED,
-  pluginMetadata as incidentPluginMetadata,
-  parseIncidentReference,
-  ListIncidentsInputSchema,
-} from "@checkstack/incident-common";
+  pluginMetadata as parseIncidentReference,
+  ListIncidentsInputSchema } from "@checkstack/incident-common";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
-  readableIdPage,
+  readScopeOf,
   Logger,
   type EventBus,
   type RpcContext,
@@ -25,9 +23,8 @@ import {
   callerHasGlobalRule,
   findUnattachableSystems,
 } from "@checkstack/catalog-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
-import type { InferClient } from "@checkstack/common";
+import { filterIdsByReadScope, type InferClient } from "@checkstack/common";
 import { notifyAffectedSystems } from "./notifications";
 import type {
   IncidentUpdate,
@@ -259,45 +256,28 @@ export function createRouter({
       const { limit, offset, ...filters } = ListIncidentsInputSchema.parse(
         rawInput ?? {},
       );
-      // Free-text searches are unbounded in shape, so they bypass the shared
-      // id-list cache instead of fragmenting it into one entry per term.
-      const listOrderedIds = () =>
-        filters.query
-          ? service.listIncidentIds(filters)
-          : cache.wrapList(filters, () => service.listIncidentIds(filters));
-      // The platform exposes `listAccess` for the `listKey` rule on every call:
-      // resolve the READABLE ordered ids first so `total` and the page are
-      // exact for team-scoped callers too (a SQL LIMIT before the read
-      // post-filter would return short pages and a wrong total). The
-      // post-filter still enforces on the final output.
-      const readable = context.listAccess?.items;
-      const { items, total } = await readableIdPage({
+      // The caller's read scope (global rule / team grants / private objects)
+      // is applied inside the query, so the page and `total` are exact.
+      const { items, total } = await service.listIncidentPage({
+        filters,
+        scope: readScopeOf({ context }),
         limit,
         offset,
-        listOrderedIds,
-        // Absent only if the contract drops `listKey`; then every row is
-        // readable and the platform post-filter is the sole gate.
-        // Private systems propagate in the platform's access decision
-        // (`filterReadableIds` already hides incidents attached only to
-        // systems the caller cannot reach), so nothing extra is filtered here.
-        filterReadableIds: async ({ ids }) =>
-          readable ? readable.filterReadableIds({ ids }) : ids,
-        // The ids were already narrowed by the list filters (status, resolved,
-        // system, query). The by-ids read must NOT re-apply the service default
-        // that hides resolved incidents, or a page of resolved rows loads empty.
-        loadRows: ({ ids }) =>
-          service.listIncidents({ ids, includeResolved: true }),
       });
       return { items, total, limit, offset };
     }),
 
-    resolveIncidentRefs: os.resolveIncidentRefs.handler(async ({ input }) => {
-      // Existence is checked here; READ permission is applied by the
-      // contract's `listKey: "incidents"` post-filter on the way out. An id
-      // that fails either test is simply absent from the response, so a
-      // deleted incident and an unreadable one look identical to the caller.
+    resolveIncidentRefs: os.resolveIncidentRefs.handler(async ({ input, context }) => {
+      // Existence is checked here; READ permission is the caller's read scope
+      // (a bounded id list, so it is applied in memory). An id that fails
+      // either test is simply absent from the response, so a deleted incident
+      // and an unreadable one look identical to the caller.
       const existing = await service.findExistingIncidentIds(input.ids);
-      return { incidents: existing.map((id) => ({ id })) };
+      const readable = filterIdsByReadScope({
+        scope: readScopeOf({ context }),
+        ids: existing,
+      });
+      return { incidents: readable.map((id) => ({ id })) };
     }),
 
     getIncident: os.getIncident.handler(async ({ input, context }) => {
@@ -380,7 +360,7 @@ export function createRouter({
 
     getBulkIncidentUpdates: os.getBulkIncidentUpdates.handler(
       async ({ input, context }) => {
-        // The contract's `listKey` post-filter drops incidents the caller may
+        // The contract's `record` post-filter drops incidents the caller may
         // not read (private systems propagate in the platform decision).
         const raw = await service.getBulkIncidentUpdates(input.incidentIds);
         // Mirror getIncident's per-incident audience filter (Item 3/5) so this
@@ -494,10 +474,7 @@ export function createRouter({
         nextSystemIds: input.systemIds,
         hasGlobalOverride: callerHasGlobalRule({
           user: context.user,
-          qualifiedRuleId: qualifyAccessRuleId(
-            incidentPluginMetadata,
-            incidentAccess.incident.manage,
-          ),
+          qualifiedRuleId: incidentAccess.incident.manage.qualifiedId,
         }),
       });
       if (denied.length > 0) {

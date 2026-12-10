@@ -6,7 +6,8 @@
  * `@checkstack/automation-common`, with parsed `definition`.
  */
 import { and, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { readScopeSql, type SafeDatabase } from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   type Automation,
@@ -34,6 +35,8 @@ export interface AutomationStore {
     query?: string;
     /** Restrict to these automation ids (an empty array matches nothing). */
     ids?: readonly string[];
+    /** The caller's read scope, applied in the query (before limit/offset). */
+    scope?: ReadScope;
     limit?: number;
     offset?: number;
   }): Promise<{ items: Automation[]; total: number }>;
@@ -175,6 +178,13 @@ export function createAutomationStore(
             ? inArray(automations.id, [...filter.ids])
             : sql`false`,
         );
+      }
+      if (filter.scope) {
+        const scoped = readScopeSql({
+          scope: filter.scope,
+          column: automations.id,
+        });
+        if (scoped) conditions.push(scoped);
       }
       if (filter.query) {
         // Escape LIKE wildcards so the user's text matches literally.

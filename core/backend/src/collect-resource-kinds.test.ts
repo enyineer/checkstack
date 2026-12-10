@@ -30,7 +30,7 @@ describe("collectResourceKinds", () => {
     const contract = {
       get: proc({
         access: [{ pluginId: "healthcheck", resource: "configuration" }],
-        instanceAccess: { idParam: "id" },
+        instanceAccess: { by: "id", param: "id" },
       }),
     };
     expect(collectResourceKinds([contract])).toEqual([
@@ -48,11 +48,11 @@ describe("collectResourceKinds", () => {
     const contract = {
       list: proc({
         access: [{ pluginId: "catalog", resource: "system" }],
-        instanceAccess: { listKey: "systems" },
+        instanceAccess: { by: "listFilter" },
       }),
       create: proc({
         access: [{ pluginId: "catalog", resource: "system" }],
-        instanceAccess: { create: { idField: "id" } },
+        instanceAccess: { by: "create", idField: "id" },
       }),
     };
     const kinds = collectResourceKinds([contract]);
@@ -70,16 +70,11 @@ describe("collectResourceKinds", () => {
     const contract = {
       list: proc({
         access: [{ pluginId: "incident", resource: "incident" }],
-        instanceAccess: { listKey: "incidents" },
+        instanceAccess: { by: "listFilter" },
       }),
       create: proc({
         access: [{ pluginId: "incident", resource: "incident" }],
-        instanceAccess: {
-          create: {
-            idField: "id",
-            parent: { resourceType: "catalog.system", idParam: "systemIds" },
-          },
-        },
+        instanceAccess: { by: "create", idField: "id", parent: { type: "catalog.system", idParam: "systemIds" } },
       }),
     };
     const kinds = collectResourceKinds([contract]);
@@ -96,16 +91,11 @@ describe("collectResourceKinds", () => {
     const contract = {
       createStandalone: proc({
         access: [{ pluginId: "healthcheck", resource: "healthcheck" }],
-        instanceAccess: { create: { idField: "id" } },
+        instanceAccess: { by: "create", idField: "id" },
       }),
       createForParent: proc({
         access: [{ pluginId: "healthcheck", resource: "healthcheck" }],
-        instanceAccess: {
-          create: {
-            idField: "id",
-            parent: { resourceType: "catalog.system", idParam: "systemId" },
-          },
-        },
+        instanceAccess: { by: "create", idField: "id", parent: { type: "catalog.system", idParam: "systemId" } },
       }),
     };
     const kinds = collectResourceKinds([contract]);
@@ -125,7 +115,7 @@ describe("collectResourceKinds", () => {
             resourceLabel: "Health check",
           },
         ],
-        instanceAccess: { idParam: "id" },
+        instanceAccess: { by: "id", param: "id" },
       }),
       list: proc({
         access: [
@@ -136,7 +126,7 @@ describe("collectResourceKinds", () => {
             resourceLabelPlural: "Dependencies",
           },
         ],
-        instanceAccess: { idParam: "id" },
+        instanceAccess: { by: "id", param: "id" },
       }),
     };
     const kinds = collectResourceKinds([contract]);
@@ -160,13 +150,13 @@ describe("collectResourceKinds", () => {
     const a = {
       create: proc({
         access: [{ pluginId: "slo", resource: "slo" }],
-        instanceAccess: { create: {} },
+        instanceAccess: { by: "create" },
       }),
     };
     const b = {
       get: proc({
         access: [{ pluginId: "catalog", resource: "system" }],
-        instanceAccess: { idParam: "id" },
+        instanceAccess: { by: "id", param: "id" },
       }),
     };
     const kinds = collectResourceKinds([a, b]);

@@ -2,19 +2,17 @@ import { implement, ORPCError } from "@orpc/server";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
+  readScopeOf,
   resolveActor,
   type RpcContext,
 } from "@checkstack/backend-api";
 import {
   logstreamAccess,
-  logstreamContract,
-  pluginMetadata,
-} from "@checkstack/logstream-common";
+  logstreamContract } from "@checkstack/logstream-common";
 import {
   callerHasGlobalRule,
   findUnattachableSystems,
 } from "@checkstack/catalog-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   authorizeStreamScope,
   MAX_COUNTED_STREAMS,
@@ -69,10 +67,12 @@ export function createLogstreamRouter({
       await service.deleteStream({ id: input.id });
     }),
 
-    listStreams: os.listStreams.handler(async () => service.listStreams()),
+    listStreams: os.listStreams.handler(async ({ context }) =>
+      service.listStreams({ scope: readScopeOf({ context }) }),
+    ),
 
-    listStreamSummaries: os.listStreamSummaries.handler(async () =>
-      service.listStreamSummaries(),
+    listStreamSummaries: os.listStreamSummaries.handler(async ({ context }) =>
+      service.listStreamSummaries({ scope: readScopeOf({ context }) }),
     ),
 
     getStream: os.getStream.handler(async ({ input }) =>
@@ -88,8 +88,12 @@ export function createLogstreamRouter({
       service.searchEvents(input),
     ),
 
-    findEventsByTraceId: os.findEventsByTraceId.handler(async ({ input }) =>
-      service.findEventsByTraceId(input),
+    findEventsByTraceId: os.findEventsByTraceId.handler(
+      async ({ input, context }) =>
+        service.findEventsByTraceId({
+          ...input,
+          scope: readScopeOf({ context }),
+        }),
     ),
 
     getSeverityBuckets: os.getSeverityBuckets.handler(async ({ input }) =>
@@ -113,7 +117,7 @@ export function createLogstreamRouter({
       async ({ input, context }) => {
         const { streamIds, systemIds, environmentId, ...query } = input;
         const scope = await authorizeStreamScope({
-          context,
+          readScope: readScopeOf({ context }),
           scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
         });
@@ -129,7 +133,7 @@ export function createLogstreamRouter({
       async ({ input, context }) => {
         const { streamIds, systemIds, environmentId, ...query } = input;
         const scope = await authorizeStreamScope({
-          context,
+          readScope: readScopeOf({ context }),
           scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
         });
@@ -145,7 +149,7 @@ export function createLogstreamRouter({
       async ({ input, context }) => {
         const { streamIds, systemIds, environmentId, from, to } = input;
         const scope = await authorizeStreamScope({
-          context,
+          readScope: readScopeOf({ context }),
           scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
           max: MAX_COUNTED_STREAMS,
@@ -163,7 +167,7 @@ export function createLogstreamRouter({
       async ({ input, context }) => {
         const { streamIds, systemIds, environmentId, ...query } = input;
         const scope = await authorizeStreamScope({
-          context,
+          readScope: readScopeOf({ context }),
           scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
         });
@@ -256,10 +260,7 @@ export function createLogstreamRouter({
         nextSystemIds: requested,
         hasGlobalOverride: callerHasGlobalRule({
           user: context.user,
-          qualifiedRuleId: qualifyAccessRuleId(
-            pluginMetadata,
-            logstreamAccess.manage,
-          ),
+          qualifiedRuleId: logstreamAccess.manage.qualifiedId,
         }),
       });
       if (unmanageable.length > 0) {
@@ -273,13 +274,20 @@ export function createLogstreamRouter({
       });
     }),
 
-    listStreamsForSystem: os.listStreamsForSystem.handler(async ({ input }) =>
-      service.listStreamsForSystem({ systemId: input.systemId }),
+    listStreamsForSystem: os.listStreamsForSystem.handler(
+      async ({ input, context }) =>
+        service.listStreamsForSystem({
+          systemId: input.systemId,
+          scope: readScopeOf({ context }),
+        }),
     ),
 
     listLinkedStreamStatuses: os.listLinkedStreamStatuses.handler(
-      async ({ input }) =>
-        service.listLinkedStreamStatuses({ systemIds: input.systemIds }),
+      async ({ input, context }) =>
+        service.listLinkedStreamStatuses({
+          systemIds: input.systemIds,
+          scope: readScopeOf({ context }),
+        }),
     ),
 
     listServiceNames: os.listServiceNames.handler(async ({ input }) =>

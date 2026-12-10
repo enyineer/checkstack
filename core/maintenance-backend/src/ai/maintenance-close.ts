@@ -1,12 +1,9 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   MaintenanceApi,
   maintenanceAccess,
-  pluginMetadata,
-  type MaintenanceWithSystems,
-} from "@checkstack/maintenance-common";
+  type MaintenanceWithSystems } from "@checkstack/maintenance-common";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 
@@ -58,7 +55,7 @@ export function createMaintenanceCloseTool(): RegisteredAiTool<
     effect: "mutate",
     input: MaintenanceCloseInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, maintenanceAccess.maintenance.operate),
+      maintenanceAccess.maintenance.operate.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

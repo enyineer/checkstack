@@ -1,13 +1,11 @@
-import { qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   healthCheckAccess,
   healthcheckRoutes,
   HEALTHCHECK_SIGNAL_SOURCE_ID,
-  pluginMetadata,
   type HealthcheckSignalStatuses,
-  type SystemHealthStatusResponse,
-} from "@checkstack/healthcheck-common";
+  type SystemHealthStatusResponse } from "@checkstack/healthcheck-common";
 import type {
   TriageIssueDraft,
   TriageSeverity,
@@ -73,10 +71,7 @@ export function deriveHealthcheckTriageDrafts({
   statuses: HealthcheckSignalStatuses;
 }): TriageIssueDraft[] {
   const drafts: TriageIssueDraft[] = [];
-  const linkRule = qualifyAccessRuleId(
-    pluginMetadata,
-    healthCheckAccess.configuration.manage,
-  );
+  const linkRule = healthCheckAccess.configuration.manage.qualifiedId;
 
   for (const [systemId, status] of Object.entries(statuses)) {
     if (!status) continue;

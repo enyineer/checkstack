@@ -21,23 +21,12 @@ function inputSchemaFor(procName: keyof typeof healthCheckContract): ZodType {
   return orpc.inputSchema;
 }
 
-interface InstanceAccessMeta {
-  idParam?: string;
-  listKey?: string;
-  recordKey?: string;
-  create?: { teamIdParam?: string; idField?: string };
-  parentScope?: {
-    resourceType?: string;
-    action?: string;
-    idParam?: string;
-    recordKey?: string;
-  };
-}
+type InstanceAccess = { by: string } & Record<string, unknown>;
 
 function metaFor(procName: keyof typeof healthCheckContract): {
   userType?: string;
   access?: unknown[];
-  instanceAccess?: InstanceAccessMeta;
+  instanceAccess?: InstanceAccess;
 } {
   const proc = healthCheckContract[procName] as unknown as Record<
     string,
@@ -47,7 +36,7 @@ function metaFor(procName: keyof typeof healthCheckContract): {
     meta?: {
       userType?: string;
       access?: unknown[];
-      instanceAccess?: InstanceAccessMeta;
+      instanceAccess?: InstanceAccess;
     };
   };
   return orpc.meta ?? {};
@@ -115,9 +104,7 @@ describe("healthcheck configuration-scoped procs carry the right instanceAccess"
   });
 
   test("getConfigurations filters its `configurations` list by item id", () => {
-    expect(metaFor("getConfigurations").instanceAccess).toEqual({
-      listKey: "configurations",
-    });
+    expect(metaFor("getConfigurations").instanceAccess).toEqual({ by: "listFilter" });
   });
 
   test("getConfiguration is handler-authorized (empty access, no declarative scoping)", () => {
@@ -144,9 +131,7 @@ describe("healthcheck configuration-scoped procs carry the right instanceAccess"
   });
 
   test("updateConfiguration keys the per-config check on its `id` input field", () => {
-    expect(metaFor("updateConfiguration").instanceAccess).toEqual({
-      idParam: "id",
-    });
+    expect(metaFor("updateConfiguration").instanceAccess).toEqual({ by: "id", param: "id" });
     // Input must carry both `id` and `body`.
     expect(
       inputSchemaFor("updateConfiguration").safeParse({
@@ -166,7 +151,7 @@ describe("healthcheck configuration-scoped procs carry the right instanceAccess"
 
   for (const procName of idObjectScoped) {
     test(`${String(procName)} keys the per-config check on \`id\` and takes \`{ id }\``, () => {
-      expect(metaFor(procName).instanceAccess).toEqual({ idParam: "id" });
+      expect(metaFor(procName).instanceAccess).toEqual({ by: "id", param: "id" });
       const schema = inputSchemaFor(procName);
       expect(schema.safeParse({ id: "cfg-1" }).success).toBe(true);
       // Breaking input reshape: a bare string id no longer validates.
@@ -184,7 +169,9 @@ describe("healthcheck configuration-scoped procs carry the right instanceAccess"
 describe("healthcheck createConfiguration is wired for create-mode team ownership", () => {
   test("carries instanceAccess.create keyed on teamId/id", () => {
     expect(metaFor("createConfiguration").instanceAccess).toEqual({
-      create: { teamIdParam: "teamId", idField: "id" },
+      by: "create",
+      teamIdParam: "teamId",
+      idField: "id",
     });
   });
 
@@ -282,10 +269,10 @@ describe("getBulkAssignedHealthCheckCounts gating (bulk badge, no N+1)", () => {
     const meta = metaFor("getBulkAssignedHealthCheckCounts");
     expect(meta.userType).toBe("authenticated");
     const ia = meta.instanceAccess;
-    expect(ia?.parentScope).toBeDefined();
-    expect(ia?.parentScope?.resourceType).toBe("catalog.system");
-    expect(ia?.parentScope?.action).toBe("read");
-    expect(ia?.parentScope?.recordKey).toBe("counts");
+    expect(ia).toBeDefined();
+    expect(ia?.type).toBe("catalog.system");
+    expect(ia?.action).toBe("read");
+    expect(ia?.key).toBe("counts");
     // No instance/list scoping fields - it is a record-keyed bulk read.
     expect(ia?.idParam).toBeUndefined();
     expect(ia?.listKey).toBeUndefined();

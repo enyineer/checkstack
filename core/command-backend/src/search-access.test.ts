@@ -2,7 +2,11 @@ import { describe, expect, it } from "bun:test";
 import { createFilterAccessibleIds } from "./search-access";
 
 const pluginMetadata = { pluginId: "catalog" };
-const rule = { id: "system.read", resource: "system", level: "read" as const };
+const rule = {
+  qualifiedId: "catalog.system.read",
+  resource: "system",
+  level: "read" as const,
+};
 const ids = ["public-1", "private-1", "team-1"];
 
 function fakeAuth({

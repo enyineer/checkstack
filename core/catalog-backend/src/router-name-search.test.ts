@@ -38,12 +38,18 @@ function makeRouter() {
     invalidateLinks: async () => {},
     scope: {} as CatalogCache["scope"],
   };
-  // select().from(systems) is awaitable and also chains where().orderBy().
+  // select().from(systems) is awaitable and also chains where().orderBy()
+  // (and .limit(), which the service now applies in SQL after the scope).
   const database = {
     select: mock(() => ({
       from: mock(() =>
         Object.assign(Promise.resolve(systems), {
-          where: () => ({ orderBy: () => Promise.resolve(systems) }),
+          where: () => ({
+            orderBy: () =>
+              Object.assign(Promise.resolve(systems), {
+                limit: (n: number) => Promise.resolve(systems.slice(0, n)),
+              }),
+          }),
         }),
       ),
     })),
@@ -73,7 +79,7 @@ describe("catalog listSystems name search", () => {
     expect(cachedLoads()).toBe(1);
   });
 
-  it("bypasses the cache for a name search and applies limit after narrowing", async () => {
+  it("bypasses the cache for a name search and applies the limit in the query", async () => {
     const { router, cachedLoads } = makeRouter();
     const result = await call(
       router.listSystems,

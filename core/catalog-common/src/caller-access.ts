@@ -1,6 +1,5 @@
-import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import { catalogAccess, catalogResourceTypes } from "./access";
-import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * The calling principal, structurally typed so this helper stays a pure leaf
@@ -70,7 +69,7 @@ export async function filterCatalogIdsForCaller({
   if (user?.type === "service") return new Set(unique);
 
   const rule = RULES[kind][action];
-  const qualifiedRuleId = qualifyAccessRuleId(pluginMetadata, rule);
+  const qualifiedRuleId = rule.qualifiedId;
 
   try {
     if (!user) {

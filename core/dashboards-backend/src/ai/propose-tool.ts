@@ -1,16 +1,13 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   CreateDashboardInputSchema,
   DashboardsApi,
   UpdateDashboardInputSchema,
   dashboardsAccess,
-  pluginMetadata,
   type Dashboard,
   type Panel,
-  describePublicAccessGap,
-} from "@checkstack/dashboards-common";
+  describePublicAccessGap } from "@checkstack/dashboards-common";
 import type { AiFieldDiff, AiProposalPreview } from "@checkstack/ai-common";
 import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
 import type { BuildingBlocksRegistry } from "../building-blocks";
@@ -201,7 +198,7 @@ export function createDashboardsProposeTool({
     effect: "mutate",
     input: DashboardsProposeInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, dashboardsAccess.dashboard.manage),
+      dashboardsAccess.dashboard.manage.qualifiedId,
     ],
     async dryRun({
       input,

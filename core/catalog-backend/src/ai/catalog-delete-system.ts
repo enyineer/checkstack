@@ -1,11 +1,8 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   CatalogApi,
-  catalogAccess,
-  pluginMetadata,
-} from "@checkstack/catalog-common";
+  catalogAccess } from "@checkstack/catalog-common";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 
@@ -65,7 +62,7 @@ export function createCatalogDeleteSystemTool(): RegisteredAiTool<
     effect: "destructive",
     input: CatalogDeleteSystemInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, catalogAccess.system.manage),
+      catalogAccess.system.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

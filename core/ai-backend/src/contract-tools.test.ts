@@ -11,6 +11,7 @@ const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "inc
 const listIncidents = proc({
   operationType: "query",
   userType: "authenticated",
+  docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: { effect: "read", description: "List incidents.", name: "incident.list" },
 }).input(z.object({}));
@@ -18,6 +19,7 @@ const listIncidents = proc({
 const getIncident = proc({
   operationType: "query",
   userType: "authenticated",
+  docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: {
     effect: "read",
@@ -28,6 +30,7 @@ const getIncident = proc({
 const deleteIncident = proc({
   operationType: "mutation",
   userType: "authenticated",
+  docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: { effect: "destructive", description: "Delete an incident." },
 }).input(z.object({ id: z.string() }));
@@ -58,6 +61,7 @@ function setup(initial: Record<string, Record<string, unknown>>) {
 const listRuns = proc({
   operationType: "query",
   userType: "authenticated",
+  docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: { effect: "read", description: "List runs." },
 })
@@ -141,6 +145,7 @@ describe("createContractToolSync", () => {
     access: [],
         operationType: "query",
         userType: "user",
+        docs: { summary: "Test procedure" },
         ai: { effect: "read", description: "List invoices." },
       }),
     });
@@ -163,6 +168,7 @@ describe("createContractToolSync", () => {
     access: [],
       operationType: "query",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       ai: { effect: "read", description: "New text.", name: "incident.list" },
     });
     contracts.set("incident", { listIncidents: reloaded });
@@ -189,12 +195,14 @@ describe("createContractToolSync", () => {
     access: [],
       operationType: "mutation",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       ai: { coveredBy: "automation.propose" },
     });
     const dangling = proc({
     access: [],
       operationType: "mutation",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       ai: { coveredBy: "automation.ghost" },
     });
     const { registry, sync, errors } = setup({
@@ -221,12 +229,14 @@ describe("createContractToolSync", () => {
       access: [],
       operationType: "mutation",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       ai: { coveredBy: "automation.propose" },
     });
     const user = proc({
       access: [],
       operationType: "query",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       ai: {
         effect: "read",
         description: "Use {{tool:automation.createAutomation}} to write.",
@@ -258,6 +268,7 @@ describe("createContractToolSync", () => {
     access: [],
       operationType: "mutation",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       ai: { coveredBy: "incident.list" },
     });
     const { sync } = setup({ incident: { listIncidents, covered } });
@@ -269,6 +280,7 @@ describe("createContractToolSync", () => {
     access: [],
       operationType: "query",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       ai: { effect: "read", description: "See {{tool:ghost.tool}}." },
     });
     const { sync, errors } = setup({ incident: { broken } });

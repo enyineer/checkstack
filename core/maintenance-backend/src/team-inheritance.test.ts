@@ -5,7 +5,9 @@ import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import {
   evaluateAccess,
   type ObjectAccessAction,
+  filterIdsByReadScope,
   type ObjectTuple,
+  type ReadScope,
 } from "@checkstack/common";
 import { createRouter } from "./router";
 
@@ -121,6 +123,35 @@ function fakeAuth(world: World) {
           }),
         ),
       ),
+    // The caller's read scope, shaped like `RelationTupleStore.resolveReadScope`:
+    // a global-rule holder sees everything except what the decision engine hides
+    // from them; anyone else sees exactly the objects their team roles reach.
+    resolveReadScope: (a: CheckArgs) => {
+      const known = new Set<string>();
+      for (const key of world.tuples.keys()) {
+        const [type, id] = key.split(":");
+        if (type === a.objectType && id) known.add(id);
+      }
+      if (a.objectType === MAINTENANCE) for (const id of world.links.keys()) known.add(id);
+      const visible = [...known].filter((id) =>
+        decide({
+          world,
+          userId: a.userId,
+          type: a.objectType,
+          id,
+          action: a.action,
+          hasGlobalAccess: a.hasGlobalAccess,
+        }),
+      );
+      return Promise.resolve(
+        a.hasGlobalAccess
+          ? {
+              kind: "all" as const,
+              except: [...known].filter((id) => !visible.includes(id)),
+            }
+          : { kind: "ids" as const, ids: visible },
+      );
+    },
     hasAnyTypeGrant: ({
       userId,
       objectType,
@@ -219,9 +250,21 @@ function build({ world }: { world: World }) {
       createdAt: new Date(),
       editedAt: null,
     })),
-    listMaintenanceIds: async () => [...rows.keys()],
-    listMaintenances: async (f?: { ids?: string[] }) =>
-      (f?.ids ?? []).map((id) => rows.get(id)!).filter(Boolean),
+    listMaintenancePage: async ({
+      scope,
+      limit,
+      offset,
+    }: {
+      scope: ReadScope;
+      limit: number;
+      offset: number;
+    }) => {
+      const ids = filterIdsByReadScope({ scope, ids: [...rows.keys()] });
+      return {
+        items: ids.slice(offset, offset + limit).map((id) => rows.get(id)!),
+        total: ids.length,
+      };
+    },
     findExistingMaintenanceIds: async (ids: string[]) =>
       ids.filter((id) => rows.has(id)),
   } as unknown as Parameters<typeof createRouter>[0]["service"];

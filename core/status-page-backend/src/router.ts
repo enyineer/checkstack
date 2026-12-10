@@ -2,14 +2,13 @@ import { implement, ORPCError } from "@orpc/server";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
+  readScopeOf,
   type RpcContext,
 } from "@checkstack/backend-api";
 import {
   statusPageAccess,
-  statusPageContract,
-  pluginMetadata,
-} from "@checkstack/status-page-common";
-import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
+  statusPageContract } from "@checkstack/status-page-common";
+import { isRuleGranted } from "@checkstack/common";
 import { CATALOG_SYSTEM_TYPE, findUnmanageableAddedSystems } from "./system-gate";
 import { statusPageHooks } from "./hooks";
 import {
@@ -36,8 +35,8 @@ export function createStatusPageRouter({
   subscriberService,
   internalUrl,
 }: StatusPageRouterDeps) {
-  const listStatusPages = os.listStatusPages.handler(async () => ({
-    pages: await service.list(),
+  const listStatusPages = os.listStatusPages.handler(async ({ context }) => ({
+    pages: await service.list({ scope: readScopeOf({ context }) }),
   }));
 
   const getStatusPage = os.getStatusPage.handler(async ({ input }) =>
@@ -45,7 +44,11 @@ export function createStatusPageRouter({
   );
 
   const listSystemReferences = os.listSystemReferences.handler(
-    async ({ input }) => service.listSystemReferences(input.systemId),
+    async ({ input, context }) =>
+      service.listSystemReferences({
+        systemId: input.systemId,
+        scope: readScopeOf({ context }),
+      }),
   );
 
   const createStatusPage = os.createStatusPage.handler(async ({ input }) => {
@@ -78,10 +81,7 @@ export function createStatusPageRouter({
             (!!user &&
               isRuleGranted({
                 granted: user.accessRules ?? [],
-                rule: qualifyAccessRuleId(
-                  pluginMetadata,
-                  statusPageAccess.page.manage,
-                ),
+                rule: statusPageAccess.page.manage.qualifiedId,
               })),
         });
         if (unmanageable.length > 0) {

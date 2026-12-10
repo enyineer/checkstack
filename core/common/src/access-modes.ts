@@ -2,49 +2,30 @@
  * Access-mode descriptor registry.
  *
  * Every `instanceAccess` mode is described ONCE here so the API documentation can
- * render each endpoint's real authorization automatically - and so a new mode
- * cannot be added to {@link InstanceAccessConfig} without also describing it (the
- * `ACCESS_MODE_KEYS` guard below is a COMPILE-TIME error otherwise).
+ * render each endpoint's real authorization automatically. The descriptor table
+ * is keyed by the `by` discriminant of {@link InstanceAccess}, so a new mode is a
+ * COMPILE-TIME error until it is described here.
  *
- * This module is PURE (no I/O). Runtime ENFORCEMENT still lives in
- * `autoAuthMiddleware` and boot VALIDATION in `validateContractInstanceAccess`;
- * both reference {@link ACCESS_MODE_KEYS} for the mode list so the three cannot
- * drift on WHICH modes exist. Consolidating enforcement into this registry is a
- * deliberate future step (it is the security-critical request path).
+ * This module is PURE (no I/O). Runtime ENFORCEMENT lives in `autoAuthMiddleware`
+ * and boot VALIDATION in `validateContractInstanceAccess`.
  */
 import {
   teamActionForLevel,
   type AccessRule,
-  type InstanceAccessConfig,
+  type InstanceAccess,
+  type InstanceAccessMode,
   type TeamAccessAction,
 } from "./access-utils";
 import { qualifyResourceType } from "./types";
 
-/**
- * The canonical list of every `instanceAccess` key. `satisfies` makes this a
- * COMPILE-TIME guard: adding a key to {@link InstanceAccessConfig} without adding
- * it here fails typecheck (the object literal below must be exhaustive), and the
- * `AllKeysCovered` assertion fails if this list omits any key.
- */
-export const ACCESS_MODE_KEYS = [
-  "global",
-  "idParam",
-  "listKey",
-  "recordKey",
-  "create",
-  "parentScope",
-  "bulkManage",
-  "typeScoped",
-  "objectRef",
-] as const satisfies readonly (keyof InstanceAccessConfig)[];
-
-export type AccessModeKey = (typeof ACCESS_MODE_KEYS)[number];
-
-// Compile-time exhaustiveness: if a new InstanceAccessConfig key is added but not
-// listed above, `Missing` is that key (not never) and this line fails to compile.
-type Missing = Exclude<keyof InstanceAccessConfig, AccessModeKey>;
-const _allKeysCovered: Missing extends never ? true : never = true;
-void _allKeysCovered;
+/** One rendered instance-authorization clause for the API docs. */
+export interface AuthzClause {
+  mode: InstanceAccessMode;
+  /** Human-readable fragment, phrased to follow "Allowed if you ... OR ". */
+  text: string;
+  /** Structured facts for machine consumers of `x-orpc-meta.authorization`. */
+  facts: Record<string, unknown>;
+}
 
 /** Context a descriptor needs to render its clause for ONE access rule. */
 export interface AccessModeDescribeContext {
@@ -56,158 +37,158 @@ export interface AccessModeDescribeContext {
   action: TeamAccessAction;
 }
 
-/** One rendered instance-authorization clause for the API docs. */
-export interface AuthzClause {
-  mode: AccessModeKey;
-  /** Human-readable fragment, phrased to follow "Allowed if you ... OR ". */
-  text: string;
-  /** Structured facts for machine consumers of `x-orpc-meta.authorization`. */
-  facts: Record<string, unknown>;
-}
+/** Extract the variant of {@link InstanceAccess} for one `by`. */
+type ModeOf<K extends InstanceAccessMode> = Extract<InstanceAccess, { by: K }>;
 
-export interface AccessModeDescriptor {
-  key: AccessModeKey;
+export interface AccessModeDescriptor<K extends InstanceAccessMode> {
+  by: K;
   /**
    * Render this mode's clause for a given rule + config, or `null` when the mode
    * contributes no instance clause (only `global`, the opt-out, does that).
    */
-  describe(
-    config: InstanceAccessConfig,
-    ctx: AccessModeDescribeContext,
-  ): AuthzClause | null;
+  describe(config: ModeOf<K>, ctx: AccessModeDescribeContext): AuthzClause | null;
 }
 
 const clause = (
-  mode: AccessModeKey,
+  mode: InstanceAccessMode,
   text: string,
   facts: Record<string, unknown>,
 ): AuthzClause => ({ mode, text, facts });
 
 /**
- * Descriptor per mode. The object literal key set is `AccessModeKey`, so it MUST
- * be exhaustive - a new mode key is a typecheck error until described here.
+ * Descriptor per mode. The mapped type is exhaustive over `by`, so a new mode is
+ * a typecheck error until described here.
  */
-export const ACCESS_MODE_DESCRIPTORS: Record<
-  AccessModeKey,
-  AccessModeDescriptor
-> = {
+export const ACCESS_MODE_DESCRIPTORS: {
+  [K in InstanceAccessMode]: AccessModeDescriptor<K>;
+} = {
   global: {
-    key: "global",
+    by: "global",
     // The deliberate opt-out: no instance dimension, only the global rule.
     describe: () => null,
   },
-  idParam: {
-    key: "idParam",
+  id: {
+    by: "id",
     describe: (cfg, ctx) =>
-      cfg.idParam
-        ? clause(
-            "idParam",
-            `you hold a team ${ctx.action} grant on the ${ctx.qualifiedResourceType} identified by \`${cfg.idParam}\``,
-            { resourceType: ctx.qualifiedResourceType, action: ctx.action, idParam: cfg.idParam },
-          )
-        : null,
+      clause(
+        "id",
+        `you hold a team ${ctx.action} grant on the ${ctx.qualifiedResourceType} identified by \`${cfg.param}\``,
+        { resourceType: ctx.qualifiedResourceType, action: ctx.action, idParam: cfg.param },
+      ),
   },
-  listKey: {
-    key: "listKey",
-    describe: (cfg, ctx) =>
-      cfg.listKey
-        ? clause(
-            "listKey",
-            `the \`${cfg.listKey}\` list is filtered to the ${ctx.qualifiedResourceType} you can ${ctx.action} (globally or via a team grant)`,
-            { resourceType: ctx.qualifiedResourceType, action: ctx.action, listKey: cfg.listKey, filter: true },
-          )
-        : null,
+  listFilter: {
+    by: "listFilter",
+    describe: (_cfg, ctx) =>
+      clause(
+        "listFilter",
+        `the list is scoped in the database to the ${ctx.qualifiedResourceType} you can ${ctx.action} (globally or via a team grant), before pagination`,
+        { resourceType: ctx.qualifiedResourceType, action: ctx.action, filter: true, queryLevel: true },
+      ),
   },
-  recordKey: {
-    key: "recordKey",
+  record: {
+    by: "record",
     describe: (cfg, ctx) =>
-      cfg.recordKey
-        ? clause(
-            "recordKey",
-            `the \`${cfg.recordKey}\` record is returned only if you can ${ctx.action} that ${ctx.qualifiedResourceType} (globally or via a team grant)`,
-            { resourceType: ctx.qualifiedResourceType, action: ctx.action, recordKey: cfg.recordKey, filter: true },
-          )
-        : null,
+      clause(
+        "record",
+        `the \`${cfg.key}\` record is returned only if you can ${ctx.action} that ${ctx.qualifiedResourceType} (globally or via a team grant)`,
+        { resourceType: ctx.qualifiedResourceType, action: ctx.action, recordKey: cfg.key, filter: true },
+      ),
   },
   create: {
-    key: "create",
+    by: "create",
     describe: (cfg, ctx) => {
-      if (!cfg.create) return null;
       const parts = [`a team create-capability grant for ${ctx.qualifiedResourceType}`];
-      if (cfg.create.parent) {
+      if (cfg.parent) {
         parts.push(
-          `a team role satisfying the rule's level (${ctx.action}) on the parent ${cfg.create.parent.resourceType} identified by \`${cfg.create.parent.idParam}\``,
+          `a team role satisfying the rule's level (${ctx.action}) on the parent ${cfg.parent.type} identified by \`${cfg.parent.idParam}\``,
         );
       }
-      if (cfg.create.alsoAcceptCreatorOf?.length) {
+      if (cfg.alsoAcceptCreatorOf?.length) {
         parts.push(
-          `a create-capability grant on a sibling type (${cfg.create.alsoAcceptCreatorOf.join(", ")})`,
+          `a create-capability grant on a sibling type (${cfg.alsoAcceptCreatorOf.join(", ")})`,
         );
       }
       return clause("create", `you have ${parts.join(", or ")}`, {
         resourceType: ctx.qualifiedResourceType,
-        parent: cfg.create.parent ?? null,
-        alsoAcceptCreatorOf: cfg.create.alsoAcceptCreatorOf ?? [],
+        parent: cfg.parent ?? null,
+        alsoAcceptCreatorOf: cfg.alsoAcceptCreatorOf ?? [],
       });
     },
   },
-  parentScope: {
-    key: "parentScope",
+  parent: {
+    by: "parent",
     describe: (cfg) => {
-      if (!cfg.parentScope) return null;
-      const ps = cfg.parentScope;
-      const action = ps.action ?? "read";
-      const idPath = ps.idParam ?? ps.recordKey;
+      const action = cfg.action ?? "read";
       return clause(
-        "parentScope",
-        `you can ${action} the parent ${ps.resourceType} identified by \`${idPath}\` (globally or via a team grant on the parent)`,
-        { parentResourceType: ps.resourceType, action, idParam: ps.idParam ?? null, recordKey: ps.recordKey ?? null },
+        "parent",
+        `you can ${action} the parent ${cfg.type} identified by \`${cfg.idParam}\` (globally or via a team grant on the parent)`,
+        { parentResourceType: cfg.type, action, idParam: cfg.idParam, recordKey: null },
       );
     },
   },
-  bulkManage: {
-    key: "bulkManage",
-    describe: (cfg, ctx) =>
-      cfg.bulkManage
-        ? clause(
-            "bulkManage",
-            `each id in \`${cfg.bulkManage.idsParam}\` is authorized independently — the operation applies only to the ${ctx.qualifiedResourceType} you can ${ctx.action} (globally or via a team grant); others are reported as forbidden`,
-            { resourceType: ctx.qualifiedResourceType, action: ctx.action, idsParam: cfg.bulkManage.idsParam, partition: true },
-          )
-        : null,
-  },
-  typeScoped: {
-    key: "typeScoped",
-    describe: (cfg, ctx) => {
-      if (!cfg.typeScoped) return null;
-      const action = cfg.typeScoped.action ?? ctx.action;
+  parentRecord: {
+    by: "parentRecord",
+    describe: (cfg) => {
+      const action = cfg.action ?? "read";
       return clause(
-        "typeScoped",
+        "parentRecord",
+        `you can ${action} the parent ${cfg.type} identified by \`${cfg.key}\` (globally or via a team grant on the parent)`,
+        { parentResourceType: cfg.type, action, idParam: null, recordKey: cfg.key },
+      );
+    },
+  },
+  bulk: {
+    by: "bulk",
+    describe: (cfg, ctx) =>
+      clause(
+        "bulk",
+        `each id in \`${cfg.idsParam}\` is authorized independently - the operation applies only to the ${ctx.qualifiedResourceType} you can ${ctx.action} (globally or via a team grant); others are reported as forbidden`,
+        { resourceType: ctx.qualifiedResourceType, action: ctx.action, idsParam: cfg.idsParam, partition: true },
+      ),
+  },
+  type: {
+    by: "type",
+    describe: (cfg, ctx) => {
+      const action = cfg.action ?? ctx.action;
+      return clause(
+        "type",
         `you hold ANY team grant for ${ctx.qualifiedResourceType} (a viewer/editor/owner grant on any instance, or a create-capability grant)`,
         { resourceType: ctx.qualifiedResourceType, action },
       );
     },
   },
-  objectRef: {
-    key: "objectRef",
+  object: {
+    by: "object",
     describe: (cfg) => {
-      if (!cfg.objectRef) return null;
-      const action = cfg.objectRef.action ?? "manage";
+      const action = cfg.action ?? "manage";
       return clause(
-        "objectRef",
-        `you can ${action} the object identified by \`${cfg.objectRef.typeParam}\`/\`${cfg.objectRef.idParam}\` (its own \`<type>.${action === "share" ? "manage" : action}\` rule, or a team role satisfying ${action} on it); team-private objects require a team grant`,
-        { typeParam: cfg.objectRef.typeParam, idParam: cfg.objectRef.idParam, action, dynamicType: true },
+        "object",
+        `you can ${action} the object identified by \`${cfg.typeParam}\`/\`${cfg.idParam}\` (its own \`<type>.${action === "share" ? "manage" : action}\` rule, or a team role satisfying ${action} on it); team-private objects require a team grant`,
+        { typeParam: cfg.typeParam, idParam: cfg.idParam, action, dynamicType: true },
       );
     },
   },
 };
+
+/** Render the clause for any {@link InstanceAccess} (dispatches on `by`). */
+export function describeInstanceAccess(
+  config: InstanceAccess,
+  ctx: AccessModeDescribeContext,
+): AuthzClause | null {
+  const descriptor = ACCESS_MODE_DESCRIPTORS[config.by] as AccessModeDescriptor<
+    typeof config.by
+  >;
+  return (
+    descriptor.describe as (c: InstanceAccess, x: AccessModeDescribeContext) => AuthzClause | null
+  )(config, ctx);
+}
 
 /** The subset of a procedure's metadata this module reads. */
 export interface AuthorizableMeta {
   userType?: string;
   access?: AccessRule[];
   /** Contract-level override applied to every access rule (bulk / objectRef). */
-  instanceAccess?: InstanceAccessConfig;
+  instanceAccess?: InstanceAccess;
   /**
    * Prose authorization note for HANDLER-enforced authz that no declarative mode
    * can express (rendered as an instance clause). See `ProcedureMetadata`.
@@ -250,24 +231,21 @@ export function buildAuthorizationSpec(
   const instance: AuthzClause[] = [];
 
   for (const rule of meta.access ?? []) {
-    const effective = meta.instanceAccess ?? rule.instanceAccess;
-    const qualifiedRuleId = `${pluginId}.${rule.id}`;
+    const effective = meta.instanceAccess;
+    const qualifiedRuleId = rule.qualifiedId;
     const qualifiedResourceType = qualifyResourceType(pluginId, rule.resource);
 
     // Holding the rule's own global grant always satisfies access.
     if (!globalRules.includes(qualifiedRuleId)) globalRules.push(qualifiedRuleId);
 
-    if (!effective || effective.global === true) continue;
+    if (!effective || effective.by === "global") continue;
 
-    for (const key of ACCESS_MODE_KEYS) {
-      if (key === "global" || effective[key] === undefined) continue;
-      const c = ACCESS_MODE_DESCRIPTORS[key].describe(effective, {
-        qualifiedRuleId,
-        qualifiedResourceType,
-        action: teamActionForLevel({ level: rule.level }),
-      });
-      if (c) instance.push(c);
-    }
+    const c = describeInstanceAccess(effective, {
+      qualifiedRuleId,
+      qualifiedResourceType,
+      action: teamActionForLevel({ level: rule.level }),
+    });
+    if (c) instance.push(c);
   }
 
   const handlerNote = meta.accessNote?.summary;

@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
+import { foreignResourceType } from "@checkstack/common";
 import { call, implement } from "@orpc/server";
 import { z } from "zod";
 import { autoAuthMiddleware, type RpcContext } from "./rpc";
@@ -11,17 +12,21 @@ import { proc } from "@checkstack/common";
 const contract = {
   remove: proc({
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [],
-    deletes: { resourceType: "widget.widget", idParam: "id" },
+    deletes: { resourceType: foreignResourceType({ qualified: "widget.widget" }), idParam: "id" },
   })
     .input(z.object({ id: z.string() }))
     .output(z.object({ ok: z.boolean() })),
   bulk: proc({
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [],
-    deletes: { resourceType: "widget.widget", resultsKey: "results" },
+    deletes: { resourceType: foreignResourceType({ qualified: "widget.widget" }), resultsKey: "results" },
   })
     .input(z.object({ ids: z.array(z.string()) }))
     .output(
@@ -31,6 +36,8 @@ const contract = {
     ),
   plain: proc({
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [],
   })

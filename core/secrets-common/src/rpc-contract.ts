@@ -44,7 +44,7 @@ export const secretsContract = {
     operationType: "query",
     userType: "authenticated",
     access: [secretsAccess.secret.read],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(z.array(secretListItemSchema)),
 
   /**
@@ -60,7 +60,7 @@ export const secretsContract = {
     operationType: "query",
     userType: "authenticated",
     access: [secretsAccess.secret.read],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(z.array(z.string())),
 
   /**
@@ -77,7 +77,7 @@ export const secretsContract = {
     operationType: "query",
     userType: "authenticated",
     access: [secretsAccess.secret.read],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
     accessNote: {
       summary:
         "each contributing plugin names only references in objects the caller " +
@@ -119,7 +119,7 @@ export const secretsContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
-    instanceAccess: { create: { teamIdParam: "teamId", idField: "name" } },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "name" },
   })
     .input(
       z.object({
@@ -169,7 +169,7 @@ export const secretsContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
-    instanceAccess: { idParam: "name" },
+    instanceAccess: { by: "id", param: "name" },
   })
     .input(
       z.object({
@@ -206,7 +206,7 @@ export const secretsContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
-    instanceAccess: { idParam: "name" },
+    instanceAccess: { by: "id", param: "name" },
   })
     .route({ method: "PATCH" })
     .input(
@@ -246,7 +246,7 @@ export const secretsContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
-    instanceAccess: { idParam: "name" },
+    instanceAccess: { by: "id", param: "name" },
   })
     .input(z.object({ name: secretNameSchema.describe("Name of the secret.") }))
     .output(z.object({ rotatedAt: z.date() })),
@@ -278,7 +278,7 @@ export const secretsContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
-    instanceAccess: { idParam: "name" },
+    instanceAccess: { by: "id", param: "name" },
     deletes: { resourceType: secretsResourceTypes.secret, idParam: "name" },
   })
     .route({ method: "DELETE" })
@@ -306,7 +306,7 @@ export const secretsContract = {
     operationType: "query",
     userType: "authenticated",
     access: [secretsAccess.secret.read],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(backendConfigDtoSchema),
 
   /**
@@ -337,7 +337,7 @@ export const secretsContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(setBackendConfigInputSchema)
     .output(z.object({ success: z.boolean() })),
@@ -366,7 +366,7 @@ export const secretsContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(
       z.object({

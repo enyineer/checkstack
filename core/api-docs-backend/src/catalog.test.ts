@@ -17,6 +17,7 @@ const contract = {
   listThings: proc({
     operationType: "query",
     userType: "authenticated",
+    docs: { summary: "List the things" },
     access: [listRule],
     ai: { effect: "read", description: "List the things. Use {{tool:demo.getThing}} for one." },
   })
@@ -25,8 +26,9 @@ const contract = {
   createThing: proc({
     operationType: "mutation",
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
     access: [manageRule],
-    instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
     docs: {
       summary: "Create a thing",
       sideEffects: ["Notifies the owning team."],

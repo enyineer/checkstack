@@ -103,7 +103,7 @@ describe("navigation-common AI exposure", () => {
       const meta = procedures[key]["~orpc"].meta;
       expect(meta.userType).toBe("user");
       expect(meta.access).toEqual([navigationAccess.findability]);
-      expect(meta.instanceAccess).toEqual({ global: true });
+      expect(meta.instanceAccess).toEqual({ by: "global" });
     }
   });
 });

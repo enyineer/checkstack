@@ -13,13 +13,10 @@ import {
   authContract,
   passwordSchema,
   authAccess,
-  pluginMetadata,
   isApplicationBindable,
   DEFAULT_MCP_WRITE_TOOLS_POLICY,
-  OAUTH_TOKEN_TTL_BOUNDS,
-} from "@checkstack/auth-common";
+  OAUTH_TOKEN_TTL_BOUNDS } from "@checkstack/auth-common";
 import {
-  qualifyAccessRuleId,
   isAccessRuleSatisfied,
   isRuleGranted,
   extractErrorMessage,
@@ -283,7 +280,7 @@ async function assertTeamManagementAccess({
 
   const hasGlobalManage = isRuleGranted({
     granted: user?.accessRules ?? [],
-    rule: qualifyAccessRuleId(pluginMetadata, authAccess.teams.manage),
+    rule: authAccess.teams.manage.qualifiedId,
   });
 
   if (hasGlobalManage) return; // Global manage allows all teams
@@ -552,7 +549,7 @@ export const createAuthRouter = (
     } else {
       const hasGlobalManage = isRuleGranted({
         granted: user?.accessRules ?? [],
-        rule: qualifyAccessRuleId(pluginMetadata, authAccess.teams.manage),
+        rule: authAccess.teams.manage.qualifiedId,
       });
       if (!hasGlobalManage) {
         let managesAnyTeam = false;
@@ -2764,6 +2761,28 @@ export const createAuthRouter = (
     },
   );
 
+  const resolveReadScope = os.resolveReadScope.handler(async ({ input }) => {
+    const userTeamIds =
+      input.userId && input.userType
+        ? await resolveUserTeamIds(input.userId, input.userType)
+        : [];
+    const scope = await tupleStore.resolveReadScope({
+      objectType: input.objectType,
+      userTeamIds,
+      action: input.action,
+      hasGlobalAccess: input.hasGlobalAccess,
+      loadPrivateIds: () =>
+        authCache.resolvePrivateObjectIds({
+          objectType: input.objectType,
+          loadIds: () =>
+            tupleStore.listPrivateObjectIds({ objectType: input.objectType }),
+        }),
+    });
+    return scope.kind === "all"
+      ? { kind: "all" as const, except: [...scope.except] }
+      : { kind: "ids" as const, ids: [...scope.ids] };
+  });
+
   // Cache-first: the shared entry this writes is the one `core/backend`'s
   // anonymous privacy filter reads; every privacy write invalidates it.
   const listPrivateObjectIds = os.listPrivateObjectIds.handler(
@@ -3682,6 +3701,7 @@ export const createAuthRouter = (
     canManageObjectAccess,
     check,
     listAccessibleObjectIds,
+    resolveReadScope,
     listObjectsForTeams,
     getObjectOwners,
     listPrivateObjectIds,

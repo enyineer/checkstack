@@ -3,12 +3,10 @@ import {
   type CatalogAccessAuth,
   type CatalogAccessCaller,
 } from "@checkstack/catalog-common";
-import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import {
-  pluginMetadata,
   sloAccess,
-  sloResourceTypes,
-} from "@checkstack/slo-common";
+  sloResourceTypes } from "@checkstack/slo-common";
 
 /**
  * Handler-enforced read visibility for the cross-system SLO lists
@@ -37,7 +35,7 @@ export async function readableObjectiveIds({
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Set();
   if (user?.type === "service") return new Set(unique);
-  const ruleId = qualifyAccessRuleId(pluginMetadata, sloAccess.slo.read);
+  const ruleId = sloAccess.slo.read.qualifiedId;
   try {
     if (!user) {
       const anon = await auth.getAnonymousAccessRules();

@@ -78,7 +78,7 @@ export const automationContract = {
     // PaginatedResult wraps items in `{ items: [...], total, limit, offset }`.
     // Each item has a string `.id` equal to the automation id used in grants
     // (resourceType "automation.automation", resourceId = automation.id).
-    instanceAccess: { listKey: "items" },
+    instanceAccess: { by: "listFilter" },
   })
     .input(
       PaginationInput.extend({
@@ -117,7 +117,7 @@ export const automationContract = {
     // Utility list — returns distinct group name strings, no automation instance
     // to scope on. Reachable by any team-scoped automation manager editing their
     // automation, so gate by ANY automation grant (typeScoped), not the global rule.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(z.object({ groups: z.array(z.string()) })),
 
   getAutomation: proc({
@@ -130,7 +130,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.read],
     // Single-resource pre-check: grants are keyed per-automation id.
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .input(
       z.object({
@@ -157,7 +157,7 @@ export const automationContract = {
     // Static template catalogue — no automation instance to scope on. A team
     // member who may CREATE automations opens the "new automation" picker, so
     // gate by ANY automation grant (creator included) rather than the global rule.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(AutomationTemplateSchema) })),
 
   createAutomation: proc({
@@ -180,7 +180,7 @@ export const automationContract = {
     // (resourceType="automation.automation", resourceId=<output.id>).
     // `idField: "id"` points to the top-level `id` on the AutomationSchema
     // output, which is the automation's UUID string.
-    instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
     accessNote: {
       summary:
         "additionally, if you set `runAs`, that service account must not hold " +
@@ -207,7 +207,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.manage],
     // UpdateAutomationInputSchema has `.id` — the automation being updated.
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     accessNote: {
       summary:
         "additionally, if you change `runAs` - or change the definition of an " +
@@ -235,7 +235,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.manage],
     // Single-resource pre-check: grants are keyed per-automation id.
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     deletes: { resourceType: automationResourceTypes.automation, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -267,7 +267,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.manage],
     // Single-resource pre-check: grants are keyed per-automation id.
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .input(
       z.object({
@@ -291,7 +291,7 @@ export const automationContract = {
     // Stateless validation utility — input is definition content, no automation
     // id. A team-scoped automation manager validates a draft in the editor, so
     // gate by ANY automation grant (typeScoped), not the global rule.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
     .input(ValidateDefinitionInputSchema)
     .output(ValidateDefinitionResultSchema),
@@ -327,7 +327,7 @@ export const automationContract = {
     // ManualRunInputSchema has `.automationId` — the automation being run.
     // Pre-check ensures the caller may operate (run) this specific automation;
     // a team grant authorizes operate at its manage level.
-    instanceAccess: { idParam: "automationId" },
+    instanceAccess: { by: "id", param: "automationId" },
   })
     .input(ManualRunInputSchema)
     .output(z.object({ runId: z.string() })),
@@ -347,13 +347,7 @@ export const automationContract = {
     // automation's runs iff they can read that automation. When `automationId`
     // is omitted (cross-automation "all runs" view) parentScope fails closed for
     // team-scoped callers, so only a global-read holder sees every automation's runs.
-    instanceAccess: {
-      parentScope: {
-        resourceType: automationResourceTypes.automation,
-        action: "read",
-        idParam: "automationId",
-      },
-    },
+    instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "read", idParam: "automationId" },
   })
     .input(ListRunsInputSchema)
     .output(PaginatedResult(AutomationRunSchema)),
@@ -369,7 +363,7 @@ export const automationContract = {
     access: [automationAccess.read],
     // Post-filter by the PARENT automation (each group's `id`): a team-scoped
     // caller sees only automations they can read.
-    instanceAccess: { listKey: "automations" },
+    instanceAccess: { by: "listFilter" },
   })
     .input(ListRunsForSystemInputSchema)
     .output(SystemAutomationRunsSchema),
@@ -387,13 +381,7 @@ export const automationContract = {
     // (always in the run-detail URL), and the handler additionally filters the
     // run fetch by it, so a caller cannot read another automation's run by
     // pairing its run id with an automationId they happen to hold a grant on.
-    instanceAccess: {
-      parentScope: {
-        resourceType: automationResourceTypes.automation,
-        action: "read",
-        idParam: "automationId",
-      },
-    },
+    instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "read", idParam: "automationId" },
   })
     .input(
       z.object({
@@ -437,13 +425,7 @@ export const automationContract = {
     // `automationId` and the handler filters the run fetch by it, so a caller
     // cannot cancel another automation's run by pairing its run id with an
     // automationId they hold a manage grant on.
-    instanceAccess: {
-      parentScope: {
-        resourceType: automationResourceTypes.automation,
-        action: "manage",
-        idParam: "automationId",
-      },
-    },
+    instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "manage", idParam: "automationId" },
   })
     .input(
       z.object({
@@ -467,7 +449,7 @@ export const automationContract = {
     access: [automationAccess.read],
     // Registry catalogue — no automation instance to scope on. Shown in the
     // editor, so gate by ANY automation grant (typeScoped), not the global rule.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(TriggerInfoSchema) })),
 
   listActions: proc({
@@ -481,7 +463,7 @@ export const automationContract = {
     access: [automationAccess.read],
     // Registry catalogue — no automation instance to scope on. Shown in the
     // editor, so gate by ANY automation grant (typeScoped), not the global rule.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(ActionInfoSchema) })),
 
   listArtifactTypes: proc({
@@ -495,7 +477,7 @@ export const automationContract = {
     access: [automationAccess.read],
     // Registry catalogue — no automation instance to scope on. Shown in the
     // editor, so gate by ANY automation grant (typeScoped), not the global rule.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(ArtifactTypeInfoSchema) })),
 
   // ─── Subscription-migration failures ──────────────────────────────────
@@ -516,7 +498,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.manage],
     // Admin utility — output ids are migration-failure record ids, not automation ids.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   }).output(
     z.object({
       items: z.array(
@@ -545,7 +527,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.manage],
     // input.id is a migration-failure record id, not an automation id.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(
       z.object({
@@ -584,7 +566,7 @@ export const automationContract = {
     // A team-scoped automation manager tests a script in the editor; authoring +
     // running a script is the same privilege, so gate by MANAGE capability on the
     // automation type (typeScoped manage), not the global rule.
-    instanceAccess: { typeScoped: { action: "manage" } },
+    instanceAccess: { by: "type", action: "manage" },
   })
     .input(ScriptTestInputSchema)
     .output(ScriptTestResultSchema),
@@ -607,13 +589,7 @@ export const automationContract = {
     // Scope by the PARENT automation: the caller passes the owning `automationId`
     // (the editor knows it) and the handler filters the run fetch by it, so a
     // caller cannot read another automation's run scope via a run id it does not own.
-    instanceAccess: {
-      parentScope: {
-        resourceType: automationResourceTypes.automation,
-        action: "read",
-        idParam: "automationId",
-      },
-    },
+    instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "read", idParam: "automationId" },
   })
     .input(ReplayScopeInputSchema)
     .output(ReplayScopeResultSchema),
@@ -631,13 +607,7 @@ export const automationContract = {
     access: [automationAccess.read],
     // Scope by the PARENT automation, exactly like getRun: the handler filters
     // the run fetch by the authorized automationId.
-    instanceAccess: {
-      parentScope: {
-        resourceType: automationResourceTypes.automation,
-        action: "read",
-        idParam: "automationId",
-      },
-    },
+    instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "read", idParam: "automationId" },
   })
     .input(ExplainRunInputSchema)
     .output(RunExplanationSchema),
@@ -651,13 +621,7 @@ export const automationContract = {
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
-    instanceAccess: {
-      parentScope: {
-        resourceType: automationResourceTypes.automation,
-        action: "read",
-        idParam: "automationId",
-      },
-    },
+    instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "read", idParam: "automationId" },
   })
     .input(CheckEventInputSchema)
     .output(EventCheckResultSchema),
@@ -671,13 +635,7 @@ export const automationContract = {
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
-    instanceAccess: {
-      parentScope: {
-        resourceType: automationResourceTypes.automation,
-        action: "read",
-        idParam: "automationId",
-      },
-    },
+    instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "read", idParam: "automationId" },
   })
     .input(ExampleScopeInputSchema.required({ automationId: true }))
     .output(ExampleScopeResultSchema),
@@ -693,7 +651,7 @@ export const automationContract = {
     access: [automationAccess.operate],
     // The step runs as the automation's service account, so authorize the
     // caller per automation at the operate level (same as manualRun).
-    instanceAccess: { idParam: "automationId" },
+    instanceAccess: { by: "id", param: "automationId" },
   })
     .input(StepTestInputSchema)
     .output(StepTestResultSchema),
@@ -716,7 +674,7 @@ export const automationContract = {
     // Stateless template rendering utility — no automation id in input. Used by
     // the editor's inline preview + playground, so gate by ANY automation grant
     // (typeScoped), not the global rule.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
     .input(
       z.object({

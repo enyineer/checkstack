@@ -1,6 +1,6 @@
-import { eq, and, or, inArray, ne, isNotNull, ilike, desc } from "drizzle-orm";
+import { eq, and, or, inArray, ne, isNotNull, ilike, desc, count } from "drizzle-orm";
 import { incidentsOpenedCounter } from "./usage-counter";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
 import type {
   AdvisoryLockService,
   SafeDatabase,
@@ -17,6 +17,7 @@ import {
   formatIncidentReference,
   incidentNumberFromSearch,
 } from "@checkstack/incident-common";
+import type { ReadScope } from "@checkstack/common";
 import type {
   IncidentWithSystems,
   IncidentDetail,
@@ -75,7 +76,7 @@ function escapeLikePattern({ value }: { value: string }): string {
   return value.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
 }
 
-/** Filters shared by the incident list and its id-only twin. */
+/** Filters of the incident list. */
 export interface IncidentListFilters {
   status?: IncidentStatus;
   systemId?: string;
@@ -197,34 +198,63 @@ export class IncidentService {
   }
 
   /**
-   * Ids of EVERY incident matching the filters, newest first. An id-only query
-   * (no joins, no row bodies) so the paginated list can resolve the readable
-   * set and an exact `total` cheaply, then load just one page of rows.
+   * One page of the incidents the caller may read, newest first, with an exact
+   * `total`. The caller's read scope is part of the query, so the page and the
+   * count are filtered BEFORE limit/offset (no short pages, no leaking total).
    */
-  async listIncidentIds(filters?: IncidentListFilters): Promise<string[]> {
+  async listIncidentPage({
+    filters,
+    scope,
+    limit,
+    offset,
+  }: {
+    filters?: IncidentListFilters;
+    scope: ReadScope;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: IncidentWithSystems[]; total: number }> {
     const { statusFilter, titleFilter } = buildIncidentListFilter({ filters });
-    const rows = await withScopedTransaction(this.db, (tx) =>
-      tx
-        .select({ id: incidents.id })
+    return withScopedTransaction(this.db, async (tx) => {
+      const where = and(
+        readScopeSql({ scope, column: incidents.id }),
+        filters?.systemId
+          ? inArray(
+              incidents.id,
+              tx
+                .select({ id: incidentSystems.incidentId })
+                .from(incidentSystems)
+                .where(eq(incidentSystems.systemId, filters.systemId)),
+            )
+          : undefined,
+        statusFilter,
+        titleFilter,
+      );
+      const [{ total } = { total: 0 }] = await tx
+        .select({ total: count() })
         .from(incidents)
-        .where(
-          and(
-            filters?.systemId
-              ? inArray(
-                  incidents.id,
-                  tx
-                    .select({ id: incidentSystems.incidentId })
-                    .from(incidentSystems)
-                    .where(eq(incidentSystems.systemId, filters.systemId)),
-                )
-              : undefined,
-            statusFilter,
-            titleFilter,
-          ),
-        )
-        .orderBy(desc(incidents.createdAt), desc(incidents.id)),
-    );
-    return rows.map((r) => r.id);
+        .where(where);
+      if (total === 0) return { items: [], total: 0 };
+      const rows = await tx
+        .select()
+        .from(incidents)
+        .where(where)
+        .orderBy(desc(incidents.createdAt), desc(incidents.id))
+        .limit(limit)
+        .offset(offset);
+      const systemsByIncident = await this.getSystemsByIncident(
+        tx,
+        rows.map((i) => i.id),
+      );
+      return {
+        total,
+        items: rows.map((i) => ({
+          ...i,
+          reference: formatIncidentReference({ number: i.number }),
+          description: i.description ?? undefined,
+          systemIds: systemsByIncident.get(i.id) ?? [],
+        })),
+      };
+    });
   }
 
   /**
@@ -299,7 +329,7 @@ export class IncidentService {
    * Which of these incident ids EXIST?
    *
    * The read-permission half of the answer is applied by the contract's
-   * `listKey` post-filter, so this only has to establish existence - a
+   * read scope, so this only has to establish existence - a
    * reference to a deleted incident must not become a link either.
    *
    * Selects the id column alone: the caller (viewability-aware mention

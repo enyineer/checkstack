@@ -1,3 +1,4 @@
+import type { ReadScope } from "@checkstack/common";
 /**
  * Storage PORTS: the ONLY surface the jobs, ingest and API areas see. Every
  * type here is a pure domain type (drawn from `@checkstack/tracestream-common`
@@ -178,8 +179,9 @@ export interface TraceWindowLatency {
 export interface StreamStore {
   /** Every stream's id + defaulted policy (maintenance jobs iterate these). */
   listPolicies(): Promise<StreamPolicy[]>;
-  list(): Promise<TraceStream[]>;
-  listForPicker(): Promise<StreamForPicker[]>;
+  /** `scope`: the caller's read scope, applied in the query (absent = every stream). */
+  list(args?: { scope?: ReadScope }): Promise<TraceStream[]>;
+  listForPicker(args?: { scope?: ReadScope }): Promise<StreamForPicker[]>;
   /** Id, name and environment of every stream (multi-stream scope resolution). */
   listForScope(): Promise<
     { id: string; name: string; environmentId: string | null }[]
@@ -292,6 +294,8 @@ export interface TraceSummaryStore {
   /** Cross-stream jump-to-trace: every stream holding this trace id. */
   findByTraceId(args: {
     traceId: string;
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
   }): Promise<{ streamId: string; summary: TraceSummary }[]>;
   /**
    * Unretained trace ids whose last span is older than `cutoff` and whose
@@ -509,9 +513,13 @@ export interface SystemLinkStore {
   }): Promise<void>;
   /**
    * Streams linked to one system, id+name, for the catalog system page. `id` is
-   * the STREAM id (the field the `listKey` RLAC filter keys on).
+   * the STREAM id (the id the caller's read scope is applied to).
    */
-  listStreamsForSystem(args: { systemId: string }): Promise<LinkedStream[]>;
+  listStreamsForSystem(args: {
+    systemId: string;
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
+  }): Promise<LinkedStream[]>;
   /**
    * The systems each stream is linked to (ONE set-based query): the `parentsOf`
    * half of the team-access inheritance edge. Unlinked streams are absent.
@@ -536,11 +544,13 @@ export interface SystemLinkStore {
    * of `systemIds`, its name, the subset of the requested systems it links to,
    * and its newest important event at/after `since` (the 24h window) if any.
    * Computed set-based across all streams (no per-stream N+1). `id` is the
-   * STREAM id (listKey).
+   * STREAM id.
    */
   listLinkedStreamStatuses(args: {
     systemIds: string[];
     since: Date;
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
   }): Promise<LinkedStreamStatus[]>;
   deleteAllForStream(args: { streamId: string }): Promise<void>;
 }

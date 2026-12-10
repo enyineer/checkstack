@@ -1,12 +1,9 @@
 import { SDK_EDITOR_BUNDLE_DTS } from "@checkstack/sdk/editor-bundle";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import { resolveActiveSandboxPolicy } from "@checkstack/backend-api";
 import {
   HealthCheckApi,
   CollectorScriptTestInputSchema,
-  healthCheckAccess,
-  pluginMetadata as healthcheckPluginMetadata,
-} from "@checkstack/healthcheck-common";
+  healthCheckAccess } from "@checkstack/healthcheck-common";
 import {
   GetScriptContextOutputSchema,
   TestScriptInputSchema,
@@ -26,10 +23,7 @@ import { z } from "zod";
  * cross-context tools needed one because they fanned out to multiple plugins;
  * these only ever handle healthcheck contexts).
  */
-const HEALTHCHECK_MANAGE_RULE = qualifyAccessRuleId(
-  healthcheckPluginMetadata,
-  healthCheckAccess.configuration.manage,
-);
+const HEALTHCHECK_MANAGE_RULE = healthCheckAccess.configuration.manage.qualifiedId;
 
 /** The two healthcheck script contexts this plugin's tools handle. */
 const HealthcheckScriptContextSchema = z.enum([

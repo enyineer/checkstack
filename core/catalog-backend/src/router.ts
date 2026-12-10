@@ -1,15 +1,18 @@
 import { implement, ORPCError } from "@orpc/server";
 import { catalogHooks } from "./hooks";
-import { autoAuthMiddleware, correlationMiddleware, type RpcContext } from "@checkstack/backend-api";
+import {
+  autoAuthMiddleware,
+  correlationMiddleware,
+  readScopeOf,
+  type RpcContext,
+} from "@checkstack/backend-api";
 import {
   catalogContract,
   catalogSystemTarget,
   catalogGroupTarget,
   CATALOG_CHANGED,
   type SystemContact,
-  scopeEnvironmentFieldsForCaller,
-  filterCatalogIdsForCaller,
-} from "@checkstack/catalog-common";
+  scopeEnvironmentFieldsForCaller } from "@checkstack/catalog-common";
 import { type SignalService } from "@checkstack/signal-common";
 import { EntityService } from "./services/entity-service";
 import { isUniqueViolation } from "./services/pg-errors";
@@ -17,7 +20,11 @@ import type { SafeDatabase, Logger } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import { NotificationApi } from "@checkstack/notification-common";
 import { AuthApi } from "@checkstack/auth-common";
-import { extractErrorMessage, type InferClient } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  filterIdsByReadScope,
+  type InferClient,
+} from "@checkstack/common";
 import { eq } from "drizzle-orm";
 import { GitOpsApi } from "@checkstack/gitops-common";
 import type { CatalogCache } from "./cache";
@@ -242,10 +249,18 @@ export const createCatalogRouter = ({
     const topology = await cache.wrapEntities(async () =>
       entityService.getEntitiesTopology(),
     );
-    // `systems` is narrowed by the listKey post-filter; group memberships
+    // `systems` is narrowed to the caller's read scope; group memberships
     // must not disclose the ids of systems the caller cannot read either.
+    const scope = readScopeOf({ context });
+    const systemIds = new Set(
+      filterIdsByReadScope({
+        scope,
+        ids: topology.systems.map((system) => system.id),
+      }),
+    );
     return {
       ...topology,
+      systems: topology.systems.filter((system) => systemIds.has(system.id)),
       groups: await scopeGroupsForCaller({
         user: context.user,
         auth: context.auth,
@@ -256,31 +271,35 @@ export const createCatalogRouter = ({
 
   const listSystems = os.listSystems.handler(async ({ input, context }) => {
     const { query, limit } = input ?? {};
+    const scope = readScopeOf({ context });
     // Unfiltered fast path: the caller-independent cached list (the dashboard
-    // hot path). Existing callers send no input and land here unchanged.
+    // hot path), narrowed to the caller's read scope. Existing callers send no
+    // input and land here unchanged.
     if (!query?.trim() && limit === undefined) {
-      return cache.wrapSystems(async () => {
+      const cached = await cache.wrapSystems(async () => {
         const systems = await entityService.getSystems();
         return {
           systems,
         };
       });
+      const readable = new Set(
+        filterIdsByReadScope({
+          scope,
+          ids: cached.systems.map((system) => system.id),
+        }),
+      );
+      return { systems: cached.systems.filter((s) => readable.has(s.id)) };
     }
-    // Name search / cap: the name match runs in SQL (ordered by name). `limit`
-    // is applied AFTER narrowing to systems the caller can read, so unreadable
-    // rows can never consume it (the listKey post-filter then runs on the
-    // already-narrowed list and is a no-op).
-    const matched = await entityService.getSystems({ query, ordered: true });
-    if (limit === undefined) return { systems: matched };
-    const readable = await filterCatalogIdsForCaller({
-      user: context.user,
-      auth: context.auth,
-      kind: "system",
-      ids: matched.map((system) => system.id),
+    // Name search / cap: the name match AND the read scope run in SQL (ordered
+    // by name), so `limit` is applied to readable rows only and unreadable rows
+    // can never consume it.
+    const systems = await entityService.getSystems({
+      query,
+      ordered: true,
+      scope,
+      limit,
     });
-    return {
-      systems: matched.filter((system) => readable.has(system.id)).slice(0, limit),
-    };
+    return { systems };
   });
 
   const getSystem = os.getSystem.handler(async ({ input }) =>

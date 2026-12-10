@@ -1,4 +1,4 @@
-import { qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import {
   anomalyAccess,
   deriveAnomalySignals,
@@ -8,9 +8,7 @@ import {
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   healthCheckAccess,
-  healthcheckRoutes,
-  pluginMetadata as healthcheckMetadata,
-} from "@checkstack/healthcheck-common";
+  healthcheckRoutes } from "@checkstack/healthcheck-common";
 import type {
   TriageIssueDraft,
   TriageSeverity,
@@ -43,10 +41,7 @@ export function deriveAnomalyTriageDrafts({
 }: {
   rows: AnomalySignalRow[];
 }): TriageIssueDraft[] {
-  const linkRule = qualifyAccessRuleId(
-    healthcheckMetadata,
-    healthCheckAccess.configuration.manage,
-  );
+  const linkRule = healthCheckAccess.configuration.manage.qualifiedId;
   const drafts: TriageIssueDraft[] = [];
   for (const row of rows) {
     const signal = deriveAnomalySignals({ rows: [row] })[row.systemId]?.[0];

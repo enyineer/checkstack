@@ -12,7 +12,7 @@ import {
   resolveProcedureDocs,
   type AccessRule,
   type DocumentableMeta,
-  type InstanceAccessConfig,
+  type InstanceAccess,
   type ProcedureDeprecation,
   inputIsOptional,
   parseJsonSchema,
@@ -32,7 +32,7 @@ import {
 } from "@checkstack/api-docs-common";
 
 type ProcedureMeta = DocumentableMeta & {
-  instanceAccess?: InstanceAccessConfig;
+  instanceAccess?: InstanceAccess;
   accessNote?: { summary: string };
   access?: AccessRule[];
   deprecated?: ProcedureDeprecation;

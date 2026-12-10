@@ -1,3 +1,4 @@
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { z } from "zod";
 import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { dependencyAccess, dependencyResourceTypes } from "./access";
@@ -26,7 +27,7 @@ export const dependencyContract = {
     operationType: "query",
     userType: "public",
     access: [dependencyAccess.dependency.read],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
     accessNote: {
       summary:
         "edges whose other endpoint is a catalog system the caller cannot read are omitted.",
@@ -65,7 +66,7 @@ export const dependencyContract = {
     access: [dependencyAccess.dependency.read],
     // Deliberately not scoped on the dependency type: the handler narrows every
     // edge to systems the caller can read (see `accessNote`).
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: {
       summary:
         "only edges whose source AND target catalog systems the caller can read are returned; anonymous callers see only edges between systems that are not team-private.",
@@ -82,7 +83,7 @@ export const dependencyContract = {
     operationType: "query",
     userType: "public",
     access: [dependencyAccess.dependency.read],
-    instanceAccess: { recordKey: "warnings" },
+    instanceAccess: { by: "record", key: "warnings" },
   })
     .route({ method: "POST" })
     .input(
@@ -109,7 +110,7 @@ export const dependencyContract = {
     operationType: "query",
     userType: "public",
     access: [dependencyAccess.dependency.read],
-    instanceAccess: { idParam: "systemId" },
+    instanceAccess: { by: "id", param: "systemId" },
   })
     .input(z.object({ systemId: ResourceIdSchema.describe("Id of the system.") }))
     .output(DependencyWarningSchema.nullable()),
@@ -148,13 +149,7 @@ export const dependencyContract = {
     // BOTH systems (configuration), so the creator must be able to change it
     // afterwards. (An `idParam` would wrongly look for a `dependency` grant
     // keyed by the system id, which never exists.)
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "manage",
-        idParam: "sourceSystemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "manage", idParam: "sourceSystemId" },
     accessNote: {
       summary:
         "the caller must also be able to MANAGE the target catalog system (NOT_FOUND when it cannot be read, FORBIDDEN when it is readable but not manageable), because the edge inherits access through both of its systems.",
@@ -190,7 +185,7 @@ export const dependencyContract = {
     // The edge is authorized by its own id: the global `dependency.manage` rule
     // OR a team Editor/Owner role on EVERY system it connects (source AND
     // target). The edge inherits through both systems (configuration kind).
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateDependencyInputSchema)
@@ -221,7 +216,7 @@ export const dependencyContract = {
     // The edge is authorized by its own id: the global `dependency.manage` rule
     // OR a team Editor/Owner role on EVERY system it connects (source AND
     // target). The edge inherits through both systems (configuration kind).
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     deletes: { resourceType: dependencyResourceTypes.dependency, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -258,7 +253,7 @@ export const dependencyContract = {
     userType: "user",
     access: [dependencyAccess.dependency.read],
     // Per-user layout, not a dependency record: nothing to team-scope.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   }).output(z.object({ positions: z.array(NodePositionSchema) })),
 
   /** Save node positions for the dependency map canvas */
@@ -281,7 +276,7 @@ export const dependencyContract = {
     userType: "user",
     access: [dependencyAccess.dependency.read],
     // Per-user layout, not a dependency record: nothing to team-scope.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({ positions: z.array(NodePositionSchema).max(5000) }))
     .output(z.object({ success: z.boolean() })),

@@ -13,6 +13,7 @@ import { Logger } from "./types";
 
 const echoLoggerProcedure = proc({
   userType: "anonymous",
+  docs: { summary: "Test procedure" },
   operationType: "query",
   access: [],
 }).output(

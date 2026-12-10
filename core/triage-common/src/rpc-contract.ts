@@ -140,13 +140,7 @@ export const triageContract = {
     // system.
     // Snooze is personal and stays on the read rule.
     access: [triageAccess.acknowledge],
-    instanceAccess: {
-      parentScope: {
-        resourceType: TRIAGE_SYSTEM_RESOURCE_TYPE,
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
     ai: {
       effect: "mutate",
       description:
@@ -160,13 +154,7 @@ export const triageContract = {
     operationType: "mutation",
     userType: "user",
     access: [triageAccess.acknowledge],
-    instanceAccess: {
-      parentScope: {
-        resourceType: TRIAGE_SYSTEM_RESOURCE_TYPE,
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
     ai: {
       effect: "mutate",
       description:
@@ -282,7 +270,7 @@ export const triageContract = {
     operationType: "mutation",
     userType: "user",
     access: [triageAccess.wallLinks],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: { summary: WALL_LINK_CREATE_NOTE },
     ai: {
       exclude:
@@ -296,7 +284,7 @@ export const triageContract = {
     operationType: "query",
     userType: "user",
     access: [triageAccess.wallLinks],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: { summary: WALL_LINK_PICKER_NOTE },
     ai: {
       effect: "read",
@@ -311,7 +299,7 @@ export const triageContract = {
     operationType: "query",
     userType: "user",
     access: [triageAccess.wallLinks],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     ai: {
       effect: "read",
       description:
@@ -325,7 +313,7 @@ export const triageContract = {
     operationType: "mutation",
     userType: "user",
     access: [triageAccess.wallLinks],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     ai: {
       effect: "destructive",
       description:
@@ -346,7 +334,7 @@ export const triageContract = {
     operationType: "query",
     userType: "public",
     access: [triageAccess.wallView],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: { summary: WALL_LINK_READ_NOTE },
     ai: {
       exclude:

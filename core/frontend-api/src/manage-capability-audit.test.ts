@@ -21,6 +21,7 @@ function rule({
 }): AccessRule {
   return {
     id: `${resource}.${level}`,
+    qualifiedId: `${pluginId}.${resource}.${level}`,
     resource,
     pluginId,
     level,

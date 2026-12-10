@@ -1,6 +1,5 @@
-import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import { secretsAccess } from "./access";
-import { pluginMetadata } from "./plugin-metadata";
 import { collectSecretNames, SECRET_NAME_REGEX } from "./secret-field";
 import { normalizeSecretEnvValue } from "./env-mapping";
 
@@ -20,10 +19,7 @@ import { normalizeSecretEnvValue } from "./env-mapping";
  */
 
 /** Fully-qualified id of the reference rule: `secrets.secret-reference.operate`. */
-export const SECRET_USE_ACCESS_RULE_ID = qualifyAccessRuleId(
-  pluginMetadata,
-  secretsAccess.reference,
-);
+export const SECRET_USE_ACCESS_RULE_ID = secretsAccess.reference.qualifiedId;
 
 /** Key under which consumers declare a least-privilege secret->env mapping. */
 const SECRET_ENV_KEY = "secretEnv";

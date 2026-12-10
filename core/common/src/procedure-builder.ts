@@ -2,6 +2,24 @@ import { oc } from "@orpc/contract";
 import type { ContractProcedureBuilder } from "@orpc/contract";
 import type { Schema, ErrorMap } from "@orpc/contract";
 import type { ProcedureMetadata } from "./types";
+import type { InstanceAccess, ResourceAccessRule } from "./access-utils";
+
+/**
+ * Compile-time RLAC guard: a `public` / `authenticated` / `user` procedure whose
+ * `access` names a team-scopable rule (minted by `defineResource`) MUST declare
+ * `instanceAccess` (use `{ by: "global" }` for a deliberate opt-out). Anything
+ * else needs nothing extra. `service` / `anonymous` procedures bypass instance
+ * checks entirely, so they are exempt.
+ */
+export type RequireInstanceAccess<TMeta> = TMeta extends {
+  userType: "service" | "anonymous";
+}
+  ? unknown
+  : TMeta extends { access: ReadonlyArray<infer Rule> }
+    ? Extract<Rule, ResourceAccessRule> extends never
+      ? unknown
+      : { instanceAccess: InstanceAccess }
+    : unknown;
 
 /**
  * Return type of proc() that preserves the operationType in the type system.
@@ -77,7 +95,7 @@ export type TypedContractProcedureBuilder<TMeta extends ProcedureMetadata> =
  * ```
  */
 export function proc<TMeta extends ProcedureMetadata>(
-  meta: TMeta
+  meta: TMeta & RequireInstanceAccess<TMeta>,
 ): TypedContractProcedureBuilder<TMeta> {
   const defaultMethod = meta.operationType === "query" ? "GET" : "POST";
   return oc

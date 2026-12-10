@@ -1,11 +1,9 @@
-import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import type { RpcContext, AuthService } from "@checkstack/backend-api";
 import {
   maintenanceAccess,
   maintenanceResourceTypes,
-  pluginMetadata,
-  type MaintenanceVisibility,
-} from "@checkstack/maintenance-common";
+  type MaintenanceVisibility } from "@checkstack/maintenance-common";
 
 /**
  * Read-path audience level for the caller. Drives which maintenance
@@ -71,10 +69,7 @@ export async function resolveMaintenanceManage({
   if (!user) return false;
   if (user.type === "service") return true;
 
-  const manageRuleId = qualifyAccessRuleId(
-    pluginMetadata,
-    maintenanceAccess.maintenance.manage,
-  );
+  const manageRuleId = maintenanceAccess.maintenance.manage.qualifiedId;
   const rules = user.accessRules ?? [];
   if (isRuleGranted({ granted: rules, rule: manageRuleId })) return true;
 
@@ -113,10 +108,7 @@ export async function resolveMaintenanceAudience({
   if (!user) return "public";
   if (user.type === "service") return "manager";
 
-  const internalRuleId = qualifyAccessRuleId(
-    pluginMetadata,
-    maintenanceAccess.internal,
-  );
+  const internalRuleId = maintenanceAccess.internal.qualifiedId;
   if (
     isRuleGranted({ granted: user.accessRules ?? [], rule: internalRuleId })
   ) {

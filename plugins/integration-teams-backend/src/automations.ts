@@ -18,7 +18,6 @@ import { connectionStoreRef } from "@checkstack/integration-backend";
 import {
   defineAccessRule,
   extractErrorMessage,
-  qualifyAccessRuleId,
 } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -210,7 +209,7 @@ export function createTeamsActions(): ActionDefinition<unknown, unknown>[] {
     icon: "MessageSquareMore",
     connectionProviderId: TEAMS_PROVIDER_QUALIFIED_ID,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, teamsAccess.postMessage),
+      teamsAccess.postMessage.qualifiedId,
     ],
     config: new Versioned({
       version: 1,

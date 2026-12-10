@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { ProcedureMetadata } from "@checkstack/common";
 import { dashboardsContract } from "./rpc-contract";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { dashboardsAccess } from "./access";
 
 function metaFor(name: keyof typeof dashboardsContract): ProcedureMetadata {
@@ -33,23 +34,25 @@ describe("dashboardsContract authorization wiring", () => {
 
   test("system list is scoped by the parent system", () => {
     expect(metaFor("listDashboardsForSystem").instanceAccess).toEqual({
-      parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" },
+      by: "parent",
+      type: catalogResourceTypes.system,
+      action: "read",
+      idParam: "systemId",
     });
   });
 
   test("create is parent-gated on the system with team ownership", () => {
     expect(metaFor("createDashboard").instanceAccess).toEqual({
-      create: {
-        teamIdParam: "teamId",
-        idField: "id",
-        parent: { resourceType: "catalog.system", idParam: "systemId" },
-      },
+      by: "create",
+      teamIdParam: "teamId",
+      idField: "id",
+      parent: { type: catalogResourceTypes.system, idParam: "systemId" },
     });
   });
 
   test("per-instance procs authorize on the dashboard id", () => {
     for (const name of ["updateDashboard", "deleteDashboard"] as const) {
-      expect(metaFor(name).instanceAccess).toEqual({ idParam: "id" });
+      expect(metaFor(name).instanceAccess).toEqual({ by: "id", param: "id" });
     }
   });
 
@@ -66,8 +69,8 @@ describe("dashboardsContract authorization wiring", () => {
   test("dashboard reads are handler-enforced by visibility", () => {
     // typeScoped: the global read rule OR a team grant opens it (a team viewer
     // without the global rule is not 403'd); visibility is decided per row.
-    expect(metaFor("getDashboard").instanceAccess).toEqual({ typeScoped: {} });
-    expect(metaFor("listDashboards").instanceAccess).toEqual({ typeScoped: {} });
+    expect(metaFor("getDashboard").instanceAccess).toEqual({ by: "type" });
+    expect(metaFor("listDashboards").instanceAccess).toEqual({ by: "type" });
     expect(metaFor("getPublishedDashboard").userType).toBe("public");
     expect(metaFor("getPublishedDashboard").access).toEqual([dashboardsAccess.published]);
     expect(metaFor("getPublishedDashboard").accessNote?.summary.length).toBeGreaterThan(0);
@@ -77,7 +80,7 @@ describe("dashboardsContract authorization wiring", () => {
     expect(metaFor("getHomeDashboard").access).toEqual([
       dashboardsAccess.dashboard.read,
     ]);
-    expect(metaFor("getHomeDashboard").instanceAccess).toEqual({ typeScoped: {} });
+    expect(metaFor("getHomeDashboard").instanceAccess).toEqual({ by: "type" });
     // Personal state: no rule, any signed-in user (userType "user").
     for (const name of ["setMyHomeDashboard", "resetMyHomeDashboard"] as const) {
       expect(metaFor(name).access).toEqual([]);
@@ -92,6 +95,6 @@ describe("dashboardsContract authorization wiring", () => {
     expect(metaFor("setGlobalHomeDashboard").access).toEqual([
       dashboardsAccess.home,
     ]);
-    expect(metaFor("setGlobalHomeDashboard").instanceAccess).toEqual({ global: true });
+    expect(metaFor("setGlobalHomeDashboard").instanceAccess).toEqual({ by: "global" });
   });
 });

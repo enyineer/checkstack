@@ -1,12 +1,9 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   AuthApi,
   RoleBasePresetSchema,
   authAccess,
-  pluginMetadata,
-  type PreviewRoleChangeOutput,
-} from "@checkstack/auth-common";
+  type PreviewRoleChangeOutput } from "@checkstack/auth-common";
 import type { AiFieldDiff, AiProposalPreview } from "@checkstack/ai-common";
 import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
 
@@ -70,7 +67,7 @@ export function createProposeRoleTool(): RegisteredAiTool<ProposeRoleInput, { id
       "Create a custom role, or edit one (pass roleId), from a drafted set of capabilities. First read {{tool:auth.getCapabilities}} for the capabilities, presets and guest presets on this instance, and {{tool:auth.getRoles}} for existing roles (never invent capability ids). The draft is validated (known capabilities and rules, removals that a kept capability still requires, guest-safe capabilities for the Anonymous role) and an invalid draft is rejected with every problem listed. The preview shows the capabilities gained and lost and how many users are affected. You can only grant capabilities you hold yourself.",
     effect: "mutate",
     input: ProposeRoleInputSchema,
-    requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, authAccess.roles.manage)],
+    requiredAccessRules: [authAccess.roles.manage.qualifiedId],
     async dryRun({ input, rpcClient }): Promise<AiProposalPreview<ProposeRoleInput>> {
       if (!input.roleId && !input.name) {
         throw new ToolValidationError("A new role needs a name.", [

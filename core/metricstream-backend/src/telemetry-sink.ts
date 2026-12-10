@@ -18,15 +18,12 @@
  * would via a direct OTLP push.
  */
 
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { AuthService, Logger } from "@checkstack/backend-api";
 import {
   OTLP_RESOURCE_LABEL_ALLOWLIST,
   metricstreamAccess,
   metricstreamResourceTypes,
-  pluginMetadata,
-  type NormalizedDatapoint,
-} from "@checkstack/metricstream-common";
+  type NormalizedDatapoint } from "@checkstack/metricstream-common";
 import type { TelemetryResource } from "@checkstack/telemetry-common";
 import {
   createStreamBindAuthorizer,
@@ -113,10 +110,7 @@ export function createMetricstreamTelemetrySink({
       resolveStreams,
       listStreams,
       auth,
-      manageRuleId: qualifyAccessRuleId(
-        pluginMetadata,
-        metricstreamAccess.manage,
-      ),
+      manageRuleId: metricstreamAccess.manage.qualifiedId,
       objectType: metricstreamResourceTypes.stream,
       noun: "metric stream",
     });

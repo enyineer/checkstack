@@ -1,3 +1,4 @@
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { z } from "zod";
 import {
   createClientDefinition,
@@ -88,7 +89,7 @@ export const incidentContract = {
     // `resourceType="incident.incident"`, `resourceId={incident.id}`). Each
     // returned item is an `IncidentWithSystems` whose `.id` is the incident id,
     // so the list post-filter matches grants correctly.
-    instanceAccess: { listKey: "items" },
+    instanceAccess: { by: "listFilter" },
     accessNote: {
       summary:
         "ADDITIONALLY an incident attached only to systems the caller cannot read (team-private) is omitted; an incident touching at least one readable system stays visible. Incidents with no system follow their own grants.",
@@ -132,7 +133,7 @@ export const incidentContract = {
     operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
-    instanceAccess: { listKey: "incidents" },
+    instanceAccess: { by: "listFilter" },
     accessNote: {
       summary:
         "ADDITIONALLY an incident attached only to systems the caller cannot read (team-private) is omitted; an incident touching at least one readable system stays visible. Incidents with no system follow their own grants.",
@@ -156,7 +157,7 @@ export const incidentContract = {
     // access rule declares `idParam: "systemId"`, but grants are keyed by
     // incident id and this input carries `id` (no `systemId`), so without this
     // override the middleware would find no id and SKIP the check (G9 bug).
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     accessNote: {
       summary:
         "the base read is gated above; ADDITIONALLY the response is audience-" +
@@ -193,9 +194,7 @@ export const incidentContract = {
     // SYSTEM-scoped read: input carries `systemId` and this endpoint returns
     // incidents FOR that system. Access follows "can you read that system"
     // (catalog.system / read), not incident-level grants.
-    instanceAccess: {
-      parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.array(IncidentWithSystemsSchema)),
@@ -216,9 +215,7 @@ export const incidentContract = {
     // The record is keyed by system id, so access follows per-system catalog
     // visibility — the validator post-filters the record to only the system ids
     // the caller can read.
-    instanceAccess: {
-      parentScope: { resourceType: "catalog.system", action: "read", recordKey: "incidents" },
-    },
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "incidents" },
   })
     .route({ method: "POST" })
     .input(z.object({ systemIds: z.array(ResourceIdSchema).max(1000) }))
@@ -252,7 +249,7 @@ export const incidentContract = {
     operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
-    instanceAccess: { recordKey: "updates" },
+    instanceAccess: { by: "record", key: "updates" },
     accessNote: {
       summary:
         "per-record read is gated above; ADDITIONALLY each incident's updates are " +
@@ -296,16 +293,10 @@ export const incidentContract = {
     // `setResourceOwner`. The `idField: "id"` tells the middleware which field
     // of the response carries the new resource's id. Grants are keyed by
     // incident id, matching the `TeamAccessEditor` usage in IncidentEditor.
-    instanceAccess: {
-      create: {
-        teamIdParam: "teamId",
-        idField: "id",
-        // Anyone who can MANAGE a referenced system may create one for it; the
-        // result stays globally readable. Falls back to a per-type
-        // create-capability grant when no parent gate matches.
-        parent: { resourceType: "catalog.system", idParam: "systemIds" },
-      },
-    },
+    // Anyone who can MANAGE a referenced system may create one for it; the
+    // result stays globally readable. Falls back to a per-type
+    // create-capability grant when no parent gate matches.
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id", parent: { type: catalogResourceTypes.system, idParam: "systemIds" } },
   })
     .input(CreateIncidentInputSchema)
     .output(IncidentWithSystemsSchema),
@@ -334,7 +325,7 @@ export const incidentContract = {
     access: [incidentAccess.incident.manage],
     // Object-scoped: gate on the incident's OWN grant via the `id` input.
     // Overrides the rule's `idParam: "systemId"` (G9 bug — no `systemId` here).
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     accessNote: {
       summary:
         "systems newly added via `systemIds` require MANAGE on each added catalog system (the create.parent rule), unless the caller holds the global manage rule; already-attached systems need no extra check.",
@@ -366,7 +357,7 @@ export const incidentContract = {
     // Object-scoped: gate on the incident's OWN grant. This input carries the
     // incident id as `incidentId` (not `id`). Overrides the rule's
     // `idParam: "systemId"` (G9 bug — no `systemId` here).
-    instanceAccess: { idParam: "incidentId" },
+    instanceAccess: { by: "id", param: "incidentId" },
   })
     .input(AddIncidentUpdateInputSchema)
     .output(IncidentUpdateSchema),
@@ -402,7 +393,7 @@ export const incidentContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
-    instanceAccess: { idParam: "incidentId" },
+    instanceAccess: { by: "id", param: "incidentId" },
     accessNote: {
       summary:
         "ADDITIONALLY the handler lets a caller who can only RESPOND (operate " +
@@ -437,7 +428,7 @@ export const incidentContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
-    instanceAccess: { idParam: "incidentId" },
+    instanceAccess: { by: "id", param: "incidentId" },
   })
     .route({ method: "DELETE" })
     .input(DeleteIncidentUpdateInputSchema)
@@ -462,7 +453,7 @@ export const incidentContract = {
     access: [incidentAccess.incident.operate],
     // Object-scoped: gate on the incident's OWN grant via the `id` input.
     // Overrides the rule's `idParam: "systemId"` (G9 bug — no `systemId` here).
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .input(z.object({ id: ResourceIdSchema, message: z.string().max(10_000).optional() }))
     .output(IncidentWithSystemsSchema),
@@ -488,7 +479,7 @@ export const incidentContract = {
     access: [incidentAccess.incident.operate],
     // Object-scoped: gate on the incident's OWN grant via the `incidentId`
     // input. Overrides the rule's `idParam: "systemId"` (G9 bug).
-    instanceAccess: { idParam: "incidentId" },
+    instanceAccess: { by: "id", param: "incidentId" },
   })
     .input(AddIncidentLinkInputSchema)
     .output(IncidentLinkSchema),
@@ -519,7 +510,7 @@ export const incidentContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
-    instanceAccess: { idParam: "incidentId" },
+    instanceAccess: { by: "id", param: "incidentId" },
   })
     .route({ method: "PATCH" })
     .input(UpdateIncidentLinkInputSchema)
@@ -546,7 +537,7 @@ export const incidentContract = {
     // without the global rule. The handler additionally scopes the delete by
     // `incidentId`, so a link id cannot be paired with a foreign incident the
     // caller happens to manage.
-    instanceAccess: { idParam: "incidentId" },
+    instanceAccess: { by: "id", param: "incidentId" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ id: ResourceIdSchema, incidentId: ResourceIdSchema }))
@@ -572,7 +563,7 @@ export const incidentContract = {
     access: [incidentAccess.incident.manage],
     // Object-scoped: gate on the incident's OWN grant via the `id` input.
     // Overrides the rule's `idParam: "systemId"` (G9 bug — no `systemId` here).
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     deletes: { resourceType: incidentResourceTypes.incident, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -608,7 +599,7 @@ export const incidentContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
-    instanceAccess: { bulkManage: { idsParam: "ids" } },
+    instanceAccess: { by: "bulk", idsParam: "ids" },
     deletes: { resourceType: incidentResourceTypes.incident, resultsKey: "results" },
   })
     .route({ method: "POST" })
@@ -641,7 +632,7 @@ export const incidentContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
-    instanceAccess: { bulkManage: { idsParam: "ids" } },
+    instanceAccess: { by: "bulk", idsParam: "ids" },
   })
     .route({ method: "POST" })
     .input(BulkResolveIncidentsInputSchema)

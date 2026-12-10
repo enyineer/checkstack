@@ -1,10 +1,7 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   DashboardsApi,
-  dashboardsAccess,
-  pluginMetadata,
-} from "@checkstack/dashboards-common";
+  dashboardsAccess } from "@checkstack/dashboards-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 import { renderLayoutPreview } from "./draft-validation";
 import {
@@ -46,7 +43,7 @@ export function createInspectDashboardTool({
     effect: "read",
     input: InspectDashboardInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, dashboardsAccess.dashboard.read),
+      dashboardsAccess.dashboard.read.qualifiedId,
     ],
     async execute({ input, rpcClient }) {
       const dashboard = await rpcClient

@@ -14,210 +14,64 @@ export const ACCESS_LEVELS = ["read", "operate", "manage"] as const;
 export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
 /**
- * Configuration for instance-level (team-based) access control.
- * Specifies how to extract resource IDs from requests or responses.
+ * How a procedure scopes its access rule to INSTANCES (team grants). A
+ * discriminated union on `by`: exactly one mode per procedure, so an illegal
+ * combination does not compile. Resource types are the branded
+ * {@link ResourceType} minted by `defineResource`.
+ *
+ * - `global`: the deliberate "not team-scoped" marker (only the global rule).
+ * - `id`: pre-check the caller's grant on the resource named by `param`.
+ * - `listFilter`: a LIST; the middleware resolves the caller's read scope and
+ *   the handler applies it to its database query (`readScopeOf(context)`).
+ * - `record`: post-filter a `Record<resourceId, data>` output at `key`.
+ * - `create`: authorize a create and write the owning-team grant.
+ * - `parent` / `parentRecord`: authorize by access to a PARENT resource.
+ * - `bulk`: pre-partition an id array into authorized / denied ids.
+ * - `type`: any team grant of the rule's type (no-instance utility endpoints).
+ * - `object`: the object (type AND id) is named by the input.
  */
-export interface InstanceAccessConfig {
-  /**
-   * Explicit opt-out of instance (team) scoping: this endpoint is INTENTIONALLY
-   * gated only by its global access rule, with no per-resource team check.
-   *
-   * This exists so the boot validator can tell "the author forgot to scope a
-   * team-scopable endpoint" (a fail-open hazard) from "the author deliberately
-   * left it global". An endpoint whose access rule names a team-scopable resource
-   * type MUST declare exactly one instanceAccess mode — `idParam`/`listKey`/
-   * `recordKey`/`create` to scope it, or `global: true` to assert it is meant to
-   * be unscoped. `global` is mutually exclusive with the other modes.
-   */
-  global?: boolean;
-
-  /**
-   * Scope this endpoint by access to a PARENT resource type (a cross-plugin,
-   * single-hop delegation) instead of by grants on this endpoint's own resource
-   * type. Use this for "for-system" reads: "you may see incidents/maintenances/
-   * SLOs/health for system X iff you may see system X". BOTH checks apply:
-   *
-   * 1. The endpoint's OWN `access` rule: held globally (anonymous: via the
-   *    Anonymous role), OR - real users and applications only - satisfied by a
-   *    TEAM grant on EVERY parent at the action the rule's level maps to (see
-   *    {@link teamActionForLevel}): a team that can read system S may read S's
-   *    incidents, a team that can manage S may do manage-level things on S's
-   *    attached data.
-   * 2. The per-resource decision against the parent (e.g. `catalog.system`) at
-   *    `action`.
-   *
-   * The parent's own grants and its global rule (`{resourceType}.{action}`) are
-   * consulted via the same auth engine used for native scoping, so a team grant
-   * on the parent system flows through. Exactly one of `idParam` / `recordKey`
-   * is set (pre-check vs post-filter); `parentScope` is itself one top-level
-   * mode (mutually exclusive with idParam/listKey/recordKey/create/global).
-   */
-  parentScope?: {
-    /** Qualified parent resource type, e.g. "catalog.system". */
-    resourceType: string;
-    /** Required access level on the parent. Defaults to "read". */
-    action?: TeamAccessAction;
-    /**
-     * Single/multi pre-check: input path to the parent id, or an array of parent
-     * ids (dot notation). The caller must have `action` access to ALL of them or
-     * the call is denied (403).
-     */
-    idParam?: string;
-    /**
-     * Bulk post-filter: output key holding a `Record<parentId, data>`; keys the
-     * caller cannot access are stripped (and a categorically-unauthorized caller
-     * gets a 403 rather than a silently-empty record), exactly like `recordKey`
-     * but evaluated against the parent type.
-     */
-    recordKey?: string;
-  };
-
-  /**
-   * For single-resource endpoints: parameter path in request input to extract resource ID.
-   * Uses dot notation for nested params (e.g., "params.systemId").
-   */
-  idParam?: string;
-
-  /**
-   * For bulk WRITE endpoints that act on an ARRAY of resource ids (mass delete /
-   * mass resolve). Unlike `idParam` (a single pre-check that THROWS on the first
-   * unauthorized id) and `listKey`/`recordKey` (post-filters that run AFTER the
-   * handler has already mutated everything = fail-open for a write), this is a
-   * PRE-handler partition: the middleware resolves the id array at
-   * `input[idsParam]`, splits it into the caller's manageable subset (global rule
-   * OR per-id team grant) and the denied remainder, and exposes both to the
-   * handler via `context.bulkAccess[idsParam]` as
-   * `{ authorizedIds, deniedIds }`. The handler MUST mutate only `authorizedIds`
-   * and report `deniedIds` as forbidden, so an unauthorized id is never acted on
-   * and the batch reports per-id partial success. Team-scoped callers (a grant,
-   * no global rule) are NOT rejected up front — they simply receive only their
-   * granted ids. Fails CLOSED: an S2S error yields an empty authorized subset.
-   */
-  bulkManage?: {
-    /**
-     * Input path (dot notation) to the array of resource ids to authorize.
-     * The value may be a single string or a string array; it is resolved the
-     * same way as `create.parent.idParam`.
-     */
-    idsParam: string;
-  };
-
-  /**
-   * For list endpoints: key in response object containing the array to filter.
-   * When set, post-filters results based on team grants.
-   * Example: "systems" for response { systems: [...] }
-   */
-  listKey?: string;
-
-  /**
-   * For bulk record endpoints: key in response containing a Record<resourceId, data>.
-   * When set, post-filters the record keys based on team grants.
-   * Example: "statuses" for response { statuses: { [systemId]: {...} } }
-   */
-  recordKey?: string;
-
-  /**
-   * For CREATE endpoints: marks the procedure as creating a new resource of the
-   * rule's resource type. The middleware then (1) authorizes the create via the
-   * auth service — allowing a team member who holds a create-capability grant
-   * (not just a global-manage holder) through, resolving the owning team or
-   * throwing FORBIDDEN / OWNER_TEAM_REQUIRED — and (2) after the handler
-   * succeeds, writes the owning-team grant for the newly-created resource id.
-   *
-   * Because creation has no pre-existing resource id, this is the only mode
-   * that resolves its id from the RESPONSE (idField) rather than the request.
-   */
-  create?: {
-    /**
-     * Input path carrying the optional requested owning-team id. Default "teamId".
-     */
-    teamIdParam?: string;
-    /**
-     * Response path carrying the created resource's id (used to write the owner
-     * grant). Default "id".
-     */
-    idField?: string;
-    /**
-     * Optional PARENT gate: authorize the create by MANAGE access on a parent
-     * resource instead of (or in addition to) a per-type create-capability
-     * grant. For example, an incident "for a system" can be created by anyone
-     * who can manage that system. `resourceType` is the qualified parent type
-     * (e.g. "catalog.system"); `idParam` is the input path to the parent id, or
-     * an array of parent ids (the caller must be able to manage ALL of them).
-     * When the parent check passes, the per-type create-capability is not
-     * required; the result is still globally readable.
-     */
-    parent?: {
-      resourceType: string;
-      idParam: string;
+export type InstanceAccess =
+  | { readonly by: "global" }
+  | { readonly by: "id"; readonly param: string }
+  | { readonly by: "listFilter" }
+  | { readonly by: "record"; readonly key: string }
+  | {
+      readonly by: "create";
+      /** Input path of the optional owning-team id. Default "teamId". */
+      readonly teamIdParam?: string;
+      /** Output path of the created id. Default "id". */
+      readonly idField?: string;
+      /** Also authorize by access on a parent INSTANCE named in the input. */
+      readonly parent?: { readonly type: ResourceType; readonly idParam: string };
+      /** Also accept a type-level `creator` grant on these sibling types. */
+      readonly alsoAcceptCreatorOf?: readonly ResourceType[];
+    }
+  | {
+      readonly by: "parent";
+      readonly type: ResourceType;
+      /** Required level on the parent. Defaults to "read". */
+      readonly action?: TeamAccessAction;
+      /** Input path to the parent id (or array of ids). */
+      readonly idParam: string;
+    }
+  | {
+      readonly by: "parentRecord";
+      readonly type: ResourceType;
+      readonly action?: TeamAccessAction;
+      /** Output key of a `Record<parentId, data>`; unreadable keys are stripped. */
+      readonly key: string;
+    }
+  | { readonly by: "bulk"; readonly idsParam: string }
+  | { readonly by: "type"; readonly action?: TeamAccessAction }
+  | {
+      readonly by: "object";
+      readonly typeParam: string;
+      readonly idParam: string;
+      readonly action?: TeamAccessAction | "share";
     };
-    /**
-     * Optional SIBLING gate: authorize the create when the caller holds a
-     * `creator` (create-capability) grant on ANY of these other qualified types,
-     * in addition to this type's own creator grant. Type-scoped, NOT instance-
-     * scoped: unlike `parent` (which needs a parent id in the payload and checks
-     * MANAGE on that instance), this needs no id and checks only the type-level
-     * `creator` capability. Use for sibling self-service, e.g. "a caller who may
-     * create `catalog.system` may also create `catalog.group` / `catalog.environment`".
-     * When a sibling capability matches, the per-type create-capability is not
-     * required; the owning team is still resolved (teamIdParam / membership), and
-     * the result is still globally readable.
-     */
-    alsoAcceptCreatorOf?: string[];
-  };
 
-  /**
-   * Type-level capability gate for endpoints that have NO instance to scope on
-   * but ARE a dependency of a team-scopable surface: catalogs, editor utilities,
-   * "list the strategy/collector types" helpers. Authorizes the caller when they
-   * hold the rule's GLOBAL access rule OR ANY team grant of the rule's resource
-   * type - a `viewer`/`editor`/`owner` grant on any instance, OR a `creator`
-   * (create-capability) grant so a team member who may CREATE the type can open
-   * the authoring UI before they own a single instance.
-   *
-   * This is the correct mode for the "team manager needs a global-only utility
-   * endpoint" case (see `.claude/rules/rlac.md`): `global: true` would fail-open
-   * for global-rule holders yet 403 the team-scoped manager who legitimately
-   * needs it. Mutually exclusive with all the other modes and with `global`.
-   * `action` defaults to the access rule's own level (`read`/`manage`).
-   */
-  typeScoped?: {
-    /** Required capability level. Defaults to the access rule's own level. */
-    action?: TeamAccessAction;
-  };
-
-  /**
-   * Scope this endpoint by access to the object NAMED BY THE INPUT - both its
-   * TYPE and its id come from the request body. Unlike `idParam` (whose resource
-   * TYPE is fixed from the access rule's `resource`), this is for the rare
-   * GENERIC-over-type endpoints that administer access on any resource type
-   * (e.g. the relation-tuple writes `writeRelation` / `removeRelation` /
-   * `setObjectPublic`).
-   *
-   * The endpoint's own `access` rule stays the GLOBAL admin OR-override (exactly
-   * as `idParam` treats its rule's qualified id): a caller holding that rule (or
-   * `*`) is allowed outright. Otherwise the per-object decision derives the
-   * object's OWN global rule as `${objectType}.${action}` (the RLAC keying
-   * convention already used by `create.parent`) and consults team grants via the
-   * same auth engine (`auth.check`). Team-private objects are respected: the
-   * global path is closed for them, so only a granted team (or the admin
-   * override) qualifies. Fail-closed when the params do not resolve.
-   *
-   * Mutually exclusive with all other modes and with `global`.
-   */
-  objectRef?: {
-    /** Input path to the object TYPE, e.g. "objectType". */
-    typeParam: string;
-    /** Input path to the object id, e.g. "objectId". */
-    idParam: string;
-    /**
-     * Required action on the referenced object. Defaults to "manage". `share`
-     * is the owner-only act of granting other teams access (the relation
-     * writes use it); the object's global rule for it is its `manage` rule.
-     */
-    action?: TeamAccessAction | "share";
-  };
-}
+/** Every `by` discriminant. */
+export type InstanceAccessMode = InstanceAccess["by"];
 
 /**
  * An Access Rule defines WHO can do WHAT to WHICH resources.
@@ -263,6 +117,12 @@ export interface AccessRule {
   readonly pluginId: string;
 
   /**
+   * The fully-qualified id (`<pluginId>.<resource>.<level>`), what grants and
+   * checks are stored and compared as. Derived once in `defineAccessRule`.
+   */
+  readonly qualifiedId: string;
+
+  /**
    * The access level this rule grants: "read" or "manage".
    * Directly maps to canRead/canManage in team grants.
    */
@@ -279,39 +139,15 @@ export interface AccessRule {
   readonly isPublic?: boolean;
 
   /**
-   * Instance-level (team-based) access configuration.
-   * If defined, the middleware will check team grants for specific resource instances.
-   * If undefined, only global access is checked.
+   * Set by {@link defineResource}: the rule guards objects teams can be granted
+   * access to one by one. A procedure using such a rule MUST declare its
+   * `instanceAccess` (enforced by `proc()` at compile time).
    */
-  readonly instanceAccess?: InstanceAccessConfig;
+  readonly teamScopable?: true;
 }
 
-/**
- * Creates a fully-qualified access rule ID by prefixing the rule's ID with the plugin ID.
- *
- * This is the canonical way to construct namespaced access rule IDs for authorization checks.
- * The function ensures consistent formatting across all access-related operations.
- *
- * @param pluginMetadata - The plugin metadata containing the pluginId
- * @param rule - The access rule object containing the local access rule ID
- * @returns The fully-qualified access rule ID (e.g., "catalog.system.read")
- *
- * @example
- * ```typescript
- * import { qualifyAccessRuleId } from "@checkstack/common";
- * import { pluginMetadata } from "./plugin-metadata";
- * import { catalogAccess } from "./access";
- *
- * const qualifiedId = qualifyAccessRuleId(pluginMetadata, catalogAccess.systems.read);
- * // Returns: "catalog.system.read"
- * ```
- */
-export function qualifyAccessRuleId(
-  pluginMetadata: Pick<PluginMetadata, "pluginId">,
-  rule: Pick<AccessRule, "id">,
-): string {
-  return `${pluginMetadata.pluginId}.${rule.id}`;
-}
+/** A rule minted by {@link defineResource} (team-scopable). */
+export type ResourceAccessRule = AccessRule & { readonly teamScopable: true };
 
 /**
  * A plugin-qualified resource type id, e.g. `"catalog.system"` - the key under
@@ -324,6 +160,21 @@ export function qualifyAccessRuleId(
  * rather than hand-writing `"catalog.system"`, and a typo fails typecheck.
  */
 export type ResourceType = string & { readonly __resourceType: unique symbol };
+
+/**
+ * Brand a qualified resource type string owned by a DOMAIN plugin (for example
+ * `"catalog.system"`) from a PLATFORM package that must not import that domain
+ * plugin's `*-common` (dependency direction). Use it exactly once per foreign
+ * type, in the platform package's own `access.ts`; everywhere a domain package
+ * can import the owner's `*-common`, use the owner's `*ResourceTypes` instead.
+ */
+export function foreignResourceType({
+  qualified,
+}: {
+  qualified: string;
+}): ResourceType {
+  return qualified as ResourceType;
+}
 
 /** Rank of each level: a higher rank implies every lower one. */
 const LEVEL_RANK: Record<AccessLevel, number> = {
@@ -516,6 +367,7 @@ export function defineAccessRule(
 ): AccessRule {
   return {
     id: `${resource}.${level}`,
+    qualifiedId: `${pluginMetadata.pluginId}.${resource}.${level}`,
     resource,
     resourceLabel: label,
     resourceLabelPlural: labelPlural,
@@ -523,7 +375,6 @@ export function defineAccessRule(
     description,
     pluginId: pluginMetadata.pluginId,
     isPublic,
-    instanceAccess: undefined,
   };
 }
 
@@ -550,10 +401,10 @@ export interface ResourceLevels {
 
 /** The rules a resource defines, one per declared level. */
 export type ResourceRules<Levels extends ResourceLevels> = {
-  read: AccessRule;
-  manage: AccessRule;
+  read: ResourceAccessRule;
+  manage: ResourceAccessRule;
 } & (Levels extends { operate: ResourceLevelConfig }
-  ? { operate: AccessRule }
+  ? { operate: ResourceAccessRule }
   : Record<never, never>);
 
 /**
@@ -580,7 +431,7 @@ export interface ResourceDefinition<
   /** The rules, keyed by level. */
   readonly rules: ResourceRules<Levels>;
   /** Every rule, lowest level first. Backends register this; never hand-list rules. */
-  readonly allRules: readonly AccessRule[];
+  readonly allRules: readonly ResourceAccessRule[];
 }
 
 /**
@@ -626,15 +477,20 @@ export function defineResource<const Levels extends ResourceLevels>(
   const { pluginId } = pluginMetadata;
   assertNoun({ pluginId, noun, what: "resource noun" });
   const plural = labelPlural ?? `${label}s`;
-  const make = (level: AccessLevel, config: ResourceLevelConfig): AccessRule =>
-    defineAccessRule(pluginMetadata, {
+  const make = (
+    level: AccessLevel,
+    config: ResourceLevelConfig,
+  ): ResourceAccessRule => ({
+    ...defineAccessRule(pluginMetadata, {
       resource: noun,
       level,
       description: config.description,
       isPublic: config.isPublic,
       label,
       labelPlural: plural,
-    });
+    }),
+    teamScopable: true,
+  });
   const read = make("read", levels.read);
   const manage = make("manage", levels.manage);
   const operate = levels.operate ? make("operate", levels.operate) : undefined;

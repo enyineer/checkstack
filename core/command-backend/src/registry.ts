@@ -1,7 +1,6 @@
 import type { SearchResult } from "@checkstack/command-common";
 import type { FilterAccessibleIds } from "./search-access";
 import {
-  qualifyAccessRuleId,
   type PluginMetadata,
   type AccessRule,
   type LucideIconName,
@@ -225,7 +224,7 @@ function createCommandProvider(
     shortcuts: cmd.shortcuts,
     route: cmd.route,
     requiredAccessRules: cmd.requiredAccessRules?.map((rule) =>
-      qualifyAccessRuleId(pluginMetadata, rule)
+      rule.qualifiedId
     ),
     manageCapability: cmd.manageCapability,
   }));

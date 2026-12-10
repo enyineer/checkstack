@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { toJsonSchema, type RpcClient } from "@checkstack/backend-api";
-import { defineAccessRule, proc } from "@checkstack/common";
+import { defineAccessRule, foreignResourceType, proc, type InstanceAccess } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
 import {
   buildProjectedTool,
@@ -23,6 +23,7 @@ function exposure(overrides: Partial<AiToolExposure> = {}): AiToolExposure {
 const listIncidents = proc({
   operationType: "query",
   userType: "authenticated",
+  docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: exposure(),
 })
@@ -34,6 +35,7 @@ const listIncidents = proc({
 const resolveIncident = proc({
   operationType: "mutation",
   userType: "authenticated",
+  docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: exposure({
     effect: "mutate",
@@ -73,6 +75,7 @@ describe("buildProjectedTool: versions and deprecation", () => {
   const deprecatedList = proc({
     operationType: "query",
     userType: "authenticated",
+    docs: { summary: "Test procedure" },
     access: [incidentRead],
     ai: exposure(),
     deprecated: { since: "1.3.0", removeIn: "v2", use: "incident.search" },
@@ -206,6 +209,7 @@ describe("buildProjectedTool", () => {
     const deleteRole = proc({
       operationType: "mutation",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       access: [],
       ai: { effect: "destructive", description: "Delete a role." },
     }).input(z.string()) as unknown as AnyContractProcedure;
@@ -233,6 +237,7 @@ describe("buildProjectedTool", () => {
     const list = proc({
       operationType: "query",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       access: [],
       ai: { effect: "read", description: "List." },
     }).input(z.void()) as unknown as AnyContractProcedure;
@@ -332,26 +337,35 @@ describe("collectContractExposures", () => {
     access: [],
     operationType: "query",
     userType: "authenticated",
+    docs: { summary: "Test procedure" },
     ai: { exclude: "returns a signing key" },
   });
   const covered = proc({
     access: [],
     operationType: "mutation",
     userType: "authenticated",
+    docs: { summary: "Test procedure" },
     ai: { coveredBy: "automation.propose" },
   });
+  // Deliberately omits `ai` (and `docs`): the types require them, which is why
+  // the fixture is cast. The runtime audit must still flag the gap.
   const undeclared = proc({
-    access: [], operationType: "query", userType: "authenticated" });
+    access: [],
+    operationType: "query",
+    userType: "authenticated",
+  } as never);
   const serviceOnly = proc({
     access: [],
     operationType: "query",
     userType: "service",
     ai: exposure(),
-  });
+    // Services never carry `ai` by type; the runtime audit still has to cope.
+  } as never);
   const malformed = proc({
     access: [],
     operationType: "query",
     userType: "authenticated",
+    docs: { summary: "Test procedure" },
     ai: { effect: "read", description: "" },
   });
 
@@ -394,11 +408,12 @@ describe("deriveTeamGate", () => {
   const make = ({
     instanceAccess,
   }: {
-    instanceAccess?: Record<string, unknown>;
+    instanceAccess?: InstanceAccess;
   }) =>
     proc({
       operationType: "mutation",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       access: [hcManage],
       ai: exposure({ effect: "mutate" }),
       ...(instanceAccess ? { instanceAccess } : {}),
@@ -406,13 +421,13 @@ describe("deriveTeamGate", () => {
 
   test("a global-only procedure has no team gate", () => {
     expect(
-      deriveTeamGate({ procedure: make({ instanceAccess: { global: true } }) }),
+      deriveTeamGate({ procedure: make({ instanceAccess: { by: "global" } }) }),
     ).toBeUndefined();
   });
 
   test("an idParam procedure is reachable by a team grant on its type", () => {
     expect(
-      deriveTeamGate({ procedure: make({ instanceAccess: { idParam: "id" } }) }),
+      deriveTeamGate({ procedure: make({ instanceAccess: { by: "id", param: "id" } }) }),
     ).toEqual({
       ruleId: "healthcheck.healthcheck.manage",
       objectType: "healthcheck.healthcheck",
@@ -426,9 +441,7 @@ describe("deriveTeamGate", () => {
     expect(
       deriveTeamGate({
         procedure: make({
-          instanceAccess: {
-            parentScope: { resourceType: "catalog.system", idParam: "id" },
-          },
+          instanceAccess: { by: "parent", type: foreignResourceType({ qualified: "catalog.system" }), idParam: "id" },
         }),
       }),
     ).toEqual({
@@ -443,9 +456,10 @@ describe("deriveTeamGate", () => {
     const procedure = proc({
       operationType: "mutation",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       access: [incOperate],
       ai: exposure({ effect: "mutate" }),
-      instanceAccess: { idParam: "id" },
+      instanceAccess: { by: "id", param: "id" },
     }).input(z.object({ id: z.string() })) as unknown as AnyContractProcedure;
     expect(deriveTeamGate({ procedure })).toEqual({
       ruleId: "incident.incident.operate",
@@ -457,7 +471,7 @@ describe("deriveTeamGate", () => {
   test("a typeScoped procedure is reachable by a team grant on its type", () => {
     expect(
       deriveTeamGate({
-        procedure: make({ instanceAccess: { typeScoped: {} } }),
+        procedure: make({ instanceAccess: { by: "type" } }),
       })?.objectType,
     ).toBe("healthcheck.healthcheck");
   });

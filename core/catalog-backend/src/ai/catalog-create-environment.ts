@@ -1,13 +1,10 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   CatalogApi,
   catalogAccess,
-  pluginMetadata,
   CreateEnvironmentSchema,
   type CreateEnvironment,
-  type Environment,
-} from "@checkstack/catalog-common";
+  type Environment } from "@checkstack/catalog-common";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 
@@ -55,7 +52,7 @@ export function createCatalogCreateEnvironmentTool(): RegisteredAiTool<
     effect: "mutate",
     input: CreateEnvironmentSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, catalogAccess.environment.manage),
+      catalogAccess.environment.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

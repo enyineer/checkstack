@@ -5,7 +5,7 @@ import { triageContract } from "./rpc-contract";
 interface Meta {
   userType?: string;
   access?: Array<{ id: string; level: string }>;
-  instanceAccess?: { parentScope?: { action?: string; resourceType?: string } };
+  instanceAccess?: { by: string; action?: string; type?: string };
 }
 
 function metaFor(procName: keyof typeof triageContract): Meta {
@@ -48,8 +48,9 @@ describe("triage contract access", () => {
       expect(meta.access?.map((rule) => rule.id)).toEqual([
         triageAccess.acknowledge.id,
       ]);
-      expect(meta.instanceAccess?.parentScope).toMatchObject({
-        resourceType: "catalog.system",
+      expect(meta.instanceAccess).toMatchObject({
+        by: "parent",
+        type: "catalog.system",
         action: "read",
       });
     }

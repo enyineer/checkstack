@@ -1,4 +1,4 @@
-import type { ScopedQueryRunner } from "@checkstack/backend-api";
+import { readScopeSql, type ScopedQueryRunner } from "@checkstack/backend-api";
 import {
   and,
   asc,
@@ -355,11 +355,18 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
       return row ? mapRow(row) : null;
     },
 
-    async findByTraceId({ traceId }) {
+    async findByTraceId({ traceId, scope }) {
       const rows = await runner
         .select()
         .from(traceSummaries)
-        .where(eq(traceSummaries.traceId, traceId));
+        .where(
+          and(
+            eq(traceSummaries.traceId, traceId),
+            scope
+              ? readScopeSql({ scope, column: traceSummaries.streamId })
+              : undefined,
+          ),
+        );
       return rows.map((row) => ({ streamId: row.streamId, summary: mapRow(row) }));
     },
 

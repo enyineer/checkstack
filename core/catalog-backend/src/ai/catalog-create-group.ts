@@ -1,12 +1,9 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   CatalogApi,
   catalogAccess,
-  pluginMetadata,
-  type Group,
-} from "@checkstack/catalog-common";
+  type Group } from "@checkstack/catalog-common";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 
@@ -59,7 +56,7 @@ export function createCatalogCreateGroupTool(): RegisteredAiTool<
     effect: "mutate",
     input: CatalogCreateGroupInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, catalogAccess.group.manage),
+      catalogAccess.group.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

@@ -41,7 +41,7 @@ export const dashboardsContract = {
     operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
     accessNote: { summary: "rows are narrowed by `canViewDashboard`: the caller sees a dashboard when a team grant, the global manage rule, or its visibility (authenticated, one of its roles, public) allows it, and its catalog system (if any) is readable." },
   }).output(z.object({ dashboards: z.array(DashboardSummarySchema) })),
 
@@ -58,13 +58,7 @@ export const dashboardsContract = {
     operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
-    instanceAccess: {
-      parentScope: {
-        resourceType: catalogResourceTypes.system,
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
     accessNote: { summary: "rows are narrowed by `canViewDashboard`: the caller sees a dashboard when a team grant, the global manage rule, or its visibility (authenticated, one of its roles, public) allows it, and its catalog system (if any) is readable." },
   })
     .input(z.object({ systemId: ResourceIdSchema.describe("Id of the system.") }))
@@ -86,7 +80,7 @@ export const dashboardsContract = {
     access: [dashboardsAccess.dashboard.read],
     // The global read rule OR a team grant opens the call; visibility (team,
     // signed-in, roles, public) is decided per dashboard in the handler.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
     accessNote: { summary: "returns null unless `canViewDashboard` allows it: a team grant, the global manage rule, or its visibility (authenticated, one of its roles, public), and its catalog system (if any) is readable." },
   })
     .input(z.object({ id: ResourceIdSchema.describe("Id of the dashboard.") }))
@@ -108,7 +102,7 @@ export const dashboardsContract = {
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
     // An editor helper reached by team-scoped dashboard builders too.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
     .route({ method: "POST" })
     .input(
@@ -152,7 +146,7 @@ export const dashboardsContract = {
     operationType: "query",
     userType: "public",
     access: [dashboardsAccess.published],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: {
       summary:
         "returns the dashboard only when its visibility is `public` and its catalog system (if any) is readable by the caller; null otherwise.",
@@ -183,16 +177,7 @@ export const dashboardsContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
-    instanceAccess: {
-      create: {
-        teamIdParam: "teamId",
-        idField: "id",
-        parent: {
-          resourceType: catalogResourceTypes.system,
-          idParam: "systemId",
-        },
-      },
-    },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id", parent: { type: catalogResourceTypes.system, idParam: "systemId" } },
   })
     .input(CreateDashboardInputSchema)
     .output(DashboardSchema),
@@ -210,7 +195,7 @@ export const dashboardsContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateDashboardInputSchema)
@@ -226,7 +211,7 @@ export const dashboardsContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     deletes: { resourceType: dashboardsResourceTypes.dashboard, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -246,7 +231,7 @@ export const dashboardsContract = {
     operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
     accessNote: {
       summary:
         "resolves only a dashboard the caller can read (dashboard and its catalog system); an unreadable choice falls through to the next level.",
@@ -299,7 +284,7 @@ export const dashboardsContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [dashboardsAccess.home],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({
       dashboardId: ResourceIdSchema.nullable().describe(

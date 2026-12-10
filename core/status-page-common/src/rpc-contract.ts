@@ -37,7 +37,7 @@ export const statusPageContract = {
     operationType: "query",
     userType: "authenticated",
     access: [statusPageAccess.page.read],
-    instanceAccess: { listKey: "pages" },
+    instanceAccess: { by: "listFilter" },
   })
     .input(z.object({}).optional())
     .output(z.object({ pages: z.array(StatusPageSummarySchema) })),
@@ -52,7 +52,7 @@ export const statusPageContract = {
     userType: "authenticated",
     access: [statusPageAccess.page.read],
     // Post-filter to the pages the caller can read.
-    instanceAccess: { listKey: "pages" },
+    instanceAccess: { by: "listFilter" },
   })
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(StatusPageSystemReferencesSchema),
@@ -66,7 +66,7 @@ export const statusPageContract = {
     operationType: "query",
     userType: "authenticated",
     access: [statusPageAccess.page.read],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema.nullable()),
@@ -93,7 +93,7 @@ export const statusPageContract = {
     // Create-mode team ownership: middleware resolves the owning team from
     // `teamId` (create-capability grant or global manage) and writes the owner
     // relation keyed by `statuspage.page` / `response.id` post-handler.
-    instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
   })
     .input(
       z.object({
@@ -128,7 +128,7 @@ export const statusPageContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .input(
       z.object({
@@ -184,7 +184,7 @@ export const statusPageContract = {
     access: [statusPageAccess.publication],
     // Global-only on purpose: publishing to the internet is an admin decision,
     // not something a team grant on the page confers.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: {
       summary:
         "beyond MANAGE on the page, you must additionally be able to READ every " +
@@ -213,7 +213,7 @@ export const statusPageContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema),
@@ -234,7 +234,7 @@ export const statusPageContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     deletes: { resourceType: statusPageResourceTypes.page, idParam: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
@@ -273,7 +273,7 @@ export const statusPageContract = {
     access: [statusPageAccess.publication],
     // Global-only on purpose: publishing to the internet is an admin decision,
     // not something a team grant on the page confers.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({ id: ResourceIdSchema, domain: CustomDomainSchema }))
     .output(StatusPageSchema),
@@ -307,7 +307,7 @@ export const statusPageContract = {
     access: [statusPageAccess.publication],
     // Global-only on purpose: publishing to the internet is an admin decision,
     // not something a team grant on the page confers.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema),
@@ -334,7 +334,7 @@ export const statusPageContract = {
     access: [statusPageAccess.publication],
     // Global-only on purpose: publishing to the internet is an admin decision,
     // not something a team grant on the page confers.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema),
@@ -350,7 +350,7 @@ export const statusPageContract = {
     userType: "authenticated",
     access: [statusPageAccess.page.read],
     // A no-instance editor catalogue: a team-scoped page editor reaches it too.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
     .input(z.object({}).optional())
     .output(z.object({ widgetTypes: z.array(WidgetTypeDescriptorSchema) })),
@@ -373,7 +373,7 @@ export const statusPageContract = {
     operationType: "query",
     userType: "public",
     access: [statusPageAccess.published],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({ slug: z.string().max(200) }))
     .output(PublishedStatusPageSchema.nullable()),
@@ -395,7 +395,7 @@ export const statusPageContract = {
     operationType: "query",
     userType: "public",
     access: [statusPageAccess.published],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({ slug: z.string().max(200), id: ResourceIdSchema }))
     .output(IncidentDtoItemSchema.nullable()),
@@ -410,7 +410,7 @@ export const statusPageContract = {
     operationType: "query",
     userType: "public",
     access: [statusPageAccess.published],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({ slug: z.string().max(200), id: ResourceIdSchema }))
     .output(MaintenanceDtoItemSchema.nullable()),
@@ -441,7 +441,7 @@ export const statusPageContract = {
     operationType: "query",
     userType: "public",
     access: [statusPageAccess.published],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(
       z.object({
@@ -496,7 +496,7 @@ export const statusPageContract = {
     operationType: "mutation",
     userType: "public",
     access: [statusPageAccess.published],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(
       z.object({
@@ -527,7 +527,7 @@ export const statusPageContract = {
     operationType: "mutation",
     userType: "public",
     access: [statusPageAccess.published],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({ token: z.string().min(1).max(500) }))
     .output(z.object({ ok: z.boolean() })),
@@ -551,7 +551,7 @@ export const statusPageContract = {
     operationType: "mutation",
     userType: "public",
     access: [statusPageAccess.published],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({ token: z.string().min(1).max(500) }))
     .output(z.object({ ok: z.boolean() })),
@@ -570,7 +570,7 @@ export const statusPageContract = {
     access: [statusPageAccess.publication],
     // Global-only on purpose: publishing to the internet is an admin decision,
     // not something a team grant on the page confers.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(z.object({ statusPageId: ResourceIdSchema }))
     .output(z.object({ subscribers: z.array(StatusPageSubscriberSchema) })),
@@ -587,7 +587,7 @@ export const statusPageContract = {
     access: [statusPageAccess.publication],
     // Global-only on purpose: publishing to the internet is an admin decision,
     // not something a team grant on the page confers.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .route({ method: "DELETE" })
     .input(z.object({ statusPageId: ResourceIdSchema, id: ResourceIdSchema }))

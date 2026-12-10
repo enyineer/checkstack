@@ -5,9 +5,26 @@ import {
   PRIVATE_MARKER,
   teamRole,
 } from "@checkstack/test-utils-backend";
+import { filterIdsByReadScope, type ReadScope } from "@checkstack/common";
 import { statusPageResourceTypes } from "@checkstack/status-page-common";
 import { createStatusPageRouter } from "./router";
 import type { StatusPageService } from "./service";
+
+
+/** Applies a read scope to canned rows by id, as the service's query would. */
+function inScope<T extends { id: string }>({
+  scope,
+  items,
+}: {
+  scope?: ReadScope;
+  items: T[];
+}): T[] {
+  if (!scope) return items;
+  const readable = new Set(
+    filterIdsByReadScope({ scope, ids: items.map((item) => item.id) }),
+  );
+  return items.filter((item) => readable.has(item.id));
+}
 
 /**
  * Team access inheritance for status pages, end to end through the REAL router
@@ -86,7 +103,8 @@ function scenario() {
   const update = mock(async (input: { id: string }) => page(input.id));
   const service = {
     get: async (id: string) => page(id),
-    list: async () => [summary("p12"), summary("p3")],
+    list: async ({ scope }: { scope?: ReadScope } = {}) =>
+      inScope({ scope, items: [summary("p12"), summary("p3")] }),
     update,
     collectBoundResources: () => [],
   } as unknown as StatusPageService;

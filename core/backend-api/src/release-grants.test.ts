@@ -1,18 +1,19 @@
 import { describe, expect, it, mock } from "bun:test";
+import { foreignResourceType } from "@checkstack/common";
 import { releaseDeletedGrants, resolveDeletedIds } from "./release-grants";
 
 describe("resolveDeletedIds", () => {
   it("reads a single id from the declared input path", () => {
     expect(
       resolveDeletedIds({
-        deletes: { resourceType: "incident.incident", idParam: "id" },
+        deletes: { resourceType: foreignResourceType({ qualified: "incident.incident" }), idParam: "id" },
         input: { id: "i1" },
         output: undefined,
       }),
     ).toEqual(["i1"]);
     expect(
       resolveDeletedIds({
-        deletes: { resourceType: "catalog.environment", idParam: "ref.environmentId" },
+        deletes: { resourceType: foreignResourceType({ qualified: "catalog.environment" }), idParam: "ref.environmentId" },
         input: { ref: { environmentId: "e1" } },
         output: undefined,
       }),
@@ -20,7 +21,7 @@ describe("resolveDeletedIds", () => {
   });
 
   it("ignores a missing or empty id", () => {
-    const deletes = { resourceType: "x.y", idParam: "id" };
+    const deletes = { resourceType: foreignResourceType({ qualified: "x.y" }), idParam: "id" };
     expect(resolveDeletedIds({ deletes, input: {}, output: undefined })).toEqual([]);
     expect(resolveDeletedIds({ deletes, input: { id: "" }, output: undefined })).toEqual([]);
     expect(resolveDeletedIds({ deletes, input: undefined, output: undefined })).toEqual([]);
@@ -29,7 +30,7 @@ describe("resolveDeletedIds", () => {
   it("a bulk delete releases only the ids reported deleted or not found", () => {
     expect(
       resolveDeletedIds({
-        deletes: { resourceType: "incident.incident", resultsKey: "results" },
+        deletes: { resourceType: foreignResourceType({ qualified: "incident.incident" }), resultsKey: "results" },
         input: { ids: ["a", "b", "c", "d"] },
         output: {
           results: [
@@ -46,7 +47,7 @@ describe("resolveDeletedIds", () => {
   it("returns nothing when the declared results list is absent", () => {
     expect(
       resolveDeletedIds({
-        deletes: { resourceType: "x.y", resultsKey: "results" },
+        deletes: { resourceType: foreignResourceType({ qualified: "x.y" }), resultsKey: "results" },
         input: {},
         output: { other: 1 },
       }),
@@ -62,7 +63,7 @@ describe("releaseDeletedGrants", () => {
       (_args: { objectType: string; objectId: string }) => Promise.resolve(),
     );
     await releaseDeletedGrants({
-      deletes: { resourceType: "slo.slo", resultsKey: "results" },
+      deletes: { resourceType: foreignResourceType({ qualified: "slo.slo" }), resultsKey: "results" },
       input: {},
       output: { results: [{ id: "a", status: "deleted" }, { id: "b", status: "deleted" }] },
       auth: { deleteObjectRelations },
@@ -80,7 +81,7 @@ describe("releaseDeletedGrants", () => {
     );
     const log = logger();
     await releaseDeletedGrants({
-      deletes: { resourceType: "slo.slo", resultsKey: "results" },
+      deletes: { resourceType: foreignResourceType({ qualified: "slo.slo" }), resultsKey: "results" },
       input: {},
       output: { results: [{ id: "a", status: "deleted" }, { id: "b", status: "deleted" }] },
       auth: { deleteObjectRelations },

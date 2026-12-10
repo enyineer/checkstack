@@ -42,10 +42,10 @@ const chapter: TourChapterDef = defineTourChapter({
   order: 1,
   since: "1",
   levels: [
-    { level: "view", gate: proc(access.read, { listKey: "items" }), promise: "p", steps: [step("a"), step("b")] },
+    { level: "view", gate: proc(access.read, { by: "listFilter" }), promise: "p", steps: [step("a"), step("b")] },
     {
       level: "edit",
-      gate: proc(access.manage, { create: { teamIdParam: "teamId", idField: "id" } }),
+      gate: proc(access.manage, { by: "create", teamIdParam: "teamId", idField: "id" }),
       promise: "p",
       steps: [step("c")],
     },
@@ -115,10 +115,10 @@ describe("resolveChapterAccess (server verdict, team-aware)", () => {
 describe("First steps: steps contributed by other plugins, gated per step", () => {
   const other = defineResource({ pluginId: "gadgets" }, "gadget", { label: "Gadget", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
   const createWidget = proc(access.manage, {
-    create: { teamIdParam: "teamId", idField: "id" },
+    by: "create", teamIdParam: "teamId", idField: "id",
   });
   const createGadget = proc(other.manage, {
-    create: { teamIdParam: "teamId", idField: "id" },
+    by: "create", teamIdParam: "teamId", idField: "id",
   });
   const personal: ProcedureWithMeta = {
     "~orpc": { meta: { userType: "user", operationType: "query", access: [] } },

@@ -5,19 +5,23 @@
  *
  * The caller names a SCOPE (explicit `streamIds`, the streams linked to
  * `systemIds`, or nothing = every stream), and the handler narrows it to the
- * streams the caller may READ before it queries anything. No declarative
- * `instanceAccess` mode can pre-filter an id array for a READ (`bulkManage` is
- * for writes), so the decision is handler-enforced (see `.claude/rules/rlac.md`):
- * it lives in the PURE {@link decideStreamReadScope} below, pinned by
- * `multi-stream.test.ts` for a global-rule holder, a team-grant holder, a caller
- * with neither, and a service. Each procedure declares
- * `instanceAccess: { listKey: "streams" }`: the middleware supplies the
- * `filterReadableIds` hook the decision uses (the exact verdict the list
- * post-filter makes) and still post-filters the returned `streams` list.
+ * streams the caller may READ before it queries anything. Each procedure
+ * declares `instanceAccess: { by: "listFilter" }`: the middleware resolves the
+ * caller's {@link ReadScope} over the stream type (global rule, team grants,
+ * private objects, anonymous visibility, service callers) and the handler hands
+ * it to {@link decideStreamReadScope}, a PURE function pinned by
+ * `multi-stream.test.ts` for a global-rule holder, a team-grant holder, a
+ * caller with neither, and a service. The decision stays in the handler
+ * because the candidate set is an id array resolved from the caller's scope
+ * input (systems, environment), not a database list the scope could filter.
  */
 
 import { z } from "zod";
-import { ResourceIdSchema } from "@checkstack/common";
+import {
+  filterIdsByReadScope,
+  ResourceIdSchema,
+  type ReadScope,
+} from "@checkstack/common";
 
 /** Max streams one multi-stream read covers. Wider scopes are truncated. */
 export const MAX_SCOPED_STREAMS = 20;
@@ -30,9 +34,6 @@ export const MAX_COUNTED_STREAMS = 500;
 
 /** Max ids a caller may name in `streamIds` / `systemIds`. */
 export const MAX_SCOPE_IDS = 50;
-
-/** The `listKey` every multi-stream read declares (the output's stream list). */
-export const STREAM_SCOPE_LIST_KEY = "streams";
 
 /** Which streams a multi-stream read covers. Both empty = every stream. */
 export const StreamScopeInputSchema = z.object({
@@ -55,7 +56,7 @@ export const StreamScopeInputSchema = z.object({
 });
 export type StreamScopeInput = z.infer<typeof StreamScopeInputSchema>;
 
-/** One stream a multi-stream read covered. `id` is the listKey field. */
+/** One stream a multi-stream read covered. */
 export const ScopedStreamSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -153,44 +154,6 @@ export type CountAcrossStreamsResult = z.infer<
   typeof CountAcrossStreamsResultSchema
 >;
 
-/** Who is reading, as far as the stream-scope decision is concerned. */
-export type StreamReadPrincipal =
-  | { kind: "service" }
-  | {
-      kind: "caller";
-      /**
-       * The middleware's `listKey` read-visibility hook (global rule, team
-       * grants, private objects, anonymous visibility). Undefined = the hook
-       * was not provided, which fails CLOSED.
-       */
-      filterReadableIds:
-        | ((params: { ids: string[] }) => Promise<string[]>)
-        | undefined;
-    };
-
-/** The structural slice of the RPC context the principal is derived from. */
-export interface StreamReadContext {
-  user?: { type: string };
-  listAccess?: Record<
-    string,
-    { filterReadableIds: (params: { ids: string[] }) => Promise<string[]> }
-  >;
-}
-
-/** Derive the principal from the RPC context of a `listKey: "streams"` proc. */
-export function streamReadPrincipalFromContext({
-  context,
-}: {
-  context: StreamReadContext;
-}): StreamReadPrincipal {
-  if (context.user?.type === "service") return { kind: "service" };
-  return {
-    kind: "caller",
-    filterReadableIds:
-      context.listAccess?.[STREAM_SCOPE_LIST_KEY]?.filterReadableIds,
-  };
-}
-
 /** The outcome of {@link decideStreamReadScope}. */
 export interface StreamReadScopeDecision {
   /** Readable candidates, in candidate order, capped at `max`. */
@@ -203,36 +166,30 @@ export interface StreamReadScopeDecision {
 /**
  * Decide which streams a multi-stream read may touch.
  *
- * - A service (S2S) caller is trusted: every candidate.
- * - A user / application / anonymous caller gets exactly the candidates the
- *   read-visibility hook returns: all of them with the global read rule, the
- *   granted ones with team grants, none otherwise. A missing hook fails closed.
+ * `readScope` is the caller's read scope over the stream type (see
+ * `readScopeOf` in `@checkstack/backend-api`): a service gets the unrestricted
+ * scope, a global-rule holder everything except private streams they have no
+ * grant on, a team-grant holder exactly their granted streams, a caller with
+ * neither nothing.
  *
  * `candidateIds` are the existing streams the scope resolved to (in display
  * order); `explicitIds` are the ids the caller named. Only explicit ids are
  * reported as denied: a scope like "all streams" silently omits what the
  * caller cannot see, so it never reveals that a stream exists.
  */
-export async function decideStreamReadScope({
-  principal,
+export function decideStreamReadScope({
+  readScope,
   candidateIds,
   explicitIds,
   max = MAX_SCOPED_STREAMS,
 }: {
-  principal: StreamReadPrincipal;
+  readScope: ReadScope;
   candidateIds: readonly string[];
   explicitIds: readonly string[];
   max?: number;
-}): Promise<StreamReadScopeDecision> {
+}): StreamReadScopeDecision {
   const unique = [...new Set(candidateIds)];
-  let readable: ReadonlySet<string>;
-  if (principal.kind === "service") {
-    readable = new Set(unique);
-  } else if (principal.filterReadableIds === undefined || unique.length === 0) {
-    readable = new Set();
-  } else {
-    readable = new Set(await principal.filterReadableIds({ ids: unique }));
-  }
+  const readable = new Set(filterIdsByReadScope({ scope: readScope, ids: unique }));
   const allowed = unique.filter((id) => readable.has(id));
   const deniedIds = [...new Set(explicitIds)].filter((id) => !readable.has(id));
   return {
@@ -283,9 +240,9 @@ export function resolveStreamScopeCandidates({
 }
 
 /**
- * The handler-enforced note every multi-stream read carries in its contract
- * `meta.accessNote` (rendered into the API docs). It states exactly what
- * `multi-stream.test.ts` pins.
+ * The note every multi-stream read carries in its contract `meta.accessNote`
+ * (rendered into the API docs). It states exactly what `multi-stream.test.ts`
+ * pins.
  */
 export const MULTI_STREAM_ACCESS_NOTE = {
   summary:
@@ -316,16 +273,17 @@ export interface AuthorizedStreamScope extends StreamScopeResult {
 
 /**
  * The full handler-side flow: load the scope's candidate streams (the
- * backend's own tables), run {@link decideStreamReadScope} for the caller, and
+ * backend's own tables), run {@link decideStreamReadScope} for the caller's read scope, and
  * return the ids to query together with the result's scope fields.
  */
 export async function authorizeStreamScope({
-  context,
+  readScope,
   scope,
   loadCandidates,
   max,
 }: {
-  context: StreamReadContext;
+  /** The caller's read scope over the stream type (`readScopeOf({ context })`). */
+  readScope: ReadScope;
   scope: StreamScopeInput;
   /** Streams one read covers; defaults to {@link MAX_SCOPED_STREAMS}. */
   max?: number;
@@ -333,8 +291,8 @@ export async function authorizeStreamScope({
   loadCandidates: (scope: StreamScopeInput) => Promise<ScopedStream[]>;
 }): Promise<AuthorizedStreamScope> {
   const candidates = await loadCandidates(scope);
-  const decision = await decideStreamReadScope({
-    principal: streamReadPrincipalFromContext({ context }),
+  const decision = decideStreamReadScope({
+    readScope,
     candidateIds: candidates.map((c) => c.id),
     explicitIds: scope.streamIds ?? [],
     ...(max === undefined ? {} : { max }),

@@ -1,4 +1,5 @@
 import { describe, expect, it, beforeEach } from "bun:test";
+import { foreignResourceType } from "@checkstack/common";
 import { call, implement } from "@orpc/server";
 import { z } from "zod";
 import { autoAuthMiddleware, RpcContext } from "./rpc";
@@ -23,55 +24,44 @@ const incidentAccess = defineResource({ pluginId: "test-plugin" }, "incident", {
 const contracts = {
   readForSystem: proc({
     userType: "public",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
     access: [incidentAccess.read],
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: foreignResourceType({ qualified: "catalog.system" }), action: "read", idParam: "systemId" },
   })
     .input(z.object({ systemId: z.string() }))
     .output(z.object({ incidents: z.array(z.string()) })),
 
   manageForSystem: proc({
     userType: "authenticated",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [incidentAccess.manage],
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: foreignResourceType({ qualified: "catalog.system" }), action: "read", idParam: "systemId" },
   })
     .input(z.object({ systemId: z.string() }))
     .output(z.object({ ok: z.boolean() })),
 
   readForSystems: proc({
     userType: "public",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
     access: [incidentAccess.read],
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        idParam: "systemIds",
-      },
-    },
+    instanceAccess: { by: "parent", type: foreignResourceType({ qualified: "catalog.system" }), idParam: "systemIds" },
   })
     .input(z.object({ systemIds: z.array(z.string()) }))
     .output(z.object({ ok: z.boolean() })),
 
   readRecord: proc({
     userType: "public",
+    ai: { exclude: "Test fixture." },
+    docs: { summary: "Test procedure" },
     operationType: "query",
     access: [incidentAccess.read],
-    instanceAccess: {
-      parentScope: { resourceType: "catalog.system", recordKey: "bySystem" },
-    },
+    instanceAccess: { by: "parentRecord", type: foreignResourceType({ qualified: "catalog.system" }), key: "bySystem" },
   })
     .input(z.object({ systemIds: z.array(z.string()) }))
     .output(z.object({ bySystem: z.record(z.string(), z.array(z.string())) })),

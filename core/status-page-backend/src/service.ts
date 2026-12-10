@@ -1,8 +1,17 @@
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
-import { extractErrorMessage } from "@checkstack/common";
-import type { SafeDatabase, RpcClient, Logger } from "@checkstack/backend-api";
+import {
+  extractErrorMessage,
+  filterIdsByReadScope,
+  type ReadScope,
+} from "@checkstack/common";
+import {
+  readScopeSql,
+  type SafeDatabase,
+  type RpcClient,
+  type Logger,
+} from "@checkstack/backend-api";
 import {
   StatusPageVisibilitySchema,
   StatusPageThemeSchema,
@@ -157,8 +166,12 @@ export interface StatusPageServiceDeps {
 export class StatusPageService {
   constructor(private readonly deps: StatusPageServiceDeps) {}
 
-  async list(): Promise<StatusPageSummary[]> {
-    const rows = await this.deps.db.select().from(statusPages);
+  /** The status pages inside the caller's read scope (filtered in the query). */
+  async list({ scope }: { scope: ReadScope }): Promise<StatusPageSummary[]> {
+    const rows = await this.deps.db
+      .select()
+      .from(statusPages)
+      .where(readScopeSql({ scope, column: statusPages.id }));
     return rows.map((row) => rowToSummary(row));
   }
 
@@ -556,17 +569,28 @@ export class StatusPageService {
   /**
    * Status pages that show `systemId` (published layout for a published
    * page, draft otherwise), with the label each component shows it under.
-   * Per-page read access is the procedure's `listKey: "pages"` post-filter.
+   * Per-page read access is the caller's read `scope` (the shared index is
+   * small and cached, so the narrowing runs over it in memory).
    */
-  async listSystemReferences(
-    systemId: string,
-  ): Promise<StatusPageSystemReferences> {
+  async listSystemReferences({
+    systemId,
+    scope,
+  }: {
+    systemId: string;
+    scope: ReadScope;
+  }): Promise<StatusPageSystemReferences> {
     const index = this.deps.systemRefsCache
       ? await this.deps.systemRefsCache.wrapIndex(() =>
           this.loadSystemReferenceIndex(),
         )
       : await this.loadSystemReferenceIndex();
-    return selectSystemReferences({ index, systemId });
+    const readable = new Set(
+      filterIdsByReadScope({ scope, ids: index.map((page) => page.id) }),
+    );
+    return selectSystemReferences({
+      index: index.filter((page) => readable.has(page.id)),
+      systemId,
+    });
   }
 
   private async loadIndex(): Promise<SystemReferencePage[]> {

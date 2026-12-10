@@ -1,11 +1,8 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   MaintenanceApi,
-  maintenanceAccess,
-  pluginMetadata,
-} from "@checkstack/maintenance-common";
+  maintenanceAccess } from "@checkstack/maintenance-common";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 
@@ -57,7 +54,7 @@ export function createMaintenanceDeleteUpdateTool(): RegisteredAiTool<
     effect: "destructive",
     input: MaintenanceDeleteUpdateInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, maintenanceAccess.maintenance.manage),
+      maintenanceAccess.maintenance.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

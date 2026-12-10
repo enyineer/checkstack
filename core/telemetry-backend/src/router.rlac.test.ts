@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { type RpcContext } from "@checkstack/backend-api";
+import { filterIdsByReadScope } from "@checkstack/common";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import type { TelemetrySource } from "@checkstack/telemetry-common";
 import { createTelemetryRouter } from "./router";
@@ -48,7 +49,12 @@ function stubService(overrides: Partial<TelemetryService> = {}): TelemetryServic
     updateSource: notImplemented("updateSource") as TelemetryService["updateSource"],
     deleteSource: async () => {},
     getSource: async ({ id }) => source(id),
-    listSources: async () => ({ sources: [source("src-1"), source("src-2")] }),
+    listSources: async ({ scope } = {}) => ({
+      sources: filterIdsByReadScope({
+        scope: scope ?? { kind: "all", except: [] },
+        ids: ["src-1", "src-2"],
+      }).map((id) => source(id)),
+    }),
     listBindableStreams: async () => ({ streams: [] }),
     rotateWebhookSecret: async ({ id }) => ({
       path: `/api/telemetry/hooks/${id}`,
@@ -84,6 +90,10 @@ function grantAuth(grantedIds: string[]): Partial<RpcContext> {
           objectIds.filter((id) => granted.has(id)),
       ),
       hasAnyTypeGrant: mock(async () => ({ hasGrant: granted.size > 0 })),
+      resolveReadScope: mock(async () => ({
+        kind: "ids" as const,
+        ids: [...granted],
+      })),
     } as unknown as RpcContext["auth"],
   };
 }
@@ -115,7 +125,7 @@ describe("getSource (idParam)", () => {
   });
 });
 
-describe("listSources (listKey) partitioning", () => {
+describe("listSources (listFilter) partitioning", () => {
   it("a team-scoped caller sees ONLY sources their team is granted", async () => {
     const context = createMockRpcContext({ user: teamUser, ...grantAuth(["src-1"]) });
     const result = await call(buildRouter().listSources, {}, { context });

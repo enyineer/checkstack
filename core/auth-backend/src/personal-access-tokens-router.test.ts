@@ -16,7 +16,6 @@ import {
   MAX_PERSONAL_ACCESS_TOKEN_DAYS,
   type PersonalAccessToken,
 } from "@checkstack/auth-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import { createAuthRouter } from "./router";
 import {
   PAT_PRINCIPAL_MARKER,
@@ -25,7 +24,7 @@ import {
 import { OAUTH_PRINCIPAL_MARKER } from "./oauth-branch";
 import type * as schema from "./schema";
 
-const rule = (r: { id: string }) => qualifyAccessRuleId(pluginMetadata, r);
+const rule = (r: { qualifiedId: string }) => r.qualifiedId;
 
 const alice: AuthUser = {
   type: "user",

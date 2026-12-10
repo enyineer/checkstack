@@ -1,6 +1,6 @@
 import { describe, it, expect, mock, beforeEach, afterAll } from "bun:test";
 import { AuthAccessApi } from "./lib/AuthAccessApi";
-import { defineResource, type AccessRule, type InstanceAccessConfig, type ProcedureWithMeta } from "@checkstack/common";
+import { defineResource, foreignResourceType, type AccessRule, type InstanceAccess, type ProcedureWithMeta } from "@checkstack/common";
 import { useAccessRules } from "./hooks/useAccessRules";
 import * as realUseAccessRules from "./hooks/useAccessRules";
 import * as realFrontendApi from "@checkstack/frontend-api";
@@ -85,6 +85,7 @@ afterAll(() => {
 // Test access rule objects
 const testReadAccess: AccessRule = {
   id: "test.read",
+  qualifiedId: "test.test.read",
   resource: "test",
   level: "read",
   description: "Test read access",
@@ -93,6 +94,7 @@ const testReadAccess: AccessRule = {
 
 const testManageAccess: AccessRule = {
   id: "test.manage",
+  qualifiedId: "test.test.manage",
   resource: "test",
   level: "manage",
   description: "Test manage access",
@@ -101,6 +103,7 @@ const testManageAccess: AccessRule = {
 
 const otherAccess: AccessRule = {
   id: "other.read",
+  qualifiedId: "other.other.read",
   resource: "other",
   level: "read",
   description: "Other read access",
@@ -116,7 +119,7 @@ const CATALOG_SYSTEM_TYPE = defineResource({ pluginId: "catalog" }, "system", { 
  * `instanceAccess`, so `useProcedureAccess` derives the gate from it exactly as
  * it would from a real contract procedure.
  */
-function proc(instanceAccess: InstanceAccessConfig): ProcedureWithMeta {
+function proc(instanceAccess: InstanceAccess): ProcedureWithMeta {
   return {
     "~orpc": {
       meta: {
@@ -235,12 +238,14 @@ describe("AuthAccessApi", () => {
 
   describe("useProcedureAccess (create gate)", () => {
     // A create procedure with no parent gate, and one gated on a parent system.
-    const createProc = proc({ create: { teamIdParam: "teamId", idField: "id" } });
+    const createProc = proc({ by: "create", teamIdParam: "teamId", idField: "id" });
     const createForSystemProc = proc({
-      create: {
-        teamIdParam: "teamId",
-        idField: "id",
-        parent: { resourceType: "catalog.system", idParam: "systemId" },
+      by: "create",
+      teamIdParam: "teamId",
+      idField: "id",
+      parent: {
+        type: foreignResourceType({ qualified: "catalog.system" }),
+        idParam: "systemId",
       },
     });
 
@@ -321,8 +326,8 @@ describe("AuthAccessApi", () => {
   });
 
   describe("useUsableAccess (team-aware 'is this relevant to me')", () => {
-    const createProc = proc({ create: { teamIdParam: "teamId", idField: "id" } });
-    const operateProc = proc({ idParam: "id" });
+    const createProc = proc({ by: "create", teamIdParam: "teamId", idField: "id" });
+    const operateProc = proc({ by: "id", param: "id" });
 
     const asUser = ({ rules }: { rules: string[] }) =>
       (useAccessRules as ReturnType<typeof mock>).mockReturnValue({
@@ -386,14 +391,14 @@ describe("AuthAccessApi", () => {
           userType: "authenticated",
           operationType: "query",
           access: [testReadAccess],
-          instanceAccess: {
-            parentScope: { resourceType: "catalog.system", idParam: "systemId" },
-          },
+          instanceAccess: { by: "parent", type: foreignResourceType({ qualified: "catalog.system" }), idParam: "systemId" },
         },
       },
     };
     const manageForSystem = proc({
-      parentScope: { resourceType: "catalog.system", idParam: "systemId" },
+      by: "parent",
+      type: foreignResourceType({ qualified: "catalog.system" }),
+      idParam: "systemId",
     });
 
     beforeEach(() => {
@@ -475,9 +480,7 @@ describe("AuthAccessApi", () => {
           userType: "authenticated",
           operationType: "query",
           access: [testReadAccess],
-          instanceAccess: {
-            parentScope: { resourceType: "catalog.system", recordKey: "byId" },
-          },
+          instanceAccess: { by: "parentRecord", type: foreignResourceType({ qualified: "catalog.system" }), key: "byId" },
         },
       },
     };
@@ -644,7 +647,7 @@ describe("AuthAccessApi", () => {
     // A no-instance utility/list procedure gated on the manage rule: its
     // `typeScoped` mode resolves the surface objectType (test.test) straight
     // from the access rule, so the surface gate needs no hand-passed type.
-    const surfaceProc = proc({ typeScoped: {} });
+    const surfaceProc = proc({ by: "type" });
 
     beforeEach(() => {
       manageableTypesQueryResult = { data: undefined, isLoading: false };
@@ -777,7 +780,7 @@ describe("AuthAccessApi", () => {
 
     it("useProcedureAccess (create) leaves the canCreate query disabled and denies", () => {
       const result = accessApi.useProcedureAccess(
-        proc({ create: { teamIdParam: "teamId", idField: "id" } }),
+        proc({ by: "create", teamIdParam: "teamId", idField: "id" }),
       );
 
       expect(lastCanCreateQueryEnabled).toBe(false);
@@ -838,7 +841,7 @@ describe("AuthAccessApi", () => {
 
     it("useProcedureAccess (create) enables the canCreate query", () => {
       accessApi.useProcedureAccess(
-        proc({ create: { teamIdParam: "teamId", idField: "id" } }),
+        proc({ by: "create", teamIdParam: "teamId", idField: "id" }),
       );
 
       expect(lastCanCreateQueryEnabled).toBe(true);

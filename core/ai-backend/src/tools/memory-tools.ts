@@ -1,11 +1,10 @@
 import { z } from "zod";
 import {
-  qualifyAccessRuleId,
   qualifyResourceType,
   isAccessRuleSatisfied,
 } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
-import { aiAccess, pluginMetadata, type AiProposalPreview } from "@checkstack/ai-common";
+import { aiAccess, type AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "../tool-registry";
 import {
   isMemoryVisibleTo,
@@ -15,8 +14,8 @@ import {
 import type { ScopedSystemAccessResolver } from "../system-access-resolver";
 import { principalGrantedRuleIds } from "../extension-points";
 
-const MEMORY_READ = qualifyAccessRuleId(pluginMetadata, aiAccess.memoryRead);
-const MEMORY_MANAGE = qualifyAccessRuleId(pluginMetadata, aiAccess.memoryManage);
+const MEMORY_READ = aiAccess.memoryRead.qualifiedId;
+const MEMORY_MANAGE = aiAccess.memoryManage.qualifiedId;
 
 /**
  * Stable owner id for a memory: a real user or a service-account (application)

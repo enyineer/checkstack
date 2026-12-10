@@ -51,7 +51,7 @@ export const usageReportingContract = {
     operationType: "mutation",
     userType: "user",
     access: [usageReportingAccess.settings],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(SetLevelInputSchema)
     .output(UsageReportingStatusSchema),
@@ -65,7 +65,7 @@ export const usageReportingContract = {
     operationType: "query",
     userType: "user",
     access: [usageReportingAccess.settings],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(PreviewReportInputSchema)
     .output(PreviewReportOutputSchema),
@@ -79,7 +79,7 @@ export const usageReportingContract = {
     operationType: "query",
     userType: "user",
     access: [usageReportingAccess.settings],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   }).output(LastReportOutputSchema),
 
   recordUiEvents: proc({

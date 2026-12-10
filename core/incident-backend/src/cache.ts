@@ -12,48 +12,16 @@ import type { IncidentService } from "./service";
  */
 const INCIDENT_TTL_MS = 15_000;
 
-const LIST_PREFIX = "list:";
 const INCIDENT_PREFIX = "incident:";
 const SYSTEM_PREFIX = "system:";
 
 const incidentKey = (id: string): string => `${INCIDENT_PREFIX}${id}`;
 const systemKey = (systemId: string): string => `${SYSTEM_PREFIX}${systemId}`;
 
-/**
- * Stable JSON for filter shapes — sort keys so {a:1,b:2} and {b:2,a:1}
- * collapse to the same cache key. Filter shapes here are tiny (<10 fields)
- * so a recursive sort is cheap and the resulting key is human-readable.
- */
-function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== "object") {
-    return JSON.stringify(value);
-  }
-  if (Array.isArray(value)) {
-    return `[${value.map((v) => stableStringify(v)).join(",")}]`;
-  }
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, v]) => v !== undefined)
-    .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries
-    .map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`)
-    .join(",")}}`;
-}
-
-const listKey = (filters: unknown): string =>
-  `${LIST_PREFIX}${stableStringify(filters ?? {})}`;
-
-/** The cached list is the ORDERED ids of every match; rows load per page. */
-type ListResult = string[];
 type IncidentResult = Awaited<ReturnType<IncidentService["getIncident"]>>;
 type SystemResult = Awaited<ReturnType<IncidentService["getIncidentsForSystem"]>>;
 
 export interface IncidentCache {
-  /** Read-through cache for {@link IncidentService.listIncidentIds}. */
-  wrapList: (
-    filters: unknown,
-    loader: () => Promise<ListResult>,
-  ) => Promise<ListResult>;
-
   /** Read-through cache for {@link IncidentService.getIncident}. */
   wrapIncident: (
     id: string,
@@ -111,7 +79,6 @@ export function createIncidentCache({
   });
 
   return {
-    wrapList: (filters, loader) => scope.wrap(listKey(filters), loader),
     wrapIncident: (id, loader) => scope.wrap(incidentKey(id), loader),
     wrapSystem: (systemId, loader) => scope.wrap(systemKey(systemId), loader),
 
@@ -121,7 +88,6 @@ export function createIncidentCache({
         ...systemIds.map((systemId) =>
           scope.invalidate(systemKey(systemId)),
         ),
-        scope.invalidatePrefix(LIST_PREFIX),
         onLinksChanged?.().catch((error: unknown) => {
           logger.warn(`incident link-change hook failed: ${String(error)}`);
         }),
@@ -129,10 +95,7 @@ export function createIncidentCache({
     },
 
     invalidateSystem: async (systemId) => {
-      await Promise.all([
-        scope.invalidate(systemKey(systemId)),
-        scope.invalidatePrefix(LIST_PREFIX),
-      ]);
+      await scope.invalidate(systemKey(systemId));
     },
 
     scope,

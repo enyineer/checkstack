@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 
 import { satelliteAccess } from "./access";
 import { satelliteCapabilities } from "./capabilities";
@@ -21,13 +21,13 @@ describe("satelliteCapabilities", () => {
     const claimed = own.flatMap((c) => c.ruleIds);
     expect(new Set(claimed).size).toBe(claimed.length);
     for (const rule of flattenAccessRules(satelliteAccess)) {
-      expect(claimed).toContain(qualifyAccessRuleId(pluginMetadata, rule));
+      expect(claimed).toContain(rule.qualifiedId);
     }
   });
 
   it("claims no rule the plugin does not register", () => {
     const registered = new Set(
-      flattenAccessRules(satelliteAccess).map((rule) => qualifyAccessRuleId(pluginMetadata, rule)),
+      flattenAccessRules(satelliteAccess).map((rule) => rule.qualifiedId),
     );
     for (const capability of own) {
       for (const ruleId of capability.ruleIds) {

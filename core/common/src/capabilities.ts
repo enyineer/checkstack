@@ -1,4 +1,4 @@
-import { qualifyAccessRuleId, type AccessRule } from "./access-utils";
+import { type AccessRule } from "./access-utils";
 import type { PluginMetadata } from "./plugin-metadata";
 
 // =============================================================================
@@ -169,7 +169,7 @@ export function defineCapabilities<LocalKey extends string>(
       rules: input.rules,
       // A rule is qualified by ITS OWN plugin, which may differ from the
       // capability's plugin.
-      ruleIds: input.rules.map((rule) => qualifyAccessRuleId(rule, rule)),
+      ruleIds: input.rules.map((rule) => rule.qualifiedId),
       requires,
       publicSafe: input.publicSafe ?? false,
       scopedBy: input.scopedBy,

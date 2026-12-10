@@ -1,4 +1,4 @@
-import { defineAccessRule } from "@checkstack/common";
+import { defineAccessRule, foreignResourceType } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -43,6 +43,8 @@ export const triageAccess = {
  * The qualified resource type acknowledge is authorized against. Spelled as a
  * string on purpose: triage is a platform plugin and must not import the
  * catalog's `*-common` package (dependency direction), and `parentScope`
- * takes a qualified type string.
+ * takes a branded type, minted here with `foreignResourceType`.
  */
-export const TRIAGE_SYSTEM_RESOURCE_TYPE = "catalog.system";
+export const TRIAGE_SYSTEM_RESOURCE_TYPE = foreignResourceType({
+  qualified: "catalog.system",
+});

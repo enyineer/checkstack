@@ -1,10 +1,8 @@
-import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import type { AuthUser, AuthService } from "@checkstack/backend-api";
 import {
   healthCheckAccess,
-  healthCheckResourceTypes,
-  pluginMetadata,
-} from "@checkstack/healthcheck-common";
+  healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 
 /**
@@ -13,10 +11,7 @@ import { catalogResourceTypes } from "@checkstack/catalog-common";
  * deliberately empty (the OR below is not expressible declaratively), so THIS
  * module is the authorization for them.
  */
-const QUALIFIED_MANAGE_RULE = qualifyAccessRuleId(
-  pluginMetadata,
-  healthCheckAccess.configuration.manage,
-);
+const QUALIFIED_MANAGE_RULE = healthCheckAccess.configuration.manage.qualifiedId;
 
 /**
  * The parent (catalog.system) global manage rule. Follows the middleware's

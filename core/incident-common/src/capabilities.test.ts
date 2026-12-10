@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  qualifyAccessRuleId,
   rulesForCapabilities,
   validateCapabilityRegistry,
   presetForLevel,
@@ -19,7 +18,7 @@ describe("incident capabilities", () => {
   test("every access rule is claimed by exactly one capability", () => {
     const claimed = Object.values(incidentCapabilities).flatMap((c) => c.ruleIds);
     const declared = [...incidentResource.allRules, incidentInternalRule].map((rule) =>
-      qualifyAccessRuleId({ pluginId: "incident" }, rule),
+      rule.qualifiedId,
     );
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());
   });

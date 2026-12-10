@@ -1,7 +1,6 @@
-import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import { catalogAccess, catalogResourceTypes } from "./access";
 import type { CatalogAccessAuth, CatalogAccessCaller } from "./caller-access";
-import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * Who may read an environment's key/value fields (`metadata`).
@@ -30,14 +29,8 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export type EnvironmentFieldsScope = "all" | "manageable-only" | "none";
 
-const SYSTEM_MANAGE_RULE = qualifyAccessRuleId(
-  pluginMetadata,
-  catalogAccess.system.manage,
-);
-const ENVIRONMENT_MANAGE_RULE = qualifyAccessRuleId(
-  pluginMetadata,
-  catalogAccess.environment.manage,
-);
+const SYSTEM_MANAGE_RULE = catalogAccess.system.manage.qualifiedId;
+const ENVIRONMENT_MANAGE_RULE = catalogAccess.environment.manage.qualifiedId;
 
 /**
  * Pure verdict. `manageable-only` means "only the environments the caller

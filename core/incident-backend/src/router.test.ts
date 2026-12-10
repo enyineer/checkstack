@@ -76,8 +76,8 @@ function buildRouter() {
     PRESENT.has(input.id) ? makeIncident(input.id) : undefined,
   );
 
-  // Existence only - the READ post-filter is the platform middleware's job,
-  // which is exactly what the resolveIncidentRefs tests below prove.
+  // Existence only - the READ scope comes from the platform middleware, which
+  // is exactly what the resolveIncidentRefs tests below prove.
   const findExistingIncidentIds = mock(async (ids: string[]) =>
     ids.filter((id) => PRESENT.has(id)),
   );
@@ -157,6 +157,8 @@ function teamScopedContext(granted: string[]): RpcContext {
       ...base.auth,
       listAccessibleObjectIds: (p: { objectIds: string[] }) =>
         Promise.resolve(p.objectIds.filter((id) => granted.includes(id))),
+      resolveReadScope: () =>
+        Promise.resolve({ kind: "ids" as const, ids: granted }),
     },
   };
 }
@@ -278,11 +280,11 @@ describe("incident router bulkResolveIncidents", () => {
  * reference becomes a link only when the reader may actually open the target.
  *
  * These drive the REAL procedure through `call`, so the contract's
- * `listKey: "incidents"` post-filter runs. That matters more than the handler
- * body - the handler only establishes existence, and it is the middleware that
- * turns "exists" into "and you may read it". A regression that dropped the
- * `listKey` declaration would leave the handler passing and silently link every
- * incident in the estate to a team-scoped reader.
+ * `listFilter` read scope is resolved by the middleware. That matters as much as
+ * the handler body - the handler establishes existence and the scope turns
+ * "exists" into "and you may read it". A regression that stopped applying the
+ * scope would silently link every incident in the estate to a team-scoped
+ * reader.
  */
 describe("incident router resolveIncidentRefs", () => {
   it("returns only ids the team-scoped caller may READ", async () => {

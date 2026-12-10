@@ -2,6 +2,7 @@ import {
   ClientDefinition,
   InferClient,
   type ObjectAccessAction,
+  type ReadScope,
   type TeamAccessAction,
 } from "@checkstack/common";
 
@@ -101,6 +102,20 @@ export interface AuthService {
     action: TeamAccessAction;
     hasGlobalAccess: boolean;
   }): Promise<string[]>;
+  /**
+   * The caller's READ SCOPE over an object type (see `ReadScope`): either every
+   * object except some, or an explicit id list. Backs the `listFilter`
+   * instance-access mode, which hands it to the owning plugin so its list
+   * query filters in the database before pagination. Omit `userId` for an
+   * anonymous caller. FAILS CLOSED: an auth-service error yields an empty scope.
+   */
+  resolveReadScope(params: {
+    userId?: string;
+    userType?: "user" | "application";
+    objectType: string;
+    action: TeamAccessAction;
+    hasGlobalAccess: boolean;
+  }): Promise<ReadScope>;
   /**
    * Filter object ids of one type to those that are NOT team-private (no
    * privacy marker set via `setObjectPublic`). This is the privacy half of an

@@ -20,11 +20,9 @@ import {
   connectionStoreRef,
   type ConnectionStore,
 } from "@checkstack/integration-backend";
-import { extractErrorMessage, qualifyAccessRuleId } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
 import {
-  jiraAccess,
-  pluginMetadata,
-} from "@checkstack/integration-jira-common";
+  jiraAccess } from "@checkstack/integration-jira-common";
 
 import {
   buildSearchJql,
@@ -427,7 +425,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     icon: "Ticket",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, jiraAccess.createIssue),
+      jiraAccess.createIssue.qualifiedId,
     ],
     config: new Versioned({
       version: 1,
@@ -557,7 +555,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     icon: "ArrowRightLeft",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, jiraAccess.transitionIssue),
+      jiraAccess.transitionIssue.qualifiedId,
     ],
     config: new Versioned({
       version: 1,
@@ -655,7 +653,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     icon: "MessageSquare",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, jiraAccess.addComment),
+      jiraAccess.addComment.qualifiedId,
     ],
     config: new Versioned({
       version: 1,
@@ -734,7 +732,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     icon: "Search",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, jiraAccess.searchIssues),
+      jiraAccess.searchIssues.qualifiedId,
     ],
     config: new Versioned({
       version: 1,

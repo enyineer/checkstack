@@ -2,6 +2,7 @@ import { implement } from "@orpc/server";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
+  readScopeOf,
   type RpcContext,
 } from "@checkstack/backend-api";
 import { telemetryContract } from "@checkstack/telemetry-common";
@@ -9,8 +10,8 @@ import type { TelemetryService } from "./service";
 
 /**
  * The telemetry oRPC router. Thin: every handler passes through to
- * {@link TelemetryService}. Auth + RLAC (typeScoped / create / idParam /
- * listKey) are enforced by `autoAuthMiddleware` from the contract's
+ * {@link TelemetryService}. Auth + RLAC (type / create / id /
+ * listFilter) are enforced by `autoAuthMiddleware` from the contract's
  * `instanceAccess`, so handlers never re-check the source grant
  * (see `.claude/rules/rlac.md`).
  *
@@ -62,8 +63,8 @@ export function createTelemetryRouter({
       service.getSource({ id: input.id }),
     ),
 
-    listSources: os.listSources.handler(async ({ input }) =>
-      service.listSources(input),
+    listSources: os.listSources.handler(async ({ input, context }) =>
+      service.listSources({ ...input, scope: readScopeOf({ context }) }),
     ),
 
     listBindableStreams: os.listBindableStreams.handler(

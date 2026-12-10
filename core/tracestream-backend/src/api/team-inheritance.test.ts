@@ -5,8 +5,25 @@ import {
   PRIVATE_MARKER,
   teamRole,
 } from "@checkstack/test-utils-backend";
+import { filterIdsByReadScope, type ReadScope } from "@checkstack/common";
 import { tracestreamResourceTypes } from "@checkstack/tracestream-common";
 import { createTracestreamRouter } from "./router";
+
+
+/** Applies a read scope to canned rows by id, as the service's query would. */
+function inScope<T extends { id: string }>({
+  scope,
+  items,
+}: {
+  scope?: ReadScope;
+  items: T[];
+}): T[] {
+  if (!scope) return items;
+  const readable = new Set(
+    filterIdsByReadScope({ scope, ids: items.map((item) => item.id) }),
+  );
+  return items.filter((item) => readable.has(item.id));
+}
 
 /**
  * Team access inheritance for trace streams, end to end through the REAL
@@ -65,7 +82,9 @@ function scenario() {
   const deleteStream = mock(async (_input: unknown) => {});
   const service = {
     getStream: async ({ id }: { id: string }) => stream(id),
-    listStreams: async () => ({ streams }),
+    listStreams: async ({ scope }: { scope?: ReadScope } = {}) => ({
+      streams: inScope({ scope, items: streams }),
+    }),
     updateStream,
     deleteStream,
     getSystemLinksForWrite: async () => ["S1", "S2"],

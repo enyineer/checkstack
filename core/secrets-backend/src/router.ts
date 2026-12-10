@@ -8,19 +8,16 @@ import {
 import {
   computeSecretRotation,
   countSecretReferences,
-  pluginMetadata,
   secretsAccess,
   secretsContract,
   type BackendConfigDto,
   type SecretListItem,
   type SecretMetadata,
   type SecretUsage,
-  type SetBackendConfigInput,
-} from "@checkstack/secrets-common";
+  type SetBackendConfigInput } from "@checkstack/secrets-common";
 import {
   extractErrorMessage,
   isRuleGranted,
-  qualifyAccessRuleId,
 } from "@checkstack/common";
 import { createFilterAccessibleIds } from "@checkstack/command-backend";
 import type { SecretBackendRegistry } from "./secret-backend-registry";
@@ -40,10 +37,7 @@ const os = implement(secretsContract)
   .use(correlationMiddleware)
   .use(autoAuthMiddleware);
 
-const QUALIFIED_MANAGE_RULE = qualifyAccessRuleId(
-  pluginMetadata,
-  secretsAccess.secret.manage,
-);
+const QUALIFIED_MANAGE_RULE = secretsAccess.secret.manage.qualifiedId;
 
 /**
  * PURE: may the caller see the active backend's CONNECTION metadata (Vault

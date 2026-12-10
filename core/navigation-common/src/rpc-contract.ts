@@ -204,7 +204,7 @@ export const navigationContract = {
     operationType: "query",
     userType: "user",
     access: [navigationAccess.findability],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   }).output(FindabilitySettingsSchema),
 
   setFindabilitySettings: proc({
@@ -216,7 +216,7 @@ export const navigationContract = {
     operationType: "mutation",
     userType: "user",
     access: [navigationAccess.findability],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(FindabilitySettingsSchema.partial())
     .output(FindabilitySettingsSchema),
@@ -230,7 +230,7 @@ export const navigationContract = {
     operationType: "query",
     userType: "user",
     access: [navigationAccess.findability],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(FindabilityReportInputSchema)
     .output(FindabilityReportSchema),
@@ -244,7 +244,7 @@ export const navigationContract = {
     operationType: "mutation",
     userType: "user",
     access: [navigationAccess.findability],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   }).output(z.object({ deletedRows: z.number().int().min(0) })),
 };
 

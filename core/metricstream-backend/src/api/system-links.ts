@@ -1,7 +1,8 @@
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
 import { METRICSTREAM_SIGNAL_EVENT_TYPES } from "@checkstack/metricstream-common";
 import type {
   ListSystemLinksResult,
@@ -48,9 +49,13 @@ export interface SystemLinkOperations {
   }): Promise<void>;
   listStreamsForSystem(input: {
     systemId: string;
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
   }): Promise<ListStreamsForSystemResult>;
   listLinkedStreamStatuses(input: {
     systemIds: string[];
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
   }): Promise<ListLinkedStreamStatusesResult>;
   /**
    * The systems each stream is linked to (ONE set-based query): the `parentsOf`
@@ -194,10 +199,10 @@ export function createSystemLinkOperations({
       await announce();
     },
 
-    async listStreamsForSystem({ systemId }) {
+    async listStreamsForSystem({ systemId, scope }) {
       // Join the junction to the streams table so a deleted (but not-yet-swept)
       // link never surfaces a phantom stream; `id` on each row IS the stream id
-      // (the field the `listKey` RLAC filter post-filters on).
+      // (the id the caller's read scope is applied to).
       const rows = await db
         .select({ id: metricStreams.id, name: metricStreams.name })
         .from(metricStreamSystemLinks)
@@ -205,12 +210,17 @@ export function createSystemLinkOperations({
           metricStreams,
           eq(metricStreams.id, metricStreamSystemLinks.streamId),
         )
-        .where(eq(metricStreamSystemLinks.systemId, systemId))
+        .where(
+          and(
+            eq(metricStreamSystemLinks.systemId, systemId),
+            scope ? readScopeSql({ scope, column: metricStreams.id }) : undefined,
+          ),
+        )
         .orderBy(metricStreams.name);
       return { streams: rows };
     },
 
-    async listLinkedStreamStatuses({ systemIds }) {
+    async listLinkedStreamStatuses({ systemIds, scope }) {
       if (systemIds.length === 0) return { matches: [] };
 
       // 1) Links for the requested systems, in ONE query. Group them so each
@@ -222,7 +232,14 @@ export function createSystemLinkOperations({
           systemId: metricStreamSystemLinks.systemId,
         })
         .from(metricStreamSystemLinks)
-        .where(inArray(metricStreamSystemLinks.systemId, systemIds));
+        .where(
+          and(
+            inArray(metricStreamSystemLinks.systemId, systemIds),
+            scope
+              ? readScopeSql({ scope, column: metricStreamSystemLinks.streamId })
+              : undefined,
+          ),
+        );
       if (linkRows.length === 0) return { matches: [] };
 
       const systemIdsByStream = new Map<string, string[]>();

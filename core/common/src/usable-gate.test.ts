@@ -1,6 +1,6 @@
 import { describe, expect, it, spyOn } from "bun:test";
 import { defineResource } from "./access-utils";
-import type { InstanceAccessConfig } from "./access-utils";
+import type { InstanceAccess } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import { isUsableGateSatisfied, planUsableGate } from "./usable-gate";
 
@@ -11,7 +11,7 @@ function proc({
   instanceAccess,
 }: {
   rule: typeof access.read;
-  instanceAccess?: InstanceAccessConfig;
+  instanceAccess?: InstanceAccess;
 }): ProcedureWithMeta {
   return {
     "~orpc": {
@@ -25,9 +25,9 @@ function proc({
   };
 }
 
-const createProc = proc({ rule: access.manage, instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } } });
-const listProc = proc({ rule: access.read, instanceAccess: { listKey: "items" } });
-const respondProc = proc({ rule: access.operate, instanceAccess: { idParam: "id" } });
+const createProc = proc({ rule: access.manage, instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" } });
+const listProc = proc({ rule: access.read, instanceAccess: { by: "listFilter" } });
+const respondProc = proc({ rule: access.operate, instanceAccess: { by: "id", param: "id" } });
 const globalOnly = proc({ rule: access.manage });
 
 describe("usable gate: the four principal kinds", () => {

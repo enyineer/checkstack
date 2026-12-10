@@ -6,6 +6,7 @@ import {
   type ProcedureMetadata,
 } from "@checkstack/common";
 import { SYSTEM_ISSUES_TOOL_NAME, triageContract } from "./rpc-contract";
+import { TRIAGE_SYSTEM_RESOURCE_TYPE } from "./access";
 
 type ProcedureMap = Record<string, { "~orpc": { meta: ProcedureMetadata } }>;
 const procedures: ProcedureMap = triageContract;
@@ -82,8 +83,9 @@ describe("triage-common AI exposure", () => {
   it("acknowledge is gated on READ of the system plus the operate rule (PLAN.md M9)", () => {
     for (const key of ["acknowledgeSystem", "unacknowledgeSystem"]) {
       const meta = procedures[key]["~orpc"].meta;
-      expect(meta.instanceAccess?.parentScope).toEqual({
-        resourceType: "catalog.system",
+      expect(meta.instanceAccess).toEqual({
+        by: "parent",
+        type: TRIAGE_SYSTEM_RESOURCE_TYPE,
         action: "read",
         idParam: "systemId",
       });

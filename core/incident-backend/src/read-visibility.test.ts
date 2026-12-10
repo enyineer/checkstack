@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { AuthService, RealUser, ServiceUser } from "@checkstack/backend-api";
 import {
   incidentAccess,
@@ -16,19 +15,10 @@ import {
   type ReadAudience,
 } from "./read-visibility";
 
-const MANAGE_ID = qualifyAccessRuleId(
-  pluginMetadata,
-  incidentAccess.incident.manage,
-);
+const MANAGE_ID = incidentAccess.incident.manage.qualifiedId;
 
-const INTERNAL_ID = qualifyAccessRuleId(
-  pluginMetadata,
-  incidentAccess.internal,
-);
-const OPERATE_ID = qualifyAccessRuleId(
-  pluginMetadata,
-  incidentAccess.incident.operate,
-);
+const INTERNAL_ID = incidentAccess.internal.qualifiedId;
+const OPERATE_ID = incidentAccess.incident.operate.qualifiedId;
 
 /** Auth stub whose `check` returns a fixed verdict and records its calls. */
 function fakeAuth(hasAccess: boolean): Pick<AuthService, "check"> {

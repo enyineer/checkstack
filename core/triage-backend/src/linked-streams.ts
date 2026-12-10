@@ -1,4 +1,4 @@
-import { qualifyAccessRuleId, type AccessRule } from "@checkstack/common";
+import { type AccessRule } from "@checkstack/common";
 import type {
   TriageIssueDraft,
   TriageIssueKind,
@@ -48,10 +48,7 @@ export function deriveLinkedStreamDrafts({
   /** Rule the link target needs (the stream read rule). */
   linkAccessRule: AccessRule;
 }): TriageIssueDraft[] {
-  const accessRule = qualifyAccessRuleId(
-    { pluginId: linkAccessRule.pluginId },
-    linkAccessRule,
-  );
+  const accessRule = linkAccessRule.qualifiedId;
   const drafts: TriageIssueDraft[] = [];
   for (const status of statuses) {
     const event = status.lastImportantEvent;

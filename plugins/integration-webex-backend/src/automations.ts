@@ -17,7 +17,6 @@ import { connectionStoreRef } from "@checkstack/integration-backend";
 import {
   defineAccessRule,
   extractErrorMessage,
-  qualifyAccessRuleId,
 } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -145,7 +144,7 @@ export function createWebexActions(): ActionDefinition<unknown, unknown>[] {
     icon: "MessageSquare",
     connectionProviderId: WEBEX_PROVIDER_QUALIFIED_ID,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, webexAccess.postMessage),
+      webexAccess.postMessage.qualifiedId,
     ],
     config: new Versioned({
       version: 1,

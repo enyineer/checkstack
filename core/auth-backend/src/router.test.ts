@@ -7,7 +7,6 @@ import {
   APPLICATIONS_ROLE_ID,
 } from "./role-ids";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import { authAccess, pluginMetadata } from "@checkstack/auth-common";
 import { call } from "@orpc/server";
 import { z } from "zod";
@@ -1501,13 +1500,10 @@ describe("Auth Router", () => {
   describe("delegation guard (no privilege escalation)", () => {
     // A rule is qualified by the plugin that owns it, here `auth`.
     const testPlugin = pluginMetadata;
-    const usersManage = qualifyAccessRuleId(testPlugin, authAccess.users.manage);
-    const rolesCreate = qualifyAccessRuleId(testPlugin, authAccess.roles.manage);
+    const usersManage = authAccess.users.manage.qualifiedId;
+    const rolesCreate = authAccess.roles.manage.qualifiedId;
     const rolesUpdate = rolesCreate;
-    const applicationsRule = qualifyAccessRuleId(
-      testPlugin,
-      authAccess.applications,
-    );
+    const applicationsRule = authAccess.applications.qualifiedId;
     const delegate = (accessRules: string[]) =>
       ({
         type: "user" as const,

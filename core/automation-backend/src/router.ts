@@ -12,6 +12,8 @@ import type { SafeDatabase, Logger, RpcClient } from "@checkstack/backend-api";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
+  readScopeOf,
+  readScopeSql,
   resolveActor,
   type RpcContext,
 } from "@checkstack/backend-api";
@@ -64,7 +66,6 @@ import { deriveTriggerId } from "./dispatch/trigger-subscriber";
 import { buildReplayArtifacts, buildReplayContext } from "./script-test-replay";
 import * as schema from "./schema";
 import {
-  collectReadableSystemRuns,
   groupRunsByAutomation,
 } from "./system-runs.logic";
 import {
@@ -358,11 +359,12 @@ export function createAutomationRouter(deps: RouterDeps) {
   return os.router({
     // ─── Automations CRUD ────────────────────────────────────────────────
 
-    listAutomations: os.listAutomations.handler(async ({ input }) => {
+    listAutomations: os.listAutomations.handler(async ({ input, context }) => {
       const { limit, offset, status, group, query, systemId } = input;
       // "Automations that ran for this system": the distinct automation ids of
       // its runs (served by the context-key index), narrowed in SQL so paging
-      // and `total` stay correct. The `listKey` post-filter still applies.
+      // and `total` stay correct. The caller's read scope is applied in the
+      // same query.
       const ranForSystem = systemId
         ? await db
             .selectDistinct({ id: schema.automationRuns.automationId })
@@ -377,6 +379,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         group,
         query,
         ids,
+        scope: readScopeOf({ context }),
       });
       const lastRuns = await loadLastRuns({
         db,
@@ -646,35 +649,36 @@ export function createAutomationRouter(deps: RouterDeps) {
         if (since) filters.push(gte(schema.automationRuns.startedAt, since));
         const where = and(...filters);
         // Served by `automation_runs_context_started_idx`
-        // (context_key, started_at desc).
-        const rows = await collectReadableSystemRuns({
-          limit,
-          fetchBatch: ({ offset, size }) =>
-            db
-              .select({
-                id: schema.automationRuns.id,
-                automationId: schema.automationRuns.automationId,
-                triggerId: schema.automationRuns.triggerId,
-                triggerEventId: schema.automationRuns.triggerEventId,
-                contextKey: schema.automationRuns.contextKey,
-                status: schema.automationRuns.status,
-                errorMessage: schema.automationRuns.errorMessage,
-                startedAt: schema.automationRuns.startedAt,
-                finishedAt: schema.automationRuns.finishedAt,
-              })
-              .from(schema.automationRuns)
-              .where(where)
-              .orderBy(
-                desc(schema.automationRuns.startedAt),
-                desc(schema.automationRuns.id),
-              )
-              .limit(size)
-              .offset(offset),
-          // Optimization only: the `listKey: "automations"` post-filter still
-          // runs on the output, keyed on the same automation ids.
-          filterReadableAutomationIds:
-            context.listAccess?.automations?.filterReadableIds,
-        });
+        // (context_key, started_at desc). The caller's read scope on the
+        // PARENT automation is part of the query, so `limit` only ever counts
+        // readable runs.
+        const rows = await db
+          .select({
+            id: schema.automationRuns.id,
+            automationId: schema.automationRuns.automationId,
+            triggerId: schema.automationRuns.triggerId,
+            triggerEventId: schema.automationRuns.triggerEventId,
+            contextKey: schema.automationRuns.contextKey,
+            status: schema.automationRuns.status,
+            errorMessage: schema.automationRuns.errorMessage,
+            startedAt: schema.automationRuns.startedAt,
+            finishedAt: schema.automationRuns.finishedAt,
+          })
+          .from(schema.automationRuns)
+          .where(
+            and(
+              where,
+              readScopeSql({
+                scope: readScopeOf({ context }),
+                column: schema.automationRuns.automationId,
+              }),
+            ),
+          )
+          .orderBy(
+            desc(schema.automationRuns.startedAt),
+            desc(schema.automationRuns.id),
+          )
+          .limit(limit);
         const automationIds = [...new Set(rows.map((r) => r.automationId))];
         const automationRows =
           automationIds.length === 0

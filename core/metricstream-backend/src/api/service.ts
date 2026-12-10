@@ -5,7 +5,8 @@ import type {
   Logger,
   RpcClient,
 } from "@checkstack/backend-api";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
 import {
   acceptAnyEnvironment,
   type EnvironmentValidator,
@@ -85,8 +86,11 @@ export interface MetricstreamService extends MetricMultiStreamReads {
   createStream(input: CreateMetricStream): Promise<MetricStream>;
   updateStream(input: { id: string; body: UpdateMetricStream }): Promise<MetricStream>;
   deleteStream(input: { id: string }): Promise<void>;
-  listStreams(): Promise<{ streams: MetricStream[] }>;
-  listStreamSummaries(): Promise<{ summaries: MetricStreamSummary[] }>;
+  /** `scope`: the caller's read scope, applied in the query (absent = trusted internal read). */
+  listStreams(input?: { scope?: ReadScope }): Promise<{ streams: MetricStream[] }>;
+  listStreamSummaries(input?: {
+    scope?: ReadScope;
+  }): Promise<{ summaries: MetricStreamSummary[] }>;
   getStream(input: { id: string }): Promise<MetricStream>;
   listStreamsForPicker(): Promise<StreamForPicker[]>;
 
@@ -109,9 +113,11 @@ export interface MetricstreamService extends MetricMultiStreamReads {
   }): Promise<void>;
   listStreamsForSystem(input: {
     systemId: string;
+    scope?: ReadScope;
   }): Promise<ListStreamsForSystemResult>;
   listLinkedStreamStatuses(input: {
     systemIds: string[];
+    scope?: ReadScope;
   }): Promise<ListLinkedStreamStatusesResult>;
 }
 
@@ -341,15 +347,20 @@ export function createMetricstreamService({
       });
     },
 
-    async listStreams() {
-      const rows = await db.select().from(metricStreams);
+    async listStreams({ scope } = {}) {
+      const rows = await db
+        .select()
+        .from(metricStreams)
+        .where(
+          scope ? readScopeSql({ scope, column: metricStreams.id }) : undefined,
+        );
       return { streams: rows.map((row) => mapStreamRow(row)) };
     },
 
-    async listStreamSummaries() {
+    async listStreamSummaries({ scope } = {}) {
       // ONE set-based batch: base on every stream, then LEFT-fold the activity
-      // row and the distinct series count. `listKey` filters by each summary's
-      // `id` (the stream id) to the caller's readable set.
+      // row and the distinct series count. The caller's read scope is part of the
+      // stream query, so only readable streams are summarized.
       const summaries = await withScopedTransaction(db, async (tx) => {
         // SEQUENTIAL on purpose: the three queries share this transaction's ONE
         // pg client, and pg serializes (and deprecates, removing in pg@9)
@@ -357,7 +368,10 @@ export function createMetricstreamService({
         // clients (standalone scoped queries), never within a tx.
         const streamRows = await tx
           .select({ id: metricStreams.id, config: metricStreams.config })
-          .from(metricStreams);
+          .from(metricStreams)
+          .where(
+            scope ? readScopeSql({ scope, column: metricStreams.id }) : undefined,
+          );
         const activityRows = await tx
           .select({
             streamId: metricStreamActivity.streamId,

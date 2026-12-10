@@ -2,13 +2,11 @@ import {
   type CatalogAccessAuth,
   type CatalogAccessCaller,
 } from "@checkstack/catalog-common";
-import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import {
   dashboardsAccess,
   dashboardsResourceTypes,
-  pluginMetadata,
-  type DashboardVisibility,
-} from "@checkstack/dashboards-common";
+  type DashboardVisibility } from "@checkstack/dashboards-common";
 
 /** The caller facts a visibility decision needs. */
 export interface DashboardViewer {
@@ -86,9 +84,9 @@ export async function toDashboardViewer({
   user: CatalogAccessCaller;
   auth: CatalogAccessAuth;
 }): Promise<DashboardViewer> {
-  const readRule = qualifyAccessRuleId(pluginMetadata, dashboardsAccess.dashboard.read);
-  const manageRule = qualifyAccessRuleId(pluginMetadata, dashboardsAccess.dashboard.manage);
-  const publishedRule = qualifyAccessRuleId(pluginMetadata, dashboardsAccess.published);
+  const readRule = dashboardsAccess.dashboard.read.qualifiedId;
+  const manageRule = dashboardsAccess.dashboard.manage.qualifiedId;
+  const publishedRule = dashboardsAccess.published.qualifiedId;
   if (user?.type === "service") {
     return { kind: "service", hasReadRule: true, hasManageRule: true, hasPublishedRule: true, roles: [] };
   }

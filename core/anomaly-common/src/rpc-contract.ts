@@ -176,7 +176,7 @@ export const anomalyContract = {
     // The feed is system-attached data: the global rule gates the feature, and
     // the handler narrows every row to systems the caller can READ (a named
     // system the caller cannot read is a 403). See `accessNote`.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: {
       summary:
         "Requires the anomaly read rule AND read access on the system. With systemId, a system the caller cannot read is rejected; without it, only anomalies of readable systems are returned (team-private systems stay hidden from non-members).",
@@ -215,7 +215,7 @@ export const anomalyContract = {
     access: [anomalyAccess.feed.read],
     // The global rule gates the feature; the handler narrows rows to systems
     // the caller can READ (see `accessNote`).
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: {
       summary:
         "Requires the anomaly read rule AND read access on each anomaly's system: anomalies of systems the caller cannot read (team-private) are never returned, even when systemIds names them.",
@@ -235,7 +235,7 @@ export const anomalyContract = {
     access: [anomalyAccess.feed.read],
     // The global rule gates the feature; counts only cover systems the caller
     // can READ (see `accessNote`).
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: {
       summary:
         "Requires the anomaly read rule AND read access on the system: only anomalies of systems the caller can read are counted.",
@@ -260,13 +260,7 @@ export const anomalyContract = {
     // Keyed by health check configuration: a rule is only listed when the
     // caller may READ that health check (global rule or a team grant), the
     // same parent the per-check `getAnomalyConfig` authorizes on.
-    instanceAccess: {
-      parentScope: {
-        resourceType: healthCheckResourceTypes.configuration,
-        action: "read",
-        recordKey: "rules",
-      },
-    },
+    instanceAccess: { by: "parentRecord", type: healthCheckResourceTypes.configuration, action: "read", key: "rules" },
   })
     .input(z.object({}).optional())
     .output(z.object({ rules: z.record(z.string(), AnomalyRuleSchema) })),
@@ -280,7 +274,7 @@ export const anomalyContract = {
     operationType: "query",
     userType: "public",
     access: [anomalyAccess.feed.read],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: {
       summary:
         "Requires the anomaly read rule AND read access on the system; a system the caller cannot read is rejected.",
@@ -316,13 +310,7 @@ export const anomalyContract = {
     // (`healthcheck.healthcheck`), so a team-scoped health-check manager can
     // load the anomaly panel in the editor without a global rule.
     access: [healthCheckAccess.configuration.read],
-    instanceAccess: {
-      parentScope: {
-        resourceType: healthCheckResourceTypes.configuration,
-        action: "read",
-        idParam: "configurationId",
-      },
-    },
+    instanceAccess: { by: "parent", type: healthCheckResourceTypes.configuration, action: "read", idParam: "configurationId" },
   })
     .input(z.object({
       configurationId: ResourceIdSchema,
@@ -341,13 +329,7 @@ export const anomalyContract = {
     // Writing the anomaly config requires MANAGE on the owning health-check
     // configuration (`healthcheck.healthcheck`); a team-scoped manager of that
     // check may edit its anomaly defaults without the global anomaly rule.
-    instanceAccess: {
-      parentScope: {
-        resourceType: healthCheckResourceTypes.configuration,
-        action: "manage",
-        idParam: "configurationId",
-      },
-    },
+    instanceAccess: { by: "parent", type: healthCheckResourceTypes.configuration, action: "manage", idParam: "configurationId" },
   })
     .route({ method: "PATCH" })
     .input(z.object({
@@ -371,13 +353,7 @@ export const anomalyContract = {
     // READ grant on that system (`catalog.system`) - keyed on the actual
     // team-scoped type - so a team-scoped system manager can load the panel.
     // (`idParam` on the non-team-scoped `anomaly_feed` was effectively global.)
-    instanceAccess: {
-      parentScope: {
-        resourceType: catalogResourceTypes.system,
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
     .input(z.object({
       systemId: ResourceIdSchema,
@@ -397,13 +373,7 @@ export const anomalyContract = {
     // Writing the per-assignment override requires MANAGE on the owning catalog
     // system, so a team-scoped system manager may edit anomaly exceptions for
     // their own system without the global anomaly rule.
-    instanceAccess: {
-      parentScope: {
-        resourceType: catalogResourceTypes.system,
-        action: "manage",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "manage", idParam: "systemId" },
   })
     .route({ method: "PATCH" })
     .input(z.object({
@@ -452,13 +422,7 @@ export const anomalyContract = {
     // view level: anyone who sees a system's anomalies may mute them for
     // themselves. Not an operate action.
     access: [anomalyAccess.feed.read],
-    instanceAccess: {
-      parentScope: {
-        resourceType: catalogResourceTypes.system,
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
     .input(
       z.object({
@@ -488,13 +452,7 @@ export const anomalyContract = {
     // rule is held globally, or satisfied by the Responder role (or higher) of
     // a team on the system.
     access: [anomalyAccess.feed.operate],
-    instanceAccess: {
-      parentScope: {
-        resourceType: catalogResourceTypes.system,
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
     .route({ method: "POST" })
     .input(
@@ -523,13 +481,7 @@ export const anomalyContract = {
     // rule is held globally, or satisfied by the Responder role (or higher) of
     // a team on the system.
     access: [anomalyAccess.feed.operate],
-    instanceAccess: {
-      parentScope: {
-        resourceType: catalogResourceTypes.system,
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
     .route({ method: "POST" })
     .input(
@@ -556,13 +508,7 @@ export const anomalyContract = {
     // view level: anyone who sees a system's anomalies may mute them for
     // themselves. Not an operate action.
     access: [anomalyAccess.feed.read],
-    instanceAccess: {
-      parentScope: {
-        resourceType: catalogResourceTypes.system,
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
     .input(
       z.object({

@@ -5,7 +5,7 @@
  * runs editor config tests with a counting (non-writing) sink.
  *
  * RLAC note: the caller's grant on the source instance is enforced by
- * `autoAuthMiddleware` from the contract's `instanceAccess` (idParam / listKey /
+ * `autoAuthMiddleware` from the contract's `instanceAccess` (id / listFilter /
  * create / typeScoped). This service adds the SECOND authorization the platform
  * cannot express in a contract: manage on every bound stream, via the owning
  * sink's `assertBindable`. It never re-checks the source grant.
@@ -13,7 +13,11 @@
 
 import { ORPCError } from "@orpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { extractErrorMessage, isSecretClearSentinel } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  isSecretClearSentinel,
+  type ReadScope,
+} from "@checkstack/common";
 import type {
   AuthUser,
   EventBus,
@@ -51,7 +55,11 @@ import {
   type SourceSecretStore,
 } from "./secrets";
 import { createCountingSink } from "./bound-sink";
-import { createGuardedFetch, type GuardedLookupFn } from "@checkstack/backend-api";
+import {
+  createGuardedFetch,
+  readScopeSql,
+  type GuardedLookupFn,
+} from "@checkstack/backend-api";
 import { clampInterval } from "./reconciler";
 import { webhookPath } from "./webhooks";
 import type { SatelliteBindingAuthorizer } from "./satellite/binding-auth";
@@ -133,6 +141,8 @@ export interface TelemetryService extends TelemetrySourceLifecycle {
     streamId?: string;
     signal?: TelemetrySignal;
     sourceTypeId?: string;
+    /** The caller's read scope: applied in the query. Absent = trusted internal read. */
+    scope?: ReadScope;
   }): Promise<{ sources: TelemetrySource[] }>;
   /**
    * List the streams the caller may BIND for a signal (binding editor picker).
@@ -752,9 +762,14 @@ export function createTelemetryService({
         .select()
         .from(telemetrySources)
         .where(
-          input?.sourceTypeId
-            ? eq(telemetrySources.sourceTypeId, input.sourceTypeId)
-            : undefined,
+          and(
+            input?.sourceTypeId
+              ? eq(telemetrySources.sourceTypeId, input.sourceTypeId)
+              : undefined,
+            input?.scope
+              ? readScopeSql({ scope: input.scope, column: telemetrySources.id })
+              : undefined,
+          ),
         )
         .orderBy(desc(telemetrySources.createdAt));
 

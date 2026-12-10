@@ -6,7 +6,7 @@ import { anomalyContract } from "./rpc-contract";
 interface Meta {
   userType?: string;
   access?: Array<{ id: string }>;
-  instanceAccess?: { parentScope?: { action?: string; resourceType?: string } };
+  instanceAccess?: { by: string; action?: string; type?: string };
 }
 
 function metaFor(procName: keyof typeof anomalyContract): Meta {
@@ -21,8 +21,9 @@ describe("anomaly contract access levels", () => {
   test("suppress and unsuppress are OPERATE with READ on the system", () => {
     for (const procName of ["suppressAnomaly", "unsuppressAnomaly"] as const) {
       expect(ruleIds(procName)).toEqual([anomalyAccess.feed.operate.id]);
-      expect(metaFor(procName).instanceAccess?.parentScope).toMatchObject({
-        resourceType: "catalog.system",
+      expect(metaFor(procName).instanceAccess).toMatchObject({
+        by: "parent",
+        type: "catalog.system",
         action: "read",
       });
     }
@@ -50,8 +51,9 @@ describe("anomaly contract access levels", () => {
       "unmuteAnomalyNotification",
     ] as const) {
       expect(ruleIds(procName)).toEqual([anomalyAccess.feed.read.id]);
-      expect(metaFor(procName).instanceAccess?.parentScope).toMatchObject({
-        resourceType: "catalog.system",
+      expect(metaFor(procName).instanceAccess).toMatchObject({
+        by: "parent",
+        type: "catalog.system",
         action: "read",
       });
     }

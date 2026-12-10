@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { presetForLevel, qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { presetForLevel, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 import { triageAccess } from "./access";
 import { triageCapabilities } from "./capabilities";
 
@@ -13,7 +13,7 @@ describe("triage capabilities", () => {
   test("every access rule is claimed by exactly one capability", () => {
     const claimed = Object.values(triageCapabilities).flatMap((c) => c.ruleIds);
     const declared = flattenAccessRules(triageAccess).map((rule) =>
-      qualifyAccessRuleId({ pluginId: "triage" }, rule),
+      rule.qualifiedId,
     );
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());
   });

@@ -8,33 +8,12 @@ import type { MaintenanceService } from "./service";
 
 const MAINTENANCE_TTL_MS = 15_000;
 
-const LIST_PREFIX = "list:";
 const MAINTENANCE_PREFIX = "maintenance:";
 const SYSTEM_PREFIX = "system:";
 
 const maintenanceKey = (id: string): string => `${MAINTENANCE_PREFIX}${id}`;
 const systemKey = (systemId: string): string => `${SYSTEM_PREFIX}${systemId}`;
 
-function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== "object") {
-    return JSON.stringify(value);
-  }
-  if (Array.isArray(value)) {
-    return `[${value.map((v) => stableStringify(v)).join(",")}]`;
-  }
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, v]) => v !== undefined)
-    .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries
-    .map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`)
-    .join(",")}}`;
-}
-
-const listKey = (filters: unknown): string =>
-  `${LIST_PREFIX}${stableStringify(filters ?? {})}`;
-
-/** The cached list is the ORDERED ids of every match; rows load per page. */
-type ListResult = string[];
 type MaintenanceResult = Awaited<
   ReturnType<MaintenanceService["getMaintenance"]>
 >;
@@ -43,10 +22,6 @@ type SystemResult = Awaited<
 >;
 
 export interface MaintenanceCache {
-  wrapList: (
-    filters: unknown,
-    loader: () => Promise<ListResult>,
-  ) => Promise<ListResult>;
   wrapMaintenance: (
     id: string,
     loader: () => Promise<MaintenanceResult>,
@@ -96,7 +71,6 @@ export function createMaintenanceCache({
   });
 
   return {
-    wrapList: (filters, loader) => scope.wrap(listKey(filters), loader),
     wrapMaintenance: (id, loader) =>
       scope.wrap(maintenanceKey(id), loader),
     wrapSystem: (systemId, loader) => scope.wrap(systemKey(systemId), loader),
@@ -107,7 +81,6 @@ export function createMaintenanceCache({
         ...systemIds.map((systemId) =>
           scope.invalidate(systemKey(systemId)),
         ),
-        scope.invalidatePrefix(LIST_PREFIX),
         onLinksChanged?.().catch((error: unknown) => {
           logger.warn(`maintenance link-change hook failed: ${String(error)}`);
         }),
@@ -115,10 +88,7 @@ export function createMaintenanceCache({
     },
 
     invalidateSystem: async (systemId) => {
-      await Promise.all([
-        scope.invalidate(systemKey(systemId)),
-        scope.invalidatePrefix(LIST_PREFIX),
-      ]);
+      await scope.invalidate(systemKey(systemId));
     },
 
     scope,

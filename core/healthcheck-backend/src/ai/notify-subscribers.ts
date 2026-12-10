@@ -10,15 +10,12 @@
  * resource keys, so a tool can only reach real subscribers.
  */
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import {
   NotificationApi,
-  notificationAccess,
-  pluginMetadata as notificationPluginMetadata,
-} from "@checkstack/notification-common";
+  notificationAccess } from "@checkstack/notification-common";
 import {
   createSystemSubject,
   createGroupSubject,
@@ -28,10 +25,7 @@ import {
   healthcheckGroupSubscription,
 } from "@checkstack/healthcheck-common";
 
-const NOTIFICATION_SEND_RULE = qualifyAccessRuleId(
-  notificationPluginMetadata,
-  notificationAccess.send,
-);
+const NOTIFICATION_SEND_RULE = notificationAccess.send.qualifiedId;
 
 const baseInputShape = {
   title: z.string().min(1).describe("Notification title"),

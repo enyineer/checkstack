@@ -30,6 +30,7 @@ import {
   type PluginShutdownResult,
 } from "./shutdown/plugin-shutdown";
 import type { AnyContractRouter } from "@orpc/contract";
+import { newOwnedContractRules } from "./plugin-manager/contract-access-rules";
 import type {
   AccessRule,
   CapabilityDefinition,
@@ -83,7 +84,7 @@ export function collectAnonymousUsableRuleIds(
  * A team-scopable resource kind, derived from the contracts: any procedure
  * whose access rule carries `instanceAccess` contributes its `{pluginId}.{resource}`
  * type. `createCapable` is true when at least one procedure for that type opts
- * into create-mode (`instanceAccess.create`), i.e. a team can be granted the
+ * into create-mode (`instanceAccess: { by: "create" }`), i.e. a team can be granted the
  * authority to create resources of this type. Used by the teams admin UI to
  * enumerate the resource types it can manage create-capability grants for.
  */
@@ -128,7 +129,8 @@ export function collectResourceKinds(
       // "Resource creation" toggles would be redundant and misleading. Only a
       // PARENT-LESS create (a standalone object like a health-check
       // configuration) is genuinely create-capability-gated and belongs there.
-      const createMode = meta.instanceAccess.create;
+      const createMode =
+        meta.instanceAccess.by === "create" ? meta.instanceAccess : undefined;
       const createCapable = Boolean(createMode) && !createMode?.parent;
       for (const rule of meta.access ?? []) {
         const resourceType = `${rule.pluginId}.${rule.resource}`;
@@ -174,6 +176,8 @@ export class PluginManager {
   // Access rule registry - stores all registered access rules with pluginId for hook emission
   private registeredAccessRules: (AccessRule & { pluginId: string })[] = [];
   private registeredCapabilities: CapabilityDefinition[] = [];
+  // True once the boot-time `accessRulesRegistered` hooks were emitted.
+  private accessRulesAnnounced = false;
 
   // Plugin metadata registry - stores PluginMetadata for request-time context injection
   private pluginMetadataRegistry = new Map<string, PluginMetadata>();
@@ -239,10 +243,49 @@ export class PluginManager {
       pluginContractRegistry: this.pluginContractRegistry,
       getPluginTitle: (pluginId) =>
         this.pluginMetadataRegistry.get(pluginId)?.title,
+      registerContractAccessRules: (args) =>
+        this.registerContractAccessRules(args),
     });
     this.collectorRegistry = registries.collectorRegistry;
     this.wsStore = registries.wsStore;
     this.readinessRegistry = registries.readinessRegistry;
+  }
+
+  /**
+   * Register the plugin-owned access rules a just-registered contract uses.
+   * Before the boot-time `accessRulesRegistered` hooks went out they are only
+   * recorded (the loader emits them together); after that - a runtime-installed
+   * plugin - they are announced immediately.
+   */
+  private registerContractAccessRules({
+    pluginId,
+    contract,
+  }: {
+    pluginId: string;
+    contract: AnyContractRouter;
+  }): void {
+    const added = newOwnedContractRules({
+      pluginId,
+      contract,
+      registered: this.registeredAccessRules,
+    });
+    if (added.length === 0) return;
+    this.registeredAccessRules.push(...added);
+    if (!this.accessRulesAnnounced) return;
+    void this.registry
+      .get(coreServices.eventBus, { pluginId: "core" })
+      .then((eventBus) =>
+        eventBus.emit(coreHooks.accessRulesRegistered, {
+          pluginId,
+          accessRules: added,
+        }),
+      )
+      .catch((error: unknown) =>
+        rootLogger.error(
+          `Failed to announce contract access rules of ${pluginId}:`,
+          error,
+        ),
+      );
   }
 
   /**
@@ -452,6 +495,11 @@ export class PluginManager {
         },
         pluginContractRegistry: this.pluginContractRegistry,
         onApiRouteRegistered: () => this.resolveRoutesReady(),
+        registerContractAccessRules: (args) =>
+          this.registerContractAccessRules(args),
+        onAccessRulesAnnounced: () => {
+          this.accessRulesAnnounced = true;
+        },
       },
     });
     // Defensive: if loadPlugins returned without ever calling the callback
@@ -982,11 +1030,14 @@ export class PluginManager {
         [];
 
       const registerAccessRulesFor = (accessRules: AccessRule[]) => {
-        const prefixed = accessRules.map((p) => ({
-          ...p,
-          id: `${metaPluginId}.${p.id}`,
-          pluginId: metaPluginId,
-        }));
+        const known = new Set(this.registeredAccessRules.map((r) => r.id));
+        const prefixed = accessRules
+          .map((p) => ({
+            ...p,
+            id: `${metaPluginId}.${p.id}`,
+            pluginId: metaPluginId,
+          }))
+          .filter((rule) => !known.has(rule.id));
         this.registeredAccessRules.push(...prefixed);
 
         // Emit access rule hook
@@ -1091,6 +1142,10 @@ export class PluginManager {
             router,
             contract,
             version: options?.version,
+          });
+          this.registerContractAccessRules({
+            pluginId: metaPluginId,
+            contract,
           });
         },
         pluginManager: {

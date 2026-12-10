@@ -1,4 +1,4 @@
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { readScopeSql, type SafeDatabase } from "@checkstack/backend-api";
 import { eq } from "drizzle-orm";
 import {
   TraceStreamConfigSchema,
@@ -36,15 +36,19 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
       }));
     },
 
-    async list() {
-      const rows = await db.select().from(traceStreams);
+    async list({ scope } = {}) {
+      const rows = await db
+        .select()
+        .from(traceStreams)
+        .where(scope ? readScopeSql({ scope, column: traceStreams.id }) : undefined);
       return rows.map((row) => mapRow(row));
     },
 
-    async listForPicker() {
+    async listForPicker({ scope } = {}) {
       return db
         .select({ id: traceStreams.id, name: traceStreams.name })
-        .from(traceStreams);
+        .from(traceStreams)
+        .where(scope ? readScopeSql({ scope, column: traceStreams.id }) : undefined);
     },
 
     async listForScope() {

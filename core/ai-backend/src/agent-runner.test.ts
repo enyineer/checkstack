@@ -161,6 +161,8 @@ describe("createAgentRunner", () => {
     const listIncidents = proc({
       operationType: "query",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
+      ai: { exclude: "Test fixture." },
       access: [incidentRead],
     }).input(z.object({})) as unknown as AnyContractProcedure;
     const registry = createAiToolRegistry();

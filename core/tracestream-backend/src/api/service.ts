@@ -1,3 +1,4 @@
+import type { ReadScope } from "@checkstack/common";
 import { ORPCError } from "@orpc/server";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import {
@@ -66,8 +67,11 @@ export interface TracestreamService extends TraceMultiStreamReads {
   createStream(input: CreateTraceStream): Promise<TraceStream>;
   updateStream(input: { id: string; body: UpdateTraceStream }): Promise<TraceStream>;
   deleteStream(input: { id: string }): Promise<void>;
-  listStreams(): Promise<{ streams: TraceStream[] }>;
-  listStreamSummaries(): Promise<ListStreamSummariesResult>;
+  /** `scope`: the caller's read scope, applied in the query (absent = trusted internal read). */
+  listStreams(input?: { scope?: ReadScope }): Promise<{ streams: TraceStream[] }>;
+  listStreamSummaries(input?: {
+    scope?: ReadScope;
+  }): Promise<ListStreamSummariesResult>;
   getStream(input: { id: string }): Promise<TraceStream>;
   listStreamsForPicker(): Promise<StreamForPicker[]>;
 
@@ -78,7 +82,9 @@ export interface TracestreamService extends TraceMultiStreamReads {
   listOperations(input: ListOperations): Promise<ListOperationsResult>;
   getStreamOverview(input: { streamId: string }): Promise<StreamOverview>;
   listImportantEvents(input: ListImportantEvents): Promise<ListImportantEventsResult>;
-  findTraceById(input: FindTraceById): Promise<FindTraceByIdResult>;
+  findTraceById(
+    input: FindTraceById & { scope?: ReadScope },
+  ): Promise<FindTraceByIdResult>;
 
   listSystemLinks(input: ListSystemLinks): Promise<ListSystemLinksResult>;
   /**
@@ -89,10 +95,10 @@ export interface TracestreamService extends TraceMultiStreamReads {
   getSystemLinksForWrite(input: { streamId: string }): Promise<string[]>;
   setSystemLinks(input: SetSystemLinks): Promise<void>;
   listStreamsForSystem(
-    input: ListStreamsForSystem,
+    input: ListStreamsForSystem & { scope?: ReadScope },
   ): Promise<ListStreamsForSystemResult>;
   listLinkedStreamStatuses(
-    input: ListLinkedStreamStatuses,
+    input: ListLinkedStreamStatuses & { scope?: ReadScope },
   ): Promise<ListLinkedStreamStatusesResult>;
 }
 
@@ -201,15 +207,15 @@ export function createTracestreamService({
       });
     },
 
-    async listStreams() {
-      return { streams: await storage.streams.list() };
+    async listStreams({ scope } = {}) {
+      return { streams: await storage.streams.list({ scope }) };
     },
 
-    async listStreamSummaries() {
+    async listStreamSummaries({ scope } = {}) {
       // ONE set-based batch per rollup (no per-row N+1): the stream list plus
-      // three batched, streamId-keyed lookups the ports expose. `listKey`
-      // filters each summary by its `id` (the stream id) to the readable set.
-      const streams = await storage.streams.listForPicker();
+      // three batched, streamId-keyed lookups the ports expose. Only the
+      // streams inside the caller's read scope are summarized.
+      const streams = await storage.streams.listForPicker({ scope });
       if (streams.length === 0) return { summaries: [] };
       const streamIds = streams.map((s) => s.id);
       const since = new Date(now().getTime() - OVERVIEW_WINDOW_MS);
@@ -319,8 +325,8 @@ export function createTracestreamService({
       });
     },
 
-    async findTraceById({ traceId }) {
-      const found = await storage.summaries.findByTraceId({ traceId });
+    async findTraceById({ traceId, scope }) {
+      const found = await storage.summaries.findByTraceId({ traceId, scope });
       if (found.length === 0) return { matches: [] };
       // Resolve stream names cheaply from the id+name picker projection.
       const pickers = await storage.streams.listForPicker();
@@ -357,18 +363,22 @@ export function createTracestreamService({
       await announceLinksChanged();
     },
 
-    async listStreamsForSystem({ systemId }) {
+    async listStreamsForSystem({ systemId, scope }) {
       return {
-        streams: await storage.systemLinks.listStreamsForSystem({ systemId }),
+        streams: await storage.systemLinks.listStreamsForSystem({
+          systemId,
+          scope,
+        }),
       };
     },
 
-    async listLinkedStreamStatuses({ systemIds }) {
+    async listLinkedStreamStatuses({ systemIds, scope }) {
       const since = new Date(now().getTime() - LINKED_STATUS_WINDOW_MS);
       return {
         matches: await storage.systemLinks.listLinkedStreamStatuses({
           systemIds,
           since,
+          scope,
         }),
       };
     },

@@ -2,6 +2,7 @@ import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import type { RpcContext } from "@checkstack/backend-api";
+import { filterIdsByReadScope, type ReadScope } from "@checkstack/common";
 import {
   DEFAULT_LOG_STREAM_CONFIG,
   bandFromSeverityNumber,
@@ -13,6 +14,22 @@ import {
 import { createLogstreamRouter } from "./router";
 import type { LogstreamService } from "./service";
 import type { SystemLinkAuthorizer } from "./system-links-auth";
+
+
+/** Applies a read scope to canned rows, as the service's query would. */
+function inScope<T extends { id: string }>({
+  scope,
+  items,
+}: {
+  scope?: ReadScope;
+  items: T[];
+}): T[] {
+  if (!scope) return items;
+  const readable = new Set(
+    filterIdsByReadScope({ scope, ids: items.map((item) => item.id) }),
+  );
+  return items.filter((item) => readable.has(item.id));
+}
 
 /**
  * RLAC partitioning tests. These exercise the FULL auth middleware (via `call`,
@@ -79,9 +96,11 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
     createStream: async (input) => ({ ...stream("created-id", input.name) }),
     updateStream: notImplemented("updateStream"),
     deleteStream: async () => {},
-    listStreams: async () => ({ streams: [STREAM_1, STREAM_2] }),
-    listStreamSummaries: async () => ({
-      summaries: [
+    listStreams: async ({ scope } = {}) => ({
+      streams: inScope({ scope, items: [STREAM_1, STREAM_2] }),
+    }),
+    listStreamSummaries: async ({ scope } = {}) => ({
+      summaries: inScope({ scope, items: [
         {
           id: STREAM_1.id,
           lastReceivedAt: null,
@@ -96,7 +115,7 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
           last24hWarnCount: 0,
           patternCount: 0,
         },
-      ],
+      ] }),
     }),
     getStream: async ({ id }) => stream(id, "Some stream"),
     listStreamsForPicker: async () => [
@@ -124,8 +143,8 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
     }),
     listPatternsInStreams: async ({ streamIds }) =>
       streamIds.map((id) => userPattern(`p-${id}`, id)),
-    findEventsByTraceId: async () => ({
-      matches: [
+    findEventsByTraceId: async ({ scope }) => ({
+      matches: inScope({ scope, items: [
         {
           id: STREAM_1.id,
           streamName: STREAM_1.name,
@@ -136,7 +155,7 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
           streamName: STREAM_2.name,
           events: [event("2", STREAM_2.id)],
         },
-      ],
+      ] }),
     }),
     getSeverityBuckets: notImplemented("getSeverityBuckets"),
     getPatternBuckets: notImplemented("getPatternBuckets"),
@@ -170,14 +189,14 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
     // canned to one already-linked system so tests can assert "adds only".
     getSystemLinksForUpdate: async () => ({ systemIds: ["system-1"] }),
     setSystemLinks: async () => {},
-    listStreamsForSystem: async () => ({
-      streams: [
+    listStreamsForSystem: async ({ scope }) => ({
+      streams: inScope({ scope, items: [
         { id: STREAM_1.id, name: STREAM_1.name },
         { id: STREAM_2.id, name: STREAM_2.name },
-      ],
+      ] }),
     }),
-    listLinkedStreamStatuses: async () => ({
-      matches: [
+    listLinkedStreamStatuses: async ({ scope }) => ({
+      matches: inScope({ scope, items: [
         {
           id: STREAM_1.id,
           name: STREAM_1.name,
@@ -190,7 +209,7 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
           systemIds: ["system-1"],
           lastImportantEvent: null,
         },
-      ],
+      ] }),
     }),
     listServiceNames: async () => ({ serviceNames: ["checkout-api"] }),
     ...overrides,
@@ -222,6 +241,10 @@ function grantAuth(grantedIds: string[]): Partial<RpcContext> {
         async ({ objectIds }: { objectIds: string[] }) =>
           objectIds.filter((id) => granted.has(id)),
       ),
+      resolveReadScope: mock(async () => ({
+        kind: "ids" as const,
+        ids: [...granted],
+      })),
       hasAnyTypeGrant: mock(async () => ({ hasGrant: granted.size > 0 })),
     } as unknown as RpcContext["auth"],
   };

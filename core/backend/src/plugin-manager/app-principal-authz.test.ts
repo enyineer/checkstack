@@ -35,6 +35,8 @@ const targetContract = {
   manageThing: proc({
     operationType: "mutation",
     userType: "authenticated",
+    docs: { summary: "Test procedure" },
+    ai: { exclude: "Test fixture." },
     access: [manageRule],
   }).output(z.object({ ok: z.boolean(), kind: z.string() })),
 };
@@ -102,6 +104,9 @@ const realAuth: AuthService = {
   },
   async listAccessibleObjectIds({ objectIds }) {
     return objectIds;
+  },
+  async resolveReadScope() {
+    return { kind: "all" as const, except: [] };
   },
   async filterPublicObjectIds({ objectIds }) {
     return objectIds;

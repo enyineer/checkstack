@@ -9,8 +9,10 @@ import {
   lte,
   gte,
   ilike,
+  count,
 } from "drizzle-orm";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
 import type {
   SafeDatabase,
   ScopedQueryRunner,
@@ -267,45 +269,70 @@ export class MaintenanceService {
   }
 
   /**
-   * Ids of EVERY maintenance matching the filters, latest start first. An
-   * id-only query (no joins, no row bodies) so the paginated list can resolve
-   * the readable set and an exact `total` cheaply, then load one page of rows.
+   * One page of the maintenances the caller may read, latest start first, with
+   * an exact `total`. The caller's read scope is part of the query, so the page
+   * and the count are filtered BEFORE limit/offset.
    */
-  async listMaintenanceIds(
-    filters?: MaintenanceListFilters,
-  ): Promise<string[]> {
+  async listMaintenancePage({
+    filters,
+    scope,
+    limit,
+    offset,
+  }: {
+    filters?: MaintenanceListFilters;
+    scope: ReadScope;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: MaintenanceWithSystems[]; total: number }> {
     const { statusFilter, titleFilter } = buildMaintenanceListFilter({
       filters,
     });
-    const rows = await withScopedTransaction(this.db, (tx) =>
-      tx
-        .select({ id: maintenances.id })
+    return withScopedTransaction(this.db, async (tx) => {
+      const where = and(
+        readScopeSql({ scope, column: maintenances.id }),
+        filters?.systemId
+          ? inArray(
+              maintenances.id,
+              tx
+                .select({ id: maintenanceSystems.maintenanceId })
+                .from(maintenanceSystems)
+                .where(eq(maintenanceSystems.systemId, filters.systemId)),
+            )
+          : undefined,
+        statusFilter,
+        titleFilter,
+      );
+      const [{ total } = { total: 0 }] = await tx
+        .select({ total: count() })
         .from(maintenances)
-        .where(
-          and(
-            filters?.systemId
-              ? inArray(
-                  maintenances.id,
-                  tx
-                    .select({ id: maintenanceSystems.maintenanceId })
-                    .from(maintenanceSystems)
-                    .where(eq(maintenanceSystems.systemId, filters.systemId)),
-                )
-              : undefined,
-            statusFilter,
-            titleFilter,
-          ),
-        )
-        .orderBy(desc(maintenances.startAt), desc(maintenances.id)),
-    );
-    return rows.map((r) => r.id);
+        .where(where);
+      if (total === 0) return { items: [], total: 0 };
+      const rows = await tx
+        .select()
+        .from(maintenances)
+        .where(where)
+        .orderBy(desc(maintenances.startAt), desc(maintenances.id))
+        .limit(limit)
+        .offset(offset);
+      const systemsByMaintenance = await this.getSystemsByMaintenance(
+        tx,
+        rows.map((m) => m.id),
+      );
+      return {
+        total,
+        items: rows.map((m) => ({
+          ...m,
+          description: m.description ?? undefined,
+          systemIds: systemsByMaintenance.get(m.id) ?? [],
+        })),
+      };
+    });
   }
 
   /**
    * Which of these maintenance ids EXIST?
    *
-   * The read-permission half is applied by the contract's `listKey`
-   * post-filter, so this only establishes existence - a reference to a deleted
+   * The read-permission half is the caller's read scope, so this only establishes existence - a reference to a deleted
    * maintenance must not become a link either. See
    * `findExistingIncidentIds` in incident-backend; the two are deliberately
    * identical.

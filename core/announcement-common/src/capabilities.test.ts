@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 import { announcementAccess } from "./access";
 import { announcementCapabilities } from "./capabilities";
 
@@ -13,7 +13,7 @@ describe("announcement capabilities", () => {
   test("every access rule is claimed by exactly one capability", () => {
     const claimed = all.flatMap((c) => c.ruleIds);
     const declared = flattenAccessRules(announcementAccess).map((rule) =>
-      qualifyAccessRuleId({ pluginId: "announcement" }, rule),
+      rule.qualifiedId,
     );
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());
   });

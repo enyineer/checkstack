@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   createGuardedFetch,
   GuardedFetchError,
@@ -7,7 +6,7 @@ import {
   type GuardedLookupFn,
   type Logger,
 } from "@checkstack/backend-api";
-import { aiAccess, pluginMetadata as aiPluginMetadata } from "@checkstack/ai-common";
+import { aiAccess } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "../tool-registry";
 import {
   parseSafeProbeUrl,
@@ -118,7 +117,7 @@ export function createProbeUrlTool({
     input: ProbeUrlInputSchema,
     output: ProbeUrlOutputSchema,
     // Same broad chat-read surface as the docs/capability read tools.
-    requiredAccessRules: [qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse)],
+    requiredAccessRules: [aiAccess.chatUse.qualifiedId],
     async execute({ input }: { input: ProbeUrlInput; principal: AuthUser }) {
       const { url, hostname } = parseSafeProbeUrl(input.url);
 

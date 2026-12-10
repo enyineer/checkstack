@@ -38,6 +38,8 @@ const targetContract = {
   whoami: proc({
     operationType: "query",
     userType: "authenticated",
+    docs: { summary: "Test procedure" },
+    ai: { exclude: "Test fixture." },
     access: [],
   }).output(z.object({ id: z.string(), kind: z.string() })),
 };
@@ -45,11 +47,23 @@ const targetContract = {
 const callerContract = {
   // PUBLIC so it is reachable without outer auth - that lets us prove the
   // LOOPBACK itself enforces auth (an unauthenticated run still fails downstream).
-  run: proc({ operationType: "query", userType: "public", access: [] }).output(
+  run: proc({
+    operationType: "query",
+    userType: "public",
+    access: [],
+    docs: { summary: "Test procedure" },
+    ai: { exclude: "Test fixture." },
+  }).output(
     z.object({ id: z.string(), kind: z.string() }),
   ),
   // Directly surfaces whether the dispatcher populated `context.requestHeaders`.
-  echo: proc({ operationType: "query", userType: "public", access: [] }).output(
+  echo: proc({
+    operationType: "query",
+    userType: "public",
+    access: [],
+    docs: { summary: "Test procedure" },
+    ai: { exclude: "Test fixture." },
+  }).output(
     z.object({ seenAuthHeader: z.string().nullable() }),
   ),
 };
@@ -143,6 +157,9 @@ const realAuth: AuthService = {
   },
   async listAccessibleObjectIds({ objectIds }) {
     return objectIds;
+  },
+  async resolveReadScope() {
+    return { kind: "all" as const, except: [] };
   },
   async filterPublicObjectIds({ objectIds }) {
     return objectIds;

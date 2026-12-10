@@ -1,5 +1,4 @@
 import { stringify as toYaml } from "yaml";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   HealthCheckApi,
@@ -7,11 +6,9 @@ import {
   NotificationPolicySchema,
   StateThresholdsSchema,
   healthCheckAccess,
-  pluginMetadata as healthcheckPluginMetadata,
   type HealthCheckConfiguration,
   type HealthCheckStrategyDto,
-  type CollectorDto,
-} from "@checkstack/healthcheck-common";
+  type CollectorDto } from "@checkstack/healthcheck-common";
 import { z } from "zod";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
@@ -358,10 +355,7 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
     effect: "mutate",
     input: HealthcheckProposeInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(
-        healthcheckPluginMetadata,
-        healthCheckAccess.configuration.manage,
-      ),
+      healthCheckAccess.configuration.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

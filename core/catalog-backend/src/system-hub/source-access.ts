@@ -1,6 +1,5 @@
 import {
   isRuleGranted,
-  qualifyAccessRuleId,
   qualifyResourceType,
   type AccessRule,
 } from "@checkstack/common";
@@ -62,10 +61,7 @@ export async function resolveSourceAccess({
   }
 
   const { rule } = access;
-  const qualifiedRuleId = qualifyAccessRuleId(
-    { pluginId: rule.pluginId },
-    rule,
-  );
+  const qualifiedRuleId = rule.qualifiedId;
   const objectType = qualifyResourceType(rule.pluginId, rule.resource);
 
   try {
@@ -114,7 +110,7 @@ async function resolveSystemScopedAccess({
   auth: CatalogAccessAuth;
   systemId: string;
 }): Promise<boolean> {
-  const qualifiedRuleId = qualifyAccessRuleId({ pluginId: rule.pluginId }, rule);
+  const qualifiedRuleId = rule.qualifiedId;
   if (user?.type === "service") return true;
   try {
     if (!user) {

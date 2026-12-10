@@ -4,6 +4,7 @@ import {
   autoAuthMiddleware,
   correlationMiddleware,
   toJsonSchema,
+  readScopeOf,
   type RpcContext,
   type HealthCheckRegistry,
   type SafeDatabase,
@@ -464,8 +465,12 @@ export const createHealthCheckRouter = (opts: {
     // UI/AI reads are ALWAYS redacted: `x-secret` fields (values, references,
     // internal markers alike) are stripped server-side. The editor renders a
     // blank secret input and blank-on-save means "keep existing".
-    getConfigurations: os.getConfigurations.handler(async () => {
-      return { configurations: await service.getConfigurationsRedacted() };
+    getConfigurations: os.getConfigurations.handler(async ({ context }) => {
+      return {
+        configurations: await service.getConfigurationsRedacted({
+          scope: readScopeOf({ context }),
+        }),
+      };
     }),
 
     getConfiguration: os.getConfiguration.handler(

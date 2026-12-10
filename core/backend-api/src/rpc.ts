@@ -9,10 +9,15 @@ import {
 } from "@checkstack/cache-api";
 import {
   type AccessLevel,
+  type InstanceAccess,
+  type InstanceAccessMode,
   type ObjectAccessAction,
+  type ReadScope,
+  EMPTY_READ_SCOPE,
+  UNRESTRICTED_READ_SCOPE,
+  isEmptyReadScope,
   type TeamAccessAction,
   ProcedureMetadata,
-  qualifyAccessRuleId,
   qualifyResourceType,
 } from "@checkstack/common";
 import { SafeDatabase } from "./plugin-system";
@@ -92,24 +97,12 @@ export interface RpcContext {
   >;
 
   /**
-   * Per-request read-visibility hook for each `listKey` rule, keyed by the
-   * rule's output key (e.g. `"incidents"`). `filterReadableIds` returns the
-   * subset of `ids` the caller may read, using EXACTLY the decision the
-   * `listKey` post-filter makes (global rule, team grant, private objects,
-   * anonymous visibility; fail-closed on auth errors).
-   *
-   * This is an OPTIMIZATION hook, never a substitute for the post-filter. A
-   * limited list handler can use it to keep fetching until it has `limit`
-   * READABLE rows (see `fillReadablePage`) instead of returning fewer rows
-   * because a SQL `LIMIT` ran before the filter. It only ever narrows; the
-   * post-filter still runs on the handler's final output, so a handler that
-   * ignores (or misuses) this hook can never return an unreadable item.
-   * Absent for endpoints with no `listKey` rule.
+   * The caller's read scope for a `listFilter` procedure, resolved by the
+   * middleware BEFORE the handler runs. Read it with `readScopeOf({ context })`
+   * and apply it to the list query (`readScopeSql` for drizzle). Absent for every
+   * other procedure.
    */
-  listAccess?: Record<
-    string,
-    { filterReadableIds: (params: { ids: string[] }) => Promise<string[]> }
-  >;
+  readScope?: ReadScopeHandle;
 }
 
 /** Context with authenticated real user */
@@ -238,77 +231,56 @@ export const autoAuthMiddleware = os.middleware(
       : rawNext;
     const requiredUserType = meta?.userType || "authenticated";
     const accessRules = meta?.access || [];
-    // Contract-level instanceAccess override (used for bulk endpoints)
-    const instanceAccessOverride = meta?.instanceAccess;
+    // The procedure's ONE instance-access mode (a discriminated union on `by`),
+    // applied to every access rule it names.
+    const ia = meta?.instanceAccess;
 
-    // Build qualified access rule IDs for each access rule
-    // If contract has instanceAccess override, apply it to ALL rules
+    // Every rule is qualified by the plugin that OWNS it (`rule.qualifiedId`): a
+    // contract may reference another plugin's rule (e.g. anomaly reading a
+    // health check configuration), whose grants live under the owner's id.
     const qualifiedRules = accessRules.map((rule) => ({
       ...rule,
-      // Use contract-level override if provided, otherwise use rule's config
-      instanceAccess: instanceAccessOverride ?? rule.instanceAccess,
-      // A rule is qualified by the plugin that OWNS it (`rule.pluginId`): a
-      // contract may reference another plugin's rule (e.g. anomaly reading a
-      // health check configuration), whose grants live under the owner's id.
-      qualifiedId: qualifyAccessRuleId(
-        { pluginId: rule.pluginId ?? context.pluginMetadata.pluginId },
-        rule,
-      ),
-      qualifiedResourceType: qualifyResourceType(
-        rule.pluginId ?? context.pluginMetadata.pluginId,
-        rule.resource,
-      ),
+      qualifiedResourceType: qualifyResourceType(rule.pluginId, rule.resource),
     }));
 
-    // Separate rules by type. A rule with no instanceAccess, OR an explicit
-    // `instanceAccess: { global: true }` (the deliberate "this endpoint is not
-    // team-scoped" marker), is enforced purely at the global-rule level — no
-    // per-resource team check. `global` and the scoping modes are mutually
-    // exclusive (enforced by the boot validator).
-    const globalOnlyRules = qualifiedRules.filter(
-      (r) => !r.instanceAccess || r.instanceAccess.global === true,
-    );
-    const instanceRules = qualifiedRules.filter(
-      (r) => r.instanceAccess && r.instanceAccess.global !== true,
-    );
-    const singleResourceRules = instanceRules.filter(
-      (r) =>
-        r.instanceAccess?.idParam &&
-        !r.instanceAccess?.listKey &&
-        !r.instanceAccess?.recordKey,
-    );
-    const listResourceRules = instanceRules.filter(
-      (r) => r.instanceAccess?.listKey,
-    );
-    const recordResourceRules = instanceRules.filter(
-      (r) => r.instanceAccess?.recordKey,
-    );
-    const createResourceRules = instanceRules.filter(
-      (r) => r.instanceAccess?.create,
-    );
-    // Bulk-manage rules pre-partition an id ARRAY into the caller's authorized
-    // subset before the handler runs (mass delete / mass resolve).
-    const bulkManageRules = instanceRules.filter(
-      (r) => r.instanceAccess?.bulkManage,
-    );
-    // Parent-scoped rules delegate the per-resource decision to a PARENT type
-    // (e.g. "you may see incidents for system X iff you may see system X").
-    const parentScopeRules = instanceRules.filter(
-      (r) => r.instanceAccess?.parentScope,
-    );
+    // A rule with no instanceAccess, OR an explicit `{ by: "global" }` (the
+    // deliberate "this endpoint is not team-scoped" marker), is enforced purely
+    // at the global-rule level: no per-resource team check.
+    const globalOnlyRules =
+      !ia || ia.by === "global" ? qualifiedRules : [];
+    const instanceRules =
+      ia && ia.by !== "global" ? qualifiedRules : [];
+    /** The rules of one mode, each paired with that mode's typed config. */
+    const rulesOf = <K extends InstanceAccessMode>(
+      by: K,
+    ): Array<
+      (typeof qualifiedRules)[number] & { cfg: Extract<InstanceAccess, { by: K }> }
+    > =>
+      ia && ia.by === by
+        ? qualifiedRules.map((rule) => ({
+            ...rule,
+            cfg: ia as Extract<InstanceAccess, { by: K }>,
+          }))
+        : [];
+    const singleResourceRules = rulesOf("id");
+    // List rules: the caller's read scope is resolved BEFORE the handler, which
+    // applies it to its own database query (no post-filtering).
+    const listResourceRules = rulesOf("listFilter");
+    const recordResourceRules = rulesOf("record");
+    const createResourceRules = rulesOf("create");
+    // Bulk rules pre-partition an id ARRAY into the caller's authorized subset
+    // before the handler runs (mass delete / mass resolve).
+    const bulkManageRules = rulesOf("bulk");
+    // Parent rules delegate the per-resource decision to a PARENT type (e.g.
+    // "you may see incidents for system X iff you may see system X").
+    const parentScopeRules = rulesOf("parent");
+    const parentRecordRules = rulesOf("parentRecord");
     // Type-scoped rules gate a no-instance utility/catalog endpoint by ANY team
-    // grant of the type (or the global rule) - the correct gate for an endpoint
-    // a team-scoped manager needs but that has no id/list/record to scope on.
-    const typeScopedRules = instanceRules.filter(
-      (r) => r.instanceAccess?.typeScoped,
-    );
-    // Object-ref rules scope by the object NAMED IN THE INPUT (both type and id
-    // from the request body) - for generic access-administration endpoints
-    // (writeRelation / removeRelation / setObjectPublic). The rule itself is the
-    // global admin OR-override.
-    const objectRefRules = instanceRules.filter(
-      (r) => r.instanceAccess?.objectRef,
-    );
+    // grant of the type (or the global rule).
+    const typeScopedRules = rulesOf("type");
+    // Object rules scope by the object NAMED IN THE INPUT (type and id both
+    // from the request body) - generic access-administration endpoints.
+    const objectRefRules = rulesOf("object");
 
     // 1. Handle anonymous endpoints - no auth required, no access checks
     if (requiredUserType === "anonymous") {
@@ -402,6 +374,14 @@ export const autoAuthMiddleware = os.middleware(
           message: `Service '${user.pluginId}' is not allowed to call this endpoint`,
         });
       }
+      // A trusted service reads everything: an unrestricted scope for a
+      // `listFilter` list (the handler still applies it, uniformly).
+      if (ia?.by === "listFilter") {
+        const serviceScope = createReadScopeHandle({
+          scope: UNRESTRICTED_READ_SCOPE,
+        });
+        return next({ context: { readScope: serviceScope } });
+      }
       return next({});
     }
 
@@ -454,7 +434,7 @@ export const autoAuthMiddleware = os.middleware(
         });
       }
       const action =
-        rule.instanceAccess?.typeScoped?.action ??
+        rule.cfg.action ??
         teamActionForLevel({ level: rule.level });
       const { hasGrant } = await context.auth.hasAnyTypeGrant({
         userId,
@@ -473,7 +453,7 @@ export const autoAuthMiddleware = os.middleware(
     // Pre-check: Single resource access rules
     // For these, user MUST have either global access OR team grant
     for (const rule of singleResourceRules) {
-      const resourceId = getNestedValue(input, rule.instanceAccess!.idParam!);
+      const resourceId = getNestedValue(input, rule.cfg.param);
 
       // Resolve the caller's global-rule verdict once (anonymous callers use
       // the anonymous role's rules; everyone else uses their own granted set).
@@ -498,7 +478,7 @@ export const autoAuthMiddleware = os.middleware(
       if (!resourceId) {
         if (hasGlobalAccess) continue;
         throw new ORPCError("FORBIDDEN", {
-          message: `Access denied: missing resource identifier '${rule.instanceAccess!.idParam!}' for ${rule.resource}`,
+          message: `Access denied: missing resource identifier '${rule.cfg.param}' for ${rule.resource}`,
         });
       }
 
@@ -547,11 +527,9 @@ export const autoAuthMiddleware = os.middleware(
     //  2. Access to every PARENT at `ps.action` (the parent's global rule or a
     //     team grant; team-private parents are closed to anonymous callers).
     for (const rule of parentScopeRules) {
-      const ps = rule.instanceAccess!.parentScope!;
-      // The recordKey variant is a post-filter, handled after the handler runs.
-      if (!ps.idParam) continue;
+      const ps = rule.cfg;
       const action = ps.action ?? "read";
-      const parentGlobalRuleId = `${ps.resourceType}.${action}`;
+      const parentGlobalRuleId = `${ps.type}.${action}`;
       const parentIds = getNestedValues(input, ps.idParam);
 
       const callerRules =
@@ -567,7 +545,7 @@ export const autoAuthMiddleware = os.middleware(
             auth: context.auth,
             userId,
             userType,
-            parentType: ps.resourceType,
+            parentType: ps.type,
             parentIds,
             action: teamActionForLevel({ level: rule.level }),
           }));
@@ -594,7 +572,7 @@ export const autoAuthMiddleware = os.middleware(
       if (parentIds.length === 0) {
         if (hasGlobalParentAccess) continue;
         throw new ORPCError("FORBIDDEN", {
-          message: `Access denied: missing parent identifier '${ps.idParam}' for ${ps.resourceType}`,
+          message: `Access denied: missing parent identifier '${ps.idParam}' for ${ps.type}`,
         });
       }
 
@@ -605,12 +583,12 @@ export const autoAuthMiddleware = os.middleware(
           hasGlobalParentAccess &&
           (await isAllPublicForAnonymous({
             auth: context.auth,
-            objectType: ps.resourceType,
+            objectType: ps.type,
             objectIds: parentIds,
           }));
         if (visible) continue;
         throw new ORPCError("FORBIDDEN", {
-          message: `Authentication required to access ${ps.resourceType}`,
+          message: `Authentication required to access ${ps.type}`,
         });
       }
 
@@ -620,14 +598,14 @@ export const autoAuthMiddleware = os.middleware(
           auth: context.auth,
           userId,
           userType,
-          resourceType: ps.resourceType,
+          resourceType: ps.type,
           resourceId: parentId,
           action,
           hasGlobalAccess: hasGlobalParentAccess,
         });
         if (!ok) {
           throw new ORPCError("FORBIDDEN", {
-            message: `Access denied to ${ps.resourceType}:${parentId}`,
+            message: `Access denied to ${ps.type}:${parentId}`,
           });
         }
       }
@@ -642,7 +620,7 @@ export const autoAuthMiddleware = os.middleware(
     // native scoping uses. Anonymous callers hold no grants, so they need the
     // override. Fail CLOSED when the params do not resolve.
     for (const rule of objectRefRules) {
-      const objectRef = rule.instanceAccess!.objectRef!;
+      const objectRef = rule.cfg;
       const action = objectRef.action ?? "manage";
 
       // Global admin override = this endpoint's own access rule (e.g. teams.manage).
@@ -704,7 +682,7 @@ export const autoAuthMiddleware = os.middleware(
     }> = [];
     if (createResourceRules.length > 0 && userId && userType) {
       for (const rule of createResourceRules) {
-        const createCfg = rule.instanceAccess!.create!;
+        const createCfg = rule.cfg;
         const requestedTeamId = getNestedValue(
           input,
           createCfg.teamIdParam ?? "teamId",
@@ -720,7 +698,7 @@ export const autoAuthMiddleware = os.middleware(
         if (createCfg.parent) {
           const parentIds = getNestedValues(input, createCfg.parent.idParam);
           if (parentIds.length > 0) {
-            const parentType = createCfg.parent.resourceType;
+            const parentType = createCfg.parent.type;
             // The role needed on the parent is the create rule's own level: a
             // team Responder on a system may create what an `operate` rule
             // ("respond to incidents") creates for it; a `manage`-level create
@@ -812,7 +790,7 @@ export const autoAuthMiddleware = os.middleware(
     > = {};
     if (bulkManageRules.length > 0 && userId && userType) {
       for (const rule of bulkManageRules) {
-        const idsParam = rule.instanceAccess!.bulkManage!.idsParam;
+        const idsParam = rule.cfg.idsParam;
         const requestedIds = [...new Set(getNestedValues(input, idsParam))];
         const hasGlobalAccess =
           isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
@@ -840,41 +818,63 @@ export const autoAuthMiddleware = os.middleware(
       }
     }
 
-    // Pre-handler: list read-visibility hooks (optimization only). Lazy - no
-    // auth call happens unless the handler invokes `filterReadableIds`. The
-    // post-filter below remains the enforcement on the final output.
-    const listAccess: NonNullable<RpcContext["listAccess"]> = {};
+    // Pre-handler: `listFilter` read scope. The caller's grants are resolved
+    // ONCE into a `ReadScope` (everything-except / these-ids) and handed to the
+    // handler, which applies it to its own database query so pages are filtered
+    // before limit/offset. Nothing is post-filtered; `readScopeOf` marks the
+    // scope as used and a handler that never reads it fails the request below
+    // (a forgotten scope must never return an unfiltered list).
+    let readScope: ReadScopeHandle | undefined;
     for (const rule of listResourceRules) {
-      listAccess[rule.instanceAccess!.listKey!] = {
-        filterReadableIds: async ({ ids }) => {
-          const { readableIds } = await resolveReadableIdsForRule({
-            auth: context.auth,
-            rule,
-            userId,
-            userType,
-            userAccessRules,
-            ids,
-          });
-          return readableIds;
-        },
-      };
+      const resolved = await resolveListReadScope({
+        auth: context.auth,
+        rule,
+        userId,
+        userType,
+        userAccessRules,
+      });
+      // G11: a caller with no global rule AND no team grant of the type is
+      // categorically unauthorized: a meaningful 403, not a silent empty list.
+      if (
+        userId &&
+        userType &&
+        !resolved.hasGlobalAccess &&
+        isEmptyReadScope({ scope: resolved.scope }) &&
+        (await isCategoricallyUnauthorizedViaS2S({
+          auth: context.auth,
+          userId,
+          userType,
+          resourceType: rule.qualifiedResourceType,
+          action: teamActionForLevel({ level: rule.level }),
+          hasGlobalAccess: false,
+        }))
+      ) {
+        throw resourceScopeDenied(rule);
+      }
+      readScope = createReadScopeHandle({ scope: resolved.scope });
     }
 
     // Execute handler. Partial-merge style (no `...context` spread) so the
-    // bulkAccess partition / listAccess hooks reach the handler without
-    // widening the inferred context chain type (see correlationMiddleware for
-    // the rationale).
+    // bulkAccess partition / readScope reach the handler without widening the
+    // inferred context chain type (see correlationMiddleware for the rationale).
     const hasBulk = Object.keys(bulkAccess).length > 0;
-    const hasList = Object.keys(listAccess).length > 0;
     const result =
-      hasBulk || hasList
+      hasBulk || readScope
         ? await next({
             context: {
               ...(hasBulk ? { bulkAccess } : {}),
-              ...(hasList ? { listAccess } : {}),
+              ...(readScope ? { readScope } : {}),
             },
           })
         : await next({});
+    if (readScope && !readScope.used) {
+      context.logger.error(
+        `listFilter: the handler of ${context.pluginMetadata.pluginId} never read its read scope (call readScopeOf and filter the query)`,
+      );
+      throw new ORPCError("INTERNAL_SERVER_ERROR", {
+        message: "Handler did not apply the caller's read scope",
+      });
+    }
 
     // Post-grant: write the owning-team grant for newly-created resources, now
     // that the handler has produced the resource id. The handler has ALREADY
@@ -906,87 +906,6 @@ export const autoAuthMiddleware = os.middleware(
       }
     }
 
-    // Post-filter: List endpoints
-    // For these, return only resources user has access to (via global perm OR team grant)
-    if (
-      listResourceRules.length > 0 &&
-      result.output &&
-      typeof result.output === "object"
-    ) {
-      const mutableOutput = result.output as Record<string, unknown>;
-
-      for (const rule of listResourceRules) {
-        const outputKey = rule.instanceAccess!.listKey!;
-        const items = mutableOutput[outputKey];
-
-        if (items === undefined) {
-          context.logger.error(
-            `resourceAccess: expected "${outputKey}" in response but not found`,
-          );
-          throw new ORPCError("INTERNAL_SERVER_ERROR", {
-            message: "Invalid response shape for filtered endpoint",
-          });
-        }
-
-        if (!Array.isArray(items)) {
-          context.logger.error(
-            `resourceAccess: "${outputKey}" must be an array`,
-          );
-          throw new ORPCError("INTERNAL_SERVER_ERROR", {
-            message: "Invalid response shape for filtered endpoint",
-          });
-        }
-
-        const resourceIds = items
-          .map((item) => (item as { id?: string }).id)
-          .filter((id): id is string => typeof id === "string");
-
-        const { readableIds, hasGlobalAccess } =
-          await resolveReadableIdsForRule({
-            auth: context.auth,
-            rule,
-            userId,
-            userType,
-            userAccessRules,
-            ids: resourceIds,
-          });
-        const readableSet = new Set(readableIds);
-        const filtered = items.filter((item) => {
-          const id = (item as { id?: string }).id;
-          // Anonymous: any defined id; authenticated: a non-empty id (as before).
-          return !userId || !userType
-            ? id !== undefined && readableSet.has(id)
-            : Boolean(id) && readableSet.has(id as string);
-        });
-
-        // Anonymous callers cannot hold team grants: no G11 disambiguation.
-        if (!userId || !userType) {
-          mutableOutput[outputKey] = filtered;
-          continue;
-        }
-
-        // G11: an empty result for an authenticated caller with no global
-        // access could mean "scoped to an empty subset" (200) OR "categorically
-        // unauthorized" (403). Disambiguate via a type-level grant check and
-        // surface a meaningful 403 in the latter case instead of a silent [].
-        if (
-          filtered.length === 0 &&
-          (await isCategoricallyUnauthorizedViaS2S({
-            auth: context.auth,
-            userId,
-            userType,
-            resourceType: rule.qualifiedResourceType,
-            action: teamActionForLevel({ level: rule.level }),
-            hasGlobalAccess,
-          }))
-        ) {
-          throw resourceScopeDenied(rule);
-        }
-
-        mutableOutput[outputKey] = filtered;
-      }
-    }
-
     // Post-filter: Record endpoints (bulk queries returning Record<resourceId, data>)
     // For these, remove record keys user doesn't have access to
     if (
@@ -997,7 +916,7 @@ export const autoAuthMiddleware = os.middleware(
       const mutableOutput = result.output as Record<string, unknown>;
 
       for (const rule of recordResourceRules) {
-        const outputKey = rule.instanceAccess!.recordKey!;
+        const outputKey = rule.cfg.key;
         const record = mutableOutput[outputKey];
 
         if (record === undefined) {
@@ -1095,19 +1014,17 @@ export const autoAuthMiddleware = os.middleware(
     // Post-filter: Parent-scoped record endpoints (bulk queries returning
     // Record<parentId, data>). Strip keys whose PARENT the caller cannot access.
     if (
-      parentScopeRules.length > 0 &&
+      parentRecordRules.length > 0 &&
       result.output &&
       typeof result.output === "object"
     ) {
       const mutableOutput = result.output as Record<string, unknown>;
 
-      for (const rule of parentScopeRules) {
-        const ps = rule.instanceAccess!.parentScope!;
-        // The idParam variant is a pre-check, handled before the handler ran.
-        if (!ps.recordKey) continue;
+      for (const rule of parentRecordRules) {
+        const ps = rule.cfg;
         const action = ps.action ?? "read";
-        const parentGlobalRuleId = `${ps.resourceType}.${action}`;
-        const outputKey = ps.recordKey;
+        const parentGlobalRuleId = `${ps.type}.${action}`;
+        const outputKey = ps.key;
         const record = mutableOutput[outputKey];
 
         if (record === undefined) {
@@ -1146,7 +1063,7 @@ export const autoAuthMiddleware = os.middleware(
                 keep: new Set(
                   await filterPublicIdsForAnonymous({
                     auth: context.auth,
-                    objectType: ps.resourceType,
+                    objectType: ps.type,
                     objectIds: parentIds,
                   }),
                 ),
@@ -1162,7 +1079,7 @@ export const autoAuthMiddleware = os.middleware(
           auth: context.auth,
           userId,
           userType,
-          resourceType: ps.resourceType,
+          resourceType: ps.type,
           resourceIds: parentIds,
           action,
           hasGlobalAccess: hasGlobalParentAccess,
@@ -1184,7 +1101,7 @@ export const autoAuthMiddleware = os.middleware(
               auth: context.auth,
               userId,
               userType,
-              resourceType: ps.resourceType,
+              resourceType: ps.type,
               resourceIds: parentIds,
               action: teamActionForLevel({ level: rule.level }),
               hasGlobalAccess: false,
@@ -1210,16 +1127,16 @@ export const autoAuthMiddleware = os.middleware(
             auth: context.auth,
             userId,
             userType,
-            resourceType: ps.resourceType,
+            resourceType: ps.type,
             action,
             hasGlobalAccess: hasGlobalParentAccess,
           }))
         ) {
           throw resourceScopeDenied({
-            resource: ps.resourceType,
+            resource: ps.type,
             level: action,
             qualifiedId: parentGlobalRuleId,
-            qualifiedResourceType: ps.resourceType,
+            qualifiedResourceType: ps.type,
           });
         }
 
@@ -1421,27 +1338,65 @@ async function checkResourceAccessViaS2S({
 }
 
 /**
- * The single per-rule id-visibility decision behind `listKey`: which of `ids`
- * may this caller read? Used by BOTH the post-filter (enforcement) and the
- * pre-handler `context.listAccess` hook (optimization), so the two can never
- * disagree.
+ * A request-scoped read scope. `read()` hands the scope to the handler and
+ * records that it did, so the middleware can fail a `listFilter` handler that
+ * never applied it.
+ */
+export interface ReadScopeHandle {
+  read(): ReadScope;
+  readonly used: boolean;
+}
+
+function createReadScopeHandle({ scope }: { scope: ReadScope }): ReadScopeHandle {
+  let used = false;
+  return {
+    read: () => {
+      used = true;
+      return scope;
+    },
+    get used() {
+      return used;
+    },
+  };
+}
+
+/**
+ * The read scope of a `listFilter` handler: the caller's readable objects of the
+ * procedure's resource type (global rule, team grants, private objects,
+ * anonymous visibility, service callers). Apply it to the list query so the page
+ * is filtered before limit/offset; `readScopeSql` turns it into a drizzle
+ * predicate.
+ */
+export function readScopeOf({
+  context,
+}: {
+  context: { readScope?: ReadScopeHandle };
+}): ReadScope {
+  if (!context.readScope) {
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message:
+        'readScopeOf was called on a procedure that does not declare instanceAccess: { by: "listFilter" }',
+    });
+  }
+  return context.readScope.read();
+}
+
+/**
+ * Resolve the caller's read scope for one `listFilter` rule.
  *
  * - Anonymous: no global anonymous-role rule => nothing; otherwise every
- *   non-private id (`filterPublicIdsForAnonymous`, fail-closed).
- * - Authenticated: global rule => all ids that pass the S2S check; otherwise
- *   the ids covered by a team grant (`getAccessibleResourceIdsViaS2S`,
- *   fail-closed).
+ *   non-private object.
+ * - Authenticated: global rule => everything except the team-private objects
+ *   with no team grant; otherwise exactly the objects their team grants reach.
  *
- * Returns the readable ids plus whether the caller holds the global rule (the
- * post-filter needs it for the G11 categorical-403 decision).
+ * FAILS CLOSED: an auth-service error yields the empty scope.
  */
-async function resolveReadableIdsForRule({
+async function resolveListReadScope({
   auth,
   rule,
   userId,
   userType,
   userAccessRules,
-  ids,
 }: {
   auth: AuthService;
   rule: {
@@ -1452,37 +1407,31 @@ async function resolveReadableIdsForRule({
   userId: string | undefined;
   userType: "user" | "application" | undefined;
   userAccessRules: string[];
-  ids: string[];
-}): Promise<{ readableIds: string[]; hasGlobalAccess: boolean }> {
-  if (!userId || !userType) {
-    const anonymousAccessRules = await auth.getAnonymousAccessRules();
-    const hasGlobalAccess =
-      isRuleGranted({ granted: anonymousAccessRules, rule: rule.qualifiedId });
-    if (!hasGlobalAccess) return { readableIds: [], hasGlobalAccess };
-    return {
-      readableIds: await filterPublicIdsForAnonymous({
-        auth,
-        objectType: rule.qualifiedResourceType,
-        objectIds: ids,
-      }),
-      hasGlobalAccess,
-    };
+}): Promise<{ scope: ReadScope; hasGlobalAccess: boolean }> {
+  const anonymous = !userId || !userType;
+  const granted = anonymous
+    ? await auth.getAnonymousAccessRules()
+    : userAccessRules;
+  const hasGlobalAccess = isRuleGranted({
+    granted,
+    rule: rule.qualifiedId,
+  });
+  // Anonymous callers hold no team grants: without the global rule, nothing.
+  if (anonymous && !hasGlobalAccess) {
+    return { scope: EMPTY_READ_SCOPE, hasGlobalAccess };
   }
-
-  const hasGlobalAccess =
-    isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
-  return {
-    readableIds: await getAccessibleResourceIdsViaS2S({
-      auth,
-      userId,
-      userType,
-      resourceType: rule.qualifiedResourceType,
-      resourceIds: ids,
+  try {
+    const scope = await auth.resolveReadScope({
+      ...(anonymous ? {} : { userId, userType }),
+      objectType: rule.qualifiedResourceType,
       action: teamActionForLevel({ level: rule.level }),
       hasGlobalAccess,
-    }),
-    hasGlobalAccess,
-  };
+    });
+    return { scope, hasGlobalAccess };
+  } catch {
+    // SECURITY: Fail-Closed - hide everything when the scope cannot be resolved.
+    return { scope: EMPTY_READ_SCOPE, hasGlobalAccess };
+  }
 }
 
 /**

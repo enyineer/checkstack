@@ -1,11 +1,8 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   HealthCheckApi,
-  healthCheckAccess,
-  pluginMetadata as healthcheckPluginMetadata,
-} from "@checkstack/healthcheck-common";
+  healthCheckAccess } from "@checkstack/healthcheck-common";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 
@@ -66,10 +63,7 @@ export function createHealthcheckDeleteTool(): RegisteredAiTool<
     effect: "destructive",
     input: HealthcheckDeleteInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(
-        healthcheckPluginMetadata,
-        healthCheckAccess.configuration.manage,
-      ),
+      healthCheckAccess.configuration.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

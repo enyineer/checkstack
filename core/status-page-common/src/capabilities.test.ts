@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 import { statusPageAccess } from "./access";
 import { statusPageCapabilities } from "./capabilities";
 import { statusPageContract } from "./rpc-contract";
@@ -14,7 +14,7 @@ describe("status page capabilities", () => {
   test("every access rule is claimed by exactly one capability", () => {
     const claimed = all.flatMap((c) => c.ruleIds);
     const declared = flattenAccessRules(statusPageAccess).map((rule) =>
-      qualifyAccessRuleId({ pluginId: "statuspage" }, rule),
+      rule.qualifiedId,
     );
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());
   });
@@ -52,10 +52,10 @@ describe("status page capabilities", () => {
     ] as const) {
       const meta = statusPageContract[name]["~orpc"].meta as {
         access?: Array<{ resource: string }>;
-        instanceAccess?: { global?: boolean };
+        instanceAccess?: { by: string };
       };
       expect(meta.access?.[0]?.resource).toBe(publication);
-      expect(meta.instanceAccess?.global).toBe(true);
+      expect(meta.instanceAccess).toEqual({ by: "global" });
     }
   });
 

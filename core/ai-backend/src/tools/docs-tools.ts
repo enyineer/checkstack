@@ -1,8 +1,6 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   aiAccess,
-  pluginMetadata as aiPluginMetadata,
-  SearchDocsInputSchema,
+  pluginMetadata as SearchDocsInputSchema,
   SearchDocsOutputSchema,
   GetDocInputSchema,
   GetDocOutputSchema,
@@ -13,8 +11,7 @@ import {
   type GetDocInput,
   type GetDocOutput,
   type ListDocsInput,
-  type ListDocsOutput,
-} from "@checkstack/ai-common";
+  type ListDocsOutput } from "@checkstack/ai-common";
 import { DOCS_INDEX, type DocsIndexEntry } from "../generated/docs-index";
 import { rankDocs, isStrongTopHit, type RankedDocHit } from "./rank-docs";
 import type { RegisteredAiTool } from "../tool-registry";
@@ -113,7 +110,7 @@ function searchNote(hits: RankedDocHit[]): string {
  */
 
 /** The qualified access rule both docs tools require: `ai.chat.read`. */
-const AI_CHAT_READ = qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse);
+const AI_CHAT_READ = aiAccess.chatUse.qualifiedId;
 
 /**
  * Builds `ai.searchDocs`: keyword/BM25-ish ranking over the bundled index. The

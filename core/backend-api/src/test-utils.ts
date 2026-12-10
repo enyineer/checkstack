@@ -56,6 +56,9 @@ export function createMockRpcContext(
       listAccessibleObjectIds: mock().mockImplementation(
         (params: { objectIds: string[] }) => Promise.resolve(params.objectIds),
       ),
+      // Default: an unrestricted read scope. Tests of a `listFilter` procedure
+      // override this per principal (global holder, team grants, neither).
+      resolveReadScope: mock().mockResolvedValue({ kind: "all", except: [] }),
       // Default: nothing is private, so anonymous reads see every object.
       filterPublicObjectIds: mock().mockImplementation(
         (params: { objectIds: string[] }) => Promise.resolve(params.objectIds),

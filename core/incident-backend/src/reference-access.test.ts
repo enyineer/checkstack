@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   incidentAccess,
   incidentResourceTypes,
@@ -7,7 +6,7 @@ import {
 } from "@checkstack/incident-common";
 import { canReadIncidentById } from "./reference-access";
 
-const READ = qualifyAccessRuleId(pluginMetadata, incidentAccess.incident.read);
+const READ = incidentAccess.incident.read.qualifiedId;
 
 function fakeAuth({
   anonymousRules = [],

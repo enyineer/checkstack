@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  qualifyAccessRuleId,
   replaceAiToolPlaceholders,
   resolveProcedureGate,
 } from "@checkstack/common";
@@ -277,7 +276,7 @@ export function deriveTeamGate({
   if (gate.kind === "global") return undefined;
   const rule = gate.accessRule;
   return {
-    ruleId: qualifyAccessRuleId({ pluginId: rule.pluginId }, rule),
+    ruleId: rule.qualifiedId,
     objectType: gate.objectType,
     action: gate.action,
   };
@@ -307,7 +306,7 @@ export function buildProjectedTool({
   ];
   const accessRules: AccessRule[] = def.meta?.access ?? [];
   const requiredAccessRules = accessRules.map((rule) =>
-    qualifyAccessRuleId({ pluginId }, rule),
+    rule.qualifiedId,
   );
   const plan = planProjectedInput({ schema: def.inputSchema });
   const input = plan.schema;

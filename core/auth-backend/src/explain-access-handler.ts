@@ -1,7 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import { eq, inArray } from "drizzle-orm";
 import {
-  qualifyAccessRuleId,
   resolveProcedureGate,
   type AccessLevel,
   type CapabilityDefinition,
@@ -344,14 +343,12 @@ export function createExplainAccess({
       });
     }
     const meta = procedure["~orpc"].meta as {
-      access?: Array<{ pluginId: string; resource: string; level: AccessLevel; id: string }>;
+      access?: Array<{ pluginId: string; resource: string; level: AccessLevel; id: string; qualifiedId: string }>;
       userType?: string;
-      instanceAccess?: { create?: { parent?: { idParam: string } } };
+      instanceAccess?: { by: string; parent?: { idParam: string } };
     };
     const rules = meta.access ?? [];
-    const ruleIds = rules.map((r) =>
-      qualifyAccessRuleId({ pluginId: r.pluginId }, r as never),
-    );
+    const ruleIds = rules.map((r) => r.qualifiedId);
     const base: ExplainProcedureFacts = {
       name,
       userType: meta.userType ?? "authenticated",
@@ -360,9 +357,9 @@ export function createExplainAccess({
     if (rules.length === 0) return base;
     const gate = resolveProcedureGate({ procedure, input });
     const createParentPath =
-      meta.instanceAccess?.create?.parent?.idParam ??
-      (rules[0] as { instanceAccess?: { create?: { parent?: { idParam: string } } } })
-        .instanceAccess?.create?.parent?.idParam;
+      meta.instanceAccess?.by === "create"
+        ? meta.instanceAccess.parent?.idParam
+        : undefined;
     return {
       ...base,
       gate: {
@@ -372,10 +369,7 @@ export function createExplainAccess({
         resourceId: gate.resourceId,
         parent: gate.parent
           ? {
-              ruleId: qualifyAccessRuleId(
-                { pluginId: gate.parent.accessRule.pluginId },
-                gate.parent.accessRule,
-              ),
+              ruleId: gate.parent.accessRule.qualifiedId,
               action: gate.parent.action,
               resourceId: gate.parent.resourceId,
             }

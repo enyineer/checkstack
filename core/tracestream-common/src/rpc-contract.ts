@@ -17,7 +17,6 @@ import {
   CountAcrossStreamsSchema,
   MULTI_STREAM_ACCESS_NOTE,
   MULTI_STREAM_COUNT_ACCESS_NOTE,
-  STREAM_SCOPE_LIST_KEY,
   OwningTeamIdSchema,
 } from "@checkstack/telemetry-common";
 import {
@@ -80,7 +79,7 @@ export const tracestreamContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [tracestreamAccess.manage],
-    instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
   })
     .input(CreateTraceStreamSchema.extend({ teamId: OwningTeamIdSchema }))
     .output(TraceStreamSchema),
@@ -94,7 +93,7 @@ export const tracestreamContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [tracestreamAccess.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .route({ method: "PATCH" })
     .input(z.object({ id: TraceStreamIdSchema, body: UpdateTraceStreamSchema }))
@@ -109,7 +108,7 @@ export const tracestreamContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [tracestreamAccess.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     deletes: { resourceType: tracestreamResourceTypes.stream, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -126,7 +125,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { listKey: "streams" },
+    instanceAccess: { by: "listFilter" },
   }).output(z.object({ streams: z.array(TraceStreamSchema) })),
 
   /**
@@ -143,7 +142,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { listKey: "summaries" },
+    instanceAccess: { by: "listFilter" },
   }).output(ListStreamSummariesResultSchema),
 
   /** Read a single stream, authorized against the caller's grant on its id. */
@@ -156,7 +155,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .input(z.object({ id: TraceStreamIdSchema }))
     .output(TraceStreamSchema),
@@ -177,7 +176,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(z.array(StreamForPickerSchema)),
 
   // ==========================================================================
@@ -196,7 +195,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(SearchTracesSchema)
     .output(SearchTracesResultSchema),
@@ -213,7 +212,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(GetTraceSchema)
     .output(GetTraceResultSchema),
@@ -229,7 +228,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(GetOpBucketsSchema)
     .output(GetOpBucketsResultSchema),
@@ -249,7 +248,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(ListSystemLinksSchema)
     .output(ListSystemLinksResultSchema),
@@ -271,7 +270,7 @@ export const tracestreamContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [tracestreamAccess.manage],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
     accessNote: {
       summary:
         "beyond MANAGE on the stream, every system you ADD to the links must be " +
@@ -296,7 +295,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { listKey: "streams" },
+    instanceAccess: { by: "listFilter" },
   })
     .input(ListStreamsForSystemSchema)
     .output(ListStreamsForSystemResultSchema),
@@ -315,7 +314,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { listKey: "matches" },
+    instanceAccess: { by: "listFilter" },
   })
     .input(ListLinkedStreamStatusesSchema)
     .output(ListLinkedStreamStatusesResultSchema),
@@ -331,7 +330,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(ListServicesSchema)
     .output(ListServicesResultSchema),
@@ -353,7 +352,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    instanceAccess: { by: "listFilter" },
     accessNote: MULTI_STREAM_ACCESS_NOTE,
   })
     .input(SearchTracesAcrossStreamsSchema)
@@ -369,7 +368,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    instanceAccess: { by: "listFilter" },
     accessNote: MULTI_STREAM_COUNT_ACCESS_NOTE,
   })
     .input(CountAcrossStreamsSchema)
@@ -385,7 +384,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { listKey: STREAM_SCOPE_LIST_KEY },
+    instanceAccess: { by: "listFilter" },
     accessNote: MULTI_STREAM_ACCESS_NOTE,
   })
     .input(ListServicesAcrossStreamsSchema)
@@ -401,7 +400,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(ListOperationsSchema)
     .output(ListOperationsResultSchema),
@@ -415,7 +414,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(GetStreamOverviewSchema)
     .output(StreamOverviewSchema),
@@ -429,7 +428,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { idParam: "streamId" },
+    instanceAccess: { by: "id", param: "streamId" },
   })
     .input(ListImportantEventsSchema)
     .output(ListImportantEventsResultSchema),
@@ -449,7 +448,7 @@ export const tracestreamContract = {
     operationType: "query",
     userType: "authenticated",
     access: [tracestreamAccess.read],
-    instanceAccess: { listKey: "matches" },
+    instanceAccess: { by: "listFilter" },
   })
     .input(FindTraceByIdSchema)
     .output(FindTraceByIdResultSchema),

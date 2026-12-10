@@ -28,7 +28,7 @@ describe("telemetry access levels", () => {
   it("makes rotating an ingest credential an admin, global rule", () => {
     for (const name of ["rotatePushToken", "rotateWebhookSecret"] as const) {
       expect(ruleIds(name)).toEqual(["source-credential.manage"]);
-      expect(metaFor(name).instanceAccess).toEqual({ global: true });
+      expect(metaFor(name).instanceAccess).toEqual({ by: "global" });
     }
   });
 });

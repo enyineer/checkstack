@@ -6,7 +6,8 @@ import type {
   RpcClient,
   EventBus,
 } from "@checkstack/backend-api";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
 import {
   acceptAnyEnvironment,
   type EnvironmentValidator,
@@ -118,14 +119,17 @@ export interface LogstreamService extends LogMultiStreamReads {
   createStream(input: CreateLogStream): Promise<LogStream>;
   updateStream(input: { id: string; body: UpdateLogStream }): Promise<LogStream>;
   deleteStream(input: { id: string }): Promise<void>;
-  listStreams(): Promise<{ streams: LogStream[] }>;
-  listStreamSummaries(): Promise<{ summaries: LogStreamSummary[] }>;
+  /** `scope`: the caller's read scope, applied in the query (absent = trusted internal read). */
+  listStreams(input?: { scope?: ReadScope }): Promise<{ streams: LogStream[] }>;
+  listStreamSummaries(input?: {
+    scope?: ReadScope;
+  }): Promise<{ summaries: LogStreamSummary[] }>;
   getStream(input: { id: string }): Promise<LogStream>;
   listStreamsForPicker(): Promise<StreamForPicker[]>;
 
   searchEvents(input: SearchEvents): Promise<SearchEventsResult>;
   findEventsByTraceId(
-    input: FindEventsByTraceId,
+    input: FindEventsByTraceId & { scope?: ReadScope },
   ): Promise<FindEventsByTraceIdResult>;
   getSeverityBuckets(input: GetBuckets): Promise<SeverityBucketsResult>;
   getPatternBuckets(input: GetBuckets): Promise<PatternBucketsResult>;
@@ -158,9 +162,11 @@ export interface LogstreamService extends LogMultiStreamReads {
   }): Promise<void>;
   listStreamsForSystem(input: {
     systemId: string;
+    scope?: ReadScope;
   }): Promise<ListStreamsForSystemResult>;
   listLinkedStreamStatuses(input: {
     systemIds: string[];
+    scope?: ReadScope;
   }): Promise<ListLinkedStreamStatusesResult>;
   listServiceNames(input: {
     streamId: string;
@@ -433,19 +439,22 @@ export function createLogstreamService({
       });
     },
 
-    async listStreams() {
-      const rows = await db.select().from(logStreams);
+    async listStreams({ scope } = {}) {
+      const rows = await db
+        .select()
+        .from(logStreams)
+        .where(scope ? readScopeSql({ scope, column: logStreams.id }) : undefined);
       return { streams: rows.map((row) => mapStreamRow(row)) };
     },
 
-    async listStreamSummaries() {
+    async listStreamSummaries({ scope } = {}) {
       // ONE set-based batch, no per-stream loops: base the rows on every
       // stream (so a zero-activity stream still appears), then LEFT-fold three
       // grouped aggregates - the activity row, the last-24h error/warn severity
       // sums (cross-tier: minute AND hourly, summed - the two tiers never hold
       // the same physical row once rolled up), and the pattern count. All read
-      // under one scoped transaction. `listKey` then filters by each summary's
-      // `id` (the stream id) to the caller's readable set.
+      // under one scoped transaction. The caller's read scope is part of the
+      // stream query, so only readable streams are summarized.
       const to = now();
       const from = new Date(to.getTime() - 24 * 3_600_000);
       const bands: SeverityBand[] = ["error", "warn"];
@@ -457,7 +466,10 @@ export function createLogstreamService({
         // POOL clients (standalone scoped queries), never within a tx.
         const streamRows = await tx
           .select({ id: logStreams.id })
-          .from(logStreams);
+          .from(logStreams)
+          .where(
+            scope ? readScopeSql({ scope, column: logStreams.id }) : undefined,
+          );
         const activityRows = await tx
           .select({
             streamId: logStreamActivity.streamId,
@@ -566,7 +578,13 @@ export function createLogstreamService({
       return { events, nextCursor: nextCursorFor(events, input.limit) };
     },
 
-    async findEventsByTraceId({ traceId: rawTraceId, from, to, limitPerStream }) {
+    async findEventsByTraceId({
+      traceId: rawTraceId,
+      from,
+      to,
+      limitPerStream,
+      scope,
+    }) {
       // Stored ids are normalized at the flush seam; normalize the input the
       // SAME way so an operator pasting a dashed/uppercase id still matches. An
       // input that normalizes to nothing can match no row.
@@ -580,6 +598,8 @@ export function createLogstreamService({
         eq(logEvents.traceId, traceId),
         gte(logEvents.ts, from),
         lte(logEvents.ts, to),
+        // The caller's read scope: only streams they may read are correlated.
+        scope ? readScopeSql({ scope, column: logEvents.streamId }) : undefined,
       );
 
       // 1) The streams carrying this trace in-window, ranked by their newest

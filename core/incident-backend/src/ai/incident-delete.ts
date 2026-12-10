@@ -1,12 +1,9 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   IncidentApi,
   incidentAccess,
-  incidentSeverityLabel,
-  pluginMetadata,
-} from "@checkstack/incident-common";
+  incidentSeverityLabel } from "@checkstack/incident-common";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 
@@ -65,7 +62,7 @@ export function createIncidentDeleteTool(): RegisteredAiTool<
     effect: "destructive",
     input: IncidentDeleteInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, incidentAccess.incident.manage),
+      incidentAccess.incident.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

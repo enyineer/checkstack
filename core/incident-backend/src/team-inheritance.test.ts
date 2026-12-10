@@ -4,8 +4,10 @@ import type { RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import {
   evaluateAccess,
+  filterIdsByReadScope,
   type ObjectAccessAction,
   type ObjectTuple,
+  type ReadScope,
 } from "@checkstack/common";
 import { createRouter } from "./router";
 
@@ -156,6 +158,39 @@ function fakeAuth(world: World) {
           }),
         ),
       ),
+    // The caller's read scope, exactly as `RelationTupleStore.resolveReadScope`
+    // shapes it: a global-rule holder sees everything except the objects the
+    // decision engine hides from them (team-private, no role); anyone else sees
+    // exactly the objects their team roles reach.
+    resolveReadScope: ({
+      userId,
+      objectType,
+      action,
+      hasGlobalAccess,
+    }: {
+      userId: string;
+      objectType: string;
+      action: ObjectAccessAction;
+      hasGlobalAccess: boolean;
+    }) => {
+      const known = new Set<string>();
+      for (const key of world.tuples.keys()) {
+        const [type, id] = key.split(":");
+        if (type === objectType && id) known.add(id);
+      }
+      if (objectType === INCIDENT) for (const id of world.links.keys()) known.add(id);
+      const visible = [...known].filter((id) =>
+        decide({ world, userId, type: objectType, id, action, hasGlobalAccess }),
+      );
+      return Promise.resolve(
+        hasGlobalAccess
+          ? {
+              kind: "all" as const,
+              except: [...known].filter((id) => !visible.includes(id)),
+            }
+          : { kind: "ids" as const, ids: visible },
+      );
+    },
     // Any team role satisfying the action on the type's objects, or (for the
     // inheriting incident type) on any system.
     hasAnyTypeGrant: ({
@@ -259,9 +294,21 @@ function build({ world }: { world: World }) {
       visibility: "public",
       createdAt: new Date(),
     })),
-    listIncidentIds: async () => [...incidents.keys()],
-    listIncidents: async (f?: { ids?: string[] }) =>
-      (f?.ids ?? []).map((id) => incidents.get(id)!).filter(Boolean),
+    listIncidentPage: async ({
+      scope,
+      limit,
+      offset,
+    }: {
+      scope: ReadScope;
+      limit: number;
+      offset: number;
+    }) => {
+      const ids = filterIdsByReadScope({ scope, ids: [...incidents.keys()] });
+      return {
+        items: ids.slice(offset, offset + limit).map((id) => incidents.get(id)!),
+        total: ids.length,
+      };
+    },
     findExistingIncidentIds: async (ids: string[]) =>
       ids.filter((id) => incidents.has(id)),
     findIncidentIdByNumber: async () => undefined,

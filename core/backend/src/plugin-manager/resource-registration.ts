@@ -1,6 +1,5 @@
 import {
   deriveResourceCapabilities,
-  qualifyAccessRuleId,
   type AccessRule,
   type CapabilityDefinition,
   type PluginMetadata,
@@ -126,7 +125,7 @@ export function createResourceRegistrar({
     finalize() {
       for (const { resource } of resources.values()) {
         const rules = resource.allRules.map((rule) =>
-          qualifyAccessRuleId(rule, rule),
+          rule.qualifiedId,
         );
         const claimed = rules.filter((id) => declaredRuleIds.has(id));
         if (claimed.length === rules.length) continue;
@@ -161,7 +160,7 @@ function publish({
   if (runtime?.resolver) {
     target.register(resource.type, {
       ...runtime.resolver,
-      readAccessRuleId: qualifyAccessRuleId(resource.rules.read, resource.rules.read),
+      readAccessRuleId: resource.rules.read.qualifiedId,
     });
   }
   if (options.inherits && runtime?.links) {

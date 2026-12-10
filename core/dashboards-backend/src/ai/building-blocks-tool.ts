@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import { toJsonSchema } from "@checkstack/backend-api";
 import type { CapabilityDefinition } from "@checkstack/common";
 import {
@@ -8,9 +7,7 @@ import {
   DASHBOARD_MAX_PANELS,
   DASHBOARD_WIDGET_PANEL_TYPE,
   dashboardsAccess,
-  pluginMetadata,
-  resolveDataSourceRequirement,
-} from "@checkstack/dashboards-common";
+  resolveDataSourceRequirement } from "@checkstack/dashboards-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 import type { BuildingBlocksRegistry } from "../building-blocks";
 import { renderToolNames } from "./tool-names";
@@ -139,7 +136,7 @@ export function createGetBuildingBlocksTool({
     effect: "read",
     input: GetBuildingBlocksInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, dashboardsAccess.dashboard.read),
+      dashboardsAccess.dashboard.read.qualifiedId,
     ],
     async execute({ input }) {
       return describeBuildingBlocks({

@@ -13,35 +13,15 @@ import { catalogAccess } from "./access";
  * `~orpc` is the contract-procedure internals (same accessor the sandbox-policy
  * access test uses); `meta.userType` and `inputSchema` are stable fields on it.
  */
-interface InstanceAccessCreateMode {
-  teamIdParam?: string;
-  idField?: string;
-  alsoAcceptCreatorOf?: string[];
-}
-
-interface InstanceAccessParentScope {
-  resourceType?: string;
-  action?: "read" | "manage";
-  idParam?: string;
-  recordKey?: string;
-}
-
-interface InstanceAccessMeta {
-  idParam?: string;
-  listKey?: string;
-  recordKey?: string;
-  global?: boolean;
-  create?: InstanceAccessCreateMode;
-  parentScope?: InstanceAccessParentScope;
-}
+type InstanceAccess = { by: string } & Record<string, unknown>;
 
 function metaFor(procName: keyof typeof catalogContract): {
   userType?: string;
-  instanceAccess?: InstanceAccessMeta;
+  instanceAccess?: InstanceAccess;
 } {
   const proc = catalogContract[procName] as unknown as Record<string, unknown>;
   const orpc = proc["~orpc"] as {
-    meta?: { userType?: string; instanceAccess?: InstanceAccessMeta };
+    meta?: { userType?: string; instanceAccess?: InstanceAccess };
   };
   return orpc.meta ?? {};
 }
@@ -123,11 +103,11 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
   // `{ id, data }` and deleteSystem `{ id }`, so the per-proc override must
   // key on `id` (the rule's default `systemId` would never match the input).
   test("updateSystem keys the per-system check on its `id` input field", () => {
-    expect(metaFor("updateSystem").instanceAccess).toEqual({ idParam: "id" });
+    expect(metaFor("updateSystem").instanceAccess).toEqual({ by: "id", param: "id" });
   });
 
   test("deleteSystem keys the per-system check on its `id` input field", () => {
-    expect(metaFor("deleteSystem").instanceAccess).toEqual({ idParam: "id" });
+    expect(metaFor("deleteSystem").instanceAccess).toEqual({ by: "id", param: "id" });
     // Input must be a named object so `idParam` has a field to read.
     expect(inputSchemaFor("deleteSystem").safeParse({ id: "s1" }).success).toBe(
       true,
@@ -148,7 +128,7 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
 
   for (const procName of systemIdScoped) {
     test(`${String(procName)} keys the per-system check on \`systemId\``, () => {
-      expect(metaFor(procName).instanceAccess).toEqual({ idParam: "systemId" });
+      expect(metaFor(procName).instanceAccess).toEqual({ by: "id", param: "systemId" });
       // The input must actually carry a `systemId` field for the check to
       // fire: an input that omits it must fail validation.
       const schema = inputSchemaFor(procName);
@@ -172,22 +152,14 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
   // catalog.environment stays non-scopable. Manage access on the parent system.
   test("setSystemEnvironments carries parentScope { resourceType: 'catalog.system', action: 'manage', idParam: 'systemId' }", () => {
     expect(metaFor("setSystemEnvironments").instanceAccess).toEqual({
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "manage",
-        idParam: "systemId",
-      },
+      by: "parent", type: "catalog.system", action: "manage", idParam: "systemId",
     });
   });
 
   // listSystemEnvironments is scoped via parentScope (read action on parent system).
   test("listSystemEnvironments carries parentScope { resourceType: 'catalog.system', action: 'read', idParam: 'systemId' }", () => {
     expect(metaFor("listSystemEnvironments").instanceAccess).toEqual({
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "read",
-        idParam: "systemId",
-      },
+      by: "parent", type: "catalog.system", action: "read", idParam: "systemId",
     });
   });
 
@@ -201,7 +173,7 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
 
   for (const procName of systemReadScoped) {
     test(`${String(procName)} keys the per-system read on \`systemId\``, () => {
-      expect(metaFor(procName).instanceAccess).toEqual({ idParam: "systemId" });
+      expect(metaFor(procName).instanceAccess).toEqual({ by: "id", param: "systemId" });
     });
   }
 
@@ -209,13 +181,11 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
   // system id used in grants). Both procs carry a proc-level `listKey` override
   // so the middleware knows which array to filter without re-reading the rule.
   test("listSystems carries instanceAccess { listKey: 'systems' }", () => {
-    expect(metaFor("listSystems").instanceAccess).toEqual({ listKey: "systems" });
+    expect(metaFor("listSystems").instanceAccess).toEqual({ by: "listFilter" });
   });
 
   test("getEntities carries instanceAccess { listKey: 'systems' }", () => {
-    expect(metaFor("getEntities").instanceAccess).toEqual({
-      listKey: "systems",
-    });
+    expect(metaFor("getEntities").instanceAccess).toEqual({ by: "listFilter" });
   });
 
   /**
@@ -229,7 +199,8 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
    */
   test("createSystem carries instanceAccess.create with teamIdParam 'teamId' and idField 'id'", () => {
     const meta = metaFor("createSystem");
-    expect(meta.instanceAccess?.create).toEqual({
+    expect(meta.instanceAccess).toEqual({
+      by: "create",
       teamIdParam: "teamId",
       idField: "id",
     });
@@ -254,7 +225,8 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
   // create them.
   for (const procName of ["createGroup", "createEnvironment"] as const) {
     test(`${procName} carries create-mode with the catalog.system sibling gate`, () => {
-      expect(metaFor(procName).instanceAccess?.create).toEqual({
+      expect(metaFor(procName).instanceAccess).toEqual({
+        by: "create",
         teamIdParam: "teamId",
         idField: "id",
         alsoAcceptCreatorOf: ["catalog.system"],
@@ -281,11 +253,11 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
 describe("catalog group & environment writes are team-scoped, reads stay public", () => {
   // Per-instance manage: update/delete key on the resource's own id.
   test("updateGroup keys the per-group manage on its `id` field", () => {
-    expect(metaFor("updateGroup").instanceAccess).toEqual({ idParam: "id" });
+    expect(metaFor("updateGroup").instanceAccess).toEqual({ by: "id", param: "id" });
   });
 
   test("deleteGroup keys the per-group manage on `id` and takes a named { id } input", () => {
-    expect(metaFor("deleteGroup").instanceAccess).toEqual({ idParam: "id" });
+    expect(metaFor("deleteGroup").instanceAccess).toEqual({ by: "id", param: "id" });
     expect(inputSchemaFor("deleteGroup").safeParse({ id: "g1" }).success).toBe(
       true,
     );
@@ -294,12 +266,8 @@ describe("catalog group & environment writes are team-scoped, reads stay public"
   });
 
   test("updateEnvironment / deleteEnvironment key the per-env manage on `environmentId`", () => {
-    expect(metaFor("updateEnvironment").instanceAccess).toEqual({
-      idParam: "environmentId",
-    });
-    expect(metaFor("deleteEnvironment").instanceAccess).toEqual({
-      idParam: "environmentId",
-    });
+    expect(metaFor("updateEnvironment").instanceAccess).toEqual({ by: "id", param: "environmentId" });
+    expect(metaFor("deleteEnvironment").instanceAccess).toEqual({ by: "id", param: "environmentId" });
   });
 
   // Reads stay public: the list/get facets carry `global: true` (the deliberate
@@ -311,7 +279,7 @@ describe("catalog group & environment writes are team-scoped, reads stay public"
   ];
   for (const procName of publicReadProcs) {
     test(`${String(procName)} read stays public (global: true, not team-filtered)`, () => {
-      expect(metaFor(procName).instanceAccess).toEqual({ global: true });
+      expect(metaFor(procName).instanceAccess).toEqual({ by: "global" });
     });
   }
 
@@ -319,7 +287,7 @@ describe("catalog group & environment writes are team-scoped, reads stay public"
   // environment must never authorize changing it: global environment-manage only.
   test("setDefaultEnvironment is global-admin only (global: true, environment manage)", () => {
     const meta = metaFor("setDefaultEnvironment");
-    expect(meta.instanceAccess).toEqual({ global: true });
+    expect(meta.instanceAccess).toEqual({ by: "global" });
     const access = (
       catalogContract.setDefaultEnvironment as unknown as {
         "~orpc": { meta: { access?: unknown[] } };
@@ -336,7 +304,7 @@ describe("catalog group & environment writes are team-scoped, reads stay public"
   // reorderGroups rewrites the single global sort column, so it stays a
   // global-admin op (global: true), NOT a per-instance write.
   test("reorderGroups stays global-admin (global: true)", () => {
-    expect(metaFor("reorderGroups").instanceAccess).toEqual({ global: true });
+    expect(metaFor("reorderGroups").instanceAccess).toEqual({ by: "global" });
   });
 
   // Views remain global (no team scoping) — no instanceAccess override.
@@ -367,11 +335,8 @@ describe("environment fields follow the attach rule", () => {
 
   test("attach is gated on the parent system only (no environment-scoped gate)", () => {
     const scope = metaFor("setSystemEnvironments").instanceAccess;
-    expect(scope?.parentScope?.resourceType).toBe("catalog.system");
-    expect(scope?.parentScope?.action).toBe("manage");
-    expect(scope?.idParam).toBeUndefined();
-    expect(scope?.listKey).toBeUndefined();
-    expect(scope?.recordKey).toBeUndefined();
+    expect(scope?.type).toBe("catalog.system");
+    expect(scope?.action).toBe("manage");
   });
 
   for (const procName of [

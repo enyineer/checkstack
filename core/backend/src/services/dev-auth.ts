@@ -89,6 +89,10 @@ export function createDevAuthService({
     async listAccessibleObjectIds({ objectIds }) {
       return objectIds;
     },
+    async resolveReadScope() {
+      // The dev user is implicitly all-powerful.
+      return { kind: "all" as const, except: [] };
+    },
     async filterPublicObjectIds({ objectIds }) {
       // No privacy markers in dev mode (and anonymous gets nothing anyway).
       return objectIds;

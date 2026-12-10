@@ -1,7 +1,8 @@
 import { and, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
 import {
   MAX_SERVICE_NAME_SUGGESTIONS,
   LOGSTREAM_SIGNAL_EVENT_TYPES,
@@ -56,9 +57,13 @@ export interface SystemLinkOperations {
   }): Promise<void>;
   listStreamsForSystem(input: {
     systemId: string;
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
   }): Promise<ListStreamsForSystemResult>;
   listLinkedStreamStatuses(input: {
     systemIds: string[];
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
   }): Promise<ListLinkedStreamStatusesResult>;
   listServiceNames(input: {
     streamId: string;
@@ -198,10 +203,10 @@ export function createSystemLinkOperations({
       await announce();
     },
 
-    async listStreamsForSystem({ systemId }) {
+    async listStreamsForSystem({ systemId, scope }) {
       // Join the junction to the streams table so a deleted (but not-yet-swept)
       // link never surfaces a phantom stream; `id` on each row IS the stream id
-      // (the field the `listKey` RLAC filter post-filters on).
+      // (the id the caller's read scope is applied to).
       const rows = await db
         .select({ id: logStreams.id, name: logStreams.name })
         .from(logStreamSystemLinks)
@@ -209,12 +214,17 @@ export function createSystemLinkOperations({
           logStreams,
           eq(logStreams.id, logStreamSystemLinks.streamId),
         )
-        .where(eq(logStreamSystemLinks.systemId, systemId))
+        .where(
+          and(
+            eq(logStreamSystemLinks.systemId, systemId),
+            scope ? readScopeSql({ scope, column: logStreams.id }) : undefined,
+          ),
+        )
         .orderBy(logStreams.name);
       return { streams: rows };
     },
 
-    async listLinkedStreamStatuses({ systemIds }) {
+    async listLinkedStreamStatuses({ systemIds, scope }) {
       if (systemIds.length === 0) return { matches: [] };
 
       // 1) Links for the requested systems, in ONE query. Group them so each
@@ -226,7 +236,14 @@ export function createSystemLinkOperations({
           systemId: logStreamSystemLinks.systemId,
         })
         .from(logStreamSystemLinks)
-        .where(inArray(logStreamSystemLinks.systemId, systemIds));
+        .where(
+          and(
+            inArray(logStreamSystemLinks.systemId, systemIds),
+            scope
+              ? readScopeSql({ scope, column: logStreamSystemLinks.streamId })
+              : undefined,
+          ),
+        );
       if (linkRows.length === 0) return { matches: [] };
 
       const systemIdsByStream = new Map<string, string[]>();

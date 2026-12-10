@@ -1,13 +1,10 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   HealthCheckApi,
   UpdateHealthCheckConfigurationSchema,
   healthCheckAccess,
-  pluginMetadata as healthcheckPluginMetadata,
-  type HealthCheckConfiguration,
-} from "@checkstack/healthcheck-common";
+  type HealthCheckConfiguration } from "@checkstack/healthcheck-common";
 import { computeFieldDiff, type AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 import {
@@ -109,10 +106,7 @@ export function createHealthcheckUpdateTool(): RegisteredAiTool<
     effect: "mutate",
     input: HealthcheckUpdateInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(
-        healthcheckPluginMetadata,
-        healthCheckAccess.configuration.manage,
-      ),
+      healthCheckAccess.configuration.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

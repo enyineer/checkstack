@@ -32,6 +32,7 @@ function makeDeps(registry: ServiceRegistry): PluginLoaderDeps {
     extensionPointManager: createExtensionPointManager(),
     registeredAccessRules: [] as (AccessRule & { pluginId: string })[],
     getAllAccessRules: () => [],
+    registerContractAccessRules: () => {},
     registeredCapabilities: [],
     shutdownHooks: new Map(),
     getAllCapabilities: () => [],

@@ -193,6 +193,49 @@ export function createInheritanceWorld({
           }),
         ),
       ),
+    // The read scope over every object the world knows of this type: the
+    // exact per-object `decide` verdict, folded into an `all`/`ids` scope.
+    resolveReadScope: ({
+      userId,
+      objectType,
+      action,
+      hasGlobalAccess,
+    }: {
+      userId?: string;
+      objectType: string;
+      action: ObjectAccessAction;
+      hasGlobalAccess: boolean;
+    }) => {
+      const known = new Set<string>();
+      for (const key of tuples.keys()) {
+        const [type, id] = key.split(":");
+        if (type === objectType && id) known.add(id);
+      }
+      if (objectType === childType) {
+        for (const id of links.keys()) known.add(id);
+      }
+      const verdicts = [...known].map((id) => ({
+        id,
+        ok: decide({
+          userId: userId ?? "",
+          type: objectType,
+          id,
+          action,
+          hasGlobalAccess,
+        }),
+      }));
+      return Promise.resolve(
+        hasGlobalAccess
+          ? {
+              kind: "all" as const,
+              except: verdicts.filter((v) => !v.ok).map((v) => v.id),
+            }
+          : {
+              kind: "ids" as const,
+              ids: verdicts.filter((v) => v.ok).map((v) => v.id),
+            },
+      );
+    },
     // Any team role satisfying the action on the type's objects, or (for the
     // inheriting child type) on any system.
     hasAnyTypeGrant: ({

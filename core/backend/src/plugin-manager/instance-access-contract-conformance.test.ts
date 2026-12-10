@@ -11,11 +11,11 @@ import { validateContractInstanceAccess } from "./plugin-loader";
  *
  *  1. Every shipped `*-common` contract is boot-valid - i.e. no procedure would
  *     trip `validateContractInstanceAccess` when the plugin manager loads it
- *     (empty/multiple modes, fail-open on a scopable type, an idParam that
- *     names no input field, a malformed parentScope).
+ *     (fail-open on a scopable type, an id param that names no input field,
+ *     a listFilter without exactly one access rule).
  *
- *  2. Cross-contract parent-type integrity: a `parentScope.resourceType` (or
- *     `create.parent.resourceType`) names a type that is ACTUALLY team-scoped by
+ *  2. Cross-contract parent-type integrity: a `parent`/`parentRecord` type (or
+ *     `create.parent.type`) names a type that is ACTUALLY team-scoped by
  *     some contract in the repo. The boot validator only sees ONE contract, so a
  *     parent that lives in another plugin (e.g. healthcheck's `associateSystem`
  *     scoping on `catalog.system`) can be typo'd to a dangling type and still
@@ -30,19 +30,20 @@ const CONTRACT_GLOBS = [
 ];
 
 interface InstanceAccess {
-  global?: boolean;
-  idParam?: string;
-  listKey?: string;
-  recordKey?: string;
-  create?: {
-    parent?: { resourceType?: string };
-    alsoAcceptCreatorOf?: string[];
-  };
-  parentScope?: { resourceType?: string };
+  by: string;
+  /** `id` */
+  param?: string;
+  /** `parent` / `parentRecord` */
+  type?: string;
+  /** `create` */
+  parent?: { type?: string };
+  alsoAcceptCreatorOf?: string[];
+  /** `bulk` */
+  idsParam?: string;
 }
 interface ProcMeta {
   access?: Array<{ resource: string; pluginId: string }>;
-  instanceAccess?: InstanceAccess & { bulkManage?: { idsParam?: string } };
+  instanceAccess?: InstanceAccess;
   deletes?: { resourceType: string; idParam?: string; resultsKey?: string };
 }
 
@@ -97,16 +98,16 @@ const contracts = await collectContracts();
 
 // The authoritative team-scopable set: every type a contract keys real grants
 // on. Derived exactly like the RPC middleware / the frontend guard: a scoping
-// mode (idParam/listKey/recordKey/create, NOT `{ global: true }`) marks each of
-// its access-rule types scopable; a parentScope marks its parent type.
+// mode (id/listFilter/record/create/..., NOT `{ by: "global" }`) marks each of
+// its access-rule types scopable; a parent/parentRecord marks its parent type.
 const teamScopableTypes = new Set<string>();
 for (const { contract } of contracts) {
   for (const proc of Object.values(contract)) {
     const meta = procMeta(proc);
     const ia = meta?.instanceAccess;
-    if (!ia || ia.global === true) continue;
-    if (ia.parentScope?.resourceType) {
-      teamScopableTypes.add(ia.parentScope.resourceType);
+    if (!ia || ia.by === "global") continue;
+    if ((ia.by === "parent" || ia.by === "parentRecord") && ia.type) {
+      teamScopableTypes.add(ia.type);
       continue;
     }
     for (const rule of meta?.access ?? []) {
@@ -136,17 +137,17 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
     expect(validationErrors).toEqual([]);
   });
 
-  it("every parentScope / create.parent / create.alsoAcceptCreatorOf resourceType is team-scoped somewhere", () => {
+  it("every parent / create.parent / create.alsoAcceptCreatorOf type is team-scoped somewhere", () => {
     const danglers: string[] = [];
     for (const { file, contract } of contracts) {
       for (const [name, proc] of Object.entries(contract)) {
         const ia = procMeta(proc)?.instanceAccess;
         const parents = [
-          ia?.parentScope?.resourceType,
-          ia?.create?.parent?.resourceType,
+          ia?.by === "parent" || ia?.by === "parentRecord" ? ia.type : undefined,
+          ia?.by === "create" ? ia.parent?.type : undefined,
           // A sibling create-gate type MUST also be a real scoped type, or its
           // `creator` grant could never be granted and the gate is dead.
-          ...(ia?.create?.alsoAcceptCreatorOf ?? []),
+          ...(ia?.by === "create" ? (ia.alsoAcceptCreatorOf ?? []) : []),
         ].filter((t): t is string => typeof t === "string");
         for (const parent of parents) {
           if (!teamScopableTypes.has(parent)) {
@@ -199,7 +200,7 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
       expect(meta?.deletes?.resourceType).toBe(expected.type);
       expect(meta?.deletes?.idParam).toBe(expected.id);
       // The id released is the id the caller was authorized against.
-      expect(meta?.instanceAccess?.idParam).toBe(expected.id);
+      expect(meta?.instanceAccess).toMatchObject({ by: "id", param: expected.id });
       expect(teamScopableTypes.has(expected.type)).toBe(true);
     });
   }
@@ -212,7 +213,7 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
       const meta = metaOf({ plugin, proc });
       expect(meta?.deletes?.resourceType).toBe(type);
       expect(meta?.deletes?.resultsKey).toBeDefined();
-      expect(meta?.instanceAccess?.bulkManage).toBeDefined();
+      expect(meta?.instanceAccess?.by).toBe("bulk");
     }
   });
 
@@ -228,7 +229,7 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
         }
         const meta = procMeta(proc);
         const ia = meta?.instanceAccess;
-        const scoped = ia?.idParam !== undefined || ia?.bulkManage !== undefined;
+        const scoped = ia?.by === "id" || ia?.by === "bulk";
         const rule = meta?.access?.[0];
         if (!scoped || !rule) continue;
         if (!teamScopableTypes.has(`${rule.pluginId}.${rule.resource}`)) continue;
@@ -253,5 +254,27 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+
+  it("every listFilter list scopes exactly one team-scopable type (the migrated former listKey endpoints)", () => {
+    const listFilters: string[] = [];
+    const bad: string[] = [];
+    for (const { file, contract } of contracts) {
+      for (const [name, proc] of Object.entries(contract)) {
+        const meta = procMeta(proc);
+        if (meta?.instanceAccess?.by !== "listFilter") continue;
+        listFilters.push(`${file} :: ${name}`);
+        const rules = meta.access ?? [];
+        const rule = rules[0];
+        if (rules.length !== 1 || !rule) {
+          bad.push(`${file} :: ${name} has ${rules.length} access rules`);
+        } else if (!teamScopableTypes.has(`${rule.pluginId}.${rule.resource}`)) {
+          bad.push(`${file} :: ${name} -> ${rule.pluginId}.${rule.resource} is not team-scoped`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+    // 34 endpoints used the removed `listKey` post-filter; they all moved here.
+    expect(listFilters.length).toBeGreaterThanOrEqual(34);
   });
 });

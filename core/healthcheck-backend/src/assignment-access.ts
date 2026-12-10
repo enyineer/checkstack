@@ -1,10 +1,8 @@
-import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import type { AuthUser, AuthService } from "@checkstack/backend-api";
 import {
   healthCheckAccess,
-  healthCheckResourceTypes,
-  pluginMetadata,
-} from "@checkstack/healthcheck-common";
+  healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 
 /**
@@ -23,10 +21,7 @@ import { catalogResourceTypes } from "@checkstack/catalog-common";
  * the privacy rule applies here exactly as on the list endpoints.
  */
 
-const QUALIFIED_READ_RULE = qualifyAccessRuleId(
-  pluginMetadata,
-  healthCheckAccess.configuration.read,
-);
+const QUALIFIED_READ_RULE = healthCheckAccess.configuration.read.qualifiedId;
 
 /**
  * The parent (catalog.system) global rules. Follows the middleware's

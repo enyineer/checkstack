@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import type { AnyContractRouter } from "@orpc/contract";
 import { wellKnownHandlerKey } from "./well-known";
 import {
   coreServices,
@@ -70,6 +71,7 @@ export function registerCoreServices({
   pluginHttpHandlers,
   pluginContractRegistry,
   getPluginTitle,
+  registerContractAccessRules,
 }: {
   registry: ServiceRegistry;
   adminPool: Pool;
@@ -77,6 +79,15 @@ export function registerCoreServices({
   pluginHttpHandlers: Map<string, (req: Request) => Promise<Response>>;
   pluginContractRegistry: Map<string, unknown>;
   getPluginTitle?: (pluginId: string) => string | undefined;
+  /**
+   * Registers the access rules a freshly registered contract uses (the
+   * plugin-owned ones), so `rpc.registerRouter` is the only call a plugin makes
+   * for rules its procedures use.
+   */
+  registerContractAccessRules?: (args: {
+    pluginId: string;
+    contract: AnyContractRouter;
+  }) => void;
 }): {
   collectorRegistry: CoreCollectorRegistry;
   wsStore: WebSocketRouteStoreImpl;
@@ -331,6 +342,22 @@ export function registerCoreServices({
             `[auth] listAccessibleObjectIds: S2S call failed for type ${params.objectType}. Denying access (Fail-Closed). Error: ${error}`,
           );
           return [];
+        }
+      },
+
+      resolveReadScope: async (params) => {
+        try {
+          const rpcClient = await registry.get(coreServices.rpcClient, {
+            pluginId: "core",
+          });
+          const authClient = rpcClient.forPlugin(AuthApi);
+          return await authClient.resolveReadScope(params);
+        } catch (error) {
+          // SECURITY: Fail-Closed - an empty scope shows the caller nothing.
+          rootLogger.error(
+            `[auth] resolveReadScope: S2S call failed for type ${params.objectType}. Denying access (Fail-Closed). Error: ${error}`,
+          );
+          return { kind: "ids", ids: [] };
         }
       },
 
@@ -621,6 +648,10 @@ export function registerCoreServices({
           router,
           contract,
           version: options?.version,
+        });
+        registerContractAccessRules?.({
+          pluginId,
+          contract: contract as AnyContractRouter,
         });
         rootLogger.debug(
           `   -> Registered oRPC router and contract for '${pluginId}' at '/api/${pluginId}/v${version}' (alias: '/api/${pluginId}' for v1)`,

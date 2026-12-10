@@ -1,13 +1,10 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   MaintenanceApi,
   AddMaintenanceUpdateInputSchema,
   maintenanceAccess,
-  pluginMetadata,
   type MaintenanceUpdate,
-  type AddMaintenanceUpdateInput,
-} from "@checkstack/maintenance-common";
+  type AddMaintenanceUpdateInput } from "@checkstack/maintenance-common";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 
@@ -49,7 +46,7 @@ export function createMaintenanceAddUpdateTool(): RegisteredAiTool<
     effect: "mutate",
     input: AddMaintenanceUpdateInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, maintenanceAccess.maintenance.operate),
+      maintenanceAccess.maintenance.operate.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

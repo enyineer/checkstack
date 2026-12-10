@@ -1,10 +1,8 @@
-import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import type { AuthService, RpcContext } from "@checkstack/backend-api";
 import {
   incidentAccess,
-  incidentResourceTypes,
-  pluginMetadata,
-} from "@checkstack/incident-common";
+  incidentResourceTypes } from "@checkstack/incident-common";
 
 /**
  * Handler-enforced read gate for `incident.get` called with an `INC-<n>`
@@ -38,10 +36,7 @@ export async function canReadIncidentById({
   incidentId: string;
 }): Promise<boolean> {
   if (user?.type === "service") return true;
-  const readRuleId = qualifyAccessRuleId(
-    pluginMetadata,
-    incidentAccess.incident.read,
-  );
+  const readRuleId = incidentAccess.incident.read.qualifiedId;
   try {
     if (!user) {
       const anonymousRules = await auth.getAnonymousAccessRules();

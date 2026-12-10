@@ -10,7 +10,6 @@ import { call } from "@orpc/server";
 import { type AuthUser } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { authAccess, type AccountSession } from "@checkstack/auth-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { createAuthRouter } from "./router";
 import type { AccountSessionService } from "./account-sessions";
@@ -18,7 +17,7 @@ import { createNoopAuthCache, type AuthCache } from "./auth-cache";
 import type * as schema from "./schema";
 import { pluginMetadata } from "@checkstack/auth-common";
 
-const rule = (r: { id: string }) => qualifyAccessRuleId(pluginMetadata, r);
+const rule = (r: { qualifiedId: string }) => r.qualifiedId;
 
 const alice: AuthUser = {
   type: "user",

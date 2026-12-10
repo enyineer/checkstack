@@ -61,6 +61,7 @@ describe("env.registerCapabilities (plugin loader)", () => {
       extensionPointManager: createExtensionPointManager(),
       registeredAccessRules: [] as (AccessRule & { pluginId: string })[],
       getAllAccessRules: () => [],
+      registerContractAccessRules: () => {},
       registeredCapabilities,
       shutdownHooks: new Map(),
       getAllCapabilities: () => [...registeredCapabilities],

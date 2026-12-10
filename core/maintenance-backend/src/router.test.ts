@@ -72,7 +72,7 @@ function buildRouter() {
     }),
   );
 
-  // Existence only - the READ post-filter is the platform middleware's job,
+  // Existence only - the READ scope comes from the platform middleware,
   // which is what the resolveMaintenanceRefs tests below prove.
   const findExistingMaintenanceIds = mock(async (ids: string[]) =>
     ids.filter((id) => PRESENT.has(id)),
@@ -144,6 +144,8 @@ function teamScopedContext(granted: string[]): RpcContext {
       ...base.auth,
       listAccessibleObjectIds: (p: { objectIds: string[] }) =>
         Promise.resolve(p.objectIds.filter((id) => granted.includes(id))),
+      resolveReadScope: () =>
+        Promise.resolve({ kind: "ids" as const, ids: granted }),
     },
   };
 }
@@ -269,9 +271,9 @@ describe("maintenance router addUpdate notification", () => {
 
 /**
  * `resolveMaintenanceRefs` backs viewability-aware mention rendering. Driven
- * through `call` so the contract's `listKey: "maintenances"` post-filter runs -
- * that middleware, not the handler, is what turns "exists" into "and you may
- * read it". Mirrors the incident-backend suite.
+ * through `call` so the contract's `listFilter` read scope is resolved -
+ * that middleware scope, not the handler, is what turns "exists" into "and you
+ * may read it". Mirrors the incident-backend suite.
  */
 describe("maintenance router resolveMaintenanceRefs", () => {
   it("returns only ids the team-scoped caller may READ", async () => {

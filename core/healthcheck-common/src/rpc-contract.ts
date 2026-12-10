@@ -1,3 +1,4 @@
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
@@ -226,7 +227,7 @@ export const healthCheckContract = {
     // scope on, but a team-scoped healthcheck manager (a grant on any check, or
     // create-capability) needs it to render the editor - so gate by ANY grant of
     // the healthcheck type, not the global rule alone.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(z.array(HealthCheckStrategyDtoSchema)),
 
   getCollectors: proc({
@@ -240,7 +241,7 @@ export const healthCheckContract = {
     access: [healthCheckAccess.configuration.read],
     // Editor utility: lists collectors for a strategy type. Same reasoning as
     // getStrategies - reachable by any team-scoped healthcheck manager.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
     .input(z.object({ strategyId: ResourceIdSchema }))
     .output(z.array(CollectorDtoSchema)),
@@ -272,7 +273,7 @@ export const healthCheckContract = {
     // grant on any check, or create-capability), so a team-scoped manager can
     // test a collector script without the global rule. Authoring a script is
     // already the same privilege as running this test.
-    instanceAccess: { typeScoped: { action: "manage" } },
+    instanceAccess: { by: "type", action: "manage" },
   })
     .input(CollectorScriptTestInputSchema)
     .output(CollectorScriptTestResultSchema),
@@ -300,7 +301,7 @@ export const healthCheckContract = {
     access: [healthCheckAccess.configuration.read],
     // List post-filter: each item has a string `.id` matching the
     // `healthcheck.configuration` grant resourceId.
-    instanceAccess: { listKey: "configurations" },
+    instanceAccess: { by: "listFilter" },
   }).output(
     z.object({ configurations: z.array(HealthCheckConfigurationSchema) }),
   ),
@@ -357,7 +358,7 @@ export const healthCheckContract = {
     // Create-mode: an optional requested owning team (`teamId`) lets a
     // team member with a create-capability grant create the config; the
     // middleware writes the owning-team grant for the created `id`.
-    instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
     // Handler-enforced (secret-reference-access.ts + its behavioral test).
     accessNote: {
       summary:
@@ -396,7 +397,7 @@ export const healthCheckContract = {
     // drafts). A team-scoped healthcheck manager validates in the editor, so gate
     // by MANAGE capability on the healthcheck type (typeScoped manage), not the
     // global rule. Mirror of the already-typeScoped testCollectorScript.
-    instanceAccess: { typeScoped: { action: "manage" } },
+    instanceAccess: { by: "type", action: "manage" },
   })
     // `existingConfigurationId` marks this as validating an UPDATE to a stored
     // config: the handler restores that config's stored secrets into the
@@ -434,7 +435,7 @@ export const healthCheckContract = {
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Update scoped by the configuration's own id.
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     // Handler-enforced (secret-reference-access.ts and
     // destination-secret-access.ts + their behavioral tests).
     accessNote: {
@@ -478,7 +479,7 @@ export const healthCheckContract = {
     access: [healthCheckAccess.configuration.manage],
     // Scoped by the configuration's own id. Input reshaped from a bare
     // `z.string()` to `{ id }` so the middleware can read `input.id`.
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     deletes: { resourceType: healthCheckResourceTypes.configuration, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -508,7 +509,7 @@ export const healthCheckContract = {
     // OPERATE: acts on an existing check without changing its configuration.
     // A team grant at the manage level (editor/owner) also passes.
     access: [healthCheckAccess.configuration.operate],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(z.void()),
@@ -536,7 +537,7 @@ export const healthCheckContract = {
     // OPERATE: acts on an existing check without changing its configuration.
     // A team grant at the manage level (editor/owner) also passes.
     access: [healthCheckAccess.configuration.operate],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(z.void()),
@@ -556,7 +557,7 @@ export const healthCheckContract = {
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
     // Reads all health-check configs associated with a specific system.
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.array(HealthCheckConfigurationSchema)),
@@ -574,7 +575,7 @@ export const healthCheckContract = {
     // the check's strategy configuration payload. Signed-in callers only
     // (satellite ids and notification policy are not guest-safe).
     access: [healthCheckAccess.status],
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(
@@ -630,13 +631,7 @@ export const healthCheckContract = {
     userType: "authenticated",
     // STATUS level: counts only (a system page / catalog badge shows them).
     access: [healthCheckAccess.status],
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "read",
-        recordKey: "counts",
-      },
-    },
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "counts" },
   })
     // POST avoids URL-length limits when many systemIds are batched.
     .route({ method: "POST" })
@@ -746,7 +741,7 @@ export const healthCheckContract = {
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
     .input(
       z.object({
@@ -780,7 +775,7 @@ export const healthCheckContract = {
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Mutation that adds a check association to a system — requires manage on the system.
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "manage", idParam: "systemId" } },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "manage", idParam: "systemId" },
     // Handler-enforced (resolveAssociateConfigurationAccess +
     // assignment-access.test.ts).
     accessNote: {
@@ -838,13 +833,7 @@ export const healthCheckContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "manage",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "manage", idParam: "systemId" },
     // Handler-enforced (secret-reference-access.ts + its behavioral test).
     accessNote: {
       summary:
@@ -877,7 +866,7 @@ export const healthCheckContract = {
     // rule. NOTE: the WRITE (setPlatformNotificationDefaults) stays `global: true`
     // on purpose - it rewrites instance-wide defaults for every team, so a single
     // team grant must NOT authorize it (that would be privilege escalation).
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(NotificationPolicySchema),
 
   /**
@@ -895,7 +884,7 @@ export const healthCheckContract = {
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Global utility: updates platform-wide defaults, not scoped to any config or system instance.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
   })
     .input(NotificationPolicySchema)
     .output(z.void()),
@@ -921,7 +910,7 @@ export const healthCheckContract = {
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Mutation that removes a check association from a system — requires manage on the system.
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "manage", idParam: "systemId" } },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "manage", idParam: "systemId" },
   })
     .input(
       z.object({
@@ -946,7 +935,7 @@ export const healthCheckContract = {
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
     // Scoped to the health-check configuration by its own id.
-    instanceAccess: { idParam: "configurationId" },
+    instanceAccess: { by: "id", param: "configurationId" },
   })
     .input(
       z.object({
@@ -980,7 +969,7 @@ export const healthCheckContract = {
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Scoped to the health-check configuration by its own id.
-    instanceAccess: { idParam: "configurationId" },
+    instanceAccess: { by: "id", param: "configurationId" },
   })
     .route({ method: "PATCH" })
     .input(
@@ -1009,7 +998,7 @@ export const healthCheckContract = {
     access: [healthCheckAccess.status],
     // Both systemId and configurationId are optional — this is a cross-cutting history query
     // with no guaranteed single resource id to scope on; safe global fallback.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     // Handler-enforced row filter (status-run-access.ts + its test).
     accessNote: {
       summary:
@@ -1072,7 +1061,7 @@ export const healthCheckContract = {
     access: [healthCheckAccess.status],
     // Cross-cutting aggregate: systemId/configurationId are optional so it can
     // summarize broadly; no single guaranteed resource id to scope on.
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     // Handler-enforced row filter (status-run-access.ts + its test).
     accessNote: {
       summary:
@@ -1135,7 +1124,7 @@ export const healthCheckContract = {
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
-    instanceAccess: { recordKey: "stats" },
+    instanceAccess: { by: "record", key: "stats" },
   })
     // POST avoids URL-length limits when many systemIds are batched.
     .route({ method: "POST" })
@@ -1173,7 +1162,7 @@ export const healthCheckContract = {
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
     .input(
       z.object({
@@ -1293,7 +1282,7 @@ export const healthCheckContract = {
     userType: "public",
     access: [healthCheckAccess.status],
     // Scoped to a specific health-check configuration by its own id.
-    instanceAccess: { idParam: "configurationId" },
+    instanceAccess: { by: "id", param: "configurationId" },
   })
     .input(
       z.object({
@@ -1377,7 +1366,7 @@ export const healthCheckContract = {
     userType: "public",
     access: [healthCheckAccess.status],
     // Per-system status read scoped to the catalog system.
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(SystemHealthStatusResponseSchema),
@@ -1391,7 +1380,7 @@ export const healthCheckContract = {
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
-    instanceAccess: { recordKey: "statuses" },
+    instanceAccess: { by: "record", key: "statuses" },
   })
     .route({ method: "POST" })
     .input(
@@ -1423,7 +1412,7 @@ export const healthCheckContract = {
     userType: "public",
     access: [healthCheckAccess.status],
     // Post-filtered per system id like the other bulk status reads.
-    instanceAccess: { recordKey: "heartbeats" },
+    instanceAccess: { by: "record", key: "heartbeats" },
   })
     .route({ method: "POST" })
     .input(GetBulkSystemHeartbeatInputSchema)
@@ -1438,7 +1427,7 @@ export const healthCheckContract = {
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
-    instanceAccess: { recordKey: "statuses" },
+    instanceAccess: { by: "record", key: "statuses" },
   })
     .route({ method: "POST" })
     .input(z.object({ systemIds: z.array(ResourceIdSchema).max(MAX_BULK_SYSTEM_IDS) }))
@@ -1484,7 +1473,7 @@ export const healthCheckContract = {
     userType: "public",
     access: [healthCheckAccess.status],
     // Per-system overview scoped to the catalog system.
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(

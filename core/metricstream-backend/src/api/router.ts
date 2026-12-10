@@ -2,19 +2,17 @@ import { implement } from "@orpc/server";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
+  readScopeOf,
   type RpcContext,
 } from "@checkstack/backend-api";
 import {
   metricstreamAccess,
-  metricstreamContract,
-  pluginMetadata,
-} from "@checkstack/metricstream-common";
+  metricstreamContract } from "@checkstack/metricstream-common";
 import { ORPCError } from "@orpc/server";
 import {
   callerHasGlobalRule,
   findUnattachableSystems,
 } from "@checkstack/catalog-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   authorizeStreamScope,
   MAX_COUNTED_STREAMS,
@@ -69,10 +67,12 @@ export function createMetricstreamRouter({
       await service.deleteStream({ id: input.id });
     }),
 
-    listStreams: os.listStreams.handler(async () => service.listStreams()),
+    listStreams: os.listStreams.handler(async ({ context }) =>
+      service.listStreams({ scope: readScopeOf({ context }) }),
+    ),
 
-    listStreamSummaries: os.listStreamSummaries.handler(async () =>
-      service.listStreamSummaries(),
+    listStreamSummaries: os.listStreamSummaries.handler(async ({ context }) =>
+      service.listStreamSummaries({ scope: readScopeOf({ context }) }),
     ),
 
     getStream: os.getStream.handler(async ({ input }) =>
@@ -96,7 +96,7 @@ export function createMetricstreamRouter({
       async ({ input, context }) => {
         const { streamIds, systemIds, environmentId, ...query } = input;
         const scope = await authorizeStreamScope({
-          context,
+          readScope: readScopeOf({ context }),
           scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
         });
@@ -112,7 +112,7 @@ export function createMetricstreamRouter({
       async ({ input, context }) => {
         const { streamIds, systemIds, environmentId, from, to } = input;
         const scope = await authorizeStreamScope({
-          context,
+          readScope: readScopeOf({ context }),
           scope: { streamIds, systemIds, environmentId },
           loadCandidates: (s) => service.resolveStreamScope(s),
           max: MAX_COUNTED_STREAMS,
@@ -181,10 +181,7 @@ export function createMetricstreamRouter({
             nextSystemIds: addedSystemIds,
             hasGlobalOverride: callerHasGlobalRule({
               user: context.user,
-              qualifiedRuleId: qualifyAccessRuleId(
-                pluginMetadata,
-                metricstreamAccess.manage,
-              ),
+              qualifiedRuleId: metricstreamAccess.manage.qualifiedId,
             }),
           });
           if (unmanageable.length > 0) {
@@ -196,13 +193,20 @@ export function createMetricstreamRouter({
       });
     }),
 
-    listStreamsForSystem: os.listStreamsForSystem.handler(async ({ input }) =>
-      service.listStreamsForSystem({ systemId: input.systemId }),
+    listStreamsForSystem: os.listStreamsForSystem.handler(
+      async ({ input, context }) =>
+        service.listStreamsForSystem({
+          systemId: input.systemId,
+          scope: readScopeOf({ context }),
+        }),
     ),
 
     listLinkedStreamStatuses: os.listLinkedStreamStatuses.handler(
-      async ({ input }) =>
-        service.listLinkedStreamStatuses({ systemIds: input.systemIds }),
+      async ({ input, context }) =>
+        service.listLinkedStreamStatuses({
+          systemIds: input.systemIds,
+          scope: readScopeOf({ context }),
+        }),
     ),
   });
 }

@@ -1,11 +1,13 @@
 import { eq, and, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import * as schema from "../schema";
 import {
+  readScopeSql,
   SafeDatabase,
   withScopedTransaction,
   type ScopedQueryRunner,
 } from "@checkstack/backend-api";
 import { v4 as uuidv4 } from "uuid";
+import type { ReadScope } from "@checkstack/common";
 import { diffSystemEnvironments } from "./environment-membership";
 
 /** Reactive subset of a catalog system (the `catalog-system` entity state). */
@@ -104,14 +106,28 @@ export class EntityService {
   async getSystems({
     query,
     ordered,
-  }: { query?: string; ordered?: boolean } = {}) {
-    const where = nameContains({ column: schema.systems.name, query });
-    if (!where && !ordered) return this.database.select().from(schema.systems);
-    return this.database
+    scope,
+    limit,
+  }: {
+    query?: string;
+    ordered?: boolean;
+    /** The caller's read scope: applied in the query, before `limit`. */
+    scope?: ReadScope;
+    limit?: number;
+  } = {}) {
+    const where = and(
+      nameContains({ column: schema.systems.name, query }),
+      scope ? readScopeSql({ scope, column: schema.systems.id }) : undefined,
+    );
+    if (!where && !ordered && limit === undefined) {
+      return this.database.select().from(schema.systems);
+    }
+    const base = this.database
       .select()
       .from(schema.systems)
       .where(where)
       .orderBy(schema.systems.name);
+    return limit === undefined ? base : base.limit(limit);
   }
 
   async getSystem(id: string) {

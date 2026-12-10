@@ -1,5 +1,4 @@
 import {
-  qualifyAccessRuleId,
   type AccessRule,
   type StatusKind,
 } from "@checkstack/common";
@@ -59,10 +58,7 @@ export function signalToDraft({
   if (signal.href !== undefined) draft.href = signal.href;
   if (signal.since !== undefined) draft.since = signal.since;
   if (signal.accessRule) {
-    draft.accessRule = qualifyAccessRuleId(
-      { pluginId: signal.accessRule.pluginId },
-      signal.accessRule,
-    );
+    draft.accessRule = signal.accessRule.qualifiedId;
   }
   return { ...draft, ...extra };
 }

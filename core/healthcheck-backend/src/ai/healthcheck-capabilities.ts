@@ -1,4 +1,3 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   NumericOperators,
@@ -9,9 +8,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   HealthCheckApi,
-  healthCheckAccess,
-  pluginMetadata as healthcheckPluginMetadata,
-} from "@checkstack/healthcheck-common";
+  healthCheckAccess } from "@checkstack/healthcheck-common";
 import {
   type GetCapabilitySchemaOutput,
   type ListCapabilitiesOutput,
@@ -60,10 +57,7 @@ const ASSERTION_OPERATORS: Record<string, string[]> = {
  * reads healthcheck data via the USER-SCOPED client passed at call time, so
  * handler-side authorization is enforced exactly as a direct UI/RPC call.
  */
-const HEALTHCHECK_READ_RULE = qualifyAccessRuleId(
-  healthcheckPluginMetadata,
-  healthCheckAccess.configuration.read,
-);
+const HEALTHCHECK_READ_RULE = healthCheckAccess.configuration.read.qualifiedId;
 
 /**
  * Fetch + normalize every health-check capability into rows carrying both the

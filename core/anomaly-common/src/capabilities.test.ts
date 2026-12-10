@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { presetForLevel, qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { presetForLevel, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 import { catalogCapabilities } from "@checkstack/catalog-common";
 import { healthcheckCapabilities } from "@checkstack/healthcheck-common";
 import { anomalyAccess } from "./access";
@@ -15,7 +15,7 @@ describe("anomaly capabilities", () => {
   test("every access rule is claimed by exactly one capability", () => {
     const claimed = Object.values(anomalyCapabilities).flatMap((c) => c.ruleIds);
     const declared = flattenAccessRules(anomalyAccess).map((rule) =>
-      qualifyAccessRuleId({ pluginId: "anomaly" }, rule),
+      rule.qualifiedId,
     );
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());
   });

@@ -2,7 +2,7 @@
 // RPC PROCEDURE METADATA
 // =============================================================================
 
-import type { AccessRule, InstanceAccessConfig } from "./access-utils";
+import type { AccessRule, InstanceAccess, ResourceType } from "./access-utils";
 
 // =============================================================================
 // EDITOR TYPES - Used for multi-type editor fields
@@ -99,7 +99,7 @@ export type AiProcedureExposure =
  *     .output(z.array(ItemSchema)),
  * };
  */
-export interface ProcedureMetadata {
+export interface ProcedureMetadataBase {
   /**
    * Which type of caller can access this endpoint.
    * - "anonymous": No authentication required, no access checks (fully public)
@@ -108,7 +108,7 @@ export interface ProcedureMetadata {
    * - "service": Only services (backend-to-backend)
    * - "authenticated": Either users or services, but must be authenticated (default)
    */
-  userType: "anonymous" | "public" | "user" | "service" | "authenticated";
+  userType: ProcedureUserType;
 
   /**
    * Operation type for TanStack Query integration.
@@ -135,32 +135,32 @@ export interface ProcedureMetadata {
   access: AccessRule[];
 
   /**
-   * Override the instance access configuration from the access rules.
-   * Use this when a procedure needs different instance access handling than
-   * what's defined on its access rules.
-   *
-   * This is useful for bulk endpoints that share the same permission as single endpoints
-   * but use recordKey instead of idParam for filtering.
+   * How the access rules are scoped to INSTANCES (team grants): exactly one
+   * mode, a discriminated union on `by`. REQUIRED by type whenever `access`
+   * names a rule of a team-scopable resource (one minted by `defineResource`)
+   * on a `public` / `authenticated` / `user` procedure; say
+   * `{ by: "global" }` to assert the endpoint is deliberately not team-scoped.
    *
    * @example
    * ```typescript
-   * // Single endpoint using idParam from access rule
+   * // Single endpoint scoped by the system id in the input
    * getIncidentsForSystem: proc({
    *   userType: "public",
    *   operationType: "query",
-   *   access: [incidentAccess.incident.read], // has idParam: "systemId"
+   *   access: [incidentAccess.incident.read],
+   *   instanceAccess: { by: "parent", type: catalogResourceTypes.system, idParam: "systemId" },
    * })
    *
-   * // Bulk endpoint overriding to use recordKey
+   * // Bulk read keyed by system id
    * getBulkIncidentsForSystems: proc({
    *   userType: "public",
    *   operationType: "query",
-   *   access: [incidentAccess.incident.read], // same access rule
-   *   instanceAccess: { recordKey: "incidents" }, // override for bulk
+   *   access: [incidentAccess.incident.read],
+   *   instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, key: "incidents" },
    * })
    * ```
    */
-  instanceAccess?: InstanceAccessConfig;
+  instanceAccess?: InstanceAccess;
 
   /** Restrict service-to-service calls to specific plugin IDs */
   serviceScope?: string[];
@@ -208,19 +208,12 @@ export interface ProcedureMetadata {
    * deleteIncident: proc({
    *   operationType: "mutation",
    *   access: [incidentAccess.incident.manage],
-   *   instanceAccess: { idParam: "id" },
+   *   instanceAccess: { by: "id", param: "id" },
    *   deletes: { resourceType: incidentResourceTypes.incident, idParam: "id" },
    * })
    * ```
    */
   deletes?: DeletesDeclaration;
-
-  /**
-   * AI exposure of this procedure. Required for `public` / `authenticated` /
-   * `user` procedures (CI guard `check:ai-exposure`); `service` and
-   * `anonymous` procedures are never exposed and need none.
-   */
-  ai?: AiProcedureExposure;
 
   /**
    * Marks the procedure as deprecated. Surfaced as `deprecated: true` in
@@ -230,16 +223,57 @@ export interface ProcedureMetadata {
    * only in the next contract version (see the api-versioning policy).
    */
   deprecated?: ProcedureDeprecation;
-
-  /**
-   * Human documentation of the endpoint: ONE definition shared by the OpenAPI
-   * document, the in-app API reference, the SDK docs and the AI tool
-   * descriptions. Optional where `ai.description` exists (the summary and
-   * description are derived from it); REQUIRED (at least `summary`) where it
-   * does not (`bun run check:api-docs`). See {@link ProcedureDocs}.
-   */
-  docs?: ProcedureDocs;
 }
+
+/** Who may call a procedure. See {@link ProcedureMetadataBase.userType}. */
+export type ProcedureUserType =
+  | "anonymous"
+  | "public"
+  | "user"
+  | "service"
+  | "authenticated";
+
+/** The `ai` variant that is an exposed tool (carries its own description). */
+export type AiExposedTool = Extract<AiProcedureExposure, { effect: AiToolEffectKind }>;
+/** The `ai` variants that are NOT a described tool; `docs` must then explain the endpoint. */
+export type AiNotATool = Exclude<AiProcedureExposure, AiExposedTool>;
+
+/**
+ * The documentation / AI half of a procedure's metadata, discriminated on
+ * `userType` so the compiler enforces what `check:ai-exposure` and
+ * `check:api-docs` used to check for presence:
+ *
+ * - `public` / `authenticated` / `user`: `ai` is REQUIRED (an exposed tool, an
+ *   `exclude` with a reason, or `coveredBy`). `docs` is optional when `ai`
+ *   describes the tool (the summary derives from it) and REQUIRED otherwise.
+ * - `service` / `anonymous`: never exposed as AI tools (no `ai`), `docs` is
+ *   REQUIRED.
+ *
+ * The checks keep validating CONTENT (non-empty reasons, summary length, em
+ * dashes, effect vs operationType), which a type cannot express.
+ */
+export type ProcedureExposure =
+  | {
+      userType: "public" | "authenticated" | "user";
+      ai: AiExposedTool;
+      docs?: ProcedureDocs;
+    }
+  | {
+      userType: "public" | "authenticated" | "user";
+      ai: AiNotATool;
+      docs: ProcedureDocs;
+    }
+  | {
+      userType: "anonymous" | "service";
+      ai?: undefined;
+      docs: ProcedureDocs;
+    };
+
+/**
+ * Full procedure metadata: {@link ProcedureMetadataBase} plus the
+ * {@link ProcedureExposure} requirement for the declared `userType`.
+ */
+export type ProcedureMetadata = ProcedureMetadataBase & ProcedureExposure;
 
 /**
  * Structured, human-facing documentation of one procedure. Write it in words a
@@ -295,7 +329,7 @@ export interface ProcedureDocsExample {
 /** See {@link ProcedureMetadata.deletes}. */
 export type DeletesDeclaration = {
   /** Qualified resource type, e.g. `incident.incident`. */
-  resourceType: string;
+  resourceType: ResourceType;
 } & ({ idParam: string; resultsKey?: undefined } | { resultsKey: string; idParam?: undefined });
 
 export interface ProcedureDeprecation {

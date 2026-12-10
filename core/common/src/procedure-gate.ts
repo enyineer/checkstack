@@ -3,7 +3,7 @@ import {
   type AccessRule,
   type TeamAccessAction,
 } from "./access-utils";
-import type { ProcedureMetadata } from "./types";
+import type { ProcedureMetadataBase } from "./types";
 import { qualifyResourceType } from "./types";
 
 /**
@@ -126,7 +126,7 @@ export interface ProcedureGate {
 
 /** A contract procedure carries its `ProcedureMetadata` under oRPC's `~orpc.meta`. */
 export interface ProcedureWithMeta {
-  readonly "~orpc": { readonly meta: ProcedureMetadata };
+  readonly "~orpc": { readonly meta: ProcedureMetadataBase };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -162,7 +162,14 @@ function syntheticRule(
   const dot = qualifiedType.indexOf(".");
   const pluginId = dot === -1 ? qualifiedType : qualifiedType.slice(0, dot);
   const resource = dot === -1 ? qualifiedType : qualifiedType.slice(dot + 1);
-  return { id: `${resource}.${level}`, resource, pluginId, level, description: "" };
+  return {
+    id: `${resource}.${level}`,
+    qualifiedId: `${pluginId}.${resource}.${level}`,
+    resource,
+    pluginId,
+    level,
+    description: "",
+  };
 }
 
 /**
@@ -188,93 +195,84 @@ export function resolveProcedureGate({
     );
   }
 
-  // A contract-level `instanceAccess` override applies to ALL rules (the bulk
-  // pattern); otherwise the rule carries its own. Mirrors the backend precedence
-  // in `autoAuthMiddleware` (`instanceAccessOverride ?? rule.instanceAccess`).
-  const ia = meta.instanceAccess ?? accessRule.instanceAccess;
+  const ia = meta.instanceAccess;
   const objectType = qualifyResourceType(accessRule.pluginId, accessRule.resource);
+  const ownAction = teamActionForLevel({ level: accessRule.level });
 
   // No instance scoping, or the deliberate global opt-out: pure global-rule gate.
-  if (!ia || ia.global === true) {
-    return { kind: "global", accessRule, objectType, action: teamActionForLevel({ level: accessRule.level }) };
+  if (!ia || ia.by === "global") {
+    return { kind: "global", accessRule, objectType, action: ownAction };
   }
-  // Post-filtered reads/bulk writes: reachable surface, server returns the
-  // caller's authorized subset. No client pre-gate.
-  if (ia.listKey || ia.recordKey || ia.bulkManage) {
-    return { kind: "open", accessRule, objectType, action: teamActionForLevel({ level: accessRule.level }) };
-  }
-  if (ia.idParam) {
-    return {
-      kind: "idParam",
-      accessRule,
-      objectType,
-      action: teamActionForLevel({ level: accessRule.level }),
-      resourceId: resolvedId(input, ia.idParam),
-    };
-  }
-  if (ia.create) {
-    const parentType = ia.create.parent?.resourceType;
-    const parentAction = teamActionForLevel({ level: accessRule.level });
-    return {
-      kind: "create",
-      accessRule,
-      objectType,
-      parentType,
-      // A parent-gated create is also authorized by a role satisfying the create
-      // rule's level on the parent (global or team). Carry the synthetic parent
-      // rule so the global path ORs it in; the team side is covered by the
-      // `canCreate` query's parentType + parentAction.
-      parentAccessRule: parentType
-        ? syntheticRule(parentType, parentAction)
-        : undefined,
-      parentAction: parentType ? parentAction : undefined,
-      // A sibling-gated create is also authorized by a `creator` grant on any of
-      // these types; the team side is covered by the `canCreate` query.
-      alsoAcceptCreatorOf: ia.create.alsoAcceptCreatorOf,
-      action: "manage",
-    };
-  }
-  if (ia.typeScoped) {
-    return {
-      kind: "typeScoped",
-      accessRule,
-      objectType,
-      action: ia.typeScoped.action ?? teamActionForLevel({ level: accessRule.level }),
-    };
-  }
-  if (ia.parentScope) {
-    // Delegated to a PARENT type. The procedure's OWN rule still applies (global,
-    // or a team grant on the parent at the rule's level), AND the caller needs
-    // `ps.action` access to the parent. The parent grant string the backend
-    // checks is exactly `${resourceType}.${action}`, so a SYNTHETIC parent rule
-    // reconstructs it (id/resource/level/pluginId are all the global check reads).
-    const ps = ia.parentScope;
-    const parentAction = ps.action ?? "read";
-    const ownTeamAction = teamActionForLevel({ level: accessRule.level });
-    // recordKey variant is a post-filter (no single id): the server keeps the
-    // records the caller may see, but throws FORBIDDEN when the caller has
-    // neither the own rule globally nor any team grant on a parent at the
-    // own-rule team action. Mirror that so a gated query never errors.
-    if (!ps.idParam) {
+  switch (ia.by) {
+    case "listFilter":
+    case "record":
+    case "bulk": {
+      // Query-scoped reads / bulk writes: reachable surface, the server returns
+      // the caller's authorized subset. No client pre-gate.
+      return { kind: "open", accessRule, objectType, action: ownAction };
+    }
+    case "id": {
       return {
-        kind: "recordScoped",
+        kind: "idParam",
         accessRule,
-        objectType: ps.resourceType,
-        action: ownTeamAction,
+        objectType,
+        action: ownAction,
+        resourceId: resolvedId(input, ia.param),
       };
     }
-    return {
-      kind: "parentScope",
-      accessRule,
-      objectType: ps.resourceType,
-      action: ownTeamAction,
-      parent: {
-        accessRule: syntheticRule(ps.resourceType, parentAction),
-        action: parentAction,
-        resourceId: resolvedId(input, ps.idParam),
-      },
-    };
+    case "create": {
+      const parentType = ia.parent?.type;
+      return {
+        kind: "create",
+        accessRule,
+        objectType,
+        parentType,
+        // A parent-gated create is also authorized by a role satisfying the
+        // create rule's level on the parent (global or team). Carry the
+        // synthetic parent rule so the global path ORs it in; the team side is
+        // covered by the `canCreate` query's parentType + parentAction.
+        parentAccessRule: parentType ? syntheticRule(parentType, ownAction) : undefined,
+        parentAction: parentType ? ownAction : undefined,
+        // A sibling-gated create is also authorized by a `creator` grant on any
+        // of these types; the team side is covered by the `canCreate` query.
+        alsoAcceptCreatorOf: ia.alsoAcceptCreatorOf
+          ? [...ia.alsoAcceptCreatorOf]
+          : undefined,
+        action: "manage",
+      };
+    }
+    case "type": {
+      return { kind: "typeScoped", accessRule, objectType, action: ia.action ?? ownAction };
+    }
+    case "parentRecord": {
+      // Post-filter keyed by parent id: the server keeps the records the caller
+      // may see, but throws FORBIDDEN when the caller has neither the own rule
+      // globally nor any team grant on a parent at the own-rule action. Mirror
+      // that so a gated query never errors.
+      return { kind: "recordScoped", accessRule, objectType: ia.type, action: ownAction };
+    }
+    case "parent": {
+      // Delegated to a PARENT type. The procedure's OWN rule still applies
+      // (global, or a team grant on the parent at the rule's level), AND the
+      // caller needs `action` access to the parent. The parent grant string the
+      // backend checks is exactly `${type}.${action}`, so a SYNTHETIC parent
+      // rule reconstructs it.
+      const parentAction = ia.action ?? "read";
+      return {
+        kind: "parentScope",
+        accessRule,
+        objectType: ia.type,
+        action: ownAction,
+        parent: {
+          accessRule: syntheticRule(ia.type, parentAction),
+          action: parentAction,
+          resourceId: resolvedId(input, ia.idParam),
+        },
+      };
+    }
+    case "object": {
+      // Unknown at gate time (type and id come from the input): safe global gate.
+      return { kind: "global", accessRule, objectType, action: ownAction };
+    }
   }
-  // Unknown/empty instanceAccess: fall back to the safe global-rule gate.
-  return { kind: "global", accessRule, objectType, action: teamActionForLevel({ level: accessRule.level }) };
 }

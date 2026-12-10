@@ -1,3 +1,4 @@
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { z } from "zod";
 import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { sloAccess, sloResourceTypes } from "./access";
@@ -37,7 +38,7 @@ export const sloContract = {
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
-    instanceAccess: { global: true }, // items lack top-level .id; listKey not applicable
+    instanceAccess: { by: "global" }, // items lack top-level .id; listKey not applicable
     accessNote: {
       summary:
         "rows are narrowed to objectives the caller can read (`slo.slo` read) on catalog systems the caller can read; team-private SLOs and systems are omitted.",
@@ -68,7 +69,7 @@ export const sloContract = {
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     accessNote: {
       summary:
         "ADDITIONALLY requires read access on the objective's system: an objective of a team-private system the caller cannot read is treated as unknown (null / empty).",
@@ -97,7 +98,7 @@ export const sloContract = {
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } }, // scoped to a single system
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" }, // scoped to a single system
   })
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(
@@ -123,7 +124,7 @@ export const sloContract = {
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", recordKey: "systems" } }, // record keyed by systemId
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "systems" }, // record keyed by systemId
   })
     .route({ method: "POST" })
     .input(z.object({ systemIds: z.array(ResourceIdSchema).max(1000) }))
@@ -172,17 +173,11 @@ export const sloContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [sloAccess.slo.manage],
-    instanceAccess: {
-      create: {
-        teamIdParam: "teamId",
-        idField: "id",
-        // System-scoped: anyone who can MANAGE the target system may define an
-        // SLO for it, even without the global `slo.manage` rule (the result
-        // stays globally readable). Falls back to a per-type create-capability
-        // grant when no parent gate matches, matching incident/maintenance.
-        parent: { resourceType: "catalog.system", idParam: "systemId" },
-      },
-    },
+    // System-scoped: anyone who can MANAGE the target system may define an
+    // SLO for it, even without the global `slo.manage` rule (the result
+    // stays globally readable). Falls back to a per-type create-capability
+    // grant when no parent gate matches, matching incident/maintenance.
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id", parent: { type: catalogResourceTypes.system, idParam: "systemId" } },
   })
     .input(CreateSloObjectiveInputSchema)
     .output(SloObjectiveSchema),
@@ -211,7 +206,7 @@ export const sloContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [sloAccess.slo.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateSloObjectiveInputSchema)
@@ -241,7 +236,7 @@ export const sloContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [sloAccess.slo.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     deletes: { resourceType: sloResourceTypes.slo, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -266,7 +261,7 @@ export const sloContract = {
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
-    instanceAccess: { idParam: "objectiveId" },
+    instanceAccess: { by: "id", param: "objectiveId" },
     accessNote: {
       summary:
         "ADDITIONALLY requires read access on the objective's system: an objective of a team-private system the caller cannot read is treated as unknown (null / empty).",
@@ -300,7 +295,7 @@ export const sloContract = {
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
-    instanceAccess: { idParam: "objectiveId" },
+    instanceAccess: { by: "id", param: "objectiveId" },
     accessNote: {
       summary:
         "ADDITIONALLY requires read access on the objective's system: an objective of a team-private system the caller cannot read is treated as unknown (null / empty).",
@@ -339,7 +334,7 @@ export const sloContract = {
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
-    instanceAccess: { global: true }, // items lack top-level .id; listKey not applicable
+    instanceAccess: { by: "global" }, // items lack top-level .id; listKey not applicable
     accessNote: {
       summary:
         "rows are narrowed to objectives the caller can read (`slo.slo` read) on catalog systems the caller can read; team-private SLOs and systems are omitted.",
@@ -359,7 +354,7 @@ export const sloContract = {
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } }, // scoped to a single system
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" }, // scoped to a single system
   })
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.object({ achievements: z.array(SloAchievementSchema) })),
@@ -377,7 +372,7 @@ export const sloContract = {
     operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
-    instanceAccess: { global: true }, // cross-system aggregate; no systemId input to scope on
+    instanceAccess: { by: "global" }, // cross-system aggregate; no systemId input to scope on
     accessNote: {
       summary:
         "milestones are narrowed to catalog systems the caller can read; team-private systems are omitted.",

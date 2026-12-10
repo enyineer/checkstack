@@ -24,7 +24,7 @@ export * from "./config-versioning";
 export * from "./stored-config";
 export * from "./rpc";
 export * from "./release-grants";
-export * from "./fill-readable-page";
+export * from "./read-scope-sql";
 export * from "./hooks";
 export * from "./event-bus-types";
 export * from "./actor";

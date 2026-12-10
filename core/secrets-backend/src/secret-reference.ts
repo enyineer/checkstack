@@ -37,7 +37,7 @@ export interface SecretReferenceContributor {
   /** The read rule guarding the referencing objects (by `objectId`). */
   access: {
     pluginMetadata: Pick<PluginMetadata, "pluginId">;
-    rule: Pick<AccessRule, "id" | "resource" | "level">;
+    rule: Pick<AccessRule, "qualifiedId" | "resource" | "level">;
   };
   /** Every reference, optionally narrowed to `secretNames`. */
   listReferences(input: {
@@ -60,7 +60,7 @@ export const secretReferenceExtensionPoint =
 /** Narrow object ids to the ones the CALLER may read (see command-backend). */
 export type FilterReadableIds = (params: {
   pluginMetadata: Pick<PluginMetadata, "pluginId">;
-  rule: Pick<AccessRule, "id" | "resource" | "level">;
+  rule: Pick<AccessRule, "qualifiedId" | "resource" | "level">;
   ids: string[];
 }) => Promise<Set<string>>;
 

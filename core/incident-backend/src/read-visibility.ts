@@ -1,11 +1,9 @@
-import { isRuleGranted, qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import type { RpcContext, AuthService } from "@checkstack/backend-api";
 import {
   incidentAccess,
   incidentResourceTypes,
-  pluginMetadata,
-  type IncidentVisibility,
-} from "@checkstack/incident-common";
+  type IncidentVisibility } from "@checkstack/incident-common";
 
 /**
  * Read-path audience level for the caller. Drives which incident updates/links
@@ -71,10 +69,7 @@ export async function resolveIncidentManage({
   if (!user) return false;
   if (user.type === "service") return true;
 
-  const manageRuleId = qualifyAccessRuleId(
-    pluginMetadata,
-    incidentAccess.incident.manage,
-  );
+  const manageRuleId = incidentAccess.incident.manage.qualifiedId;
   const rules = user.accessRules ?? [];
   if (isRuleGranted({ granted: rules, rule: manageRuleId })) return true;
 
@@ -114,10 +109,7 @@ export async function resolveIncidentAudience({
   if (!user) return "public";
   if (user.type === "service") return "manager";
 
-  const internalRuleId = qualifyAccessRuleId(
-    pluginMetadata,
-    incidentAccess.internal,
-  );
+  const internalRuleId = incidentAccess.internal.qualifiedId;
   if (
     isRuleGranted({ granted: user.accessRules ?? [], rule: internalRuleId })
   ) {

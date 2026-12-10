@@ -36,6 +36,7 @@ export const NavItem: React.FC<NavItemProps> = ({
   // ignored - `hasAccess` below falls back to `true` when no rule is provided).
   const dummyRule: AccessRule = {
     id: "",
+    qualifiedId: "",
     resource: "",
     level: "read",
     description: "",

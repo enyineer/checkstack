@@ -1,7 +1,6 @@
 import type { AuthService, AuthUser } from "@checkstack/backend-api";
 import {
   isRuleGranted,
-  qualifyAccessRuleId,
   qualifyResourceType,
   type AccessRule,
   type PluginMetadata,
@@ -13,7 +12,7 @@ import {
  * Search providers MUST route every entity result through this before
  * returning it: the command palette endpoints are `userType: "public"` with no
  * contract access rule, so the provider is the only place entity visibility can
- * be enforced. The semantics mirror the `instanceAccess.listKey` post-filter of
+ * be enforced. The semantics mirror the `instanceAccess` `listFilter` scope of
  * the RPC middleware, so the palette never reveals more than the entity's own
  * list endpoint would:
  *
@@ -31,7 +30,7 @@ export type FilterAccessibleIds = (params: {
   /** The owning plugin's metadata (qualifies the rule id and resource type). */
   pluginMetadata: Pick<PluginMetadata, "pluginId">;
   /** The access rule guarding the entity (e.g. `catalogAccess.system.read`). */
-  rule: Pick<AccessRule, "id" | "resource" | "level">;
+  rule: Pick<AccessRule, "qualifiedId" | "resource" | "level">;
   /** Candidate entity ids. */
   ids: string[];
 }) => Promise<Set<string>>;
@@ -50,7 +49,7 @@ export function createFilterAccessibleIds({
 }): FilterAccessibleIds {
   return async ({ pluginMetadata, rule, ids }) => {
     if (ids.length === 0) return new Set();
-    const qualifiedRuleId = qualifyAccessRuleId(pluginMetadata, rule);
+    const qualifiedRuleId = rule.qualifiedId;
     const objectType = qualifyResourceType(
       pluginMetadata.pluginId,
       rule.resource,

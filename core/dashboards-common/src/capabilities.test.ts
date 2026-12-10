@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { defineCapabilities, qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { defineCapabilities, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 import { catalogCapabilities } from "@checkstack/catalog-common";
 import { dashboardsAccess } from "./access";
 import { dashboardsCapabilities } from "./capabilities";
@@ -26,11 +26,7 @@ const all = [
 
 type Meta = {
   access?: Array<{ resource: string; level: string }>;
-  instanceAccess?: {
-    global?: boolean;
-    typeScoped?: unknown;
-    listKey?: string;
-  };
+  instanceAccess?: { by: string };
 };
 const metaOf = (name: keyof typeof dashboardsContract): Meta =>
   (dashboardsContract[name] as unknown as { "~orpc": { meta: Meta } })["~orpc"]
@@ -46,7 +42,7 @@ describe("dashboards capabilities", () => {
       (c) => c.ruleIds,
     );
     const declared = flattenAccessRules(dashboardsAccess).map((rule) =>
-      qualifyAccessRuleId({ pluginId: "dashboards" }, rule),
+      rule.qualifiedId,
     );
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());
   });
@@ -73,8 +69,7 @@ describe("dashboards contract honours team grants", () => {
       "getHomeDashboard",
     ] as const) {
       const ia = metaOf(name).instanceAccess;
-      expect(ia?.global).toBeUndefined();
-      expect(ia?.typeScoped).toBeDefined();
+      expect(ia?.by).toBe("type");
     }
   });
 
@@ -86,6 +81,6 @@ describe("dashboards contract honours team grants", () => {
   test("the organization home dashboard is global-only under its own rule", () => {
     const meta = metaOf("setGlobalHomeDashboard");
     expect(meta.access?.[0]?.resource).toBe("home");
-    expect(meta.instanceAccess?.global).toBe(true);
+    expect(meta.instanceAccess).toEqual({ by: "global" });
   });
 });

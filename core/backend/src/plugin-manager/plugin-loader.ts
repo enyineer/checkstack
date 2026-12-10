@@ -15,8 +15,8 @@ import {
   coreHooks,
   RpcContext,
 } from "@checkstack/backend-api";
-import type { AccessRule, InstanceAccessConfig } from "@checkstack/common";
-import { extractErrorMessage, ACCESS_MODE_KEYS } from "@checkstack/common";
+import type { AccessRule, InstanceAccess } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import { rootLogger } from "../logger";
 import type { ServiceRegistry } from "../services/service-registry";
@@ -94,6 +94,13 @@ export interface PluginLoaderDeps {
    * can be allowed through the boot-time request gate without deadlocking.
    */
   onApiRouteRegistered?: () => void;
+  /** Registers the plugin-owned access rules a contract uses (see `rpc.registerRouter`). */
+  registerContractAccessRules: (args: {
+    pluginId: string;
+    contract: AnyContractRouter;
+  }) => void;
+  /** Called once the boot-time `accessRulesRegistered` hooks have been emitted. */
+  onAccessRulesAnnounced?: () => void;
 }
 
 /**
@@ -180,11 +187,14 @@ export function registerPlugin({
 
   const registerAccessRulesFor = (accessRules: AccessRule[]) => {
     // Store access rules with pluginId prefix to namespace them
-    const prefixed = accessRules.map((rule) => ({
-      ...rule,
-      pluginId: pluginId,
-      id: `${pluginId}.${rule.id}`,
-    }));
+    const known = new Set(deps.registeredAccessRules.map((r) => r.id));
+    const prefixed = accessRules
+      .map((rule) => ({
+        ...rule,
+        pluginId: pluginId,
+        id: `${pluginId}.${rule.id}`,
+      }))
+      .filter((rule) => !known.has(rule.id));
     deps.registeredAccessRules.push(...prefixed);
     rootLogger.debug(
       `   -> Registered ${prefixed.length} access rules for ${pluginId}`,
@@ -280,6 +290,7 @@ export function registerPlugin({
         contract,
         version: options?.version,
       });
+      deps.registerContractAccessRules({ pluginId, contract });
       rootLogger.debug(
         `   -> Registered router and contract for ${pluginId} (v${version})`,
       );
@@ -771,6 +782,7 @@ export async function loadPlugins({
       );
     }
   }
+  deps.onAccessRulesAnnounced?.();
   if (accessRulesHookFailures > 0) {
     rootLogger.error(
       `❌ ${accessRulesHookFailures} accessRulesRegistered hook subscriber(s) failed during boot. Platform continued but downstream access-rule consumers may be stale.`,
@@ -884,20 +896,20 @@ export function validateContractAccessRules({
 /**
  * Boot-time guard for per-procedure `instanceAccess` (team-scoping) wiring.
  *
- * The auth middleware classifies a procedure's scoping mode by which field of
- * `instanceAccess` is set (`idParam` -> single, `listKey` -> list, `recordKey`
- * -> record, `create` -> create). If more than one is set, the middleware
- * silently honors one and ignores the rest — a misconfiguration that yields
- * either an unscoped leak or a broken filter, with no error. This validator
- * makes that loud at boot: a per-proc `instanceAccess` MUST name exactly one
- * mode. (Pure function over the contract; exported for unit testing.)
+ * `instanceAccess` is a discriminated union (`by`), so the TYPE system already
+ * guarantees exactly one well-formed mode per procedure and (through `proc()`)
+ * that a procedure using a team-scopable rule declares one. What a type cannot
+ * check is checked here, against the live contract:
  *
- * It additionally cross-checks any INPUT-derived path (`idParam`, and create
- * mode's `teamIdParam` / `parent.idParam`) against the procedure's input
- * schema. The auth middleware now fails CLOSED when an `idParam` does not
- * resolve at runtime (see `core/backend-api/src/rpc.ts`), so a typo'd or absent
- * field would deny every call — this validator surfaces that at boot instead of
- * in production, where the cause is far less obvious.
+ * - every INPUT-derived path (`id.param`, `object.typeParam/idParam`,
+ *   `bulk.idsParam`, `create.teamIdParam` / `create.parent.idParam`,
+ *   `parent.idParam`) exists in the procedure's input schema. The middleware
+ *   fails CLOSED when a path does not resolve, so a typo would deny every call;
+ *   this surfaces it at boot instead of in production.
+ * - a `listFilter` procedure names exactly ONE access rule (the handler
+ *   receives one read scope).
+ *
+ * (Pure function over the contract; exported for unit testing.)
  */
 export function validateContractInstanceAccess({
   pluginId,
@@ -909,174 +921,73 @@ export function validateContractInstanceAccess({
   validationErrors: string[];
 }): void {
   type ProcMeta = {
-    instanceAccess?: InstanceAccessConfig;
-    userType?: string;
-    access?: ReadonlyArray<{ resource: string; pluginId: string }>;
-  };
-  type ProcEntry = {
-    name: string;
-    ia?: InstanceAccessConfig;
-    userType?: string;
-    inputSchema?: unknown;
-    accessTypes: string[];
+    instanceAccess?: InstanceAccess;
+    access?: ReadonlyArray<unknown>;
   };
 
-  // Pass 1: collect every procedure's (instanceAccess, access-rule resource
-  // types) and the set of resource types that ARE team-scoped somewhere in
-  // this contract (any proc that declares a real scoping mode for them).
-  const procs: ProcEntry[] = [];
-  const scopableTypes = new Set<string>();
-  for (const [name, procedure] of Object.entries(
+  for (const [procedureName, procedure] of Object.entries(
     contract as Record<string, unknown>,
   )) {
     if (!procedure || typeof procedure !== "object") continue;
     const orpcData = (procedure as Record<string, unknown>)["~orpc"] as
       | { meta?: ProcMeta; inputSchema?: unknown }
       | undefined;
-    const meta = orpcData?.meta;
-    const ia = meta?.instanceAccess;
-    const accessTypes = (meta?.access ?? []).map(
-      (r) => `${r.pluginId}.${r.resource}`,
-    );
-    procs.push({
-      name,
-      ia,
-      userType: meta?.userType,
+    const ia = orpcData?.meta?.instanceAccess;
+    if (!ia) continue;
+
+    const pathCtx = {
+      pluginId,
+      procedureName,
       inputSchema: orpcData?.inputSchema,
-      accessTypes,
-    });
-    // A "real" scoping mode (not the global opt-out) marks the type scopable.
-    const hasScopingMode =
-      !!ia &&
-      (!!ia.idParam ||
-        !!ia.listKey ||
-        !!ia.recordKey ||
-        !!ia.create ||
-        !!ia.bulkManage);
-    if (hasScopingMode) {
-      for (const t of accessTypes) scopableTypes.add(t);
-    }
-  }
+      validationErrors,
+    };
 
-  // Pass 2: validate each procedure.
-  for (const proc of procs) {
-    const { name: procedureName, ia, userType, inputSchema, accessTypes } =
-      proc;
-
-    if (!ia) {
-      // No instanceAccess declared. That is fine for a type that is never
-      // team-scoped, and for service/anonymous endpoints (the middleware
-      // bypasses instance checks for them entirely). But if this endpoint
-      // touches a resource type that IS scoped elsewhere, the omission is the
-      // dangerous fail-open case: require an explicit decision.
-      const bypassesInstanceChecks =
-        userType === "service" || userType === "anonymous";
-      const touchesScopable = accessTypes.some((t) => scopableTypes.has(t));
-      if (!bypassesInstanceChecks && touchesScopable) {
-        const scoped = accessTypes.filter((t) => scopableTypes.has(t));
-        validationErrors.push(
-          `Plugin "${pluginId}" procedure "${procedureName}" is gated on a ` +
-            `team-scopable resource type (${scoped.join(", ")}) but declares no ` +
-            `instanceAccess. This silently fails OPEN (enforced only at the ` +
-            `global-rule level). Declare a scoping mode (idParam/listKey/` +
-            `recordKey/create/bulkManage), or assert it is intentionally ` +
-            `unscoped with instanceAccess: { global: true }.`,
-        );
+    switch (ia.by) {
+      case "id": {
+        flagMissingInputPath({ ...pathCtx, configKey: "param", path: ia.param });
+        break;
       }
-      continue;
-    }
-
-    // Derive the declared modes from the shared registry key list, so the
-    // validator, the middleware, and the docs cannot disagree on WHICH modes
-    // exist (adding a key to InstanceAccessConfig without ACCESS_MODE_KEYS is a
-    // compile-time error in access-modes.ts). Truthy check matches the historical
-    // per-mode `if (ia.x)` (e.g. `global: false` and empty configs are ignored/
-    // handled consistently).
-    const modes: string[] = ACCESS_MODE_KEYS.filter((k) => Boolean(ia[k]));
-
-    if (modes.length === 0) {
-      validationErrors.push(
-        `Plugin "${pluginId}" procedure "${procedureName}" declares an empty instanceAccess ` +
-          `(no global/idParam/listKey/recordKey/create/parentScope/bulkManage/typeScoped). Remove it, or set exactly one mode.`,
-      );
-      continue;
-    }
-    if (modes.length > 1) {
-      validationErrors.push(
-        `Plugin "${pluginId}" procedure "${procedureName}" declares multiple instanceAccess modes ` +
-          `(${modes.join(", ")}); exactly one is allowed — the middleware would otherwise silently ` +
-          `honor one and ignore the rest. (\`global\` is mutually exclusive with the scoping modes.)`,
-      );
-      continue;
-    }
-
-    // Cross-check input-derived paths against the input schema. Only a
-    // DEFINITE mismatch (the schema is an object and lacks the segment) is an
-    // error; anything we cannot introspect is left alone to avoid false boot
-    // failures.
-    const pathCtx = { pluginId, procedureName, inputSchema, validationErrors };
-
-    if (ia.idParam) {
-      flagMissingInputPath({ ...pathCtx, configKey: "idParam", path: ia.idParam });
-    }
-    if (ia.objectRef) {
-      flagMissingInputPath({
-        ...pathCtx,
-        configKey: "objectRef.typeParam",
-        path: ia.objectRef.typeParam,
-      });
-      flagMissingInputPath({
-        ...pathCtx,
-        configKey: "objectRef.idParam",
-        path: ia.objectRef.idParam,
-      });
-    }
-    if (ia.bulkManage) {
-      flagMissingInputPath({
-        ...pathCtx,
-        configKey: "bulkManage.idsParam",
-        path: ia.bulkManage.idsParam,
-      });
-    }
-    if (ia.create) {
-      flagMissingInputPath({
-        ...pathCtx,
-        configKey: "create.teamIdParam",
-        path: ia.create.teamIdParam ?? "teamId",
-      });
-      if (ia.create.parent) {
+      case "object": {
+        flagMissingInputPath({ ...pathCtx, configKey: "typeParam", path: ia.typeParam });
+        flagMissingInputPath({ ...pathCtx, configKey: "idParam", path: ia.idParam });
+        break;
+      }
+      case "bulk": {
+        flagMissingInputPath({ ...pathCtx, configKey: "idsParam", path: ia.idsParam });
+        break;
+      }
+      case "create": {
         flagMissingInputPath({
           ...pathCtx,
-          configKey: "create.parent.idParam",
-          path: ia.create.parent.idParam,
+          configKey: "teamIdParam",
+          path: ia.teamIdParam ?? "teamId",
         });
+        if (ia.parent) {
+          flagMissingInputPath({
+            ...pathCtx,
+            configKey: "parent.idParam",
+            path: ia.parent.idParam,
+          });
+        }
+        break;
       }
-    }
-    if (ia.parentScope) {
-      const ps = ia.parentScope;
-      if (!ps.resourceType) {
-        validationErrors.push(
-          `Plugin "${pluginId}" procedure "${procedureName}" parentScope is missing ` +
-            `the required \`resourceType\` (the qualified parent type, e.g. "catalog.system").`,
-        );
+      case "parent": {
+        flagMissingInputPath({ ...pathCtx, configKey: "idParam", path: ia.idParam });
+        break;
       }
-      const psModes = [
-        ps.idParam && "idParam",
-        ps.recordKey && "recordKey",
-      ].filter(Boolean);
-      if (psModes.length !== 1) {
-        validationErrors.push(
-          `Plugin "${pluginId}" procedure "${procedureName}" parentScope must set EXACTLY one of ` +
-            `idParam (pre-check) or recordKey (post-filter); found ${psModes.length}.`,
-        );
+      case "listFilter": {
+        const ruleCount = orpcData?.meta?.access?.length ?? 0;
+        if (ruleCount !== 1) {
+          validationErrors.push(
+            `Plugin "${pluginId}" procedure "${procedureName}" declares instanceAccess ` +
+              `{ by: "listFilter" } with ${ruleCount} access rules; it needs exactly one ` +
+              `(the handler receives a single read scope).`,
+          );
+        }
+        break;
       }
-      // idParam is an INPUT path — cross-check it; recordKey is an output key.
-      if (ps.idParam) {
-        flagMissingInputPath({
-          ...pathCtx,
-          configKey: "parentScope.idParam",
-          path: ps.idParam,
-        });
+      default: {
+        break;
       }
     }
   }

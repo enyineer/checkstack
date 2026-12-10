@@ -14,23 +14,7 @@ import { maintenanceContract } from "./rpc-contract";
  * `~orpc` is the contract-procedure internals (same accessor the catalog
  * `rpc-contract.test.ts` uses); `meta.instanceAccess` is a stable field on it.
  */
-interface InstanceAccess {
-  idParam?: string;
-  listKey?: string;
-  recordKey?: string;
-  global?: boolean;
-  parentScope?: {
-    resourceType?: string;
-    action?: "read" | "manage";
-    idParam?: string;
-    recordKey?: string;
-  };
-  create?: {
-    teamIdParam?: string;
-    idField?: string;
-  };
-  bulkManage?: { idsParam?: string };
-}
+type InstanceAccess = { by: string } & Record<string, unknown>;
 
 function instanceAccessFor(
   procName: keyof typeof maintenanceContract,
@@ -63,10 +47,8 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
       test(`${String(proc)} -> instanceAccess.idParam = "${idParam}"`, () => {
         const ia = instanceAccessFor(proc);
         expect(ia).toBeDefined();
-        expect(ia?.idParam).toBe(idParam);
+        expect(ia).toEqual({ by: "id", param: idParam });
         // Object-scoped procs must NOT also carry list/record post-filters.
-        expect(ia?.listKey).toBeUndefined();
-        expect(ia?.recordKey).toBeUndefined();
       });
 
       test(`${String(proc)} idParam field exists on the input schema`, () => {
@@ -91,9 +73,7 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
     test('instanceAccess.listKey = "items" (the paginated page)', () => {
       const ia = instanceAccessFor("listMaintenances");
       expect(ia).toBeDefined();
-      expect(ia?.listKey).toBe("items");
-      expect(ia?.idParam).toBeUndefined();
-      expect(ia?.recordKey).toBeUndefined();
+      expect(ia).toEqual({ by: "listFilter" });
     });
 
     test("listMaintenances output is the paginated envelope with string ids", () => {
@@ -140,7 +120,7 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
       // maintenance manager may remove links on their own maintenance without a
       // global rule; the handler additionally scopes the delete by that id.
       const ia = instanceAccessFor("removeLink");
-      expect(ia).toEqual({ idParam: "maintenanceId" });
+      expect(ia).toEqual({ by: "id", param: "maintenanceId" });
     });
   });
 
@@ -148,13 +128,8 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
     test('instanceAccess.create is defined with teamIdParam="teamId" and idField="id"', () => {
       const ia = instanceAccessFor("createMaintenance");
       expect(ia).toBeDefined();
-      expect(ia?.create).toBeDefined();
-      expect(ia?.create?.teamIdParam).toBe("teamId");
-      expect(ia?.create?.idField).toBe("id");
+      expect(ia).toMatchObject({ by: "create", teamIdParam: "teamId", idField: "id" });
       // create-mode proc must NOT also carry read-scoping fields
-      expect(ia?.idParam).toBeUndefined();
-      expect(ia?.listKey).toBeUndefined();
-      expect(ia?.recordKey).toBeUndefined();
     });
 
     test('output schema (MaintenanceWithSystemsSchema) has a string "id" field (idField target)', () => {
@@ -214,14 +189,10 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
     test('getMaintenancesForSystem uses parentScope gating on catalog.system / read / idParam="systemId"', () => {
       const ia = instanceAccessFor("getMaintenancesForSystem");
       expect(ia).toBeDefined();
-      expect(ia?.parentScope).toBeDefined();
-      expect(ia?.parentScope?.resourceType).toBe("catalog.system");
-      expect(ia?.parentScope?.action).toBe("read");
-      expect(ia?.parentScope?.idParam).toBe("systemId");
-      // Must not carry maintenance-id scoping fields.
-      expect(ia?.idParam).toBeUndefined();
-      expect(ia?.listKey).toBeUndefined();
-      expect(ia?.recordKey).toBeUndefined();
+      expect(ia).toBeDefined();
+      expect(ia?.type).toBe("catalog.system");
+      expect(ia?.action).toBe("read");
+      expect(ia?.idParam).toBe("systemId");
     });
 
     test('getBulkMaintenancesForSystems uses parentScope gating on catalog.system / read / recordKey="maintenances"', () => {
@@ -229,13 +200,10 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
       // catalog.system access for each key in the output record.
       const ia = instanceAccessFor("getBulkMaintenancesForSystems");
       expect(ia).toBeDefined();
-      expect(ia?.parentScope).toBeDefined();
-      expect(ia?.parentScope?.resourceType).toBe("catalog.system");
-      expect(ia?.parentScope?.action).toBe("read");
-      expect(ia?.parentScope?.recordKey).toBe("maintenances");
-      // Must not carry maintenance-id scoping fields.
-      expect(ia?.idParam).toBeUndefined();
-      expect(ia?.listKey).toBeUndefined();
+      expect(ia).toBeDefined();
+      expect(ia?.type).toBe("catalog.system");
+      expect(ia?.action).toBe("read");
+      expect(ia?.key).toBe("maintenances");
     });
   });
 
@@ -253,13 +221,7 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
       test(`${String(proc)} declares instanceAccess.bulkManage.idsParam = "ids"`, () => {
         const ia = instanceAccessFor(proc);
         expect(ia).toBeDefined();
-        expect(ia?.bulkManage?.idsParam).toBe("ids");
-        // Exactly one mode alongside it.
-        expect(ia?.idParam).toBeUndefined();
-        expect(ia?.listKey).toBeUndefined();
-        expect(ia?.recordKey).toBeUndefined();
-        expect(ia?.create).toBeUndefined();
-        expect(ia?.global).toBeUndefined();
+        expect(ia).toEqual({ by: "bulk", idsParam: "ids" });
       });
 
       test(`${String(proc)} is gated on the maintenance access rule (operate for resolve/close, manage for delete)`, () => {

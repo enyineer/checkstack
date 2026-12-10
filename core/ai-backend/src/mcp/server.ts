@@ -1,4 +1,4 @@
-import { extractErrorMessage, qualifyAccessRuleId, trimTrailingSlashes } from "@checkstack/common";
+import { extractErrorMessage, trimTrailingSlashes } from "@checkstack/common";
 import {
   opaqueBearerToken,
   toInputJsonSchema,
@@ -8,9 +8,7 @@ import {
 import type { AiSkill } from "@checkstack/ai-common";
 import {
   aiAccess,
-  FindToolsOutputSchema,
-  pluginMetadata,
-} from "@checkstack/ai-common";
+  FindToolsOutputSchema } from "@checkstack/ai-common";
 import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
 import { hashToolArgs } from "../propose-apply/args-hash";
 import { ToolValidationError } from "../propose-apply/validation-error";
@@ -218,7 +216,7 @@ function canReadSkills({ principal }: { principal: AuthUser }): boolean {
   return principalSatisfiesRules({
     principalAccessRules:
       "accessRules" in principal ? (principal.accessRules ?? []) : [],
-    requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, aiAccess.skillRead)],
+    requiredAccessRules: [aiAccess.skillRead.qualifiedId],
   });
 }
 

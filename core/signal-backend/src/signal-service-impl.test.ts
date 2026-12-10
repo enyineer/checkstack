@@ -227,7 +227,7 @@ describe("resilience: a signal failure never fails the caller's committed write"
         ["u1"],
         { notification: "n", count: 1 },
         testPluginMetadata,
-        { id: "thing.read" },
+        { qualifiedId: "test.thing.read" },
       ),
     ).resolves.toBeUndefined();
     expect(warnCalls).toBe(1);

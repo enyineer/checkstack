@@ -1,10 +1,7 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   AutomationApi,
-  automationAccess,
-  pluginMetadata as automationPluginMetadata,
-} from "@checkstack/automation-common";
+  automationAccess } from "@checkstack/automation-common";
 import {
   IntegrationApi,
   ConnectionOptionSchema,
@@ -31,10 +28,7 @@ import {
  * resolver fields. `effect: "read"`; gated by the automation read rule; the
  * fan-out uses the user-scoped client so handler authz applies.
  */
-const AUTOMATION_READ_RULE = qualifyAccessRuleId(
-  automationPluginMetadata,
-  automationAccess.read,
-);
+const AUTOMATION_READ_RULE = automationAccess.read.qualifiedId;
 
 const ResolveActionOptionsInputSchema = z.object({
   /** Fully-qualified action id (from automation.listCapabilities), e.g. "integration-jira.create_issue". */

@@ -1,14 +1,11 @@
 import { stringify as toYaml } from "yaml";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   AutomationApi,
   AutomationDefinitionSchema,
   AutomationGroupSchema,
-  pluginMetadata as automationPluginMetadata,
-  automationAccess,
-  type Automation,
-} from "@checkstack/automation-common";
+  pluginMetadata as automationAccess,
+  type Automation } from "@checkstack/automation-common";
 import { z } from "zod";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
@@ -122,7 +119,7 @@ export function createAutomationProposeTool(): RegisteredAiTool<
     effect: "mutate",
     input: AutomationProposeInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(automationPluginMetadata, automationAccess.manage),
+      automationAccess.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

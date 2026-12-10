@@ -3,13 +3,11 @@ import {
   maintenanceAccess,
   maintenanceContract,
   MAINTENANCE_UPDATED,
-  pluginMetadata as maintenancePluginMetadata,
-  ListMaintenancesInputSchema,
-} from "@checkstack/maintenance-common";
+  pluginMetadata as ListMaintenancesInputSchema } from "@checkstack/maintenance-common";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
-  readableIdPage,
+  readScopeOf,
   Logger,
   resolveActor,
   type RpcContext,
@@ -22,9 +20,8 @@ import {
   callerHasGlobalRule,
   findUnattachableSystems,
 } from "@checkstack/catalog-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
-import type { InferClient } from "@checkstack/common";
+import { filterIdsByReadScope, type InferClient } from "@checkstack/common";
 import { notifyAffectedSystems } from "./notifications";
 import type {
   MaintenanceUpdate,
@@ -249,46 +246,28 @@ export function createRouter({
       const { limit, offset, ...filters } = ListMaintenancesInputSchema.parse(
         rawInput ?? {},
       );
-      // Free-text searches are unbounded in shape, so they bypass the shared
-      // id-list cache instead of fragmenting it into one entry per term.
-      const listOrderedIds = () =>
-        filters.query
-          ? service.listMaintenanceIds(filters)
-          : cache.wrapList(filters, () => service.listMaintenanceIds(filters));
-      // The platform exposes `listAccess` for the `listKey` rule on every call:
-      // resolve the READABLE ordered ids first so `total` and the page are
-      // exact for team-scoped callers too (a SQL LIMIT before the read
-      // post-filter would return short pages and a wrong total). The
-      // post-filter still enforces on the final output.
-      const readable = context.listAccess?.items;
-      const { items, total } = await readableIdPage({
+      // The caller's read scope (global rule / team grants / private objects)
+      // is applied inside the query, so the page and `total` are exact.
+      const { items, total } = await service.listMaintenancePage({
+        filters,
+        scope: readScopeOf({ context }),
         limit,
         offset,
-        listOrderedIds,
-        // Absent only if the contract drops `listKey`; then every row is
-        // readable and the platform post-filter is the sole gate.
-        // Private systems propagate in the platform's access decision
-        // (`filterReadableIds` already hides maintenances attached only to
-        // systems the caller cannot reach), so nothing extra is filtered here.
-        filterReadableIds: async ({ ids }) =>
-          readable ? readable.filterReadableIds({ ids }) : ids,
-        // The ids were already narrowed by the list filters (status, completed,
-        // system, query). The by-ids read must NOT re-apply the service default
-        // that hides completed windows, or a page of completed rows loads empty.
-        loadRows: ({ ids }) =>
-          service.listMaintenances({ ids, includeCompleted: true }),
       });
       return { items, total, limit, offset };
     }),
 
     resolveMaintenanceRefs: os.resolveMaintenanceRefs.handler(
-      async ({ input }) => {
-        // Existence here; READ permission via the contract's
-        // `listKey: "maintenances"` post-filter on the way out. An id failing
-        // either test is simply absent, so deleted and unreadable are
-        // indistinguishable to the caller.
+      async ({ input, context }) => {
+        // Existence here; READ permission is the caller's read scope (a bounded
+        // id list, applied in memory). An id failing either test is simply
+        // absent, so deleted and unreadable are indistinguishable.
         const existing = await service.findExistingMaintenanceIds(input.ids);
-        return { maintenances: existing.map((id) => ({ id })) };
+        const readable = filterIdsByReadScope({
+          scope: readScopeOf({ context }),
+          ids: existing,
+        });
+        return { maintenances: readable.map((id) => ({ id })) };
       },
     ),
 
@@ -465,10 +444,7 @@ export function createRouter({
           nextSystemIds: input.systemIds,
           hasGlobalOverride: callerHasGlobalRule({
             user: context.user,
-            qualifiedRuleId: qualifyAccessRuleId(
-              maintenancePluginMetadata,
-              maintenanceAccess.maintenance.manage,
-            ),
+            qualifiedRuleId: maintenanceAccess.maintenance.manage.qualifiedId,
           }),
         });
         if (denied.length > 0) {

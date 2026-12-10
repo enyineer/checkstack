@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 
 import { logstreamAccess } from "./access";
 import { logstreamCapabilities } from "./capabilities";
@@ -21,13 +21,13 @@ describe("logstreamCapabilities", () => {
     const claimed = own.flatMap((c) => c.ruleIds);
     expect(new Set(claimed).size).toBe(claimed.length);
     for (const rule of flattenAccessRules(logstreamAccess)) {
-      expect(claimed).toContain(qualifyAccessRuleId(pluginMetadata, rule));
+      expect(claimed).toContain(rule.qualifiedId);
     }
   });
 
   it("claims no rule the plugin does not register", () => {
     const registered = new Set(
-      flattenAccessRules(logstreamAccess).map((rule) => qualifyAccessRuleId(pluginMetadata, rule)),
+      flattenAccessRules(logstreamAccess).map((rule) => rule.qualifiedId),
     );
     for (const capability of own) {
       for (const ruleId of capability.ruleIds) {

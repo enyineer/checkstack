@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { SDK_EDITOR_BUNDLE_DTS } from "@checkstack/sdk/editor-bundle";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   type RpcClient,
   resolveActiveSandboxPolicy,
@@ -8,9 +7,7 @@ import {
 import {
   AutomationApi,
   ScriptTestInputSchema,
-  automationAccess,
-  pluginMetadata as automationPluginMetadata,
-} from "@checkstack/automation-common";
+  automationAccess } from "@checkstack/automation-common";
 import {
   GetScriptContextOutputSchema,
   TestScriptInputSchema,
@@ -32,10 +29,7 @@ import {
  * (unlike the former cross-plugin tools in ai-backend, which had to re-check
  * because a single tool spanned both healthcheck and automation contexts).
  */
-const AUTOMATION_MANAGE_RULE = qualifyAccessRuleId(
-  automationPluginMetadata,
-  automationAccess.manage,
-);
+const AUTOMATION_MANAGE_RULE = automationAccess.manage.qualifiedId;
 
 /** The automation-only subset of the script-context taxonomy. */
 const AutomationScriptContextSchema = z.enum([

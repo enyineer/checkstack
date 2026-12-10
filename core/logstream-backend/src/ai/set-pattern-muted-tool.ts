@@ -1,13 +1,10 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 import {
   LogstreamApi,
   MAX_PATTERN_MUTE_REASON_CHARS,
   logstreamAccess,
-  pluginMetadata,
-  type SetPatternMutedResult,
-} from "@checkstack/logstream-common";
+  type SetPatternMutedResult } from "@checkstack/logstream-common";
 
 /** Longest mute the tool accepts (90 days); longer = mute indefinitely. */
 const MAX_MUTE_HOURS = 24 * 90;
@@ -78,7 +75,7 @@ export function createSetPatternMutedTool({
     effect: "mutate",
     input: SetPatternMutedToolInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, logstreamAccess.operate),
+      logstreamAccess.operate.qualifiedId,
     ],
     async dryRun({ input }) {
       return { summary: describeChange({ input }), payload: input };

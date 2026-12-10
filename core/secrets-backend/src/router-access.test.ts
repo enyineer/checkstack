@@ -133,7 +133,7 @@ function contributorFor({
     kindLabel: "Check",
     access: {
       pluginMetadata: { pluginId: "healthcheck" },
-      rule: { id: "configuration.read", resource: "healthcheck", level: "read" },
+      rule: { qualifiedId: "healthcheck.configuration.read", resource: "healthcheck", level: "read" },
     },
     listReferences: async () => {
       if (fail) throw new Error("source down");
