@@ -1,4 +1,4 @@
-import { describe, expect, it, mock } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import {
   defineCapabilities,
   defineResource,
@@ -108,15 +108,17 @@ describe("createResourceRegistrar", () => {
       inherits: { parent: "catalog.system", kind: "operational" },
     });
     expect(() => registration.provide({ resolver })).toThrow(/init\(\)/);
-    const linksChanged = mock(() => {});
-    inheritance.linksChanged = linksChanged;
+    const calls: string[] = [];
+    inheritance.linksChanged = async ({ childType }) => {
+      calls.push(childType);
+    };
     await registrar.wrapInit(async () => {
       registration.provide({
         links: { parentsOf: async () => new Map(), childrenOf: async () => new Map() },
       });
       registration.linksChanged();
     })();
-    expect(linksChanged).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual(["widgets.widget"]);
   });
 
   describe("finalize (default capabilities)", () => {

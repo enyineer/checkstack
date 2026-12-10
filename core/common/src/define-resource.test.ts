@@ -23,7 +23,7 @@ const widget = defineResource(meta, "widget", {
 
 describe("defineResource", () => {
   test("derives the qualified resource type from plugin id and noun", () => {
-    expect(widget.type).toBe("widgets.widget");
+    expect(String(widget.type)).toBe("widgets.widget");
   });
 
   test("builds rule ids as <noun>.<level> in read, operate, manage order", () => {

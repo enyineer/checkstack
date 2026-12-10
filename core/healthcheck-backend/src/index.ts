@@ -25,7 +25,6 @@ import {
   healthCheckStatusRule,
   healthcheckCapabilities,
   healthCheckAccess,
-  healthCheckResourceTypes,
   pluginMetadata,
   healthCheckContract,
   healthcheckRoutes,

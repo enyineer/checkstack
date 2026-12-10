@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 
-import { scriptPackagesAccess } from "./access";
+import { scriptPackagesAccess, scriptSandboxAccess } from "./access";
 import { scriptPackagesCapabilities } from "./capabilities";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -27,7 +27,7 @@ describe("scriptPackagesCapabilities", () => {
 
   it("claims no rule the plugin does not register", () => {
     const registered = new Set(
-      flattenAccessRules(scriptPackagesAccess).map((rule) => qualifyAccessRuleId(pluginMetadata, rule)),
+      [...flattenAccessRules(scriptPackagesAccess), ...flattenAccessRules(scriptSandboxAccess)].map((rule) => qualifyAccessRuleId(pluginMetadata, rule)),
     );
     for (const capability of own) {
       for (const ruleId of capability.ruleIds) {

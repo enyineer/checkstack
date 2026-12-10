@@ -10,7 +10,10 @@ import {
 import type { ProcedureMetadata } from "./types";
 
 const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
-const queueAccess = defineResource({ pluginId: "queue" }, "settings", { label: "Settings", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const queueAccess = {
+  read: defineAccessRule({ pluginId: "queue" }, { resource: "settings", level: "read", description: "read" }),
+  manage: defineAccessRule({ pluginId: "queue" }, { resource: "settings", level: "manage", description: "manage" }),
+};
 const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 
 function procedure({

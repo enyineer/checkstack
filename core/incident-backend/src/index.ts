@@ -55,7 +55,7 @@ import {
   type IncidentEntityState,
 } from "./incident-entity";
 import { registerSearchProvider } from "@checkstack/command-backend";
-import { qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import { createIncidentCache } from "./cache";
 import {
   createIncidentActions,

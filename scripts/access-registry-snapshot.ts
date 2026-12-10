@@ -76,7 +76,7 @@ export function snapshotAccessRegistry({
   for (const mod of modules) {
     for (const [name, value] of Object.entries(mod)) {
       // Pre-1.0 shape: a `*ResourceTypes` record of plain strings.
-      if (/ResourceTypes$/.test(name) && isRecord(value)) {
+      if (name.endsWith("ResourceTypes") && isRecord(value)) {
         for (const child of Object.values(value)) {
           if (typeof child === "string") resourceTypes.add(child);
         }
