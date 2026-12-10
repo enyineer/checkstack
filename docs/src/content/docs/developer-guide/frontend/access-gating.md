@@ -17,6 +17,59 @@ NOT hand-pick a check and restate the object type. **Derive the gate from the
 procedure.** The `accessApi` (from `@checkstack/frontend-api`, resolved with
 `useApi(accessApiRef)`) plus the gate-fused client hooks give you this.
 
+## The `Gate`: one value for every visibility decision
+
+Routes, sidebar entries, settings pages and sections and the command palette all answer "may this caller see it?" with ONE serializable value, a `Gate` from `@checkstack/common`. A gate is data, so the shell, the palette, the command backend and AI tools evaluate the same thing with `evaluateGate` without running plugin code.
+
+```ts
+type Gate =
+  | { procedure: ProcedureWithMeta } // derived from a contract procedure (preferred)
+  | { signedIn: true }               // any signed-in caller
+  | { anyRule: readonly AccessRule[] } // holds at least one global rule
+  | { managesAnyTeam: true }         // manages at least one team
+  | { inAnyTeam: true }              // member or manager of a team
+  | { public: true }                 // everyone, signed in or not
+  | { all: readonly Gate[] }         // AND
+  | { any: readonly Gate[] };        // OR
+```
+
+`{ procedure }` reads the contract: the caller passes when the procedure's `userType` admits them AND they hold its access rule, or, for a team-scoped procedure, a team grant on the type it touches (or its parent, or a sibling creator type). A procedure with no rule admits every caller its `userType` admits.
+
+```ts
+import { PUBLIC_GATE, SIGNED_IN_GATE, evaluateGate } from "@checkstack/common";
+
+// A page that calls listAutomations: global read OR a team grant on the type.
+const gate = { procedure: AutomationApi.contract.listAutomations };
+
+// Either of two surfaces, or a plain rule.
+const either = {
+  any: [
+    { procedure: incidentContract.getIncident },
+    { procedure: incidentContract.getBulkIncidentsForSystems },
+  ],
+};
+```
+
+Rules of thumb:
+
+- A route or section that calls a procedure of a team-scopable type gates on that procedure, never on the bare rule, or team-scoped users never see it. This replaces the old `accessRule` + `manageCapability` pair.
+- A gate has no negation, so a gate satisfied by the facts loaded so far is final even while the rest is loading.
+- A guest (the Anonymous role holding a rule) does not pass a `{ procedure }` gate whose `userType` is `authenticated`: the backend would reject the call. Add `{ anyRule }` inside an `any` when a rule-holding guest must pass.
+- `bun run check:manage-capabilities` audits every route and settings gate (`auditGateCapabilities`): a bare manage rule of a team-scopable resource with no procedure gate fails.
+
+In React, evaluate a gate with the access API:
+
+```tsx
+const accessApi = useApi(accessApiRef);
+const { allowed, loading } = accessApi.useGateAccess({ signedIn: true });
+
+// The facts themselves, for code that evaluates many gates at once.
+const { principal } = accessApi.useGatePrincipal();
+const visible = entries.filter((entry) => evaluateGate({ gate: entry.gate, principal }));
+```
+
+`useGateAccess` shares one principal query (rules plus manageable types), so calling it with different gates costs no extra requests.
+
 ## Prefer gate-fused hooks: the gate IS the call
 
 The strongest pattern welds authorization to the call, so the two can never
@@ -93,7 +146,7 @@ Some gates are genuinely not tied to a single procedure call - keep these:
   express) and to filter resource pickers.
 - `useCanAccessType({ accessRule, objectType, parentType? })` - the string-typed
   surface gate `useSurfaceAccess` wraps. Prefer `useSurfaceAccess` at call sites;
-  a route's `manageCapability` uses the same semantics.
+  a route's `{ procedure }` gate uses the same semantics.
 
 All of these OR the global rule with team-derived grants, so a user holding the
 global manage rule always sees everything.
@@ -238,31 +291,25 @@ result - so a mismatched frontend gate can only under-offer, never grant access.
 
 ## Gate a route and its sidebar entry
 
-A management route is otherwise gated only on its global `accessRule`, so a
-team-scoped user can neither see the nav entry nor open the page. Declare a
-`manageCapability` on the route registration; the route guard and sidebar then
-also allow it when the user can create/manage the type (or its parent) via a
-team - resolved once via `myManageableTypes`.
+A route declares one required `gate`. The route guard, the sidebar entry and the command palette all evaluate it, so a team-scoped user sees the entry exactly when the page will open for them. Gate a management route on the procedure it calls and the team capability comes with it (resolved once via `myManageableTypes`).
 
 ```ts
 // incident-frontend/src/index.tsx
 {
-  route: incidentRoutes.routes.config,
-  accessRule: incidentAccess.incident.manage,
-  // Managing a system unlocks the incidents surface for it.
-  manageCapability: {
-    objectType: incidentResourceTypes.incident,
-    parentType: catalogResourceTypes.system,
+  route: incidentRoutes.routes.overview,
+  // A grant on an incident (getIncident) or on a system
+  // (getBulkIncidentsForSystems) opens the page without the global read rule.
+  gate: {
+    any: [
+      { procedure: incidentContract.getIncident },
+      { procedure: incidentContract.getBulkIncidentsForSystems },
+    ],
   },
-  load: () => import("./pages/IncidentConfigPage").then((m) => ({ default: m.IncidentConfigPage })),
+  load: () => import("./pages/IncidentsPage").then((m) => ({ default: m.IncidentsPage })),
 }
 ```
 
-The incident plugin's single sidebar entry lives on the read-gated landing route
-(`incidentRoutes.routes.overview`), which declares the SAME `manageCapability`
-so a team-scoped manager without the read rule still sees it. The landing page
-then renders the management table or the read-only overview based on
-`useCanAccessType` - see
+The incident plugin's single sidebar entry lives on this landing route. The page then renders the management table or the read-only overview based on `useCanAccessType` - see
 [One entry per feature](/checkstack/developer-guide/frontend/routing/#one-entry-per-feature).
 
 Gate the page's own `PageLayout allowed` on `useSurfaceAccess` (pass a

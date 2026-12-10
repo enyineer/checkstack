@@ -1,16 +1,13 @@
 import { z } from "zod";
-import {
-  isAccessRuleSatisfied,
-  type AccessRule,
-  type ResourceType,
-} from "./access-utils";
 import { IaNodes, type IaNodeId } from "./ia";
-import { qualifyResourceType } from "./types";
 import type { LucideIconName } from "./icons";
+import { auditChangeLevelGate, auditGateCapabilities } from "./gate-audit";
 import {
-  resolveProcedureGate,
-  type ProcedureWithMeta,
-} from "./procedure-gate";
+  assertValidGate,
+  evaluateGate,
+  type Gate,
+  type GatePrincipal,
+} from "./gate";
 
 /**
  * Settings descriptor model (binding decision D2: settings URLs are
@@ -80,161 +77,6 @@ export const SETTINGS_GROUP_META: Readonly<
 /** Root path of the settings area. */
 export const SETTINGS_ROOT_PATH = "/settings";
 
-// ─── Gates ──────────────────────────────────────────────────────────────────
-
-/**
- * Who may see a settings page or section. Clauses are OR-combined: any
- * satisfied clause reveals it. A gate must declare at least one clause.
- *
- * Settings show only what the caller can CHANGE. An Organization or Platform
- * gate therefore names the manage-level rule (or the contract procedure that
- * WRITES), plus the team capability for a team-scopable type; never a
- * read-level rule. A read-only caller sees no such page.
- *
- * Prefer `procedure`: the gate is DERIVED from the contract procedure the
- * section loads (its access rule AND its instanceAccess mode), so the UI can
- * never drift from what the backend enforces (`.claude/rules/rlac.md`).
- */
-export interface SettingsGate {
-  /** Derive from the contract procedure the section LOADS (preferred). */
-  procedure?: ProcedureWithMeta;
-  /** A global RBAC rule. */
-  accessRule?: AccessRule;
-  /** Any of these global RBAC rules. */
-  anyAccessRule?: readonly AccessRule[];
-  /**
-   * Team capability: visible when the caller can create or manage the type
-   * (or its parent) through a team grant. REQUIRED next to a `manage`
-   * `accessRule` of a team-scopable type (checked by
-   * `bun run check:manage-capabilities`).
-   */
-  manageCapability?: { objectType: ResourceType; parentType?: ResourceType };
-  /** Any signed-in caller (personal pages). */
-  requiresAuth?: boolean;
-  /** Any member of at least one team. Read-only: prefer `managesAnyTeam`. */
-  inAnyTeam?: boolean;
-  /**
-   * The caller manages at least one team (a team manager), so they can change
-   * their team's members (e.g. Teams and access > Teams).
-   */
-  managesAnyTeam?: boolean;
-  /** Everyone, signed in or not (e.g. Appearance on anonymous instances). */
-  anonymous?: boolean;
-}
-
-/** The caller facts a gate is evaluated against. */
-export interface SettingsPrincipal {
-  isAuthenticated: boolean;
-  /** Fully-qualified granted access-rule ids (`*` for admins). */
-  accessRules: readonly string[];
-  isInAnyTeam: boolean;
-  /** The caller is a manager of at least one team (not just a member). */
-  managesAnyTeam: boolean;
-  /**
-   * Qualified resource types the caller can create or manage through a team
-   * grant (the `auth.myManageableTypes` result).
-   */
-  manageableTypes: ReadonlySet<string>;
-}
-
-function hasAnyClause(gate: SettingsGate): boolean {
-  return (
-    gate.procedure !== undefined ||
-    gate.accessRule !== undefined ||
-    (gate.anyAccessRule !== undefined && gate.anyAccessRule.length > 0) ||
-    gate.manageCapability !== undefined ||
-    gate.requiresAuth === true ||
-    gate.inAnyTeam === true ||
-    gate.managesAnyTeam === true ||
-    gate.anonymous === true
-  );
-}
-
-function procedureGateSatisfied({
-  procedure,
-  principal,
-}: {
-  procedure: ProcedureWithMeta;
-  principal: SettingsPrincipal;
-}): boolean {
-  const meta = procedure["~orpc"].meta;
-  const needsAuth =
-    meta.userType !== "public" && meta.userType !== "anonymous";
-  if (needsAuth && !principal.isAuthenticated) return false;
-  if (meta.access.length === 0) {
-    // A procedure with no rule is reachable by every caller its userType
-    // admits (e.g. a self-service, user-scoped read).
-    return true;
-  }
-  const gate = resolveProcedureGate({ procedure });
-  const ruleHeld =
-    isAccessRuleSatisfied(principal.accessRules, gate.accessRule) ||
-    (gate.parentAccessRule !== undefined &&
-      isAccessRuleSatisfied(principal.accessRules, gate.parentAccessRule));
-  if (ruleHeld) return true;
-  if (gate.kind === "global") return false;
-  // Every team-scoped mode (idParam, create, type-scoped, open) reveals the
-  // surface to a caller holding a team grant on the type (or its parent).
-  if (principal.manageableTypes.has(gate.objectType)) return true;
-  if (gate.parentType && principal.manageableTypes.has(gate.parentType)) {
-    return true;
-  }
-  return (gate.alsoAcceptCreatorOf ?? []).some((t) =>
-    principal.manageableTypes.has(t),
-  );
-}
-
-/**
- * PURE: is a settings gate satisfied for this caller? Mirrors the route guard
- * and sidebar logic so a settings page is visible exactly when the caller can
- * use it.
- */
-export function evaluateSettingsGate({
-  gate,
-  principal,
-}: {
-  gate: SettingsGate;
-  principal: SettingsPrincipal;
-}): boolean {
-  if (gate.anonymous) return true;
-  if (gate.requiresAuth && principal.isAuthenticated) return true;
-  if (gate.inAnyTeam && principal.isAuthenticated && principal.isInAnyTeam) {
-    return true;
-  }
-  if (
-    gate.managesAnyTeam &&
-    principal.isAuthenticated &&
-    principal.managesAnyTeam
-  ) {
-    return true;
-  }
-  if (
-    gate.accessRule &&
-    isAccessRuleSatisfied(principal.accessRules, gate.accessRule)
-  ) {
-    return true;
-  }
-  if (
-    gate.anyAccessRule?.some((rule) =>
-      isAccessRuleSatisfied(principal.accessRules, rule),
-    )
-  ) {
-    return true;
-  }
-  if (gate.manageCapability && principal.isAuthenticated) {
-    const { objectType, parentType } = gate.manageCapability;
-    if (principal.manageableTypes.has(objectType)) return true;
-    if (parentType && principal.manageableTypes.has(parentType)) return true;
-  }
-  if (
-    gate.procedure &&
-    procedureGateSatisfied({ procedure: gate.procedure, principal })
-  ) {
-    return true;
-  }
-  return false;
-}
-
 // ─── Descriptors ────────────────────────────────────────────────────────────
 
 /** A searchable field of a section; deep-linked with `#field-<id>`. */
@@ -251,7 +93,21 @@ export interface SettingsSectionDescriptor {
   description?: string;
   keywords?: readonly string[];
   fields?: readonly SettingsFieldDescriptor[];
-  gate: SettingsGate;
+  /**
+   * Who sees this section (see `Gate`). Settings show only what you can
+   * change: an Organization or Platform section is gated on the contract
+   * procedure that writes (`{ procedure }`), a manage-level rule, or a team
+   * capability; never a read rule.
+   */
+  gate: Gate;
+  /**
+   * The section is served by its OWN page at `/settings/<page>/<section>`
+   * (instead of a card or tab of the page body). `key` is the local route key
+   * (route id `<pluginId>.<key>`) and `legacy` the old absolute paths that
+   * redirect there. Route ids are stored (stars, findability counters), so a
+   * section that already shipped as a page keeps its key.
+   */
+  route?: SettingsRouteNames;
   /**
    * AI tools that read or change this section, as `<pluginId>.<procedure>`
    * names (e.g. `secrets.listSecrets`). Returned by `command.findSettings` so
@@ -260,6 +116,45 @@ export interface SettingsSectionDescriptor {
    */
   aiTools?: readonly string[];
   order?: number;
+}
+
+/** Naming of a route synthesized from a settings descriptor. */
+export interface SettingsRouteNames {
+  /** Local route key; the route id is `<pluginId>.<key>`. */
+  key: string;
+  /** Old absolute paths (same `:param` names) that permanently redirect here. */
+  legacy?: readonly string[];
+}
+
+/**
+ * Names of the routes a page's descriptor synthesizes. Route ids are STORED
+ * (starred pages, findability counters), so a page that already shipped keeps
+ * its keys; a new page needs none (the defaults derive from the page id).
+ */
+export interface SettingsPageRouteNames {
+  /** Key of `/settings/<id>`. Default: the page id in camelCase. */
+  page?: string;
+  /** Key of `/settings/<id>/:section`. Default: `<page key>Section`. */
+  section?: string;
+  /** Old absolute paths that redirect to the page. */
+  legacy?: readonly string[];
+}
+
+/** A sub-page of a settings page (`/settings/<page>/<path>`), `:param` allowed. */
+export interface SettingsSubRoute {
+  /** Path below the page, e.g. `/install` or `/:name`. */
+  path: string;
+  /** Breadcrumb label. */
+  label: string;
+  /** Local route key (route id `<pluginId>.<key>`). */
+  key: string;
+  legacy?: readonly string[];
+  /**
+   * Who may open the sub-page. Default: whoever may open the page (any
+   * section's gate). Set it when the sub-page needs a stricter or different
+   * rule than the page itself.
+   */
+  gate?: Gate;
 }
 
 export interface SettingsPageDescriptor {
@@ -272,12 +167,15 @@ export interface SettingsPageDescriptor {
   label: string;
   /** One line shown under the page title and in search results. */
   description: string;
-  iconName: LucideIconName;
+  /** Lucide icon of the page: sidebar landing, settings nav and palette. */
+  icon: LucideIconName;
   keywords?: readonly string[];
   order?: number;
   sections: readonly SettingsSectionDescriptor[];
-  /** Explicit sub-routes rendered by the page (`:param` segments allowed). */
-  subRoutes?: readonly { path: string; label: string }[];
+  /** Route naming and old URLs of the page route (see `settingsRoutes`). */
+  routes?: SettingsPageRouteNames;
+  /** Explicit sub-pages rendered by the page (`:param` segments allowed). */
+  subRoutes?: readonly SettingsSubRoute[];
 }
 
 /**
@@ -319,11 +217,10 @@ function validateSection({
   where: string;
 }): void {
   assertId({ value: section.id, what: `section (${where})` });
-  if (!hasAnyClause(section.gate)) {
-    throw new Error(
-      `Settings section "${where}/${section.id}" declares an empty gate: add at least one clause (procedure, accessRule, manageCapability, requiresAuth, inAnyTeam, managesAnyTeam or anonymous).`,
-    );
-  }
+  assertValidGate({
+    gate: section.gate,
+    where: `Settings section "${where}/${section.id}"`,
+  });
   const fieldIds = new Set<string>();
   for (const field of section.fields ?? []) {
     assertId({
@@ -349,11 +246,12 @@ function validateSection({
 
 /**
  * Declare a settings page. Validates ids, gates and the shared section /
- * sub-route namespace, and returns the descriptor unchanged.
+ * sub-route namespace, and returns the descriptor unchanged (with its literal
+ * type, so `settingsRouteMap` can type the route keys and their params).
  */
-export function defineSettingsPage(
-  page: SettingsPageDescriptor,
-): SettingsPageDescriptor {
+export function defineSettingsPage<const P extends SettingsPageDescriptor>(
+  page: P,
+): P {
   assertId({ value: page.id, what: "page" });
   settingsGroupSchema.parse(page.group);
   const segments = new Set<string>();
@@ -467,12 +365,12 @@ export function filterVisibleSettings({
   principal,
 }: {
   pages: readonly ResolvedSettingsPage[];
-  principal: SettingsPrincipal;
+  principal: GatePrincipal;
 }): ResolvedSettingsPage[] {
   const visible: ResolvedSettingsPage[] = [];
   for (const page of pages) {
     const sections = page.sections.filter((section) =>
-      evaluateSettingsGate({ gate: section.gate, principal }),
+      evaluateGate({ gate: section.gate, principal }),
     );
     if (sections.length > 0) visible.push({ ...page, sections });
   }
@@ -734,16 +632,15 @@ export interface SettingsCapabilityGap {
   pluginId: string;
   pageId: string;
   sectionId: string;
-  kind: "missing" | "mismatch";
+  kind: "missing";
   message: string;
 }
 
 /**
  * PURE: audit settings descriptors against the backend's team-scopable types.
  * A section gated on a `manage` rule of a team-scopable type must ALSO reveal
- * itself to team-scoped managers: either through a contract `procedure` gate
- * (which derives the team capability itself) or a `manageCapability` naming
- * that type. A `manageCapability` naming a different type is a mismatch.
+ * itself to team-scoped managers: gate on the contract `procedure` it writes
+ * with, which derives the team capability itself.
  */
 export function auditSettingsCapabilities({
   pages,
@@ -755,37 +652,17 @@ export function auditSettingsCapabilities({
   const gaps: SettingsCapabilityGap[] = [];
   for (const page of pages) {
     for (const section of page.sections) {
-      const { gate } = section;
-      const rules = [
-        ...(gate.accessRule ? [gate.accessRule] : []),
-        ...(gate.anyAccessRule ?? []),
-      ];
-      for (const rule of rules) {
-        if (rule.level !== "manage") continue;
-        const type = qualifyResourceType(rule.pluginId, rule.resource);
-        if (!teamScopableTypes.has(type)) continue;
-        const where = `settings section "${page.id}/${section.id}"`;
-        if (gate.manageCapability) {
-          const declared = gate.manageCapability.objectType as string;
-          const parent = gate.manageCapability.parentType as string | undefined;
-          if (declared !== type && parent !== type) {
-            gaps.push({
-              pluginId: page.pluginId,
-              pageId: page.id,
-              sectionId: section.id,
-              kind: "mismatch",
-              message: `${where} is gated on "${rule.pluginId}.${rule.id}" (${type}) but its manageCapability names "${declared}".`,
-            });
-          }
-          continue;
-        }
-        if (gate.procedure) continue;
+      for (const gap of auditGateCapabilities({
+        gate: section.gate,
+        teamScopableTypes,
+        where: `settings section "${page.id}/${section.id}"`,
+      })) {
         gaps.push({
           pluginId: page.pluginId,
           pageId: page.id,
           sectionId: section.id,
           kind: "missing",
-          message: `${where} is gated on the team-scopable manage rule "${rule.pluginId}.${rule.id}" (${type}) without a procedure gate or manageCapability, so team-scoped managers never see it. Add manageCapability: { objectType: <${type} constant> } or gate on the contract procedure.`,
+          message: gap.message,
         });
       }
     }
@@ -841,35 +718,8 @@ export function auditSettingsChangeGates({
   for (const { pluginId, pageId, section } of targets) {
     const group = groupByPage.get(pageId);
     if (group === undefined || group === SettingsGroups.personal) continue;
-    const { gate } = section;
     const where = `settings section "${pageId}/${section.id}"`;
-    const problems: string[] = [];
-    for (const rule of [
-      ...(gate.accessRule ? [gate.accessRule] : []),
-      ...(gate.anyAccessRule ?? []),
-    ]) {
-      if (rule.level === "read") {
-        problems.push(
-          `gated on the read-level rule "${rule.pluginId}.${rule.id}"`,
-        );
-      }
-    }
-    if (gate.procedure) {
-      const meta = gate.procedure["~orpc"].meta;
-      if (meta.access.length === 0) {
-        problems.push("gated on a procedure with no access rule (open to everyone)");
-      } else {
-        const resolved = resolveProcedureGate({ procedure: gate.procedure });
-        if (resolved.accessRule.level === "read") {
-          problems.push(
-            `gated on a procedure whose rule "${resolved.accessRule.pluginId}.${resolved.accessRule.id}" is read-level`,
-          );
-        }
-      }
-    }
-    if (gate.inAnyTeam) problems.push("gated on team membership (inAnyTeam)");
-    if (gate.requiresAuth) problems.push("gated on requiresAuth");
-    if (gate.anonymous) problems.push("gated on anonymous");
+    const problems = auditChangeLevelGate({ gate: section.gate });
     for (const problem of problems) {
       gaps.push({
         pluginId,

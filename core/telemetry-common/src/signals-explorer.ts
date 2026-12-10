@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { createSlot } from "@checkstack/frontend-api";
-import type { AccessRule, ResourceType } from "@checkstack/common";
+import {
+  defineAccessRule,
+  type AccessRule,
+  type Gate,
+  type ResourceType,
+} from "@checkstack/common";
 import type { StreamScopeInput } from "./multi-stream";
 
 /**
@@ -465,32 +470,33 @@ export function resolveSignalsTab<T extends { kind: string; order: number }>({
 
 /**
  * Access resource every stream plugin (logs, metrics, traces) names its rules
- * after: `defineResource(meta, "stream", ...)`, so its rules are `<pluginId>.stream.read`
- * and `<pluginId>.stream.manage`. The Signals explorer relies on it to know,
- * without importing any stream plugin, whether a visitor may read a tab.
+ * after: `defineResource(meta, "stream", ...)`, so its read rule is
+ * `<pluginId>.stream.read`. The Signals explorer names those rules by id to
+ * know, without importing any stream plugin, whether a visitor may read a tab.
  */
 export const STREAM_ACCESS_RESOURCE = "stream";
 
-const STREAM_RULE_PATTERN = new RegExp(
-  String.raw`^[a-z0-9-]+\.${STREAM_ACCESS_RESOURCE}\.(read|manage)$`,
+/** The stream plugins the explorer has tabs for, by plugin id (see `SignalsExplorerTabSlot`). */
+const STREAM_PLUGIN_IDS = ["logstream", "metricstream", "tracestream"] as const;
+
+const streamReadRules: AccessRule[] = STREAM_PLUGIN_IDS.map((pluginId) =>
+  defineAccessRule(
+    { pluginId },
+    {
+      resource: STREAM_ACCESS_RESOURCE,
+      level: "read",
+      description: `Read ${pluginId} streams`,
+    },
+  ),
 );
 
 /**
- * Whether the Explore > Signals nav entry is shown. Each tab gates itself on
- * its stream type (the global rule OR a team grant), so the entry shows when
- * the visitor holds any stream plugin's rule, holds every rule (`*`), or is in
- * a team (whose grants the page resolves per tab). An anonymous visitor whose
- * role holds no stream rule never sees it.
+ * Who sees Explore > Signals. Each tab gates itself on its stream type (the
+ * global rule OR a team grant), so the page opens, and the entry shows, when
+ * the visitor holds a stream plugin's read rule (a manage rule or `*` implies
+ * it) or is in a team (whose grants the page resolves per tab). An anonymous
+ * visitor whose role holds no stream rule never sees it.
  */
-export function canSeeSignalsExplorer({
-  accessRules,
-  isInAnyTeam,
-}: {
-  accessRules: readonly string[];
-  isInAnyTeam: boolean;
-}): boolean {
-  if (isInAnyTeam) return true;
-  return accessRules.some(
-    (rule) => rule === "*" || STREAM_RULE_PATTERN.test(rule),
-  );
-}
+export const SIGNALS_EXPLORER_GATE: Gate = {
+  any: [{ anyRule: streamReadRules }, { inAnyTeam: true }],
+};

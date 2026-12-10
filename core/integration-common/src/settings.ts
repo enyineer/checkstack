@@ -14,7 +14,8 @@ export const integrationSettingsPage = defineSettingsPage({
   label: "Integrations",
   description:
     "Connections to Jira, Slack, webhooks and other systems that automations use.",
-  iconName: "Webhook",
+  icon: "Webhook",
+  routes: { page: "list", legacy: ["/integration"] },
   keywords: ["connections", "providers", "jira", "slack", "webhooks"],
   order: 4,
   sections: [
@@ -23,7 +24,7 @@ export const integrationSettingsPage = defineSettingsPage({
       label: "Providers",
       description: "Integration providers and their configured connections.",
       keywords: ["connection", "test connection", "credentials"],
-      gate: { accessRule: integrationAccess.manage },
+      gate: { anyRule: [integrationAccess.manage] },
       aiTools: [
         "integration.listProviders",
         "integration.listConnections",
@@ -34,5 +35,12 @@ export const integrationSettingsPage = defineSettingsPage({
       ],
     },
   ],
-  subRoutes: [{ path: ":providerId", label: "Connections" }],
+  subRoutes: [
+    {
+      path: "/:providerId",
+      label: "Connections",
+      key: "connections",
+      legacy: ["/integration/connections/:providerId"],
+    },
+  ],
 });

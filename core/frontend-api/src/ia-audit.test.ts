@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import {
   createRoutes,
   IaNodes,
+  PUBLIC_GATE,
+  defineSettingsPage,
   type IaNodeId,
   type RouteDefinition,
 } from "@checkstack/common";
@@ -13,11 +15,16 @@ function plugin({
   routes,
 }: {
   pluginId: string;
-  routes: Array<Omit<PluginRoute, "element" | "load">>;
+  routes: Array<{ route: RouteDefinition; chrome?: PluginRoute["chrome"] }>;
 }): FrontendPlugin {
   return {
     metadata: { pluginId },
-    routes: routes.map((route) => ({ ...route, element: null })),
+    routes: routes.map(({ route, chrome }): PluginRoute => ({
+      route,
+      gate: PUBLIC_GATE,
+      element: null,
+      ...(chrome === undefined ? {} : { chrome }),
+    })),
   };
 }
 
@@ -30,12 +37,12 @@ const good = createRoutes(
   {
     overview: {
       path: "/",
-      ia: { parent: IaNodes.incidents, label: "Incidents" },
+      ia: { parent: IaNodes.incidents, label: "Incidents", icon: "CircleAlert" },
       legacy: ["/incident"],
     },
     detail: {
       path: "/:incidentId",
-      ia: { parentRoute: "incident.overview", label: "Incident" },
+      ia: { parentRoute: "overview", label: "Incident" },
     },
   },
   { mount: "/incidents" },
@@ -48,46 +55,49 @@ describe("auditIaPlacement", () => {
         plugins: [
           plugin({
             pluginId: "incident",
-            routes: [
-              { route: good.routes.overview, nav: { icon: () => null } },
-              { route: good.routes.detail },
-            ],
+            routes: [{ route: good.routes.overview }, { route: good.routes.detail }],
           }),
         ],
       }),
     ).toEqual([]);
   });
 
-  it("reports a route without ia", () => {
-    const routes = createRoutes("thirdparty", { list: "/" });
-    expect(
-      kinds(
-        auditIaPlacement({
-          plugins: [
-            plugin({ pluginId: "thirdparty", routes: [{ route: routes.routes.list }] }),
-          ],
-        }),
-      ),
-    ).toEqual(["missing-ia"]);
-  });
-
   it("reports unknown parents and cycles", () => {
-    const routes = createRoutes("thirdparty", {
-      a: {
-        path: "/a",
-        ia: { parent: "custom-level1" as IaNodeId, label: "A" },
-      },
-      b: { path: "/b", ia: { parentRoute: "nope.route", label: "B" } },
-      c: { path: "/c", ia: { parentRoute: "thirdparty.d", label: "C" } },
-      d: { path: "/d", ia: { parentRoute: "thirdparty.c", label: "D" } },
+    // Hand-built definitions: the types refuse these placements in createRoutes.
+    const make = ({
+      key,
+      ia,
+    }: {
+      key: string;
+      ia: RouteDefinition["ia"];
+    }): RouteDefinition => ({
+      id: `thirdparty.${key}`,
+      pluginId: "thirdparty",
+      path: `/${key}`,
+      params: [],
+      fullPath: `/thirdparty/${key}`,
+      ia,
     });
+    const routes = [
+      make({
+        key: "a",
+        ia: {
+          parent: "custom-level1" as IaNodeId,
+          label: "A",
+          icon: "Boxes",
+        },
+      }),
+      make({ key: "b", ia: { parentRoute: "nope.route", label: "B" } }),
+      make({ key: "c", ia: { parentRoute: "thirdparty.d", label: "C" } }),
+      make({ key: "d", ia: { parentRoute: "thirdparty.c", label: "D" } }),
+    ];
     expect(
       kinds(
         auditIaPlacement({
           plugins: [
             plugin({
               pluginId: "thirdparty",
-              routes: Object.values(routes.routes).map((route) => ({ route })),
+              routes: routes.map((route) => ({ route })),
             }),
           ],
         }),
@@ -102,7 +112,10 @@ describe("auditIaPlacement", () => {
 
   it("reports duplicate paths and legacy paths shadowing canonical ones across plugins", () => {
     const a = createRoutes("a", {
-      x: { path: "/x", ia: { parent: IaNodes.explore, label: "X" } },
+      x: {
+        path: "/x",
+        ia: { parent: IaNodes.explore, label: "X", icon: "Compass" },
+      },
     });
     const clash: RouteDefinition = {
       id: "b.x",
@@ -110,7 +123,7 @@ describe("auditIaPlacement", () => {
       path: "/x",
       params: [],
       fullPath: "/a/x",
-      ia: { parent: IaNodes.explore, label: "Y" },
+      ia: { parent: IaNodes.explore, label: "Y", icon: "Compass" },
       legacy: ["/a/x"],
     };
     const gaps = auditIaPlacement({
@@ -130,7 +143,11 @@ describe("auditIaPlacement", () => {
     const routes = createRoutes("thirdparty", {
       config: {
         path: "/config",
-        ia: { parent: IaNodes.settingsPlatform, label: "Config" },
+        ia: {
+          parent: IaNodes.settingsPlatform,
+          label: "Config",
+          icon: "Settings",
+        },
       },
     });
     const plugins = [
@@ -142,7 +159,7 @@ describe("auditIaPlacement", () => {
     ).toEqual([]);
   });
 
-  it("reports title-case labels and a nav icon on an unlisted route", () => {
+  it("reports title-case labels", () => {
     const routes = createRoutes("thirdparty", {
       list: {
         path: "/",
@@ -155,12 +172,12 @@ describe("auditIaPlacement", () => {
           plugins: [
             plugin({
               pluginId: "thirdparty",
-              routes: [{ route: routes.routes.list, nav: { icon: () => null } }],
+              routes: [{ route: routes.routes.list }],
             }),
           ],
         }),
       ),
-    ).toEqual(["nav-without-listed", "not-sentence-case"]);
+    ).toEqual(["not-sentence-case"]);
   });
 
   it("exempt routes need no label", () => {
@@ -178,38 +195,27 @@ describe("auditIaPlacement", () => {
       }),
     ).toEqual([]);
   });
-});
 
-describe("settings group check", () => {
-  function devTools(parent: IaNodeId) {
-    const routes = createRoutes("api-docs", {
-      docs: { path: "/developer", ia: { parent, label: "Developer tools" } },
-    }, { mount: "/settings" });
-    return [plugin({ pluginId: "api-docs", routes: [{ route: routes.routes.docs }] })];
-  }
-  const page = {
-    pluginId: "api-docs",
-    id: "developer",
-    label: "Developer tools",
-    group: "personal" as const,
-  };
-
-  it("accepts a page whose menu group matches its route's section", () => {
-    expect(
-      auditIaPlacement({
-        plugins: devTools(IaNodes.settingsPersonal),
-        settingsPages: [page],
-      }),
-    ).toEqual([]);
-  });
-
-  it("reports a page whose menu group and route section disagree", () => {
-    const gaps = auditIaPlacement({
-      plugins: devTools(IaNodes.settingsPlatform),
-      settingsPages: [page],
+  it("audits the routes synthesized from a settings page like any other", () => {
+    const page = defineSettingsPage({
+      pluginId: "api-docs",
+      id: "developer",
+      group: "personal",
+      label: "Developer Tools",
+      description: "d",
+      icon: "Code",
+      sections: [{ id: "docs", label: "Docs", gate: { signedIn: true } }],
     });
-    expect(kinds(gaps)).toEqual(["settings-group-mismatch"]);
-    expect(gaps[0]?.message).toContain("Developer tools");
+    const gaps = auditIaPlacement({
+      plugins: [
+        {
+          metadata: { pluginId: "api-docs" },
+          settings: { pages: [{ descriptor: page, load: async () => ({ default: () => null }) }] },
+        },
+      ],
+    });
+    // The page route and its synthesized `:section` route share the label.
+    expect(kinds(gaps)).toEqual(["not-sentence-case", "not-sentence-case"]);
   });
 });
 

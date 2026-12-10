@@ -9,6 +9,7 @@ import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-fr
 import { tracestreamSystemHubExtensions } from "./system-hub";
 import {
   tracestreamRoutes,
+  tracestreamContract,
   pluginMetadata,
   tracestreamAccess,
   tracestreamResourceTypes,
@@ -108,34 +109,35 @@ export default createFrontendPlugin({
     // error rate, latency and trace lists. The query editor is lazy.
     tracesDashboardDataSource,
   ],
-  // Settings > Organization > Telemetry > streams: the list route above is
-  // the section's own page, so the contribution has no `load`.
-  settings: { sections: [{ contribution: tracestreamSettingsSection }] },
-  routes: [
-    {
-      route: tracestreamRoutes.routes.home,
-      load: () =>
+  // Settings > Organization > Telemetry > streams: the section is served on its
+  // own page (`tracestreamRoutes.routes.home`), gated by the section's gate. The list
+  // opens for `manage` (or a team owner/editor/creator grant); create, tokens
+  // and settings stay gated per-action inside. Read-only callers use the
+  // stream detail pages and the Signals explorer.
+  settings: {
+    sections: [
+      {
+        contribution: tracestreamSettingsSection,
+        load: () =>
         import("./pages/TraceStreamListPage").then((m) => ({
           default: m.TraceStreamListPage,
         })),
-      // The list is a settings surface: `manage` (or a team owner/editor/creator
-      // grant) opens it; create/tokens/settings stay gated per-action inside.
-      // Read-only callers use the stream detail pages and the Signals explorer.
-      // The objectType MUST be the team-scopable type - the CI guard checks it.
-      accessRule: tracestreamAccess.manage,
-      manageCapability: {
-        objectType: tracestreamResourceTypes.stream,
       },
-    },
+    ],
+  },
+  routes: [
     {
       route: tracestreamRoutes.routes.detail,
       load: () =>
         import("./pages/TraceStreamDetailPage").then((m) => ({
           default: m.TraceStreamDetailPage,
         })),
-      accessRule: tracestreamAccess.read,
-      manageCapability: {
-        objectType: tracestreamResourceTypes.stream,
+      // Read, or a team grant on streams (what the detail page needs).
+      gate: {
+        any: [
+          { anyRule: [tracestreamAccess.read] },
+          { procedure: tracestreamContract.createStream },
+        ],
       },
     },
   ],

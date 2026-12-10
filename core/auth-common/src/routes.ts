@@ -1,9 +1,15 @@
 import {
   createRoutes,
-  IaNodes,
   mergeRoutes,
   resolveRoute,
+  settingsRouteMap,
 } from "@checkstack/common";
+import {
+  accessSettingsPage,
+  apiTokensSettingsPage,
+  profileSettingsPage,
+  signInSettingsPage,
+} from "./settings";
 
 const AUTH_FLOW = {
   exempt: "auth-flow",
@@ -15,8 +21,7 @@ const AUTH_FLOW = {
  * (emailed links and the OAuth consent page must never move); profile and
  * access management are Settings pages.
  */
-export const authRoutes = mergeRoutes(
-  createRoutes("auth", {
+const authFlowRoutes = createRoutes("auth", {
     login: { path: "/login", ia: AUTH_FLOW },
     register: { path: "/register", ia: AUTH_FLOW },
     error: { path: "/error", ia: AUTH_FLOW },
@@ -31,118 +36,21 @@ export const authRoutes = mergeRoutes(
      * `/api/auth/oauth2/consent` and follows the returned `redirectURI`.
      */
     oauthConsent: { path: "/oauth-consent", ia: AUTH_FLOW },
-  }),
-  createRoutes(
-    "auth",
-    {
-      /**
-       * Settings > Organization > Teams and access. Sections (teams, users,
-       * roles, applications) are `/settings/access/<section>`. The old
-       * `/auth/settings?tab=` URLs are function redirects (see
-       * `authSettingsRedirect`), because the target depends on the tab.
-       */
-      settings: {
-        path: "/access",
-        ia: {
-          parent: IaNodes.settingsOrganization,
-          label: "Teams and access",
-          order: 0,
-          keywords: [
-            "users",
-            "roles",
-            "permissions",
-            "teams",
-            "applications",
-            "guests",
-            "capabilities",
-          ],
-          sections: [
-            { id: "teams", label: "Teams" },
-            { id: "users", label: "Users" },
-            { id: "roles", label: "Roles" },
-            { id: "guests", label: "Guest access" },
-            { id: "applications", label: "Applications" },
-            { id: "checker", label: "Access checker" },
-          ],
-        },
-      },
-      accessSection: {
-        path: "/access/:section",
-        ia: {
-          parent: IaNodes.settingsOrganization,
-          label: "Teams and access",
-          listed: false,
-        },
-      },
-      teams: {
-        path: "/access/teams",
-        ia: {
-          parent: IaNodes.settingsOrganization,
-          label: "Teams",
-          listed: false,
-          keywords: ["members", "grants", "ownership"],
-        },
-        legacy: ["/auth/teams"],
-      },
-      /** Settings > Organization > Sign-in: strategies, registration, MCP server. */
-      signIn: {
-        path: "/sign-in",
-        ia: {
-          parent: IaNodes.settingsOrganization,
-          label: "Sign-in",
-          order: 1,
-          keywords: ["SSO", "SAML", "LDAP", "OAuth", "registration", "MCP"],
-          sections: [
-            { id: "strategies", label: "Sign-in strategies" },
-            { id: "registration", label: "Registration" },
-            { id: "mcp", label: "MCP server" },
-          ],
-        },
-      },
-      signInSection: {
-        path: "/sign-in/:section",
-        ia: {
-          parent: IaNodes.settingsOrganization,
-          label: "Sign-in",
-          listed: false,
-        },
-      },
-      profile: {
-        path: "/profile",
-        ia: {
-          parent: IaNodes.settingsPersonal,
-          label: "Profile",
-          order: 0,
-          keywords: ["account", "name", "email", "sessions"],
-        },
-        legacy: ["/auth/profile"],
-      },
-      profileSection: {
-        path: "/profile/:section",
-        ia: {
-          parent: IaNodes.settingsPersonal,
-          label: "Profile",
-          listed: false,
-        },
-      },
-      changePassword: {
-        path: "/profile/password",
-        ia: { parentRoute: "auth.profile", label: "Change password" },
-        legacy: ["/auth/change-password"],
-      },
-      /** Settings > Personal > API tokens (personal access tokens). */
-      apiTokens: {
-        path: "/api-tokens",
-        ia: {
-          parent: IaNodes.settingsPersonal,
-          label: "API tokens",
-          order: 3,
-          keywords: ["personal access token", "PAT", "API key"],
-        },
-      },
-    },
-    { mount: "/settings" },
+});
+
+// The settings pages' routes come from their descriptors (see `settings.ts`):
+// /settings/profile, /settings/api-tokens, /settings/access (+ /teams),
+// /settings/sign-in. The old `/auth/settings?tab=` URLs are function redirects
+// (see `authSettingsRedirect`).
+export const authRoutes = mergeRoutes(
+  mergeRoutes(
+    mergeRoutes(
+      mergeRoutes(authFlowRoutes, settingsRouteMap(profileSettingsPage)),
+      settingsRouteMap(apiTokensSettingsPage),
+    ),
+    settingsRouteMap(accessSettingsPage),
   ),
+  settingsRouteMap(signInSettingsPage),
 );
 
 /**

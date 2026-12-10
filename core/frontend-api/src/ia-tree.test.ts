@@ -12,12 +12,12 @@ const routes: IaRouteInfo[] = [
   {
     id: "healthcheck.config",
     path: "/health-checks",
-    ia: { parent: IaNodes.monitors, label: "Health checks", order: 0 },
+    ia: { icon: "Boxes", parent: IaNodes.monitors, label: "Health checks", order: 0 },
   },
   {
     id: "slo.overview",
     path: "/slos",
-    ia: { parent: IaNodes.monitors, label: "SLOs", order: 1 },
+    ia: { icon: "Boxes", parent: IaNodes.monitors, label: "SLOs", order: 1 },
   },
   {
     id: "healthcheck.history",
@@ -27,7 +27,7 @@ const routes: IaRouteInfo[] = [
   {
     id: "catalog.home",
     path: "/systems",
-    ia: { parent: IaNodes.systems, label: "Systems" },
+    ia: { icon: "Boxes", parent: IaNodes.systems, label: "Systems" },
   },
   {
     id: "catalog.systemDetail",
@@ -42,7 +42,7 @@ const routes: IaRouteInfo[] = [
   {
     id: "secrets.home",
     path: "/settings/secrets",
-    ia: { parent: IaNodes.settingsOrganization, label: "Secrets" },
+    ia: { icon: "Boxes", parent: IaNodes.settingsOrganization, label: "Secrets" },
   },
   {
     id: "notification.home",

@@ -9,15 +9,13 @@ import { IaNodes } from "@checkstack/common";
 import {
   incidentRoutes,
   pluginMetadata,
-  incidentAccess,
+  incidentContract,
   incidentResourceTypes,
   IncidentDetailsSlot,
 } from "@checkstack/incident-common";
 import {
   SystemStateBadgesSlot,
-  catalogResourceTypes,
 } from "@checkstack/catalog-common";
-import { AlertTriangle } from "lucide-react";
 import { incidentSystemHubExtensions } from "./system-hub";
 import { IncidentMentionRegistrar } from "./components/IncidentMentionRegistrar";
 import { incidentMention } from "./utils/mentions";
@@ -38,21 +36,19 @@ export default createFrontendPlugin({
     {
       // The ONE incidents page. Read-gated, so it shows logged-out
       // (anonymous holds `incident.read` by default); the management controls
-      // are layered on per capability (see IncidentsPage). The
-      // manageCapability lets a team-scoped manager without the read rule
-      // reach it too.
+      // are layered on per capability (see IncidentsPage). A team-scoped
+      // manager without the read rule reaches it too: a grant on an incident
+      // (`getIncident`) or on a system (`getBulkIncidentsForSystems`).
       route: incidentRoutes.routes.overview,
       load: () =>
         import("./pages/IncidentsPage").then((m) => ({
           default: m.IncidentsPage,
         })),
-      accessRule: incidentAccess.incident.read,
-      manageCapability: {
-        objectType: incidentResourceTypes.incident,
-        parentType: catalogResourceTypes.system,
-      },
-      nav: {
-        icon: AlertTriangle,
+      gate: {
+        any: [
+          { procedure: incidentContract.getIncident },
+          { procedure: incidentContract.getBulkIncidentsForSystems },
+        ],
       },
     },
     {
@@ -66,11 +62,10 @@ export default createFrontendPlugin({
         idParam: "incidentId",
       },
       // Read-gated; the anonymous role holds this by default (isPublic) but an
-      // admin can revoke it, so the route guard always checks the actual grant.
-      accessRule: incidentAccess.incident.read,
-      // `getIncident` is object-scoped: a team grant on THIS incident opens
-      // it without the global read rule.
-      manageCapability: { objectType: incidentResourceTypes.incident },
+      // admin can revoke it, so the route guard always checks the actual
+      // grant. `getIncident` is object-scoped: a team grant on THIS incident
+      // opens it without the global read rule.
+      gate: { procedure: incidentContract.getIncident },
     },
   ],
   tour: { contribution: incidentTourContribution },

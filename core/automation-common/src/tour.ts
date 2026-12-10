@@ -2,7 +2,7 @@ import { defineTourContribution, defineTourChapter } from "@checkstack/tips-comm
 import { pluginMetadata } from "./plugin-metadata";
 import { automationContract } from "./rpc-contract";
 import { automationRoutes } from "./routes";
-import { resolveRoute } from "@checkstack/common";
+import { IaNodes, navAnchor, resolveRoute } from "@checkstack/common";
 
 
 /** Tour chapters this plugin owns (see `@checkstack/tips-common` `defineTourChapter`). */
@@ -26,14 +26,14 @@ export const automationTourContribution = defineTourContribution({
         id: "list",
         title: "Open automations",
         text: "Automations lists every automation with its trigger, whether it is on and its recent runs.",
-        anchor: "nav:node:automations",
+        anchor: navAnchor(IaNodes.automations),
         route: automationRoutes.routes.list,
       },
       {
         id: "runs",
         title: "Read a run",
         text: "Open a run to see which steps ran, what they received and why a step was skipped or failed.",
-        anchor: "nav:node:automations",
+        anchor: navAnchor(IaNodes.automations),
       },
       ],
     },
@@ -46,7 +46,7 @@ export const automationTourContribution = defineTourContribution({
         id: "run",
         title: "Run one now",
         text: "Start an automation manually when you need it, and cancel a run that is still going.",
-        anchor: "nav:node:automations",
+        anchor: navAnchor(IaNodes.automations),
       },
 ],
     },
@@ -59,14 +59,14 @@ export const automationTourContribution = defineTourContribution({
         id: "create",
         title: "Start from a template",
         text: "Pick a template or start blank, choose a trigger, then add the actions it should take.",
-        anchor: "nav:node:automations",
+        anchor: navAnchor(IaNodes.automations),
         action: { label: "Open automations", gate: automationContract.createAutomation, href: resolveRoute(automationRoutes.routes.list) },
       },
 {
         id: "test",
         title: "Test before you turn it on",
         text: "Run the automation against a sample event, read the run, and switch it on once it does what you expect.",
-        anchor: "nav:node:automations",
+        anchor: navAnchor(IaNodes.automations),
       },
 ],
     },

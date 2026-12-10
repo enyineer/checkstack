@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { defineResource, defineSettingsPage, defineSettingsSection, type SettingsPrincipal } from "@checkstack/common";
+import { defineResource, defineSettingsPage, defineSettingsSection, type GatePrincipal } from "@checkstack/common";
 import {
   clearSettingsRegistry,
   collectGateResourceTypes,
@@ -18,15 +18,23 @@ const secretsPage = defineSettingsPage({
   group: "organization",
   label: "Secrets",
   description: "Credentials used by checks and automations",
-  iconName: "KeyRound",
+  icon: "KeyRound",
   keywords: ["vault"],
   sections: [
     {
       id: "list",
       label: "Secrets",
       gate: {
-        accessRule: secretAccess.manage,
-        manageCapability: { objectType: SECRET_TYPE },
+        procedure: {
+          "~orpc": {
+            meta: {
+              userType: "authenticated",
+              operationType: "mutation",
+              access: [secretAccess.manage],
+              instanceAccess: { by: "type" },
+            },
+          },
+        },
       },
       fields: [{ id: "rotate-every-days", label: "Rotation interval" }],
       aiTools: ["secrets.listSecrets", "secrets.getSecretUsage"],
@@ -34,7 +42,7 @@ const secretsPage = defineSettingsPage({
     {
       id: "storage",
       label: "Storage",
-      gate: { accessRule: secretAccess.manage },
+      gate: { anyRule: [secretAccess.manage] },
       aiTools: ["secrets.getBackendConfig"],
     },
   ],
@@ -46,13 +54,13 @@ const tokensPage = defineSettingsPage({
   group: "personal",
   label: "API tokens",
   description: "Personal access tokens",
-  iconName: "KeySquare",
-  sections: [{ id: "tokens", label: "Tokens", gate: { requiresAuth: true } }],
+  icon: "KeySquare",
+  sections: [{ id: "tokens", label: "Tokens", gate: { signedIn: true } }],
 });
 
 function principal(
-  overrides: Partial<SettingsPrincipal> = {},
-): SettingsPrincipal {
+  overrides: Partial<GatePrincipal> = {},
+): GatePrincipal {
   return {
     isAuthenticated: true,
     accessRules: [],
@@ -83,7 +91,7 @@ describe("settings registry", () => {
           section: {
             id: "gitops-usage",
             label: "Used by GitOps",
-            gate: { requiresAuth: true },
+            gate: { signedIn: true },
           },
         }),
       ],
@@ -158,7 +166,7 @@ describe("findVisibleSettings", () => {
       group: "organization",
       label: "Teams and access",
       description: "Teams and what they own",
-      iconName: "Users",
+      icon: "Users",
       sections: [
         { id: "teams", label: "Teams", gate: { managesAnyTeam: true } },
       ],

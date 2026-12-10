@@ -2,7 +2,7 @@ import { defineTourContribution, defineTourChapter } from "@checkstack/tips-comm
 import { pluginMetadata } from "./plugin-metadata";
 import { incidentContract } from "./rpc-contract";
 import { incidentRoutes } from "./routes";
-import { resolveRoute } from "@checkstack/common";
+import { IaNodes, navAnchor, resolveRoute } from "@checkstack/common";
 
 
 /** Tour chapters this plugin owns (see `@checkstack/tips-common` `defineTourChapter`). */
@@ -26,14 +26,14 @@ export const incidentTourContribution = defineTourContribution({
         id: "list",
         title: "Open incidents",
         text: "Incidents lists open and past incidents with the systems they affect.",
-        anchor: "nav:node:incidents",
+        anchor: navAnchor(IaNodes.incidents),
         route: incidentRoutes.routes.overview,
       },
       {
         id: "updates",
         title: "Read the updates",
         text: "Open an incident to read its timeline: what happened, what was done, and when it was resolved.",
-        anchor: "nav:node:incidents",
+        anchor: navAnchor(IaNodes.incidents),
       },
       ],
     },
@@ -46,7 +46,7 @@ export const incidentTourContribution = defineTourContribution({
         id: "declare",
         title: "Declare an incident",
         text: "Incidents are opened by people, not automatically. Give it a title, a severity and the systems it affects.",
-        anchor: "nav:node:incidents",
+        anchor: navAnchor(IaNodes.incidents),
         route: incidentRoutes.routes.overview,
         action: { label: "Open incidents", gate: incidentContract.createIncident, href: resolveRoute(incidentRoutes.routes.overview) },
       },
@@ -54,13 +54,13 @@ export const incidentTourContribution = defineTourContribution({
         id: "update",
         title: "Post updates",
         text: "Add an update whenever something changes, so everyone follows along without asking.",
-        anchor: "nav:node:incidents",
+        anchor: navAnchor(IaNodes.incidents),
       },
       {
         id: "resolve",
         title: "Resolve it",
         text: "Resolve the incident when the problem is over. The timeline stays as the record.",
-        anchor: "nav:node:incidents",
+        anchor: navAnchor(IaNodes.incidents),
       },
       ],
     },

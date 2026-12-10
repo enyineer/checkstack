@@ -1,11 +1,11 @@
 import { defineSettingsSection } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
-import { logstreamAccess, logstreamResourceTypes } from "./access";
+import { logstreamContract } from "./rpc-contract";
 
 /**
  * Settings > Organization > Telemetry > Log streams, contributed to the
  * telemetry plugin's `telemetry` page by id. The section owns its route
- * (`logstreamRoutes.routes.home`), so it has no `load` on the frontend.
+ * (`logstreamRoutes.routes.home`); its body is the frontend's section `load`.
  */
 export const logstreamSettingsSection = defineSettingsSection({
   pageId: "telemetry",
@@ -15,9 +15,10 @@ export const logstreamSettingsSection = defineSettingsSection({
     label: "Log streams",
     description: "Log streams you can change, with their ingest tokens and sources.",
     keywords: ["logs", "ingest", "stream", "token"],
-    gate: {
-      accessRule: logstreamAccess.manage,
-      manageCapability: { objectType: logstreamResourceTypes.stream },
+    gate: { procedure: logstreamContract.createStream },
+    route: {
+      key: "home",
+      legacy: ["/logstream", "/signals/logs/streams"],
     },
     aiTools: [
       "logstream.listStreams",

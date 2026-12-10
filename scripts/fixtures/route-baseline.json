@@ -1,0 +1,1114 @@
+{
+ "source": "53b0d8af7",
+ "routes": [
+  {
+   "id": "about.page",
+   "path": "/settings/about",
+   "legacy": [
+    "/about"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings"
+   }
+  },
+  {
+   "id": "ai.chat",
+   "path": "/assistant",
+   "legacy": [
+    "/ai/chat"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "automations"
+   }
+  },
+  {
+   "id": "ai.memories",
+   "path": "/automations/assistant/memory",
+   "legacy": [
+    "/ai/memories"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "automations"
+   }
+  },
+  {
+   "id": "ai.skills",
+   "path": "/automations/assistant/skills",
+   "legacy": [
+    "/ai/skills"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "automations"
+   }
+  },
+  {
+   "id": "announcement.manage",
+   "path": "/settings/announcements",
+   "legacy": [
+    "/announcement/manage"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "anomaly.index",
+   "path": "/anomalies",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "monitors"
+   }
+  },
+  {
+   "id": "api-docs.docs",
+   "path": "/settings/developer",
+   "legacy": [
+    "/api-docs"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.personal"
+   }
+  },
+  {
+   "id": "api-docs.section",
+   "path": "/settings/developer/:section",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.personal"
+   }
+  },
+  {
+   "id": "auth.accessSection",
+   "path": "/settings/access/:section",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "auth.apiTokens",
+   "path": "/settings/api-tokens",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.personal"
+   }
+  },
+  {
+   "id": "auth.changePassword",
+   "path": "/settings/profile/password",
+   "legacy": [
+    "/auth/change-password"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "auth.profile"
+   }
+  },
+  {
+   "id": "auth.error",
+   "path": "/auth/error",
+   "legacy": [],
+   "chrome": "minimal",
+   "listed": false,
+   "placement": {
+    "exempt": "auth-flow"
+   }
+  },
+  {
+   "id": "auth.forgotPassword",
+   "path": "/auth/forgot-password",
+   "legacy": [],
+   "chrome": "minimal",
+   "listed": false,
+   "placement": {
+    "exempt": "auth-flow"
+   }
+  },
+  {
+   "id": "auth.login",
+   "path": "/auth/login",
+   "legacy": [],
+   "chrome": "minimal",
+   "listed": false,
+   "placement": {
+    "exempt": "auth-flow"
+   }
+  },
+  {
+   "id": "auth.oauthConsent",
+   "path": "/auth/oauth-consent",
+   "legacy": [],
+   "chrome": "minimal",
+   "listed": false,
+   "placement": {
+    "exempt": "auth-flow"
+   }
+  },
+  {
+   "id": "auth.onboarding",
+   "path": "/auth/onboarding",
+   "legacy": [],
+   "chrome": "minimal",
+   "listed": false,
+   "placement": {
+    "exempt": "auth-flow"
+   }
+  },
+  {
+   "id": "auth.profile",
+   "path": "/settings/profile",
+   "legacy": [
+    "/auth/profile"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.personal"
+   }
+  },
+  {
+   "id": "auth.profileSection",
+   "path": "/settings/profile/:section",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.personal"
+   }
+  },
+  {
+   "id": "auth.register",
+   "path": "/auth/register",
+   "legacy": [],
+   "chrome": "minimal",
+   "listed": false,
+   "placement": {
+    "exempt": "auth-flow"
+   }
+  },
+  {
+   "id": "auth.resetPassword",
+   "path": "/auth/reset-password",
+   "legacy": [],
+   "chrome": "minimal",
+   "listed": false,
+   "placement": {
+    "exempt": "auth-flow"
+   }
+  },
+  {
+   "id": "auth.settings",
+   "path": "/settings/access",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "auth.signIn",
+   "path": "/settings/sign-in",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "auth.signInSection",
+   "path": "/settings/sign-in/:section",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "auth.teams",
+   "path": "/settings/access/teams",
+   "legacy": [
+    "/auth/teams"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "automation.allRuns",
+   "path": "/automations/runs",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "automation.list"
+   }
+  },
+  {
+   "id": "automation.create",
+   "path": "/automations/templates",
+   "legacy": [
+    "/automation/new",
+    "/automations/new"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "automation.list"
+   }
+  },
+  {
+   "id": "automation.createBlank",
+   "path": "/automations/new/blank",
+   "legacy": [
+    "/automation/new/blank"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "automation.create"
+   }
+  },
+  {
+   "id": "automation.edit",
+   "path": "/automations/:automationId",
+   "legacy": [
+    "/automation/:automationId"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "automation.list"
+   }
+  },
+  {
+   "id": "automation.list",
+   "path": "/automations",
+   "legacy": [
+    "/automation"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "automations"
+   }
+  },
+  {
+   "id": "automation.playground",
+   "path": "/automations/playground",
+   "legacy": [
+    "/automation/playground"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "automation.list"
+   }
+  },
+  {
+   "id": "automation.runDetail",
+   "path": "/automations/:automationId/runs/:runId",
+   "legacy": [
+    "/automation/:automationId/runs/:runId"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "automation.runs"
+   }
+  },
+  {
+   "id": "automation.runs",
+   "path": "/automations/:automationId/runs",
+   "legacy": [
+    "/automation/:automationId/runs"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "automation.edit"
+   }
+  },
+  {
+   "id": "catalog.environments",
+   "path": "/systems/environments",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "systems"
+   }
+  },
+  {
+   "id": "catalog.groups",
+   "path": "/systems/groups",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "systems"
+   }
+  },
+  {
+   "id": "catalog.home",
+   "path": "/systems",
+   "legacy": [
+    "/catalog"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "systems"
+   }
+  },
+  {
+   "id": "catalog.systemDetail",
+   "path": "/systems/:systemId",
+   "legacy": [
+    "/catalog/system/:systemId"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "catalog.home"
+   }
+  },
+  {
+   "id": "catalog.systemTab",
+   "path": "/systems/:systemId/:tab",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "catalog.home"
+   }
+  },
+  {
+   "id": "dashboards.explore",
+   "path": "/dashboards/explore",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "dashboards.list"
+   }
+  },
+  {
+   "id": "dashboards.list",
+   "path": "/dashboards",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "explore"
+   }
+  },
+  {
+   "id": "dashboards.publicView",
+   "path": "/dashboards/public/:dashboardId",
+   "legacy": [],
+   "chrome": "none",
+   "listed": false,
+   "placement": {
+    "exempt": "public"
+   }
+  },
+  {
+   "id": "dashboards.view",
+   "path": "/dashboards/:dashboardId",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "dashboards.list"
+   }
+  },
+  {
+   "id": "dependency.map",
+   "path": "/systems/map",
+   "legacy": [
+    "/dependency/map"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "systems"
+   }
+  },
+  {
+   "id": "gitops.home",
+   "path": "/settings/gitops",
+   "legacy": [
+    "/gitops"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "gitops.kinds",
+   "path": "/settings/developer/kind-registry",
+   "legacy": [
+    "/gitops/kinds",
+    "/settings/kind-registry"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.personal"
+   }
+  },
+  {
+   "id": "gitops.section",
+   "path": "/settings/gitops/:section",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "healthcheck.config",
+   "path": "/health-checks",
+   "legacy": [
+    "/healthcheck/config"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "monitors"
+   }
+  },
+  {
+   "id": "healthcheck.create",
+   "path": "/health-checks/new",
+   "legacy": [
+    "/healthcheck/config/create"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "healthcheck.config"
+   }
+  },
+  {
+   "id": "healthcheck.edit",
+   "path": "/health-checks/:configId",
+   "legacy": [
+    "/healthcheck/config/:configId/edit"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "healthcheck.config"
+   }
+  },
+  {
+   "id": "healthcheck.history",
+   "path": "/health-checks/runs",
+   "legacy": [
+    "/healthcheck/history"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "healthcheck.config"
+   }
+  },
+  {
+   "id": "healthcheck.historyDetail",
+   "path": "/systems/:systemId/health-checks/:configurationId",
+   "legacy": [
+    "/healthcheck/history/:systemId/:configurationId"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "catalog.systemDetail"
+   }
+  },
+  {
+   "id": "healthcheck.historyRun",
+   "path": "/systems/:systemId/health-checks/:configurationId/runs/:runId",
+   "legacy": [
+    "/healthcheck/history/:systemId/:configurationId/:runId"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "healthcheck.historyDetail"
+   }
+  },
+  {
+   "id": "incident.detail",
+   "path": "/incidents/:incidentId",
+   "legacy": [
+    "/incident/:incidentId"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "incident.overview"
+   }
+  },
+  {
+   "id": "incident.overview",
+   "path": "/incidents",
+   "legacy": [
+    "/incident",
+    "/incident/config",
+    "/incidents/config"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "incidents"
+   }
+  },
+  {
+   "id": "integration.connections",
+   "path": "/settings/integrations/:providerId",
+   "legacy": [
+    "/integration/connections/:providerId"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "integration.list"
+   }
+  },
+  {
+   "id": "integration.list",
+   "path": "/settings/integrations",
+   "legacy": [
+    "/integration"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "logstream.detail",
+   "path": "/signals/logs/streams/:streamId",
+   "legacy": [
+    "/logstream/:streamId"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "logstream.home"
+   }
+  },
+  {
+   "id": "logstream.home",
+   "path": "/settings/telemetry/log-streams",
+   "legacy": [
+    "/logstream",
+    "/signals/logs/streams"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "maintenance.detail",
+   "path": "/maintenance/:maintenanceId",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "maintenance.overview"
+   }
+  },
+  {
+   "id": "maintenance.overview",
+   "path": "/maintenance",
+   "legacy": [
+    "/maintenance/config"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "incidents"
+   }
+  },
+  {
+   "id": "metricstream.detail",
+   "path": "/signals/metrics/streams/:streamId",
+   "legacy": [
+    "/metricstream/:streamId"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "metricstream.home"
+   }
+  },
+  {
+   "id": "metricstream.home",
+   "path": "/settings/telemetry/metric-streams",
+   "legacy": [
+    "/metricstream",
+    "/signals/metrics/streams"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "navigation.findability",
+   "path": "/settings/findability",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.platform"
+   }
+  },
+  {
+   "id": "navigation.findabilitySection",
+   "path": "/settings/findability/:section",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.platform"
+   }
+  },
+  {
+   "id": "notification.deliveryAttempts",
+   "path": "/settings/notification-routing/attempts",
+   "legacy": [
+    "/notification/delivery-attempts"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "notification.routing"
+   }
+  },
+  {
+   "id": "notification.home",
+   "path": "/notifications",
+   "legacy": [
+    "/notification"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.personal"
+   }
+  },
+  {
+   "id": "notification.routing",
+   "path": "/settings/notification-routing",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "notification.routingSection",
+   "path": "/settings/notification-routing/:section",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "notification.settings",
+   "path": "/settings/notifications",
+   "legacy": [
+    "/notification/settings"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.personal"
+   }
+  },
+  {
+   "id": "notification.settingsSection",
+   "path": "/settings/notifications/:section",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.personal"
+   }
+  },
+  {
+   "id": "notification.subscriptions",
+   "path": "/settings/notifications/subscriptions",
+   "legacy": [
+    "/notification/subscriptions"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.personal"
+   }
+  },
+  {
+   "id": "pluginmanager.events",
+   "path": "/settings/plugins/events",
+   "legacy": [
+    "/pluginmanager/events"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "pluginmanager.installed"
+   }
+  },
+  {
+   "id": "pluginmanager.install",
+   "path": "/settings/plugins/install",
+   "legacy": [
+    "/pluginmanager/install"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "pluginmanager.installed"
+   }
+  },
+  {
+   "id": "pluginmanager.installed",
+   "path": "/settings/plugins",
+   "legacy": [
+    "/pluginmanager"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.platform"
+   }
+  },
+  {
+   "id": "queue.settings",
+   "path": "/settings/queue-and-cache",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.platform"
+   }
+  },
+  {
+   "id": "queue.settingsSection",
+   "path": "/settings/queue-and-cache/:section",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.platform"
+   }
+  },
+  {
+   "id": "satellite.list",
+   "path": "/settings/satellites",
+   "legacy": [
+    "/satellite"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.platform"
+   }
+  },
+  {
+   "id": "script-packages.sandbox",
+   "path": "/settings/script-packages/sandbox",
+   "legacy": [
+    "/script-packages/sandbox"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.platform"
+   }
+  },
+  {
+   "id": "script-packages.section",
+   "path": "/settings/script-packages/:section",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.platform"
+   }
+  },
+  {
+   "id": "script-packages.settings",
+   "path": "/settings/script-packages",
+   "legacy": [
+    "/script-packages"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.platform"
+   }
+  },
+  {
+   "id": "secrets.detail",
+   "path": "/settings/secrets/:name",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "secrets.home"
+   }
+  },
+  {
+   "id": "secrets.home",
+   "path": "/settings/secrets",
+   "legacy": [
+    "/secrets"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "slo.detail",
+   "path": "/slos/:sloId",
+   "legacy": [
+    "/slo/:sloId",
+    "/slo/config/:sloId"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "slo.overview"
+   }
+  },
+  {
+   "id": "slo.overview",
+   "path": "/slos",
+   "legacy": [
+    "/slo",
+    "/slo/config",
+    "/slos/config"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "monitors"
+   }
+  },
+  {
+   "id": "statuspage.builder",
+   "path": "/status-pages/:id",
+   "legacy": [
+    "/statuspage/:id"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "statuspage.list"
+   }
+  },
+  {
+   "id": "statuspage.incident",
+   "path": "/statuspage/view/:slug/incident/:id",
+   "legacy": [],
+   "chrome": "none",
+   "listed": false,
+   "placement": {
+    "exempt": "public"
+   }
+  },
+  {
+   "id": "statuspage.list",
+   "path": "/status-pages",
+   "legacy": [
+    "/statuspage"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "incidents"
+   }
+  },
+  {
+   "id": "statuspage.maintenance",
+   "path": "/statuspage/view/:slug/maintenance/:id",
+   "legacy": [],
+   "chrome": "none",
+   "listed": false,
+   "placement": {
+    "exempt": "public"
+   }
+  },
+  {
+   "id": "statuspage.page",
+   "path": "/statuspage/view/:slug",
+   "legacy": [],
+   "chrome": "none",
+   "listed": false,
+   "placement": {
+    "exempt": "public"
+   }
+  },
+  {
+   "id": "telemetry.section",
+   "path": "/settings/telemetry/:section",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "telemetry.signals",
+   "path": "/signals",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "explore"
+   }
+  },
+  {
+   "id": "telemetry.signalsKind",
+   "path": "/signals/:kind",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "telemetry.signals"
+   }
+  },
+  {
+   "id": "telemetry.sources",
+   "path": "/settings/telemetry",
+   "legacy": [
+    "/telemetry/sources",
+    "/settings/telemetry-sources"
+   ],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "theme.appearance",
+   "path": "/settings/appearance",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.personal"
+   }
+  },
+  {
+   "id": "theme.appearanceSection",
+   "path": "/settings/appearance/:section",
+   "legacy": [],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.personal"
+   }
+  },
+  {
+   "id": "tracestream.detail",
+   "path": "/signals/traces/streams/:streamId",
+   "legacy": [
+    "/tracestream/:streamId"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parentRoute": "tracestream.home"
+   }
+  },
+  {
+   "id": "tracestream.home",
+   "path": "/settings/telemetry/trace-streams",
+   "legacy": [
+    "/tracestream",
+    "/signals/traces/streams"
+   ],
+   "chrome": "app",
+   "listed": false,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "triage.wall",
+   "path": "/triage/wall",
+   "legacy": [],
+   "chrome": "none",
+   "listed": false,
+   "placement": {
+    "exempt": "public"
+   }
+  },
+  {
+   "id": "triage.wallLinks",
+   "path": "/settings/wall-links",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.organization"
+   }
+  },
+  {
+   "id": "usage-reporting.settings",
+   "path": "/settings/usage-reporting",
+   "legacy": [],
+   "chrome": "app",
+   "listed": true,
+   "placement": {
+    "parent": "settings.platform"
+   }
+  }
+ ]
+}

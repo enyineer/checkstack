@@ -1,12 +1,8 @@
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
-  secretsRoutes,
-  secretsAccess,
-  secretsResourceTypes,
   secretsSettingsPage,
   pluginMetadata,
 } from "@checkstack/secrets-common";
-import { KeyRound } from "lucide-react";
 
 /**
  * Frontend plugin for the Secrets platform.
@@ -24,34 +20,24 @@ import { KeyRound } from "lucide-react";
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    {
-      route: secretsRoutes.routes.home,
-      load: () =>
-        import("./pages/SecretsSettingsPage").then((m) => ({
-          default: m.SecretsSettingsPage,
-        })),
-      accessRule: secretsAccess.secret.manage,
-      // Team-scoped secret owners/editors/creators reach the page through
-      // their team grant.
-      manageCapability: { objectType: secretsResourceTypes.secret },
-      nav: {
-        icon: KeyRound,
-      },
-    },
-    {
-      // Secret detail: the same gates as the list. Never shows the value.
-      route: secretsRoutes.routes.detail,
-      load: () =>
-        import("./pages/SecretDetailPage").then((m) => ({
-          default: m.SecretDetailPage,
-        })),
-      accessRule: secretsAccess.secret.manage,
-      manageCapability: { objectType: secretsResourceTypes.secret },
-    },
-  ],
   settings: {
-    pages: [{ descriptor: secretsSettingsPage, sectionLayout: "stack" }],
+    pages: [
+      {
+        descriptor: secretsSettingsPage,
+        sectionLayout: "stack",
+        load: () =>
+          import("./pages/SecretsSettingsPage").then((m) => ({
+            default: m.SecretsSettingsPage,
+          })),
+        // Secret detail: the same gate as the list. Never shows the value.
+        subRouteLoads: {
+          "/:name": () =>
+            import("./pages/SecretDetailPage").then((m) => ({
+              default: m.SecretDetailPage,
+            })),
+        },
+      },
+    ],
   },
 });
 

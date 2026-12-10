@@ -4,12 +4,36 @@ import { defineResource, foreignResourceType, type AccessRule, type InstanceAcce
 import { useAccessRules } from "./hooks/useAccessRules";
 import * as realUseAccessRules from "./hooks/useAccessRules";
 import * as realFrontendApi from "@checkstack/frontend-api";
+import * as realUseGatePrincipal from "./hooks/useGatePrincipal";
+import { useManageableTypes } from "./hooks/useManageableTypes";
 
 // Snapshot the real hook module before mocking; restore it in afterAll so the
 // stub does not leak into later auth-frontend suites (mock.module is
 // process-global and mock.restore() does not undo it).
 const realUseAccessRulesModule = { ...realUseAccessRules };
 const realFrontendApiModule = { ...realFrontendApi };
+const realUseGatePrincipalModule = { ...realUseGatePrincipal };
+
+// The real useGatePrincipal memoizes with React's useMemo, which needs a
+// component render; these tests call the hooks bare, so a memo-free copy of
+// the same composition stands in (same two queries, same loading rule).
+mock.module("./hooks/useGatePrincipal", () => ({
+  useGatePrincipal: () => {
+    const { accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam, loading } =
+      useAccessRules();
+    const { types, loading: typesLoading } = useManageableTypes();
+    return {
+      loading: loading || (isAuthenticated && typesLoading),
+      principal: {
+        isAuthenticated,
+        accessRules,
+        isInAnyTeam,
+        managesAnyTeam,
+        manageableTypes: new Set(types),
+      },
+    };
+  },
+}));
 
 // Mock the useAccessRules hook
 mock.module("./hooks/useAccessRules", () => ({
@@ -79,6 +103,7 @@ mock.module("@checkstack/frontend-api", () => ({
 
 afterAll(() => {
   mock.module("./hooks/useAccessRules", () => realUseAccessRulesModule);
+  mock.module("./hooks/useGatePrincipal", () => realUseGatePrincipalModule);
   mock.module("@checkstack/frontend-api", () => realFrontendApiModule);
 });
 
@@ -797,10 +822,9 @@ describe("AuthAccessApi", () => {
       expect(result).toEqual({ loading: false, allowed: false });
     });
 
-    it("useRouteAccess with a manageCapability leaves the query disabled and denies", () => {
-      const result = accessApi.useRouteAccess({
-        accessRule: testManageAccess,
-        manageCapability: { objectType: TEST_TYPE },
+    it("useGateAccess with a team-scoped procedure leaves the query disabled and denies", () => {
+      const result = accessApi.useGateAccess({
+        procedure: proc({ by: "id", param: "id" }),
       });
 
       expect(lastManageableTypesQueryEnabled).toBe(false);
@@ -856,10 +880,9 @@ describe("AuthAccessApi", () => {
       expect(lastManageableTypesQueryEnabled).toBe(true);
     });
 
-    it("useRouteAccess with a manageCapability enables the query", () => {
-      accessApi.useRouteAccess({
-        accessRule: testManageAccess,
-        manageCapability: { objectType: TEST_TYPE },
+    it("useGateAccess with a team-scoped procedure enables the query", () => {
+      accessApi.useGateAccess({
+        procedure: proc({ by: "id", param: "id" }),
       });
 
       expect(lastManageableTypesQueryEnabled).toBe(true);

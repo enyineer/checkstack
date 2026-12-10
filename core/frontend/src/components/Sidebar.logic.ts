@@ -5,20 +5,19 @@ import {
   IaNodes,
   buildSettingsRegistry,
   filterVisibleSettings,
-  type AccessRule,
+  evaluateGate,
   type ContributedSettingsSection,
+  type Gate,
+  type GatePrincipal,
   type IaNodeId,
   type SettingsPageDescriptor,
-  type SettingsPrincipal,
   trimTrailingSlashes,
 } from "@checkstack/common";
 import {
   iaRootOf,
-  isNavEntryVisible,
   listedAncestorOf,
   matchRouteId,
   type IaTree,
-  type ManageCapability,
 } from "@checkstack/frontend-api";
 
 /**
@@ -41,24 +40,8 @@ export interface NavLike {
   group: string;
   label: string;
   order: number;
-  /** Static access rule gating visibility (effective rule from the registry). */
-  accessRule?: AccessRule;
-  /**
-   * Team-capability gate (effective from the registry). When present, the entry
-   * is shown if `accessRule` is satisfied OR the user can create/manage the
-   * declared type (or its parent) via a team - i.e. its `objectType`/`parentType`
-   * appears in `manageableTypes`.
-   */
-  manageCapability?: ManageCapability;
-  /** Dynamic predicate; both this AND `accessRule` must pass to show the entry. */
-  isVisible?: (context: {
-    accessRules: string[];
-    isAuthenticated: boolean;
-    /** True when the user is a member or manager of at least one team. */
-    isInAnyTeam: boolean;
-    /** True when the user manages at least one team. */
-    managesAnyTeam: boolean;
-  }) => boolean;
+  /** The route's gate: the same value the route guard evaluates. */
+  gate: Gate;
 }
 
 /** One rendered sidebar section: a group label and its visible entries. */
@@ -75,10 +58,10 @@ export interface NavGroupOf<R> {
 
 /**
  * Filter routes to the ones the current user may see, group them by section, and
- * order both groups and items. A route is visible when:
- *  - it declares `nav`, AND
- *  - its `accessRule` (if any) is satisfied by the user's access rules, AND
- *  - its `isVisible` predicate (if any) returns true.
+ * order both groups and items. A route is visible when it is listed (`nav`) AND
+ * its gate passes for the caller: the one evaluator (`evaluateGate`) the route
+ * guard, the settings landing and the palette also use, so an entry shows
+ * exactly when its page opens.
  *
  * Crucially, groups are built ONLY from visible routes, so a section whose every
  * entry is filtered out is not returned at all - e.g. the Infrastructure entry
@@ -87,43 +70,17 @@ export interface NavGroupOf<R> {
  */
 export function selectNavGroups<R extends { nav?: NavLike }>({
   routes,
-  accessRules,
-  isAuthenticated,
+  principal,
   groupOrder,
-  manageableTypes = new Set<string>(),
-  isInAnyTeam = false,
-  managesAnyTeam = false,
 }: {
   routes: R[];
-  accessRules: string[];
-  isAuthenticated: boolean;
+  principal: GatePrincipal;
   groupOrder: readonly string[];
-  /**
-   * Resource types the user can create/manage-any of via a team grant. Lets an
-   * entry with a `manageCapability` show for a team-scoped user who holds no
-   * global rule. Empty set (the default) reduces to pure global-rule gating.
-   */
-  manageableTypes?: Set<string>;
-  /**
-   * Whether the user is a member or manager of at least one team. Passed to each
-   * entry's `isVisible` predicate so a surface (e.g. the Teams page) can appear
-   * for a team-scoped user who holds no global rule. Defaults to false.
-   */
-  isInAnyTeam?: boolean;
-  /** Whether the user manages at least one team (see `isInAnyTeam`). */
-  managesAnyTeam?: boolean;
 }): Array<NavGroupOf<R & { nav: NavLike }>> {
   const visible = routes.filter(
     (route): route is R & { nav: NavLike } =>
       route.nav !== undefined &&
-      isNavEntryVisible({
-        nav: route.nav,
-        accessRules,
-        isAuthenticated,
-        isInAnyTeam,
-        managesAnyTeam,
-        manageableTypes,
-      }),
+      evaluateGate({ gate: route.nav.gate, principal }),
   );
 
   const byGroup = new Map<string, Array<R & { nav: NavLike }>>();
@@ -348,7 +305,7 @@ export function showSettingsEntry({
 }: {
   pages: readonly SettingsPageDescriptor[];
   sections: readonly ContributedSettingsSection[];
-  principal: SettingsPrincipal;
+  principal: GatePrincipal;
   loading: boolean;
 }): boolean {
   if (loading) return true;

@@ -7,6 +7,7 @@ import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-fr
 import { metricstreamSystemHubExtensions } from "./system-hub";
 import {
   metricstreamRoutes,
+  metricstreamContract,
   pluginMetadata,
   metricstreamAccess,
   metricstreamResourceTypes,
@@ -88,34 +89,35 @@ export default createFrontendPlugin({
     // `metricstream.metric` data source for system dashboards (editor lazy).
     metricDashboardDataSource,
   ],
-  // Settings > Organization > Telemetry > streams: the list route above is
-  // the section's own page, so the contribution has no `load`.
-  settings: { sections: [{ contribution: metricstreamSettingsSection }] },
-  routes: [
-    {
-      route: metricstreamRoutes.routes.home,
-      load: () =>
+  // Settings > Organization > Telemetry > streams: the section is served on its
+  // own page (`metricstreamRoutes.routes.home`), gated by the section's gate. The list
+  // opens for `manage` (or a team owner/editor/creator grant); create, tokens
+  // and settings stay gated per-action inside. Read-only callers use the
+  // stream detail pages and the Signals explorer.
+  settings: {
+    sections: [
+      {
+        contribution: metricstreamSettingsSection,
+        load: () =>
         import("./pages/MetricStreamListPage").then((m) => ({
           default: m.MetricStreamListPage,
         })),
-      // The list is a settings surface: `manage` (or a team owner/editor/creator
-      // grant) opens it; create/tokens/settings stay gated per-action inside.
-      // Read-only callers use the stream detail pages and the Signals explorer.
-      // The objectType MUST be the team-scopable type - the CI guard checks it.
-      accessRule: metricstreamAccess.manage,
-      manageCapability: {
-        objectType: metricstreamResourceTypes.stream,
       },
-    },
+    ],
+  },
+  routes: [
     {
       route: metricstreamRoutes.routes.detail,
       load: () =>
         import("./pages/MetricStreamDetailPage").then((m) => ({
           default: m.MetricStreamDetailPage,
         })),
-      accessRule: metricstreamAccess.read,
-      manageCapability: {
-        objectType: metricstreamResourceTypes.stream,
+      // Read, or a team grant on streams (what the detail page needs).
+      gate: {
+        any: [
+          { anyRule: [metricstreamAccess.read] },
+          { procedure: metricstreamContract.createStream },
+        ],
       },
     },
   ],

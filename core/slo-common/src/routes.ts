@@ -11,6 +11,7 @@ export const sloRoutes = createRoutes(
       ia: {
         parent: IaNodes.monitors,
         label: "SLOs",
+        icon: "Target",
         order: 1,
         keywords: ["objectives", "error budget", "uptime"],
       },
@@ -20,7 +21,7 @@ export const sloRoutes = createRoutes(
     },
     detail: {
       path: "/:sloId",
-      ia: { parentRoute: "slo.overview", label: "SLO" },
+      ia: { parentRoute: "overview", label: "SLO" },
       // `/slo/config/:sloId` was defined but never registered; kept as a
       // defensive redirect.
       legacy: ["/slo/:sloId", "/slo/config/:sloId"],

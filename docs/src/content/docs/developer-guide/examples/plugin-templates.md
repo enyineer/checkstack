@@ -113,7 +113,7 @@ export default createFrontendPlugin({
     {
       route: myFeatureRoutes.routes.home,
       load: () => import("./components/ItemsPage").then((m) => ({ default: m.ItemsPage })),
-      accessRule: myFeatureAccess.myfeatureRead,
+      gate: { anyRule: [myFeatureAccess.myfeatureRead] },
     },
   ],
 

@@ -5,18 +5,25 @@ import type {
 } from "@checkstack/common";
 import { getLazyContribution } from "./components/LazyContribution";
 import { createSlot } from "./slots";
+import type { RouteScope } from "./plugin";
 
 /**
  * Frontend half of the settings model (the descriptors themselves live in
  * `@checkstack/common`, see `settings.ts` there).
  *
- * A settings page is an ordinary plugin route mounted at `/settings/<page>`
- * (its IA placement, legacy redirects and route guard stay on the route). The
- * plugin ALSO registers the page's descriptor here, so the settings shell
- * (`@checkstack/settings-frontend`) can build the section nav, search, section
- * tabs and the access gate from ONE definition shared with the palette and
- * `command.findSettings`.
+ * A settings page is declared ONCE: its descriptor (what it is, where it sits,
+ * who may open it) plus the lazy loader of its body. The registry SYNTHESIZES
+ * its routes from that (`/settings/<id>`, `/settings/<id>/:section`, the IA
+ * node, label, order, keywords, icon, gate and legacy paths), and the settings
+ * shell (`@checkstack/settings-frontend`) builds the section nav, search,
+ * section tabs and the access gate from the same descriptor, shared with the
+ * palette and `command.findSettings`. No settings page writes a `RouteSpec`.
  */
+
+/** A lazily loaded page body (named exports: `() => import("./X").then(...)`). */
+export type SettingsPageLoader = () => Promise<{
+  default: React.ComponentType;
+}>;
 
 /**
  * How a page shows its sections:
@@ -30,21 +37,33 @@ export type SettingsSectionLayout = "tabs" | "stack";
 /** A settings page a plugin owns. */
 export interface SettingsPageRegistration {
   descriptor: SettingsPageDescriptor;
+  /** The page body, rendered at `/settings/<id>` and `/settings/<id>/:section`. */
+  load: SettingsPageLoader;
   /** Default `"stack"`. */
   sectionLayout?: SettingsSectionLayout;
+  /**
+   * Body of each section that has its OWN page (`section.route` in the
+   * descriptor), by section id.
+   */
+  sectionLoads?: Readonly<Record<string, SettingsPageLoader>>;
+  /** Body of each descriptor sub-route, by its `path`. */
+  subRouteLoads?: Readonly<Record<string, SettingsPageLoader>>;
+  /** Global scope controls the page's routes show (default environment only). */
+  scope?: RouteScope;
 }
 
 /** A section a plugin contributes to ANOTHER plugin's settings page. */
 export interface SettingsSectionRegistration {
   contribution: ContributedSettingsSection;
   /**
-   * Lazy section body, rendered by the host page through
-   * {@link SettingsContributedSections}. Omit it when the contributor
-   * registers its OWN route at `/settings/<page>/<section>` instead (a
+   * Lazy section body. Without `section.route` it renders inside the host page
+   * through {@link SettingsContributedSections}; with `section.route` it is the
+   * body of the section's OWN page at `/settings/<page>/<section>` (a
    * contributed tab with its own page, e.g. the log stream list on the
-   * Telemetry page).
+   * Telemetry page). Omit it only for a section the host page renders itself.
    */
-  load?: () => Promise<{ default: React.ComponentType }>;
+  load?: SettingsPageLoader;
+  scope?: RouteScope;
 }
 
 /** `FrontendPlugin.settings`. */
@@ -180,6 +199,7 @@ export function SettingsContributedSections({
     .filter(
       (registration) =>
         registration.contribution.pageId === pageId &&
+        registration.contribution.section.route === undefined &&
         registration.load !== undefined &&
         isSettingsSectionShown({
           view,

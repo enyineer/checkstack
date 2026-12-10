@@ -1,11 +1,10 @@
 import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { MonitorCheck } from "lucide-react";
+import { PUBLIC_GATE } from "@checkstack/common";
 import {
   pluginMetadata,
   statusPageRoutes,
   statusPublicRoutes,
-  statusPageAccess,
-  statusPageResourceTypes,
+  statusPageContract,
 } from "@checkstack/status-page-common";
 import { statusPageTourContribution } from "@checkstack/status-page-common";
 
@@ -36,11 +35,9 @@ export default createFrontendPlugin({
         import("./pages/StatusPagesListPage").then((m) => ({
           default: m.StatusPagesListPage,
         })),
-      accessRule: statusPageAccess.page.read,
       // `listStatusPages` post-filters by the caller's grants (`listFilter`), so a
       // team grant on a page opens the list without the global read rule.
-      manageCapability: { objectType: statusPageResourceTypes.page },
-      nav: { icon: MonitorCheck },
+      gate: { procedure: statusPageContract.listStatusPages },
     },
     {
       route: statusPageRoutes.routes.builder,
@@ -48,10 +45,9 @@ export default createFrontendPlugin({
         import("./pages/StatusPageBuilderPage").then((m) => ({
           default: m.StatusPageBuilderPage,
         })),
-      accessRule: statusPageAccess.page.manage,
       // Team-scoped: creating/managing a status page via a team unlocks the
       // builder even without the global manage rule.
-      manageCapability: { objectType: statusPageResourceTypes.page },
+      gate: { procedure: statusPageContract.updateStatusPage },
     },
     {
       // PUBLIC: no access rule -> renders for anonymous visitors. `standalone`
@@ -63,6 +59,7 @@ export default createFrontendPlugin({
         import("./pages/PublicStatusPage").then((m) => ({
           default: m.PublicStatusPage,
         })),
+      gate: PUBLIC_GATE,
       chrome: "none",
     },
     {
@@ -73,6 +70,7 @@ export default createFrontendPlugin({
         import("./pages/PublicEventDetailPage").then((m) => ({
           default: m.PublicIncidentDetailPage,
         })),
+      gate: PUBLIC_GATE,
       chrome: "none",
     },
     {
@@ -82,6 +80,7 @@ export default createFrontendPlugin({
         import("./pages/PublicEventDetailPage").then((m) => ({
           default: m.PublicMaintenanceDetailPage,
         })),
+      gate: PUBLIC_GATE,
       chrome: "none",
     },
   ],

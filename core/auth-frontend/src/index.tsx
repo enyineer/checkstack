@@ -27,21 +27,19 @@ import { getAuthClientLazy } from "./lib/auth-client";
 import { AuthAccessApi } from "./lib/AuthAccessApi";
 import { useSessionContext } from "./lib/SessionProvider";
 
-import { KeyRound, LogIn, UserRound, Users2 } from "lucide-react";
 import { AccessSettingsPage } from "./components/AccessSettingsPage";
 import { SignInSettingsPage } from "./components/SignInSettingsPage";
 import { ApiTokensPage } from "./components/api-tokens/ApiTokensPage";
 import {
   accessSettingsPage,
   apiTokensSettingsPage,
-  authAccess,
   authRoutes,
   authLegacyRedirects,
   pluginMetadata,
   profileSettingsPage,
   signInSettingsPage,
 } from "@checkstack/auth-common";
-import { resolveRoute, isAccessRuleSatisfied } from "@checkstack/common";
+import { PUBLIC_GATE, resolveRoute } from "@checkstack/common";
 import { OnboardingCheck } from "./components/OnboardingCheck";
 import { safeReturnPath } from "./components/return-to.logic";
 import { authTourContribution } from "@checkstack/auth-common";
@@ -226,6 +224,7 @@ export { SessionProvider } from "./lib/SessionProvider";
 export { useAccessRules } from "./hooks/useAccessRules";
 // The team-derived manageable-types set powers capability-aware sidebar gating.
 export { useManageableTypes } from "./hooks/useManageableTypes";
+export { useGatePrincipal } from "./hooks/useGatePrincipal";
 
 // Re-export the auth API ref + its safe default so the host can register the
 // default in the core registry (the shell reads `authApiRef` before the auth
@@ -247,88 +246,43 @@ export const authPlugin = createFrontendPlugin({
   routes: [
     {
       route: authRoutes.routes.login,
+      gate: PUBLIC_GATE,
       chrome: "minimal",
       element: <LoginPage />,
     },
     {
       route: authRoutes.routes.register,
+      gate: PUBLIC_GATE,
       chrome: "minimal",
       element: <RegisterPage />,
     },
     {
       route: authRoutes.routes.error,
+      gate: PUBLIC_GATE,
       chrome: "minimal",
       element: <AuthErrorPage />,
     },
     {
-      // Settings > Organization > Teams and access. Change-level only: a team
-      // manager (or a global manager of teams, users, roles or applications)
-      // sees it; a plain team member sees "Your teams" on Profile instead. The
-      // sections are gated by the settings shell from `accessSettingsPage`.
-      route: authRoutes.routes.settings,
-      element: <AccessSettingsPage />,
-      nav: {
-        icon: Users2,
-        isVisible: ({ accessRules, managesAnyTeam }) =>
-          managesAnyTeam ||
-          isAccessRuleSatisfied(accessRules, authAccess.teams.manage) ||
-          isAccessRuleSatisfied(accessRules, authAccess.users.manage) ||
-          isAccessRuleSatisfied(accessRules, authAccess.roles.manage) ||
-          isAccessRuleSatisfied(accessRules, authAccess.applications),
-      },
-    },
-    { route: authRoutes.routes.accessSection, element: <AccessSettingsPage /> },
-    { route: authRoutes.routes.teams, element: <AccessSettingsPage /> },
-    {
-      route: authRoutes.routes.signIn,
-      element: <SignInSettingsPage />,
-      nav: {
-        icon: LogIn,
-        isVisible: ({ accessRules }) =>
-          isAccessRuleSatisfied(accessRules, authAccess.strategies) ||
-          isAccessRuleSatisfied(accessRules, authAccess.registration),
-      },
-    },
-    { route: authRoutes.routes.signInSection, element: <SignInSettingsPage /> },
-    {
       route: authRoutes.routes.forgotPassword,
+      gate: PUBLIC_GATE,
       chrome: "minimal",
       element: <ForgotPasswordPage />,
     },
     {
       route: authRoutes.routes.resetPassword,
+      gate: PUBLIC_GATE,
       chrome: "minimal",
       element: <ResetPasswordPage />,
     },
     {
-      route: authRoutes.routes.changePassword,
-      element: <ChangePasswordPage />,
-    },
-    {
-      route: authRoutes.routes.profile,
-      element: <ProfilePage />,
-      // Personal page: listed under Settings > Personal for signed-in users.
-      nav: {
-        icon: UserRound,
-        isVisible: ({ isAuthenticated }) => isAuthenticated,
-      },
-    },
-    { route: authRoutes.routes.profileSection, element: <ProfilePage /> },
-    {
-      route: authRoutes.routes.apiTokens,
-      element: <ApiTokensPage />,
-      nav: {
-        icon: KeyRound,
-        isVisible: ({ isAuthenticated }) => isAuthenticated,
-      },
-    },
-    {
       route: authRoutes.routes.onboarding,
+      gate: PUBLIC_GATE,
       chrome: "minimal",
       element: <OnboardingPage />,
     },
     {
       route: authRoutes.routes.oauthConsent,
+      gate: PUBLIC_GATE,
       chrome: "minimal",
       element: <OAuthConsentPage />,
     },
@@ -338,10 +292,31 @@ export const authPlugin = createFrontendPlugin({
   redirects: [...authLegacyRedirects],
   settings: {
     pages: [
-      { descriptor: profileSettingsPage, sectionLayout: "stack" },
-      { descriptor: apiTokensSettingsPage, sectionLayout: "stack" },
-      { descriptor: accessSettingsPage, sectionLayout: "tabs" },
-      { descriptor: signInSettingsPage, sectionLayout: "tabs" },
+      {
+        descriptor: profileSettingsPage,
+        sectionLayout: "stack",
+        load: async () => ({ default: ProfilePage }),
+        sectionLoads: { password: async () => ({ default: ChangePasswordPage }) },
+      },
+      {
+        descriptor: apiTokensSettingsPage,
+        sectionLayout: "stack",
+        load: async () => ({ default: ApiTokensPage }),
+      },
+      {
+        // Change-level only: a team manager (or a global manager of teams,
+        // users, roles or applications) sees it; a plain team member sees
+        // "Your teams" on Profile instead.
+        descriptor: accessSettingsPage,
+        sectionLayout: "tabs",
+        load: async () => ({ default: AccessSettingsPage }),
+        sectionLoads: { teams: async () => ({ default: AccessSettingsPage }) },
+      },
+      {
+        descriptor: signInSettingsPage,
+        sectionLayout: "tabs",
+        load: async () => ({ default: SignInSettingsPage }),
+      },
     ],
   },
   tour: { contribution: authTourContribution },

@@ -11,6 +11,7 @@ export const dependencyRoutes = createRoutes(
       ia: {
         parent: IaNodes.systems,
         label: "Dependency map",
+        icon: "GitBranch",
         order: 1,
         keywords: ["topology", "graph", "upstream", "downstream"],
       },

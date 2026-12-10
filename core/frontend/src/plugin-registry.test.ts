@@ -5,7 +5,7 @@ import {
   createSlotExtension,
 } from "@checkstack/frontend-api";
 import { FrontendPlugin } from "@checkstack/frontend-api";
-import { createRoutes, IaNodes } from "@checkstack/common";
+import { createRoutes, IaNodes, PUBLIC_GATE } from "@checkstack/common";
 import React from "react";
 
 // Create test slots
@@ -14,12 +14,12 @@ const sharedSlot = createSlot("shared-slot");
 
 // Create test routes using the new pattern
 const testRoutes = createRoutes("test", {
-  home: "/",
-  config: "/config",
+  home: { path: "/", ia: { exempt: "public", reason: "test" } },
+  config: { path: "/config", ia: { exempt: "public", reason: "test" } },
 });
 
 const pluginBRoutes = createRoutes("plugin-b", {
-  home: "/",
+  home: { path: "/", ia: { exempt: "public", reason: "test" } },
 });
 
 describe("PluginRegistry", () => {
@@ -43,6 +43,7 @@ describe("PluginRegistry", () => {
     routes: [
       {
         route: testRoutes.routes.home,
+        gate: PUBLIC_GATE,
         element: React.createElement("div", null, "Test Route"),
       },
     ],
@@ -68,6 +69,7 @@ describe("PluginRegistry", () => {
       routes: [
         {
           route: pluginBRoutes.routes.home,
+          gate: PUBLIC_GATE,
           element: React.createElement("div", null, "Plugin B Route"),
         },
       ],
@@ -120,8 +122,8 @@ describe("PluginRegistry", () => {
     const plugin: FrontendPlugin = {
       metadata: { pluginId: "test" },
       routes: [
-        { route: testRoutes.routes.home, element: React.createElement("div") },
-        { route: testRoutes.routes.config, load: loader },
+        { route: testRoutes.routes.home, gate: PUBLIC_GATE, element: React.createElement("div") },
+        { route: testRoutes.routes.config, gate: PUBLIC_GATE, load: loader },
       ],
     };
     pluginRegistry.register(plugin);
@@ -170,12 +172,12 @@ describe("PluginRegistry", () => {
       {
         overview: {
           path: "/",
-          ia: { parent: IaNodes.incidents, label: "Incidents" },
+          ia: { parent: IaNodes.incidents, label: "Incidents", icon: "Activity" },
           legacy: ["/incident"],
         },
         detail: {
           path: "/:incidentId",
-          ia: { parentRoute: "incident.overview", label: "Incident" },
+          ia: { parentRoute: "overview", label: "Incident" },
           legacy: ["/incident/:incidentId"],
         },
       },
@@ -184,8 +186,8 @@ describe("PluginRegistry", () => {
     const incidentPlugin: FrontendPlugin = {
       metadata: { pluginId: "incident" },
       routes: [
-        { route: mounted.routes.overview, element: null },
-        { route: mounted.routes.detail, element: null },
+        { route: mounted.routes.overview, gate: PUBLIC_GATE, element: null },
+        { route: mounted.routes.detail, gate: PUBLIC_GATE, element: null },
       ],
     };
 
@@ -242,6 +244,7 @@ describe("PluginRegistry", () => {
               params: [],
               fullPath: "/incidents/:id",
             },
+            gate: PUBLIC_GATE,
             element: null,
           },
         ],
@@ -264,6 +267,7 @@ describe("PluginRegistry", () => {
               fullPath: "/other",
               legacy: ["/incidents"],
             },
+            gate: PUBLIC_GATE,
             element: null,
           },
         ],

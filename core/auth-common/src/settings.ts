@@ -17,7 +17,8 @@ export const profileSettingsPage = defineSettingsPage({
   label: "Profile",
   description:
     "Your name and email, your password, where you are signed in, how to connect an AI agent and the teams you belong to.",
-  iconName: "UserRound",
+  icon: "UserRound",
+  routes: { page: "profile", section: "profileSection", legacy: ["/auth/profile"] },
   keywords: ["account", "me", "user"],
   order: 0,
   sections: [
@@ -25,7 +26,7 @@ export const profileSettingsPage = defineSettingsPage({
       id: "account",
       label: "Account",
       description: "Your display name and email address.",
-      gate: { requiresAuth: true },
+      gate: { signedIn: true },
       fields: [
         { id: "name", label: "Display name" },
         { id: "email", label: "Email" },
@@ -37,7 +38,8 @@ export const profileSettingsPage = defineSettingsPage({
       label: "Password",
       description: "Change the password you sign in with.",
       keywords: ["change password", "credentials"],
-      gate: { requiresAuth: true },
+      route: { key: "changePassword", legacy: ["/auth/change-password"] },
+      gate: { signedIn: true },
       order: 1,
     },
     {
@@ -46,7 +48,7 @@ export const profileSettingsPage = defineSettingsPage({
       description:
         "Devices signed in to your account and apps (such as MCP clients) you authorized.",
       keywords: ["devices", "sign out", "revoke", "oauth"],
-      gate: { requiresAuth: true },
+      gate: { signedIn: true },
       order: 2,
     },
     {
@@ -55,7 +57,7 @@ export const profileSettingsPage = defineSettingsPage({
       description:
         "Connect Claude, Cursor or another MCP client to Checkstack as you.",
       keywords: ["mcp", "claude", "cursor", "agent"],
-      gate: { requiresAuth: true },
+      gate: { signedIn: true },
       order: 3,
       aiTools: ["auth.getMcpConnectionInfo"],
     },
@@ -85,7 +87,8 @@ export const apiTokensSettingsPage = defineSettingsPage({
   label: "API tokens",
   description:
     "Personal access tokens for scripts, CI and MCP clients. Each token acts as you, with your permissions.",
-  iconName: "KeyRound",
+  icon: "KeyRound",
+  routes: { page: "apiTokens" },
   keywords: [
     "personal access token",
     "pat",
@@ -103,7 +106,7 @@ export const apiTokensSettingsPage = defineSettingsPage({
       description:
         "Create a token (shown once), see when each was last used, and revoke tokens you no longer need.",
       keywords: ["expiry", "expires", "last used"],
-      gate: { requiresAuth: true },
+      gate: { signedIn: true },
       fields: [
         { id: "name", label: "Token name" },
         { id: "expires-in-days", label: "Expires in (days)" },
@@ -124,7 +127,8 @@ export const accessSettingsPage = defineSettingsPage({
   label: "Teams and access",
   description:
     "Teams and what they own, users and their roles, and applications (service accounts) that call the API.",
-  iconName: "Users",
+  icon: "Users",
+  routes: { page: "settings", section: "accessSection" },
   keywords: ["permissions", "rbac", "members", "grants", "ownership"],
   order: 0,
   sections: [
@@ -134,9 +138,15 @@ export const accessSettingsPage = defineSettingsPage({
       description:
         "Team members, managers and the resources each team owns. Team managers see their own teams.",
       keywords: ["members", "managers", "grants", "ownership"],
+      route: { key: "teams", legacy: ["/auth/teams"] },
       // Change-level: a global team manager OR a manager of any team. A plain
       // member (or a global team reader) sees "Your teams" on Profile instead.
-      gate: { procedure: authContract.createTeam, managesAnyTeam: true },
+      gate: {
+        any: [
+          { procedure: authContract.createTeam },
+          { managesAnyTeam: true },
+        ],
+      },
       aiTools: [
         "auth.getTeams",
         "auth.createTeam",
@@ -228,9 +238,11 @@ export const accessSettingsPage = defineSettingsPage({
       ],
       // A diagnostic for people who can change roles, users or teams.
       gate: {
-        procedure: authContract.createTeam,
-        anyAccessRule: [authAccess.roles.manage, authAccess.users.manage],
-        managesAnyTeam: true,
+        any: [
+          { procedure: authContract.createTeam },
+          { anyRule: [authAccess.roles.manage, authAccess.users.manage] },
+          { managesAnyTeam: true },
+        ],
       },
       order: 5,
       aiTools: ["auth.explainAccess"],
@@ -246,7 +258,8 @@ export const signInSettingsPage = defineSettingsPage({
   label: "Sign-in",
   description:
     "How people sign in (credentials, SSO, LDAP), whether they may register, and the MCP server for AI clients.",
-  iconName: "LogIn",
+  icon: "LogIn",
+  routes: { page: "signIn", section: "signInSection" },
   keywords: ["authentication", "sso", "login", "identity provider"],
   order: 1,
   sections: [
@@ -263,7 +276,7 @@ export const signInSettingsPage = defineSettingsPage({
       label: "Registration",
       description: "Whether new people may create an account themselves.",
       keywords: ["sign up", "self-service"],
-      gate: { accessRule: authAccess.registration },
+      gate: { anyRule: [authAccess.registration] },
       fields: [{ id: "allow-registration", label: "Allow registration" }],
       order: 1,
       aiTools: ["auth.getRegistrationSchema", "auth.setRegistrationStatus"],

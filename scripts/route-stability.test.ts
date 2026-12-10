@@ -1,0 +1,85 @@
+/**
+ * Route-id stability across the Gate / settings-synthesis refactor.
+ *
+ * Route ids are PERSISTED (findability counters, starred pages naming a route
+ * id), paths and legacy paths are public URLs, and tour anchors name nav
+ * entries. `scripts/fixtures/route-baseline.json` is every route of the tree
+ * as it was BEFORE the refactor (generated at 53b0d8af7 with the old code).
+ * This test fails when the new tree differs: a missing or renamed id, a
+ * changed path, a lost legacy path, a different chrome or a listed entry that
+ * is no longer listed (or vice versa). Routes may be ADDED only if they are
+ * named in ADDED_ROUTES below, with the reason.
+ */
+import { describe, expect, it } from "bun:test";
+import { isNodePlacement } from "../core/common/src/index.ts";
+import {
+  resolveAppRoute,
+  resolvePluginRoutes,
+  type AppRoute,
+} from "../core/frontend-api/src/index.ts";
+import { loadFrontendPlugins } from "./lib/load-frontend-plugins.ts";
+
+interface BaselineRoute {
+  id: string;
+  path: string;
+  legacy: string[];
+  chrome: string;
+  listed: boolean;
+}
+
+/** New routes the refactor adds: every settings page gets a `:section` deep-link route. */
+const SECTION_ROUTE =
+  "The synthesized /settings/<page>/:section route of a settings page that had none before (deep link to one section).";
+
+export const ADDED_ROUTES: Readonly<Record<string, string>> = {
+  "announcement.manageSection": SECTION_ROUTE,
+  "auth.apiTokensSection": SECTION_ROUTE,
+  "pluginmanager.installedSection": SECTION_ROUTE,
+  "satellite.listSection": SECTION_ROUTE,
+  "triage.wallLinksSection": SECTION_ROUTE,
+  "usage-reporting.settingsSection": SECTION_ROUTE,
+};
+
+const baseline = (await Bun.file(
+  new URL("./fixtures/route-baseline.json", import.meta.url),
+).json()) as { routes: BaselineRoute[] };
+
+const { plugins, errors } = await loadFrontendPlugins();
+const current = new Map<string, AppRoute>();
+for (const plugin of plugins) {
+  for (const route of resolvePluginRoutes({ plugin, plugins })) {
+    const app = resolveAppRoute(route);
+    current.set(app.id, app);
+  }
+}
+
+describe("route id stability", () => {
+  it("loads every frontend plugin", () => {
+    expect(errors).toEqual([]);
+  });
+
+  it.each(baseline.routes.map((route) => [route.id, route] as const))(
+    "%s keeps its id, path, legacy paths, chrome and listing",
+    (_id, expected) => {
+      const route = current.get(expected.id);
+      expect(route).toBeDefined();
+      if (route === undefined) return;
+      expect(route.fullPath).toBe(expected.path);
+      expect([...(route.legacy ?? [])].toSorted()).toEqual(
+        [...expected.legacy].toSorted(),
+      );
+      expect(route.chrome).toBe(expected.chrome);
+      expect(isNodePlacement(route.ia) && route.ia.listed !== false).toBe(
+        expected.listed,
+      );
+    },
+  );
+
+  it("adds no route that is not named in ADDED_ROUTES", () => {
+    const known = new Set(baseline.routes.map((route) => route.id));
+    const added = [...current.keys()]
+      .filter((id) => !known.has(id))
+      .toSorted();
+    expect(added).toEqual(Object.keys(ADDED_ROUTES).toSorted());
+  });
+});

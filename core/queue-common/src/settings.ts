@@ -14,7 +14,8 @@ export const queueAndCacheSettingsPage = defineSettingsPage({
   label: "Queue and cache",
   description:
     "Background job queue and shared cache: live state, provider and tuning.",
-  iconName: "Server",
+  icon: "Server",
+  routes: { page: "settings", section: "settingsSection" },
   keywords: ["infrastructure", "redis", "bullmq", "workers"],
   order: 0,
   sections: [
@@ -24,7 +25,7 @@ export const queueAndCacheSettingsPage = defineSettingsPage({
       description:
         "Live job counts and lag, the queue provider and its concurrency.",
       keywords: ["jobs", "pending", "failed", "lag", "concurrency"],
-      gate: { accessRule: queueAccess.settings.manage },
+      gate: { anyRule: [queueAccess.settings.manage] },
       fields: [
         { id: "queue-provider", label: "Queue provider" },
         { id: "lag-thresholds", label: "Lag thresholds" },

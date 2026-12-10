@@ -4,17 +4,16 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
-import { LayoutDashboard } from "lucide-react";
+import { PUBLIC_GATE } from "@checkstack/common";
 import { WallLinkViewSlot } from "@checkstack/triage-common";
 import { WallDashboardPicker } from "./components/WallDashboardPicker";
 import { dashboardsSystemHubExtensions } from "./system-hub";
 import {
-  dashboardsAccess,
+  dashboardsContract,
   dashboardsResourceTypes,
   dashboardsRoutes,
   pluginMetadata,
 } from "@checkstack/dashboards-common";
-import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { builtinVisualizations } from "./visualizations/builtins";
 import { dashboardsTourContribution } from "@checkstack/dashboards-common";
 
@@ -30,12 +29,7 @@ export default createFrontendPlugin({
         import("./pages/DashboardsListPage").then((m) => ({ default: m.DashboardsListPage })),
       // Read-gated (default rule); creating is gated per system in the page.
       // A team that may build dashboards (or manage a system) reaches it too.
-      accessRule: dashboardsAccess.dashboard.read,
-      manageCapability: {
-        objectType: dashboardsResourceTypes.dashboard,
-        parentType: catalogResourceTypes.system,
-      },
-      nav: { icon: LayoutDashboard },
+      gate: { any: [{ procedure: dashboardsContract.listDashboards }, { procedure: dashboardsContract.createDashboard }] },
     },
     {
       // Ad-hoc query ("Open as query" from Explore > Signals). Read-gated like
@@ -45,20 +39,15 @@ export default createFrontendPlugin({
         import("./pages/ExploreQueryPage").then((m) => ({
           default: m.ExploreQueryPage,
         })),
-      accessRule: dashboardsAccess.dashboard.read,
-      manageCapability: {
-        objectType: dashboardsResourceTypes.dashboard,
-        parentType: catalogResourceTypes.system,
-      },
+      gate: { any: [{ procedure: dashboardsContract.listDashboards }, { procedure: dashboardsContract.createDashboard }] },
       scope: { time: true },
     },
     {
       route: dashboardsRoutes.routes.view,
       load: () => import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
-      accessRule: dashboardsAccess.dashboard.read,
       // getDashboard is type-scoped: a team grant on this dashboard opens it.
-      manageCapability: { objectType: dashboardsResourceTypes.dashboard },
       // Uses the global time range; supports wall (kiosk) mode; starrable.
+      gate: { procedure: dashboardsContract.getDashboard },
       scope: { time: true },
       kiosk: true,
       recent: {
@@ -72,6 +61,7 @@ export default createFrontendPlugin({
       route: dashboardsRoutes.routes.publicView,
       load: () =>
         import("./pages/PublicDashboardPage").then((m) => ({ default: m.PublicDashboardPage })),
+      gate: PUBLIC_GATE,
       chrome: "none",
     },
   ],

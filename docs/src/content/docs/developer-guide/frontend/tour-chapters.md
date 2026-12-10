@@ -21,7 +21,7 @@ import {
   defineTourChapter,
   defineTourContribution,
 } from "@checkstack/tips-common";
-import { resolveRoute } from "@checkstack/common";
+import { IaNodes, navAnchor, resolveRoute } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { incidentContract } from "./rpc-contract";
 import { incidentRoutes } from "./routes";
@@ -46,14 +46,14 @@ export const incidentTourContribution = defineTourContribution({
               id: "list",
               title: "Open Incidents",
               text: "Incidents lists open and past incidents with the systems they affect.",
-              anchor: "nav:node:incidents",
+              anchor: navAnchor(IaNodes.incidents),
               route: incidentRoutes.routes.overview,
             },
             {
               id: "updates",
               title: "Read the updates",
               text: "Open an incident to read its timeline.",
-              anchor: "nav:node:incidents",
+              anchor: navAnchor(IaNodes.incidents),
             },
           ],
         },
@@ -66,7 +66,7 @@ export const incidentTourContribution = defineTourContribution({
               id: "declare",
               title: "Declare an incident",
               text: "Incidents are opened by people, not automatically.",
-              anchor: "nav:node:incidents",
+              anchor: navAnchor(IaNodes.incidents),
               route: incidentRoutes.routes.overview,
               action: {
                 label: "Open incidents",
@@ -78,7 +78,7 @@ export const incidentTourContribution = defineTourContribution({
               id: "resolve",
               title: "Resolve it",
               text: "Resolve the incident when the problem is over.",
-              anchor: "nav:node:incidents",
+              anchor: navAnchor(IaNodes.incidents),
             },
           ],
         },
@@ -115,11 +115,13 @@ Pick the procedure that matches the level: a list or read procedure for `view`, 
 
 `anchor` is an id of a real element that the panel rings ("Show me where"). The sidebar and settings navigation already carry anchors, so most steps need nothing:
 
-| Anchor | Element |
+| Write | Element |
 | --- | --- |
-| `nav:node:<iaNode>` | A level-1 sidebar entry (`home`, `systems`, `monitors`, `incidents`, `explore`, `automations`, `settings`) |
-| `nav:route:<routeId>` | A listed child page in the sidebar, for example `nav:route:slo.overview` |
-| `nav:settings:<pageId>` | A page in the Settings navigation |
+| `navAnchor(IaNodes.systems)` | A level-1 sidebar entry (`home`, `systems`, `monitors`, `incidents`, `explore`, `automations`, `settings`) |
+| `navAnchor(sloRoutes.routes.overview)` | A listed child page in the sidebar |
+| `navAnchor(secretsSettingsPage)` | A page in the Settings navigation (pass the settings descriptor) |
+
+`navAnchor` (from `@checkstack/common`) returns the string the shell stamps on the element (`nav:node:<iaNode>`, `nav:route:<routeId>`, `nav:settings:<pageId>`), so a step cannot point at a name that does not exist. Do not write those strings by hand.
 
 For a button or panel on your own page, spread `tourAnchor` on the element and name the same id in a step:
 
@@ -185,7 +187,7 @@ export const catalogTourContribution = defineTourContribution({
         id: "add-system",
         title: "Add a system",
         text: "Register the first service you want to monitor.",
-        anchor: "nav:node:systems",
+        anchor: navAnchor(IaNodes.systems),
         gate: catalogContract.createSystem, // required: this step's own access
         action: {
           label: "Add a system",

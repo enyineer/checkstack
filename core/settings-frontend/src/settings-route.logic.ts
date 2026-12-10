@@ -207,5 +207,5 @@ export function deniedHint({
     ? page.sections.filter((section) => section.id === segment)
     : [];
   const sections = named.length > 0 ? named : page.sections;
-  return describeWhoCanChange({ gates: sections.map((s) => s.gate) });
+  return describeWhoCanChange({ gate: { any: sections.map((s) => s.gate) } });
 }

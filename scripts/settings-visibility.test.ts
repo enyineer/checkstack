@@ -10,7 +10,7 @@ import { Glob } from "bun";
 import { beforeAll, describe, expect, it } from "bun:test";
 import {
   buildSettingsRegistry,
-  evaluateSettingsGate,
+  evaluateGate,
   filterVisibleSettings,
   isContributedSettingsSection,
   isSettingsPageDescriptor,
@@ -20,7 +20,7 @@ import {
   type ContributedSettingsSection,
   type ResolvedSettingsPage,
   type SettingsPageDescriptor,
-  type SettingsPrincipal,
+  type GatePrincipal,
 } from "../core/common/src/index.ts";
 import { collectCapabilities } from "./check-capabilities.logic.ts";
 import { secretsContract } from "../core/secrets-common/src/rpc-contract.ts";
@@ -104,7 +104,7 @@ beforeAll(async () => {
   });
 });
 
-function principal(overrides: Partial<SettingsPrincipal> = {}): SettingsPrincipal {
+function principal(overrides: Partial<GatePrincipal> = {}): GatePrincipal {
   return {
     isAuthenticated: true,
     accessRules: [],
@@ -121,7 +121,7 @@ function qualified(rule: RuleLike): string {
 
 /** Page id -> visible section ids, for the Organization and Platform groups. */
 function visibleAdminSettings(
-  who: SettingsPrincipal,
+  who: GatePrincipal,
 ): Record<string, string[]> {
   const visible = filterVisibleSettings({ pages, principal: who });
   return Object.fromEntries(
@@ -162,7 +162,7 @@ describe("settings show only what you can change", () => {
     });
     // `listSecretNames` feeds every secret picker: read-level, type-scoped.
     expect(
-      evaluateSettingsGate({
+      evaluateGate({
         gate: { procedure: secretsContract.listSecretNames },
         principal: user,
       }),
@@ -222,7 +222,7 @@ describe("settings show only what you can change", () => {
   });
 
   it("a plain team member sees 'Your teams' on Profile; a person in no team does not", () => {
-    const profileSections = (who: SettingsPrincipal): string[] =>
+    const profileSections = (who: GatePrincipal): string[] =>
       filterVisibleSettings({ pages, principal: who })
         .find((page) => page.id === "profile")
         ?.sections.map((section) => section.id) ?? [];

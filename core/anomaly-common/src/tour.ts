@@ -1,3 +1,4 @@
+import { navAnchor } from "@checkstack/common";
 import { defineTourContribution, defineTourChapter } from "@checkstack/tips-common";
 import { pluginMetadata } from "./plugin-metadata";
 import { anomalyContract } from "./rpc-contract";
@@ -25,14 +26,14 @@ export const anomalyTourContribution = defineTourContribution({
         id: "feed",
         title: "Open the anomalies page",
         text: "Anomalies lists the metrics that moved outside their expected range, per environment. They do not change a system's health state.",
-        anchor: "nav:route:anomaly.index",
+        anchor: navAnchor(anomalyRoutes.routes.index),
         route: anomalyRoutes.routes.index,
       },
       {
         id: "read",
         title: "Read an anomaly",
         text: "Each entry shows the metric and how far it drifted from its recent history, so you can judge whether it needs attention.",
-        anchor: "nav:route:anomaly.index",
+        anchor: navAnchor(anomalyRoutes.routes.index),
       },
       ],
     },
@@ -45,7 +46,7 @@ export const anomalyTourContribution = defineTourContribution({
         id: "tune",
         title: "Tune the detection",
         text: "Adjust the sensitivity for a health check and mute an anomaly that is expected, so the feed stays worth reading.",
-        anchor: "nav:route:anomaly.index",
+        anchor: navAnchor(anomalyRoutes.routes.index),
       },
 ],
     },

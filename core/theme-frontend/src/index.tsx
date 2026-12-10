@@ -6,7 +6,6 @@ import {
 import {
   appearanceSettingsPage,
   pluginMetadata,
-  themeRoutes,
 } from "@checkstack/theme-common";
 import { ThemeSynchronizer } from "./components/ThemeSynchronizer";
 import { NavbarThemeToggle } from "./components/NavbarThemeToggle";
@@ -23,25 +22,17 @@ export {
 
 export const themePlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    {
-      route: themeRoutes.routes.appearance,
-      load: () =>
-        import("./components/AppearancePage").then((m) => ({
-          default: m.AppearancePage,
-        })),
-    },
-    {
-      // `/settings/appearance/<section>` scrolls to the section.
-      route: themeRoutes.routes.appearanceSection,
-      load: () =>
-        import("./components/AppearancePage").then((m) => ({
-          default: m.AppearancePage,
-        })),
-    },
-  ],
   settings: {
-    pages: [{ descriptor: appearanceSettingsPage, sectionLayout: "stack" }],
+    pages: [
+      {
+        descriptor: appearanceSettingsPage,
+        sectionLayout: "stack",
+        load: () =>
+          import("./components/AppearancePage").then((m) => ({
+            default: m.AppearancePage,
+          })),
+      },
+    ],
   },
   extensions: [
     // Theme synchronizer - headless component that syncs theme from backend on load

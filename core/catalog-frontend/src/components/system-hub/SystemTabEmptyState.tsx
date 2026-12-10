@@ -7,7 +7,7 @@ import type { ReportedAction } from "./systemActions.logic";
 /**
  * The shared "add the first X" empty state of a configurable hub tab. The
  * call to action is the reported `SystemActionsSlot` entry the tab named
- * (`emptyState.actionId`): visible only when its own access gate allows it, so
+ * (`emptyState.action`): visible only when its own access gate allows it, so
  * a manager who may not create the thing sees the explanation alone.
  */
 export const SystemTabEmptyState: React.FC<{

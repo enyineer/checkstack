@@ -14,6 +14,7 @@ export const automationRoutes = createRoutes(
       ia: {
         parent: IaNodes.automations,
         label: "Automations",
+        icon: "Workflow",
         order: 0,
         keywords: ["workflows", "triggers"],
         sections: [
@@ -26,37 +27,37 @@ export const automationRoutes = createRoutes(
     },
     allRuns: {
       path: "/runs",
-      ia: { parentRoute: "automation.list", label: "Runs" },
+      ia: { parentRoute: "list", label: "Runs" },
     },
     /** The Templates tab: start a new automation blank or from a template. */
     create: {
       path: "/templates",
-      ia: { parentRoute: "automation.list", label: "Templates" },
+      ia: { parentRoute: "list", label: "Templates" },
       legacy: ["/automation/new", "/automations/new"],
     },
     createBlank: {
       path: "/new/blank",
-      ia: { parentRoute: "automation.create", label: "New automation" },
+      ia: { parentRoute: "create", label: "New automation" },
       legacy: ["/automation/new/blank"],
     },
     edit: {
       path: "/:automationId",
-      ia: { parentRoute: "automation.list", label: "Automation" },
+      ia: { parentRoute: "list", label: "Automation" },
       legacy: ["/automation/:automationId"],
     },
     runs: {
       path: "/:automationId/runs",
-      ia: { parentRoute: "automation.edit", label: "Runs" },
+      ia: { parentRoute: "edit", label: "Runs" },
       legacy: ["/automation/:automationId/runs"],
     },
     runDetail: {
       path: "/:automationId/runs/:runId",
-      ia: { parentRoute: "automation.runs", label: "Run" },
+      ia: { parentRoute: "runs", label: "Run" },
       legacy: ["/automation/:automationId/runs/:runId"],
     },
     playground: {
       path: "/playground",
-      ia: { parentRoute: "automation.list", label: "Playground" },
+      ia: { parentRoute: "list", label: "Playground" },
       legacy: ["/automation/playground"],
     },
   },

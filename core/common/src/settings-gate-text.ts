@@ -1,6 +1,6 @@
-import type { AccessRule, ResourceType } from "./access-utils";
+import type { AccessRule } from "./access-utils";
+import { gateLeaves, type Gate } from "./gate";
 import { resolveProcedureGate } from "./procedure-gate";
-import type { SettingsGate } from "./settings";
 
 /**
  * The "who can change this" line shown on an access-denied settings page or
@@ -46,19 +46,19 @@ function requirementsOfGate({
   gate,
   into,
 }: {
-  gate: SettingsGate;
+  gate: Gate;
   into: ChangeRequirements;
 }): void {
-  if (gate.accessRule) into.rules.push(gate.accessRule);
-  if (gate.anyAccessRule) into.rules.push(...gate.anyAccessRule);
-  if (gate.manageCapability) into.teamCapability = true;
-  if (gate.managesAnyTeam) into.managesTeam = true;
-  if (gate.procedure) {
-    const meta = gate.procedure["~orpc"].meta;
-    if (meta.access.length > 0) {
-      const resolved = resolveProcedureGate({ procedure: gate.procedure });
-      into.rules.push(resolved.accessRule);
-      if (resolved.kind !== "global") into.teamCapability = true;
+  for (const leaf of gateLeaves({ gate })) {
+    if ("anyRule" in leaf) into.rules.push(...leaf.anyRule);
+    if ("managesAnyTeam" in leaf) into.managesTeam = true;
+    if ("procedure" in leaf) {
+      const meta = leaf.procedure["~orpc"].meta;
+      if (meta.access.length > 0) {
+        const resolved = resolveProcedureGate({ procedure: leaf.procedure });
+        into.rules.push(resolved.accessRule);
+        if (resolved.kind !== "global") into.teamCapability = true;
+      }
     }
   }
 }
@@ -118,31 +118,17 @@ function renderRequirements({
   return `${who} ${ask}`;
 }
 
-/** The line for a settings page or section, from its gates (a union: any gate admits). */
-export function describeWhoCanChange({
-  gates,
-}: {
-  gates: readonly SettingsGate[];
-}): string {
+/**
+ * The "who can change this" line for a gated surface (a settings page or
+ * section, a guarded route), derived from its gate: a page is a union of its
+ * sections, so pass `{ any: [...] }` for it.
+ */
+export function describeWhoCanChange({ gate }: { gate: Gate }): string {
   const into: ChangeRequirements = {
     rules: [],
     teamCapability: false,
     managesTeam: false,
   };
-  for (const gate of gates) requirementsOfGate({ gate, into });
+  requirementsOfGate({ gate, into });
   return renderRequirements(into);
 }
-
-/** The line for a guarded route (`accessRule` plus an optional `manageCapability`). */
-export function describeWhoCanChangeRoute({
-  accessRule,
-  manageCapability,
-}: {
-  accessRule?: AccessRule;
-  manageCapability?: { objectType: ResourceType; parentType?: ResourceType };
-}): string {
-  return describeWhoCanChange({
-    gates: [{ ...(accessRule ? { accessRule } : {}), manageCapability }],
-  });
-}
-

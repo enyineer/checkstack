@@ -5,7 +5,6 @@ import type { ProcedureWithMeta } from "./procedure-gate";
 import {
   describeAccessRuleAction,
   describeWhoCanChange,
-  describeWhoCanChangeRoute,
 } from "./settings-gate-text";
 import type { ProcedureMetadata } from "./types";
 
@@ -14,7 +13,6 @@ const queueAccess = {
   read: defineAccessRule({ pluginId: "queue" }, { resource: "settings", level: "read", description: "read" }),
   manage: defineAccessRule({ pluginId: "queue" }, { resource: "settings", level: "manage", description: "manage" }),
 };
-const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 
 function procedure({
   access,
@@ -33,19 +31,24 @@ function procedure({
 describe("describeWhoCanChange", () => {
   it("names the manage rule for a global-rule gate and points at an admin", () => {
     expect(
-      describeWhoCanChange({ gates: [{ accessRule: queueAccess.manage }] }),
+      describeWhoCanChange({ gate: { anyRule: [queueAccess.manage] } }),
     ).toBe("Only people who can manage settings can change this. Ask an admin.");
   });
 
   it("adds the owning team when a team capability also admits someone", () => {
     expect(
       describeWhoCanChange({
-        gates: [
-          {
-            accessRule: secretAccess.manage,
-            manageCapability: { objectType: SECRET_TYPE },
-          },
-        ],
+        gate: {
+          any: [
+            { anyRule: [secretAccess.manage] },
+            {
+              procedure: procedure({
+                access: [secretAccess.manage],
+                instanceAccess: { by: "type" },
+              }),
+            },
+          ],
+        },
       }),
     ).toBe(
       "Only people who can manage secrets can change this. Ask an admin or the team that owns it.",
@@ -55,26 +58,22 @@ describe("describeWhoCanChange", () => {
   it("derives a procedure gate: global mode asks an admin, team-scoped mode names the team", () => {
     expect(
       describeWhoCanChange({
-        gates: [
-          {
-            procedure: procedure({
-              access: [secretAccess.manage],
-              instanceAccess: { by: "global" },
-            }),
-          },
-        ],
+        gate: {
+          procedure: procedure({
+            access: [secretAccess.manage],
+            instanceAccess: { by: "global" },
+          }),
+        },
       }),
     ).toBe("Only people who can manage secrets can change this. Ask an admin.");
     expect(
       describeWhoCanChange({
-        gates: [
-          {
-            procedure: procedure({
-              access: [secretAccess.manage],
-              instanceAccess: { by: "id", param: "id" },
-            }),
-          },
-        ],
+        gate: {
+          procedure: procedure({
+            access: [secretAccess.manage],
+            instanceAccess: { by: "id", param: "id" },
+          }),
+        },
       }),
     ).toBe(
       "Only people who can manage secrets can change this. Ask an admin or the team that owns it.",
@@ -84,11 +83,13 @@ describe("describeWhoCanChange", () => {
   it("merges distinct actions across sections and de-duplicates", () => {
     expect(
       describeWhoCanChange({
-        gates: [
-          { accessRule: queueAccess.manage },
-          { accessRule: queueAccess.manage },
-          { accessRule: secretAccess.manage },
-        ],
+        gate: {
+          any: [
+            { anyRule: [queueAccess.manage] },
+            { anyRule: [queueAccess.manage] },
+            { anyRule: [secretAccess.manage] },
+          ],
+        },
       }),
     ).toBe(
       "Only people who can manage settings or secrets can change this. Ask an admin.",
@@ -96,29 +97,15 @@ describe("describeWhoCanChange", () => {
   });
 
   it("describes a team-manager gate", () => {
-    expect(describeWhoCanChange({ gates: [{ managesAnyTeam: true }] })).toBe(
+    expect(describeWhoCanChange({ gate: { managesAnyTeam: true } })).toBe(
       "Only team managers can change this. Ask an admin or the team that owns it.",
     );
   });
 
   it("falls back to administrators when no rule is derivable", () => {
-    expect(describeWhoCanChange({ gates: [{ requiresAuth: true }] })).toBe(
+    expect(describeWhoCanChange({ gate: { signedIn: true } })).toBe(
       "Only administrators can change this. Ask an admin.",
     );
-  });
-});
-
-describe("describeWhoCanChangeRoute", () => {
-  it("reads a route guard's rule and capability", () => {
-    expect(
-      describeWhoCanChangeRoute({
-        accessRule: secretAccess.manage,
-        manageCapability: { objectType: SECRET_TYPE },
-      }),
-    ).toContain("the team that owns it");
-    expect(
-      describeWhoCanChangeRoute({ accessRule: secretAccess.manage }),
-    ).toBe("Only people who can manage secrets can change this. Ask an admin.");
   });
 });
 
@@ -136,16 +123,14 @@ describe("describeWhoCanChange wording", () => {
   it("groups several nouns under one verb", () => {
     expect(
       describeWhoCanChange({
-        gates: [
-          {
-            anyAccessRule: [
-              rule("team", "manage"),
-              rule("user", "manage"),
-              rule("role", "manage"),
-              rule("application", "manage"),
-            ],
-          },
-        ],
+        gate: {
+          anyRule: [
+            rule("team", "manage"),
+            rule("user", "manage"),
+            rule("role", "manage"),
+            rule("application", "manage"),
+          ],
+        },
       }),
     ).toBe(
       "Only people who can manage teams, users, roles or applications can change this. Ask an admin.",
@@ -155,10 +140,9 @@ describe("describeWhoCanChange wording", () => {
   it("keeps only the lower level when a noun is admitted at two levels", () => {
     expect(
       describeWhoCanChange({
-        gates: [
-          { accessRule: rule("provider", "operate") },
-          { accessRule: rule("provider", "manage") },
-        ],
+        gate: {
+          anyRule: [rule("provider", "operate"), rule("provider", "manage")],
+        },
       }),
     ).toBe("Only people who can operate providers can change this. Ask an admin.");
   });
@@ -166,7 +150,9 @@ describe("describeWhoCanChange wording", () => {
   it("adds team managers as a separate clause", () => {
     expect(
       describeWhoCanChange({
-        gates: [{ accessRule: rule("team", "manage"), managesAnyTeam: true }],
+        gate: {
+          any: [{ anyRule: [rule("team", "manage")] }, { managesAnyTeam: true }],
+        },
       }),
     ).toBe(
       "Only people who can manage teams, or who manage a team, can change this. Ask an admin or the team that owns it.",

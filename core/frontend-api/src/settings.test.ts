@@ -13,14 +13,16 @@ const page = defineSettingsPage({
   group: "organization",
   label: "Alpha",
   description: "Alpha settings.",
-  iconName: "Settings",
-  sections: [{ id: "one", label: "One", gate: { requiresAuth: true } }],
+  icon: "Settings",
+  sections: [{ id: "one", label: "One", gate: { signedIn: true } }],
 });
+
+const load = async () => ({ default: () => null });
 
 const contribution = defineSettingsSection({
   pageId: "alpha-page",
   pluginId: "beta",
-  section: { id: "two", label: "Two", gate: { requiresAuth: true } },
+  section: { id: "two", label: "Two", gate: { signedIn: true } },
 });
 
 afterEach(() => pluginRegistry.reset());
@@ -29,7 +31,7 @@ describe("plugin registry settings", () => {
   it("collects pages and contributed sections across plugins", () => {
     pluginRegistry.register({
       metadata: definePluginMetadata({ pluginId: "alpha" }),
-      settings: { pages: [{ descriptor: page, sectionLayout: "tabs" }] },
+      settings: { pages: [{ descriptor: page, load, sectionLayout: "tabs" }] },
     });
     pluginRegistry.register({
       metadata: definePluginMetadata({ pluginId: "beta" }),
@@ -48,7 +50,7 @@ describe("plugin registry settings", () => {
     expect(() =>
       pluginRegistry.register({
         metadata: definePluginMetadata({ pluginId: "gamma" }),
-        settings: { pages: [{ descriptor: page }] },
+        settings: { pages: [{ descriptor: page, load }] },
       }),
     ).toThrow(/may not register the settings page/);
   });
@@ -56,18 +58,18 @@ describe("plugin registry settings", () => {
   it("rejects a duplicate page id", () => {
     pluginRegistry.register({
       metadata: definePluginMetadata({ pluginId: "alpha" }),
-      settings: { pages: [{ descriptor: page }] },
+      settings: { pages: [{ descriptor: page, load }] },
     });
     pluginRegistry.unregister("alpha");
     pluginRegistry.register({
       metadata: definePluginMetadata({ pluginId: "alpha" }),
-      settings: { pages: [{ descriptor: page }] },
+      settings: { pages: [{ descriptor: page, load }] },
     });
     expect(() =>
       pluginRegistry.register({
         metadata: definePluginMetadata({ pluginId: "alpha-two" }),
         settings: {
-          pages: [{ descriptor: { ...page, pluginId: "alpha-two" } }],
+          pages: [{ descriptor: { ...page, pluginId: "alpha-two" }, load }],
         },
       }),
     ).toThrow(/registered twice/);

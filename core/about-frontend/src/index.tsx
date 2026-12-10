@@ -15,6 +15,8 @@ export const aboutPlugin = createFrontendPlugin({
     {
       route: aboutRoutes.routes.page,
       load: () => import("./AboutPage").then((m) => ({ default: m.AboutPage })),
+      // Reachable by everyone, signed in or not (unlisted; the account menu links it).
+      gate: { public: true },
     },
   ],
   extensions: [

@@ -1,4 +1,5 @@
 import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
+import { catalogRoutes } from "@checkstack/catalog-common";
 
 /**
  * Route definitions for the healthcheck plugin. The health check index and
@@ -13,6 +14,7 @@ export const healthcheckRoutes = mergeRoutes(
         path: "/",
         ia: {
           parent: IaNodes.monitors,
+          icon: "Activity",
           label: "Health checks",
           order: 0,
           keywords: ["checks", "probes", "monitoring"],
@@ -29,17 +31,17 @@ export const healthcheckRoutes = mergeRoutes(
       },
       create: {
         path: "/new",
-        ia: { parentRoute: "healthcheck.config", label: "New health check" },
+        ia: { parentRoute: "config", label: "New health check" },
         legacy: ["/healthcheck/config/create"],
       },
       edit: {
         path: "/:configId",
-        ia: { parentRoute: "healthcheck.config", label: "Health check" },
+        ia: { parentRoute: "config", label: "Health check" },
         legacy: ["/healthcheck/config/:configId/edit"],
       },
       history: {
         path: "/runs",
-        ia: { parentRoute: "healthcheck.config", label: "Runs" },
+        ia: { parentRoute: "config", label: "Runs" },
         legacy: ["/healthcheck/history"],
       },
     },
@@ -50,12 +52,12 @@ export const healthcheckRoutes = mergeRoutes(
     {
       historyDetail: {
         path: "/:systemId/health-checks/:configurationId",
-        ia: { parentRoute: "catalog.systemDetail", label: "Health check" },
+        ia: { parentRoute: catalogRoutes.routes.systemDetail, label: "Health check" },
         legacy: ["/healthcheck/history/:systemId/:configurationId"],
       },
       historyRun: {
         path: "/:systemId/health-checks/:configurationId/runs/:runId",
-        ia: { parentRoute: "healthcheck.historyDetail", label: "Run" },
+        ia: { parentRoute: "historyDetail", label: "Run" },
         legacy: ["/healthcheck/history/:systemId/:configurationId/:runId"],
       },
     },

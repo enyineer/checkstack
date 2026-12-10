@@ -1,11 +1,11 @@
 import { defineSettingsSection } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
-import { tracestreamAccess, tracestreamResourceTypes } from "./access";
+import { tracestreamContract } from "./rpc-contract";
 
 /**
  * Settings > Organization > Telemetry > Trace streams, contributed to the
  * telemetry plugin's `telemetry` page by id. The section owns its route
- * (`tracestreamRoutes.routes.home`), so it has no `load` on the frontend.
+ * (`tracestreamRoutes.routes.home`); its body is the frontend's section `load`.
  */
 export const tracestreamSettingsSection = defineSettingsSection({
   pageId: "telemetry",
@@ -15,9 +15,10 @@ export const tracestreamSettingsSection = defineSettingsSection({
     label: "Trace streams",
     description: "Trace streams you can change, with their ingest tokens and sources.",
     keywords: ["traces", "ingest", "stream", "token"],
-    gate: {
-      accessRule: tracestreamAccess.manage,
-      manageCapability: { objectType: tracestreamResourceTypes.stream },
+    gate: { procedure: tracestreamContract.createStream },
+    route: {
+      key: "home",
+      legacy: ["/tracestream", "/signals/traces/streams"],
     },
     aiTools: [
       "tracestream.listStreams",

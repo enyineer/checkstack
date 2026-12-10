@@ -14,6 +14,7 @@ export const statusPageRoutes = createRoutes(
       ia: {
         parent: IaNodes.incidents,
         label: "Status pages",
+        icon: "MonitorCheck",
         order: 2,
         keywords: ["public status", "subscribers"],
       },
@@ -21,7 +22,7 @@ export const statusPageRoutes = createRoutes(
     },
     builder: {
       path: "/:id",
-      ia: { parentRoute: "statuspage.list", label: "Status page" },
+      ia: { parentRoute: "list", label: "Status page" },
       legacy: ["/statuspage/:id"],
     },
   },

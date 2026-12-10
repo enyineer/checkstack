@@ -1,29 +1,11 @@
-import { createRoutes, IaNodes } from "@checkstack/common";
+import { settingsRouteMap } from "@checkstack/common";
+import { usageReportingSettingsPage } from "./settings";
 
 /**
  * Usage reporting routes: Settings > Platform > Usage reporting, where a
  * platform admin chooses what this instance reports and previews the payload.
+ * Derived from the settings page descriptor.
  */
-export const usageReportingRoutes = createRoutes(
-  "usage-reporting",
-  {
-    settings: {
-      path: "/usage-reporting",
-      ia: {
-        parent: IaNodes.settingsPlatform,
-        label: "Usage reporting",
-        order: 8,
-        keywords: [
-          "telemetry",
-          "analytics",
-          "privacy",
-          "opt out",
-          "do not track",
-          "usage data",
-          "anonymous",
-        ],
-      },
-    },
-  },
-  { mount: "/settings" },
+export const usageReportingRoutes = settingsRouteMap(
+  usageReportingSettingsPage,
 );

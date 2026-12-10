@@ -14,7 +14,8 @@ export const apiDocsSettingsPage = defineSettingsPage({
   group: "personal",
   label: "Developer tools",
   description: "API reference and schemas for building on Checkstack.",
-  iconName: "FileCode",
+  icon: "FileCode",
+  routes: { page: "docs", section: "section", legacy: ["/api-docs"] },
   keywords: ["api", "openapi", "rest", "sdk", "developer"],
   order: 4,
   sections: [
@@ -24,7 +25,7 @@ export const apiDocsSettingsPage = defineSettingsPage({
       description:
         "Every REST endpoint with its access rule, input and output schema.",
       keywords: ["openapi", "endpoints", "rest", "curl"],
-      gate: { accessRule: apiDocsAccess.view },
+      gate: { anyRule: [apiDocsAccess.view] },
     },
   ],
 });

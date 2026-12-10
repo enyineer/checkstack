@@ -1,3 +1,4 @@
+import { IaNodes, navAnchor } from "@checkstack/common";
 import {
   FIRST_STEPS_CHAPTER_ID,
   defineTourChapter,
@@ -30,14 +31,14 @@ export const catalogTourContribution = defineTourContribution({
         id: "list",
         title: "Browse systems",
         text: "Systems lists every system you can see with its current health. Open one to see its checks, incidents, SLOs and dashboards in one place.",
-        anchor: "nav:node:systems",
+        anchor: navAnchor(IaNodes.systems),
         route: catalogRoutes.routes.home,
       },
       {
         id: "groups",
         title: "Use groups",
         text: "Groups bundle systems by team or domain, so you can find the ones you care about quickly.",
-        anchor: "nav:route:catalog.groups",
+        anchor: navAnchor(catalogRoutes.routes.groups),
         route: catalogRoutes.routes.groups,
       },
       ],
@@ -51,7 +52,7 @@ export const catalogTourContribution = defineTourContribution({
         id: "add",
         title: "Add a system",
         text: "Register a service you want to monitor. A name is enough to start; owners, links and contacts can come later.",
-        anchor: "nav:node:systems",
+        anchor: navAnchor(IaNodes.systems),
         route: catalogRoutes.routes.home,
         action: { label: "Add a system", gate: catalogContract.createSystem, href: catalogConfigureHref({ create: true }) },
       },
@@ -59,7 +60,7 @@ export const catalogTourContribution = defineTourContribution({
         id: "environments",
         title: "Monitor per environment",
         text: "Environments such as production and staging let one system be checked and reported separately for each.",
-        anchor: "nav:route:catalog.environments",
+        anchor: navAnchor(catalogRoutes.routes.environments),
         route: catalogRoutes.routes.environments,
       },
 ],
@@ -75,7 +76,7 @@ export const catalogTourContribution = defineTourContribution({
         id: "add-system",
         title: "Add a system",
         text: "Register the first service you want to monitor. Everything else attaches to it.",
-        anchor: "nav:node:systems",
+        anchor: navAnchor(IaNodes.systems),
         gate: catalogContract.createSystem,
         action: {
           label: "Add a system",

@@ -14,7 +14,8 @@ export const usageReportingSettingsPage = defineSettingsPage({
   label: "Usage reporting",
   description:
     "Choose what anonymous usage data this instance shares, and see exactly what is sent.",
-  iconName: "ChartColumn",
+  icon: "ChartColumn",
+  routes: { page: "settings" },
   keywords: [
     "telemetry",
     "analytics",
@@ -31,7 +32,7 @@ export const usageReportingSettingsPage = defineSettingsPage({
       label: "Level",
       description: "What this instance reports: off, basic, usage or errors.",
       keywords: ["opt in", "opt out", "share", "consent", "DO_NOT_TRACK"],
-      gate: { accessRule: usageReportingAccess.settings },
+      gate: { anyRule: [usageReportingAccess.settings] },
       fields: [{ id: "level", label: "Reporting level" }],
       // No `setLevel`: consent is a human decision, not an AI tool.
       aiTools: ["usage-reporting.getStatus", "usage-reporting.previewReport"],
@@ -42,7 +43,7 @@ export const usageReportingSettingsPage = defineSettingsPage({
       label: "Next report",
       description: "Exactly what the next report would contain.",
       keywords: ["preview", "payload", "what is sent"],
-      gate: { accessRule: usageReportingAccess.settings },
+      gate: { anyRule: [usageReportingAccess.settings] },
       aiTools: ["usage-reporting.previewReport"],
       order: 2,
     },
@@ -51,7 +52,7 @@ export const usageReportingSettingsPage = defineSettingsPage({
       label: "Last report",
       description: "The report that was last sent, and whether it arrived.",
       keywords: ["sent", "history", "status"],
-      gate: { accessRule: usageReportingAccess.settings },
+      gate: { anyRule: [usageReportingAccess.settings] },
       aiTools: ["usage-reporting.getLastReport"],
       order: 3,
     },

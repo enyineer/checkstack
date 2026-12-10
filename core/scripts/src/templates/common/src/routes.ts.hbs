@@ -10,6 +10,9 @@ import { createRoutes, IaNodes } from "@checkstack/common";
  * breadcrumbs and the command palette are derived from it, and
  * `bun run check:ia` fails CI on a route without it. Routes mount at
  * `/{{pluginBaseName}}`; only core plugins may mount at a flat noun.
+ *
+ * A configuration page is NOT a route spec: declare a settings page
+ * (`defineSettingsPage`) and derive its routes with `settingsRouteMap`.
  */
 export const {{pluginNameCamel}}Routes = createRoutes("{{pluginBaseName}}", {
   home: {
@@ -17,6 +20,8 @@ export const {{pluginNameCamel}}Routes = createRoutes("{{pluginBaseName}}", {
     ia: {
       parent: IaNodes.settingsPlatform,
       label: "{{pluginNamePascal}}",
+      // A listed page names its sidebar icon (any Lucide icon name).
+      icon: "Boxes",
     },
   },
 });

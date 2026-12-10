@@ -12,7 +12,12 @@ export const notificationsSettingsPage = defineSettingsPage({
   group: "personal",
   label: "Notifications",
   description: "How you are reached (your channels) and what about (your subscriptions).",
-  iconName: "Bell",
+  icon: "Bell",
+  routes: {
+    page: "settings",
+    section: "settingsSection",
+    legacy: ["/notification/settings"],
+  },
   keywords: ["notification preferences", "alerts", "email", "slack"],
   order: 1,
   sections: [
@@ -21,7 +26,7 @@ export const notificationsSettingsPage = defineSettingsPage({
       label: "Your channels",
       description: "Connect accounts and turn delivery channels on or off.",
       keywords: ["connect", "slack dm", "telegram", "test notification"],
-      gate: { requiresAuth: true },
+      gate: { signedIn: true },
       aiTools: [
         "notification.getUserDeliveryChannels",
         "notification.setUserDeliveryPreference",
@@ -44,7 +49,7 @@ export const notificationsSettingsPage = defineSettingsPage({
         "hourly",
         "daily",
       ],
-      gate: { requiresAuth: true },
+      gate: { signedIn: true },
       aiTools: [
         "notification.getMyDeliverySchedule",
         "notification.setMyDeliverySchedule",
@@ -57,7 +62,7 @@ export const notificationsSettingsPage = defineSettingsPage({
       description:
         "The Slack, Discord and Telegram accounts whose Acknowledge button acts as you.",
       keywords: ["acknowledge button", "link slack", "link discord", "link telegram"],
-      gate: { requiresAuth: true },
+      gate: { signedIn: true },
       aiTools: [
         "notification.listMyChatAccounts",
         "notification.unlinkMyChatAccount",
@@ -66,10 +71,14 @@ export const notificationsSettingsPage = defineSettingsPage({
     },
     {
       id: "subscriptions",
+      route: {
+        key: "subscriptions",
+        legacy: ["/notification/subscriptions"],
+      },
       label: "Subscriptions",
       description: "What you are notified about; unsubscribe here.",
       keywords: ["subscribe", "unsubscribe", "follow"],
-      gate: { requiresAuth: true },
+      gate: { signedIn: true },
       aiTools: [
         "notification.getSubscriptions",
         "notification.subscribe",
@@ -92,7 +101,8 @@ export const notificationRoutingSettingsPage = defineSettingsPage({
   label: "Notification routing",
   description:
     "Delivery channels for everyone, how long notifications are kept, and delivery attempts.",
-  iconName: "Send",
+  icon: "Send",
+  routes: { page: "routing", section: "routingSection" },
   keywords: ["delivery", "smtp", "webhook", "notification admin"],
   order: 2,
   sections: [
@@ -122,6 +132,10 @@ export const notificationRoutingSettingsPage = defineSettingsPage({
     },
     {
       id: "attempts",
+      route: {
+        key: "deliveryAttempts",
+        legacy: ["/notification/delivery-attempts"],
+      },
       label: "Delivery attempts",
       description: "Per-channel outcomes of recent deliveries, to debug failures.",
       keywords: ["failed", "debug", "not delivered"],

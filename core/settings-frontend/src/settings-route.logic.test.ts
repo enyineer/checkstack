@@ -3,7 +3,7 @@ import {
   defineSettingsPage,
   defineSettingsSection,
   filterVisibleSettings,
-  type SettingsPrincipal,
+  type GatePrincipal,
 } from "@checkstack/common";
 import {
   deniedHint,
@@ -32,10 +32,10 @@ const profile = defineSettingsPage({
   group: "personal",
   label: "Profile",
   description: "Your account.",
-  iconName: "UserRound",
+  icon: "UserRound",
   sections: [
-    { id: "account", label: "Account", gate: { requiresAuth: true } },
-    { id: "password", label: "Password", gate: { requiresAuth: true } },
+    { id: "account", label: "Account", gate: { signedIn: true } },
+    { id: "password", label: "Password", gate: { signedIn: true } },
   ],
 });
 
@@ -45,10 +45,10 @@ const secrets = defineSettingsPage({
   group: "organization",
   label: "Secrets",
   description: "One list.",
-  iconName: "KeyRound",
+  icon: "KeyRound",
   sections: [
-    { id: "list", label: "Secrets", gate: { requiresAuth: true } },
-    { id: "storage", label: "Storage", gate: { accessRule: ADMIN_RULE } },
+    { id: "list", label: "Secrets", gate: { signedIn: true } },
+    { id: "storage", label: "Storage", gate: { anyRule: [ADMIN_RULE] } },
   ],
 });
 
@@ -58,8 +58,8 @@ const queue = defineSettingsPage({
   group: "platform",
   label: "Queue and cache",
   description: "Jobs and cache.",
-  iconName: "Gauge",
-  sections: [{ id: "queue", label: "Queue", gate: { accessRule: ADMIN_RULE } }],
+  icon: "Gauge",
+  sections: [{ id: "queue", label: "Queue", gate: { anyRule: [ADMIN_RULE] } }],
 });
 
 const cacheSection = defineSettingsSection({
@@ -68,37 +68,39 @@ const cacheSection = defineSettingsSection({
   section: {
     id: "cache",
     label: "Cache",
-    gate: { accessRule: ADMIN_RULE },
+    gate: { anyRule: [ADMIN_RULE] },
     order: 1,
   },
 });
 
+const Body = async () => ({ default: () => null });
+
 const registered = resolveRegisteredPages({
   settings: {
     pages: [
-      { descriptor: profile },
-      { descriptor: secrets, sectionLayout: "tabs" },
-      { descriptor: queue, sectionLayout: "tabs" },
+      { descriptor: profile, load: Body },
+      { descriptor: secrets, load: Body, sectionLayout: "tabs" },
+      { descriptor: queue, load: Body, sectionLayout: "tabs" },
     ],
     sections: [{ contribution: cacheSection }],
   },
 });
 
-const member: SettingsPrincipal = {
+const member: GatePrincipal = {
   isAuthenticated: true,
   accessRules: [],
   isInAnyTeam: false,
   managesAnyTeam: false,
   manageableTypes: new Set(),
 };
-const admin: SettingsPrincipal = { ...member, accessRules: ["*"] };
+const admin: GatePrincipal = { ...member, accessRules: ["*"] };
 
 function locate({
   pathname,
   principal,
 }: {
   pathname: string;
-  principal: SettingsPrincipal;
+  principal: GatePrincipal;
 }) {
   return resolveSettingsLocation({
     pathname,

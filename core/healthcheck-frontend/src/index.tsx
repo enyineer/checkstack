@@ -6,14 +6,14 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
-import { Activity } from "lucide-react";
 import { NavItemHealthDecorator } from "./components/NavItemHealthDecorator";
 import { HealthCheckLandingStat } from "./components/HealthCheckLandingStat";
 import { SystemHealthCheckAssignment } from "./components/SystemHealthCheckAssignment";
 import { CatalogBrowseHealthCheckDataFiller } from "./components/CatalogBrowseHealthCheckDataFiller";
 import { SystemHealthBadge } from "./components/SystemHealthBadge";
 import { HealthCheckConfigAccessMeta } from "./components/HealthCheckConfigAccessMeta";
-import { healthCheckAccess } from "@checkstack/healthcheck-common";
+import { healthCheckAccess, healthCheckContract } from "@checkstack/healthcheck-common";
+import type { Gate } from "@checkstack/common";
 import { autoChartExtension } from "./auto-charts/extension";
 import {
   healthMetricsDataSource,
@@ -31,7 +31,6 @@ import {
 import {
   healthcheckRoutes,
   pluginMetadata,
-  healthCheckResourceTypes,
   HealthCheckConfigDetailsSlot,
 } from "@checkstack/healthcheck-common";
 import {
@@ -41,6 +40,20 @@ import { useHasAssignedCheck } from "./first-steps-done";
 import { healthcheckTourContribution } from "@checkstack/healthcheck-common";
 
 const ext = extensionScope(pluginMetadata);
+
+/**
+ * The manager surfaces of the health check editor: global `configuration.manage`
+ * (a guest holding it keeps its verdict), OR a team grant on a health check
+ * (`updateConfiguration`), OR manage on a SYSTEM (`associateSystem`, whose
+ * `catalog.system` parent gate admits a system's owning team).
+ */
+const managerGate: Gate = {
+  any: [
+    { anyRule: [healthCheckAccess.configuration.manage] },
+    { procedure: healthCheckContract.updateConfiguration },
+    { procedure: healthCheckContract.associateSystem },
+  ],
+};
 
 // Export slot definitions for other plugins to use
 export {
@@ -81,21 +94,17 @@ export default createFrontendPlugin({
         })),
       // The health check index is a READ surface (D16): a `configuration.read`
       // holder opens the list (create/edit/pause/delete are gated per action
-      // inside the page). Before, the nav entry showed on read while the route
-      // required manage, so read-only users clicked into "Access denied".
-      accessRule: healthCheckAccess.configuration.read,
-      // Team-scoped: creating/managing a health check via a team unlocks the
-      // route even without a global rule. `parentType`
-      // additionally admits SYSTEM managers: the catalog's per-system
-      // "Manage health checks" link lands here (filtered to their system),
-      // and the filtered view loads via the system-read-gated
-      // `getSystemConfigurations`.
-      manageCapability: {
-        objectType: healthCheckResourceTypes.configuration,
-        parentType: catalogResourceTypes.system,
-      },
-      nav: {
-        icon: Activity,
+      // inside the page). Team-scoped managers reach it too: a grant on a
+      // health check (`updateConfiguration`) or on a SYSTEM
+      // (`getSystemConfigurations`, the system-read-gated call behind the
+      // catalog's per-system "Manage health checks" link, whose filtered view
+      // loads through it).
+      gate: {
+        any: [
+          { anyRule: [healthCheckAccess.configuration.read] },
+          { procedure: healthCheckContract.getSystemConfigurations },
+          { procedure: healthCheckContract.updateConfiguration },
+        ],
       },
     },
     {
@@ -106,14 +115,11 @@ export default createFrontendPlugin({
         import("./pages/HealthCheckCreatePage").then((m) => ({
           default: m.HealthCheckCreatePage,
         })),
-      accessRule: healthCheckAccess.configuration.manage,
-      // Team-scoped: a health-check creator, or anyone who manages the target
-      // system (the backend authorizes create/assign via a `catalog.system`
-      // parent gate), can reach the create flow without the global manage rule.
-      manageCapability: {
-        objectType: healthCheckResourceTypes.configuration,
-        parentType: catalogResourceTypes.system,
-      },
+      // Team-scoped manager gate: a health-check creator, or anyone who
+      // manages the target system (the backend authorizes create/assign via a
+      // `catalog.system` parent gate), reaches the create flow without the
+      // global manage rule.
+      gate: managerGate,
     },
     {
       route: healthcheckRoutes.routes.edit,
@@ -121,17 +127,11 @@ export default createFrontendPlugin({
         import("./pages/HealthCheckIDEPage").then((m) => ({
           default: m.HealthCheckIDEPage,
         })),
-      accessRule: healthCheckAccess.configuration.manage,
-      // Team-scoped: managing an existing health check via a team grant unlocks
-      // its edit route without the global manage rule. `parentType`
-      // additionally admits SYSTEM managers: the editor hosts the per-system
-      // Assignment section, and the backend authorizes those writes via a
-      // `catalog.system` parent gate - a system manager must reach it. The
-      // config side renders read-only for them (per-node gating inside).
-      manageCapability: {
-        objectType: healthCheckResourceTypes.configuration,
-        parentType: catalogResourceTypes.system,
-      },
+      // A team grant on the check, or manage on a SYSTEM: the editor hosts the
+      // per-system Assignment section, whose writes the backend authorizes via
+      // a `catalog.system` parent gate. The config side renders read-only for
+      // system managers (per-node gating inside).
+      gate: managerGate,
     },
     {
       route: healthcheckRoutes.routes.history,
@@ -143,11 +143,7 @@ export default createFrontendPlugin({
       // grant on a configuration, or manage on a SYSTEM (a system's owning
       // team sees its runs) - matches the page gate and the backend's
       // handler-side authorization of getDetailedHistory.
-      accessRule: healthCheckAccess.configuration.manage,
-      manageCapability: {
-        objectType: healthCheckResourceTypes.configuration,
-        parentType: catalogResourceTypes.system,
-      },
+      gate: managerGate,
     },
     {
       route: healthcheckRoutes.routes.historyDetail,
@@ -157,11 +153,7 @@ export default createFrontendPlugin({
         })),
       // Same manager gate as the history list; the per-configuration data
       // procs authorize the (configuration, system) pair server-side.
-      accessRule: healthCheckAccess.configuration.manage,
-      manageCapability: {
-        objectType: healthCheckResourceTypes.configuration,
-        parentType: catalogResourceTypes.system,
-      },
+      gate: managerGate,
     },
     {
       route: healthcheckRoutes.routes.historyRun,
@@ -170,11 +162,7 @@ export default createFrontendPlugin({
           default: m.HealthCheckHistoryDetailPage,
         })),
       // Same manager gate as the detail route - a team manager can open a run.
-      accessRule: healthCheckAccess.configuration.manage,
-      manageCapability: {
-        objectType: healthCheckResourceTypes.configuration,
-        parentType: catalogResourceTypes.system,
-      },
+      gate: managerGate,
     },
   ],
   tour: {

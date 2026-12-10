@@ -1,11 +1,11 @@
 import { defineSettingsSection } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
-import { metricstreamAccess, metricstreamResourceTypes } from "./access";
+import { metricstreamContract } from "./rpc-contract";
 
 /**
  * Settings > Organization > Telemetry > Metric streams, contributed to the
  * telemetry plugin's `telemetry` page by id. The section owns its route
- * (`metricstreamRoutes.routes.home`), so it has no `load` on the frontend.
+ * (`metricstreamRoutes.routes.home`); its body is the frontend's section `load`.
  */
 export const metricstreamSettingsSection = defineSettingsSection({
   pageId: "telemetry",
@@ -15,9 +15,10 @@ export const metricstreamSettingsSection = defineSettingsSection({
     label: "Metric streams",
     description: "Metric streams you can change, with their ingest tokens and sources.",
     keywords: ["metrics", "ingest", "stream", "token"],
-    gate: {
-      accessRule: metricstreamAccess.manage,
-      manageCapability: { objectType: metricstreamResourceTypes.stream },
+    gate: { procedure: metricstreamContract.createStream },
+    route: {
+      key: "home",
+      legacy: ["/metricstream", "/signals/metrics/streams"],
     },
     aiTools: [
       "metricstream.listStreams",

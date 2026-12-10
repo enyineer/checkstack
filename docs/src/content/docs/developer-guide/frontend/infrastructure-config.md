@@ -27,7 +27,7 @@ export const cacheSettingsSection = defineSettingsSection({
   section: {
     id: "cache",
     label: "Cache",
-    gate: { accessRule: cacheAccess.settings.read },
+    gate: { anyRule: [cacheAccess.settings.manage] },
     aiTools: ["cache.getConfiguration", "cache.updateConfiguration"],
   },
 });

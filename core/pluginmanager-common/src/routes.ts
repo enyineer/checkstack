@@ -1,31 +1,9 @@
-import { createRoutes, IaNodes } from "@checkstack/common";
+import { settingsRouteMap } from "@checkstack/common";
+import { pluginManagerSettingsPage } from "./settings";
 
 /**
- * Route definitions for the plugin manager (Settings > Platform > Plugins).
+ * Route definitions for the plugin manager (Settings > Platform > Plugins),
+ * derived from its settings page descriptor: `installed` is
+ * `/settings/plugins`, `install` and `events` its sub-pages.
  */
-export const pluginManagerRoutes = createRoutes(
-  "pluginmanager",
-  {
-    installed: {
-      path: "/plugins",
-      ia: {
-        parent: IaNodes.settingsPlatform,
-        label: "Plugins",
-        order: 1,
-        keywords: ["plugin manager", "extensions", "install"],
-      },
-      legacy: ["/pluginmanager"],
-    },
-    install: {
-      path: "/plugins/install",
-      ia: { parentRoute: "pluginmanager.installed", label: "Install plugin" },
-      legacy: ["/pluginmanager/install"],
-    },
-    events: {
-      path: "/plugins/events",
-      ia: { parentRoute: "pluginmanager.installed", label: "Plugin events" },
-      legacy: ["/pluginmanager/events"],
-    },
-  },
-  { mount: "/settings" },
-);
+export const pluginManagerRoutes = settingsRouteMap(pluginManagerSettingsPage);

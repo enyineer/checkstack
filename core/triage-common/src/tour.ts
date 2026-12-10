@@ -1,4 +1,5 @@
 import { defineTourContribution, defineTourChapter } from "@checkstack/tips-common";
+import { IaNodes, navAnchor } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { triageContract } from "./rpc-contract";
 import { triageRoutes } from "./routes";
@@ -25,13 +26,13 @@ export const triageTourContribution = defineTourContribution({
         id: "home",
         title: "Start on home",
         text: "Home lists the systems that have problems, worst first. Everything healthy stays out of your way.",
-        anchor: "nav:node:home",
+        anchor: navAnchor(IaNodes.home),
       },
       {
         id: "scope",
         title: "Narrow the list",
         text: "Use the environment and time controls at the top to focus the list on what you are responsible for.",
-        anchor: "nav:node:home",
+        anchor: navAnchor(IaNodes.home),
       },
       ],
     },
@@ -44,13 +45,13 @@ export const triageTourContribution = defineTourContribution({
         id: "acknowledge",
         title: "Acknowledge an issue",
         text: "Acknowledge a system to tell the team you are looking at it. Snooze it when you know about it and need quiet for a while.",
-        anchor: "nav:node:home",
+        anchor: navAnchor(IaNodes.home),
       },
 {
         id: "tasks",
         title: "Check your tasks",
         text: "Your follow-ups from incidents and maintenance appear in a strip above the list, so nothing you owe slips by.",
-        anchor: "nav:node:home",
+        anchor: navAnchor(IaNodes.home),
       },
 ],
     },
@@ -63,7 +64,7 @@ export const triageTourContribution = defineTourContribution({
         id: "wall",
         title: "Create a wall link",
         text: "A wall link shows the current status on a big screen without a sign-in. Create and revoke links under Settings, Wall links.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
         route: triageRoutes.routes.wallLinks,
       },
 ],

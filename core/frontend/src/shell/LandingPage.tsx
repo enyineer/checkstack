@@ -11,7 +11,7 @@ import {
   IA_SETTINGS_SECTIONS,
   type IaNodeId,
 } from "@checkstack/common";
-import { EmptyState, cn, focusRing } from "@checkstack/ui";
+import { DynamicIcon, EmptyState, cn, focusRing } from "@checkstack/ui";
 import { useVisibleNavRoutes, type NavRoute } from "../components/Sidebar";
 import { landingCards, type LandingSection } from "./landing.logic";
 
@@ -34,7 +34,6 @@ function CardStat({ routeId }: { routeId: string }): React.ReactElement | null {
 }
 
 function LandingCard({ route }: { route: NavRoute }): React.ReactElement {
-  const Icon = route.nav.icon;
   return (
     <Link
       to={route.path}
@@ -44,7 +43,10 @@ function LandingCard({ route }: { route: NavRoute }): React.ReactElement {
       )}
     >
       <div className="flex items-center gap-2">
-        {Icon && <Icon className="h-4 w-4 text-muted-foreground" />}
+        <DynamicIcon
+          name={route.nav.icon}
+          className="h-4 w-4 text-muted-foreground"
+        />
         <span className="font-bold text-foreground">{route.nav.label}</span>
       </div>
       <CardStat routeId={route.id} />

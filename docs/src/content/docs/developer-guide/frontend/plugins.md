@@ -185,7 +185,9 @@ routes: [
     route: myRoutes.routes.home,
     load: () =>
       import("./pages/ItemListPage").then((m) => ({ default: m.ItemListPage })),
-    accessRule: access.itemRead, // Optional: required access rule
+    // Required: who may reach the page, see its sidebar entry and find it in
+    // the palette. See "Access gating".
+    gate: { anyRule: [access.itemRead] },
   },
 ]
 ```
@@ -513,7 +515,7 @@ routes: [
       import("./pages/ItemConfigPage").then((m) => ({
         default: m.ItemConfigPage,
       })),
-    accessRule: access.itemManage.id,
+    gate: { anyRule: [access.itemManage] },
   },
 ]
 ```

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { evaluateGate } from "@checkstack/common";
 import {
-  canSeeSignalsExplorer,
+  SIGNALS_EXPLORER_GATE,
   buildSignalsStreamScope,
   tabsToCount,
   toSignalsTabCount,
@@ -273,11 +274,30 @@ describe("tabsToCount", () => {
   });
 });
 
-describe("canSeeSignalsExplorer", () => {
+describe("SIGNALS_EXPLORER_GATE", () => {
+  function sees({
+    accessRules,
+    isInAnyTeam,
+  }: {
+    accessRules: string[];
+    isInAnyTeam: boolean;
+  }): boolean {
+    return evaluateGate({
+      gate: SIGNALS_EXPLORER_GATE,
+      principal: {
+        isAuthenticated: true,
+        accessRules,
+        isInAnyTeam,
+        managesAnyTeam: false,
+        manageableTypes: new Set(),
+      },
+    });
+  }
+
   it("hides the entry from a visitor without any stream rule (an anonymous default)", () => {
-    expect(canSeeSignalsExplorer({ accessRules: [], isInAnyTeam: false })).toBe(false);
+    expect(sees({ accessRules: [], isInAnyTeam: false })).toBe(false);
     expect(
-      canSeeSignalsExplorer({
+      sees({
         accessRules: ["catalog.system.read", "telemetry.source.read"],
         isInAnyTeam: false,
       }),
@@ -286,17 +306,17 @@ describe("canSeeSignalsExplorer", () => {
 
   it("shows it for any stream plugin's read or manage rule, or every rule", () => {
     for (const rule of ["logstream.stream.read", "tracestream.stream.manage", "*"]) {
-      expect(canSeeSignalsExplorer({ accessRules: [rule], isInAnyTeam: false })).toBe(true);
+      expect(sees({ accessRules: [rule], isInAnyTeam: false })).toBe(true);
     }
   });
 
   it("shows it to team members, whose per-tab grants the page resolves", () => {
-    expect(canSeeSignalsExplorer({ accessRules: [], isInAnyTeam: true })).toBe(true);
+    expect(sees({ accessRules: [], isInAnyTeam: true })).toBe(true);
   });
 
   it("does not match a look-alike rule", () => {
     expect(
-      canSeeSignalsExplorer({ accessRules: ["logstream.streams.read"], isInAnyTeam: false }),
+      sees({ accessRules: ["logstream.streams.read"], isInAnyTeam: false }),
     ).toBe(false);
   });
 });

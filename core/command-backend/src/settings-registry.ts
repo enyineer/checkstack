@@ -2,7 +2,7 @@ import {
   buildSettingsRegistry,
   buildSettingsSearchIndex,
   filterVisibleSettings,
-  resolveProcedureGate,
+  gateTeamTypes,
   resolveSettingsPath,
   searchSettings,
   SETTINGS_GROUP_META,
@@ -10,7 +10,7 @@ import {
   type ResolvedSettingsPage,
   type SettingsGroup,
   type SettingsPageDescriptor,
-  type SettingsPrincipal,
+  type GatePrincipal,
 } from "@checkstack/common";
 import type {
   FoundSettingsPage,
@@ -21,7 +21,7 @@ import type {
  * Backend settings registry: every plugin registers its settings page
  * descriptors (and sections contributed to other plugins' pages) here, so the
  * command palette and the `findSettings` agent tool list exactly the pages the
- * settings UI renders, gated by the same `SettingsGate`s.
+ * settings UI renders, gated by the same `Gate`s.
  *
  * Process-local, but every pod loads every plugin and builds an identical
  * registry (same as the search providers), so a lookup is deterministic on
@@ -80,8 +80,9 @@ export function getResolvedSettingsPages(): ResolvedSettingsPage[] {
 
 /**
  * The team-scopable resource types the given pages' gates depend on: every
- * `manageCapability` type and every non-global procedure gate type. The
- * router probes ONLY these (a handful) for the caller's team grants.
+ * team-scoped procedure's type, parent type and sibling creator types
+ * (`gateTeamTypes`). The router probes ONLY these (a handful) for the
+ * caller's team grants.
  */
 export function collectGateResourceTypes({
   pages,
@@ -91,19 +92,7 @@ export function collectGateResourceTypes({
   const types = new Set<string>();
   for (const page of pages) {
     for (const { gate } of page.sections) {
-      if (gate.manageCapability) {
-        types.add(gate.manageCapability.objectType);
-        if (gate.manageCapability.parentType) {
-          types.add(gate.manageCapability.parentType);
-        }
-      }
-      if (gate.procedure && gate.procedure["~orpc"].meta.access.length > 0) {
-        const resolved = resolveProcedureGate({ procedure: gate.procedure });
-        if (resolved.kind === "global") continue;
-        types.add(resolved.objectType);
-        if (resolved.parentType) types.add(resolved.parentType);
-        for (const t of resolved.alsoAcceptCreatorOf ?? []) types.add(t);
-      }
+      for (const type of gateTeamTypes({ gate })) types.add(type);
     }
   }
   return types;
@@ -118,7 +107,7 @@ export function findVisibleSettings({
   limit = 20,
 }: {
   pages: readonly ResolvedSettingsPage[];
-  principal: SettingsPrincipal;
+  principal: GatePrincipal;
   query?: string;
   group?: SettingsGroup;
   limit?: number;
@@ -170,7 +159,7 @@ export function settingsSearchResults({
   limit = 8,
 }: {
   pages: readonly ResolvedSettingsPage[];
-  principal: SettingsPrincipal;
+  principal: GatePrincipal;
   query: string;
   limit?: number;
 }): SearchResult[] {
@@ -189,7 +178,7 @@ export function settingsSearchResults({
       type: "setting" as const,
       title: entry.label,
       subtitle: entry.breadcrumb,
-      iconName: page?.iconName,
+      iconName: page?.icon,
       category: "Settings",
       route: entry.path,
     };

@@ -1,6 +1,8 @@
 import {
   AccessRule,
   ClientDefinition,
+  Gate,
+  GatePrincipal,
   InferClient,
   ProcedureWithMeta,
   ResourceType,
@@ -80,21 +82,23 @@ export interface AccessApi {
     procedure: ProcedureWithMeta,
   ): { loading: boolean; allowed: boolean };
   /**
-   * Route/nav guard gate. Resolves visibility for a route that may declare an
-   * `accessRule` and/or a `manageCapability`: allowed when the global rule is
-   * satisfied OR (when a capability is declared) the user can create/manage the
-   * type or its parent via a team. Unlike composing `useAccess` /
-   * `useCanAccessType` conditionally, this calls a CONSTANT set of hooks
-   * regardless of which fields are present, so it is safe to call from a guard
-   * component that is reused across route changes (React's rules of hooks).
+   * Evaluate a {@link Gate} for the current caller: the ONE verdict behind the
+   * route guard, the sidebar, the settings shell and the command palette. A
+   * gate is data (`{ procedure }`, `{ anyRule }`, `{ signedIn }`, ...), so the
+   * hook calls a CONSTANT set of hooks whatever the gate is: it is safe in a
+   * guard component reused across route changes (rules of hooks).
+   *
+   * Gates only ever add ways in (no negation), so a gate already satisfied by
+   * the facts loaded so far is reported `allowed` without waiting for the rest.
    */
-  useRouteAccess(params: {
-    accessRule?: AccessRule;
-    manageCapability?: {
-      objectType: ResourceType;
-      parentType?: ResourceType;
-    };
-  }): { loading: boolean; allowed: boolean };
+  useGateAccess(gate: Gate): { loading: boolean; allowed: boolean };
+  /**
+   * The caller facts every {@link Gate} is evaluated against (signed in, granted
+   * rules, team membership, team-grant types), loaded once and shared. Use it
+   * to evaluate MANY gates at once (sidebar, palette, settings landing) with
+   * `evaluateGate`; for one gate prefer `useGateAccess`.
+   */
+  useGatePrincipal(): { loading: boolean; principal: GatePrincipal };
   /**
    * Per-resource access gate. Given a list of resource ids, resolves which the
    * current user may act on at `action` level, considering BOTH the global

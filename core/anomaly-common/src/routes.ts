@@ -12,6 +12,7 @@ export const anomalyRoutes = createRoutes(
       path: "/",
       ia: {
         parent: IaNodes.monitors,
+        icon: "ScanSearch",
         label: "Anomalies",
         order: 2,
         keywords: ["anomaly detection", "spikes", "drift", "baselines"],

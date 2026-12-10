@@ -15,7 +15,8 @@ export const gitopsSettingsPage = defineSettingsPage({
   label: "GitOps",
   description:
     "Keep systems, health checks and more in Git and sync them into Checkstack.",
-  iconName: "GitBranch",
+  icon: "GitBranch",
+  routes: { page: "home", section: "section", legacy: ["/gitops"] },
   keywords: ["git", "repository", "infrastructure as code", "sync"],
   order: 5,
   sections: [
@@ -39,7 +40,7 @@ export const gitopsSettingsPage = defineSettingsPage({
       description:
         "Which objects are managed by GitOps and orphans waiting for a decision.",
       keywords: ["provenance", "orphans", "managed by git"],
-      gate: { accessRule: gitopsAccess.provider.manage },
+      gate: { anyRule: [gitopsAccess.provider.manage] },
       aiTools: [
         "gitops.listProvenance",
         "gitops.getProvenance",
@@ -54,7 +55,7 @@ export const gitopsSettingsPage = defineSettingsPage({
 /**
  * Settings > Personal > Developer tools > Kind registry, contributed to the
  * api-docs plugin's `developer` page. Owns its route
- * (`gitopsRoutes.routes.kinds`), so the frontend registers no `load`.
+ * (`gitopsRoutes.routes.kinds`); its body is the frontend's section `load`.
  */
 export const gitopsKindRegistrySection = defineSettingsSection({
   pageId: "developer",
@@ -65,7 +66,11 @@ export const gitopsKindRegistrySection = defineSettingsSection({
     description:
       "Every kind GitOps understands: what it is, a full example, every field, and a validator for your YAML.",
     keywords: ["kinds", "schema", "yaml", "apiVersion"],
-    gate: { accessRule: gitopsAccess.kinds.read },
+    gate: { anyRule: [gitopsAccess.kinds.read] },
+    route: {
+      key: "kinds",
+      legacy: ["/gitops/kinds", "/settings/kind-registry"],
+    },
     aiTools: [
       "gitops.listKinds",
       "gitops.getKind",

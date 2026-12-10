@@ -14,7 +14,8 @@ export const pluginManagerSettingsPage = defineSettingsPage({
   group: "platform",
   label: "Plugins",
   description: "Plugins running on this instance, and installing new ones.",
-  iconName: "Puzzle",
+  icon: "Puzzle",
+  routes: { page: "installed", legacy: ["/pluginmanager"] },
   keywords: ["plugin manager", "extensions", "install", "uninstall", "npm"],
   order: 1,
   sections: [
@@ -23,7 +24,7 @@ export const pluginManagerSettingsPage = defineSettingsPage({
       label: "Installed plugins",
       description: "Built-in and runtime-installed plugins with their versions.",
       keywords: ["version", "uninstall"],
-      gate: { accessRule: pluginManagerAccess.manage },
+      gate: { anyRule: [pluginManagerAccess.manage] },
       aiTools: [
         "pluginmanager.list",
         "pluginmanager.previewUninstall",
@@ -32,7 +33,17 @@ export const pluginManagerSettingsPage = defineSettingsPage({
     },
   ],
   subRoutes: [
-    { path: "install", label: "Install plugin" },
-    { path: "events", label: "Plugin events" },
+    {
+      path: "/install",
+      label: "Install plugin",
+      key: "install",
+      legacy: ["/pluginmanager/install"],
+    },
+    {
+      path: "/events",
+      label: "Plugin events",
+      key: "events",
+      legacy: ["/pluginmanager/events"],
+    },
   ],
 });

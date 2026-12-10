@@ -2,7 +2,7 @@ import { defineTourContribution, defineTourChapter } from "@checkstack/tips-comm
 import { pluginMetadata } from "./plugin-metadata";
 import { maintenanceContract } from "./rpc-contract";
 import { maintenanceRoutes } from "./routes";
-import { resolveRoute } from "@checkstack/common";
+import { IaNodes, navAnchor, resolveRoute } from "@checkstack/common";
 
 
 /** Tour chapters this plugin owns (see `@checkstack/tips-common` `defineTourChapter`). */
@@ -26,14 +26,14 @@ export const maintenanceTourContribution = defineTourContribution({
         id: "list",
         title: "Open maintenance",
         text: "Maintenance lists upcoming, running and finished windows with the systems they affect.",
-        anchor: "nav:route:maintenance.overview",
+        anchor: navAnchor(maintenanceRoutes.routes.overview),
         route: maintenanceRoutes.routes.overview,
       },
       {
         id: "home",
         title: "Spot it on home",
         text: "Systems under maintenance are marked on Home and on their own page, so a planned outage is not mistaken for a failure.",
-        anchor: "nav:node:home",
+        anchor: navAnchor(IaNodes.home),
       },
       ],
     },
@@ -46,7 +46,7 @@ export const maintenanceTourContribution = defineTourContribution({
         id: "update",
         title: "Post updates and close",
         text: "Post an update while the work runs and close the window when it is done.",
-        anchor: "nav:route:maintenance.overview",
+        anchor: navAnchor(maintenanceRoutes.routes.overview),
       },
 ],
     },
@@ -59,7 +59,7 @@ export const maintenanceTourContribution = defineTourContribution({
         id: "schedule",
         title: "Schedule a window",
         text: "Pick the systems and the start and end time. Notifications can be suppressed while the window is running.",
-        anchor: "nav:route:maintenance.overview",
+        anchor: navAnchor(maintenanceRoutes.routes.overview),
         route: maintenanceRoutes.routes.overview,
         action: { label: "Open maintenance", gate: maintenanceContract.createMaintenance, href: resolveRoute(maintenanceRoutes.routes.overview) },
       },

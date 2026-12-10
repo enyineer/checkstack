@@ -4,7 +4,7 @@ import {
   type Logger,
   implementContract,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, gateNamesTeamManagers } from "@checkstack/common";
 import {
   commandContract,
   filterByAccessRules,
@@ -19,7 +19,7 @@ import {
 } from "./settings-registry";
 import type {
   ResolvedSettingsPage,
-  SettingsPrincipal,
+  GatePrincipal,
 } from "@checkstack/common";
 import { createFilterAccessibleIds } from "./search-access";
 
@@ -159,7 +159,7 @@ async function resolveSettingsPrincipal({
   context: RpcContext;
   logger: Logger;
   isTeamManager: IsTeamManager;
-}): Promise<SettingsPrincipal> {
+}): Promise<GatePrincipal> {
   const user = context.user;
   const isHuman = user?.type === "user" || user?.type === "application";
   const teamCount =
@@ -193,7 +193,9 @@ function gatesNeedTeamManager({
   pages: readonly ResolvedSettingsPage[];
 }): boolean {
   return pages.some((page) =>
-    page.sections.some((section) => section.gate.managesAnyTeam === true),
+    page.sections.some((section) =>
+      gateNamesTeamManagers({ gate: section.gate }),
+    ),
   );
 }
 

@@ -3,12 +3,11 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
-import { Target } from "lucide-react";
 import {
   sloRoutes,
   pluginMetadata,
   sloAccess,
-  sloResourceTypes,
+  sloContract,
 } from "@checkstack/slo-common";
 import { sloSystemHubExtensions } from "./system-hub";
 import { SystemSloBadge } from "./components/SystemSloBadge";
@@ -36,10 +35,7 @@ export default createFrontendPlugin({
       // One index for viewing and managing SLOs. Read-gated; create, edit
       // and delete are gated per action on the contract (team-scoped users
       // with a system or SLO grant see them).
-      accessRule: sloAccess.slo.read,
-      nav: {
-        icon: Target,
-      },
+      gate: { anyRule: [sloAccess.slo.read] },
     },
     {
       route: sloRoutes.routes.detail,
@@ -48,12 +44,11 @@ export default createFrontendPlugin({
           default: m.SloDetailPage,
         })),
       // Read-gated; anonymous holds this by default (isPublic), admin-revocable.
-      accessRule: sloAccess.slo.read,
       // `getObjective` is object-scoped: a team grant on THIS objective opens
       // it without the global read rule. (The overview stays global-only:
       // `listObjectives` is a `global: true` read, so a capability there would
       // reveal a page whose list call is refused.)
-      manageCapability: { objectType: sloResourceTypes.slo },
+      gate: { procedure: sloContract.getObjective },
     },
   ],
   tour: { contribution: sloTourContribution },

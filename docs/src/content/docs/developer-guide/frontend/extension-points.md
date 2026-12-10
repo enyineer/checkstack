@@ -1090,9 +1090,15 @@ The system page is built from slots defined in `@checkstack/catalog-common` (`sy
 
 ```ts
 import { extensionScope } from "@checkstack/frontend-api";
-import { SystemTabsSlot } from "@checkstack/catalog-common";
+import { SystemActionsSlot, SystemTabsSlot } from "@checkstack/catalog-common";
 
 const ext = extensionScope(pluginMetadata);
+
+// Declared before the tab: the empty state references the extension itself.
+const addDataAction = ext.metadata(SystemActionsSlot, {
+  id: "system-action.add-data",
+  metadata: { placement: "menu", priority: 10, useAction: useAddDataAction },
+});
 
 ext.slot(SystemTabsSlot, {
   id: "system-tab",
@@ -1102,13 +1108,14 @@ ext.slot(SystemTabsSlot, {
     order: 65,
     // At most ONE per-system query; drives the badge and empty state.
     useTabState: useMyDataTabState,
-    // Optional: shown to managers while the tab is empty. `actionId` is the
-    // extension id of a SystemActionsSlot entry used as the call to action.
+    // Optional: shown to managers while the tab is empty. `action` is the
+    // SystemActionsSlot extension used as the call to action: a reference, so a
+    // typo is a type error. Contribute the same value in `extensions`.
     configurable: true,
     emptyState: {
       title: "No data yet",
       description: "What this tab shows once there is something.",
-      actionId: "myplugin.system-action.add-data",
+      action: addDataAction,
     },
   },
   load: () =>
@@ -1121,7 +1128,7 @@ Tab ids match `/^[a-z][a-z0-9-]{1,31}$/` (`isValidSystemTabId`); order tabs with
 How the page (`SystemHubPage` in `catalog-frontend`) uses the slots:
 
 - **Tab bar.** Each tab's `useTabState` (and each section's `useSectionState`) runs in its own probe component. A tab shows when it, or any of its sections, reports `visible: true`, or when the caller manages the system and the tab is `configurable`. Counts are summed; `problemCount` renders red. The bar stays on skeleton chips until every probe has settled (bounded by a short grace period), so tabs do not pop in one by one. An unknown or hidden tab in the URL redirects (replace) to Overview.
-- **Empty configurable tabs.** A `configurable` tab that settled empty (its own state and every section) is, for a manager, replaced by a shared "add the first X" empty state when its metadata declares `emptyState`, so no tab renders blank. The call to action is borrowed from a `SystemActionsSlot` entry by extension id, so its label, target and access gate come from the action's own `useProcedureAccess` check and cannot drift. With no visible action the text renders alone. A tab whose body already has a proper empty state (Incidents) omits `emptyState`. A tab link that carries a tab intent (`?action=...`) skips the empty state so the target tab can open its form directly; the Dependencies tab uses this for "Add dependency".
+- **Empty configurable tabs.** A `configurable` tab that settled empty (its own state and every section) is, for a manager, replaced by a shared "add the first X" empty state when its metadata declares `emptyState`, so no tab renders blank. The call to action is borrowed from a `SystemActionsSlot` extension the tab references (`emptyState.action`), so its label, target and access gate come from the action's own `useProcedureAccess` check and cannot drift. With no visible action the text renders alone. A tab whose body already has a proper empty state (Incidents) omits `emptyState`. A tab link that carries a tab intent (`?action=...`) skips the empty state so the target tab can open its form directly; the Dependencies tab uses this for "Add dependency".
 - **Deep links into a tab.** `?kind=<title>` scrolls to and focuses the section whose `title` matches (case-insensitive), e.g. `/systems/<id>/incidents?kind=maintenance` lands on the Maintenance section.
 - **Automations tab.** `automation-frontend` contributes the Automations tab (`SystemTabIds.automations`): the automations that acted on the system, newest first, each with its latest runs linking to the run page. It is not `configurable`, so it only shows when there is something to see.
 - **Banner and header.** The status banner reads `catalog.getSystemSituation` and, when the caller holds `triage.issues`, the triage group's status (so acknowledgement and the banner agree). Every `SystemActionsSlot` entry's `useAction` runs in a probe; the highest-`priority` visible, enabled `primary` action becomes the banner button, `menu` actions fill the header overflow menu grouped `respond`, `monitor`, `manage`, `danger`.

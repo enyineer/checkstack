@@ -1,10 +1,18 @@
 import { describe, expect, it } from "bun:test";
 import { IaNodes } from "@checkstack/common";
-import { formatReachTime, routeLabel } from "./findability-report.logic";
+import {
+  formatReachTime,
+  routeLabel,
+  type LabelledRoute,
+} from "./findability-report.logic";
 
 describe("routeLabel", () => {
-  const routes = [
-    { id: "a.ia", ia: { parent: IaNodes.settingsPlatform, label: "From IA" } },
+  const routes: LabelledRoute[] = [
+    { id: "a.ia", ia: {
+        parent: IaNodes.settingsPlatform,
+        label: "From IA",
+        icon: "Compass",
+      } },
     { id: "a.bare" },
   ];
 

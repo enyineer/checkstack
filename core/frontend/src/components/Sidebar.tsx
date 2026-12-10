@@ -11,7 +11,7 @@ import {
   useSlotExtensions,
   type AppRoute,
 } from "@checkstack/frontend-api";
-import { useAccessRules, useManageableTypes } from "@checkstack/auth-frontend";
+import { useGatePrincipal } from "@checkstack/auth-frontend";
 import { openSearchPalette } from "@checkstack/command-frontend";
 import { IA_SETTINGS, IaNodes, type IaNodeId } from "@checkstack/common";
 import {
@@ -58,29 +58,16 @@ export type NavRoute = AppRoute & {
 
 /** Listed routes the current user may see (sidebar, landings, settings). */
 export function useVisibleNavRoutes(): NavRoute[] {
-  const { accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam } =
-    useAccessRules();
-  const { types: manageableTypeList } = useManageableTypes();
+  const { principal } = useGatePrincipal();
   const routes = useAppRoutes();
   return useMemo(
     () =>
       selectNavGroups({
         routes,
-        accessRules,
-        isAuthenticated,
+        principal,
         groupOrder: IA_GROUP_ORDER,
-        manageableTypes: new Set(manageableTypeList),
-        isInAnyTeam,
-        managesAnyTeam,
       }).flatMap((group) => group.items) as NavRoute[],
-    [
-      routes,
-      accessRules,
-      isAuthenticated,
-      manageableTypeList,
-      isInAnyTeam,
-      managesAnyTeam,
-    ],
+    [routes, principal],
   );
 }
 
@@ -315,9 +302,7 @@ function DockedNavList({ onNavigate, mobile = false }: NavListProps): React.Reac
 /** Whether the caller can open any settings page (see `showSettingsEntry`). */
 function useShowSettingsEntry(): boolean {
   const settings = useRegisteredSettings();
-  const { accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam, loading } =
-    useAccessRules();
-  const { types, loading: typesLoading } = useManageableTypes();
+  const { principal, loading } = useGatePrincipal();
   return useMemo(
     () =>
       showSettingsEntry({
@@ -325,25 +310,10 @@ function useShowSettingsEntry(): boolean {
         sections: settings.sections.map(
           (registration) => registration.contribution,
         ),
-        principal: {
-          accessRules,
-          isAuthenticated,
-          isInAnyTeam,
-          managesAnyTeam,
-          manageableTypes: new Set(types),
-        },
-        loading: loading || (isAuthenticated && typesLoading),
+        principal,
+        loading,
       }),
-    [
-      settings,
-      accessRules,
-      isAuthenticated,
-      isInAnyTeam,
-      managesAnyTeam,
-      types,
-      loading,
-      typesLoading,
-    ],
+    [settings, principal, loading],
   );
 }
 

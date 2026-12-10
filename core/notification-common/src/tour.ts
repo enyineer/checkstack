@@ -1,3 +1,4 @@
+import { IaNodes, navAnchor } from "@checkstack/common";
 import {
   FIRST_STEPS_CHAPTER_ID,
   defineTourChapter,
@@ -30,13 +31,13 @@ export const notificationTourContribution = defineTourContribution({
         id: "bell",
         title: "Read your inbox",
         text: "The bell in the top bar holds your notifications. Mark them read or remove them when you are done.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
       },
       {
         id: "subscribe",
         title: "Subscribe",
         text: "Under Settings, Notifications, subscribe to systems and groups you care about, and link a channel such as email or chat.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
         route: notificationRoutes.routes.settings,
       },
       ],
@@ -52,7 +53,7 @@ export const notificationTourContribution = defineTourContribution({
         id: "connect-channel",
         title: "Connect a notification channel",
         text: "Link a channel such as email or chat in your notification settings so you hear about problems without watching Home.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
         route: notificationRoutes.routes.settings,
         // Personal feature: every signed-in person can link a channel.
         gate: notificationContract.getNotifications,

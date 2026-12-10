@@ -1,4 +1,4 @@
-import { createSlot } from "@checkstack/frontend-api";
+import { createSlot, type Extension } from "@checkstack/frontend-api";
 import type { AccessRule } from "@checkstack/common";
 import type { System } from "./types";
 import type { SystemSituation } from "./system-situation";
@@ -94,18 +94,25 @@ export interface SystemTabContext {
 /**
  * What the hub shows INSTEAD of the tab body when a manager opens a
  * configurable tab that has no content, so no tab renders blank. The call to
- * action is borrowed from a {@link SystemActionsSlot} contribution (by its
- * extension id), so its label, target and access gate come from the one place
- * that already knows who may create the thing (`useProcedureAccess` on the
- * create procedure); with no action visible the text renders alone.
+ * action is borrowed from a {@link SystemActionsSlot} contribution, named by
+ * the extension itself (not by an id string), so its label, target and access
+ * gate come from the one place that already knows who may create the thing
+ * (`useProcedureAccess` on the create procedure); with no action visible the
+ * text renders alone.
  */
 export interface SystemTabEmptyState {
   /** "No health checks yet". */
   title: string;
   /** One sentence on what the tab will show once there is something. */
   description: string;
-  /** Extension id of the `SystemActionsSlot` entry used as the call to action. */
-  actionId?: string;
+  /**
+   * The `SystemActionsSlot` extension used as the call to action: the value
+   * `ext.metadata(SystemActionsSlot, ...)` returned, declared before the tab.
+   * A reference, not an id string, so a typo or a deleted action is a type
+   * error. Its (persisted) full id is what the hub matches against the
+   * reported actions.
+   */
+  action?: Extension<typeof SystemActionsSlot>;
 }
 
 interface SystemTabMetadataBase {
