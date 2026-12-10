@@ -94,6 +94,72 @@ Backend: `env.registerResource(incident, { resolver, inherits })` registers rule
 
 **A9 (largest, optional for 1.0).** Single-package plugins (`checkstack.type: "plugin"` with `src/{common,backend,frontend}` entry points).
 
+## Phase 3b: platform services and shared patterns (second audit + research)
+
+Added after a gap audit of the code and research into Backstage, Grafana, VS Code, Shopify, Strapi, Sanity, Medusa, NestJS, Fastify and Module Federation (2026-12-10).
+
+**P1. `env.registerJob` / `env.registerWorker`.** One scheduled once-per-cluster job is ~30 lines and 4 constants today (11 copies; 30 hand-written `consumerGroup` literals; queue names are global strings). New: `env.registerJob({ id, cron, retries, run })` namespaces queue, group and job id by plugin, runs once per tick across pods, catches and logs, and reconciles orphaned schedules. `env.registerWorker<T>({ id, retries, handler })` returns a typed `enqueue`. `queueManager` stays for advanced use.
+
+**P2. `defineSettings`: one declaration per setting set.** 34 hand-written get/set procedure pairs, each with contract entry, handler, form and toast; `ConfigService` takes `(id, schema, version, migrations?)` on every call. New: `defineSettings({ id, version, schema, migrations, default, access, ai })` in common emits the get/update procedures and the `Versioned`; `env.registerSettings(def, { onChange })` implements them (redacted reads, change event); `settings.get(def)` in handlers; F3's settings page renders the form from the same schema. `ConfigService`'s tuple signature is removed.
+
+**P3. One definition shape for every registry.** Health strategies, notification strategies, actions, triggers, integration providers, telemetry sources, status widgets and dashboard blocks disagree on config field name (`config` / `connectionSchema` / `configSchema`), versioning (telemetry sources and status widgets have no `Versioned`, so stored configs cannot migrate), icon type and verb (`addProvider`, `contribute`, `registerSourceType`, `register`, ...). New: every definition is `{ id, label, description?, icon?: LucideIconName, config: Versioned<T> }` and every extension point exposes `register(def)`; registries move out of `coreServices` into scoped extension points; extension point ids follow one pattern. Keep an explicit `idNamespace` override for the status-page widgets incident registers under `statuspage.*`. Dashboard data sources register once (`registerDataSource(spec, { snapshot })`), not twice.
+
+**P4. One secrets model.** Three overlapping mechanisms (`x-secret` in place, `${{ secrets.X }}` references, `configSecret({ id })` extraction), the docs call picking the wrong one the most common source of duplicated secret code, and the service refs live in `secrets-backend`. New: one `secret()` schema marker; the framework picks the channel from where the schema is registered; one `coreServices.secrets` facade. Secrets are always encrypted, redacted on read and excluded from AI output.
+
+**P5. Typed cross-plugin clients.** 257 `rpcClient.forPlugin(XApi)` calls create implicit dependencies with no optional-plugin story, and 133 tests hand-roll `as unknown as RpcClient`. New: `registerInit({ clients: { catalog: CatalogApi, notifications: optional(NotificationApi) } })` declares the init-order edge, makes optional dependencies explicit and is mockable with `createMockRpcClient(...)` from test-utils.
+
+**P6. Signals wired by the framework.** Today four manual points (`createSignal`, 84 `broadcast` calls, a frontend `signals:` list only to recover `resourceKey`, `signalScopeMeta` / `foreignSignals`), and forgetting `signals:` silently falls back to blanket invalidation. New: the backend sends `resourceKey` in the envelope (frontend registry removed); `proc({ emits: SIGNAL })` broadcasts after a successful mutation; list-query scope inferred.
+
+**P7. Small platform helpers.**
+- `env.onUserDeleted(({ userId, tx }) => ...)` replaces the user-cleanup hook copied in 7 plugins.
+- Typed errors: `notFound("Incident")` / `orThrow` helpers (301 `new ORPCError`, 109 `NOT_FOUND`); optional contract-level typed errors the frontend can branch on.
+- `operationType` derived from `ai.effect` instead of hand-set on ~600 procedures.
+- Raw-string ids missed by B7: `connectionProviderId`, `ActionDefinition.requiredAccessRules`.
+- Root `bun run generate` and `bun run check` umbrellas over the 6 `generate:*` and 12 `check:*` scripts.
+- Drop hand-written `[plugin]` log prefixes (the logger is already plugin-scoped).
+
+**P8. Audits run by the framework, not copied tests.** 12 `migration-chain-contract`, 41 `config-bounds`, 31 `ai-exposure` (with hand-kept `EXPECTED_EFFECTS` maps) and 18 `input-bounds` tests are copied per package; the migration-chain one is already enforced by the `Versioned` constructor. Run config and input bounds at registration time (dev, test) and in `doctor`; delete the copies.
+
+**P9. Extension point robustness (from Backstage).** A single-owner variant that throws on a second contributor; failures attributed to the contributing plugin, so one bad module does not read as a host failure; every extension point can list what is registered on this instance (feeds the AI discovery tools and a generated catalog page).
+
+## Phase 3c: frontend glue
+
+**G1. Mutation feedback in one place.** 211 `useMutation`, 213 `toastError(toast, "Failed to ...", error)`: `useMutation({ toast: { ok, fail } })`.
+
+**G2. `useConfirm()`.** Replaces 53 `[deleteId, setDeleteId]` states around 59 `<ConfirmationModal>`s: `if (await confirm({ title, variant: "destructive" })) del.mutate(id)`.
+
+**G3. `useEditorForm`.** Bundles the editor footguns (43 `gcTime: 0`, 58 `useInitOnceForKey`, dirty tracking, submit) into one hook; removes the 22 redundant `void refetch()` calls.
+
+**G4. `<QueryBoundary>`.** One loading / error / empty ladder instead of 43 + 70 hand-written ones (builds on `list-states.md`).
+
+## Phase 3d: distribution, compatibility and tooling (from research)
+
+**D1. Host compatibility range.** Plugins declare `checkstack.engines: "^1.0.0"` (VS Code `engines`, Grafana `grafanaDependency`); the host refuses an incompatible plugin at install and load with a clear message.
+
+**D2. `plugin-pack` validates before it packs** (Grafana plugin validator): manifest, compatibility range, shared dependencies against the host's list, IA placement, `meta.ai` / `meta.docs` coverage, config and input bounds. This is `doctor` (A5) run automatically.
+
+**D3. Compatibility check in CI** (Grafana `is-compatible`): diff the plugin's imports of `@checkstack/*` against the published API snapshots and report what changed.
+
+**D4. Shared-deps preset with mismatch warnings.** A7 plus: the host logs plugin name, package and both versions on a shared dependency mismatch.
+
+**D5. Persona testing.** Playwright fixtures and a dev-server persona switcher (admin, team-scoped editor, read-only, guest) with seeded roles, plus a "gate matrix" helper asserting nav and route visibility per persona (extends A4, A8).
+
+**D6. Generated catalogs.** A "slots and extension points" reference page generated from `createSlot` / `createExtensionPoint` definitions (id, context type, example), also readable by `ai.getGuidance`.
+
+**D7. `checkstack-plugin migrate`.** A codemod for third-party plugins across the pre-1.0 breaks. No compatibility bridge: 1.0.0 ships only the new forms.
+
+## Decisions to make before 1.0 (not implementation)
+
+- **i18n.** No localization exists; `label` / `description` are plain strings on every definition. Adding it later changes every definition type. Decide: English-only for 1.x (document it), or make labels `string | MessageRef` now.
+- **Declarative extension visibility.** VS Code `when` clauses and Backstage per-extension config let operators enable, disable and order extensions as data, and let the host evaluate visibility without loading plugin code. Decide whether `isVisible` stays a function or becomes a serializable expression in 1.0.
+- **Query-level authorization.** Backstage pushes conditional decisions down into the owning plugin's database query; our `listKey` post-filtering is the weaker form. Likely post-1.0 and additive, but confirm.
+- **Single-package plugins (A9).** In 1.0 or explicitly later.
+
+## Rejected from the research
+
+- Compatibility bridges / legacy adapters (Backstage `legacyPlugin`): contradicts "no deprecated interfaces in 1.0.0". Third parties get the D7 codemod and the upgrade guide instead.
+- Sandboxed UI extensions in a Web Worker (Shopify): strong isolation, but a different product model; out of scope.
+
 ## Phase 4: docs
 
 In the same changes as the code (architecture rule): rewrite `developer-guide/backend/plugins.md` and `frontend/plugins.md` registration sections, `contributing.md` (Hono, manual mkdir, `bun test`), `packages-vs-plugins.md`, `plugin-distribution.md`; add a "write your first plugin" tutorial from scaffold to published; an index page "how to contribute X" across extension points. Every break gets a **Plugin** bullet in `user-guide/installation/upgrading-to-1-0.md`. Regenerate the docs index.
@@ -104,7 +170,9 @@ In the same changes as the code (architecture rule): rewrite `developer-guide/ba
 2. B1 + B2 (type shape the rest builds on), then F1 + F2.
 3. B3, B4, B5, F3, F4.
 4. B6, B7, F5, F6, F7, F8.
-5. A3 to A8, docs throughout.
-6. A9 only if time allows; otherwise decide explicitly that it is post-1.0 (it can be additive later).
+5. P1, P2, P3, P4, P5 (platform services; P3 and P4 touch every registry, so before third parties build on them), then P6 to P9.
+6. G1 to G4, A3 to A8, D1 to D7, docs throughout.
+7. The "decisions" section is settled before step 2 starts where it changes types (i18n, extension visibility).
+8. A9 only if decided for 1.0.
 
 Each step: migrate every caller, regenerate snapshots / SDK / docs index, changeset with `BREAKING CHANGES:`, `bun run typecheck`, `bun run lint`, `bun run test`.
