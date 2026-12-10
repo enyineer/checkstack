@@ -12,8 +12,15 @@
  *   - CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS=<JSON array>: paths to
  *     `@checkstack/*-backend` packages co-loaded as additional manual
  *     plugins (resolved by walking the plugin's package.json#deps).
- *   - CHECKSTACK_DEV_AUTH=true: bypasses login. Every access rule the
- *     platform registers is auto-granted to a synthetic dev user.
+ *   - CHECKSTACK_DEV_AUTH=true: bypasses login. Which identity a request
+ *     runs as is a PERSONA (`--as admin|editor|viewer|guest`, default admin):
+ *     admin is granted every access rule, the others are real seeded users
+ *     (or the anonymous caller) authorized by the production auth path.
+ *   - CHECKSTACK_DEV_PERSONA: the default persona.
+ *
+ * The database is, in order: the one you configured (`--db-url` /
+ * `DATABASE_URL`, an error if unreachable), a local Postgres on :5432, or an
+ * embedded Postgres in `.checkstack/dev-db` (see `dev-database.ts`).
  *
  * On every save under the plugin's `src/` (any file), we kill the child
  * and respawn. Bun cold-starts in <1s for a single plugin, so the loop
@@ -41,12 +48,28 @@ import {
   createDebouncedWatcher,
 } from "./dev-internals";
 import { createBackendLifecycle, nodeSpawner } from "./dev-lifecycle";
+import {
+  EMBEDDED_DB_RELATIVE_DIR,
+  probeTcp,
+  resolveDevDatabase,
+  selectDevDatabase,
+  startEmbeddedPostgres,
+} from "./dev-database";
+import {
+  DEV_PERSONAS,
+  DEV_PERSONA_DESCRIPTIONS,
+} from "@checkstack/common";
 
 export async function runDevServer(rawArgs: string[]): Promise<number> {
   const args = parseDevArgs({ raw: rawArgs });
   if (args.showHelp) {
     printHelp();
     return 0;
+  }
+
+  if (args.errors.length > 0) {
+    for (const message of args.errors) console.error(`❌ ${message}`);
+    return 1;
   }
 
   // 1. Validate package.json
@@ -91,9 +114,34 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
     );
   }
 
-  // 4. Build the child env
+  // 4. Pick the database (configured, local, or embedded) and build the
+  // child env. A configured but unreachable database is an error, never a
+  // silent fallback.
+  let database: Awaited<ReturnType<typeof resolveDevDatabase>>;
+  try {
+    const selection = await selectDevDatabase({
+      configuredUrl: args.databaseUrl,
+      forceEmbedded: args.embeddedDb,
+      probe: ({ url }) => probeTcp({ url }),
+    });
+    database = await resolveDevDatabase({
+      selection,
+      dataDir: args.dbDir ?? path.join(args.cwd, EMBEDDED_DB_RELATIVE_DIR),
+      startEmbedded: ({ dataDir }) =>
+        startEmbeddedPostgres({
+          dataDir,
+          onLog: (message) => console.log(`   [postgres] ${message.trimEnd()}`),
+        }),
+    });
+  } catch (error) {
+    console.error(`❌ ${extractErrorMessage(error)}`);
+    return 1;
+  }
+  console.log(`🗄 Database: ${database.description}`);
+  console.log(`👤 Persona: ${args.persona} (${DEV_PERSONA_DESCRIPTIONS[args.persona]})`);
   const childEnv = buildBackendChildEnv({
     args,
+    databaseUrl: database.url,
     parentEnv: process.env,
     extraPluginPaths: corePluginDeps.map((d) => d.modulePath),
   });
@@ -139,6 +187,7 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
         pluginCwd: args.cwd,
         port: args.frontendPort,
         backendUrl: `http://localhost:${args.port}`,
+        persona: args.persona,
       });
     } catch (error) {
       console.error(
@@ -154,14 +203,27 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
   const onSignal = (signal: NodeJS.Signals) => {
     lifecycle.shutdown(signal);
     void viteServer?.close();
-    setTimeout(() => process.exit(exitCode ?? 0), 200).unref();
+    // Give the embedded Postgres time to shut down cleanly (it then needs no
+    // crash recovery on the next start); never hang the exit on it.
+    const stopped = database.embedded?.stop().catch(() => {}) ?? Promise.resolve();
+    void Promise.race([
+      Promise.all([stopped, new Promise((resolve) => setTimeout(resolve, 200))]),
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]).then(() => process.exit(exitCode ?? 0));
   };
   process.on("SIGINT", () => onSignal("SIGINT"));
   process.on("SIGTERM", () => onSignal("SIGTERM"));
 
   // 9. Boot
   lifecycle.start();
-  return shutdownPromise;
+  try {
+    return await shutdownPromise;
+  } finally {
+    // The backend exited on its own (a crash, or Ctrl+C reached it first):
+    // never leave the embedded Postgres running behind us.
+    await database.embedded?.stop().catch(() => {});
+    void viteServer?.close();
+  }
 }
 
 function printHelp(): void {
@@ -170,7 +232,9 @@ function printHelp(): void {
 Spins up a local Checkstack dev server with the current directory's
 plugin loaded. Same boot code as production — the only differences are:
   * filesystem discovery is skipped (only your plugin loads)
-  * a synthetic dev auth grants every access rule (no login)
+  * a dev auth replaces login: the default persona (admin) is granted
+    every access rule; --as editor|viewer|guest runs as a real seeded user
+    or anonymously, authorized by the production auth path
   * the backend restarts on changes under ./src
 
 This binary ships in the @checkstack/dev-server package. Add it as a
@@ -181,13 +245,26 @@ Options:
   --cwd <dir>             Plugin directory (default: process.cwd())
   --port <num>            Backend HTTP port (default: 3000 or $PORT)
   --frontend-port <num>   Frontend Vite dev port (default: 5173 or $FRONTEND_PORT)
-  --db-url <url>          Postgres URL (default: $DATABASE_URL or
-                          postgresql://checkstack:checkstack@localhost:5432/checkstack)
+  --as <persona>          Who to run as: ${DEV_PERSONAS.join(" | ")} (default: admin,
+                          or $CHECKSTACK_DEV_PERSONA). Switch live with the
+                          badge in the bottom-left corner of the page.
+                            admin   ${DEV_PERSONA_DESCRIPTIONS.admin}
+                            editor  ${DEV_PERSONA_DESCRIPTIONS.editor}
+                            viewer  ${DEV_PERSONA_DESCRIPTIONS.viewer}
+                            guest   ${DEV_PERSONA_DESCRIPTIONS.guest}
+  --db-url <url>          Postgres URL (default: $DATABASE_URL). If it is set
+                          and unreachable the dev server exits with an error.
+  --embedded-db           Always use the embedded Postgres (conflicts with
+                          --db-url / DATABASE_URL).
+  --db-dir <dir>          Where the embedded Postgres keeps its data
+                          (default: ./.checkstack/dev-db).
   --no-watch              Disable file watching / auto-restart
   --help, -h              Show this message
 
-Prerequisites: a running Postgres reachable at --db-url. The simplest
-local setup is:
+Database: with no --db-url / DATABASE_URL the dev server uses a Postgres
+listening on localhost:5432 if there is one (for example the docker one
+below), and otherwise starts an embedded Postgres 16 with its data in
+./.checkstack/dev-db (git-ignored). Nothing to install.
 
   docker run --name checkstack-dev-pg -d -p 5432:5432 \
     -e POSTGRES_USER=checkstack -e POSTGRES_PASSWORD=checkstack \

@@ -23,8 +23,11 @@ in production, with two well-defined dev overrides:
 
 - **Filesystem plugin discovery is skipped.** Only your plugin loads - 
   nothing else from a `core/` or `plugins/` directory.
-- **Auth is synthetic.** Every access rule the platform registers is
-  auto-granted to a `dev-user` identity. No login flow.
+- **Auth is a dev persona, not a login.** By default the dev server runs
+  as `admin`: every access rule the platform registers is granted to a
+  `dev-user` identity. Run `checkstack-dev --as editor` (or `viewer`,
+  `guest`) to see your plugin as a user who is not all-powerful. See
+  [Test as another user](#test-as-another-user-personas).
 
 Your plugin's `register()` runs against a real `PluginManager`, real
 `coreServices.*`, real oRPC routing, real Drizzle migrations. The boot
@@ -37,8 +40,12 @@ in well under a second for a single plugin, so the loop stays tight.
 ## Prerequisites
 
 1. **Bun installed locally** (`curl -fsSL https://bun.sh/install | bash`).
-2. **A running Postgres** reachable at `localhost:5432`. The dev server
-   doesn't ship one - it expects one. The smallest setup:
+2. **Nothing else for the database.** With no `--db-url` and no
+   `DATABASE_URL`, the dev server uses a Postgres on `localhost:5432` if one
+   answers, and otherwise starts an embedded Postgres 16 with its data in
+   `./.checkstack/dev-db` (it prints the path, and git-ignores the folder).
+   See [Which database it uses](#which-database-it-uses). If you prefer a
+   container, the smallest setup is:
 
    ```bash
    docker run --name checkstack-dev-pg -d -p 5432:5432 \
@@ -304,7 +311,7 @@ sequenceDiagram
     DevServer->>DevServer: resolve @checkstack/backend
     DevServer->>Backend: spawn `bun run <backend-entry>`<br/>env: CHECKSTACK_DEV_PLUGIN_PATH=cwd<br/>env: CHECKSTACK_DEV_AUTH=true
     Backend->>Backend: skipDiscovery=true; load plugin manually
-    Backend->>Backend: register dev auth (auto-grants every rule)
+    Backend->>Backend: register dev auth (persona: admin grants every rule)
     Backend->>Dev: HTTP 200 on http://localhost:3000
     Watcher-->>DevServer: file change in ./src
     DevServer->>Backend: SIGTERM
@@ -330,14 +337,98 @@ binary is on the local `node_modules/.bin` path, so `bun run dev --
 | `--cwd <dir>`          | `process.cwd()`                                                          | Plugin directory.                                   |
 | `--port <num>`         | `3000` (or `$PORT`)                                                      | Backend HTTP port.                                  |
 | `--frontend-port <num>`| `5173` (or `$FRONTEND_PORT`)                                             | Vite dev port. Only used when the plugin (or a bundle sibling) is a `-frontend`. |
-| `--db-url <url>`       | `$DATABASE_URL` or `postgresql://checkstack:checkstack@localhost:5432/checkstack` | Postgres URL for core + plugin migrations.    |
+| `--as <persona>`       | `admin` (or `$CHECKSTACK_DEV_PERSONA`)                                   | Who the instance runs as: `admin`, `editor`, `viewer` or `guest`. |
+| `--db-url <url>`       | `$DATABASE_URL`                                                          | Postgres URL for core + plugin migrations. If it is set and unreachable the dev server exits with an error. |
+| `--embedded-db`        | off                                                                      | Always use the embedded Postgres. Conflicts with `--db-url` / `DATABASE_URL`. |
+| `--db-dir <dir>`       | `./.checkstack/dev-db`                                                   | Where the embedded Postgres keeps its data.         |
 | `--no-watch`           | watching enabled                                                         | Disable auto-restart on file changes.               |
+
+## Which database it uses
+
+The dev server picks the database in this order and prints the choice at
+startup:
+
+1. **Configured** (`--db-url` or `DATABASE_URL`): used as given. If nothing
+   answers there, the dev server exits with an error. It never swaps a
+   configured database for another one, because you asked for that data.
+2. **Local**: nothing configured, but a Postgres accepts connections on
+   `localhost:5432` (the Docker one-liner above). It is used with the
+   default `checkstack` credentials.
+3. **Embedded**: nothing configured and nothing local. A real Postgres 16
+   (the same major version as the production image) starts inside the dev
+   server, bound to `127.0.0.1` on a free port, with its data in
+   `./.checkstack/dev-db`. The folder carries its own `.gitignore`. The data
+   survives restarts; delete the folder to start fresh.
+
+```text
+$ bun run dev
+🗄 Database: embedded Postgres (no DATABASE_URL and no Postgres on localhost:5432), data in /work/widget/.checkstack/dev-db
+👤 Persona: admin (every access rule (the default))
+```
+
+Force the embedded database with `checkstack-dev --embedded-db` (for example
+to keep a throwaway dataset next to a Postgres you use for other work).
+
+The dev server also loads the platform's auth plugin and runs the
+migrations of every platform plugin it co-loads, so a fresh database has all
+the tables your plugin's dependencies need.
+
+## Test as another user (personas)
+
+The admin default grants every access rule, which hides a whole class of bugs:
+a page that is invisible to a team member, an action a read-only user can
+still click, a picker that offers resources the backend then rejects. Run
+the dev server as a persona to see what a real user sees:
+
+```bash
+checkstack-dev --as editor
+```
+
+| Persona  | Who it is                                                                 |
+|----------|---------------------------------------------------------------------------|
+| `admin`  | The default. A synthetic `dev-user` with every access rule.               |
+| `editor` | A real seeded user with the viewer role, in the `Dev team`, which holds a team grant to create and edit every team-scoped resource type your plugin registers. No global manage rule. |
+| `viewer` | A real seeded user with the viewer role (read-only global rules) and no team. |
+| `guest`  | Anonymous and signed out, with the anonymous role's rules.                |
+
+The personas are not a shortcut. `editor` and `viewer` are ordinary rows in
+the auth plugin's tables (user, role, team membership and, for the editor, a
+`creator` relation tuple per team-scoped type), and every request is
+authorized by the same code as in production: the role and capability
+resolution, the access-rule check in the RPC middleware, the relation-tuple
+engine for team grants, and the frontend gate facts (`getMyAccessRules`,
+`myManageableTypes`). `guest` is the real anonymous caller. If a procedure
+works for `editor` here, it works for a team-scoped user in production.
+
+The rows are seeded idempotently on every boot and only when dev auth is
+on. A role you change on a persona in the Teams or Roles UI survives a
+restart.
+
+With a frontend running, a **Dev persona** badge in the bottom-left corner of
+the page shows the current persona and switches it without a restart (it
+sets a `checkstack_dev_persona` cookie that the dev backend reads on every
+request). Backend-only plugins can set the same cookie by hand:
+
+```bash
+# As the viewer persona: reading works, a manage procedure is refused (403).
+curl -X POST http://localhost:3000/api/widget/createWidget \
+  -H 'content-type: application/json' \
+  -H 'cookie: checkstack_dev_persona=viewer' \
+  -d '{"json": {"name": "demo"}}'
+```
+
+> [!NOTE]
+> The persona only decides who the request runs as. Whether the page or
+> procedure is allowed is still declared where it always is: the route's
+> `gate`, the contract's `access` rules and `instanceAccess` mode. See the
+> RLAC rules in the contributor guide for how to choose them.
 
 ## Hitting your plugin
 
-Auth is bypassed, so any browser tab or curl invocation against
-`http://localhost:3000/api/<pluginId>/...` authorizes as the dev user
-with full access. To test from curl:
+By default auth is the `admin` persona, so any browser tab or curl invocation
+against `http://localhost:3000/api/<pluginId>/...` authorizes as the dev user
+with full access (use `--as` or the cookie above for anyone else). To test
+from curl:
 
 ```bash
 curl -X POST http://localhost:3000/api/widget/listWidgets \
@@ -358,12 +449,14 @@ lifecycle events, and any RPC error stack traces.
 
 ## Database state
 
-Migrations run against the live Postgres on every boot. The `plugins`
+Migrations run against the dev database on every boot. The `plugins`
 table tracks your plugin (the dev server also passes through the install
 event recorder), so you can open the plugin events page (`/settings/plugins/events`) to see
 register/init traces.
 
-To wipe state and start fresh, drop and recreate the database:
+To wipe state and start fresh with the embedded database, stop the dev
+server and delete `./.checkstack/dev-db`. With a Docker Postgres, drop and
+recreate the database:
 
 ```bash
 docker exec -it checkstack-dev-pg \

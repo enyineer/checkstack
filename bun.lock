@@ -1088,6 +1088,7 @@
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@vitejs/plugin-react": "^6.0.2",
+        "embedded-postgres": "16.16.0-beta.19",
         "vite": "^8.0.16",
       },
       "devDependencies": {
@@ -1099,13 +1100,17 @@
         "typescript": "^5.0.0",
       },
       "peerDependencies": {
+        "@checkstack/auth-backend": "*",
         "@checkstack/backend": "*",
         "@checkstack/frontend": "*",
+        "@checkstack/notification-backend": "*",
         "@checkstack/ui": "*",
       },
       "optionalPeers": [
+        "@checkstack/auth-backend",
         "@checkstack/backend",
         "@checkstack/frontend",
+        "@checkstack/notification-backend",
         "@checkstack/ui",
       ],
     },
@@ -4883,6 +4888,22 @@
 
     "@drizzle-team/brocli": ["@drizzle-team/brocli@0.10.2", "", {}, "sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w=="],
 
+    "@embedded-postgres/darwin-arm64": ["@embedded-postgres/darwin-arm64@16.16.0-beta.19", "", { "os": "darwin", "cpu": "arm64", "hasInstallScript": true }, "sha512-+GTjq2LGBQxnqcvpudv9RlqEVZHVNzThUWwcrNy4EslucHQAO7DVr6MWKHl28rpczZZnSsf0gHqIMAbJEMTKhw=="],
+
+    "@embedded-postgres/darwin-x64": ["@embedded-postgres/darwin-x64@16.16.0-beta.19", "", { "os": "darwin", "cpu": "x64", "hasInstallScript": true }, "sha512-LQrE7tMRfnoDLVRytpG31ExH6HeOYpbeujH/2f6TVoph/3fZdHlFrwJefjxHWDQNJmHob8/vRkpy/uxPQ3NKXA=="],
+
+    "@embedded-postgres/linux-arm": ["@embedded-postgres/linux-arm@16.16.0-beta.19", "", { "os": "linux", "cpu": "arm", "hasInstallScript": true }, "sha512-zNfhqd9DtPtwLUA7xLMUsnM0rXuUmnrjyhwViOPeHM/AVsmmWpwE4hhPHYq8f/EFKZCdVMUVVeJFb6STP2IctQ=="],
+
+    "@embedded-postgres/linux-arm64": ["@embedded-postgres/linux-arm64@16.16.0-beta.19", "", { "os": "linux", "cpu": "arm64", "hasInstallScript": true }, "sha512-JdqwvzY4BH8upLWA8vWw2dPa0xX0zkwc2nFOYg01Xg2ZpiEF4wYgLbmOvKe0Yxtmb8IAlPtyRIDtND79L7ILDw=="],
+
+    "@embedded-postgres/linux-ia32": ["@embedded-postgres/linux-ia32@16.16.0-beta.19", "", { "os": "linux", "cpu": "ia32", "hasInstallScript": true }, "sha512-CPPahY1WguIZaZVwtlp+GXYChsWV8gTkljrcoo4w8Eo4u0YGyXLSSTiv06FJvHVQuMy60vAWAXGXoxhlraTeKw=="],
+
+    "@embedded-postgres/linux-ppc64": ["@embedded-postgres/linux-ppc64@16.16.0-beta.19", "", { "os": "linux", "cpu": "ppc64", "hasInstallScript": true }, "sha512-Q9wNt3IFEf0B4x1RhgR7OuOOeebR+onBFmwQbZiiEpIGA9rqHBTnzy5ajxZuUdAlVmQwaYXzrK9nLtWvUXM4/Q=="],
+
+    "@embedded-postgres/linux-x64": ["@embedded-postgres/linux-x64@16.16.0-beta.19", "", { "os": "linux", "cpu": "x64", "hasInstallScript": true }, "sha512-99xFwRl+/dokUUBDjUC42CKUrWU+o9iJlbk4U7/S0RJ3fN3I2g3Dmcj1SBgKllrgvFXPRboqMB+SsApm6/W9EQ=="],
+
+    "@embedded-postgres/windows-x64": ["@embedded-postgres/windows-x64@16.16.0-beta.19", "", { "os": "win32", "cpu": "x64", "hasInstallScript": true }, "sha512-gZaGX69jDQLBTVfw0NjgmsJvMVSkdaS24z/jXRgfpQX4oiQ2KGIGsxEpAleCGGYC7ZxWEZcAo7yGHhE0IXGQhg=="],
+
     "@emmetio/abbreviation": ["@emmetio/abbreviation@2.3.3", "", { "dependencies": { "@emmetio/scanner": "^1.0.4" } }, "sha512-mgv58UrU3rh4YgbE/TzgLQwJ3pFsHHhCLqY20aJq+9comytTXUDNGG/SMtSeMJdkpxgXSXunBGLD8Boka3JyVA=="],
 
     "@emmetio/css-abbreviation": ["@emmetio/css-abbreviation@2.1.8", "", { "dependencies": { "@emmetio/scanner": "^1.0.4" } }, "sha512-s9yjhJ6saOO/uk1V74eifykk2CBYi01STTK3WlXWGOepyKa23ymJ053+DNQjpFcy1ingpaO7AxCcwLvHFY9tuw=="],
@@ -6207,6 +6228,8 @@
 
     "electron-to-chromium": ["electron-to-chromium@1.5.459", "", {}, "sha512-4SC9HHSFjO/liAhifpdOL5hG9b4BP7/5G3y3UPZVO8trlAXr1CaUEEJL0gWK3kOcYcZrOA5rkwG45Gra/lTIgg=="],
 
+    "embedded-postgres": ["embedded-postgres@16.16.0-beta.19", "", { "dependencies": { "exit-hook": "^5.1.0", "pg": "^8.23.1" }, "optionalDependencies": { "@embedded-postgres/darwin-arm64": "^16.16.0-beta.19", "@embedded-postgres/darwin-x64": "^16.16.0-beta.19", "@embedded-postgres/linux-arm": "^16.16.0-beta.19", "@embedded-postgres/linux-arm64": "^16.16.0-beta.19", "@embedded-postgres/linux-ia32": "^16.16.0-beta.19", "@embedded-postgres/linux-ppc64": "^16.16.0-beta.19", "@embedded-postgres/linux-x64": "^16.16.0-beta.19", "@embedded-postgres/windows-x64": "^16.16.0-beta.19" } }, "sha512-OJ4TlsqPYIqb4dOmrkmUsYo7MReSlRBR1Cz/r1MjSYmdiNOPK6+HrqI6Mlc2TTFm2mrYB6FJEEE2/tuDaugwHg=="],
+
     "emmet": ["emmet@2.4.11", "", { "dependencies": { "@emmetio/abbreviation": "^2.3.3", "@emmetio/css-abbreviation": "^2.1.8" } }, "sha512-23QPJB3moh/U9sT4rQzGgeyyGIrcM+GH5uVYg2C6wZIxAIJq7Ng3QLT79tl8FUwDXhyq9SusfknOrofAKqvgyQ=="],
 
     "emoji-regex": ["emoji-regex@10.6.0", "", {}, "sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A=="],
@@ -6292,6 +6315,8 @@
     "events-universal": ["events-universal@1.0.1", "", { "dependencies": { "bare-events": "^2.7.0" } }, "sha512-LUd5euvbMLpwOF8m6ivPCbhQeSiYVNb8Vs0fQ8QjXo0JTkEHpz8pxdQf0gStltaPpw0Cca8b39KxvK9cfKRiAw=="],
 
     "eventsource-parser": ["eventsource-parser@3.1.1", "", {}, "sha512-EKN1vKAMcZ8MlYMpaNuxN6R9yakzH6uajHcHVTqWJzvu5pWw9DyhbP35HH8MVBQ+dZjAfDxk+A8NiR9KWaXiyQ=="],
+
+    "exit-hook": ["exit-hook@5.1.0", "", {}, "sha512-INjr2xyxHo7bhAqf5ong++GZPPnpcuBcaXUKt03yf7Fie9yWD7FapL4teOU0+awQazGs5ucBh7xWs/AD+6nhog=="],
 
     "expressive-code": ["expressive-code@0.44.2", "", { "dependencies": { "@expressive-code/core": "^0.44.2", "@expressive-code/plugin-frames": "^0.44.2", "@expressive-code/plugin-shiki": "^0.44.2", "@expressive-code/plugin-text-markers": "^0.44.2" } }, "sha512-MLNghkvhyFgVW4oCD5DxBuYnnTXIf0PygzGmfT6OZeOOYWh/D4sH1j931biElkA5RG/J9wY/iuSMGAPF5vzHOg=="],
 
@@ -7876,6 +7901,8 @@
     "dockerode/tar-fs": ["tar-fs@2.1.5", "", { "dependencies": { "chownr": "^1.1.1", "mkdirp-classic": "^0.5.2", "pump": "^3.0.0", "tar-stream": "^2.1.4" } }, "sha512-OboTd8mmMhZDNPV+UjQcK9yKAatXu2aJ+r1w4im1Otd4M4fl2hwvdoXUxIYHFTHWK/3y3FarBP70v3vwmGlOxw=="],
 
     "dom-serializer/entities": ["entities@4.5.0", "", {}, "sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw=="],
+
+    "embedded-postgres/pg": ["pg@8.23.1", "", { "dependencies": { "pg-connection-string": "^2.14.1", "pg-pool": "^3.14.0", "pg-protocol": "^1.16.1", "pg-types": "2.2.0", "pgpass": "1.0.5" }, "optionalDependencies": { "pg-cloudflare": "^1.4.1" }, "peerDependencies": { "pg-native": ">=3.0.1" }, "optionalPeers": ["pg-native"] }, "sha512-aL96AHANtWjPLDOLqnhx+ngp9+UK7ETEU8VJrDCGvsSSi/mGLcWYsS6Herg7lmaBJe4uwrfqsa7gTEFaSizDoQ=="],
 
     "enquirer/strip-ansi": ["strip-ansi@6.0.1", "", { "dependencies": { "ansi-regex": "^5.0.1" } }, "sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A=="],
 

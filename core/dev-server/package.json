@@ -26,18 +26,27 @@
   "dependencies": {
     "@checkstack/common": "workspace:*",
     "@vitejs/plugin-react": "^6.0.2",
+    "embedded-postgres": "16.16.0-beta.19",
     "vite": "^8.0.16"
   },
   "peerDependencies": {
+    "@checkstack/auth-backend": "*",
     "@checkstack/backend": "*",
     "@checkstack/frontend": "*",
+    "@checkstack/notification-backend": "*",
     "@checkstack/ui": "*"
   },
   "peerDependenciesMeta": {
+    "@checkstack/auth-backend": {
+      "optional": true
+    },
     "@checkstack/backend": {
       "optional": true
     },
     "@checkstack/frontend": {
+      "optional": true
+    },
+    "@checkstack/notification-backend": {
       "optional": true
     },
     "@checkstack/ui": {
