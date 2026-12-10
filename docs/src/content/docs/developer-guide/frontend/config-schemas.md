@@ -39,14 +39,11 @@ const jsonSchema = toJsonSchema(mySchema);
 When exposing plugin/strategy metadata to the frontend:
 
 ```typescript
-import { implement } from "@orpc/server";
-import { autoAuthMiddleware, type RpcContext, toJsonSchema } from "@checkstack/backend-api";
+import { implementContract, toJsonSchema } from "@checkstack/backend-api";
 import { myPluginContract } from "@checkstack/myplugin-common";
 
-// Contract-based implementation with auto auth enforcement
-const os = implement(myPluginContract)
-  .$context<RpcContext>()
-  .use(autoAuthMiddleware);
+// Contract-based implementation; correlation and auth are already applied
+const os = implementContract(myPluginContract);
 
 export const createMyPluginRouter = () => {
   return os.router({
