@@ -1,150 +1,68 @@
 ---
-title: "Plugin Architecture Overview"
-description: "Plugin lifecycle, runtime registration, and how extensibility and dependency rules fit together across backend, frontend, and common packages."
+title: "Plugin system architecture"
+description: "How plugins load and talk to each other: runtime registration, the backend and frontend lifecycles, dependency direction, database isolation and communication."
 ---
 
-## Introduction
+Checkstack is built as a thin host that loads plugins. Almost everything a user sees (the catalog, health checks, incidents, the notification channels, the AI assistant) is a plugin that registers itself against interfaces the host and other plugins define. This page explains the model: how plugins are installed and loaded, what runs in which order, how they depend on each other, and how they communicate. For the registration API itself, see [Backend plugin development](/checkstack/developer-guide/backend/plugins/) and [Frontend plugin development](/checkstack/developer-guide/frontend/plugins/).
 
-Checkstack is built on a **pluggable architecture** that enables extensibility, modularity, and flexible deployment options. Everything beyond the core framework is implemented as a plugin, allowing the system to scale from monolithic deployments to distributed microservices.
+## Core principles
 
-## Core Principles
+### Runtime registration
 
-### 1. Runtime Registration
+Plugins are registered at runtime, not compiled into the host. This lets operators install a plugin without rebuilding the platform, and lets a plugin appear in connected browsers without a refresh. The platform supports these install sources, each a variant of the `PluginSource` union with its own `PluginInstaller`:
 
-Plugins **MUST** be registerable at runtime. This design enables:
-- Loading plugins from remote sources without code changes
-- Hot-swapping plugins during development
-- Dynamic feature enablement based on deployment needs
+| Source | Use case |
+|--------|----------|
+| `npm` | A public or private npm registry (configurable per source) |
+| `tarball` | An uploaded `.tgz` |
+| `github` | A GitHub release asset (a `.tgz` packed by `plugin-pack`), including GitHub Enterprise |
+| `catalog` | A curated marketplace. Reserved: installing from it returns an explicit "not available yet" error. |
 
-The platform supports four install sources, all going through a discriminated
-`PluginSource` union and a per-source `PluginInstaller`:
+Plugin tarballs (single package or bundle) are persisted in `plugin_artifacts` (Postgres `bytea`). A freshly started replica recovers every runtime-installed plugin from this table at boot, so no re-fetch from the original source is needed. Plugins inside this repository are discovered from the filesystem instead.
 
-| Source     | Use case                                        |
-|------------|-------------------------------------------------|
-| `npm`      | Public or private npm registry (configurable)   |
-| `tarball`  | Uploaded `.tgz` (filesystem analogue)           |
-| `github`   | GitHub release asset (`.tgz` packed by our CLI) |
-| `catalog`  | Curated marketplace (stub - coming soon)        |
+Before a runtime-installed plugin is fetched, imported, registered or migrated, the host checks the host range it declares (`checkstack.engines`) against the platform release, at install and again on every boot. See [Plugin distribution and packing](/checkstack/developer-guide/architecture/plugin-distribution/).
 
-Plugin tarballs (single package or `--bundle`-mode multi-package) are
-persisted in `plugin_artifacts` (Postgres `bytea`). A freshly spun replica
-recovers every runtime-installed plugin from this table at boot - no
-re-fetch from the original source is needed for replicas to come up.
+### Inversion of control
 
-For plugin authors: see [Plugin Distribution & Packing](/checkstack/developer-guide/architecture/plugin-distribution/)
-for the developer-facing guide on packing, bundles, npm/GitHub/tarball
-distribution, and the `bunx @checkstack/scripts@latest plugin-pack` CLI.
+Plugins do not start themselves. A backend plugin is a `createBackendPlugin({ metadata, register })` and a frontend plugin a `createFrontendPlugin({ metadata, ... })`; the host calls their registration, never the other way round. Registration only declares what the plugin provides and needs, which is what lets the host order plugins and detect problems before anything runs.
 
-### 2. Inversion of Control (IoC)
+### Secure service-to-service communication
 
-Plugins register themselves with the core application through well-defined interfaces:
-- **Backend plugins** register via `BackendPluginRegistry`
-- **Frontend plugins** register via `FrontendPlugin` interface
+Calls between plugins go through the platform's RPC layer, authenticated as a service. Service tokens are signed JWTs (RS256, keys from the platform key store) and are verified by the receiving side, so the same model holds when plugins run in separate pods. See [Backend service-to-service communication](/checkstack/developer-guide/backend/services/).
 
-The core calls plugin registration functions, not the other way around.
+### Modular structure
 
-### 3. Secure Service-to-Service Communication
+Each plugin is a set of npm packages (`-common`, `-backend`, `-frontend`) or one single package with all three parts. Common packages carry the contract and are shared by both sides. See [Packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/) for what lives in `core/` and in `plugins/` and for the package types.
 
-All plugin-to-plugin communication happens via:
-- **HTTPS** for transport security
-- **Signed JWTs** for authentication
-- **Configured secrets** for token signing
+## Package types and dependency rules
 
-This ensures security even in distributed deployments.
+Every package declares `checkstack.type`: `common`, `backend`, `frontend`, `plugin` (one package with all three parts) or `tooling` (libraries that are not installable plugins, such as `backend-api`, `frontend-api`, `ui` and the test utilities). The package-type boundary is enforced by the `checkstack/enforce-architecture-deps` ESLint rule (`bun run lint`):
 
-### 4. Modular Project Structure
+- Common packages import common packages only (plus `@checkstack/frontend-api` for slot and route definitions).
+- Frontend packages import frontend and common packages.
+- Backend packages import backend and common packages.
 
-Each plugin is a standalone npm package that can:
-- Run independently
-- Be deployed as part of a monolith
-- Be deployed as a separate microservice
-- Share code through common packages
+See [Dependency linter](/checkstack/developer-guide/tooling/dependency-linter/).
 
-## Project Structure
+## Dependency direction and extension points
 
-```text
-checkstack/
-├── core/
-│   ├── backend/           # Core backend framework
-│   ├── frontend/          # Core frontend framework
-│   ├── backend-api/       # Backend plugin API
-│   ├── frontend-api/      # Frontend plugin API
-│   ├── common/            # Shared core types
-│   ├── ui/                # Shared UI components
-│   │
-│   ├── auth-*/            # Authentication (essential)
-│   ├── catalog-*/         # Entity management (essential)
-│   ├── notification-*/    # Notifications (essential)
-│   ├── healthcheck-*/     # Health monitoring (essential)
-│   ├── satellite-*/       # Remote satellite agents (essential)
-│   ├── queue-*/           # Queue abstraction (essential)
-│   └── theme-*/           # UI theming (essential)
-│
-└── plugins/               # Replaceable providers only
-    ├── auth-github-backend/       # GitHub OAuth provider
-    ├── auth-credential-backend/   # Username/password auth
-    ├── auth-ldap-backend/         # LDAP auth provider
-    ├── queue-bullmq-*/            # BullMQ implementation
-    ├── queue-memory-*/            # In-memory implementation
-    └── healthcheck-http-backend/  # HTTP health strategy
-```
+The package-type rule is one axis. The other is how general a package is, and dependencies flow one way only: from the specific to the general. There are three layers, most general at the bottom:
 
-> **Note:** See [Packages vs Plugins Architecture](/checkstack/developer-guide/architecture/packages-vs-plugins/) for decision criteria on when to create a package vs a plugin.
+1. **Foundation**: `@checkstack/common`, `backend-api`, `frontend-api`, `@checkstack/ui` and the shared `*-api` and `*-utils` helpers.
+2. **Platform plugins**: the cross-cutting mechanisms other plugins plug into, such as `auth-*`, `automation-*`, `ai-*`, `integration-*`, `command-*` and `status-page-*`. They own the extension points.
+3. **Domain plugins** (most specific): the concrete features, such as `catalog-*`, `healthcheck-*`, `incident-*`, `slo-*` and everything under `plugins/`.
 
-## Package Types
-
-Checkstack uses a strict package type system to maintain clean architecture:
-
-| Package Type | Suffix/Pattern | Purpose | Can Depend On |
-|--------------|---------------|---------|---------------|
-| **Backend** | `-backend` | REST APIs, business logic, database | Backend packages, common packages |
-| **Frontend** | `-frontend` | UI components, pages, routing | Frontend packages, common packages |
-| **Common** | `-common` | Shared types, access rules, constants | Common packages only |
-| **Node** | `-node` | Backend-only shared code | Backend packages, common packages |
-| **React** | `-react` | Frontend-only shared components | Frontend packages, common packages |
-
-### Dependency Rules
-
-These rules are **automatically enforced** by the `checkstack/enforce-architecture-deps` ESLint rule (`bun run lint`):
-
-- ✅ **Common** → Common only (plus `@checkstack/frontend-api` for slot and route definitions)
-- ✅ **Frontend** → Frontend or Common
-- ✅ **Backend** → Backend or Common
-- ❌ **Common** → Backend or Frontend (FORBIDDEN)
-- ❌ **Frontend** → Backend (FORBIDDEN)
-
-See [Dependency Architecture Linter](/checkstack/developer-guide/tooling/dependency-linter/) for details.
-
-## Dependency Direction and Extension Points
-
-The package-type rule above (backend / frontend / common) is one axis. The other
-axis is **how general a package is**, and dependencies flow **one way only:
-from the specific to the general**. A more-general package must never import a
-more-specific one. There are three generality layers, most general at the
-bottom:
-
-1. **Foundation** (most general): `@checkstack/common`, `backend-api`,
-   `frontend-api`, `@checkstack/ui`, and the shared `*-api` / `*-utils` helpers.
-2. **Platform / host plugins**: the cross-cutting mechanisms other plugins plug
-   into - `auth-*`, `automation-backend`, `status-page-backend`,
-   `integration-backend`, and so on. These **own** the extension points.
-3. **Domain / capability plugins** (most specific): the concrete features -
-   `catalog-*`, `healthcheck-*`, `incident-*`, `slo-*`, and everything under
-   `plugins/`.
-
-A package may depend on its own layer and any layer **below** it, never a layer
-**above** it. The thin host loads every plugin at runtime; the arrows show what
-each layer is allowed to depend on.
+A package may depend on its own layer and any layer below it, never a layer above it.
 
 ```mermaid
 flowchart TD
     Host(["Thin host · core<br/>loads every plugin at runtime"])
 
-    subgraph domain ["Domain / capability plugins (most specific)"]
+    subgraph domain ["Domain plugins (most specific)"]
       Dom["catalog-* · healthcheck-* · incident-* · slo-* ..."]
     end
-    subgraph platform ["Platform / host plugins"]
-      Plat["auth-* · automation-backend · status-page-backend<br/>(own the extension points)"]
+    subgraph platform ["Platform plugins"]
+      Plat["auth-* · automation-* · status-page-*<br/>(own the extension points)"]
     end
     subgraph foundation ["Foundation (most general)"]
       Found["common · backend-api · frontend-api · ui"]
@@ -161,31 +79,14 @@ flowchart TD
     Dom -->|"2 · CONTRIBUTES implementation"| EP
 ```
 
-So when a platform package needs domain data or behaviour, it must **not** reach
-up into the domain plugin. Instead the platform **DEFINES an extension point**
-and the owning domain plugin **CONTRIBUTES** the implementation by registering
-against it. The domain plugin imports the platform; the platform stays ignorant
-of the domain. Registration is buffered behind the extension point, so plugin
-load order does not matter. `statusWidgetTypeExtensionPoint` is a worked
-example: healthcheck, incident, and maintenance contribute their status-page
-widgets, so `status-page-backend` depends only on `backend-api`, `common`, and
-its own `status-page-common`.
+When a platform package needs domain data or behavior, it does not reach up into the domain plugin. The platform defines an extension point and the owning domain plugin contributes the implementation. The domain plugin imports the platform and the platform stays ignorant of the domain; registration is buffered behind the extension point, so load order does not matter. `statusWidgetTypeExtensionPoint` is a worked example: health checks, incidents and maintenance contribute their status-page widgets, so `status-page-backend` depends only on `backend-api`, `common` and its own `status-page-common`. `bun run check:dependency-direction` enforces the rule; see [Dependency direction](/checkstack/developer-guide/architecture/dependency-direction/).
 
 ### The same rule in the frontend
 
-Platform frontends follow the same direction. Two patterns cover every case:
+Platform frontends follow the same direction, with two patterns:
 
-- **The platform needs domain data:** the platform's `*-common` defines a slot
-  and the domain frontend contributes a loader. The status-page builder reads
-  its system, group and environment pickers from `StatusPageScopeSourceSlot`,
-  and the automation editor reads the `state` condition's entity picker from
-  the resolver contributed under `AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER`.
-  The catalog contributes both.
-- **The platform has UI for a domain page:** the platform exports a generic
-  building block and the domain frontend mounts it in its OWN slot. The catalog
-  mounts auth's `ScopeToTeamAction`, `BulkScopeToTeamAction` and
-  `ResourceManagedBy`, and AI's `loadSystemMemoryButton`, into its system slots.
-  The platform never imports `catalog-common` to fill them.
+- **The platform needs domain data.** The platform's `*-common` defines a slot and the domain frontend contributes a loader. The status-page builder reads its system, group and environment pickers from `StatusPageScopeSourceSlot`, and the catalog contributes them.
+- **The platform has UI for a domain page.** The platform exports a generic building block and the domain frontend mounts it in its own slot. The catalog mounts auth's `ScopeToTeamAction` and `ResourceManagedBy` into its system slots, and the platform never imports `catalog-common` to fill them.
 
 ```tsx
 // catalog-frontend: supply data to a platform-owned slot
@@ -195,230 +96,212 @@ ext.metadata(StatusPageScopeSourceSlot, {
 }),
 ```
 
-## Plugin Lifecycle
+Every extension point and slot, with its owner and a usage example, is in the generated [extension catalog](/checkstack/developer-guide/reference/extension-catalog/). The task-oriented index is [How to contribute to each extension point](/checkstack/developer-guide/reference/how-to-contribute/).
 
-### Backend Plugin Lifecycle
+## Plugin lifecycle
 
-Backend plugins use a **two-phase initialization** to ensure cross-plugin communication works correctly:
+### Backend
 
-```mermaid
-graph TD
-    A[Plugin Discovery] --> B[Load Plugin Module]
-    B --> C[Create Plugin Schema]
-    C --> D[Run Migrations]
-    D --> E[Call register function]
-    E --> F[Register Access Rules]
-    E --> G[Register Services]
-    E --> H[Register Extension Points]
-    E --> I[Register Init Function]
-    
-    subgraph "Phase 2: Init"
-        I --> J[Resolve Dependencies]
-        J --> K[Call init - Register routers]
-    end
-    
-    subgraph "Phase 3: After Plugins Ready"
-        K --> L[All Plugins Initialized]
-        L --> M[Call afterPluginsReady]
-        M --> N[Cross-plugin RPC + Hooks]
-    end
-    
-    N --> O[Plugin Active]
-```
-
-> **Key Point:** The `init` function registers routers and services. The `afterPluginsReady` callback runs after ALL plugins have initialized, making it safe to:
-> - Call other plugins via RPC
-> - Subscribe to hooks (`onHook`)
-> - Emit hooks (`emitHook`)
-
-### Frontend Plugin Lifecycle
+The host loads every plugin and calls `register()` first, so it knows each plugin's dependencies before anything initializes. Migrations then run for all plugins in dependency order, before any `init`. Cross-plugin calls wait until every plugin has initialized.
 
 ```mermaid
 graph TD
-    A[Plugin Discovery] --> B[Load Plugin Module]
-    B --> C[Register APIs]
-    C --> D[Register Routes]
-    D --> E[Register Nav Items]
-    E --> F[Register Extensions]
-    F --> G[Plugin Active]
+    A[Sync plugins to the database] --> B{Runtime plugin: host range ok?}
+    B -- no --> X[Skip plugin and its dependents]
+    B -- yes --> C[Load plugin modules]
+    C --> D["register(env): declare only"]
+    D --> E[Sort plugins by dependency]
+    E --> F[Run migrations, all plugins in order]
+    F --> G["init: build services, rpc.registerRouter"]
+    G --> H[Validate registered access rules]
+    H --> I["afterPluginsReady: cross-plugin RPC, hooks"]
+    I --> J[pluginsReady hook]
+    J --> K[Plugins active]
 ```
 
-## Database Isolation
+| Phase | Runs | Use it for |
+|-------|------|------------|
+| Host range check | Before a runtime plugin is fetched, imported or migrated | Refusing a plugin built for another Checkstack release |
+| `register(env)` | Once per plugin, before any init | Declaring `registerInit`, resources, capabilities, services and extension points. Never call another plugin here. |
+| Migrations | After every plugin registered, in dependency order | Applying the plugin's append-only Drizzle migrations |
+| `init` | In dependency order | Building services, `rpc.registerRouter`, `registerSettings`, `registerJob`, contributing to extension points |
+| `afterPluginsReady` | After every plugin's `init` | Cross-plugin RPC through `clients`, `onHook`, `emitHook` |
+| `pluginsReady` hook | After every `afterPluginsReady` | Instance-local work that needs the whole platform up |
 
-Each backend plugin gets its own **isolated PostgreSQL schema**:
+A plugin that depends on one the host skipped is dropped from the load set before the migration pass, so nothing is migrated into a platform it cannot run on. See [Backend plugin development](/checkstack/developer-guide/backend/plugins/#what-runs-when) for the registration API and [Plugin boot-time hook policy](/checkstack/developer-guide/backend/plugin-hook-policy/) for how failures during boot are handled.
+
+### Frontend
+
+The host loads each frontend plugin (compiled in for monorepo plugins, as a Module Federation remote for runtime-installed ones) and registers its fields with the plugin registry. Everything is derived from what the plugin declared: there is no separate navigation registration.
+
+```mermaid
+graph TD
+    A[Plugin discovery] --> B[Load plugin module or federation remote]
+    B --> C[Register with the plugin registry]
+    C --> D["Routes: ia placement + gate"]
+    C --> E[Extensions into slots]
+    C --> F[Settings pages and sections]
+    C --> G[Mentions, tour, APIs]
+    D --> H["Sidebar, breadcrumbs and palette derive from ia and gate"]
+    E --> I[Plugin active]
+    F --> I
+    G --> I
+    H --> I
+```
+
+A plugin installed or removed while the app is open is loaded or unloaded through the `PLUGIN_INSTALLED` and `PLUGIN_DEREGISTERED` signals; see [Frontend plugin development](/checkstack/developer-guide/frontend/plugins/#dynamic-loading).
+
+## Database isolation
+
+Each backend plugin gets its own isolated PostgreSQL schema named `plugin_<pluginId>`:
 
 ```text
 Database: checkstack
 ├── Schema: public (core only)
-├── Schema: plugin_catalog-backend
-├── Schema: plugin_auth-backend
-└── Schema: plugin_healthcheck-backend
+├── Schema: plugin_catalog
+├── Schema: plugin_auth
+└── Schema: plugin_healthcheck
 ```
 
-### Benefits
+- **No table name conflicts.** Plugins never share a namespace.
+- **Independent, append-only migrations.** Each plugin owns its `drizzle/` folder, applied before its `init`.
+- **No cross-plugin reads.** The plugin-scoped `database` blocks the relational query API that would bypass the isolation; a plugin reads another plugin's data through its RPC API.
 
-- **Namespace isolation**: No table name conflicts
-- **Independent migrations**: Each plugin manages its own schema
-- **Security**: Plugins can't access each other's data directly
-- **Scalability**: Easy to split into separate databases later
+See [Drizzle schema isolation](/checkstack/developer-guide/backend/drizzle-schema/).
 
-See [Drizzle Schema Isolation](/checkstack/developer-guide/backend/drizzle-schema/) for implementation details.
+## Configuration and versioned data
 
-## Extension Points
+Stored configuration is versioned so a schema can evolve without breaking saved data. The `Versioned<T>` class from `@checkstack/common` (re-exported by `backend-api`) pairs a Zod schema with a chain of migrations, and a stored value is a `VersionedRecord`:
 
-Extension points enable plugins to provide implementations for core functionality:
-
-### Backend Extension Points
-
-- **HealthCheckStrategy**: Implement custom health check methods
-- **ExporterStrategy**: Export metrics and data in various formats
-- **NotificationStrategy**: Send notifications via different channels
-- **AuthenticationStrategy**: Integrate authentication providers
-
-### Frontend Extension Points
-
-- **Slots**: Inject UI components into predefined locations
-- **Routes**: Add new pages to the application
-- **APIs**: Provide client-side services
-
-See [Extension Points](/checkstack/developer-guide/frontend/extension-points/) for detailed documentation.
-
-## Configuration Management
-
-Plugins use **versioned configurations** to support backward compatibility:
-
-```typescript
-interface VersionedConfig<T> {
+```ts
+interface VersionedRecord<T = unknown> {
   version: number;
-  pluginId: string;
   data: T;
   migratedAt?: Date;
   originalVersion?: number;
 }
 ```
 
-This enables:
-- Schema evolution without breaking existing configs
-- Automatic migration of old configurations
-- Rollback support
+A plugin's own settings use `defineSettings`, and strategy and extension-point configuration uses `ConfigService`. See [Versioned configurations](/checkstack/developer-guide/backend/versioned-configs/) and [Plugin settings](/checkstack/developer-guide/backend/settings/).
 
-See [versioned-configs.md](/checkstack/developer-guide/backend/versioned-configs/) for details.
+## Communication patterns
 
-## Communication Patterns
-
-### Frontend ↔ Backend
+### Frontend to backend
 
 ```mermaid
 sequenceDiagram
-    participant F as Frontend Plugin
-    participant FA as Fetch API
-    participant R as Router
-    participant B as Backend Plugin
-    
-    F->>FA: Request with credentials
-    FA->>R: HTTPS + JWT
-    R->>R: Validate JWT
-    R->>R: Check access
-    R->>B: Route to plugin
-    B->>R: Response
-    R->>FA: JSON response
-    FA->>F: Typed data
+    participant F as Frontend plugin
+    participant R as Backend router
+    participant B as Backend plugin
+
+    F->>R: oRPC call through usePluginClient
+    R->>R: Authenticate (session or token)
+    R->>R: Check access rules and instanceAccess
+    R->>B: Route to the plugin's handler
+    B->>R: Typed response
+    R->>F: JSON response
 ```
 
-### Backend ↔ Backend
+The call is a typed oRPC procedure from the plugin's contract; authentication and authorization are applied by the middleware `implementContract` installs, so a handler never re-checks the rules its contract declares.
+
+### Backend to backend
+
+A plugin calls another through a typed client declared under `clients` in `registerInit`, or one built from `coreServices.rpcClient`. The call is an HTTP request to the other plugin's API carrying a signed service token, so it works unchanged when the two run in different pods.
 
 ```mermaid
 sequenceDiagram
     participant P1 as Plugin A
-    participant S as Service Registry
     participant P2 as Plugin B
-    
-    P1->>S: Get service reference
-    S->>P1: Service instance
-    P1->>P2: Call via HTTPS + JWT
-    P2->>P2: Validate service token
+
+    P1->>P2: Typed client call with a signed service token
+    P2->>P2: Verify the token, check service scope
     P2->>P1: Response
 ```
 
-### WebSocket (Plugin-Registered)
+### Hooks and signals
 
-Plugins can register custom WebSocket endpoints via the **WebSocket Route Registry**. All routes are automatically namespaced by plugin ID to prevent collisions:
+Plugins also communicate through typed events. Hooks (`defineHook`, `onHook`, `emitHook`) are the backend event bus, delivered to every instance, to one instance with retries, or in memory; signals push realtime updates from the backend to browsers over a WebSocket. See [Hooks and events](/checkstack/developer-guide/backend/plugins/#hooks-and-events) and [Signals](/checkstack/developer-guide/backend/signals/).
 
-```typescript
-// In satellite-backend's afterPluginsReady:
+### Plugin-registered WebSockets
+
+A plugin registers a WebSocket endpoint through the WebSocket route registry. Routes are namespaced by plugin id automatically, so plugins never collide and never pass their own id:
+
+```ts
+// In satellite-backend:
 wsRegistry.register("/", wsHandler);
-// → Available at /api/ws/satellite
+// Available at /api/ws/satellite
 
-// Plugins can register sub-paths too:
 wsRegistry.register("/events", eventsHandler);
-// → Available at /api/ws/{pluginId}/events
+// Available at /api/ws/<pluginId>/events
 ```
 
-The registry uses the same **scoped factory pattern** as RPC and health check registries - plugins never provide their ID manually.
+A handler implements `onConnection(ws)` and returns per-connection `onMessage` and `onClose` callbacks. The satellite transport is the canonical example; see [Satellites architecture](/checkstack/developer-guide/architecture/satellite/). The signal WebSocket (`/api/signals/ws`) uses Bun's native pub/sub and is handled separately from the registry.
 
-The satellite transport is the canonical example of a plugin-registered WebSocket route; see [Satellites architecture](/checkstack/developer-guide/architecture/satellite/) for its enrollment handshake and dispatch/result protocol.
+## Access control
 
-> **Note:** The signal/realtime WebSocket (`/api/signals/ws`) uses Bun's native pub/sub and is handled separately from the registry.
+Access is declared once in a `*-common` package and enforced by the backend and mirrored by the frontend from the same definition.
 
-## Access System
-
-Access rules are defined in common packages and registered by backend plugins:
-
-```typescript
-// In catalog-common
-export const access = {
-  entityRead: {
-    id: "entity.read",
-    description: "Read Systems and Groups",
+```ts
+// In incident-common: one noun, rules per level, the team-grant type
+export const incidentResource = defineResource(pluginMetadata, "incident", {
+  label: "Incident",
+  levels: {
+    read: { description: "View incidents" },
+    manage: { description: "Manage incidents" },
   },
-} satisfies Record<string, AccessRule>;
+});
 
-// In catalog-backend
-env.registerAccessRules(accessRuleList);
+// In the contract: each procedure names its rule and instanceAccess mode
+//   access: [incidentAccess.manage], instanceAccess: { by: "id", param: "id" }
 
-// In catalog-frontend
-const canRead = accessApi.useAccess(access.entityRead.id);
+// In incident-backend
+env.registerResource(incidentResource);
+
+// In incident-frontend: one gate for the route, the sidebar entry and the palette
+gate: { procedure: incidentContract.updateIncident },
 ```
 
-The core automatically prefixes access rules with the plugin ID: `catalog.entity.read`
+Rule ids are prefixed with the plugin id, and roles reach rules through capabilities. A team grant on a resource can authorize a user who holds no global rule, which is why frontend gates name the contract procedure instead of a rule. See [Backend plugin development](/checkstack/developer-guide/backend/plugins/#access-resources-rules-and-capabilities), [Frontend access gating](/checkstack/developer-guide/frontend/access-gating/) and [Teams and resource-level access control](/checkstack/developer-guide/backend/teams/).
 
-## Technology Stack
+## Technology stack
 
 ### Backend
-- **Runtime**: Bun
-- **Framework**: Hono (HTTP routing)
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod
-- **Testing**: Bun test runner
+
+- **Runtime:** Bun
+- **HTTP:** Hono, with oRPC for the typed API
+- **Database:** PostgreSQL with Drizzle ORM
+- **Validation:** Zod
+- **Testing:** Bun test runner
 
 ### Frontend
-- **Framework**: React
-- **Routing**: React Router DOM
-- **UI**: ShadCN + Tailwind CSS
-- **Build**: Vite
-- **Testing**: Playwright (E2E)
 
-## Deployment Options
+- **Framework:** React
+- **Routing:** React Router
+- **UI:** `@checkstack/ui` (Tailwind CSS)
+- **Build:** Vite, with Module Federation for runtime plugins
+- **Testing:** Bun with Testing Library, and Playwright for end-to-end tests
 
-### Monolith (Default)
+## Deployment
 
-All plugins run in a single process:
+### Single instance
+
+All plugins run in one process:
+
 ```bash
 bun run dev
 ```
 
 ### Scaling out
 
-Run several identical pods against one database. Plugins are not split into separate services by a flag; state and work are shared through Postgres, the queue and the cache (see [Parallel instances](/checkstack/developer-guide/architecture/parallel-instances/) and the horizontal-scale rules in the contributing guide).
+Run several identical pods against one database. Plugins are not split into separate services by a flag; state and work are shared through Postgres, the queue and the cache. Every piece of state must read the same on every pod. See [Parallel instances](/checkstack/developer-guide/architecture/parallel-instances/).
 
-## Next Steps
+## Next steps
 
-- [Packages vs Plugins Architecture](/checkstack/developer-guide/architecture/packages-vs-plugins/)
-- [Plugin Distribution & Packing](/checkstack/developer-guide/architecture/plugin-distribution/)
-- [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/)
-- [Frontend Plugin Development](/checkstack/developer-guide/frontend/plugins/)
-- [Common Plugin Guidelines](/checkstack/developer-guide/common/plugins/)
-- [Extension Points](/checkstack/developer-guide/frontend/extension-points/)
-- [Versioned Configurations](/checkstack/developer-guide/backend/versioned-configs/)
-- [Health and Readiness Probes](/checkstack/user-guide/reference/health-probes/)
-- [Contributing Guide](/checkstack/developer-guide/getting-started/contributing/)
+- [Packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/)
+- [Plugin distribution and packing](/checkstack/developer-guide/architecture/plugin-distribution/)
+- [Backend plugin development](/checkstack/developer-guide/backend/plugins/)
+- [Frontend plugin development](/checkstack/developer-guide/frontend/plugins/)
+- [Common plugin guidelines](/checkstack/developer-guide/common/plugins/)
+- [Extension catalog](/checkstack/developer-guide/reference/extension-catalog/)
+- [Testing: backend utilities](/checkstack/developer-guide/testing/backend-utilities/), [frontend testing](/checkstack/developer-guide/testing/frontend-testing/) and the [integration lane](/checkstack/developer-guide/testing/integration-lane/)
+- [Contributing](/checkstack/developer-guide/getting-started/contributing/)
