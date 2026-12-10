@@ -195,7 +195,36 @@ without a chunk fetch (e.g. a login page on the unauthenticated critical path).
 
 #### `extensions` (optional)
 
-Register UI to inject into extension slots. Provide exactly one of:
+Register UI to inject into extension slots. `extensions` accepts only values
+built by the plugin's **extension scope** (or the `define*` helpers), never a
+raw `{ id, slot, component }` object: the scope checks the component against
+the slot's context, requires `metadata` exactly when the slot declares it, and
+prefixes every id with your plugin id.
+
+```typescript
+import { extensionScope, UserMenuItemsSlot } from "@checkstack/frontend-api";
+import { SystemSettingsSectionsSlot } from "@checkstack/catalog-common";
+import { pluginMetadata } from "@checkstack/myplugin-common";
+
+const ext = extensionScope(pluginMetadata);
+
+extensions: [
+  // id becomes "myplugin.user-menu.items"
+  ext.slot(UserMenuItemsSlot, {
+    id: "user-menu.items",
+    component: MyUserMenuItems, // light, always rendered -> eager
+  }),
+  ext.slot(SystemSettingsSectionsSlot, {
+    id: "system-settings",
+    metadata: { order: 50, title: "My settings" },
+    // heavy, page-scoped -> lazy
+    load: () =>
+      import("./components/MyEditor").then((m) => ({ default: m.MyEditor })),
+  }),
+]
+```
+
+Provide exactly one of:
 
 - `component` - an eagerly-bundled component. Use for LIGHT, always-on
   contributions (top bar items, user-menu links, badges) where code-splitting
@@ -204,26 +233,88 @@ Register UI to inject into extension slots. Provide exactly one of:
   page-scoped contributions (dashboards, editors, chart panels); the framework
   code-splits it behind Suspense + a per-plugin error boundary.
 
-```typescript
-import { UserMenuItemsSlot } from "@checkstack/frontend-api";
-import { SystemSettingsSectionsSlot } from "@checkstack/catalog-common";
+Three more builders cover the common shapes:
 
+```typescript
 extensions: [
-  {
-    id: "myplugin.user-menu.items",
-    slot: UserMenuItemsSlot,
-    component: MyUserMenuItems, // light, always rendered → eager
-  },
-  {
-    id: "myplugin.system-settings",
-    slot: SystemSettingsSectionsSlot,
-    metadata: { order: 50, title: "My settings" },
-    // heavy, page-scoped → lazy
+  // A headless component the shell mounts once (a synchronizer, a guard).
+  ext.headless({ id: "shell.synchronizer", component: MySynchronizer }),
+
+  // A dashboard section. The id is also the widget id saved in dashboard
+  // layouts, so it must never change.
+  ext.dashboardWidget({
+    id: "dashboard.upcoming",
+    priority: 20,
+    title: "Upcoming work",
+    description: "Scheduled work coming up",
+    icon: CalendarClock,
+    defaultSize: { w: 24, h: 6 },
     load: () =>
-      import("./components/MyEditor").then((m) => ({ default: m.MyEditor })),
-  },
+      import("./Upcoming").then((m) => ({ default: m.Upcoming })),
+  }),
+
+  // An extension that only carries metadata (system actions, automation
+  // option resolvers, subject kinds): no component, nothing rendered.
+  ext.metadata(AutomationOptionsResolverSlot, {
+    id: "automation-options-resolvers",
+    metadata: { buildResolvers: buildMyResolvers },
+  }),
 ]
 ```
+
+`ext.fullId("x")` returns the full id (`"myplugin.x"`). Passing an id that
+already starts with `"myplugin."` throws, so the prefix is never typed twice.
+
+> [!IMPORTANT]
+> Extension ids can be persisted (dashboard widget ids in saved layouts, for
+> example). Renaming one is a data migration, not a refactor. Outside the scope,
+> `createSlotExtension`, `defineHeadless`, `defineDashboardWidget` and
+> `defineMetadataExtension` build the same extensions from a full id; use them in
+> `*-common` packages that export extension factories for other plugins.
+
+#### `tour` (optional)
+
+The plugin's chapters of the welcome tour. `createFrontendPlugin` turns it into
+the extension the tips plugin reads, so there is no wrapper and no id to write
+(see [Tour chapters](/checkstack/developer-guide/frontend/tour-chapters/)):
+
+```typescript
+tour: {
+  contribution: myTourContribution, // defineTourContribution(...) from your *-common
+  // Optional done detection per step, keyed "<chapterId>/<stepId>".
+  stepDone: { "tips.first-steps/add-thing": useHasThing },
+},
+```
+
+#### `mentions` (optional)
+
+The routing half of the mention providers for the record types the plugin owns.
+The registry installs them when the plugin registers, so no module-scope call is
+needed (see [Mentions](/checkstack/developer-guide/frontend/mentions/)):
+
+```typescript
+mentions: [
+  {
+    type: THING_MENTION_TYPE,
+    displayName: "Things",
+    toRoute: ({ id }) => resolveRoute(thingRoutes.routes.detail, { thingId: id }),
+  },
+],
+```
+
+#### `apis` (optional)
+
+API implementations the plugin provides to other plugins. Most plugins provide
+none: components call the backend through `usePluginClient`. Leave `apis` out
+rather than passing `[]`.
+
+> [!IMPORTANT]
+> A plugin module has no import-time side effects. Everything a plugin registers
+> is a field of `createFrontendPlugin` (routes, `extensions`, `settings`,
+> `mentions`, `tour`), so loading, reloading and unloading a plugin at runtime
+> behaves the same as at startup. Where another plugin owns a registry (the
+> notification subject kinds, the subscription sub-controls), it exposes a slot;
+> contribute a metadata-only extension to it.
 
 #### `foreignSignals` (optional)
 
@@ -514,19 +605,21 @@ import {
 
 ### Injecting into Slots
 
-Use the `slot:` property with a `SlotDefinition` object:
+Build the extension with your plugin's scope and pass the `SlotDefinition`:
 
 ```typescript
-import { UserMenuItemsSlot } from "@checkstack/frontend-api";
+import { extensionScope, UserMenuItemsSlot } from "@checkstack/frontend-api";
+import { pluginMetadata } from "@checkstack/myplugin-common";
+
+const ext = extensionScope(pluginMetadata);
 
 extensions: [
-  {
-    id: "myplugin.user-menu.items",
-    slot: UserMenuItemsSlot,
+  ext.slot(UserMenuItemsSlot, {
+    id: "user-menu.items",
     // Orders the item within the menu; see the extension-points guide.
     metadata: { priority: 50 },
     component: MyUserMenuItems,
-  },
+  }),
 ]
 ```
 

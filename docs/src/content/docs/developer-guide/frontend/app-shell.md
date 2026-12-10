@@ -32,10 +32,11 @@ The app shell is the chrome around every `chrome: "app"` page: the sidebar, the 
 | `IaLandingStatSlot` | context `{ routeId }`, metadata `{ routeIds }` | A count on a landing page card. |
 
 ```tsx
-createSlotExtension(ShellHeadlessSlot, {
-  id: "myplugin.shell.synchronizer",
+// extensions: [ ... ] of createFrontendPlugin; the id becomes "myplugin.shell.synchronizer"
+ext.headless({
+  id: "shell.synchronizer",
   component: MySynchronizer,
-});
+})
 ```
 
 ## Route options the shell reads

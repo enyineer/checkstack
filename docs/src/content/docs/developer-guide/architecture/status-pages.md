@@ -200,9 +200,8 @@ The health widgets additionally recompute per-environment: when a specific set i
 The builder's system, group and environment pickers do not call the catalog. `status-page-common` defines `StatusPageScopeSourceSlot`; a contributor supplies a `loadScopeOptions` loader that returns any of `systems`, `groups` (with their `systemIds`) and `environments`, read as the signed-in user. The builder concatenates every contribution. The catalog is the contributor today:
 
 ```tsx
-createSlotExtension(StatusPageScopeSourceSlot, {
-  id: "catalog.status-page-scope-source",
-  component: () => null,
+ext.metadata(StatusPageScopeSourceSlot, {
+  id: "status-page-scope-source", // becomes "catalog.status-page-scope-source"
   metadata: {
     loadScopeOptions: async ({ rpcApi }) => {
       const catalog = rpcApi.forPlugin(CatalogApi);
