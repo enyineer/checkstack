@@ -82,7 +82,6 @@ export const incidentContract = {
         "List incidents, optionally filtered by status, system or a title search (query), newest first, one page at a time (limit up to 100, default 20; offset to page on; total is the full match count). Use this to see what is currently open or to find an incident id.",
       core: true,
     },
-    operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
     // Grants are keyed by INCIDENT id (frontend `TeamAccessEditor` writes
@@ -150,7 +149,6 @@ export const incidentContract = {
       description:
         "Get one incident with its full timeline of updates and its links. Pass the incident id or its reference such as INC-208; find either with {{tool:incident.list}}, whose query also matches references.",
     },
-    operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
     // Object-scoped: gate on the incident's OWN grant. The shared `incident`
@@ -188,7 +186,6 @@ export const incidentContract = {
       description:
         "List the active incidents affecting one system. Get the system id from {{tool:catalog.listSystems}}; use {{tool:incident.get}} for an incident's full timeline.",
     },
-    operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
     // SYSTEM-scoped read: input carries `systemId` and this endpoint returns
@@ -208,7 +205,6 @@ export const incidentContract = {
       description:
         "Get the active incidents for several systems in one call, keyed by system id. Get the system ids from {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
     // SYSTEM-scoped bulk read: output is `{ incidents: Record<systemId, ...> }`.
@@ -246,7 +242,6 @@ export const incidentContract = {
       description:
         "Get the update timelines of several incidents in one call, keyed by incident id. Find the incident ids with {{tool:incident.list}}; internal updates appear only to callers allowed to see internal incident updates.",
     },
-    operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
     instanceAccess: { by: "record", key: "updates" },
@@ -283,8 +278,14 @@ export const incidentContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "incident.create" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      name: "incident.create",
+      description: "Open a new incident affecting one or more systems. Provide a title, severity (minor/major/critical; a minor incident is shown to users as 'Informational'), and the affected systemIds. Find systemIds with the catalog read tools first.",
+      preview: {
+        summary: "Create {input.severity} incident \"{input.title}\" affecting {input.systemIds.length} system(s){input.suppressNotifications? (notifications suppressed)}.",
+      },
+    },
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
     // CREATE-mode team ownership: the autoAuthMiddleware reads `input.teamId`
@@ -319,8 +320,28 @@ export const incidentContract = {
         { code: "NOT_FOUND", when: "No incident has this id." },
       ],
     },
-    ai: { coveredBy: "incident.update" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      name: "incident.update",
+      description: "Update an existing incident by id with the provided fields (title, description, severity - stored as minor/major/critical, where minor is shown as 'Informational' - suppressNotifications, systemIds). Only provided fields change. Find the id with the incident read tools first.",
+      preview: {
+        summary: "Update incident \"{current.title}\".",
+        current: {
+          procedure: "getIncident",
+          args: {
+            id: "id",
+          },
+          notFound: "No incident found with that id. List incidents first to get a valid id.",
+        },
+        diff: {
+          title: "title",
+          description: "description",
+          severity: "severity",
+          suppressNotifications: "suppressNotifications",
+          systemIds: "systemIds",
+        },
+      },
+    },
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
     // Object-scoped: gate on the incident's OWN grant via the `id` input.
@@ -350,8 +371,13 @@ export const incidentContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "incident.addUpdate" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      description: "Post a status update (timeline entry) to an incident, optionally changing its status (investigating/identified/fixing/monitoring/resolved). Find the incidentId with the incident read tools first.",
+      preview: {
+        summary: "Post an update to incident {input.incidentId}[ (status -> {input.statusChange})].",
+      },
+    },
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
     // Object-scoped: gate on the incident's OWN grant. This input carries the
@@ -390,7 +416,6 @@ export const incidentContract = {
       description:
         "Edit the message, status or visibility of an existing incident update in place. Find the incident id with {{tool:incident.list}} and the update id with {{tool:incident.get}}. Editing the latest update's status changes the incident status.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
     instanceAccess: { by: "id", param: "incidentId" },
@@ -424,8 +449,13 @@ export const incidentContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "incident.deleteUpdate" },
-    operationType: "mutation",
+    ai: {
+      effect: "destructive",
+      description: "Delete a published status update from an incident by update id and its owning incidentId. Destructive and cannot be undone. Find the update id and incidentId by reading the incident's details first.",
+      preview: {
+        summary: "Delete update {input.id} from incident {input.incidentId}. This is permanent.",
+      },
+    },
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
     instanceAccess: { by: "id", param: "incidentId" },
@@ -447,8 +477,14 @@ export const incidentContract = {
         { code: "NOT_FOUND", when: "No incident has this id." },
       ],
     },
-    ai: { coveredBy: "incident.resolve" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      name: "incident.resolve",
+      description: "Mark an incident resolved by id, optionally with a final status-update message. Find the id with the incident read tools first.",
+      preview: {
+        summary: "Resolve incident {input.id}[ with message \"{input.message}\"].",
+      },
+    },
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
     // Object-scoped: gate on the incident's OWN grant via the `id` input.
@@ -473,8 +509,13 @@ export const incidentContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "incident.addLink" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      description: "Attach a hotlink (e.g. Jira ticket, runbook, status page) to an incident with an optional label and a URL. Find the incidentId with the incident read tools first.",
+      preview: {
+        summary: "Add link[ \"{input.label}\"] ({input.url}) to incident {input.incidentId}.",
+      },
+    },
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
     // Object-scoped: gate on the incident's OWN grant via the `incidentId`
@@ -507,7 +548,6 @@ export const incidentContract = {
       description:
         "Change the label or URL of a link on an incident. Find the incident id with {{tool:incident.list}} and the link id with {{tool:incident.get}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
     instanceAccess: { by: "id", param: "incidentId" },
@@ -528,8 +568,13 @@ export const incidentContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "incident.removeLink" },
-    operationType: "mutation",
+    ai: {
+      effect: "destructive",
+      description: "Remove a hotlink from an incident by link id and its owning incidentId. Destructive and cannot be undone. Find the link id and incidentId by reading the incident's details first.",
+      preview: {
+        summary: "Remove link {input.id} from incident {input.incidentId}. This is permanent.",
+      },
+    },
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
     // Object-scoped on the OWNING incident via `incidentId` (mirrors addLink),
@@ -557,8 +602,21 @@ export const incidentContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "incident.delete" },
-    operationType: "mutation",
+    ai: {
+      effect: "destructive",
+      name: "incident.delete",
+      description: "Delete an incident by id. Destructive and cannot be undone: it also removes the incident's updates, links, and system associations. Find the id with the incident read tools first.",
+      preview: {
+        summary: "Delete incident \"{current.title}\" (severity {current.severity}). This is permanent and also removes its updates, links, and system associations.",
+        current: {
+          procedure: "getIncident",
+          args: {
+            id: "id",
+          },
+          notFound: "No incident found with that id. List incidents first to get a valid id.",
+        },
+      },
+    },
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
     // Object-scoped: gate on the incident's OWN grant via the `id` input.
@@ -596,7 +654,6 @@ export const incidentContract = {
       description:
         "Permanently delete several incidents at once, including their updates and links. Returns a per-id result; ids the caller cannot manage are reported as forbidden. Find the ids with {{tool:incident.list}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.manage],
     instanceAccess: { by: "bulk", idsParam: "ids" },
@@ -629,7 +686,6 @@ export const incidentContract = {
       description:
         "Resolve several incidents at once, optionally with a shared message. Returns a per-id result; already-resolved or forbidden ids are reported, not fatal. Find the ids with {{tool:incident.list}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [incidentAccess.incident.operate],
     instanceAccess: { by: "bulk", idsParam: "ids" },

@@ -22,7 +22,6 @@ export const queueContract = {
       description:
         "List the available queue backends (in-memory, BullMQ and so on) with their config schemas.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [queueAccess.settings.read],
   }).output(z.array(QueuePluginDtoSchema)),
@@ -33,7 +32,6 @@ export const queueContract = {
       description:
         "Get the active queue backend and its configuration, with secrets redacted.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [queueAccess.settings.read],
   }).output(QueueConfigurationDtoSchema),
@@ -45,7 +43,6 @@ export const queueContract = {
       description:
         "Switch the queue backend or change its configuration. Changing the backend affects how every background job runs; read {{tool:queue.getConfiguration}} first.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [queueAccess.settings.manage],
   })
@@ -60,7 +57,6 @@ export const queueContract = {
       description:
         "Get queue statistics: pending, active, completed and failed job counts.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [queueAccess.settings.read],
   }).output(QueueStatsDtoSchema),
@@ -72,7 +68,6 @@ export const queueContract = {
       description:
         "Get the current queue lag status (none, warning or critical) with the thresholds in effect. Use this when background work seems delayed.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [queueAccess.settings.read],
   }).output(QueueLagStatusSchema),
@@ -84,7 +79,6 @@ export const queueContract = {
       description:
         "Change the pending-job counts at which queue lag becomes a warning or critical. Read {{tool:queue.getLagStatus}} for the current values.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [queueAccess.settings.manage],
   })
@@ -99,7 +93,6 @@ export const queueContract = {
       description:
         "List jobs in one state (for example failed or waiting) with paging. Payloads are omitted. Use this to investigate stuck or failing background work.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [queueAccess.settings.read],
   })

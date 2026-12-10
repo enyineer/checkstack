@@ -71,7 +71,6 @@ export const maintenanceContract = {
         "List planned maintenance windows, optionally filtered by status, system or a title search (query), latest start first, one page at a time (limit up to 100, default 20; offset to page on; total is the full match count). Use this to see what is scheduled or in progress or to find a maintenance id.",
       core: true,
     },
-    operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
     // The shared `maintenance` rule declares `idParam: "systemId"`, but grants
@@ -130,7 +129,6 @@ export const maintenanceContract = {
       description:
         "Get one maintenance window with its updates and links. Find the maintenance id with {{tool:maintenance.list}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
     // OBJECT-scoped: grants are keyed per-MAINTENANCE id, so pre-check the
@@ -160,7 +158,6 @@ export const maintenanceContract = {
       description:
         "List the maintenance windows that affect one system. Get the system id from {{tool:catalog.listSystems}}; use {{tool:maintenance.get}} for a window's full timeline.",
     },
-    operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
     instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
@@ -179,7 +176,6 @@ export const maintenanceContract = {
       description:
         "Get the active or upcoming maintenance windows for several systems in one call, keyed by system id. Get the system ids from {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
     instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "maintenances" },
@@ -216,7 +212,6 @@ export const maintenanceContract = {
       description:
         "Get the update timelines of several maintenances in one call, keyed by maintenance id. Find the ids with {{tool:maintenance.list}}; internal updates appear only to callers allowed to see internal maintenance updates.",
     },
-    operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
     instanceAccess: { by: "record", key: "updates" },
@@ -254,7 +249,6 @@ export const maintenanceContract = {
       description:
         "List the maintenance windows overlapping a time range for several systems, keyed by system id. Useful to check what was or will be under maintenance when investigating an outage. Get the system ids from {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [maintenanceAccess.maintenance.read],
     instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "maintenances" },
@@ -292,8 +286,14 @@ export const maintenanceContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "maintenance.create" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      name: "maintenance.create",
+      description: "Schedule a new maintenance window over one or more systems with a start and end time. Provide startAt/endAt as ISO 8601 timestamps; endAt must be after startAt. Find system ids with the catalog read tools first.",
+      preview: {
+        summary: "Create maintenance \"{input.title}\" from {input.startAt} to {input.endAt} affecting {input.systemIds.length} system(s){input.suppressNotifications? (notifications suppressed)}.",
+      },
+    },
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
     // CREATE-MODE team ownership: middleware pre-checks create-capability and
@@ -326,8 +326,29 @@ export const maintenanceContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "maintenance.update" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      name: "maintenance.update",
+      description: "Update an existing maintenance window by id with a partial body (only provided fields change). Provide startAt/endAt as ISO 8601 timestamps if changing them. Find the id with the maintenance read tools first.",
+      preview: {
+        summary: "Update maintenance \"{current.title}\".",
+        current: {
+          procedure: "getMaintenance",
+          args: {
+            id: "id",
+          },
+          notFound: "No maintenance found with that id. List maintenances first to get a valid id.",
+        },
+        diff: {
+          title: "title",
+          description: "description",
+          suppressNotifications: "suppressNotifications",
+          startAt: "startAt",
+          endAt: "endAt",
+          systemIds: "systemIds",
+        },
+      },
+    },
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
     // OBJECT-scoped: pre-check the maintenance's own grant (G9 fix).
@@ -356,8 +377,13 @@ export const maintenanceContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "maintenance.addUpdate" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      description: "Post a status update (a message, optionally changing the maintenance status) to an existing maintenance window. Find the maintenance id with the maintenance read tools first.",
+      preview: {
+        summary: "Post an update to maintenance \"{input.maintenanceId}\"[ (status -> {input.statusChange})]: \"{input.message}\".",
+      },
+    },
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.operate],
     // OBJECT-scoped: input carries the maintenance id as `maintenanceId`.
@@ -392,7 +418,6 @@ export const maintenanceContract = {
       description:
         "Edit the message or visibility of an existing maintenance update in place. Find the maintenance id with {{tool:maintenance.list}} and the update id with {{tool:maintenance.get}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.operate],
     instanceAccess: { by: "id", param: "maintenanceId" },
@@ -425,8 +450,13 @@ export const maintenanceContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "maintenance.deleteUpdate" },
-    operationType: "mutation",
+    ai: {
+      effect: "destructive",
+      description: "Delete a published status update from a maintenance window by update id and its owning maintenanceId. Destructive and cannot be undone. Find the update id and maintenanceId with the maintenance read tools first.",
+      preview: {
+        summary: "Delete update \"{input.id}\" from maintenance {input.maintenanceId}. This is permanent.",
+      },
+    },
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
     instanceAccess: { by: "id", param: "maintenanceId" },
@@ -448,8 +478,21 @@ export const maintenanceContract = {
         { code: "NOT_FOUND", when: "No maintenance has this id." },
       ],
     },
-    ai: { coveredBy: "maintenance.close" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      name: "maintenance.close",
+      description: "Close a maintenance window early by id, setting its status to completed, with an optional closing message. Find the id with the maintenance read tools first.",
+      preview: {
+        summary: "Close maintenance \"{current.title}\" early (status -> completed)[: \"{input.message}\"].",
+        current: {
+          procedure: "getMaintenance",
+          args: {
+            id: "id",
+          },
+          notFound: "No maintenance found with that id. List maintenances first to get a valid id.",
+        },
+      },
+    },
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.operate],
     // OBJECT-scoped: pre-check the maintenance's own grant (G9 fix).
@@ -467,8 +510,13 @@ export const maintenanceContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "maintenance.addLink" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      description: "Attach a hotlink (e.g. a change ticket or runbook URL, with an optional label) to an existing maintenance window. Find the maintenance id with the maintenance read tools first.",
+      preview: {
+        summary: "Add link[ \"{input.label}\"] ({input.url}) to maintenance \"{input.maintenanceId}\".",
+      },
+    },
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.operate],
     // OBJECT-scoped: input carries the maintenance id as `maintenanceId`.
@@ -497,7 +545,6 @@ export const maintenanceContract = {
       description:
         "Change the label or URL of a link on a maintenance. Find the maintenance id with {{tool:maintenance.list}} and the link id with {{tool:maintenance.get}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.operate],
     instanceAccess: { by: "id", param: "maintenanceId" },
@@ -518,8 +565,13 @@ export const maintenanceContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "maintenance.removeLink" },
-    operationType: "mutation",
+    ai: {
+      effect: "destructive",
+      description: "Remove a hotlink from a maintenance window by link id and its owning maintenanceId. Destructive and cannot be undone. Find the link id and maintenanceId with the maintenance read tools first.",
+      preview: {
+        summary: "Remove link \"{input.id}\" from maintenance {input.maintenanceId}. This is permanent.",
+      },
+    },
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.operate],
     // Object-scoped on the OWNING maintenance via `maintenanceId` (mirrors
@@ -547,8 +599,21 @@ export const maintenanceContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "maintenance.delete" },
-    operationType: "mutation",
+    ai: {
+      effect: "destructive",
+      name: "maintenance.delete",
+      description: "Delete a maintenance window by id. Destructive and cannot be undone: it also removes the maintenance's updates and links. Find the id with the maintenance read tools first.",
+      preview: {
+        summary: "Delete maintenance \"{current.title}\". This is permanent and also removes its updates and links.",
+        current: {
+          procedure: "getMaintenance",
+          args: {
+            id: "id",
+          },
+          notFound: "No maintenance found with that id. List maintenances first to get a valid id.",
+        },
+      },
+    },
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
     // OBJECT-scoped: `id` is the maintenance's own id (G9 fix).
@@ -582,7 +647,6 @@ export const maintenanceContract = {
       description:
         "Permanently delete several maintenances at once, including their updates and links. Returns a per-id result; ids the caller cannot manage are reported as forbidden. Find the ids with {{tool:maintenance.list}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.manage],
     instanceAccess: { by: "bulk", idsParam: "ids" },
@@ -615,7 +679,6 @@ export const maintenanceContract = {
       description:
         "Close several maintenances at once, optionally with a shared message. Returns a per-id result; already-closed or forbidden ids are reported, not fatal. Find the ids with {{tool:maintenance.list}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [maintenanceAccess.maintenance.operate],
     instanceAccess: { by: "bulk", idsParam: "ids" },

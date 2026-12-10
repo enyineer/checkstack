@@ -52,7 +52,6 @@ export const telemetryContract = {
       description:
         "List the available telemetry source types (pull, webhook, push, derive and listener types) with the config fields each needs, optionally filtered by signal (logs, metrics, traces). Use this to choose a sourceTypeId and learn its config before {{tool:telemetry.createSource}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.read],
     instanceAccess: { by: "type" },
@@ -78,7 +77,6 @@ export const telemetryContract = {
         "Create a telemetry source that ingests data into one or more streams. Give a sourceTypeId from {{tool:telemetry.listSourceTypes}}, its config and bindings to stream ids from {{tool:telemetry.listBindableStreams}}. Any webhook secret or push token generated is redacted from the result; the operator can rotate and reveal it in the UI.",
       projectResult: projectCreatedSourceForModel,
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
     instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
@@ -98,7 +96,6 @@ export const telemetryContract = {
       description:
         "Update a telemetry source's name, config, bindings, interval or enabled flag by id. Omitted secret config keys keep their stored value. Find source ids with {{tool:telemetry.listSources}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -113,7 +110,6 @@ export const telemetryContract = {
       description:
         "Delete a telemetry source by id and stop its ingestion. Already ingested data stays in its streams. Find source ids with {{tool:telemetry.listSources}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -130,7 +126,6 @@ export const telemetryContract = {
       description:
         "Get one telemetry source by id with its config (secret values are never returned, only which secret fields are stored), bindings and status. Find source ids with {{tool:telemetry.listSources}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.read],
     instanceAccess: { by: "id", param: "id" },
@@ -149,7 +144,6 @@ export const telemetryContract = {
       description:
         "List the telemetry sources you can read, optionally filtered by streamId, signal or sourceTypeId. Use this to see what feeds a stream or to find a source id.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -182,7 +176,6 @@ export const telemetryContract = {
       description:
         "List the streams a source can be bound to for one signal (logs, metrics or traces), as id and name. Use the ids as bindings in {{tool:telemetry.createSource}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.manage],
     instanceAccess: { by: "type" },

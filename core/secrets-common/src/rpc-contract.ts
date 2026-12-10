@@ -41,7 +41,6 @@ export const secretsContract = {
       description:
         "List secrets as metadata only: name, description, backend, whether a value is stored, and the rotation policy and status (none, ok, due, overdue, unknown). Never returns values.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [secretsAccess.secret.read],
     instanceAccess: { by: "type" },
@@ -57,7 +56,6 @@ export const secretsContract = {
       description:
         "List just the names of the secrets, for use in secret references. Never returns values.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [secretsAccess.secret.read],
     instanceAccess: { by: "type" },
@@ -74,7 +72,6 @@ export const secretsContract = {
       description:
         "List where secrets are used: health checks, automations, integrations, telemetry sources and GitOps entities that reference each secret name with ${{ secrets.NAME }}. Check this before rotating or deleting a secret. Omit secretNames for every secret. References in objects you cannot see are only counted in hiddenCounts.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [secretsAccess.secret.read],
     instanceAccess: { by: "type" },
@@ -116,7 +113,6 @@ export const secretsContract = {
       description:
         "Create a new secret, optionally owned by a team (teamId) and with a rotation policy (rotateEveryDays). Fails if the name exists; rotate an existing secret with {{tool:secrets.setSecret}}. The value is stored encrypted and is never returned by any tool.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
     instanceAccess: { by: "create", teamIdParam: "teamId", idField: "name" },
@@ -166,7 +162,6 @@ export const secretsContract = {
       description:
         "Rotate a secret's value (or, with global secret management, create it if the name does not exist). Check {{tool:secrets.getSecretUsage}} first to know what the rotation affects. The value is stored encrypted and is never returned by any tool.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
     instanceAccess: { by: "id", param: "name" },
@@ -203,7 +198,6 @@ export const secretsContract = {
       description:
         "Set or clear a secret's rotation policy (rotateEveryDays, null to clear). Never touches the value. Find names with {{tool:secrets.listSecrets}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
     instanceAccess: { by: "id", param: "name" },
@@ -243,7 +237,6 @@ export const secretsContract = {
       description:
         "Record that a secret was rotated outside Checkstack (for example directly in Vault), resetting its rotation clock. Use only after the value was actually changed in the external store.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
     instanceAccess: { by: "id", param: "name" },
@@ -275,7 +268,6 @@ export const secretsContract = {
       description:
         "Delete a secret by name. Refused while anything still references it (see {{tool:secrets.getSecretUsage}}) unless force is true; with force, everything referencing it fails to resolve. Find names with {{tool:secrets.listSecretNames}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
     instanceAccess: { by: "id", param: "name" },
@@ -303,7 +295,6 @@ export const secretsContract = {
       description:
         "Get which secrets backend is active (local or Vault), which are available, whether secrets are writable and the result of the last connectivity check. Contains no credentials.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [secretsAccess.secret.read],
     instanceAccess: { by: "type" },
@@ -334,7 +325,6 @@ export const secretsContract = {
       description:
         "Select the active secrets backend and, for Vault, its connection settings. The Vault credential is write-only. Read the current setup with {{tool:secrets.getBackendConfig}} first.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
     instanceAccess: { by: "global" },

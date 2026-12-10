@@ -7,7 +7,9 @@ import {
 import {
   AutomationApi,
   ScriptTestInputSchema,
-  automationAccess } from "@checkstack/automation-common";
+  automationAccess,
+  automationAiTools,
+} from "@checkstack/automation-common";
 import {
   GetScriptContextOutputSchema,
   TestScriptInputSchema,
@@ -133,7 +135,7 @@ export function createAutomationTestScriptTool(): RegisteredAiTool<
   TestScriptOutput
 > {
   return {
-    name: "automation.testScript",
+    name: automationAiTools.testScript.name,
     description:
       "Run a drafted automation action script in the secure fail-closed sandbox and return its result, stdout/stderr, and any error without creating any automation. This is the automation counterpart of {{tool:healthcheck.testScript}}. Use it to validate a draft before proposing it with {{tool:automation.propose}}. Never pass real secret values; the sandbox injects placeholders only.",
     effect: "read",

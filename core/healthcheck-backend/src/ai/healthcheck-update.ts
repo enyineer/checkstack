@@ -4,7 +4,9 @@ import {
   HealthCheckApi,
   UpdateHealthCheckConfigurationSchema,
   healthCheckAccess,
-  type HealthCheckConfiguration } from "@checkstack/healthcheck-common";
+  type HealthCheckConfiguration,
+  healthcheckAiTools,
+} from "@checkstack/healthcheck-common";
 import { computeFieldDiff, type AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 import {
@@ -100,7 +102,7 @@ export function createHealthcheckUpdateTool(): RegisteredAiTool<
   };
 
   return {
-    name: "healthcheck.update",
+    name: healthcheckAiTools.update.name,
     description:
       "Update an existing health-check configuration by id with a partial body (only provided fields change). The merged result is validated like create (use {{tool:healthcheck.getCapabilitySchema}} for exact config fields and assertable result fields + operators). Find the id with the health-check read tools first.",
     effect: "mutate",

@@ -16,7 +16,6 @@
   },
   "dependencies": {
     "@checkstack/ai-backend": "workspace:*",
-    "@checkstack/ai-common": "workspace:*",
     "@checkstack/auth-backend": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/automation-backend": "workspace:*",

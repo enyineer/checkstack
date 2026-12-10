@@ -22,7 +22,6 @@ export const themeContract = {
       description:
         "Get the current user's theme preference (light, dark or system).",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(
@@ -39,7 +38,6 @@ export const themeContract = {
       description:
         "Set the current user's theme preference to light, dark or system.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
@@ -58,7 +56,6 @@ export const themeContract = {
       description:
         "Get the current user's interface preferences: layout density (comfortable or compact), the display time zone for charts and timestamps (local, utc or an IANA zone) and whether reduce motion is on (animations, blurs and transitions turned off). For dark mode or light mode use {{tool:theme.getTheme}}.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(GetUiPreferencesOutputSchema),
@@ -71,7 +68,6 @@ export const themeContract = {
       description:
         "Change the current user's interface preferences: switch layout density between comfortable and compact, set the display time zone for charts and timestamps (local, utc or an IANA zone such as Europe/Berlin), or turn reduce motion on or off. Only the fields you pass change. For dark mode or light mode use {{tool:theme.setTheme}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })

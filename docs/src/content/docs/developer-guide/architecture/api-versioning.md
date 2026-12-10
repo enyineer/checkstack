@@ -11,7 +11,7 @@ Everything below follows semantic versioning. A breaking change to any of it nee
 
 | Surface | What is covered |
 |---------|-----------------|
-| RPC contracts | Procedure names, `operationType`, input and output schemas, access requirements of every plugin contract, served at `/api/<pluginId>/v<N>/...` and `/rest/<pluginId>/v<N>/...` |
+| RPC contracts | Procedure names, kind (query or mutation), input and output schemas, access requirements of every plugin contract, served at `/api/<pluginId>/v<N>/...` and `/rest/<pluginId>/v<N>/...` |
 | `*-common` exports | Everything exported from a plugin's `*-common` package: schemas, types, `*Api` client definitions, access rules, route specs |
 | Extension points | The shape of every `createExtensionPoint` contract and the registration functions on it |
 | Slots | Slot ids and the context type each slot passes to its fillers |
@@ -75,7 +75,6 @@ Deprecate before you remove. Mark the procedure in its contract:
 ```ts
 export const catalogContract = {
   listSystemsLegacy: proc({
-    operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
     deprecated: {

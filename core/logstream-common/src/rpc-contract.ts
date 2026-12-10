@@ -69,6 +69,7 @@ import {
   SetPatternMutedSchema,
   SetPatternMutedResultSchema,
 } from "./pattern-mute";
+import { logstreamAiTools } from "./ai-tools";
 
 /**
  * Log stream RPC contract (oRPC contract-first). Every write proc declares
@@ -92,7 +93,6 @@ export const logstreamContract = {
       description:
         "Create a log stream (a named container that log lines are ingested into). Give it a name and optional description, retention settings and an environmentId (the id of an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; omit it to show the stream in all environments). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [logstreamAccess.manage],
     instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
@@ -106,7 +106,6 @@ export const logstreamContract = {
       description:
         "Update a log stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; null clears it so the stream shows in all environments) or settings by id. Find the stream id with {{tool:logstream.listStreams}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [logstreamAccess.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -121,7 +120,6 @@ export const logstreamContract = {
       description:
         "Delete a log stream by id together with all of its stored lines and patterns. This cannot be undone. Find the stream id with {{tool:logstream.listStreams}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [logstreamAccess.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -139,7 +137,6 @@ export const logstreamContract = {
       description:
         "List the log streams you can read with their full configuration (retention, limits and settings). For a compact id and name list to resolve a stream name use {{tool:logstream.listStreams}}; for activity per stream use {{tool:logstream.listStreamSummaries}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -157,7 +154,6 @@ export const logstreamContract = {
       description:
         "List every log stream you can read with last activity, error and warning counts for the last 24 hours and the pattern count. Use this for a quick health overview across streams before searching raw lines.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -170,7 +166,6 @@ export const logstreamContract = {
       description:
         "Get one log stream's configuration by id. Find the stream id with {{tool:logstream.listStreams}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "id" },
@@ -192,7 +187,6 @@ export const logstreamContract = {
       description:
         "List the log streams you can access as compact { id, name } entries. Use this first to resolve a stream name to the streamId that {{tool:logstream.searchLogs}} and {{tool:logstream.severityStats}} require.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "type" },
@@ -210,7 +204,6 @@ export const logstreamContract = {
       description:
         "List the catalog systems a log stream is explicitly linked to, by streamId. Find systems with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -232,7 +225,6 @@ export const logstreamContract = {
       description:
         "Replace the set of catalog systems a log stream is linked to, by streamId. The list you send becomes the full set, so include the links you want to keep. You can only add systems you can read.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [logstreamAccess.manage],
     instanceAccess: { by: "id", param: "streamId" },
@@ -257,7 +249,6 @@ export const logstreamContract = {
       description:
         "List the log streams linked to one catalog system. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -276,7 +267,6 @@ export const logstreamContract = {
       description:
         "Get the newest recent important log event per linked stream for one or more catalog systems in a single call. Use this to see whether the logs of some systems show warnings or errors right now.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -295,7 +285,6 @@ export const logstreamContract = {
       description:
         "List the distinct service names found in a log stream's stored lines, by streamId. Use this to pick a service name when linking a stream to a system.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -315,7 +304,6 @@ export const logstreamContract = {
         "Search a log stream's raw lines by streamId, filtering by text (substring), severityBands, patternId, traceId and a from/to time window. Keep limit small because each line is a row. Resolve a stream name to its id with {{tool:logstream.listStreams}} first. For questions about how often, how many errors or volume over a window, prefer {{tool:logstream.severityStats}}, which returns compact counts instead of raw lines.",
       projectResult: projectLogEventsForModel,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -336,7 +324,6 @@ export const logstreamContract = {
         "Find the log lines that belong to one trace id across all streams you can read, within a required from/to window (use the trace's time range, padded). Returns up to limitPerStream lines per matching stream; keep it small. Find trace ids with {{tool:tracestream.searchTraces}}.",
       projectResult: projectTraceCorrelationForModel,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -351,7 +338,6 @@ export const logstreamContract = {
       description:
         "Summarize a log stream's volume over a from/to window as per-bucket counts by severity band (trace, debug, info, warn, error, fatal). Prefer this over {{tool:logstream.searchLogs}} for questions about how many errors, how much log volume or the error trend over the last hours or days, because it returns compact aggregates rather than raw rows. Resolve a stream name to its id with {{tool:logstream.listStreams}} first.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -365,7 +351,6 @@ export const logstreamContract = {
       description:
         "Summarize a log stream's volume over a from/to window as per-bucket counts by pattern. Use this to see which log patterns dominate or spike, before reading raw lines with {{tool:logstream.searchLogs}}. Resolve the streamId with {{tool:logstream.listStreams}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -380,7 +365,6 @@ export const logstreamContract = {
         "List the log patterns (message templates) mined or authored for a log stream, with occurrence counts, worst severity and a sample line. Use this to understand what kinds of messages a stream contains instead of reading raw lines. Hidden patterns are excluded unless includeHidden is set.",
       projectResult: projectPatternsForModel,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -399,7 +383,6 @@ export const logstreamContract = {
       description:
         "List the health checks that already alert on one log pattern of a stream (a logstream check with a pattern-occurrence collector on that pattern). Use it before proposing a log-pattern alert so you do not create a duplicate. Find the ids with {{tool:logstream.listStreams}} and {{tool:logstream.listPatterns}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -427,7 +410,6 @@ export const logstreamContract = {
         "Search raw log lines across several log streams at once: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Filter by text, severityBands, patternId, traceId and a required from/to window; results are newest first and each line names its streamId. Keep limit small. For counts prefer {{tool:logstream.severityStatsAcrossStreams}}.",
       projectResult: projectMultiStreamLogEventsForModel,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -443,7 +425,6 @@ export const logstreamContract = {
       description:
         "Summarize log volume by severity band over a from/to window, summed across several log streams: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Use this to see whether a system's logs show errors right now without picking a stream first.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -459,7 +440,6 @@ export const logstreamContract = {
       description:
         "Count the log lines received over a from/to window across several log streams in one call (the number on the Signals Logs tab): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total, how many were error or fatal lines (problems) and the per-stream totals. Cheap: read it before searching raw lines with {{tool:logstream.searchLogsAcrossStreams}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -475,7 +455,6 @@ export const logstreamContract = {
       description:
         "List the noisiest log patterns (message templates) across several log streams, by volume: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Each pattern names its streamId, worst severity and a sample line. Optionally restrict to severity bands.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -500,7 +479,6 @@ export const logstreamContract = {
       description:
         "Create a user-authored log pattern (a message template with wildcards) on a stream. Matching lines are then grouped under it. The pattern exists immediately, even if no line has matched yet, so use this to alert on an error that has not happened yet: create the pattern, then reference the returned id as patternId in a pattern-occurrence health check. Build the template with {{tool:logstream.maskLine}} and check it with {{tool:logstream.testPattern}} first.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [logstreamAccess.manage],
     instanceAccess: { by: "id", param: "streamId" },
@@ -519,7 +497,6 @@ export const logstreamContract = {
       description:
         "Delete a user-authored log pattern from a stream. Mined patterns cannot be deleted; hide them with {{tool:logstream.setPatternHidden}} instead. Find pattern ids with {{tool:logstream.listPatterns}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [logstreamAccess.manage],
     instanceAccess: { by: "id", param: "streamId" },
@@ -540,7 +517,6 @@ export const logstreamContract = {
       description:
         "Hide or unhide a log pattern. A hidden pattern still counts in aggregates but its raw lines are no longer stored and it leaves the default listings. Find pattern ids with {{tool:logstream.listPatterns}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [logstreamAccess.manage],
     instanceAccess: { by: "id", param: "streamId" },
@@ -571,7 +547,7 @@ export const logstreamContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "logstream.setPatternMuted" },
+    ai: { handTool: logstreamAiTools.setPatternMuted },
     operationType: "mutation",
     userType: "authenticated",
     access: [logstreamAccess.operate],
@@ -591,7 +567,6 @@ export const logstreamContract = {
       description:
         "Dry-run a candidate pattern template against the newest raw lines of a stream and return the match count plus up to three sample lines. Persists nothing; use it before {{tool:logstream.createPattern}}. A match count of 0 is expected for a message that has not happened yet.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -611,7 +586,6 @@ export const logstreamContract = {
       description:
         "Convert one raw log line into its pattern template (variable parts replaced by wildcards) using the same masking as ingestion. The line can be hypothetical, such as an error you expect but have not seen. Persists nothing; use it to seed a template for {{tool:logstream.createPattern}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -631,7 +605,6 @@ export const logstreamContract = {
       description:
         "Summarize recent sample values for each wildcard position of one pattern. Use this to pick which variable a health check should extract. Find pattern ids with {{tool:logstream.listPatterns}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -645,7 +618,6 @@ export const logstreamContract = {
       description:
         "List the important events of a log stream (for example error spikes and new patterns) newest first, paged with limit and cursor. Start here for what recently went wrong in a stream before searching raw lines.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -659,7 +631,6 @@ export const logstreamContract = {
       description:
         "Get a log stream's overview: 24-hour totals by severity, last received time and dropped-line counters. Start here for a quick state of one stream before drilling into {{tool:logstream.severityStats}} or {{tool:logstream.searchLogs}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [logstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },

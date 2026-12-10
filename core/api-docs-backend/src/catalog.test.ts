@@ -15,7 +15,6 @@ const manageRule = defineAccessRule({ pluginId: "demo" }, { resource: "thing", l
 
 const contract = {
   listThings: proc({
-    operationType: "query",
     userType: "authenticated",
     docs: { summary: "List the things" },
     access: [listRule],

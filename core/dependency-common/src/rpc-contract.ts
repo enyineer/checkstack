@@ -26,7 +26,6 @@ export const dependencyContract = {
       description:
         "List the dependencies of one system, upstream (what it depends on), downstream (what depends on it) or both. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [dependencyAccess.dependency.read],
     instanceAccess: { by: "id", param: "systemId" },
@@ -63,7 +62,6 @@ export const dependencyContract = {
       description:
         "List all cross-system dependencies (the dependency graph) between catalog systems.",
     },
-    operationType: "query",
     userType: "public",
     access: [dependencyAccess.dependency.read],
     // Deliberately not scoped on the dependency type: the handler narrows every
@@ -82,7 +80,6 @@ export const dependencyContract = {
       description:
         "Get derived dependency warnings (for example an upstream system that is down) for several systems at once. System ids come from {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [dependencyAccess.dependency.read],
     instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "warnings" },
@@ -109,7 +106,6 @@ export const dependencyContract = {
       description:
         "Get the derived dependency warning for one system, or null when none applies. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [dependencyAccess.dependency.read],
     instanceAccess: { by: "id", param: "systemId" },
@@ -172,7 +168,6 @@ export const dependencyContract = {
         }) => ({ affectedSystemIds: [output.sourceSystemId] }),
       }),
     ],
-    operationType: "mutation",
     userType: "authenticated",
     access: [dependencyAccess.dependency.manage],
     // Creating an edge needs MANAGE on its SOURCE system here (the edge has no
@@ -239,7 +234,6 @@ export const dependencyContract = {
         }) => ({ affectedSystemIds: [output.sourceSystemId] }),
       }),
     ],
-    operationType: "mutation",
     userType: "authenticated",
     access: [dependencyAccess.dependency.manage],
     // The edge is authorized by its own id: the global `dependency.manage` rule
@@ -270,7 +264,6 @@ export const dependencyContract = {
       description:
         "Delete a dependency edge. Get the dependency id and its source system id from {{tool:dependency.listSystemDependencies}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [dependencyAccess.dependency.manage],
     // The edge is authorized by its own id: the global `dependency.manage` rule

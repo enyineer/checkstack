@@ -56,33 +56,120 @@ export type AiToolEffectKind = "read" | "mutate" | "destructive";
 /** Transports an AI tool can be offered over. */
 export type AiTransport = "chat" | "mcp" | "automation";
 
+declare const AI_TOOL_REF: unique symbol;
+
+/**
+ * A typed reference to a hand-authored AI tool. Declared ONCE with
+ * {@link defineAiToolRef} in the owning plugin's `*-common`; the contract names
+ * it (`ai: { handTool: ref }`) and the backend registers the tool under
+ * `ref.name`, so renaming the tool is one edit and a stale reference fails to
+ * compile (there is no string to drift).
+ */
+export interface AiToolRef {
+  readonly [AI_TOOL_REF]: true;
+  /** Fully qualified tool name, `<pluginId>.<name>`. */
+  readonly name: string;
+}
+
+/** Declare the hand-authored tool `<pluginId>.<name>`. */
+export function defineAiToolRef({
+  pluginId,
+  name,
+}: {
+  pluginId: string;
+  name: string;
+}): AiToolRef {
+  return { name: `${pluginId}.${name}` } as AiToolRef;
+}
+
+/**
+ * The confirm card an agent shows before a mutating call is applied.
+ * Declarative on purpose (it lives in the contract, which is plain data).
+ *
+ * `summary` is a template: `{input.path}` and `{current.path}` placeholders are
+ * filled from the call's input and from the object being changed (dotted paths;
+ * `.length` works on arrays). A `[...]` group is optional: it is dropped when any
+ * placeholder inside it is empty. A placeholder with no value outside a group
+ * renders as `?`; `{input.flag? text}` prints ` text` only when the value is
+ * set. Example:
+ * `Create system "{input.name}"[ ({input.description})] in {input.groupIds.length} group(s).`
+ */
+export interface AiPreviewSpec {
+  /** One readable line saying what the call will do. */
+  summary: string;
+  /**
+   * Load the object being changed so the card can name it and diff it.
+   * `procedure` is a READ procedure of the same contract (its key); `args` maps
+   * that procedure's input fields to dotted paths in this call's input. When the
+   * read returns an array (a list with no single-object read), `match` picks
+   * the element whose `field` equals the value at the input path. When nothing
+   * is found the dry run fails with `notFound`, so the agent self-corrects.
+   */
+  current?: {
+    procedure: string;
+    args: Record<string, string>;
+    match?: { field: string; input: string };
+    notFound: string;
+  };
+  /**
+   * Update calls: a before -> after diff. Each entry maps a field path on
+   * `current` (the "before" value, and the label on the card) to the dotted
+   * path in the call's input that replaces it; a field the call leaves out
+   * (undefined) keeps its current value. Needs `current`.
+   */
+  diff?: Record<string, string>;
+}
+
+/** Fields shared by every exposed tool. */
+interface AiExposedToolBase {
+  /** Model-facing description: what it does, when to use it, how to get the ids it needs. May use `{{tool:<name>}}` placeholders. */
+  description: string;
+  /** Optional tool-name override; default `<pluginId>.<procedureKey>`. The default stays resolvable as an alias. */
+  name?: string;
+  /** Optional transport restriction; default all transports. */
+  transports?: AiTransport[];
+  /** Always offered to chat/headless agents without discovery (keep this set small). */
+  core?: boolean;
+}
+
+/** A read tool: runs directly, never needs approval. */
+export interface AiReadTool extends AiExposedToolBase {
+  effect: "read";
+  /** Optional pure, defensive model-facing lean projection of the output (return input unchanged on unexpected shape). */
+  projectResult?: (output: unknown) => unknown;
+}
+
+/**
+ * A mutating tool. The platform generates its dry run from the procedure's own
+ * input schema (every issue reported at once, with paths) and returns a
+ * readable summary card; the call then runs as the user with the same authz.
+ */
+export interface AiWriteTool extends AiExposedToolBase {
+  effect: "mutate" | "destructive";
+  /** The confirm card. Omitted: the first sentence of `description`. */
+  preview?: AiPreviewSpec;
+  /** Optional pure, defensive model-facing lean projection of the output. */
+  projectResult?: (output: unknown) => unknown;
+}
+
 /**
  * Contract-level AI exposure of a procedure. Every procedure with a `public`,
- * `authenticated` or `user` userType MUST declare one of the three variants
- * (enforced by `bun run check:ai-exposure`).
+ * `authenticated` or `user` userType MUST declare one of the variants
+ * (enforced by the type and `bun run check:ai-exposure`).
  */
 export type AiProcedureExposure =
-  | {
-      /** REQUIRED, never inferred from operationType. */
-      effect: AiToolEffectKind;
-      /** Model-facing description: what it does, when to use it, how to get the ids it needs. May use `{{tool:<name>}}` placeholders. */
-      description: string;
-      /** Optional tool-name override; default `<pluginId>.<procedureKey>`. */
-      name?: string;
-      /** Optional transport restriction; default all transports. */
-      transports?: AiTransport[];
-      /** Always offered to chat/headless agents without discovery (keep this set small). */
-      core?: boolean;
-      /** Optional pure, defensive model-facing lean projection of the output (return input unchanged on unexpected shape). */
-      projectResult?: (output: unknown) => unknown;
-    }
+  | AiReadTool
+  | AiWriteTool
   | {
       /** Deliberately not a tool. The reason is REQUIRED and specific. */
       exclude: string;
     }
   | {
-      /** A hand-authored tool (registered via aiToolExtensionPoint) covers this procedure. */
-      coveredBy: string;
+      /**
+       * A hand-authored tool covers this procedure (a cross-procedure workflow
+       * such as a propose tool). Reference it by the typed ref from `*-common`.
+       */
+      handTool: AiToolRef;
     };
 
 /**
@@ -111,13 +198,14 @@ export interface ProcedureMetadataBase {
   userType: ProcedureUserType;
 
   /**
-   * Operation type for TanStack Query integration.
-   * - "query": Read-only operation, uses useQuery hook
-   * - "mutation": Write operation, uses useMutation hook
-   *
-   * This is REQUIRED for all procedures to enable type-safe frontend hooks.
+   * Whether the procedure is a read (`query`: `useQuery`, REST `GET`) or a write
+   * (`mutation`: `useMutation`, REST `POST`). RESOLVED by `proc()` from
+   * `ai.effect` (see {@link ProcedureExposure}) and always present on a
+   * contract's stored metadata; write it by hand only where `ProcedureExposure`
+   * requires it (excluded / hand-tool / service / anonymous procedures, and a
+   * read-effect POST).
    */
-  operationType: "query" | "mutation";
+  operationType?: ProcedureOperationType;
 
   /**
    * Unified access rules combining access rules and resource-level access control.
@@ -146,7 +234,6 @@ export interface ProcedureMetadataBase {
    * // Single endpoint scoped by the system id in the input
    * getIncidentsForSystem: proc({
    *   userType: "public",
-   *   operationType: "query",
    *   access: [incidentAccess.incident.read],
    *   instanceAccess: { by: "parent", type: catalogResourceTypes.system, idParam: "systemId" },
    * })
@@ -154,7 +241,6 @@ export interface ProcedureMetadataBase {
    * // Bulk read keyed by system id
    * getBulkIncidentsForSystems: proc({
    *   userType: "public",
-   *   operationType: "query",
    *   access: [incidentAccess.incident.read],
    *   instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, key: "incidents" },
    * })
@@ -206,7 +292,6 @@ export interface ProcedureMetadataBase {
    * @example
    * ```typescript
    * deleteIncident: proc({
-   *   operationType: "mutation",
    *   access: [incidentAccess.incident.manage],
    *   instanceAccess: { by: "id", param: "id" },
    *   deletes: { resourceType: incidentResourceTypes.incident, idParam: "id" },
@@ -276,47 +361,88 @@ export type ProcedureUserType =
   | "service"
   | "authenticated";
 
-/** The `ai` variant that is an exposed tool (carries its own description). */
-export type AiExposedTool = Extract<AiProcedureExposure, { effect: AiToolEffectKind }>;
+/** The `ai` variants that are an exposed tool (carry their own description). */
+export type AiExposedTool = AiReadTool | AiWriteTool;
 /** The `ai` variants that are NOT a described tool; `docs` must then explain the endpoint. */
 export type AiNotATool = Exclude<AiProcedureExposure, AiExposedTool>;
 
+/** Whether a procedure is read (`useQuery`, REST `GET`) or write (`useMutation`, REST `POST`). */
+export type ProcedureOperationType = "query" | "mutation";
+
 /**
- * The documentation / AI half of a procedure's metadata, discriminated on
- * `userType` so the compiler enforces what `check:ai-exposure` and
- * `check:api-docs` used to check for presence:
+ * The documentation / AI / operation half of a procedure's metadata as you
+ * WRITE it into `proc({...})`, discriminated so the compiler enforces what
+ * `check:ai-exposure` and `check:api-docs` used to check for presence:
  *
- * - `public` / `authenticated` / `user`: `ai` is REQUIRED (an exposed tool, an
- *   `exclude` with a reason, or `coveredBy`). `docs` is optional when `ai`
- *   describes the tool (the summary derives from it) and REQUIRED otherwise.
- * - `service` / `anonymous`: never exposed as AI tools (no `ai`), `docs` is
- *   REQUIRED.
+ * - `public` / `authenticated` / `user` with a read tool: `ai` is the whole
+ *   story; the operation is `query`. The only override is
+ *   `operationType: "mutation"` for a read-effect POST (a validate / test call
+ *   that must not be cached or retried like a query).
+ * - ... with a `mutate` / `destructive` tool: the operation is always `mutation`
+ *   (setting `operationType` is a type error).
+ * - ... with `exclude` / `handTool`: no effect to derive from, so
+ *   `operationType` is REQUIRED, and `docs` explains the endpoint.
+ * - `service` / `anonymous`: never exposed as AI tools (no `ai`); `operationType`
+ *   and `docs` are REQUIRED.
  *
  * The checks keep validating CONTENT (non-empty reasons, summary length, em
- * dashes, effect vs operationType), which a type cannot express.
+ * dashes), which a type cannot express.
  */
 export type ProcedureExposure =
   | {
       userType: "public" | "authenticated" | "user";
-      ai: AiExposedTool;
+      ai: AiReadTool;
       docs?: ProcedureDocs;
+      operationType?: "mutation";
+    }
+  | {
+      userType: "public" | "authenticated" | "user";
+      ai: AiWriteTool;
+      docs?: ProcedureDocs;
+      operationType?: undefined;
     }
   | {
       userType: "public" | "authenticated" | "user";
       ai: AiNotATool;
       docs: ProcedureDocs;
+      operationType: ProcedureOperationType;
     }
   | {
       userType: "anonymous" | "service";
       ai?: undefined;
       docs: ProcedureDocs;
+      operationType: ProcedureOperationType;
     };
 
+/** `ProcedureExposure` with the operation resolved (what `meta` holds at runtime). */
+type ResolvedExposure<T> = T extends unknown
+  ? Omit<T, "operationType"> & { operationType: ProcedureOperationType }
+  : never;
+
+/** What you pass to `proc()`: {@link ProcedureMetadataBase} plus {@link ProcedureExposure}. */
+export type ProcedureMetaInput = ProcedureMetadataBase & ProcedureExposure;
+
 /**
- * Full procedure metadata: {@link ProcedureMetadataBase} plus the
- * {@link ProcedureExposure} requirement for the declared `userType`.
+ * Full procedure metadata as stored on the contract procedure and read by every
+ * consumer (REST verb, SDK, api-docs, AI projection, audit, frontend hooks):
+ * `proc()` resolves `operationType` from `ai.effect`, so it is always present.
  */
-export type ProcedureMetadata = ProcedureMetadataBase & ProcedureExposure;
+export type ProcedureMetadata = ProcedureMetadataBase &
+  ResolvedExposure<ProcedureExposure>;
+
+/** The operation a `proc()` input resolves to (see {@link ProcedureExposure}). */
+export type DerivedOperationType<TMeta> = TMeta extends {
+  operationType: infer Explicit extends ProcedureOperationType;
+}
+  ? Explicit
+  : TMeta extends { ai: { effect: "read" } }
+    ? "query"
+    : "mutation";
+
+/** The stored metadata type of a `proc()` input. */
+export type ResolvedProcedureMeta<TMeta> = Omit<TMeta, "operationType"> & {
+  operationType: DerivedOperationType<TMeta>;
+};
 
 /**
  * Structured, human-facing documentation of one procedure. Write it in words a

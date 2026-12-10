@@ -36,7 +36,6 @@ export const gitopsContract = {
       description:
         "Check whether one entity is managed from a repository, and if so which provider and file own it. Edits to managed entities are locked. Look up by kind plus entity name or entity id.",
     },
-    operationType: "query",
     userType: "public",
     // Provenance lookups power the lock indicators in every editor, so they
     // sit on the DEFAULT `provenance.read` rule - not on `provider.read`,
@@ -68,7 +67,6 @@ export const gitopsContract = {
       description:
         "List the entities managed from a repository, optionally filtered by sync status or provider id.",
     },
-    operationType: "query",
     userType: "public",
     // Same default `provenance.read` rule as getProvenance (see above).
     access: [gitopsAccess.provenance.read],
@@ -130,7 +128,6 @@ export const gitopsContract = {
       description:
         "List the sync history of one entity managed from a repository, newest first: when it was created, updated or deleted from the repository and which syncs failed, with the content hash. Look up by kind (for example System or HealthCheck) and entity id. Use {{tool:gitops.getProvenance}} for the current sync state.",
     },
-    operationType: "query",
     userType: "public",
     // Same default `provenance.read` rule as getProvenance: provenance facts
     // are shown next to every managed entity, not only on the admin page.
@@ -159,7 +156,6 @@ export const gitopsContract = {
       description:
         "List the configured repository sync providers (GitHub or GitLab) with their target, path pattern, sync interval, deletion policy and last sync result.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [gitopsAccess.provider.read],
   }).output(
@@ -186,7 +182,6 @@ export const gitopsContract = {
       description:
         "Create a repository sync provider that reconciles entities from a repository. Optionally accepts an auth token, which is stored and never returned.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
   })
@@ -235,7 +230,6 @@ export const gitopsContract = {
       description:
         "Update a repository sync provider's target, path pattern, base URL, token, interval or deletion policy. Find ids with {{tool:gitops.listProviders}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
   })
@@ -262,7 +256,6 @@ export const gitopsContract = {
       description:
         "Delete a repository sync provider together with all of its provenance entries. Find ids with {{tool:gitops.listProviders}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
   })
@@ -277,7 +270,6 @@ export const gitopsContract = {
       description:
         "Trigger an immediate sync for a provider instead of waiting for its interval. Find provider ids with {{tool:gitops.listProviders}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.provider.operate],
   })
@@ -291,7 +283,6 @@ export const gitopsContract = {
       description:
         "Confirm deletion of an entity whose source file disappeared from the repository; the entity itself is deleted. Find provenance ids with {{tool:gitops.listProvenance}} (status orphaned).",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
   })
@@ -305,7 +296,6 @@ export const gitopsContract = {
       description:
         "Dismiss an orphaned entity: keep the entity and stop tracking its provenance. Find provenance ids with {{tool:gitops.listProvenance}} (status orphaned).",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [gitopsAccess.provider.manage],
   })
@@ -341,7 +331,6 @@ export const gitopsContract = {
         "List the entity kinds that can be written in a GitOps manifest (System, Healthcheck, SLO, ...): one short row per kind with the plugin that owns it, a one-line summary, the kinds it depends on and the extension namespaces it accepts. This is the first step of writing a manifest; read a kind in full with {{tool:gitops.getKind}}, then check the draft with {{tool:gitops.validateManifest}}.",
       projectResult: projectKindListForAi,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [gitopsAccess.kinds.read],
   }).output(z.array(kindDescriptionSchema)),
@@ -354,7 +343,6 @@ export const gitopsContract = {
         "Read one GitOps kind in full: what it represents, when to use it, a complete and a minimal example manifest, the JSON Schema of metadata, spec and each extension namespace, how its references to other kinds resolve, which kinds must exist first, how secrets are referenced and what a sync does with it. Pass the kind name from {{tool:gitops.listKinds}}. Polymorphic fields (a strategy config, an action config) list their variants here; read one with {{tool:gitops.getKindVariant}}. Check a draft with {{tool:gitops.validateManifest}}.",
       projectResult: projectKindForAi,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [gitopsAccess.kinds.read],
   })
@@ -377,7 +365,6 @@ export const gitopsContract = {
       description:
         "Read the JSON Schema of one variant of a polymorphic field of a GitOps kind, for example the config of one health check strategy (fieldPath config) or of one automation action (fieldPath actions[].config). Get the fieldPath and variantId values from the variants list of {{tool:gitops.getKind}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [gitopsAccess.kinds.read],
   })

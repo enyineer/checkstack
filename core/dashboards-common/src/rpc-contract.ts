@@ -10,6 +10,7 @@ import {
   HomeDashboardSchema,
   UpdateDashboardInputSchema,
 } from "./schemas";
+import { dashboardsAiTools } from "./ai-tools";
 
 /** A dashboard or system id in an input: non-empty and bounded. */
 
@@ -38,7 +39,6 @@ export const dashboardsContract = {
       description:
         "List the dashboards you can open, with their system, title, tags and panel count.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
     instanceAccess: { by: "type" },
@@ -55,7 +55,6 @@ export const dashboardsContract = {
       description:
         "List the dashboards of one system. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
     instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
@@ -75,7 +74,6 @@ export const dashboardsContract = {
       description:
         "Get one dashboard with its panels, their queries and visualization options, and its default time range. Find the dashboard id with {{tool:dashboards.listDashboards}}. Read it before changing it with {{tool:dashboards.propose}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
     // The global read rule OR a team grant opens the call; visibility (team,
@@ -98,7 +96,6 @@ export const dashboardsContract = {
       description:
         "Check which data sources of a dashboard would show nothing to guests when it is published publicly, and which capabilities the Anonymous role lacks for them. Pass the data source ids the panels use (from {{tool:dashboards.getBuildingBlocks}}). Run it before setting visibility to public.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
     // An editor helper reached by team-scoped dashboard builders too.
@@ -143,7 +140,6 @@ export const dashboardsContract = {
       description:
         "Get a dashboard that is published publicly, as a visitor who is not signed in sees it. Returns null when it is not public.",
     },
-    operationType: "query",
     userType: "public",
     access: [dashboardsAccess.published],
     instanceAccess: { by: "global" },
@@ -173,7 +169,7 @@ export const dashboardsContract = {
     },
     // Agents draft dashboards through `dashboards.propose`, which validates the
     // panels against the registered data sources and visualizations first.
-    ai: { coveredBy: "dashboards.propose" },
+    ai: { handTool: dashboardsAiTools.propose },
     operationType: "mutation",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
@@ -191,7 +187,7 @@ export const dashboardsContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "dashboards.propose" },
+    ai: { handTool: dashboardsAiTools.propose },
     operationType: "mutation",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
@@ -208,7 +204,6 @@ export const dashboardsContract = {
       description:
         "Delete a dashboard and all of its panels. Find the dashboard id with {{tool:dashboards.listDashboards}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -228,7 +223,6 @@ export const dashboardsContract = {
       description:
         "Get your home dashboard: the dashboard shown on the start page, and whether it is your own choice or the organization-wide default.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
     instanceAccess: { by: "type" },
@@ -245,7 +239,6 @@ export const dashboardsContract = {
       description:
         "Use a dashboard as your own home dashboard. Find the dashboard id with {{tool:dashboards.listDashboards}}.",
     },
-    operationType: "mutation",
     userType: "user",
     // Personal state: any signed-in user. The handler only lets them pin a
     // dashboard they can already view, so no rule is needed (and a team viewer
@@ -265,7 +258,6 @@ export const dashboardsContract = {
       description:
         "Stop using a personal home dashboard and go back to the organization-wide default.",
     },
-    operationType: "mutation",
     userType: "user",
     // Personal state: only ever touches the caller's own preference row.
     access: [],
@@ -281,7 +273,6 @@ export const dashboardsContract = {
       description:
         "Set the home dashboard everyone sees unless they picked their own, or pass null to go back to the built-in layout. Find the dashboard id with {{tool:dashboards.listDashboards}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [dashboardsAccess.home],
     instanceAccess: { by: "global" },

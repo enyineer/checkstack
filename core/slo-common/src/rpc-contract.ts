@@ -35,7 +35,6 @@ export const sloContract = {
         "List service-level objectives with their current status and error budget, including which are breaching or at risk. Use this when asked what is breaching or what is wrong.",
       core: true,
     },
-    operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { by: "global" }, // items lack top-level .id; listKey not applicable
@@ -66,7 +65,6 @@ export const sloContract = {
       description:
         "Get one service-level objective with its target, current status and error budget attribution. Find the objective id with {{tool:slo.listObjectives}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { by: "id", param: "id" },
@@ -95,7 +93,6 @@ export const sloContract = {
       description:
         "List the service-level objectives of one system with their current status. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" }, // scoped to a single system
@@ -121,7 +118,6 @@ export const sloContract = {
       description:
         "List the service-level objectives with status for several systems at once, keyed by system id. System ids come from {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "systems" }, // record keyed by systemId
@@ -170,7 +166,6 @@ export const sloContract = {
       description:
         "Create a service-level objective for a system (a target percentage over a rolling window, based on its health checks). The system id comes from {{tool:catalog.listSystems}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [sloAccess.slo.manage],
     // System-scoped: anyone who can MANAGE the target system may define an
@@ -203,7 +198,6 @@ export const sloContract = {
       description:
         "Change an existing service-level objective. Find the objective id with {{tool:slo.listObjectives}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [sloAccess.slo.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -233,7 +227,6 @@ export const sloContract = {
       description:
         "Delete a service-level objective together with its downtime events, daily snapshots and history. Find the objective id with {{tool:slo.listObjectives}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [sloAccess.slo.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -258,7 +251,6 @@ export const sloContract = {
       description:
         "List the most recent downtime events that consumed an objective's error budget. Find the objective id with {{tool:slo.listObjectives}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { by: "id", param: "objectiveId" },
@@ -292,7 +284,6 @@ export const sloContract = {
       description:
         "Get the daily compliance trend of an objective between two dates (ISO timestamps). Find the objective id with {{tool:slo.listObjectives}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { by: "id", param: "objectiveId" },
@@ -331,7 +322,6 @@ export const sloContract = {
       description:
         "List the current and best compliance streaks for all objectives the caller can see.",
     },
-    operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { by: "global" }, // items lack top-level .id; listKey not applicable
@@ -351,7 +341,6 @@ export const sloContract = {
       description:
         "List the SLO achievements unlocked by one system. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" }, // scoped to a single system
@@ -369,7 +358,6 @@ export const sloContract = {
       description:
         "List the most recent SLO achievements unlocked across all systems.",
     },
-    operationType: "query",
     userType: "public",
     access: [sloAccess.slo.read],
     instanceAccess: { by: "global" }, // cross-system aggregate; no systemId input to scope on

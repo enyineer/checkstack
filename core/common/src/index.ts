@@ -30,6 +30,7 @@ export * from "./clone-naming";
 export * from "./mention-links";
 export * from "./ai-exposure";
 export * from "./ai-exposure-audit";
+export * from "./ai-preview";
 export * from "./contract-bounds-audit";
 export * from "./procedure-docs";
 export * from "./status";

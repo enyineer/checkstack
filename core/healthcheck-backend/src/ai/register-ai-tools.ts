@@ -1,7 +1,6 @@
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 import { createHealthcheckProposeTool } from "./healthcheck-propose";
 import { createHealthcheckUpdateTool } from "./healthcheck-update";
-import { createHealthcheckDeleteTool } from "./healthcheck-delete";
 import {
   createHealthcheckListCapabilitiesTool,
   createHealthcheckGetCapabilitySchemaTool,
@@ -23,12 +22,14 @@ export { buildHealthcheckGuidance } from "./guidance";
  * ai-backend. This is the canonical pattern any plugin (first- or third-party)
  * uses to contribute AI tools without ai-backend depending on it.
  *
- * The propose/update/delete tools are propose/apply-gated mutating tools
- * (create/update are `mutate`; delete is `destructive`, so always confirm-gated).
- * They go through the USER-SCOPED client passed at call time, so handler-side
- * authorization is enforced exactly as a direct UI/RPC call; the resolver gate +
- * the propose/apply re-check at propose AND apply time are the additional
- * authorization authority.
+ * Only cross-procedure workflows are hand-written here: `propose` (draft
+ * validated against the live strategy/collector registries, then created and
+ * assigned) and `update` (partial body merged and deep-validated). Plain
+ * single-procedure mutations such as delete are generated from the contract's
+ * `ai` declaration. The tools go through the USER-SCOPED client passed at call
+ * time, so handler-side authorization is enforced exactly as a direct UI/RPC
+ * call; the resolver gate + the propose/apply re-check at propose AND apply time
+ * are the additional authorization authority.
  *
  * The two capability tools (`healthcheck.listCapabilities` /
  * `healthcheck.getCapabilitySchema`) are `read` tools gated by the healthcheck
@@ -44,7 +45,6 @@ export function buildHealthcheckAiTools(): RegisteredAiTool[] {
   return [
     createHealthcheckProposeTool(),
     createHealthcheckUpdateTool(),
-    createHealthcheckDeleteTool(),
     createHealthcheckListCapabilitiesTool(),
     createHealthcheckGetCapabilitySchemaTool(),
     createHealthcheckGetScriptContextTool(),

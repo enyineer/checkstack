@@ -159,7 +159,6 @@ Procedures that read or write only the signed-in person's own state declare `acc
 ```ts
 getTheme: proc({
   ai: { effect: "read", description: "Get the current user's theme preference." },
-  operationType: "query",
   userType: "user", // personal state: scoped to the caller in the handler
   access: [],       // deliberate: no capability, no rule
 }).output(ThemeOutputSchema),

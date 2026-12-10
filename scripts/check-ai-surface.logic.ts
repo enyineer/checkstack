@@ -16,7 +16,7 @@ export type SurfaceProblemKind =
   | "alias-clash"
   | "unresolved-placeholder"
   | "bare-tool-reference"
-  | "dangling-covered-by"
+  | "dangling-hand-tool"
   | "invalid-exposure"
   | "registration"
   | "missing-alias"
@@ -151,7 +151,7 @@ export interface AliasExpectation {
 }
 
 /**
- * Every projected procedure (and every `coveredBy` procedure) must resolve by
+ * Every projected procedure (and every `handTool` procedure) must resolve by
  * its `<pluginId>.<procedureKey>` spelling, whatever name the tool carries, so a
  * description written against either form works.
  */
@@ -427,10 +427,10 @@ export function checkSchemaDescriptions<TSchema>({
 
 /** The slice of a contract-tool sync report the guard turns into problems. */
 export interface SyncReportLike {
-  danglingCoveredBy: Array<{
+  danglingHandTools: Array<{
     pluginId: string;
     procedureKey: string;
-    coveredBy: string;
+    handTool: string;
   }>;
   invalid: Array<{ pluginId: string; procedureKey: string; reason: string }>;
   unresolvedPlaceholders: Array<{ toolName: string; reference: string }>;
@@ -450,11 +450,11 @@ export function problemsFromSyncReport({
         message: item.reason,
       }),
     ),
-    ...report.danglingCoveredBy.map(
+    ...report.danglingHandTools.map(
       (item): SurfaceProblem => ({
-        kind: "dangling-covered-by",
+        kind: "dangling-hand-tool",
         subject: `${item.pluginId}.${item.procedureKey}`,
-        message: `ai.coveredBy "${item.coveredBy}" names no registered hand-authored tool`,
+        message: `ai.handTool "${item.handTool}" names no registered hand-authored tool`,
       }),
     ),
     ...report.unresolvedPlaceholders.map(

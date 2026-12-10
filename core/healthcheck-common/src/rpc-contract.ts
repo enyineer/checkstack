@@ -30,6 +30,7 @@ import {
   GetBulkSystemHeartbeatInputSchema,
   GetBulkSystemHeartbeatOutputSchema,
 } from "./heartbeat";
+import { healthcheckAiTools } from "./ai-tools";
 
 // --- Response Schemas for Evaluated Status ---
 
@@ -220,7 +221,7 @@ export const healthCheckContract = {
       summary: "List the health-check strategy types (for the editor)",
       description: "Editor utility, readable by any team-scoped health-check manager. Agents use `healthcheck.listCapabilities`.",
     },
-    ai: { coveredBy: "healthcheck.listCapabilities" },
+    ai: { handTool: healthcheckAiTools.listCapabilities },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
@@ -236,7 +237,7 @@ export const healthCheckContract = {
       summary: "List the collectors available for a strategy (for the editor)",
       description: "Editor utility, readable by any team-scoped health-check manager. Agents use `healthcheck.listCapabilities`.",
     },
-    ai: { coveredBy: "healthcheck.listCapabilities" },
+    ai: { handTool: healthcheckAiTools.listCapabilities },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
@@ -265,7 +266,7 @@ export const healthCheckContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "healthcheck.testScript" },
+    ai: { handTool: healthcheckAiTools.testScript },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -297,7 +298,6 @@ export const healthCheckContract = {
         "List the health checks and their current status, including which are failing or unhealthy. Use this when asked what is down, failing or unhealthy.",
       core: true,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
     // List post-filter: each item has a string `.id` matching the
@@ -327,7 +327,6 @@ export const healthCheckContract = {
       description:
         "Get one health-check configuration by id with its strategy, interval, collectors, assertions and paused state. Secret values are redacted. Find the id with {{tool:healthcheck.status}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
@@ -352,7 +351,7 @@ export const healthCheckContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "healthcheck.propose" },
+    ai: { handTool: healthcheckAiTools.propose },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -431,7 +430,7 @@ export const healthCheckContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "healthcheck.update" },
+    ai: { handTool: healthcheckAiTools.update },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -474,8 +473,21 @@ export const healthCheckContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "healthcheck.delete" },
-    operationType: "mutation",
+    ai: {
+      effect: "destructive",
+      name: "healthcheck.delete",
+      description: "Delete a health-check configuration by id. Destructive and cannot be undone: it also removes the check's system assignments. Find the id with the health-check read tools first.",
+      preview: {
+        summary: "Delete health check \"{current.name}\" (strategy {current.strategyId}). This is permanent and also removes its system assignments.",
+        current: {
+          procedure: "getConfiguration",
+          args: {
+            id: "id",
+          },
+          notFound: "No health check found with that id. List health checks first to get a valid id.",
+        },
+      },
+    },
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Scoped by the configuration's own id. Input reshaped from a bare
@@ -505,7 +517,6 @@ export const healthCheckContract = {
       description:
         "Pause a health check so it stops running on every system it is assigned to; its assignments are kept. Resume it with {{tool:healthcheck.resumeConfiguration}}. Find the id with {{tool:healthcheck.status}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     // OPERATE: acts on an existing check without changing its configuration.
     // A team grant at the manage level (editor/owner) also passes.
@@ -533,7 +544,6 @@ export const healthCheckContract = {
       description:
         "Resume a paused health check so it runs again on its assigned systems. Find the id with {{tool:healthcheck.status}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     // OPERATE: acts on an existing check without changing its configuration.
     // A team grant at the manage level (editor/owner) also passes.
@@ -554,7 +564,6 @@ export const healthCheckContract = {
       description:
         "List the health checks assigned to one system, given its systemId (resolve a system name to its id with {{tool:catalog.listSystems}}). Returns each assigned check's id, name, strategy, interval, collectors, assertions and paused state. Use this to answer which checks monitor a system, or to attribute a failing check to a system; {{tool:healthcheck.status}} lists all checks without the system mapping.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
     // Reads all health-check configs associated with a specific system.
@@ -569,7 +578,6 @@ export const healthCheckContract = {
       description:
         "List the check assignments of one system, with each assignment's enabled flag, state thresholds, satellites, environments and notification policy. Resolve the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     // STATUS level, not configuration read: this is the assignment view a
     // system page shows (which checks run, thresholds, where, enabled), not
@@ -628,7 +636,6 @@ export const healthCheckContract = {
       description:
         "Count the health checks assigned to each of several systems in one call, keyed by system id. Resolve system ids with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     // STATUS level: counts only (a system page / catalog badge shows them).
     access: [healthCheckAccess.status],
@@ -663,7 +670,6 @@ export const healthCheckContract = {
       description:
         "List the systems a health check is assigned to, with each assignment's settings (enabled flag, thresholds, satellites, environments, notification policy). Find the check id with {{tool:healthcheck.status}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
     // Handler-enforced compound authz (no declarative mode fits: one arm needs a
@@ -739,7 +745,6 @@ export const healthCheckContract = {
       description:
         "Resolve which environments a one-off run of a check on a system would execute for. Returns environment ids, or a single null for an environment-less run.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
     instanceAccess: { by: "type" },
@@ -772,7 +777,6 @@ export const healthCheckContract = {
       description:
         "Assign an existing health check to a system, or update an existing assignment's settings, and schedule it. Find the check id with {{tool:healthcheck.status}} and the system id with {{tool:catalog.listSystems}}. To create and assign a new check in one step use {{tool:healthcheck.propose}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Mutation that adds a check association to a system — requires manage on the system.
@@ -830,7 +834,7 @@ export const healthCheckContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "healthcheck.propose" },
+    ai: { handTool: healthcheckAiTools.propose },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -867,7 +871,6 @@ export const healthCheckContract = {
       description:
         "Remove a health check's assignment from a system so the check no longer runs there. The check itself is kept. Find ids with {{tool:healthcheck.getSystemAssociations}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Mutation that removes a check association from a system — requires manage on the system.
@@ -892,7 +895,6 @@ export const healthCheckContract = {
       description:
         "Get the run-data retention settings for one check on one system, or null when the defaults apply. Find the check id with {{tool:healthcheck.status}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
     // Scoped to the health-check configuration by its own id.
@@ -926,7 +928,6 @@ export const healthCheckContract = {
       description:
         "Set or clear the run-data retention settings for one check on one system. Shorter retention lets older run data be pruned; pass null to return to the defaults.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Scoped to the health-check configuration by its own id.
@@ -954,7 +955,6 @@ export const healthCheckContract = {
         "List individual historical health-check runs for a small window or a few specific failures. Filter by systemId, a startDate and endDate window, and statusFilter (for example unhealthy or degraded), and keep limit small because each run is a row. For a wide window or questions about how often, how much downtime or uptime over the last days, use {{tool:healthcheck.runStats}} instead, which returns counts and latency stats rather than thousands of rows. Use {{tool:healthcheck.status}} for the current state.",
       projectResult: projectRunHistoryForModel,
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
     // Both systemId and configurationId are optional — this is a cross-cutting history query
@@ -1017,7 +1017,6 @@ export const healthCheckContract = {
       description:
         "Summarize health-check runs over a window: total and per-bucket counts by status, uptime percentage and latency stats (average, min, max, p95). Prefer this over {{tool:healthcheck.runHistory}} for any question about how often, how much downtime, uptime or latency trend over the last hours or days, because it returns compact aggregates instead of raw rows. Filter by systemId, configurationId, startDate, endDate and statusFilter, and set maxBuckets for the time-series resolution (default 24).",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
     // Cross-cutting aggregate: systemId/configurationId are optional so it can
@@ -1082,7 +1081,6 @@ export const healthCheckContract = {
       description:
         "Get run statistics (counts, uptime percentage, latency, a small bucket series) for several systems over one window in a single call, keyed by system id. Resolve system ids with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
     instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "stats" },
@@ -1120,7 +1118,6 @@ export const healthCheckContract = {
       description:
         "Get the recent run history of every health check of one system in a single call: per check, the uptime percentage and a bucketed series of healthy / degraded / unhealthy run counts (96 buckets over 24 hours by default), keyed by check id. Use it to see when each check started failing. Resolve the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
     instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
@@ -1157,7 +1154,6 @@ export const healthCheckContract = {
       description:
         "Page through the global run history with full run results, filtered by system, check, window, source, environment or status. Use it to inspect why specific runs failed; keep limit small because every run carries its raw result. For counts over a wide window use {{tool:healthcheck.runStats}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
     // Handler-enforced compound authz (no declarative mode fits). Backed by
@@ -1222,7 +1218,6 @@ export const healthCheckContract = {
       description:
         "Get one health-check run with its full raw result. Run ids come from {{tool:healthcheck.getDetailedHistory}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
@@ -1239,7 +1234,6 @@ export const healthCheckContract = {
       description:
         "Get a bucketed time series of one check on one system over a window (status counts and latency per bucket). Keep targetPoints small; use it for trends instead of listing individual runs.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
     // Scoped to a specific health-check configuration by its own id.
@@ -1287,7 +1281,6 @@ export const healthCheckContract = {
       description:
         "Get a bucketed time series with aggregated result data for one check on one system over a window, optionally for one source or environment. Keep targetPoints small.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
@@ -1323,7 +1316,6 @@ export const healthCheckContract = {
       description:
         "Get the current rolled-up health status of one system and the status of each of its checks. Resolve the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
     // Per-system status read scoped to the catalog system.
@@ -1338,7 +1330,6 @@ export const healthCheckContract = {
       description:
         "Get the current health status of several systems in one call, keyed by system id. Resolve system ids with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
     instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "statuses" },
@@ -1369,7 +1360,6 @@ export const healthCheckContract = {
       description:
         "Get a compact status strip per system over a time window: the window split into equal buckets, each the worst health-check run status in it (healthy, degraded, unhealthy or no_data). Use it to see when systems were down over the last hours or days. Resolve system ids with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
     // Record keys are SYSTEM ids: filtered by read on catalog.system.
@@ -1385,7 +1375,6 @@ export const healthCheckContract = {
       description:
         "Get the current health of several systems broken down per check and per environment, keyed by system id. Use it to see whether a failure is limited to one environment.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
     instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "statuses" },
@@ -1430,7 +1419,6 @@ export const healthCheckContract = {
       description:
         "Get an overview of one system's checks: each check's name, strategy, interval, enabled and paused state, and current status. Resolve the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
     // Per-system overview scoped to the catalog system.

@@ -204,7 +204,7 @@ Visualizations must follow the [performance rules](/checkstack/developer-guide/f
 The chat assistant and MCP clients build dashboards with the same building blocks as the UI, through three pieces dashboards-backend owns:
 
 - `dashboards.getBuildingBlocks` (read) returns the grid rules, every visualization with its options as JSON Schema, every registered data source with its query JSON Schema, example query and how to find its ids, and the widgets.
-- `dashboards.propose` (mutate) takes a whole draft. Its dry run validates panel types, options, queries (required fields, unknown fields), widget ids, the 24-column grid and overlaps, and returns every problem at once; a valid draft comes back with a text picture of the layout for the confirm card. With `dashboardId` it edits that dashboard and returns a per-panel diff. `createDashboard` and `updateDashboard` are `coveredBy` it, so agents always go through validation.
+- `dashboards.propose` (mutate) takes a whole draft. Its dry run validates panel types, options, queries (required fields, unknown fields), widget ids, the 24-column grid and overlaps, and returns every problem at once; a valid draft comes back with a text picture of the layout for the confirm card. With `dashboardId` it edits that dashboard and returns a per-panel diff. `createDashboard` and `updateDashboard` declare it as their `handTool`, so agents always go through validation.
 - `dashboards.inspect` (read) returns a text picture of a dashboard's layout, its `viewUrl`, a `signInUrl` and, for public dashboards, a `publicUrl`. The applied result of `dashboards.propose` carries the same links, so an agent with browser tools and vision can open the dashboard, screenshot it and fix what looks wrong. There is no server-side rendering.
 - A "Building dashboards" guidance section with the discover, draft, propose, check chain and layout conventions.
 
@@ -269,7 +269,6 @@ The backend contract (`DashboardsApi`) exposes `listDashboards`, `listDashboards
 
 ```ts
 createDashboard: proc({
-  operationType: "mutation",
   access: [dashboardsAccess.dashboard.manage],
   instanceAccess: {
     create: {

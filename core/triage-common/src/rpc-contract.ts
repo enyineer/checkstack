@@ -93,7 +93,6 @@ export const SYSTEM_ISSUES_TOOL_NAME = "system.issues";
  */
 export const triageContract = {
   getIssues: proc({
-    operationType: "query",
     // `public`: an anonymous visitor holding the (publicSafe) issues rule gets
     // the guest view. Per-user state (tasks, snooze, Home preferences) stays on
     // signed-in-only procedures.
@@ -130,7 +129,6 @@ export const triageContract = {
     .output(GetIssueCountOutputSchema),
 
   acknowledgeSystem: proc({
-    operationType: "mutation",
     userType: "user",
     // Acknowledging is acting on an existing problem, not configuring: an
     // OPERATE rule (`triage.issues.operate`, "Acknowledge issues"). The
@@ -151,7 +149,6 @@ export const triageContract = {
     .output(AcknowledgeSystemOutputSchema),
 
   unacknowledgeSystem: proc({
-    operationType: "mutation",
     userType: "user",
     access: [triageAccess.acknowledge],
     instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
@@ -165,7 +162,6 @@ export const triageContract = {
     .output(OkOutputSchema),
 
   snoozeSystem: proc({
-    operationType: "mutation",
     userType: "user",
     access: [triageAccess.issues],
     ai: {
@@ -178,7 +174,6 @@ export const triageContract = {
     .output(SnoozeSystemOutputSchema),
 
   unsnoozeSystem: proc({
-    operationType: "mutation",
     userType: "user",
     access: [triageAccess.issues],
     ai: {
@@ -191,7 +186,6 @@ export const triageContract = {
     .output(OkOutputSchema),
 
   getHomePreferences: proc({
-    operationType: "query",
     userType: "user",
     access: [],
     ai: {
@@ -202,7 +196,6 @@ export const triageContract = {
   }).output(GetHomePreferencesOutputSchema),
 
   setHomePreferences: proc({
-    operationType: "mutation",
     userType: "user",
     access: [],
     ai: {
@@ -215,7 +208,6 @@ export const triageContract = {
     .output(GetHomePreferencesOutputSchema),
 
   getMyTasks: proc({
-    operationType: "query",
     userType: "user",
     access: [triageAccess.issues],
     accessNote: {
@@ -281,7 +273,6 @@ export const triageContract = {
     .output(CreateWallLinkOutputSchema),
 
   searchWallLinkSystems: proc({
-    operationType: "query",
     userType: "user",
     access: [triageAccess.wallLinks],
     instanceAccess: { by: "global" },
@@ -296,7 +287,6 @@ export const triageContract = {
     .output(SearchWallLinkSystemsOutputSchema),
 
   listWallLinks: proc({
-    operationType: "query",
     userType: "user",
     access: [triageAccess.wallLinks],
     instanceAccess: { by: "global" },
@@ -310,7 +300,6 @@ export const triageContract = {
     .output(z.object({ wallLinks: z.array(WallLinkSchema) })),
 
   revokeWallLink: proc({
-    operationType: "mutation",
     userType: "user",
     access: [triageAccess.wallLinks],
     instanceAccess: { by: "global" },

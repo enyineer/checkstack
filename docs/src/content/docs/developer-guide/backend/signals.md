@@ -53,7 +53,6 @@ A mutation that always announces itself declares it in `meta.emits`; the framewo
 import { emitsSignal } from "@checkstack/signal-common";
 
 updateSatellite: proc({
-  operationType: "mutation",
   userType: "authenticated",
   access: [satelliteAccess.satellite.manage],
   emits: emitsSignal({

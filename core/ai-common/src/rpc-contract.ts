@@ -14,6 +14,7 @@ import {
   CreateSkillInputSchema,
   UpdateSkillInputSchema,
 } from "./skill";
+import { aiMemoryTools } from "./ai-tools";
 
 /**
  * AI platform RPC contract.
@@ -379,7 +380,6 @@ export const aiContract = {
       description:
         "List the saved memories you can see: your own preferences plus memories about systems you can read, optionally narrowed to one system with systemId. Returns each memory's id, scope, recallHint, content and whether it is always injected into the prompt. Use {{tool:ai.searchMemory}} to recall memories relevant to a topic; use this to review or audit everything that is saved.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [aiAccess.memoryRead],
   })
@@ -409,7 +409,7 @@ export const aiContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "ai.deleteMemory" },
+    ai: { handTool: aiMemoryTools.deleteMemory },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.memoryManage],
@@ -428,7 +428,6 @@ export const aiContract = {
       description:
         "Change whether a saved memory is always injected into the system prompt (an always-apply preference such as tone or formatting) or only recalled on demand. Find the memory id with {{tool:ai.listMemories}} or {{tool:ai.searchMemory}}. Needs the same permission as deleting the memory.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.memoryManage],
   })
@@ -455,7 +454,6 @@ export const aiContract = {
       description:
         "List the AI skills (reusable prompt templates) you can use: built-in skills plus the global skills operators published. Optionally narrow by target surface. Returns each skill's id, name, description and prompt.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [aiAccess.skillRead],
   })
@@ -469,7 +467,6 @@ export const aiContract = {
       description:
         "Publish a new global skill, a reusable prompt template that appears in the chat skill picker and the AI analyze action. Check {{tool:ai.listSkills}} first so you do not duplicate an existing one.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.skillManage],
   })
@@ -483,7 +480,6 @@ export const aiContract = {
       description:
         "Edit a skill you authored, by id. Built-in skills cannot be changed. Find the id with {{tool:ai.listSkills}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.skillManage],
   })
@@ -497,7 +493,6 @@ export const aiContract = {
       description:
         "Delete a skill you authored, by id. This cannot be undone and built-in skills cannot be deleted. Find the id with {{tool:ai.listSkills}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.skillManage],
   })

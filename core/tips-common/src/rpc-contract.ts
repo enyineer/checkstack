@@ -98,7 +98,6 @@ export const tipsContract = {
       description:
         "List the onboarding tips the current user has dismissed.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(
@@ -114,7 +113,6 @@ export const tipsContract = {
       description:
         "Dismiss an onboarding tip for the current user. Tip ids look like pluginId.localTipId; see {{tool:tips.listDismissed}} for dismissed ones.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
@@ -139,7 +137,6 @@ export const tipsContract = {
       description:
         "Bring back dismissed tips for the current user: the given tip ids, or all of them when none are given (replays onboarding, including the welcome tour).",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })

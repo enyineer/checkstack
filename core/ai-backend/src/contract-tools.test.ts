@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { defineAccessRule, proc } from "@checkstack/common";
+import { defineAccessRule, defineAiToolRef, proc } from "@checkstack/common";
 import { createAiToolRegistry, type RegisteredAiTool } from "./tool-registry";
 import { createContractToolSync } from "./contract-tools";
 import { serializeTool } from "./serializer";
@@ -8,8 +8,10 @@ import { describeMcpTool } from "./mcp/tool-descriptor";
 
 const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
 
+const refOf = (name: string) =>
+  defineAiToolRef({ pluginId: name.split(".")[0], name: name.split(".")[1] });
+
 const listIncidents = proc({
-  operationType: "query",
   userType: "authenticated",
   docs: { summary: "Test procedure" },
   access: [incidentRead],
@@ -17,7 +19,6 @@ const listIncidents = proc({
 }).input(z.object({}));
 
 const getIncident = proc({
-  operationType: "query",
   userType: "authenticated",
   docs: { summary: "Test procedure" },
   access: [incidentRead],
@@ -28,7 +29,6 @@ const getIncident = proc({
 }).input(z.object({ id: z.string() }));
 
 const deleteIncident = proc({
-  operationType: "mutation",
   userType: "authenticated",
   docs: { summary: "Test procedure" },
   access: [incidentRead],
@@ -59,7 +59,6 @@ function setup(initial: Record<string, Record<string, unknown>>) {
 }
 
 const listRuns = proc({
-  operationType: "query",
   userType: "authenticated",
   docs: { summary: "Test procedure" },
   access: [incidentRead],
@@ -143,7 +142,6 @@ describe("createContractToolSync", () => {
     contracts.set("billing", {
       listInvoices: proc({
     access: [],
-        operationType: "query",
         userType: "user",
         docs: { summary: "Test procedure" },
         ai: { effect: "read", description: "List invoices." },
@@ -166,7 +164,6 @@ describe("createContractToolSync", () => {
 
     const reloaded = proc({
     access: [],
-      operationType: "query",
       userType: "authenticated",
       docs: { summary: "Test procedure" },
       ai: { effect: "read", description: "New text.", name: "incident.list" },
@@ -190,20 +187,20 @@ describe("createContractToolSync", () => {
     expect(errors.length).toBeGreaterThan(0);
   });
 
-  test("coveredBy must name a registered hand-authored tool", () => {
+  test("handTool must name a registered hand-authored tool", () => {
     const covered = proc({
     access: [],
       operationType: "mutation",
       userType: "authenticated",
       docs: { summary: "Test procedure" },
-      ai: { coveredBy: "automation.propose" },
+      ai: { handTool: refOf("automation.propose") },
     });
     const dangling = proc({
     access: [],
       operationType: "mutation",
       userType: "authenticated",
       docs: { summary: "Test procedure" },
-      ai: { coveredBy: "automation.ghost" },
+      ai: { handTool: refOf("automation.ghost") },
     });
     const { registry, sync, errors } = setup({
       automation: { covered, dangling },
@@ -212,11 +209,11 @@ describe("createContractToolSync", () => {
 
     const report = sync.sync();
 
-    expect(report.danglingCoveredBy).toEqual([
+    expect(report.danglingHandTools).toEqual([
       {
         pluginId: "automation",
         procedureKey: "dangling",
-        coveredBy: "automation.ghost",
+        handTool: "automation.ghost",
       },
     ]);
     expect(errors.some((message) => message.includes("automation.ghost"))).toBe(
@@ -230,11 +227,10 @@ describe("createContractToolSync", () => {
       operationType: "mutation",
       userType: "authenticated",
       docs: { summary: "Test procedure" },
-      ai: { coveredBy: "automation.propose" },
+      ai: { handTool: refOf("automation.propose") },
     });
     const user = proc({
       access: [],
-      operationType: "query",
       userType: "authenticated",
       docs: { summary: "Test procedure" },
       ai: {
@@ -263,22 +259,21 @@ describe("createContractToolSync", () => {
     expect(registry.resolveName("automation.createAutomation")).toBeUndefined();
   });
 
-  test("a projected tool cannot satisfy coveredBy (it must be hand-authored)", () => {
+  test("a projected tool cannot satisfy handTool (it must be hand-authored)", () => {
     const covered = proc({
     access: [],
       operationType: "mutation",
       userType: "authenticated",
       docs: { summary: "Test procedure" },
-      ai: { coveredBy: "incident.list" },
+      ai: { handTool: refOf("incident.list") },
     });
     const { sync } = setup({ incident: { listIncidents, covered } });
-    expect(sync.sync().danglingCoveredBy).toHaveLength(1);
+    expect(sync.sync().danglingHandTools).toHaveLength(1);
   });
 
   test("reports a description that references an unknown tool", () => {
     const broken = proc({
     access: [],
-      operationType: "query",
       userType: "authenticated",
       docs: { summary: "Test procedure" },
       ai: { effect: "read", description: "See {{tool:ghost.tool}}." },

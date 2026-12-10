@@ -115,7 +115,6 @@ export const notificationContract = {
       description:
         "List the current user's in-app notifications, newest first, with optional unread-only filtering and paging. Use this to see what the user has been notified about.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   })
@@ -129,7 +128,6 @@ export const notificationContract = {
       description:
         "List the current user's in-app notification inbox as collapsed threads (related updates such as one incident's timeline grouped together), newest thread first, with the update count and unread count of each thread. Prefer this over {{tool:notification.getNotifications}} to see what needs attention.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   })
@@ -143,7 +141,6 @@ export const notificationContract = {
       description:
         "Get how many unread in-app notifications the current user has.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(z.object({ count: z.number().int().nonnegative() })),
@@ -162,7 +159,6 @@ export const notificationContract = {
       description:
         "Mark one notification as read, or all of the current user's notifications when no id is given. Find ids with {{tool:notification.getNotifications}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
@@ -202,7 +198,6 @@ export const notificationContract = {
       description:
         "Delete one of the current user's notifications. Find the id with {{tool:notification.getNotifications}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
@@ -221,7 +216,6 @@ export const notificationContract = {
       description:
         "Delete every notification of one inbox thread of the current user. Find the thread key with {{tool:notification.getNotificationThreads}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
@@ -248,7 +242,6 @@ export const notificationContract = {
       description:
         "List the notification groups the user can see (for example per-system groups) with their ids and names. Use the group id with {{tool:notification.subscribe}} or {{tool:notification.unsubscribe}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
     accessNote: {
@@ -267,7 +260,6 @@ export const notificationContract = {
       description:
         "List the current user's notification subscriptions with details of each subscribed group.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(z.array(EnrichedSubscriptionSchema)),
@@ -289,7 +281,6 @@ export const notificationContract = {
       description:
         "Subscribe the current user to a notification group so they receive its notifications. Find group ids with {{tool:notification.getGroups}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
     accessNote: {
@@ -321,7 +312,6 @@ export const notificationContract = {
       description:
         "Unsubscribe the current user from a notification group. Find subscribed group ids with {{tool:notification.getSubscriptions}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
@@ -347,7 +337,6 @@ export const notificationContract = {
       description:
         "Check in one call whether the current user is subscribed to each of a list of group ids. Returns a map of group id to true or false.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   })
@@ -390,7 +379,6 @@ export const notificationContract = {
       description:
         "List per-channel delivery attempts (email, chat, webhook and so on) with their success or failure outcome, newest first. Use this to find out why a notification did not arrive; optionally scope to one notification id.",
     },
-    operationType: "query",
     userType: "user",
     access: [notificationAccess.admin],
   })
@@ -437,7 +425,6 @@ export const notificationContract = {
       description:
         "List the registered notification target types (the kinds of resources notifications can be about, such as systems).",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   }).output(z.array(NotificationTargetRecordSchema)),
@@ -579,7 +566,6 @@ export const notificationContract = {
       description:
         "List the known resources of one notification target type with their keys and labels. Find target type ids with {{tool:notification.listNotificationTargets}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
     accessNote: {
@@ -630,7 +616,6 @@ export const notificationContract = {
       description:
         "List every registered notification subscription spec with its display title and target type. Use this to see which kinds of notifications users can subscribe to.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   }).output(z.array(SubscriptionSpecRecordSchema)),
@@ -655,7 +640,6 @@ export const notificationContract = {
       description:
         "For one resource of a target type, show which subscription groups apply and which parent groups a subscription is inherited from. Find target types with {{tool:notification.listNotificationTargets}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
@@ -704,7 +688,6 @@ export const notificationContract = {
       description:
         "Send a notification to the subscribers of a registered subscription spec for one or more resources. This notifies real people through their enabled channels. Find spec ids with {{tool:notification.listSubscriptionSpecs}} and resource keys with {{tool:notification.listNotificationResources}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [notificationAccess.send],
   })
@@ -857,7 +840,6 @@ export const notificationContract = {
       description:
         "Send a notification directly to one user through all of their enabled delivery channels. This reaches a real person immediately; use it only when asked to message a specific user.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [notificationAccess.send],
   })
@@ -904,7 +886,6 @@ export const notificationContract = {
       description:
         "List the notification delivery strategies (email, Slack, Teams and so on) with their enabled state and redacted configuration. Use this to find strategy ids for {{tool:notification.updateDeliveryStrategy}}.",
     },
-    operationType: "query",
     userType: "user",
     access: [notificationAccess.admin],
   }).output(
@@ -946,7 +927,6 @@ export const notificationContract = {
       description:
         "Enable or disable a delivery strategy and update its configuration. Find strategy ids with {{tool:notification.getDeliveryStrategies}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [notificationAccess.admin],
   })
@@ -979,7 +959,6 @@ export const notificationContract = {
       description:
         "List the delivery channels available to the current user with whether each is enabled and configured.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(
@@ -1014,7 +993,6 @@ export const notificationContract = {
       description:
         "Enable or disable a delivery channel for the current user and optionally set the channel's per-user settings. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
@@ -1061,7 +1039,6 @@ export const notificationContract = {
       description:
         "Unlink an OAuth-connected delivery channel for the current user. The user has to re-link it through the browser to receive notifications there again. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
@@ -1082,7 +1059,6 @@ export const notificationContract = {
       description:
         "Get the current user's quiet hours (window, time zone, critical bypass) and, per delivery channel, whether it delivers instantly or as an hourly or daily digest, plus how many notifications are held right now. Use this before changing the schedule.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(DeliveryScheduleSchema),
@@ -1093,7 +1069,6 @@ export const notificationContract = {
       description:
         "Change the current user's quiet hours and/or the delivery mode of channels. During quiet hours non-critical notifications on external channels are held and delivered as one digest when the window ends; hourly and daily channels collect notifications into one digest. Critical notifications bypass both when criticalBypass is on. Send only what changes; read the current state first with {{tool:notification.getMyDeliverySchedule}} and find channel ids with {{tool:notification.getUserDeliveryChannels}}. Changing the schedule releases anything held right away.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
@@ -1121,7 +1096,6 @@ export const notificationContract = {
       description:
         "List the chat accounts (Slack, Discord, Telegram) the current user linked to Checkstack so the Acknowledge button on notifications acts as them.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(z.array(LinkedChatAccountSchema)),
@@ -1132,7 +1106,6 @@ export const notificationContract = {
       description:
         "Unlink one of the current user's chat accounts; its Acknowledge button clicks stop working until it is linked again. Find the account with {{tool:notification.listMyChatAccounts}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
@@ -1203,7 +1176,6 @@ export const notificationContract = {
       description:
         "Send a test notification to the current user through one delivery strategy to check that the channel works. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })

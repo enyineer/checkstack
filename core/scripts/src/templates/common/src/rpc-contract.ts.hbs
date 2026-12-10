@@ -25,7 +25,6 @@ export const {{pluginNameCamel}}Contract = {
 
   // List items (paginated) - requires authenticated user with read access
   listItems: proc({
-    operationType: "query",
     userType: "user",
     access: [{{pluginNameCamel}}Access.read],
     // Team-scoped alternative: `{ by: "listFilter" }`, then read the caller's
@@ -49,7 +48,6 @@ export const {{pluginNameCamel}}Contract = {
 
   // Get single item
   getItem: proc({
-    operationType: "query",
     userType: "user",
     access: [{{pluginNameCamel}}Access.read],
     instanceAccess: { by: "global" },
@@ -78,7 +76,6 @@ export const {{pluginNameCamel}}Contract = {
 
   // Create item
   createItem: proc({
-    operationType: "mutation",
     userType: "user",
     access: [{{pluginNameCamel}}Access.manage],
     instanceAccess: { by: "global" },
@@ -93,7 +90,6 @@ export const {{pluginNameCamel}}Contract = {
 
   // Update item
   updateItem: proc({
-    operationType: "mutation",
     userType: "user",
     access: [{{pluginNameCamel}}Access.manage],
     instanceAccess: { by: "global" },
@@ -114,7 +110,6 @@ export const {{pluginNameCamel}}Contract = {
 
   // Delete item
   deleteItem: proc({
-    operationType: "mutation",
     userType: "user",
     access: [{{pluginNameCamel}}Access.manage],
     instanceAccess: { by: "global" },

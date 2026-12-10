@@ -837,7 +837,6 @@ simply receive only their granted ids.
 ```ts
 // contract
 bulkDeleteIncidents: proc({
-  operationType: "mutation",
   userType: "authenticated",
   access: [incidentAccess.incident.manage],
   instanceAccess: { by: "bulk", idsParam: "ids" },
@@ -882,7 +881,6 @@ are the rule's own resource ids (incident updates keyed by incident id) and
 
 ```typescript
 getBulkSystemHealthStatus: proc({
-  operationType: "query",
   userType: "public",
   access: [healthCheckAccess.status],
   // Keys are SYSTEM ids, so the filter checks read on catalog.system.
@@ -909,7 +907,6 @@ the create procedure:
 
 ```typescript
 createConfiguration: proc({
-  operationType: "mutation",
   userType: "authenticated",
   access: [healthCheckAccess.configuration.manage],
   // teamIdParam: optional input field naming the requested owning team (default "teamId")
@@ -960,7 +957,6 @@ gated on **manage access to that parent** instead of a per-type create-capabilit
 
 ```typescript
 createIncident: proc({
-  operationType: "mutation",
   userType: "authenticated",
   access: [incidentAccess.incident.manage],
   instanceAccess: {

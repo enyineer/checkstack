@@ -4,7 +4,7 @@ import {
   isAccessRuleSatisfied,
 } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
-import { aiAccess, type AiProposalPreview } from "@checkstack/ai-common";
+import { aiAccess, type AiProposalPreview, aiMemoryTools } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "../tool-registry";
 import {
   isMemoryVisibleTo,
@@ -262,7 +262,7 @@ export function createMemoryTools({
   };
 
   const deleteMemory: RegisteredAiTool<{ id: string }, { deleted: boolean }> = {
-    name: "ai.deleteMemory",
+    name: aiMemoryTools.deleteMemory.name,
     description:
       "Delete a saved memory that is stale or wrong (find its id with {{tool:ai.searchMemory}}). " +
       "Always requires human confirmation. Prefer {{tool:ai.saveMemory}} to supersede a drifting " +

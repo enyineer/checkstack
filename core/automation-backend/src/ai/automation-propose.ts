@@ -5,7 +5,9 @@ import {
   AutomationDefinitionSchema,
   AutomationGroupSchema,
   automationAccess,
-  type Automation } from "@checkstack/automation-common";
+  type Automation,
+  automationAiTools,
+} from "@checkstack/automation-common";
 import { z } from "zod";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
@@ -113,7 +115,7 @@ export function createAutomationProposeTool(): RegisteredAiTool<
   };
 
   return {
-    name: "automation.propose",
+    name: automationAiTools.propose.name,
     description:
       "Create an automation from a drafted definition (triggers, conditions, actions). The draft is validated first and an invalid one is rejected with the reasons. Use this to turn a natural-language automation request into a concrete, validated automation.",
     effect: "mutate",

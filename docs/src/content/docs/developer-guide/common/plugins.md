@@ -590,7 +590,6 @@ import { proc } from "@checkstack/common";
 
 export const incidentContract = {
   listIncidents: proc({
-    operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
     ai: {
@@ -604,7 +603,7 @@ export const incidentContract = {
   }).output(IncidentListSchema),
 
   rotateSigningKey: proc({
-    operationType: "mutation",
+    operationType: "mutation", // no effect to derive it from, so say it
     userType: "user",
     access: [adminAccess.manage],
     ai: { exclude: "Returns signing key material." },
@@ -612,13 +611,43 @@ export const incidentContract = {
 };
 ```
 
-The three variants of `ai` are:
+The variants of `ai` are:
 
 | Variant | Meaning |
 |---------|---------|
-| `{ effect, description, name?, transports?, core?, projectResult? }` | Expose as a tool. `description` may reference other tools with `{{tool:<name>}}` placeholders, resolved at registration (`resolveAiToolPlaceholders` in `@checkstack/common`). |
+| `{ effect: "read", description, name?, transports?, core?, projectResult? }` | Expose as a read tool. `description` may reference other tools with `{{tool:<name>}}` placeholders, resolved at registration (`resolveAiToolPlaceholders` in `@checkstack/common`). |
+| `{ effect: "mutate" \| "destructive", description, preview?, ... }` | Expose as a GENERATED mutation tool: its dry run validates the call against the procedure's input schema (every issue at once) and returns a readable confirm card, then the call runs as the user with the procedure's own access rules. `preview` shapes the card (below). |
 | `{ exclude: "<specific reason>" }` | Deliberately not a tool: credential material, binary or streaming plumbing, or the AI mechanism itself. |
-| `{ coveredBy: "<tool name>" }` | A hand-authored tool registered via `aiToolExtensionPoint` covers this procedure. |
+| `{ handTool: <ref> }` | A hand-authored tool covers this procedure (a cross-procedure workflow such as `healthcheck.propose`). `<ref>` is a typed `AiToolRef` made with `defineAiToolRef` in the owning `*-common` package; the backend names the same ref when it registers the tool, so a rename cannot drift. |
+
+The query/mutation kind of a procedure is derived from `effect` (`read` is a query, `mutate` and `destructive` are mutations), so you never write `operationType` next to an `effect`. The variants with no effect (`exclude`, `handTool`) and `service` / `anonymous` procedures say it explicitly, as does a read that must be a `POST`.
+
+### Mutation preview
+
+A generated mutation tool needs no hand-written code. To make its confirm card name the object and show a diff, add a declarative `preview` (plain data, so it stays in the contract):
+
+```ts
+updateSystem: proc({
+  userType: "user",
+  access: [catalogAccess.system.manage],
+  instanceAccess: { by: "id", param: "id" },
+  ai: {
+    effect: "mutate",
+    description: "Rename or re-describe a system. Find the id with {{tool:catalog.listSystems}}.",
+    preview: {
+      summary: 'Update system "{current.name}"[ to "{input.name}"].',
+      current: {
+        procedure: "getSystem",
+        args: { systemId: "id" },
+        notFound: "No system with that id. Find it with {{tool:catalog.listSystems}}.",
+      },
+      diff: { name: "name", description: "description" },
+    },
+  },
+}).input(UpdateSystemInputSchema).output(SystemSchema),
+```
+
+`{input.<path>}` and `{current.<path>}` fill from the call and the loaded object, `[...]` is dropped when a placeholder inside it is empty, and `{input.flag? text}` prints `text` only when the flag is set. `current.procedure` must be a read procedure of the same contract; `check:ai-surface` and the registration audit reject a preview that points at a missing procedure or argument.
 
 Choose `effect` by what the call does: queries are `read`, creates, updates and toggles are `mutate`, and deletes, revokes, uninstalls and bulk deletes are `destructive`. Write calm prose descriptions that say what the tool returns, when to use it and where required ids come from. Keep `projectResult` in the `*-common` package when it is pure.
 

@@ -150,7 +150,6 @@ function buildGetProcedure<Redacted>({
 }) {
   return proc({
     userType: "user",
-    operationType: "query",
     access: [access],
     instanceAccess: readScope === "type" ? { by: "type" } : { by: "global" },
     settings: { id: settingsId, kind: "get" } as const,
@@ -173,7 +172,6 @@ function buildUpdateProcedure<Input, Redacted>({
 }) {
   return proc({
     userType: "user",
-    operationType: "mutation",
     access: [access],
     instanceAccess: { by: "global" },
     settings: { id: settingsId, kind: "update" } as const,

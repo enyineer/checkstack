@@ -174,3 +174,4 @@ export * from "./health-status-frame";
 export * from "./health-metrics-frame";
 export * from "./status-kind";
 export * from "./tour";
+export * from "./ai-tools";

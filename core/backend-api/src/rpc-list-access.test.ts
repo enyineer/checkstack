@@ -50,7 +50,6 @@ const contracts = {
   ),
   plain: proc({
     userType: "authenticated",
-    operationType: "query",
     access: [],
     ai: { effect: "read", description: "Plain" },
   }).output(z.object({ message: z.string() })),

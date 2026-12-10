@@ -8,7 +8,9 @@ agent can **discover**, **understand**, **propose** and **edit** it.
 ## The four requirements
 
 1. **Discoverable.** Every procedure the surface calls declares `meta.ai`
-   (`{ effect, description }`, `{ coveredBy: "<hand tool>" }` or a deliberate
+   (`{ effect, description }` - a mutate/destructive effect GENERATES the
+   mutation tool, its dry run and its confirm card (`preview`) from the procedure
+   itself - `{ handTool: <AiToolRef> }` for a cross-procedure workflow, or a deliberate
    `{ exclude }` with a reason). Descriptions use words a user would search for,
    so `ai.findTools` ranks them. If the surface is built from pluggable parts
    (data sources, widgets, strategies, collectors, actions), expose a read tool

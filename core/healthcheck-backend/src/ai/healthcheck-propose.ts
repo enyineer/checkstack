@@ -8,7 +8,9 @@ import {
   healthCheckAccess,
   type HealthCheckConfiguration,
   type HealthCheckStrategyDto,
-  type CollectorDto } from "@checkstack/healthcheck-common";
+  type CollectorDto,
+  healthcheckAiTools,
+} from "@checkstack/healthcheck-common";
 import { z } from "zod";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
@@ -349,7 +351,7 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
   };
 
   return {
-    name: "healthcheck.propose",
+    name: healthcheckAiTools.propose.name,
     description:
       'Create a health check from a drafted configuration (strategy, collectors, interval, and any inline script source). The draft is validated first and an invalid one is rejected with the reasons. Prefer the HTTP strategy for anything reachable over HTTP(S): for a plain URL, use strategyId "http" with the "healthcheck-http.request" collector (config { url }) and assert on statusCode. Author a script health check only when the user asks for a script or no built-in strategy fits the target. To make the check actually run, pass assignToSystemId so it is created and assigned in one step (resolve the system\'s id with {{tool:catalog.listSystems}} first; create the system with {{tool:catalog.createSystem}} if it does not exist). With assignToSystemId you can also pass stateThresholds (when the check counts as degraded or unhealthy) and notificationPolicy for that new assignment in the same call, so no separate {{tool:healthcheck.associateSystem}} call is needed; omit them for the defaults. Most systems have exactly one check. If you do not know what an endpoint returns, call {{tool:ai.probeUrl}} first to inspect its status code and body, then assert on the real response. For a script health check, test it with {{tool:healthcheck.testScript}} first. Use {{tool:healthcheck.getCapabilitySchema}} to get exact collector config fields AND the assertable result fields + valid operators before drafting assertions (assertion field must be a result-schema field like statusCode, operator must be a full word like equals/greaterThan, never an abbreviation).',
     effect: "mutate",

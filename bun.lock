@@ -684,7 +684,6 @@
       "version": "1.12.4",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
-        "@checkstack/ai-common": "workspace:*",
         "@checkstack/auth-backend": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
@@ -1429,8 +1428,6 @@
       "name": "@checkstack/incident-backend",
       "version": "1.15.4",
       "dependencies": {
-        "@checkstack/ai-backend": "workspace:*",
-        "@checkstack/ai-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
@@ -1708,8 +1705,6 @@
       "name": "@checkstack/maintenance-backend",
       "version": "1.14.2",
       "dependencies": {
-        "@checkstack/ai-backend": "workspace:*",
-        "@checkstack/ai-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
         "@checkstack/automation-common": "workspace:*",

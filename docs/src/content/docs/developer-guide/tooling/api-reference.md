@@ -20,9 +20,9 @@ Each procedure declares an optional structured `docs` block in its `meta`. The s
 
 ```ts
 incidentCreate: proc({
-  operationType: "mutation",
   userType: "authenticated",
   access: [incidentAccess.incident.manage],
+  ai: { effect: "mutate", description: "Open a new incident for one or more systems." },
   docs: {
     summary: "Open a new incident for one or more systems",
     description:

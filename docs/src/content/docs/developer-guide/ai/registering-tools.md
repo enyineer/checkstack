@@ -7,12 +7,12 @@ AI tools are owned by the plugins whose domain they act on, not by `ai-backend`.
 
 ## How tools reach the registry
 
-- **Contract `ai` metadata (default).** Every `public` / `authenticated` / `user` procedure declares an `ai` block in its contract: `{ effect, description }` to expose it, `{ exclude: "reason" }` to keep it out, or `{ coveredBy: "<tool name>" }` when a hand-authored tool already covers it. `ai-backend` reads `coreServices.contractRegistry` and builds the tool for you, including a real `execute` that calls the procedure as the user and a generic zod-validating `dryRun` for mutate/destructive tools. It re-syncs on `onChange` and on unregister, so there is nothing to register by hand.
-- `aiToolExtensionPoint` - register a hand-authored tool (a `RegisteredAiTool` with its own `execute` / `dryRun`): propose/apply mutations, capability catalogs, script-context tools, URL probes, anything self-contained.
+- **Contract `ai` metadata (default).** Every `public` / `authenticated` / `user` procedure declares an `ai` block in its contract: `{ effect, description }` to expose it, `{ exclude: "reason" }` to keep it out, or `{ handTool: <AiToolRef> }` when a hand-authored workflow tool already covers it. `ai-backend` reads `coreServices.contractRegistry` and builds the tool for you, including a real `execute` that calls the procedure as the user and, for mutate/destructive effects, a generated `dryRun` that validates the input against the procedure schema (every issue at once) and returns a readable confirm card (shape it with `ai.preview`). A plain single-procedure write therefore needs no hand-written tool. It re-syncs on `onChange` and on unregister, so there is nothing to register by hand.
+- `aiToolExtensionPoint` - register a hand-authored tool (a `RegisteredAiTool` with its own `execute` / `dryRun`) for what no single procedure expresses: cross-procedure propose/apply workflows, capability catalogs, script-context tools, URL probes, anything self-contained.
 - `aiGuidanceExtensionPoint` - contribute a guidance section (`{ id, title, body, tools }`) that is rendered into the prompt only for principals who can use one of the listed tools.
 
 > [!WARNING]
-> BREAKING: `aiToolProjectionExtensionPoint`, `deferredProjectionExecute` and `ProjectToolInput.execute` were removed. Move the exposure into the procedure's `ai` metadata. A `coveredBy` pointing at a tool that does not exist is reported at startup.
+> BREAKING: `aiToolProjectionExtensionPoint`, `deferredProjectionExecute` and `ProjectToolInput.execute` were removed. Move the exposure into the procedure's `ai` metadata. A `handTool` pointing at a tool that does not exist is reported at startup. `coveredBy: "<name>"` is replaced by the typed `handTool` ref, and `operationType` is no longer written next to an `effect`.
 
 Both extension points come from `@checkstack/ai-backend`. Because `ai-backend` registers them in its `register()`, and your plugin depends on `@checkstack/ai-backend`, your plugin loads after it - so `env.getExtensionPoint(...)` resolves.
 
@@ -65,7 +65,6 @@ import { proc } from "@checkstack/backend-api";
 
 export const myContract = {
   listThings: proc({
-    operationType: "query",
     userType: "authenticated",
     access: [myAccess.thing.read],
     ai: {

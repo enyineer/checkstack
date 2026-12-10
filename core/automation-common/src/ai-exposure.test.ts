@@ -10,7 +10,7 @@ import {
 interface Exposure {
   effect?: string;
   description?: string;
-  coveredBy?: string;
+  handTool?: { name: string };
   exclude?: string;
   core?: boolean;
 }
@@ -28,7 +28,6 @@ function exposureOf(key: string): Exposure | undefined {
 const HAND_AUTHORED_TOOLS = new Set([
   "automation.propose",
   "automation.update",
-  "automation.delete",
   "automation.testScript",
   "automation.listCapabilities",
   "automation.getCapabilitySchema",
@@ -71,9 +70,9 @@ describe("automation-common AI exposure", () => {
     expect(core).toEqual(["listAutomations"]);
   });
 
-  it("every coveredBy target is a listed hand-authored tool", () => {
+  it("every handTool target is a listed hand-authored tool", () => {
     for (const key of Object.keys(procedures)) {
-      const covered = exposureOf(key)?.coveredBy;
+      const covered = exposureOf(key)?.handTool?.name;
       if (covered) expect(HAND_AUTHORED_TOOLS.has(covered), key).toBe(true);
     }
   });

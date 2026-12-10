@@ -6,10 +6,12 @@
  * This guard builds the REAL tool set the platform serves to chat, MCP and the
  * headless agent, and fails on anything a model would trip over:
  *
- *  - contract-projected tools: synced from every contract exactly as ai-backend
- *    does at boot (`createContractToolSync`), with the default
- *    `<pluginId>.<procedureKey>` alias of every projected and `coveredBy`
- *    procedure resolving;
+ *  - contract-projected tools (reads AND generated mutation tools with their
+ *    dry-run `preview`): synced from every contract exactly as ai-backend does
+ *    at boot (`createContractToolSync`), with the default
+ *    `<pluginId>.<procedureKey>` alias of every projected and `handTool`
+ *    procedure resolving, and every `preview.current` pointing at a real read
+ *    procedure of its contract;
  *  - hand-authored tools and guidance: every plugin's own factories are
  *    instantiated (services stubbed - only names, descriptions and schemas are
  *    read) and registered through the production extension-point wiring;
@@ -17,7 +19,10 @@
  *  - every `{{tool:...}}` placeholder in tool descriptions, guidance and the
  *    chat / headless / MCP prompts resolves, and no prose names a tool as bare
  *    dotted text;
- *  - every `coveredBy` target exists;
+ *  - every `handTool` target is a registered hand-authored tool;
+ *  - no tool name from the recorded baseline (`scripts/fixtures/ai-tool-names.json`)
+ *    disappears, changes effect or re-points an alias (tool names are persisted in
+ *    AI memories, skills and conversations; `--update-tool-names` re-records);
  *  - every `aiTools` name in a settings descriptor resolves to a real tool;
  *  - every tool input converts with `toInputJsonSchema` (the serializer MCP and
  *    chat use) to a JSON OBJECT schema and every output schema converts;
@@ -75,8 +80,6 @@ import { createInspectDashboardTool } from "../core/dashboards-backend/src/ai/in
 import { buildDashboardsGuidance } from "../core/dashboards-backend/src/ai/guidance.ts";
 import { buildCatalogGuidance } from "../core/catalog-backend/src/ai/guidance.ts";
 import { pluginMetadata as catalogMetadata } from "../core/catalog-common/src/plugin-metadata.ts";
-import { pluginMetadata as incidentMetadata } from "../core/incident-common/src/plugin-metadata.ts";
-import { pluginMetadata as maintenanceMetadata } from "../core/maintenance-common/src/plugin-metadata.ts";
 import { pluginMetadata as automationMetadata } from "../core/automation-common/src/plugin-metadata.ts";
 import { pluginMetadata as healthcheckMetadata } from "../core/healthcheck-common/src/plugin-metadata.ts";
 import { pluginMetadata as logstreamMetadata } from "../core/logstream-common/src/plugin-metadata.ts";
@@ -86,9 +89,6 @@ import { pluginMetadata as anomalyMetadata } from "../core/anomaly-common/src/pl
 import { buildAnomalyGuidance } from "../core/anomaly-backend/src/ai/guidance.ts";
 import { pluginMetadata as gitopsMetadata } from "../core/gitops-common/src/plugin-metadata.ts";
 import { buildGitopsGuidance } from "../core/gitops-backend/src/ai/guidance.ts";
-import { buildCatalogAiTools } from "../core/catalog-backend/src/ai/register-ai-tools.ts";
-import { buildIncidentAiTools } from "../core/incident-backend/src/ai/register-ai-tools.ts";
-import { buildMaintenanceAiTools } from "../core/maintenance-backend/src/ai/register-ai-tools.ts";
 import {
   buildAutomationAiTools,
   buildAutomationGuidance,
@@ -180,8 +180,6 @@ async function loadSettingsPages(): Promise<{
  */
 const HAND_AUTHORED_SOURCES = new Set([
   "catalog-backend",
-  "incident-backend",
-  "maintenance-backend",
   "automation-backend",
   "healthcheck-backend",
   "logstream-backend",
@@ -318,12 +316,6 @@ function registerHandAuthored({
   });
 
   // Plugins that own hand-authored tools.
-  registerTools({ tools: buildCatalogAiTools(), metadata: catalogMetadata });
-  registerTools({ tools: buildIncidentAiTools(), metadata: incidentMetadata });
-  registerTools({
-    tools: buildMaintenanceAiTools(),
-    metadata: maintenanceMetadata,
-  });
   registerTools({
     tools: buildAutomationAiTools(),
     metadata: automationMetadata,
@@ -490,9 +482,9 @@ async function main(): Promise<void> {
     ...collected.projections.map((spec) => ({
       alias: `${spec.pluginId}.${spec.procedureKey}`,
     })),
-    ...collected.coveredBy.map((declaration) => ({
+    ...collected.handTools.map((declaration) => ({
       alias: `${declaration.pluginId}.${declaration.procedureKey}`,
-      expectedTarget: resolveName(declaration.coveredBy),
+      expectedTarget: resolveName(declaration.handTool),
     })),
   ];
   problems.push(...checkDefaultAliases({ expectations, resolveName }));

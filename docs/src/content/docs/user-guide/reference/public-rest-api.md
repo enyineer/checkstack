@@ -30,7 +30,7 @@ Authorization: Bearer ck_{applicationId}_{secret}
 
 ## Calling REST endpoints (recommended for ad-hoc clients)
 
-The HTTP method follows REST conventions, derived from the procedure name and `operationType` in the contract:
+The HTTP method follows REST conventions, derived from the procedure name and its kind (a read is a query, a mutate or destructive call is a mutation):
 
 | Procedure shape | HTTP method | Input goes to |
 |-----------------|-------------|---------------|

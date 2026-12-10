@@ -1,4 +1,5 @@
 import { isAiExposureRequired } from "./ai-exposure";
+import { auditPreviewSpec } from "./ai-preview";
 import type { ProcedureMetadata } from "./types";
 
 const EFFECTS = new Set(["read", "mutate", "destructive"]);
@@ -39,10 +40,11 @@ export function auditProcedureAiExposure({
       ? []
       : ["`ai.exclude` must be a non-empty, specific reason"];
   }
-  if ("coveredBy" in ai) {
-    return isNonEmptyString(ai.coveredBy)
+  if ("handTool" in ai) {
+    const ref = ai.handTool;
+    return isRecord(ref) && isNonEmptyString(ref.name)
       ? []
-      : ["`ai.coveredBy` must name the covering tool"];
+      : ["`ai.handTool` must be a ref made with defineAiToolRef"];
   }
 
   const problems: string[] = [];
@@ -70,6 +72,21 @@ export function auditProcedureAiExposure({
   }
   if (ai.projectResult !== undefined && typeof ai.projectResult !== "function") {
     problems.push("`ai.projectResult` must be a function when set");
+  }
+  if (ai.preview !== undefined) {
+    if (ai.effect === "read") {
+      problems.push("`ai.preview` is only for mutate / destructive tools");
+    } else if (isRecord(ai.preview)) {
+      problems.push(
+        ...auditPreviewSpec({
+          preview: ai.preview as unknown as Parameters<
+            typeof auditPreviewSpec
+          >[0]["preview"],
+        }),
+      );
+    } else {
+      problems.push("`ai.preview` must be an object");
+    }
   }
   if (
     typeof ai.effect === "string" &&

@@ -924,7 +924,6 @@ export const incidentAccess = { incident: incidentResource.rules };
 export const incidentContract = {
   // Single endpoint - pre-check read on the system
   getIncidentsForSystem: proc({
-    operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
     instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
@@ -937,7 +936,6 @@ export const incidentContract = {
   // Bulk endpoint - filters a record keyed by system id AND switches to POST so the
   // potentially-large systemIds array doesn't blow past URL-length limits.
   getBulkIncidentsForSystems: proc({
-    operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],  // Same access rule
     instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "incidents" },
@@ -954,13 +952,19 @@ export const incidentContract = {
 
 Procedures are exposed both at `/api/{pluginId}/` (oRPC's native wire format)
 and at `/rest/{pluginId}/{procedure}` (REST/OpenAPI, suitable for external
-clients). The HTTP method on the REST mount is derived from `operationType`
-by the `proc()` builder:
+clients). The HTTP method on the REST mount is derived by the `proc()` builder
+from the procedure's kind, which it reads from `ai.effect`:
 
-| `operationType` | Default method |
-|-----------------|----------------|
-| `"query"`       | `GET`          |
-| `"mutation"`    | `POST`         |
+| `ai.effect`                | Kind       | Default method |
+|----------------------------|------------|----------------|
+| `"read"`                   | `query`    | `GET`          |
+| `"mutate"`, `"destructive"`| `mutation` | `POST`         |
+
+Only a procedure with no effect to read it from (`ai: { exclude }`,
+`ai: { handTool }`, `service` and `anonymous` procedures) or a read that must be
+a `POST` (a validate or test call that must not be cached) sets
+`operationType` by hand; `proc()` rejects a hand-set value that contradicts the
+effect.
 
 For idiomatic REST semantics, override the method by chaining
 `.route({ method: "..." })` on mutations after the `proc({...})` call:

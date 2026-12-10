@@ -34,7 +34,6 @@ export const statusPageContract = {
       description:
         "List status pages the caller can see, with title, slug, visibility and published state. Use this to find a status page id.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [statusPageAccess.page.read],
     instanceAccess: { by: "listFilter" },
@@ -48,7 +47,6 @@ export const statusPageContract = {
       description:
         "List the status pages that show one system, and under which public label, including whether each page is published. Use it to tell how far an outage reaches the public. Get the system id from {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [statusPageAccess.page.read],
     // Post-filter to the pages the caller can read.
@@ -63,7 +61,6 @@ export const statusPageContract = {
       description:
         "Get one status page with its draft and published layout, theme, visibility, custom domain and subscription settings. Find the id with {{tool:statuspage.listStatusPages}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [statusPageAccess.page.read],
     instanceAccess: { by: "id", param: "id" },
@@ -87,7 +84,6 @@ export const statusPageContract = {
       description:
         "Create a status page with a title and a unique slug, optionally owned by a team and limited to some catalog environments. The page starts unpublished; use {{tool:statuspage.publishStatusPage}} to make it live.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
     // Create-mode team ownership: middleware resolves the owning team from
@@ -125,7 +121,6 @@ export const statusPageContract = {
       description:
         "Update a status page's title, slug, visibility, theme, draft layout, subscription settings or published environments. The theme's brand colour (`brandColorHsl`) is the page's link colour: it styles links and the focus ring only, never buttons or status colours. Changes to the draft layout go live only after {{tool:statuspage.publishStatusPage}}. Find the id with {{tool:statuspage.listStatusPages}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -179,7 +174,6 @@ export const statusPageContract = {
       description:
         "Publish a status page by snapshotting its draft layout as the live layout, making it visible to its audience. Requires read access to every resource the page widgets bind. Find the id with {{tool:statuspage.listStatusPages}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.publication],
     // Global-only on purpose: publishing to the internet is an admin decision,
@@ -210,7 +204,6 @@ export const statusPageContract = {
       description:
         "Take a status page offline so visitors can no longer view it; its layout and settings are kept. Find the id with {{tool:statuspage.listStatusPages}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -231,7 +224,6 @@ export const statusPageContract = {
       description:
         "Permanently delete a status page together with its layout and subscribers. Find the id with {{tool:statuspage.listStatusPages}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.page.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -268,7 +260,6 @@ export const statusPageContract = {
       description:
         "Set or replace a status page's custom domain. This generates a DNS TXT verification token (returned on the page) and the domain does not route until {{tool:statuspage.verifyCustomDomain}} succeeds.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.publication],
     // Global-only on purpose: publishing to the internet is an admin decision,
@@ -302,7 +293,6 @@ export const statusPageContract = {
       description:
         "Check the DNS TXT record for a status page's custom domain and mark the domain verified when it matches, which starts routing it. Safe to repeat while DNS propagates.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.publication],
     // Global-only on purpose: publishing to the internet is an admin decision,
@@ -329,7 +319,6 @@ export const statusPageContract = {
       description:
         "Remove a status page's custom domain; it stops routing immediately. Find the page id with {{tool:statuspage.listStatusPages}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.publication],
     // Global-only on purpose: publishing to the internet is an admin decision,
@@ -346,7 +335,6 @@ export const statusPageContract = {
       description:
         "List the widget types available for status page layouts, including their configuration schemas. Use this before editing a page's draft layout.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [statusPageAccess.page.read],
     // A no-instance editor catalogue: a team-scoped page editor reaches it too.
@@ -370,7 +358,6 @@ export const statusPageContract = {
       description:
         "Get a published status page by slug as its visitors see it (resolved widgets and current statuses). Returns null when no published page matches.",
     },
-    operationType: "query",
     userType: "public",
     access: [statusPageAccess.published],
     instanceAccess: { by: "global" },
@@ -392,7 +379,6 @@ export const statusPageContract = {
       description:
         "Get the public-safe detail of one incident as shown on a published status page. Returns null unless that page surfaces the incident.",
     },
-    operationType: "query",
     userType: "public",
     access: [statusPageAccess.published],
     instanceAccess: { by: "global" },
@@ -407,7 +393,6 @@ export const statusPageContract = {
       description:
         "Get the public-safe detail of one maintenance as shown on a published status page. Returns null unless that page surfaces the maintenance.",
     },
-    operationType: "query",
     userType: "public",
     access: [statusPageAccess.published],
     instanceAccess: { by: "global" },
@@ -565,7 +550,6 @@ export const statusPageContract = {
       description:
         "List the email subscribers of a status page with their verification state and scope. Find the page id with {{tool:statuspage.listStatusPages}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [statusPageAccess.publication],
     // Global-only on purpose: publishing to the internet is an admin decision,
@@ -582,7 +566,6 @@ export const statusPageContract = {
       description:
         "Remove an email subscriber from a status page so they stop receiving updates. Find the subscriber id with {{tool:statuspage.listStatusPageSubscribers}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [statusPageAccess.publication],
     // Global-only on purpose: publishing to the internet is an admin decision,

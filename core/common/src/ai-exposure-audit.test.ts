@@ -39,7 +39,7 @@ describe("auditProcedureAiExposure", () => {
     expect(problems).toHaveLength(2);
   });
 
-  it("requires a non-empty exclude reason and coveredBy", () => {
+  it("requires a non-empty exclude reason and a handTool ref", () => {
     expect(
       auditProcedureAiExposure({
         meta: { userType: "user", ai: { exclude: "" } },
@@ -52,7 +52,7 @@ describe("auditProcedureAiExposure", () => {
     ).toEqual([]);
     expect(
       auditProcedureAiExposure({
-        meta: { userType: "user", ai: { coveredBy: "" } },
+        meta: { userType: "user", ai: { handTool: {} as never } },
       }),
     ).toHaveLength(1);
   });

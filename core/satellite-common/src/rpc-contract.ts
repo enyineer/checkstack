@@ -26,7 +26,6 @@ export const satelliteContract = {
       description:
         "List satellites (remote probe agents) with region, tags and computed online or offline status.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [satelliteAccess.satellite.read],
   }).output(
@@ -40,7 +39,6 @@ export const satelliteContract = {
       description:
         "Get one satellite with its online status. Find ids with {{tool:satellite.listSatellites}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [satelliteAccess.satellite.read],
   })
@@ -59,7 +57,6 @@ export const satelliteContract = {
         "Create a satellite, a remote location that runs health checks. The connection token is redacted from the result; the operator rotates and copies it in the UI. Find existing satellites with {{tool:satellite.listSatellites}}.",
       projectResult: projectCreatedSatelliteForModel,
     },
-    operationType: "mutation",
     emits: emitsSignal({
       signal: SATELLITE_CONFIG_CHANGED,
       payload: ({ output }: { input: unknown; output: { satellite: { id: string } } }) => ({
@@ -85,7 +82,6 @@ export const satelliteContract = {
       description:
         "Delete a satellite. Health checks assigned to it stop running from that location. Find ids with {{tool:satellite.listSatellites}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [satelliteAccess.satellite.manage],
   })
@@ -103,7 +99,6 @@ export const satelliteContract = {
       description:
         "Update a satellite's name, region, tags or offline tolerance. The token is unaffected. Find ids with {{tool:satellite.listSatellites}}.",
     },
-    operationType: "mutation",
     emits: emitsSignal({
       signal: SATELLITE_CONFIG_CHANGED,
       payload: ({ output }: { input: unknown; output: { id: string } }) => ({

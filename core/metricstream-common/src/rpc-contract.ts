@@ -67,7 +67,6 @@ export const metricstreamContract = {
       description:
         "Create a metric stream (a named container that metrics are ingested into), optionally for one catalog environment (environmentId: the id of an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; omit it to show the stream in all environments). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [metricstreamAccess.manage],
     instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
@@ -81,7 +80,6 @@ export const metricstreamContract = {
       description:
         "Update a metric stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; null clears it so the stream shows in all environments) or settings by id. Find the stream id with {{tool:metricstream.listStreams}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [metricstreamAccess.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -96,7 +94,6 @@ export const metricstreamContract = {
       description:
         "Delete a metric stream by id together with all of its stored metrics. This cannot be undone. Find the stream id with {{tool:metricstream.listStreams}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [metricstreamAccess.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -115,7 +112,6 @@ export const metricstreamContract = {
         "List the metric streams you can read (id, name, description). Use this first to find a stream id, then call {{tool:metricstream.listMetricNames}} to see its metrics and {{tool:metricstream.metricBuckets}} to query values.",
       projectResult: projectStreamListForModel,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -132,7 +128,6 @@ export const metricstreamContract = {
       description:
         "List every metric stream you can read with recent activity and series counts in one call. Use this for a quick overview across streams before querying metrics.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -145,7 +140,6 @@ export const metricstreamContract = {
       description:
         "Get one metric stream's configuration by id. Find the stream id with {{tool:metricstream.listStreams}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "id", param: "id" },
@@ -166,7 +160,6 @@ export const metricstreamContract = {
       description:
         "List the metric streams you can access as compact { id, name } entries. Same streams as {{tool:metricstream.listStreams}} in a smaller shape.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "type" },
@@ -184,7 +177,6 @@ export const metricstreamContract = {
       description:
         "List the metric names registered on a stream, given its streamId (resolve it with {{tool:metricstream.listStreams}} first). Optionally filter with query and cap with limit. Returns each metric's name, type, unit and series count. Use this to discover what a stream measures before calling {{tool:metricstream.metricBuckets}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -205,7 +197,6 @@ export const metricstreamContract = {
       description:
         "List the metric names registered across several metric streams at once: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Each entry names its streamId, type, unit and series count. Use this to find what a system measures before calling {{tool:metricstream.metricBuckets}} on one stream.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -221,7 +212,6 @@ export const metricstreamContract = {
       description:
         "Count the metric series that reported over a from/to window across several metric streams in one call (the number on the Signals Metrics tab; a series is one metric name with one label set): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total and the per-stream totals. Cheap: read it before listing names with {{tool:metricstream.listMetricNamesAcrossStreams}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -237,7 +227,6 @@ export const metricstreamContract = {
       description:
         "List the distinct label keys a metric carries in a stream. Use it to learn which labelFilters {{tool:metricstream.metricBuckets}} accepts. Find metric names with {{tool:metricstream.listMetricNames}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -257,7 +246,6 @@ export const metricstreamContract = {
       description:
         "List the catalog systems a metric stream is explicitly linked to, by streamId. Find systems with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -279,7 +267,6 @@ export const metricstreamContract = {
       description:
         "Replace the set of catalog systems a metric stream is linked to, by streamId. The list you send becomes the full set, so include the links you want to keep. You can only add systems you can read.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [metricstreamAccess.manage],
     instanceAccess: { by: "id", param: "streamId" },
@@ -304,7 +291,6 @@ export const metricstreamContract = {
       description:
         "List the metric streams linked to one catalog system. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -323,7 +309,6 @@ export const metricstreamContract = {
       description:
         "Get the newest recent important metric event per linked stream for one or more catalog systems in a single call.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "listFilter" },
@@ -338,7 +323,6 @@ export const metricstreamContract = {
       description:
         "List the distinct values of one label key for a metric, optionally narrowed with query and capped with limit. Find keys with {{tool:metricstream.listLabelKeys}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -353,7 +337,6 @@ export const metricstreamContract = {
       description:
         "List a sample of the concrete series (label combinations) of one metric, capped with limit. Prefer {{tool:metricstream.metricBuckets}} for values over time; use this only to see which series exist.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -369,7 +352,6 @@ export const metricstreamContract = {
       description:
         "Query a metric's values over a time window as compact time buckets (count, sum, min, max and last per bucket). Give streamId and metricName (discover them with {{tool:metricstream.listStreams}} and {{tool:metricstream.listMetricNames}}), a from/to window, optional labelFilters and an optional grain (otherwise minute or hour is picked from the window). Use this for any question about the value, trend or rate of a metric over the last hours or days.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -383,7 +365,6 @@ export const metricstreamContract = {
       description:
         "List the important events of a metric stream (for example anomalies and threshold crossings) newest first, paged with limit and cursor. Start here for what recently changed before querying raw buckets.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },
@@ -397,7 +378,6 @@ export const metricstreamContract = {
       description:
         "Get a metric stream's overview: 24-hour totals, last received time and dropped-sample counters. Start here for a quick state of one stream before {{tool:metricstream.metricBuckets}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [metricstreamAccess.read],
     instanceAccess: { by: "id", param: "streamId" },

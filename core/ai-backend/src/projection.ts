@@ -1,9 +1,12 @@
 import { z } from "zod";
 import {
+  readPreviewPath,
+  renderPreviewSummary,
   replaceAiToolPlaceholders,
   resolveProcedureGate,
+  type AiPreviewSpec,
 } from "@checkstack/common";
-import type { AiToolTeamGate } from "@checkstack/ai-common";
+import { computeFieldDiff, type AiToolTeamGate } from "@checkstack/ai-common";
 import type {
   AccessRule,
   ProcedureWithMeta,
@@ -43,6 +46,19 @@ const ProjectResultSchema = z.custom<(output: unknown) => unknown>(
  * constrains it, but the registry walks contracts loaded from runtime-installed
  * plugins, so the shape is verified (never trusted) before a tool is built.
  */
+const PreviewSchema = z.object({
+  summary: z.string().trim().min(1),
+  current: z
+    .object({
+      procedure: z.string().min(1),
+      args: z.record(z.string(), z.string()),
+      match: z.object({ field: z.string(), input: z.string() }).optional(),
+      notFound: z.string().trim().min(1),
+    })
+    .optional(),
+  diff: z.record(z.string(), z.string()).optional(),
+});
+
 export const AiExposureSchema = z.union([
   z.object({
     effect: AiEffectSchema,
@@ -51,9 +67,10 @@ export const AiExposureSchema = z.union([
     transports: AiTransportsSchema.optional(),
     core: z.boolean().optional(),
     projectResult: ProjectResultSchema.optional(),
+    preview: PreviewSchema.optional(),
   }),
   z.object({ exclude: z.string().trim().min(1) }),
-  z.object({ coveredBy: z.string().trim().min(1) }),
+  z.object({ handTool: z.object({ name: z.string().trim().min(1) }) }),
 ]);
 
 /** One procedure that is projected into a tool. */
@@ -64,12 +81,12 @@ export interface ProjectedToolSpec {
   exposure: AiToolExposure;
 }
 
-/** A `coveredBy` declaration awaiting validation against the registered tools. */
-export interface CoveredByDeclaration {
+/** A `handTool` declaration awaiting validation against the registered tools. */
+export interface HandToolDeclaration {
   pluginId: string;
   procedureKey: string;
   /** The hand-authored tool name the contract says covers this procedure. */
-  coveredBy: string;
+  handTool: string;
 }
 
 /** A procedure whose `ai` metadata could not be used. */
@@ -81,7 +98,7 @@ export interface InvalidExposure {
 
 export interface CollectedExposures {
   projections: ProjectedToolSpec[];
-  coveredBy: CoveredByDeclaration[];
+  handTools: HandToolDeclaration[];
   invalid: InvalidExposure[];
 }
 
@@ -100,7 +117,8 @@ export function projectedToolName({
 
 /**
  * Walk every plugin contract and sort each procedure's `ai` metadata into the
- * three outcomes: projected into a tool, covered by a hand-authored tool, or
+ * three outcomes: projected into a tool, covered by a hand-authored tool (typed
+ * `handTool` ref), or
  * invalid (malformed metadata, or exposure declared on a procedure that is never
  * exposed). `exclude` procedures and procedures without `ai` produce nothing.
  */
@@ -109,7 +127,7 @@ export function collectContractExposures({
 }: {
   contracts: ReadonlyMap<string, unknown>;
 }): CollectedExposures {
-  const out: CollectedExposures = { projections: [], coveredBy: [], invalid: [] };
+  const out: CollectedExposures = { projections: [], handTools: [], invalid: [] };
   for (const [pluginId, contract] of contracts) {
     if (typeof contract !== "object" || contract === null) continue;
     for (const [procedureKey, procedure] of Object.entries(contract)) {
@@ -131,11 +149,11 @@ export function collectContractExposures({
       }
       const exposure = parsed.data;
       if ("exclude" in exposure) continue;
-      if ("coveredBy" in exposure) {
-        out.coveredBy.push({
+      if ("handTool" in exposure) {
+        out.handTools.push({
           pluginId,
           procedureKey,
-          coveredBy: exposure.coveredBy,
+          handTool: exposure.handTool.name,
         });
         continue;
       }
@@ -145,6 +163,17 @@ export function collectContractExposures({
           procedureKey,
           reason: `a ${meta.userType} procedure is never exposed as a tool`,
         });
+        continue;
+      }
+      const previewProblem =
+        "preview" in exposure && exposure.preview
+          ? checkPreviewAgainstContract({
+              preview: exposure.preview,
+              contract: contract as Record<string, unknown>,
+            })
+          : undefined;
+      if (previewProblem !== undefined) {
+        out.invalid.push({ pluginId, procedureKey, reason: previewProblem });
         continue;
       }
       out.projections.push({
@@ -157,6 +186,52 @@ export function collectContractExposures({
     }
   }
   return out;
+}
+
+/**
+ * The preview's `current.procedure` must be a READ procedure of the same
+ * contract, and every key of `current.args` a field of its input, so a renamed
+ * procedure or field fails the surface guard (and logs at boot) instead of
+ * failing at the first dry run.
+ */
+function checkPreviewAgainstContract({
+  preview,
+  contract,
+}: {
+  preview: AiPreviewSpec;
+  contract: Record<string, unknown>;
+}): string | undefined {
+  if (preview.current === undefined) return undefined;
+  const target = contract[preview.current.procedure];
+  if (!isContractProcedure(target)) {
+    return `ai.preview.current.procedure "${preview.current.procedure}" is not a procedure of this contract`;
+  }
+  const def = (target as unknown as { "~orpc": ProjectableProcedureDef })[
+    "~orpc"
+  ];
+  if (def.meta?.operationType !== "query") {
+    return `ai.preview.current.procedure "${preview.current.procedure}" must be a read (query) procedure`;
+  }
+  if (def.inputSchema !== undefined) {
+    let properties: string[] | undefined;
+    try {
+      const json = z.toJSONSchema(def.inputSchema, {
+        io: "input",
+        unrepresentable: "any",
+      }) as { properties?: Record<string, unknown> };
+      properties = json.properties ? Object.keys(json.properties) : undefined;
+    } catch {
+      properties = undefined;
+    }
+    if (properties !== undefined) {
+      for (const field of Object.keys(preview.current.args)) {
+        if (!properties.includes(field)) {
+          return `ai.preview.current.args names "${field}", which is not an input field of ${preview.current.procedure}`;
+        }
+      }
+    }
+  }
+  return undefined;
 }
 
 /** Name of the single field a wrapped (non-object) procedure input travels in. */
@@ -336,7 +411,8 @@ export function buildProjectedTool({
   };
 
   if (exposure.effect !== "read") {
-    tool.dryRun = ({ input: toolInput }) => {
+    const preview = exposure.preview;
+    tool.dryRun = async ({ input: toolInput, rpcClient }) => {
       const validated = validateToolInput({ schema: input, input: toolInput });
       if (!validated.success) {
         throw new ToolValidationError(
@@ -344,11 +420,103 @@ export function buildProjectedTool({
           validated.issues,
         );
       }
-      return Promise.resolve({
-        summary: firstSentence(exposure.description),
+      if (preview === undefined) {
+        return {
+          summary: firstSentence(exposure.description),
+          payload: validated.data,
+        };
+      }
+      const current =
+        preview.current === undefined
+          ? undefined
+          : await loadCurrent({
+              current: preview.current,
+              input: validated.data,
+              rpcClient,
+              pluginId,
+              apiVersion,
+            });
+      return {
+        summary: renderPreviewSummary({
+          template: preview.summary,
+          input: validated.data,
+          current,
+        }),
         payload: validated.data,
-      });
+        diff: buildPreviewDiff({
+          diff: preview.diff,
+          input: validated.data,
+          current,
+        }),
+      };
     };
   }
   return tool;
+}
+
+/**
+ * Load the object a mutating call changes (through the user-scoped client, so a
+ * caller who cannot read it gets the same "not found" as everyone else), for the
+ * confirm card's name and before -> after diff.
+ */
+async function loadCurrent({
+  current,
+  input,
+  rpcClient,
+  pluginId,
+  apiVersion,
+}: {
+  current: NonNullable<AiPreviewSpec["current"]>;
+  input: unknown;
+  rpcClient: Parameters<typeof callPluginProcedure>[0]["rpcClient"];
+  pluginId: string;
+  apiVersion?: number;
+}): Promise<unknown> {
+  const args = Object.fromEntries(
+    Object.entries(current.args).map(([field, path]) => [
+      field,
+      readPreviewPath({ root: input, path }),
+    ]),
+  );
+  const result = await callPluginProcedure({
+    rpcClient,
+    pluginId,
+    procedureKey: current.procedure,
+    apiVersion,
+    input: Object.keys(args).length === 0 ? undefined : args,
+  });
+  const found =
+    current.match !== undefined && Array.isArray(result)
+      ? result.find(
+          (item: unknown) =>
+            readPreviewPath({ root: item, path: current.match?.field ?? "" }) ===
+            readPreviewPath({ root: input, path: current.match?.input ?? "" }),
+        )
+      : result;
+  if (found === undefined || found === null) {
+    throw new Error(current.notFound);
+  }
+  return found;
+}
+
+/** before -> after over the declared fields; a field the call omits keeps its current value. */
+function buildPreviewDiff({
+  diff,
+  input,
+  current,
+}: {
+  diff: Record<string, string> | undefined;
+  input: unknown;
+  current: unknown;
+}) {
+  if (diff === undefined) return;
+  const before: Record<string, unknown> = {};
+  const after: Record<string, unknown> = {};
+  for (const [field, inputPath] of Object.entries(diff)) {
+    const existing = readPreviewPath({ root: current, path: field });
+    const next = readPreviewPath({ root: input, path: inputPath });
+    before[field] = existing;
+    after[field] = next === undefined ? existing : next;
+  }
+  return computeFieldDiff({ before, after });
 }

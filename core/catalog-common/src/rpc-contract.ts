@@ -57,7 +57,7 @@ const CreateSystemInputSchema = z.object({
     "What the system is and does.",
   ),
   metadata: MetadataSchema.optional().describe(
-    "Free-form key/value metadata attached to the system.",
+    "Optional free-form key/value custom fields for this system. Each key becomes available in health-check config templates as `{{ system.metadata.<key> }}` - e.g. set `baseUrl` so a check's URL can reference `{{ system.metadata.baseUrl }}`. Set only keys the user explicitly asks to store; do not invent keys or use this to tag, label, categorize or group systems (use groups and environments to organize). Omit this field entirely when the user gives no specific key/value pairs.",
   ),
   // Optional requested owning-team id consumed by autoAuthMiddleware's
   // create-mode (instanceAccess.create.teamIdParam). Existing callers that
@@ -78,7 +78,9 @@ const UpdateSystemInputSchema = z.object({
       .describe("New description, or null to clear it."),
     metadata: MetadataSchema.nullable()
       .optional()
-      .describe("New metadata (replaces the old one), or null to clear it."),
+      .describe(
+        "Replaces the system's free-form key/value custom fields. Each key becomes available in health-check config templates as `{{ system.metadata.<key> }}` (e.g. `{{ system.metadata.baseUrl }}`). Pass the full desired set (it is not merged); pass null or {} to clear all fields. Set only keys the user explicitly asks to store; do not invent keys or use this to tag, label or group systems (use groups and environments). Omit this field to leave the existing fields unchanged.",
+      ),
   }),
 });
 
@@ -151,7 +153,6 @@ export const catalogContract = {
       description:
         "Get the whole catalog topology in one call: every system and every group with its member system ids. Prefer {{tool:catalog.listSystems}} with a query when you only need to resolve a name to an id.",
     },
-    operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
     // Filters the systems array to those the caller has access to; each system has .id.
@@ -175,7 +176,6 @@ export const catalogContract = {
         "List the systems (services and resources) with their ids and names. Pass query (a case-insensitive name substring) to resolve a system name to the id that other tools require, and limit to cap the rows. For one system's environments, links, contacts and groups use {{tool:catalog.getSystem}} and the related reads it names.",
       core: true,
     },
-    operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
     // Output is { systems: SystemSchema[] }; each item has .id = system id.
@@ -190,7 +190,6 @@ export const catalogContract = {
       description:
         "Get one system by id with its name, description and metadata. Find the id with {{tool:catalog.listSystems}}. Its environments, links, contacts and groups are separate reads: {{tool:catalog.listSystemEnvironments}}, {{tool:catalog.listSystemLinks}}, {{tool:catalog.listSystemContacts}} and {{tool:catalog.listSystemGroups}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
     instanceAccess: { by: "id", param: "systemId" },
@@ -205,7 +204,6 @@ export const catalogContract = {
       description:
         "List the system groups with their ids and names. Pass query (a case-insensitive name substring) to resolve a group name to its id, and limit to cap the rows.",
     },
-    operationType: "query",
     userType: "public",
     access: [catalogAccess.group.read],
     // Groups are a SHARED browse facet: reads stay public (everyone sees every
@@ -234,7 +232,6 @@ export const catalogContract = {
       description:
         "List the groups a system belongs to. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
     instanceAccess: { by: "id", param: "systemId" },
@@ -256,7 +253,6 @@ export const catalogContract = {
       description:
         "Get the current situation of one system in one call: its status and since when, the status per environment, which health checks, SLOs or anomalies are failing (from which locations, with the last result), the linked open incidents and maintenance windows, and how many dependent systems and status page components are affected. Resolve the system id with {{tool:catalog.listSystems}}. For problems across all systems use {{tool:system.issues}}; for what changed recently use {{tool:catalog.getSystemActivity}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
     instanceAccess: { by: "id", param: "systemId" },
@@ -274,7 +270,6 @@ export const catalogContract = {
       description:
         "List the recent changes and events of one system, newest first: status changes, incidents opened or resolved, maintenance windows, automation runs, GitOps syncs, health check configuration edits and dependency changes. Use it to answer what changed before a system broke. Page backwards with before. Resolve the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
     instanceAccess: { by: "id", param: "systemId" },
@@ -307,8 +302,13 @@ export const catalogContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "catalog.createSystem" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      description: "Create a new system (a service or resource) in the catalog with a name, optional description, and optional free-form metadata custom fields (which surface in health-check config templates as {{ system.metadata.<key> }}; set them only when the user names specific key/value pairs). A system usually pairs 1-1 with a single health check (create and assign it with {{tool:healthcheck.propose}} and assignToSystemId). To monitor the same system across deployment stages, attach environments ({{tool:catalog.createEnvironment}} and {{tool:catalog.setSystemEnvironments}}) instead of creating a separate system per environment.",
+      preview: {
+        summary: "Create system \"{input.name}\"[ ({input.description})].",
+      },
+    },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
     // Create-mode team ownership: middleware pre-handler checks create-capability
@@ -344,8 +344,25 @@ export const catalogContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "catalog.updateSystem" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      description: "Update an existing system by id with a partial body (only provided fields change). Find the id with the catalog read tools first.",
+      preview: {
+        summary: "Update system \"{current.name}\".",
+        current: {
+          procedure: "getSystem",
+          args: {
+            systemId: "id",
+          },
+          notFound: "No system found with that id. List systems first to get a valid id.",
+        },
+        diff: {
+          name: "data.name",
+          description: "data.description",
+          metadata: "data.metadata",
+        },
+      },
+    },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -373,8 +390,20 @@ export const catalogContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "catalog.deleteSystem" },
-    operationType: "mutation",
+    ai: {
+      effect: "destructive",
+      description: "Delete a system by id. Destructive and cannot be undone: it also removes the system's group memberships and associations. Find the id with the catalog read tools first.",
+      preview: {
+        summary: "Delete system \"{current.name}\". This is permanent and also removes its group memberships and associations.",
+        current: {
+          procedure: "getSystem",
+          args: {
+            systemId: "id",
+          },
+          notFound: "No system found with that id. List systems first to get a valid id.",
+        },
+      },
+    },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -398,7 +427,6 @@ export const catalogContract = {
       description:
         "List the contacts (people or email addresses) assigned to a system. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [catalogAccess.system.read],
     instanceAccess: { by: "id", param: "systemId" },
@@ -423,7 +451,6 @@ export const catalogContract = {
       description:
         "Assign a contact to a system, either a platform user (userId) or a plain email address. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
     instanceAccess: { by: "id", param: "systemId" },
@@ -474,7 +501,6 @@ export const catalogContract = {
       description:
         "Remove a contact from a system. Get the contact id and the system id from {{tool:catalog.listSystemContacts}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
     instanceAccess: { by: "id", param: "systemId" },
@@ -499,7 +525,6 @@ export const catalogContract = {
       description:
         "List the external links (runbooks, dashboards, boards) attached to a system. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [catalogAccess.system.read],
     instanceAccess: { by: "id", param: "systemId" },
@@ -523,7 +548,6 @@ export const catalogContract = {
       description:
         "Attach an external link (a URL with an optional label) to a system. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
     instanceAccess: { by: "id", param: "systemId" },
@@ -565,7 +589,6 @@ export const catalogContract = {
       description:
         "Change the label or URL of a link on a system. Get the link id from {{tool:catalog.listSystemLinks}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
     instanceAccess: { by: "id", param: "systemId" },
@@ -602,7 +625,6 @@ export const catalogContract = {
       description:
         "Remove a link from a system. Get the link id from {{tool:catalog.listSystemLinks}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.system.manage],
     instanceAccess: { by: "id", param: "systemId" },
@@ -634,8 +656,13 @@ export const catalogContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "catalog.createGroup" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      description: "Create a new system group in the catalog with a name and optional metadata.",
+      preview: {
+        summary: "Create group \"{input.name}\".",
+      },
+    },
     userType: "authenticated",
     access: [catalogAccess.group.manage],
     // Create-mode team ownership (mirror of createSystem): the middleware
@@ -665,8 +692,26 @@ export const catalogContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "catalog.updateGroup" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      description: "Update an existing group by id with a partial body (only provided fields change). Find the id with the catalog read tools first.",
+      preview: {
+        summary: "Update group \"{current.name}\".",
+        current: {
+          procedure: "listGroups",
+          args: {},
+          match: {
+            field: "id",
+            input: "id",
+          },
+          notFound: "No group found with that id. List groups first to get a valid id.",
+        },
+        diff: {
+          name: "data.name",
+          metadata: "data.metadata",
+        },
+      },
+    },
     userType: "authenticated",
     access: [catalogAccess.group.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -693,8 +738,22 @@ export const catalogContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "catalog.deleteGroup" },
-    operationType: "mutation",
+    ai: {
+      effect: "destructive",
+      description: "Delete a group by id. Destructive and cannot be undone: it also removes the group's system memberships. Find the id with the catalog read tools first.",
+      preview: {
+        summary: "Delete group \"{current.name}\". This is permanent and also removes its system memberships.",
+        current: {
+          procedure: "listGroups",
+          args: {},
+          match: {
+            field: "id",
+            input: "id",
+          },
+          notFound: "No group found with that id. List groups first to get a valid id.",
+        },
+      },
+    },
     userType: "authenticated",
     access: [catalogAccess.group.manage],
     instanceAccess: { by: "id", param: "id" },
@@ -726,7 +785,6 @@ export const catalogContract = {
       description:
         "Set the display order of all groups. Pass every group id in the desired order; ids come from {{tool:catalog.listGroups}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.group.manage],
     instanceAccess: { by: "global" },
@@ -766,8 +824,13 @@ export const catalogContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "catalog.addSystemToGroup" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      description: "Add a system to a group by their ids. Find the ids with the catalog read tools first.",
+      preview: {
+        summary: "Add system \"{input.systemId}\" to group \"{input.groupId}\".",
+      },
+    },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
     instanceAccess: { by: "id", param: "systemId" },
@@ -796,8 +859,13 @@ export const catalogContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "catalog.removeSystemFromGroup" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      description: "Remove a system from a group by their ids. This only removes the membership; the system and group are kept. Find the ids with the catalog read tools first.",
+      preview: {
+        summary: "Remove system \"{input.systemId}\" from group \"{input.groupId}\".",
+      },
+    },
     userType: "authenticated",
     access: [catalogAccess.system.manage],
     instanceAccess: { by: "id", param: "systemId" },
@@ -823,7 +891,6 @@ export const catalogContract = {
       description:
         "List the environments (for example production or staging) with their ids and names. Pass query (a case-insensitive name substring) and limit to narrow the list. Use this to resolve an environment name to its id before calling {{tool:catalog.setSystemEnvironments}}. The organization's default environment has isDefault true.",
     },
-    operationType: "query",
     userType: "public",
     access: [catalogAccess.environment.read],
     // Reads are not team-filtered (shared browse facet: every reader sees every
@@ -845,7 +912,6 @@ export const catalogContract = {
       description:
         "Get one environment by id, including its custom fields when the caller may see them. Find the id with {{tool:catalog.listEnvironments}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [catalogAccess.environment.read],
     // Read stays public (see listEnvironments); fields are handler-scoped.
@@ -870,8 +936,13 @@ export const catalogContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "catalog.createEnvironment" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      description: "Create an instance-wide environment (for example production, staging, or dev) that systems can be attached to. Use environments to monitor the same system across deployment stages: a system belongs to many environments and one health-check assignment runs once per environment ; do not create a separate system per environment.",
+      preview: {
+        summary: "Create environment \"{input.name}\"[ ({input.description})].",
+      },
+    },
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
     // Create-mode team ownership (mirror of createSystem). `teamId` is added at
@@ -909,7 +980,6 @@ export const catalogContract = {
       description:
         "Rename an environment or change its custom fields. Find the environment id with {{tool:catalog.listEnvironments}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
     instanceAccess: { by: "id", param: "environmentId" },
@@ -942,7 +1012,6 @@ export const catalogContract = {
       description:
         "Delete an environment and detach it from every system. Find the environment id with {{tool:catalog.listEnvironments}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
     instanceAccess: { by: "id", param: "environmentId" },
@@ -974,7 +1043,6 @@ export const catalogContract = {
       description:
         "Set or clear the organization's default environment: the environment the app's environment picker selects for users who have not chosen their own default. Pass environmentId null to clear it. Find environment ids with {{tool:catalog.listEnvironments}}; the current default has isDefault true.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
     // DELIBERATELY global, not team-scoped: the org default affects EVERY
@@ -1005,8 +1073,13 @@ export const catalogContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "catalog.setSystemEnvironments" },
-    operationType: "mutation",
+    ai: {
+      effect: "mutate",
+      description: "Set the exact set of environments a system belongs to (adds missing links and removes ones not listed). Use this to put a system into production/staging/dev so its health-check assignment runs once per environment. Resolve environment ids with {{tool:catalog.listEnvironments}} (create them with {{tool:catalog.createEnvironment}} first).",
+      preview: {
+        summary: "Set system \"{input.systemId}\" to belong to {input.environmentIds.length} environment(s) (replaces the current set).",
+      },
+    },
     userType: "authenticated",
     access: [catalogAccess.environment.manage],
     // This is a system-scoped operation (mutating a system's env memberships),
@@ -1039,7 +1112,6 @@ export const catalogContract = {
       description:
         "List the environments a system belongs to, with their custom fields when the caller may see them. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [catalogAccess.environment.read],
     // This is a system-scoped read (a system's env memberships), not an
@@ -1064,7 +1136,6 @@ export const catalogContract = {
       description:
         "List the caller's saved catalog views (named dashboard filters).",
     },
-    operationType: "query",
     userType: "user",
     access: [catalogAccess.view.read],
   }).output(z.array(ViewSchema)),
@@ -1082,7 +1153,6 @@ export const catalogContract = {
       description:
         "Save a catalog view (a named configuration) for the caller.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [catalogAccess.view.manage],
   })

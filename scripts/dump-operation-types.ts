@@ -30,7 +30,7 @@ function aiKind(ai: unknown): string {
   if (!isRecord(ai)) return "none";
   if ("effect" in ai) return `effect:${String(ai.effect)}`;
   if ("exclude" in ai) return "exclude";
-  if ("coveredBy" in ai) return "coveredBy";
+  if ("handTool" in ai) return "handTool";
   if ("tool" in ai) return "tool";
   return "unknown";
 }
@@ -87,7 +87,7 @@ export async function dumpOperationTypes(): Promise<
     }
   }
   return Object.fromEntries(
-    Object.entries(out).sort(([a], [b]) => a.localeCompare(b)),
+    Object.entries(out).toSorted(([a], [b]) => a.localeCompare(b)),
   );
 }
 

@@ -2,7 +2,7 @@
 /**
  * AI exposure guard (CI). Every contract procedure whose `userType` is
  * `public`, `authenticated` or `user` MUST declare `meta.ai` (an `effect` +
- * non-empty `description`, an `exclude` reason, or a `coveredBy` tool), so the
+ * non-empty `description`, an `exclude` reason, or a typed `handTool` ref), so the
  * AI/MCP tool surface can never silently miss a user-facing capability.
  * `service` and `anonymous` procedures are never exposed and are skipped.
  *

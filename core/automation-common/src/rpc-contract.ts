@@ -52,6 +52,7 @@ import {
 } from "./schemas";
 import { emitsSignal } from "@checkstack/signal-common";
 import { AUTOMATION_DEFINITION_CHANGED } from "./signals";
+import { automationAiTools } from "./ai-tools";
 
 /**
  * Automation RPC contract. Mirrors the integration-common pattern: each
@@ -74,7 +75,6 @@ export const automationContract = {
       core: true,
       projectResult: projectAutomationListForModel,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
     // PaginatedResult wraps items in `{ items: [...], total, limit, offset }`.
@@ -113,7 +113,6 @@ export const automationContract = {
       description:
         "List the distinct group names used to organize automations. Use this to pick a group for {{tool:automation.listAutomations}} or for a new automation.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
     // Utility list — returns distinct group name strings, no automation instance
@@ -128,7 +127,6 @@ export const automationContract = {
       description:
         "Get one automation with its full definition (triggers, conditions, actions). Find the id with {{tool:automation.listAutomations}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
     // Single-resource pre-check: grants are keyed per-automation id.
@@ -153,7 +151,6 @@ export const automationContract = {
         "List curated example automations with id, name, description and category. Use them as starting points when drafting a new automation.",
       projectResult: projectAutomationTemplatesForModel,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
     // Static template catalogue — no automation instance to scope on. A team
@@ -173,7 +170,7 @@ export const automationContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "automation.propose" },
+    ai: { handTool: automationAiTools.propose },
     emits: emitsSignal({
       signal: AUTOMATION_DEFINITION_CHANGED,
       payload: ({ output }: { input: unknown; output: { id: string } }) => ({
@@ -211,7 +208,7 @@ export const automationContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "automation.update" },
+    ai: { handTool: automationAiTools.update },
     emits: emitsSignal({
       signal: AUTOMATION_DEFINITION_CHANGED,
       payload: ({ output }: { input: unknown; output: { id: string } }) => ({
@@ -246,7 +243,21 @@ export const automationContract = {
       ],
       idempotent: true,
     },
-    ai: { coveredBy: "automation.delete" },
+    ai: {
+      effect: "destructive",
+      name: "automation.delete",
+      description: "Delete an automation by id. Destructive and cannot be undone. Find the id with the automation read tools first.",
+      preview: {
+        summary: "Delete automation \"{current.name}\". This is permanent.",
+        current: {
+          procedure: "getAutomation",
+          args: {
+            id: "id",
+          },
+          notFound: "No automation found with that id. List automations first to get a valid id.",
+        },
+      },
+    },
     emits: emitsSignal({
       signal: AUTOMATION_DEFINITION_CHANGED,
       payload: ({ input }: { input: { id: string }; output: unknown }) => ({
@@ -254,7 +265,6 @@ export const automationContract = {
         automationId: input.id,
       }),
     }),
-    operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
     // Single-resource pre-check: grants are keyed per-automation id.
@@ -293,7 +303,6 @@ export const automationContract = {
         automationId: input.id,
       }),
     }),
-    operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
     // Single-resource pre-check: grants are keyed per-automation id.
@@ -351,7 +360,6 @@ export const automationContract = {
       description:
         "Start a run of an automation now, with an optional trigger id and payload. This executes the automation's actions, which can have real side effects. Returns the run id; inspect it with {{tool:automation.getRun}}. Find the automation id with {{tool:automation.listAutomations}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.operate],
     // ManualRunInputSchema has `.automationId` — the automation being run.
@@ -370,7 +378,6 @@ export const automationContract = {
       description:
         "List automation runs, newest first, optionally for one automation and filtered by status (for example failed). Use this to find a run id when debugging; each row carries the status and error message.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
     // Scope by the PARENT automation: a team-scoped user may list a given
@@ -388,7 +395,6 @@ export const automationContract = {
       description:
         "List the automation runs that ran for one system (runs whose context is the system), newest first, grouped by automation, with each run's status and error. Use it to see which automations acted on a system and which of them failed. Get the system id from {{tool:catalog.listSystems}}; open one run with {{tool:automation.getRun}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
     // Post-filter by the PARENT automation (each group's `id`): a team-scoped
@@ -404,7 +410,6 @@ export const automationContract = {
       description:
         "Get one automation run with every step's status, error and result, plus the artifacts it produced. Use this to find why a run failed. Run ids come from {{tool:automation.listRuns}}; automationId is the owning automation.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
     // Scope by the PARENT automation: the caller passes the owning `automationId`
@@ -448,7 +453,6 @@ export const automationContract = {
       description:
         "Cancel an in-flight automation run. The run stops and its remaining steps do not execute; this cannot be resumed. Run ids come from {{tool:automation.listRuns}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.operate],
     // Scope by the PARENT automation (MANAGE): the caller passes the owning
@@ -473,7 +477,7 @@ export const automationContract = {
       summary: "List the trigger types available in the automation editor",
       description: "Registry catalogue for the editor. Agents get the same information from `automation.listCapabilities`.",
     },
-    ai: { coveredBy: "automation.listCapabilities" },
+    ai: { handTool: automationAiTools.listCapabilities },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -487,7 +491,7 @@ export const automationContract = {
       summary: "List the action types available in the automation editor",
       description: "Registry catalogue for the editor. Agents get the same information from `automation.listCapabilities`.",
     },
-    ai: { coveredBy: "automation.listCapabilities" },
+    ai: { handTool: automationAiTools.listCapabilities },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -501,7 +505,7 @@ export const automationContract = {
       summary: "List the artifact types an automation run can produce",
       description: "Registry catalogue for the editor. Agents get the same information from `automation.listCapabilities`.",
     },
-    ai: { coveredBy: "automation.listCapabilities" },
+    ai: { handTool: automationAiTools.listCapabilities },
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
@@ -524,7 +528,6 @@ export const automationContract = {
         "List legacy webhook subscriptions that could not be migrated into automations, with the reason for each. The raw legacy provider configuration is omitted. Recreate each one as an automation, then clear it with {{tool:automation.acknowledgeMigrationFailure}}.",
       projectResult: projectMigrationFailuresForModel,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [automationAccess.manage],
     // Admin utility — output ids are migration-failure record ids, not automation ids.
@@ -553,7 +556,6 @@ export const automationContract = {
       description:
         "Mark a migration failure as handled so it no longer appears in {{tool:automation.listMigrationFailures}}. Use it after recreating the legacy subscription as an automation.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
     // input.id is a migration-failure record id, not an automation id.
@@ -588,7 +590,7 @@ export const automationContract = {
       ],
       idempotent: false,
     },
-    ai: { coveredBy: "automation.testScript" },
+    ai: { handTool: automationAiTools.testScript },
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -613,7 +615,6 @@ export const automationContract = {
       description:
         "Reconstruct the template context (trigger data and artifacts) a past run saw, so a script can be replayed against it with {{tool:automation.testScript}}. Run ids come from {{tool:automation.listRuns}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
     // Scope by the PARENT automation: the caller passes the owning `automationId`
@@ -632,7 +633,6 @@ export const automationContract = {
       description:
         "Explain in plain language why an automation run succeeded, failed or stopped: which trigger fired and with what data, whether its filter matched (with the actual values), which condition stopped it, and for each failed step the reason and a suggested fix. Prefer this over reading {{tool:automation.getRun}} when asked why a run failed. Run ids come from {{tool:automation.listRuns}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
     // Scope by the PARENT automation, exactly like getRun: the handler filters
@@ -648,7 +648,6 @@ export const automationContract = {
       description:
         "Check an event against an automation's triggers and conditions and explain why it would or would not start a run (use this for 'why did it not fire?'). Pass a payload, or a run id, or nothing to use the automation's most recent real event (an example built from the trigger's schema if it never ran). Each failing filter part shows the value the event actually had. Nothing is run or changed. Automation ids come from {{tool:automation.listAutomations}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
     instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "read", idParam: "automationId" },
@@ -662,7 +661,6 @@ export const automationContract = {
       description:
         "Get example values for an automation's trigger payload and earlier step outputs, taken from its most recent real run (redacted) or built from the trigger's schema when it never ran. Use them to write templates and filters against real-looking data. Automation ids come from {{tool:automation.listAutomations}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
     instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "read", idParam: "automationId" },
@@ -676,7 +674,6 @@ export const automationContract = {
       description:
         "Test ONE action of an automation against a fake context (trigger payload and earlier step outputs) without running the whole automation. mode preview renders the exact inputs and runs nothing; mode dryRun simulates the action without side effects (only for actions that support it; the reply carries supportsDryRun and an error saying so otherwise; {{tool:automation.listActions}} lists which); mode execute really runs it and needs confirm true. Prefer preview, then dryRun. Automation ids come from {{tool:automation.listAutomations}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.operate],
     // The step runs as the automation's service account, so authorize the

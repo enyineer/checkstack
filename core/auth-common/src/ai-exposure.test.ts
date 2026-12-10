@@ -10,7 +10,7 @@ type Meta = {
     name?: string;
     core?: boolean;
     exclude?: string;
-    coveredBy?: string;
+    handTool?: { name: string };
   };
 };
 
@@ -93,7 +93,7 @@ describe("auth-common AI exposure", () => {
     );
     for (const key of exposableKeys) {
       const ai = metaOf(key).ai;
-      if (!ai || ai.exclude || ai.coveredBy) continue;
+      if (!ai || ai.exclude || ai.handTool) continue;
       expect(ai.description?.trim().length).toBeGreaterThan(0);
       expect(ai.description).not.toContain("Read-only");
       for (const ref of extractAiToolPlaceholders({

@@ -99,7 +99,6 @@ The contract surface is a single read procedure in
 
 ```ts
 getDeliveryAttempts: proc({
-  operationType: "query",
   userType: "user",
   access: [notificationAccess.admin],
 })

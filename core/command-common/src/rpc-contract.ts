@@ -134,7 +134,6 @@ export const commandContract = {
       description:
         "Find where a setting lives in Settings (profile, notifications, appearance, API tokens, teams and access, sign-in, secrets, integrations, GitOps, telemetry sources, queue and cache, script packages, satellites, plugins) and which tools change it. Pass a query like 'rotation' or 'retention'; returns deep links you can give the user plus the tool names for each section. Only lists what the caller can change: Organization and Platform pages the caller can merely read are omitted, so an empty result does not mean the setting does not exist.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })

@@ -77,7 +77,6 @@ Declare an `ai` block on the contract procedure. `ai-backend` auto-projects it f
 
 ```ts
 listIncidents: proc({
-  operationType: "query",
   userType: "authenticated",
   access: [incidentAccess.incident.read],
   ai: {
@@ -87,11 +86,11 @@ listIncidents: proc({
 }),
 ```
 
-Three variants exist: `{ effect, description, name?, transports?, core?, projectResult? }`, `{ exclude: "reason" }` and `{ coveredBy: "<tool name>" }`. A dangling `coveredBy`, an invalid block or a name clash with a hand-authored tool is reported at startup and logged as an error.
+Four variants exist: a read tool `{ effect: "read", description, name?, transports?, core?, projectResult? }`, a mutation tool `{ effect: "mutate" | "destructive", description, preview?, ... }`, `{ exclude: "reason" }` and `{ handTool: <AiToolRef> }`. A mutation tool is GENERATED: its dry run validates the input against the procedure schema (all issues at once), renders the `preview` summary and diff (or the first sentence of `description`), and its `execute` calls the procedure as the user with the same access rules. A dangling `handTool`, an invalid block or a name clash with a hand-authored tool is reported at startup and logged as an error. Hand-written tools stay only for cross-procedure workflows (`healthcheck.propose`, `automation.propose`, `dashboards.propose`) and tools with no procedure behind them.
 
 ### Tool names and aliases
 
-A projected tool is named `<pluginId>.<procedureKey>` unless `ai.name` overrides it. Descriptions may refer to a tool as `{{tool:<pluginId>.<procedureKey>}}` or by its overridden name, and both resolve: the registry registers `<pluginId>.<procedureKey>` as an alias of every projected tool, and the `<pluginId>.<procedureKey>` of a procedure that declares `coveredBy` as an alias of the hand-authored tool that covers it. `resolveName` always prefers a real tool name over an alias, so an explicit `ai.name` is never hijacked by another procedure's default spelling.
+A projected tool is named `<pluginId>.<procedureKey>` unless `ai.name` overrides it. Descriptions may refer to a tool as `{{tool:<pluginId>.<procedureKey>}}` or by its overridden name, and both resolve: the registry registers `<pluginId>.<procedureKey>` as an alias of every projected tool, and the `<pluginId>.<procedureKey>` of a procedure that declares `handTool` as an alias of the hand-authored tool that covers it. `resolveName` always prefers a real tool name over an alias, so an explicit `ai.name` is never hijacked by another procedure's default spelling.
 
 ```ts
 registry.register(tool, { aliases: ["healthcheck.getConfigurations"] }); // extra spelling
@@ -108,10 +107,12 @@ Providers and MCP require tool arguments to be a JSON object. A procedure whose 
 `bun run check:ai-exposure` proves every procedure declares its exposure. `bun run check:ai-surface` (`scripts/check-ai-surface.ts`, wired into the PR checks) builds the real tool set the platform serves: every contract projection, plus every plugin's hand-authored tools and guidance instantiated with stubbed services, registered through the production extension-point wiring. It fails on:
 
 - a tool name that is not provider-safe or is registered twice, and an alias that points at no tool;
-- a `<pluginId>.<procedureKey>` of a projected or `coveredBy` procedure that does not resolve;
+- a `<pluginId>.<procedureKey>` of a projected or `handTool` procedure that does not resolve;
+- a recorded tool name or alias (`scripts/fixtures/ai-tool-names.json`) that disappeared, changed effect or now points elsewhere (tool names are stored in memories, skills and conversations; re-record with `--update-tool-names` only after a forward-only data migration);
+- a mutation `preview` whose `current.procedure` or argument does not exist;
 - a `{{tool:...}}` placeholder that resolves to nothing in a tool description, a guidance body or a chat, headless or MCP prompt, and a prompt section gated on a tool that does not exist;
 - a dotted tool name typed as plain text instead of a placeholder, and any placeholder or dotted tool name inside a schema field description (placeholders are not resolved there);
-- a `coveredBy` target that is not a registered hand-authored tool;
+- a `handTool` target that is not a registered hand-authored tool;
 - an input schema that `toInputJsonSchema` (the serializer MCP and chat use) does not turn into a JSON object schema, or an output schema `toJsonSchema` cannot convert;
 - a tool description that claims who approves a write ("a person must approve", "never deletes directly", "confirmation card"), because descriptions are served to MCP clients where no confirmation card exists;
 - a backend package that registers hand-authored tools or guidance but is not instantiated by the guard. Add new registering packages to `HAND_AUTHORED_SOURCES` and `registerHandAuthored` in the script.

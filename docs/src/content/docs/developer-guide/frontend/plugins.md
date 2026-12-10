@@ -435,7 +435,7 @@ const mutation = client.createItem.useMutation({
 });
 ```
 
-> **Note:** Contracts must include `operationType: "query"` or `operationType: "mutation"` in their metadata.
+> **Note:** `proc()` derives the kind from `ai.effect`: a `read` procedure is a query, a `mutate` or `destructive` one a mutation.
 
 #### Imperative `.call`
 
@@ -813,7 +813,7 @@ export const ItemForm = () => {
 };
 ```
 
-> **Note:** Contracts must include `operationType: "query"` or `operationType: "mutation"` in their metadata. Queries expose `.useQuery()`, mutations expose `.useMutation()`.
+> **Note:** `proc()` derives the kind from `ai.effect` (`read` is a query, `mutate` and `destructive` are mutations). Queries expose `.useQuery()`, mutations expose `.useMutation()`.
 
 ## Forms
 

@@ -15,11 +15,11 @@ export interface ContractToolSyncReport {
   registered: string[];
   /** Provider-safe names removed because their procedure or contract is gone. */
   removed: string[];
-  /** `coveredBy` declarations that name no hand-authored tool. */
-  danglingCoveredBy: Array<{
+  /** `handTool` declarations that name no registered hand-authored tool. */
+  danglingHandTools: Array<{
     pluginId: string;
     procedureKey: string;
-    coveredBy: string;
+    handTool: string;
   }>;
   /** Procedures that could not be projected (malformed meta, name clash). */
   invalid: Array<{ pluginId: string; procedureKey: string; reason: string }>;
@@ -44,7 +44,7 @@ interface ProjectedEntry {
  * safe to call repeatedly: a runtime-installed plugin's procedures appear, an
  * uninstalled plugin's tools are removed, and an unchanged procedure is left
  * alone. Hand-authored tools are never touched: a name clash with one is
- * reported, not overwritten, and a `coveredBy` reference must name one.
+ * reported, not overwritten, and a `handTool` reference must name one.
  */
 export function createContractToolSync({
   registry,
@@ -60,7 +60,7 @@ export function createContractToolSync({
 }): ContractToolSync {
   /** Tools this sync owns, by provider-safe registry name. */
   const owned = new Map<string, ProjectedEntry>();
-  /** `<plugin>.<procedureKey>` aliases of `coveredBy` hand-authored tools. */
+  /** `<plugin>.<procedureKey>` aliases of `handTool` hand-authored tools. */
   const coveredAliases = new Set<string>();
 
   return {
@@ -68,7 +68,7 @@ export function createContractToolSync({
       const report: ContractToolSyncReport = {
         registered: [],
         removed: [],
-        danglingCoveredBy: [],
+        danglingHandTools: [],
         invalid: [],
         unresolvedPlaceholders: [],
       };
@@ -150,15 +150,15 @@ export function createContractToolSync({
         }
       }
 
-      // `coveredBy` must name a registered, hand-authored (not projected) tool.
+      // `handTool` must name a registered, hand-authored (not projected) tool.
       // The covered procedure's own `<plugin>.<procedureKey>` becomes an alias of
       // that tool, so a description written against either spelling resolves.
       for (const stale of coveredAliases) registry.removeAlias(stale);
       coveredAliases.clear();
-      for (const declaration of collected.coveredBy) {
-        const target = registry.resolveName(declaration.coveredBy);
+      for (const declaration of collected.handTools) {
+        const target = registry.resolveName(declaration.handTool);
         if (target === undefined || owned.has(target)) {
-          report.danglingCoveredBy.push(declaration);
+          report.danglingHandTools.push(declaration);
           continue;
         }
         const alias = `${declaration.pluginId}.${declaration.procedureKey}`;
@@ -172,9 +172,9 @@ export function createContractToolSync({
           `[ai-backend] cannot expose ${item.pluginId}.${item.procedureKey} as an AI tool: ${item.reason}`,
         );
       }
-      for (const item of report.danglingCoveredBy) {
+      for (const item of report.danglingHandTools) {
         logger?.error(
-          `[ai-backend] ${item.pluginId}.${item.procedureKey} declares ai.coveredBy "${item.coveredBy}" but no such hand-authored tool is registered`,
+          `[ai-backend] ${item.pluginId}.${item.procedureKey} declares ai.handTool "${item.handTool}" but no such hand-authored tool is registered`,
         );
       }
       for (const item of report.unresolvedPlaceholders) {

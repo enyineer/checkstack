@@ -8,10 +8,8 @@ import { catalogHooks } from "./hooks";
 import { and, asc, eq, inArray, ilike, sql } from "drizzle-orm";
 import {
   aiGuidanceExtensionPoint,
-  aiToolExtensionPoint,
   aiSystemScopeExtensionPoint,
 } from "@checkstack/ai-backend";
-import { buildCatalogAiTools } from "./ai/register-ai-tools";
 import { buildCatalogGuidance } from "./ai/guidance";
 import { systemHubExtensionPoint } from "./system-hub/extension-point";
 import { createSystemHubRegistry } from "./system-hub/registry";
@@ -671,11 +669,6 @@ export default createBackendPlugin({
         });
         rpc.registerRouter(catalogRouter, catalogContract);
 
-        // Register this plugin's AI tools (system + group + membership) into
-        // the AI registry via the extension point - owned here, not in
-        // ai-backend. The tools go through the USER-SCOPED client passed at
-        // call time, so handler-side authorization is enforced exactly as a
-        // direct UI/RPC call.
         // Who may READ a catalog system / group, for notification groups tied
         // to them (listing, subscribing, and dispatch fan-out).
         env
@@ -684,10 +677,6 @@ export default createBackendPlugin({
             createCatalogNotificationAccessResolver({ authClient }),
           );
 
-        const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
-        for (const tool of buildCatalogAiTools()) {
-          aiToolExt.register(tool);
-        }
         // The access rules that gate a catalog system, so the AI platform can
         // authorize `system`-scoped memories without importing catalog.
         env

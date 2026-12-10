@@ -259,7 +259,6 @@ export const authContract = {
       description:
         "List the access rule ids the current caller holds, plus whether they belong to any team. Use this to check what the caller is allowed to do before attempting a change.",
     },
-    operationType: "query",
     userType: "public",
     access: [],
   }).output(
@@ -283,7 +282,6 @@ export const authContract = {
       description:
         "Get the profile (id, name, email) of the user making this request.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(
@@ -301,7 +299,6 @@ export const authContract = {
       description:
         "Change the name or email of the user making this request. Only the caller's own profile can be changed; use {{tool:auth.updateUserRoles}} for other users' roles.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
@@ -449,7 +446,6 @@ export const authContract = {
       description:
         "List the signed-in user's own personal access tokens (API tokens): name, prefix, expiry, last use and whether each is active, expired or revoked. Never returns token secrets.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
     accessNote: {
@@ -466,7 +462,6 @@ export const authContract = {
       description:
         "Revoke one of the signed-in user's own personal access tokens (API tokens) by id from {{tool:auth.listPersonalAccessTokens}}. Anything using the token stops working immediately. Cannot be undone.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
     accessNote: {
@@ -489,7 +484,6 @@ export const authContract = {
         "List all users with their roles and account details. Use this to find a user id for {{tool:auth.updateUserRoles}}, {{tool:auth.deleteUser}} or team membership changes; needs the user-read permission.",
       core: true,
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.users.read],
   })
@@ -525,7 +519,6 @@ export const authContract = {
       description:
         "Search the user directory by name or email and return id, name and email. Use this to find a user id before adding them to a team with {{tool:auth.addUserToTeam}}; limited to team administrators.",
     },
-    operationType: "query",
     userType: "user",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -562,7 +555,6 @@ export const authContract = {
       description:
         "Resolve resource ids of one type (for example grant targets from {{tool:auth.listSubjectRelations}}) to their display names.",
     },
-    operationType: "query",
     userType: "user",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -606,7 +598,6 @@ export const authContract = {
       description:
         "Search resources of a type by name to find the id for a team grant. Get valid resource types from {{tool:auth.getResourceKinds}}.",
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.teams.manage],
   })
@@ -639,7 +630,6 @@ export const authContract = {
       description:
         "Search resources of a type by name, limited to the ones the caller may share with other teams (an Owner of the resource, or an administrator). Use it to find the id for {{tool:auth.writeRelation}}. Get valid resource types from {{tool:auth.getResourceKinds}}.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
     accessNote: {
@@ -685,7 +675,6 @@ export const authContract = {
       description:
         "Permanently delete a user account and its memberships. Find the user id with {{tool:auth.getUsers}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.users.manage],
   })
@@ -744,7 +733,6 @@ export const authContract = {
       description:
         "Replace the full set of roles assigned to a user. Pass every role id the user should have afterwards; list roles with {{tool:auth.getRoles}} and users with {{tool:auth.getUsers}}. Callers cannot hand out access they do not hold themselves.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.users.manage],
   })
@@ -832,7 +820,6 @@ export const authContract = {
       description:
         "List all roles with their kind (preset, custom or anonymous), base preset, capabilities (added, removed and effective) and the access rules each grants. Presets (Viewer, Responder, Editor, Admin) are built in and read-only. Use this to find role ids for {{tool:auth.updateUserRoles}} or {{tool:auth.updateCustomRole}}.",
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.roles.read],
   }).output(z.array(RoleDtoSchema)),
@@ -843,7 +830,6 @@ export const authContract = {
       description:
         "List every capability on this instance, grouped by feature, with its level (view, operate, edit, admin), what it requires, whether guests may hold it, and the access rules it grants. Also returns the presets (Viewer, Responder, Editor, Admin) with their computed capability ids and the guest presets (for example Status overview). Use the ids to design a role with {{tool:auth.previewRoleChange}} and the role proposal tool.",
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.roles.read],
   }).output(CapabilityCatalogSchema),
@@ -854,7 +840,6 @@ export const authContract = {
       description:
         "Explain why a user, application, guest, role or team can or cannot do something. The target is a capability (from {{tool:auth.getCapabilities}}), a procedure (<plugin id>.<procedure name>) with its input, or an object (type, id and action read, operate, manage or share). Returns allowed or denied with every source (role, the team's role on the object, the team's role on a system the object is attached to, public) and every blocker (private marker, missing rule, missing role), and when denied the smallest fix. Ids come from {{tool:auth.getUsers}}, {{tool:auth.getRoles}}, {{tool:auth.getTeams}} and {{tool:auth.getApplications}}. Use it before changing a role or a team grant.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
     accessNote: {
@@ -874,7 +859,6 @@ export const authContract = {
       description:
         "Dry run of creating or changing a role. Pass roleId (from {{tool:auth.getRoles}}) to change a role, or omit it for a new custom role, plus the draft: basePreset, addedCapabilities, removedCapabilities, extraRules. Returns every validation issue at once (each with a path and a fix), the capabilities and rules gained and lost, how many users and applications are affected, and warnings (admin-level capabilities, guest role). Nothing is saved.",
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.roles.read],
   })
@@ -887,7 +871,6 @@ export const authContract = {
       description:
         "List every access rule that can be granted to a role, with descriptions. Use the ids when creating or updating a role.",
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.roles.read],
   }).output(z.array(AccessRuleDtoSchema)),
@@ -909,7 +892,6 @@ export const authContract = {
       description:
         "Create a custom role from a base preset (none, viewer, responder, editor) plus added and removed capabilities from {{tool:auth.getCapabilities}}. Callers can only grant capabilities they hold themselves. Check the draft first with {{tool:auth.previewRoleChange}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.roles.manage],
   })
@@ -938,7 +920,6 @@ export const authContract = {
       description:
         "Change a custom role (or the Anonymous role): name, description, base preset, added and removed capabilities, extra rules. Fields you leave out keep their value; lists you send replace the current list. Presets (Viewer, Responder, Editor, Admin) are read-only. Read the role with {{tool:auth.getRoles}} and check the change with {{tool:auth.previewRoleChange}} first. Callers can only grant capabilities they hold themselves.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.roles.manage],
   })
@@ -976,7 +957,6 @@ export const authContract = {
       description:
         "Permanently delete a role. Users holding it lose the access it granted. Find the role id with {{tool:auth.getRoles}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.roles.manage],
   })
@@ -998,7 +978,6 @@ export const authContract = {
       description:
         "List the authentication strategies (credential login, OAuth, LDAP, SAML and so on) with their enabled state, config schema and redacted config. Secret values are never returned.",
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.strategies],
   }).output(z.array(StrategyDtoSchema)),
@@ -1019,7 +998,6 @@ export const authContract = {
       description:
         "Enable or disable an authentication strategy and optionally replace its configuration. Read the current state and schema with {{tool:auth.getStrategies}} first; disabling the wrong strategy can lock users out.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.strategies],
   })
@@ -1124,7 +1102,6 @@ export const authContract = {
       description:
         "Check whether the Checkstack MCP server is enabled, so external agents such as Claude Code can connect to it. The user finds setup instructions under Profile, Connect an AI agent.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(z.object({ enabled: z.boolean() })),
@@ -1286,7 +1263,6 @@ export const authContract = {
       description:
         "List service-account applications with their roles, creator and last-used time. Secrets are never returned. Use this to find an application id.",
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.applications],
   }).output(
@@ -1320,7 +1296,6 @@ export const authContract = {
         "Create an application (a service account with its own roles). The generated secret is redacted from the result; the operator reveals or regenerates it in the admin UI. Give the roles afterwards with {{tool:auth.updateApplication}}; find existing ones with {{tool:auth.getApplications}}.",
       projectResult: projectCreatedApplicationForModel,
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.applications],
   })
@@ -1363,7 +1338,6 @@ export const authContract = {
       description:
         "Change an application's name, description or roles. Find the id with {{tool:auth.getApplications}}; the roles list replaces the existing set.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.applications],
   })
@@ -1398,7 +1372,6 @@ export const authContract = {
       description:
         "Permanently delete an application; automations and clients using its secret stop working. Find the id with {{tool:auth.getApplications}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.applications],
   })
@@ -1509,7 +1482,6 @@ export const authContract = {
       description:
         "List the applications the caller may bind as an automation service account (those whose access is a subset of the caller's). Set includeAccessRules to also return each application's effective rules.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   })
@@ -1552,7 +1524,6 @@ export const authContract = {
         "List the teams the caller can see with member counts, how many systems each looks after and whether the caller manages each. Use this to find team ids.",
       core: true,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1583,7 +1554,6 @@ export const authContract = {
       description:
         "Get one team with its members and managers. Find the team id with {{tool:auth.getTeams}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1623,7 +1593,6 @@ export const authContract = {
       description:
         "Create a team with a name and optional description and return its id. Add members with {{tool:auth.addUserToTeam}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
   })
@@ -1648,7 +1617,6 @@ export const authContract = {
       description:
         "Change a team's name or description. Find the team id with {{tool:auth.getTeams}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1684,7 +1652,6 @@ export const authContract = {
       description:
         "Permanently delete a team, including its members, managers and resource grants. Find the team id with {{tool:auth.getTeams}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
   })
@@ -1719,7 +1686,6 @@ export const authContract = {
       description:
         "Add a user to a team as a member. Find the user id with {{tool:auth.searchUsers}} and the team id with {{tool:auth.getTeams}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1748,7 +1714,6 @@ export const authContract = {
       description:
         "Remove a user from a team, revoking the access the team grants them. Find members with {{tool:auth.getTeam}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1778,7 +1743,6 @@ export const authContract = {
       description:
         "Make a team member a manager of the team so they can administer it. Find ids with {{tool:auth.getTeam}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1807,7 +1771,6 @@ export const authContract = {
       description:
         "Remove a user's manager role on a team. Find managers with {{tool:auth.getTeam}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1836,7 +1799,6 @@ export const authContract = {
       description:
         "List which teams hold viewer, editor or owner access on one resource and whether it is public. Resource types come from {{tool:auth.getResourceKinds}}; the object id comes from the owning plugin's list tool.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1875,7 +1837,6 @@ export const authContract = {
       description:
         "Like {{tool:auth.listObjectRelations}} but for many resources of one type in a single call. Use this to show owners across a list.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1942,7 +1903,6 @@ export const authContract = {
       description:
         "Grant a team viewer or editor access on a resource, replacing any relation the team already has there. Teams come from {{tool:auth.getTeams}}; requires manage rights on the resource.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
     // Sharing a resource with other teams is the OWNER's act (an editor
@@ -1982,7 +1942,6 @@ export const authContract = {
       description:
         "Remove all of a team's access relations on a resource, revoking the team's access to it. Inspect current grants with {{tool:auth.listObjectRelations}}; requires manage rights on the resource.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
     // Sharing a resource with other teams is the OWNER's act (an editor
@@ -2024,7 +1983,6 @@ export const authContract = {
       description:
         "Mark a resource as public (visible by global permissions) or private (visible only to teams with a grant). Check the current state with {{tool:auth.listObjectRelations}}; requires manage rights on the resource.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
     // Sharing a resource with other teams is the OWNER's act (an editor
@@ -2057,7 +2015,6 @@ export const authContract = {
       description:
         "Check whether the caller may change the team access of a resource, that is whether {{tool:auth.writeRelation}} would be accepted.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
@@ -2076,7 +2033,6 @@ export const authContract = {
       description:
         "List the teams the caller belongs to, and the teams the caller manages (a manager is not necessarily a member).",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   }).output(
@@ -2099,7 +2055,6 @@ export const authContract = {
       description:
         "List every resource grant a team holds, with object type, id and relation. Find the team with {{tool:auth.getTeams}}; resolve grant names with {{tool:auth.resolveResourceNames}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -2135,7 +2090,6 @@ export const authContract = {
       description:
         "Count the things a team also covers through its systems: for each resource type that follows a system (incidents, maintenances, health checks, SLOs, streams, dashboards, status pages, dependencies) how many are attached to the systems the team holds a role on. Find the team with {{tool:auth.getTeams}}; list the systems themselves with {{tool:auth.listSubjectRelations}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -2173,7 +2127,6 @@ export const authContract = {
       description:
         "List the resource types that can be granted to teams, with labels and whether teams can hold a create capability for them.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
   }).output(
@@ -2205,7 +2158,6 @@ export const authContract = {
       description:
         "Given a resource type and ids, return the ids of the teams the caller manages that hold a grant on them.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
@@ -2244,7 +2196,6 @@ export const authContract = {
       description:
         "Allow or forbid a team from creating resources of a type (the create capability). Types come from {{tool:auth.getResourceKinds}}; teams from {{tool:auth.getTeams}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
   })
@@ -2270,7 +2221,6 @@ export const authContract = {
       description:
         "List the resource types a team may create. Find the team with {{tool:auth.getTeams}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -2301,7 +2251,6 @@ export const authContract = {
       description:
         "Check whether the caller may create resources of a type, optionally under a parent type.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
@@ -2351,7 +2300,6 @@ export const authContract = {
       description:
         "List the resource types the caller can manage through team grants.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   }).output(z.object({ types: z.array(z.string()) })),
@@ -2369,7 +2317,6 @@ export const authContract = {
       description:
         "List the resource types the caller holds team grants on, at read, operate or manage level. Includes types that follow a system (incidents, maintenances, ...) when the caller's team has the role on any system.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
@@ -2407,7 +2354,6 @@ export const authContract = {
       description:
         "Given a resource type, ids and an action (read, operate, manage or share), return which of those ids the caller can access through a team role, directly or inherited from the systems they are attached to.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })

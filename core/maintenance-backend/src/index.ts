@@ -28,7 +28,6 @@ import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 import { registerMaintenanceStatusWidgets } from "./status-page-widget";
 import { inArray, ilike } from "drizzle-orm";
-import { aiToolExtensionPoint } from "@checkstack/ai-backend";
 import {
   createSystemAccessResolver,
   createTriageChangeNotifier,
@@ -38,7 +37,6 @@ import {
   withTriageNotify,
 } from "@checkstack/triage-backend";
 import { createMaintenanceTimelineProvider } from "./triage-timeline";
-import { buildMaintenanceAiTools } from "./ai/register-ai-tools";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
@@ -260,14 +258,6 @@ export default createBackendPlugin({
           await cache.invalidateForMutation(change);
           await hubSignals.broadcast(MAINTENANCE_UPDATED, change);
         };
-
-        // Register this plugin's AI tools (create/update/delete/addUpdate/
-        // close/addLink/removeLink) into the AI registry via the extension
-        // point - owned here, not in ai-backend.
-        const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
-        for (const tool of buildMaintenanceAiTools()) {
-          aiToolExt.register(tool);
-        }
 
         // Contribute in-progress maintenance windows to triage (Home + the AI
         // `system.issues` tool). Read GLOBALLY from the shared maintenance

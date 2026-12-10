@@ -34,7 +34,6 @@ export const integrationContract = {
       description:
         "List the registered integration providers (Jira, webhook, Teams and so on) that can have connections. Use the provider id with {{tool:integration.listConnections}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [integrationAccess.read],
   }).output(z.array(IntegrationProviderInfoSchema)),
@@ -72,7 +71,6 @@ export const integrationContract = {
       description:
         "List the saved connections of one provider with a redacted config preview (secret fields removed). Find provider ids with {{tool:integration.listProviders}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     // Read level: the preview is redacted (secret fields removed), so a viewer
     // sees the integrations page read-only.
@@ -99,7 +97,6 @@ export const integrationContract = {
       description:
         "List just the id and name of each connection of a provider, with no config. Use this to find the connectionId to wire into an integration action.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [integrationAccess.read],
   })
@@ -118,7 +115,6 @@ export const integrationContract = {
       description:
         "Get one saved connection with a redacted config preview (secret fields removed). Find connection ids with {{tool:integration.listConnections}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [integrationAccess.read],
   })
@@ -150,7 +146,6 @@ export const integrationContract = {
       description:
         "Create a provider connection from a config validated against the provider's schema. Find provider ids with {{tool:integration.listProviders}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [integrationAccess.manage],
   })
@@ -178,7 +173,6 @@ export const integrationContract = {
       description:
         "Update a connection's name or config. Secret fields that are omitted keep their stored value. Find connection ids with {{tool:integration.listConnections}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [integrationAccess.manage],
   })
@@ -206,7 +200,6 @@ export const integrationContract = {
       description:
         "Delete a provider connection. Automations that use it will stop working. Find connection ids with {{tool:integration.listConnections}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [integrationAccess.manage],
   })
@@ -273,7 +266,6 @@ export const integrationContract = {
       description:
         "Resolve the valid values for a dynamic config field (Jira projects, issue types and so on) from the live provider. Callable without integration admin rights; returns labels and values only.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [integrationAccess.read],
   })

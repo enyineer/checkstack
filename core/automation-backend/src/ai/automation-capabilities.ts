@@ -1,7 +1,9 @@
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   AutomationApi,
-  automationAccess } from "@checkstack/automation-common";
+  automationAccess,
+  automationAiTools,
+} from "@checkstack/automation-common";
 import {
   type GetCapabilitySchemaOutput,
   type ListCapabilitiesOutput,
@@ -128,7 +130,7 @@ export function createAutomationListCapabilitiesTool(): RegisteredAiTool<
   ListCapabilitiesOutput
 > {
   return {
-    name: "automation.listCapabilities",
+    name: automationAiTools.listCapabilities.name,
     description:
       "List the available automation capability kinds: triggers, actions and artifact types. These are automation capabilities, not health-check ones ({{tool:healthcheck.listCapabilities}} lists those). Returns each kind's id, name, short description, and a compact config summary (field names + types + required). The summary is omitted for large catalogs (truncated=true) - pull one kind's full schema with {{tool:automation.getCapabilitySchema}} before configuring it.",
     effect: "read",

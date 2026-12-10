@@ -18,7 +18,6 @@ import { z } from "zod";
  */
 export const apiDocsContract = {
   getOverview: proc({
-    operationType: "query",
     userType: "authenticated",
     access: [apiDocsAccess.view],
     ai: {
@@ -35,7 +34,6 @@ export const apiDocsContract = {
     .output(ApiOverviewSchema),
 
   searchEndpoints: proc({
-    operationType: "query",
     userType: "authenticated",
     access: [apiDocsAccess.view],
     ai: {
@@ -56,7 +54,6 @@ export const apiDocsContract = {
     .output(SearchEndpointsOutputSchema),
 
   getEndpoint: proc({
-    operationType: "query",
     userType: "authenticated",
     access: [apiDocsAccess.view],
     ai: {

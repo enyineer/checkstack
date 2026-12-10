@@ -4,7 +4,6 @@ import { incidentsOpenedCounter } from "./usage-counter";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { inArray, ilike } from "drizzle-orm";
-import { aiToolExtensionPoint } from "@checkstack/ai-backend";
 import {
   createSystemAccessResolver,
   createTriageChangeNotifier,
@@ -62,7 +61,6 @@ import {
   incidentArtifactType,
   incidentTriggers,
 } from "./automations";
-import { buildIncidentAiTools } from "./ai/register-ai-tools";
 import {
   createIncidentTaskSource,
   createIncidentTriageSource,
@@ -250,14 +248,6 @@ export default createBackendPlugin({
           eventBus,
         })) {
           automationActions.register(action);
-        }
-
-        // Register this plugin's AI tools (create/update/delete/addUpdate/
-        // resolve/addLink/removeLink) into the AI registry via the extension
-        // point - owned here, not in ai-backend.
-        const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
-        for (const tool of buildIncidentAiTools()) {
-          aiToolExt.register(tool);
         }
 
 

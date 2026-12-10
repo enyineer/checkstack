@@ -8,7 +8,9 @@ import {
 } from "@checkstack/backend-api";
 import {
   HealthCheckApi,
-  healthCheckAccess } from "@checkstack/healthcheck-common";
+  healthCheckAccess,
+  healthcheckAiTools,
+} from "@checkstack/healthcheck-common";
 import {
   type GetCapabilitySchemaOutput,
   type ListCapabilitiesOutput,
@@ -130,7 +132,7 @@ export function createHealthcheckListCapabilitiesTool(): RegisteredAiTool<
   ListCapabilitiesOutput
 > {
   return {
-    name: "healthcheck.listCapabilities",
+    name: healthcheckAiTools.listCapabilities.name,
     description:
       "List the available health-check capability kinds: strategies and collectors. These are health-check capabilities, not automation ones ({{tool:automation.listCapabilities}} lists those). Returns each kind's id, name, short description, and a compact config summary (field names + types + required). The summary is omitted for large catalogs (truncated=true) - pull one kind's full schema with {{tool:healthcheck.getCapabilitySchema}} before configuring it.",
     effect: "read",

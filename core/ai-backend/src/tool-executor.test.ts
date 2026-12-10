@@ -17,7 +17,6 @@ import { stubRpcClient } from "@checkstack/test-utils-backend";
 const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
 
 const listIncidents = proc({
-  operationType: "query",
   userType: "authenticated",
   access: [incidentRead],
   ai: { effect: "read", description: "List incidents." },
@@ -257,7 +256,6 @@ describe("executeTool", () => {
 
   test("z.coerce.date() inputs accept the model's ISO string and reach the router as a Date", async () => {
     const coerceProc = proc({
-      operationType: "query",
       userType: "authenticated",
       access: [incidentRead],
       ai: { effect: "read", description: "Daily trend." },

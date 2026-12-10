@@ -7,7 +7,9 @@ import {
   dashboardsAccess,
   type Dashboard,
   type Panel,
-  describePublicAccessGap } from "@checkstack/dashboards-common";
+  describePublicAccessGap,
+  dashboardsAiTools,
+} from "@checkstack/dashboards-common";
 import type { AiFieldDiff, AiProposalPreview } from "@checkstack/ai-common";
 import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
 import type { BuildingBlocksRegistry } from "../building-blocks";
@@ -192,7 +194,7 @@ export function createDashboardsProposeTool({
   baseUrl?: () => string;
 }): RegisteredAiTool<DashboardsProposeInput, DashboardsProposeResult> {
   return {
-    name: "dashboards.propose",
+    name: dashboardsAiTools.propose.name,
     description:
       "Create a dashboard, or edit one (pass dashboardId), from a drafted list of panels. First call {{tool:dashboards.getBuildingBlocks}} for the panel types, data sources and their query fields, and use the discovery tools it names to find real ids (never invent ids). For an edit, read the dashboard with {{tool:dashboards.getDashboard}} and send the complete new panel list. The draft is validated (known panel types and data sources, valid queries and options, panels inside the 24-column grid without overlaps) and an invalid draft is rejected with every problem listed. A system dashboard sets systemId (from {{tool:catalog.listSystems}}); a global or home dashboard omits it and sets systemId on each query instead. Once applied, the result has the URL to open it in a browser tool and check it visually ({{tool:dashboards.inspect}} gives the same for any dashboard).",
     effect: "mutate",
