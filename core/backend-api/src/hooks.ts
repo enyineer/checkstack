@@ -105,7 +105,16 @@ export const coreHooks = {
    */
   pluginDeregistered: defineHook({
     id: "core.plugin.deregistered",
-    payload: z.object({ pluginId: z.string() }),
+    payload: z.object({
+      /** The deregistered PACKAGE name. */
+      pluginId: z.string(),
+      /**
+       * True when the package is a runtime-installed frontend remote
+       * (`checkstack.type` `frontend` or `plugin`). Read from the shared
+       * `plugins` row, so every pod agrees.
+       */
+      hasFrontendRemote: z.boolean().optional(),
+    }),
   }),
 
   /**
@@ -147,7 +156,15 @@ export const coreHooks = {
    */
   pluginInstalled: defineHook({
     id: "core.plugin.installed",
-    payload: z.object({ pluginId: z.string() }),
+    payload: z.object({
+      /** The installed PACKAGE name. */
+      pluginId: z.string(),
+      /**
+       * True when the package is a runtime-installed frontend remote
+       * (`checkstack.type` `frontend` or `plugin`), now served to browsers.
+       */
+      hasFrontendRemote: z.boolean().optional(),
+    }),
   }),
 } as const;
 

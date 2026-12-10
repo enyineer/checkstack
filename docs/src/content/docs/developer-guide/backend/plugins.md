@@ -546,10 +546,10 @@ Every emitted hook carries the actor that caused it (`user`, `application`, `ser
 | `pluginsReady` | none | Instance-local: every plugin's `afterPluginsReady` completed at boot |
 | `pluginInstallationRequested` | `{ pluginId, pluginPath }` | Install broadcast |
 | `pluginInstalling` | `{ pluginId }` | Instance-local: loading on this instance |
-| `pluginInstalled` | `{ pluginId }` | A plugin is fully loaded |
+| `pluginInstalled` | `{ pluginId, hasFrontendRemote? }` | A package is installed and loaded on this pod; `pluginId` is the package name and `hasFrontendRemote` is true for a `frontend` or single-package `plugin` runtime package (it drives the browser signal) |
 | `pluginDeregistrationRequested` | `{ pluginId, deleteSchema }` | Deregistration broadcast |
 | `pluginDeregistering` | `{ pluginId, reason }` | Instance-local: cleanup on this instance |
-| `pluginDeregistered` | `{ pluginId }` | A plugin is fully removed |
+| `pluginDeregistered` | `{ pluginId, hasFrontendRemote? }` | A package is fully removed; `hasFrontendRemote` is read from the shared `plugins` row before teardown |
 | `platformShutdown` | `{ reason }` | The platform is shutting down |
 
 Two of these (`pluginInitialized`, `accessRulesRegistered`) are emitted inside the plugin loader during boot, with a deliberate failure policy: see [Plugin boot-time hook policy](/checkstack/developer-guide/backend/plugin-hook-policy/).
