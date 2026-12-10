@@ -21,7 +21,6 @@ export * from "./render-templatable-config";
 export * from "./config-service";
 export * from "zod";
 export * from "./config-versioning";
-export * from "./stored-config";
 // `autoAuthMiddleware` and `correlationMiddleware` are deliberately NOT
 // re-exported: routers get them through `implementContract` / `rpc.implement`.
 export {

@@ -40,3 +40,5 @@ export * from "./settings-gate-text";
 export * from "./time-range";
 export * from "./usable-gate";
 export * from "./trim-slashes";
+export * from "./stored-config";
+export * from "./config-versioning";

@@ -8,8 +8,8 @@ import { z } from "zod";
 import {
   Versioned,
   assertMigrationChainFromV1,
-  type Migration,
 } from "./config-versioning";
+import type { Migration } from "./migration";
 
 // A v1 config: a single object schema, no migrations.
 const v1Schema = z.object({
