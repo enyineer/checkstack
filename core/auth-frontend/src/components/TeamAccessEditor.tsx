@@ -124,7 +124,6 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
     data: relations,
     isLoading: relationsLoading,
     isError: relationsError,
-    refetch: refetchRelations,
   } = authClient.listObjectRelations.useQuery(
     { objectType: resourceType, objectId: resourceId },
     { enabled: expanded && !!resourceId },
@@ -224,7 +223,6 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
     toast: { ok: "Team access updated", fail: "Failed to update access" },
     onSuccess: () => {
       setSelectedTeamId("");
-      void refetchRelations();
       onChange?.();
     },
   });
@@ -232,7 +230,6 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
   const removeAccessMutation = authClient.removeRelation.useMutation({
     toast: { ok: "Team access removed", fail: "Failed to remove access" },
     onSuccess: () => {
-      void refetchRelations();
       onChange?.();
     },
   });
@@ -240,7 +237,6 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
   const setSettingsMutation = authClient.setObjectPublic.useMutation({
     toast: { fail: "Failed to update settings" },
     onSuccess: () => {
-      void refetchRelations();
       onChange?.();
     },
   });

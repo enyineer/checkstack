@@ -67,7 +67,6 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   const {
     data: applications = [],
     isLoading: loading,
-    refetch: refetchApplications,
   } = authClient.getApplications.useQuery(
     {},
     { enabled: canManageApplications },
@@ -85,22 +84,15 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         secret: result.secret,
         applicationName: result.application.name,
       });
-      void refetchApplications();
     },
   });
 
   const updateApplicationMutation = authClient.updateApplication.useMutation({
     toast: { fail: "Failed to update application" },
-    onSuccess: () => {
-      void refetchApplications();
-    },
   });
 
   const deleteApplicationMutation = authClient.deleteApplication.useMutation({
     toast: { ok: "Application deleted successfully", fail: "Failed to delete application" },
-    onSuccess: () => {
-      void refetchApplications();
-    },
   });
 
   const regenerateSecretMutation =

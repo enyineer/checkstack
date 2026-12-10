@@ -39,7 +39,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   // is seeded from this query exactly once via `useInitOnceForKey` below,
   // so a stale-while-revalidate cache hit can never race the one-shot init.
   const { data: pluginsList } = queueClient.getPlugins.useQuery();
-  const { data: configuration, refetch: refetchConfig } =
+  const { data: configuration } =
     queueClient.getConfiguration.useQuery(undefined, { gcTime: 0 });
   const updateConfigMutation = queueClient.updateConfiguration.useMutation();
 
@@ -66,7 +66,6 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         config,
       });
       toast.success("Configuration saved successfully!");
-      refetchConfig();
     } catch (error) {
       toastError(toast, "Failed to save queue configuration", error);
     }

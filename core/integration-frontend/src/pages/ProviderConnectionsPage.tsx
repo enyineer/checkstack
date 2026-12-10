@@ -89,7 +89,6 @@ export const ProviderConnectionsPage = () => {
   const {
     data: connections = [],
     isLoading: connectionsLoading,
-    refetch: refetchConnections,
   } = client.listConnections.useQuery(
     { providerId: providerId ?? "" },
     { enabled: !!providerId },
@@ -146,7 +145,6 @@ export const ProviderConnectionsPage = () => {
   // so a viewer (read) sees the list without any edit control.
   const createMutation = client.createConnection.useGatedMutation({
     onSuccess: () => {
-      void refetchConnections();
       setCreateDialogOpen(false);
       setFormName("");
       setFormConfig({});
@@ -161,7 +159,6 @@ export const ProviderConnectionsPage = () => {
 
   const updateMutation = client.updateConnection.useGatedMutation({
     onSuccess: () => {
-      void refetchConnections();
       setEditDialogOpen(false);
       setSelectedConnection(undefined);
       toast.success("Connection updated successfully");
@@ -175,9 +172,6 @@ export const ProviderConnectionsPage = () => {
 
   const deleteMutation = client.deleteConnection.useGatedMutation({
     toast: { ok: "Connection deleted", fail: "Failed to delete connection" },
-    onSuccess: () => {
-      void refetchConnections();
-    },
   });
 
   const testMutation = client.testConnection.useGatedMutation({

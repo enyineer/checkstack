@@ -36,7 +36,7 @@ export const PlatformDefaultsDialog: React.FC<PlatformDefaultsDialogProps> = ({
 }) => {
   const client = usePluginClient(HealthCheckApi);
 
-  const { data, isLoading, refetch } =
+  const { data, isLoading } =
     client.getPlatformNotificationDefaults.useQuery(undefined, {
       enabled: open,
     });
@@ -44,7 +44,6 @@ export const PlatformDefaultsDialog: React.FC<PlatformDefaultsDialogProps> = ({
   const setMutation = client.setPlatformNotificationDefaults.useMutation({
     toast: { ok: "Platform notification defaults saved", fail: "Failed to save defaults" },
     onSuccess: () => {
-      void refetch();
       onOpenChange(false);
     },
   });

@@ -191,8 +191,6 @@ function DependencyMapContent() {
   const createMutation = depClient.createDependency.useMutation({
     onSuccess: () => {
       toast.success("Dependency created");
-      void refetchDeps();
-      void refetchWarnings();
     },
     onError: (error) => {
       const message =
@@ -214,8 +212,6 @@ function DependencyMapContent() {
     toast: { ok: "Dependency updated", fail: "Failed to update" },
     onSuccess: () => {
       setSelectedEdge(undefined);
-      void refetchDeps();
-      void refetchWarnings();
     },
   });
 
@@ -224,8 +220,6 @@ function DependencyMapContent() {
     toast: { ok: "Dependency deleted", fail: "Failed to delete" },
     onSuccess: () => {
       setSelectedEdge(undefined);
-      void refetchDeps();
-      void refetchWarnings();
     },
   });
 

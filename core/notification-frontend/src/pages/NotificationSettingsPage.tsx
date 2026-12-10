@@ -65,14 +65,12 @@ function UserChannelsSection() {
   const {
     data: userChannels = [],
     isLoading: channelsLoading,
-    refetch: refetchChannels,
   } = notificationClient.getUserDeliveryChannels.useQuery({});
 
   const setUserPreferenceMutation =
     notificationClient.setUserDeliveryPreference.useMutation({
       toast: { ok: "Updated notification channel", fail: "Failed to update preference" },
       onSuccess: () => {
-        void refetchChannels();
         setChannelSaving(undefined);
       },
       onError: () => {
@@ -84,7 +82,6 @@ function UserChannelsSection() {
     notificationClient.unlinkDeliveryChannel.useMutation({
       toast: { ok: "Disconnected notification channel", fail: "Failed to disconnect" },
       onSuccess: () => {
-        void refetchChannels();
         setChannelSaving(undefined);
       },
       onError: () => {

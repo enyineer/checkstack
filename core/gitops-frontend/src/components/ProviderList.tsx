@@ -67,14 +67,12 @@ export const ProviderList = () => {
   const {
     data: providers,
     isLoading,
-    refetch,
   } = client.listProviders.useQuery({});
 
   const createMutation = client.createProvider.useMutation({
     toast: { ok: "Provider created successfully", fail: "Failed to create provider" },
     onSuccess: () => {
       setIsEditorOpen(false);
-      void refetch();
     },
   });
 
@@ -83,15 +81,11 @@ export const ProviderList = () => {
     onSuccess: () => {
       setIsEditorOpen(false);
       setEditingProvider(undefined);
-      void refetch();
     },
   });
 
   const deleteMutation = client.deleteProvider.useMutation({
     toast: { ok: "Provider deleted successfully", fail: "Failed to delete provider" },
-    onSuccess: () => {
-      void refetch();
-    },
   });
   const requestDelete = async (provider: { id: string; target: string }) => {
     const confirmed = await confirm({
@@ -107,9 +101,6 @@ export const ProviderList = () => {
   // provider they cannot edit.
   const syncMutation = client.triggerSync.useGatedMutation({
     toast: { ok: "Sync triggered successfully", fail: "Failed to trigger sync" },
-    onSuccess: () => {
-      void refetch();
-    },
   });
 
   const handleSave = (data: {

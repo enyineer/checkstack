@@ -281,7 +281,7 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
       { staleTime: 30_000 },
     );
 
-  const { data: mutes = [], refetch: refetchMutes } =
+  const { data: mutes = [] } =
     anomalyClient.listAnomalyNotificationMutes.useQuery(
       { systemId: system.id },
       { staleTime: 30_000 },
@@ -307,18 +307,12 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
   const isSystemMuted = mutedFields.has("");
 
   const muteMutation = anomalyClient.muteAnomalyNotification.useMutation({
-    onSuccess: () => {
-      void refetchMutes();
-    },
     onError: () => {
       toast.error("Failed to mute notifications");
     },
   });
 
   const unmuteMutation = anomalyClient.unmuteAnomalyNotification.useMutation({
-    onSuccess: () => {
-      void refetchMutes();
-    },
     onError: () => {
       toast.error("Failed to unmute notifications");
     },

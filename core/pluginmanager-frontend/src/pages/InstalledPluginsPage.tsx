@@ -44,7 +44,7 @@ const InstalledPluginsPageContent: React.FC = () => {
   const view = accessApi.useAccess(pluginManagerAccess.view);
   const manageAccess = accessApi.useAccess(pluginManagerAccess.manage);
 
-  const { data, isLoading, refetch } = client.list.useQuery();
+  const { data, isLoading } = client.list.useQuery();
 
   const [target, setTarget] = useState<InstalledPlugin | undefined>();
   const [deleteSchema, setDeleteSchema] = useState(true);
@@ -62,7 +62,6 @@ const InstalledPluginsPageContent: React.FC = () => {
         }`, fail: "Failed to uninstall plugin" },
     onSuccess: () => {
       setTarget(undefined);
-      refetch();
     },
   });
 

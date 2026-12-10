@@ -59,7 +59,6 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
   const {
     data: contacts = [],
     isLoading: contactsLoading,
-    refetch: refetchContacts,
   } = catalogClient.listSystemContacts.useQuery({ systemId });
 
   // Fetch users for selection (only if user has permission)
@@ -75,16 +74,12 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
       setSelectedUserId("");
       setMailboxEmail("");
       setLabel("");
-      void refetchContacts();
     },
   });
 
   // Remove contact mutation
   const removeContactMutation = catalogClient.removeSystemContact.useMutation({
     toast: { ok: "Contact removed", fail: "Failed to remove contact" },
-    onSuccess: () => {
-      void refetchContacts();
-    },
   });
 
   const handleAddUserContact = () => {

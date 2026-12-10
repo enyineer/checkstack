@@ -71,7 +71,7 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   // Fetch plugins and configuration. gcTime: 0 so a stale cached value can't
   // race the one-shot seed below when this tab remounts.
   const { data: pluginsList } = cacheClient.getPlugins.useQuery();
-  const { data: configuration, refetch: refetchConfig } =
+  const { data: configuration } =
     cacheClient.getConfiguration.useQuery(undefined, { gcTime: 0 });
   const updateConfigMutation = cacheClient.updateConfiguration.useMutation();
 
@@ -97,7 +97,6 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         config,
       });
       toast.success("Cache configuration saved successfully!");
-      refetchConfig();
     } catch (error) {
       toastError(toast, "Failed to save cache configuration", error);
     }

@@ -133,21 +133,18 @@ export const CatalogManagement = ({
   const {
     data: systemsData,
     isLoading: systemsLoading,
-    refetch: refetchSystems,
   } = catalogClient.listSystems.useQuery({});
 
   // Fetch groups with useQuery
   const {
     data: groupsData,
     isLoading: groupsLoading,
-    refetch: refetchGroups,
   } = catalogClient.listGroups.useQuery({});
 
   // Fetch environments with useQuery
   const {
     data: environmentsData,
     isLoading: environmentsLoading,
-    refetch: refetchEnvironments,
   } = catalogClient.listEnvironments.useQuery({});
 
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
@@ -239,7 +236,6 @@ export const CatalogManagement = ({
     onSuccess: () => {
       toastSuccess(toast, "System created successfully");
       setIsSystemEditorOpen(false);
-      void refetchSystems();
     },
     // Error is handled in SystemEditor's catch block (inline for team-create
     // errors, generic toast for everything else). No onError here to avoid
@@ -251,15 +247,11 @@ export const CatalogManagement = ({
     onSuccess: () => {
       setIsSystemEditorOpen(false);
       setEditingSystem(undefined);
-      void refetchSystems();
     },
   });
 
   const deleteSystemMutation = catalogClient.deleteSystem.useMutation({
     toast: { ok: "System deleted successfully", fail: "Failed to delete system" },
-    onSuccess: () => {
-      void refetchSystems();
-    },
   });
 
   const createGroupMutation = catalogClient.createGroup.useMutation({
@@ -267,7 +259,6 @@ export const CatalogManagement = ({
       toastSuccess(toast, "Group created successfully");
       setIsGroupEditorOpen(false);
       setEditingGroup(undefined);
-      void refetchGroups();
     },
     // Error handled in GroupEditor's catch (inline for team-create errors,
     // generic toast otherwise). No onError here to avoid double-reporting when
@@ -276,16 +267,10 @@ export const CatalogManagement = ({
 
   const deleteGroupMutation = catalogClient.deleteGroup.useMutation({
     toast: { ok: "Group deleted successfully", fail: "Failed to delete group" },
-    onSuccess: () => {
-      void refetchGroups();
-    },
   });
 
   const reorderGroupsMutation = catalogClient.reorderGroups.useMutation({
     toast: { fail: "Failed to reorder groups" },
-    onSuccess: () => {
-      void refetchGroups();
-    },
   });
 
   const updateGroupMutation = catalogClient.updateGroup.useMutation({
@@ -293,23 +278,16 @@ export const CatalogManagement = ({
     onSuccess: () => {
       setIsGroupEditorOpen(false);
       setEditingGroup(undefined);
-      void refetchGroups();
     },
   });
 
   const addSystemToGroupMutation = catalogClient.addSystemToGroup.useMutation({
     toast: { ok: "System added to group successfully", fail: "Failed to add system to group" },
-    onSuccess: () => {
-      void refetchGroups();
-    },
   });
 
   const removeSystemFromGroupMutation =
     catalogClient.removeSystemFromGroup.useMutation({
       toast: { ok: "System removed from group successfully", fail: "Failed to remove system from group" },
-      onSuccess: () => {
-        void refetchGroups();
-      },
     });
 
   const createEnvironmentMutation = catalogClient.createEnvironment.useMutation({
@@ -340,9 +318,6 @@ export const CatalogManagement = ({
   const setSystemEnvironmentsMutation =
     catalogClient.setSystemEnvironments.useMutation({
       toast: { fail: "Failed to update system environments" },
-      onSuccess: () => {
-        void refetchEnvironments();
-      },
     });
 
   // Handlers

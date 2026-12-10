@@ -127,9 +127,6 @@ const MaintenanceDetailPageContent: React.FC = () => {
   // Complete mutation
   const completeMutation = maintenanceClient.closeMaintenance.useMutation({
     toast: { ok: "Maintenance completed", fail: "Failed to complete" },
-    onSuccess: () => {
-      void refetchMaintenance();
-    },
   });
 
   // Hotlink mutations - self-persisting on this detail page (moved off the edit
@@ -137,23 +134,14 @@ const MaintenanceDetailPageContent: React.FC = () => {
   // change.
   const addLinkMutation = maintenanceClient.addLink.useMutation({
     toast: { fail: "Failed to add link" },
-    onSuccess: () => {
-      void refetchMaintenance();
-    },
   });
 
   const updateLinkMutation = maintenanceClient.updateLink.useMutation({
     toast: { fail: "Failed to update link" },
-    onSuccess: () => {
-      void refetchMaintenance();
-    },
   });
 
   const removeLinkMutation = maintenanceClient.removeLink.useMutation({
     toast: { fail: "Failed to remove link" },
-    onSuccess: () => {
-      void refetchMaintenance();
-    },
   });
 
   // Called by the shared updates section after an add / edit / delete.

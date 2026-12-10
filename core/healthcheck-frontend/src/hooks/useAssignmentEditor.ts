@@ -56,7 +56,6 @@ export function useAssignmentEditor({
     data: assignmentRows = [],
     isLoading: assignmentsLoading,
     isSuccess: assignmentsSettled,
-    refetch: refetchAssignments,
   } = healthCheckClient.getConfigurationAssignments.useQuery(
     { configurationId: configId },
     { enabled: !!configId },
@@ -145,17 +144,11 @@ export function useAssignmentEditor({
 
   const associateMutation = healthCheckClient.associateSystem.useMutation({
     toast: { fail: "Failed to update" },
-    onSuccess: () => {
-      void refetchAssignments();
-    },
   });
 
   const disassociateMutation = healthCheckClient.disassociateSystem.useMutation(
     {
       toast: { ok: "Health check unassigned", fail: "Failed to update" },
-      onSuccess: () => {
-        void refetchAssignments();
-      },
     },
   );
 

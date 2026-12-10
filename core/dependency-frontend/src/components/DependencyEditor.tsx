@@ -101,7 +101,6 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   const {
     data: depsData,
     isLoading: depsLoading,
-    refetch: refetchDeps,
   } = depClient.listSystemDependencies.useQuery(
     { systemId, direction: "both" },
     { enabled: !!systemId },
@@ -146,20 +145,13 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
     onSuccess: () => {
       setIsAdding(false);
       setSelectedTargetId("");
-      void refetchDeps();
     },
   });
 
   const deleteMutation = depClient.deleteDependency.useMutation({
-    onSuccess: () => {
-      void refetchDeps();
-    },
   });
 
   const updateMutation = depClient.updateDependency.useMutation({
-    onSuccess: () => {
-      void refetchDeps();
-    },
   });
 
   const handleCreate = () => {

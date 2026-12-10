@@ -161,9 +161,6 @@ export const TeamResourceGrantsEditor: React.FC<
 
   const addGrant = authClient.writeRelation.useMutation({
     toast: { ok: "Access granted", fail: "Failed to grant access" },
-    onSuccess: () => {
-      void refetch();
-    },
   });
 
   const header = (

@@ -69,7 +69,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   const {
     data: teams = [],
     isLoading: loading,
-    refetch: refetchTeams,
   } = authClient.getTeams.useQuery({}, { enabled: canReadTeams });
 
   // Mutations
@@ -77,7 +76,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     toast: { ok: "Team created successfully", fail: "Failed to create team" },
     onSuccess: () => {
       setEditDialogOpen(false);
-      void refetchTeams();
       void onDataChange();
     },
   });
@@ -86,7 +84,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     toast: { ok: "Team updated successfully", fail: "Failed to update team" },
     onSuccess: () => {
       setEditDialogOpen(false);
-      void refetchTeams();
       void onDataChange();
     },
   });
@@ -94,7 +91,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   const deleteTeamMutation = authClient.deleteTeam.useMutation({
     toast: { ok: "Team deleted successfully", fail: "Failed to delete team" },
     onSuccess: () => {
-      void refetchTeams();
       void onDataChange();
     },
   });

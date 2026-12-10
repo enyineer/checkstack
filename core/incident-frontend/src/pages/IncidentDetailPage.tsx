@@ -131,7 +131,6 @@ const IncidentDetailPageContent: React.FC = () => {
     toast: { ok: "Incident resolved", fail: "Failed to resolve" },
     onSuccess: () => {
       invalidateSystemHealth();
-      void refetchIncident();
     },
   });
 
@@ -139,23 +138,14 @@ const IncidentDetailPageContent: React.FC = () => {
   // dialog). Each refetches the incident so the links list reflects the change.
   const addLinkMutation = incidentClient.addLink.useMutation({
     toast: { fail: "Failed to add link" },
-    onSuccess: () => {
-      void refetchIncident();
-    },
   });
 
   const updateLinkMutation = incidentClient.updateLink.useMutation({
     toast: { fail: "Failed to update link" },
-    onSuccess: () => {
-      void refetchIncident();
-    },
   });
 
   const removeLinkMutation = incidentClient.removeLink.useMutation({
     toast: { fail: "Failed to remove link" },
-    onSuccess: () => {
-      void refetchIncident();
-    },
   });
 
   // Called by the shared updates section after an add / edit / delete. A status

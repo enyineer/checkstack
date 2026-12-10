@@ -34,28 +34,19 @@ export const SystemLinksEditor: React.FC<Props> = ({ systemId }) => {
   });
   const canManage = canAccess(systemId);
 
-  const { data: links = [], refetch } =
+  const { data: links = [] } =
     catalogClient.listSystemLinks.useQuery({ systemId });
 
   const addMutation = catalogClient.addSystemLink.useMutation({
     toast: { fail: "Failed to add link" },
-    onSuccess: () => {
-      void refetch();
-    },
   });
 
   const updateMutation = catalogClient.updateSystemLink.useMutation({
     toast: { fail: "Failed to update link" },
-    onSuccess: () => {
-      void refetch();
-    },
   });
 
   const removeMutation = catalogClient.removeSystemLink.useMutation({
     toast: { fail: "Failed to remove link" },
-    onSuccess: () => {
-      void refetch();
-    },
   });
 
   return (
