@@ -23,6 +23,7 @@ import {
   ResolvedDeps,
   coreHooks,
   RpcContext,
+  type HookUnsubscribe,
 } from "@checkstack/backend-api";
 import {
   BACKEND_PLUGIN_TYPES,
@@ -71,7 +72,7 @@ import { assertCapabilitiesOwnedBy } from "./capability-registration";
 import { createResourceRegistrar } from "./resource-registration";
 import { createScopedDb } from "../utils/scoped-db";
 import { createPluginOnHook } from "./plugin-on-hook";
-import { createPluginJobs } from "./plugin-jobs";
+import { createPluginJobs, type PluginJobs } from "./plugin-jobs";
 import { createUserDeletedSubscriber } from "./plugin-user-deleted";
 import { collectClientEdges, resolveClients } from "./plugin-clients";
 import {
@@ -128,6 +129,24 @@ export interface PluginLoaderDeps {
     pluginId: string;
     contract: AnyContractRouter;
   }) => void;
+  /**
+   * Keeps the unsubscribe of every hook subscription a plugin makes (keyed by
+   * its metadata id), so uninstalling the plugin at runtime removes them.
+   */
+  trackHookSubscription?: (args: {
+    pluginId: string;
+    unsubscribe: HookUnsubscribe;
+  }) => void;
+  /** Receives each plugin's started jobs and workers (stopped on uninstall). */
+  trackPluginJobs?: (args: { pluginId: string; jobs: PluginJobs }) => void;
+  /**
+   * Receives the (package name -> metadata plugin id) pairs of the backend
+   * packages that loaded, so the platform can persist the mapping uninstall
+   * needs. Called once, before migrations run.
+   */
+  onBackendPluginsLoaded?: (
+    loaded: Array<{ packageName: string; metadataPluginId: string }>,
+  ) => Promise<void>;
   /** Called once the boot-time `accessRulesRegistered` hooks have been emitted. */
   onAccessRulesAnnounced?: () => void;
   /**
@@ -262,6 +281,7 @@ export function registerPlugin({
     queueManager,
     getLogger: () => deps.registry.get(coreServices.logger, { pluginId }),
   });
+  deps.trackPluginJobs?.({ pluginId, jobs });
   const userDeletedHandlers: NonNullable<PendingInit["userDeletedHandlers"]> =
     [];
 
@@ -541,6 +561,10 @@ export async function loadPlugins({
     // A registry without a queue manager (some tests): jobs cannot be started.
   }
 
+  const loadedBackendPackages: Array<{
+    packageName: string;
+    metadataPluginId: string;
+  }> = [];
   for (const plugin of allPlugins) {
     rootLogger.debug(`🔌 Loading module ${plugin.name}...`);
 
@@ -561,12 +585,23 @@ export async function loadPlugins({
         deps,
         queueManager,
       });
+      const metadataPluginId = backendPlugin?.metadata?.pluginId;
+      if (metadataPluginId) {
+        loadedBackendPackages.push({
+          packageName: plugin.name,
+          metadataPluginId,
+        });
+      }
     } catch (error) {
       rootLogger.error(`❌ Failed to load module for ${plugin.name}:`, error);
       rootLogger.error(`   Expected path: ${plugin.path}`);
       throw new Error(`Failed to load plugin ${plugin.name}`, { cause: error });
     }
   }
+
+  // Persist which metadata plugin id each package registered under: uninstall
+  // tears down and deletes by it (a package name keys nothing in-process).
+  await deps.onBackendPluginsLoaded?.(loadedBackendPackages);
 
   // Phase 1.5: Register manual plugins
   for (const backendPlugin of manualPlugins) {
@@ -990,6 +1025,11 @@ export async function loadPlugins({
       handlers: p.userDeletedHandlers ?? [],
       eventBus,
       db: deps.db,
+      track: (unsubscribe) =>
+        deps.trackHookSubscription?.({
+          pluginId: p.metadata.pluginId,
+          unsubscribe,
+        }),
     });
     subscribeUserDeleted();
     if (p.afterPluginsReady) {
@@ -1013,6 +1053,11 @@ export async function loadPlugins({
         resolvedDeps["onHook"] = createPluginOnHook({
           eventBus,
           pluginId: p.metadata.pluginId,
+          track: (unsubscribe) =>
+            deps.trackHookSubscription?.({
+              pluginId: p.metadata.pluginId,
+              unsubscribe,
+            }),
           onSubscribeError: (error) =>
             rootLogger.error(
               `Hook subscription failed for ${p.metadata.pluginId}:`,

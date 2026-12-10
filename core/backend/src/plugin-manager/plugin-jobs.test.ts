@@ -426,3 +426,64 @@ describe("registerWorker", () => {
     ]);
   });
 });
+
+describe("deactivate (plugin uninstalled at runtime)", () => {
+  it("cancels the recurring schedules and drops what its consumers are still handed", async () => {
+    const { jobs, queueFor } = createHarness();
+    const run = mock(async (_context: { logger: Logger }) => {});
+    const handler = mock(async () => {});
+    jobs.registerJob({ id: "sweep", cron: "* * * * *", run });
+    jobs.registerWorker({ id: "sync", handler });
+    await jobs.activate();
+    expect(queueFor("demo-sweep").recurring.size).toBe(1);
+
+    await jobs.deactivate();
+
+    expect(queueFor("demo-sweep").recurring.size).toBe(0);
+    await queueFor("demo-sweep").deliver({
+      group: "demo-sweep-worker",
+      data: { job: "sweep" },
+    });
+    await queueFor("demo-sync").deliver({
+      group: "demo-sync-worker",
+      data: {},
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("does not restart a stopped plugin's schedules on a later activate", async () => {
+    const { jobs, queueFor } = createHarness();
+    jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
+    await jobs.activate();
+    await jobs.deactivate();
+    await jobs.activate();
+    expect(queueFor("demo-sweep").recurring.size).toBe(0);
+  });
+
+  it("hands the queue to a reinstall: the old consumer dispatches to the new jobs", async () => {
+    const harness = createHarness();
+    const oldRun = mock(async (_context: { logger: Logger }) => {});
+    harness.jobs.registerJob({ id: "sweep", cron: "* * * * *", run: oldRun });
+    await harness.jobs.activate();
+    await harness.jobs.deactivate();
+
+    const reinstalled = createPluginJobs({
+      pluginId: "demo",
+      queueManager: {
+        getQueue: (name: string) => harness.queueFor(name).queue,
+      } as unknown as QueueManager,
+      getLogger: async () => harness.logger,
+    });
+    const newRun = mock(async (_context: { logger: Logger }) => {});
+    reinstalled.registerJob({ id: "sweep", cron: "* * * * *", run: newRun });
+    await reinstalled.activate();
+
+    await harness.queueFor("demo-sweep").deliver({
+      group: "demo-sweep-worker",
+      data: { job: "sweep" },
+    });
+    expect(oldRun).not.toHaveBeenCalled();
+    expect(newRun).toHaveBeenCalledTimes(1);
+  });
+});

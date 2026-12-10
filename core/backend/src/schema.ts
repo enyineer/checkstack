@@ -44,6 +44,16 @@ export const plugins = pgTable("plugins", {
    * and a mismatch fails the load (tamper detection).
    */
   installedDigest: text("installed_digest"),
+  /**
+   * The `pluginId` of the package's `BackendPlugin` (`metadata.pluginId`, the
+   * id every in-process registry, the Postgres schema `plugin_<id>`, the
+   * `plugin_configs` rows and the `<id>.*` access rules are keyed by), which
+   * differs from `name` (the npm package name). Written by every pod when it
+   * loads the backend part, so uninstall can tear down and delete by the id the
+   * plugin actually registered under. NULL for packages without a backend part
+   * (`common`, `frontend`) and for rows not loaded yet.
+   */
+  metadataPluginId: text("metadata_plugin_id"),
 });
 
 // --- JWT Key Store Schema ---

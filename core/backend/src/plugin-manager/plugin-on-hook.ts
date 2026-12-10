@@ -21,10 +21,16 @@ export function createPluginOnHook({
   eventBus,
   pluginId,
   onSubscribeError,
+  track,
 }: {
   eventBus: Pick<EventBus, "subscribe">;
   pluginId: string;
   onSubscribeError: (error: unknown) => void;
+  /**
+   * Receives the unsubscribe of every subscription made, so the platform can
+   * remove them when the plugin is uninstalled at runtime.
+   */
+  track?: (unsubscribe: HookUnsubscribe) => void;
 }) {
   return <T>(
     hook: Hook<T>,
@@ -33,7 +39,7 @@ export function createPluginOnHook({
   ): HookUnsubscribe => {
     const pending = eventBus.subscribe(pluginId, hook, listener, options);
     pending.catch(onSubscribeError);
-    return async () => {
+    const unsubscribeWhenReady: HookUnsubscribe = async () => {
       let unsubscribe: HookUnsubscribe;
       try {
         unsubscribe = await pending;
@@ -42,5 +48,7 @@ export function createPluginOnHook({
       }
       await unsubscribe();
     };
+    track?.(unsubscribeWhenReady);
+    return unsubscribeWhenReady;
   };
 }

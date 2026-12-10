@@ -34,6 +34,13 @@ export interface PluginJobs {
   activate: () => Promise<void>;
   /** The persisted strings of every registration, for diagnostics and tests. */
   describe: () => RegisteredQueue[];
+  /**
+   * Stop this plugin's jobs and workers (the plugin is being uninstalled):
+   * cancel the recurring schedules of its jobs (cluster-wide, idempotent) and
+   * make its consumers drop whatever they are still handed. A later
+   * `createPluginJobs` for the same plugin (a reinstall) takes the queues over.
+   */
+  deactivate: () => Promise<void>;
 }
 
 /** One consumer binding: a queue + consumer group and what runs on it. */
@@ -57,6 +64,26 @@ interface Binding {
   jobs: Map<string, JobEntry>;
   worker?: WorkerDefinition<unknown>;
   consuming: boolean;
+  /** Set by `deactivate`; a stopped binding's consumer drops its jobs. */
+  stopped: boolean;
+}
+
+/**
+ * The newest binding per (plugin, queue, group). A consumer started by an older
+ * `createPluginJobs` of the same plugin (before an uninstall) cannot be removed
+ * from the queue, so it dispatches to whichever binding is live now: a
+ * reinstall's jobs run, an uninstalled plugin's are dropped.
+ */
+const liveBindings = new Map<string, Binding>();
+
+function liveKey({
+  pluginId,
+  binding,
+}: {
+  pluginId: string;
+  binding: Binding;
+}): string {
+  return `${pluginId}\u0000${binding.queue}\u0000${binding.group}`;
 }
 
 function hasJobKey(data: unknown): data is JobPayload {
@@ -149,8 +176,10 @@ export function createPluginJobs({
       retries,
       jobs: new Map(),
       consuming: false,
+      stopped: false,
     };
     bindings.set(key, created);
+    liveBindings.set(liveKey({ pluginId, binding: created }), created);
     return created;
   };
 
@@ -213,6 +242,26 @@ export function createPluginJobs({
   };
 
   const consumerFor = ({
+    binding,
+    logger,
+  }: {
+    binding: Binding;
+    logger: Logger;
+  }): ((job: QueueJob<unknown>) => Promise<void>) => {
+    const key = liveKey({ pluginId, binding });
+    const dispatch = dispatchFor({ binding, logger });
+    return async (job) => {
+      const live = liveBindings.get(key);
+      if (!live || live.stopped) return;
+      if (live !== binding) {
+        await dispatchFor({ binding: live, logger })(job);
+        return;
+      }
+      await dispatch(job);
+    };
+  };
+
+  const dispatchFor = ({
     binding,
     logger,
   }: {
@@ -323,6 +372,7 @@ export function createPluginJobs({
     activating = activating.then(async () => {
       let logger: Logger | undefined;
       for (const binding of bindings.values()) {
+        if (binding.stopped) continue;
         const pending =
           !binding.consuming ||
           [...binding.jobs.values()].some((entry) => !entry.scheduled);
@@ -341,10 +391,27 @@ export function createPluginJobs({
     return activating;
   };
 
+  const deactivate = async (): Promise<void> => {
+    await activating.catch(() => {});
+    for (const binding of bindings.values()) {
+      binding.stopped = true;
+      const key = liveKey({ pluginId, binding });
+      if (liveBindings.get(key) === binding) liveBindings.delete(key);
+      if (!queueManager) continue;
+      const queue = queueManager.getQueue<unknown>(binding.queue);
+      for (const entry of binding.jobs.values()) {
+        if (!entry.scheduled) continue;
+        await queue.cancelRecurring(entry.jobId);
+        entry.scheduled = false;
+      }
+    }
+  };
+
   return {
     registerJob,
     registerWorker,
     activate,
+    deactivate,
     describe: () =>
       [...bindings.values()].map((binding) => ({
         queue: binding.queue,

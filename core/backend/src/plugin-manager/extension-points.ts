@@ -220,6 +220,25 @@ export function createExtensionPointManager() {
     rootLogger.debug(`   -> Registered extension point '${ref.id}'`);
   }
 
+  /**
+   * Forget a plugin that is being uninstalled: the contribution handles it took
+   * (calls it already made stay with the owner, which cleans its own registries
+   * by owner) and the extension points it OFFERED, so the point can be offered
+   * again by a reinstall and its remaining contributors fall back to buffering.
+   */
+  function removePlugin({ pluginId }: { pluginId: string }): void {
+    for (const point of points.values()) {
+      point.bindings.delete(pluginId);
+      if (point.owner === pluginId) {
+        point.create = undefined;
+        point.owner = undefined;
+        for (const binding of point.bindings.values()) {
+          binding.implementation = undefined;
+        }
+      }
+    }
+  }
+
   /** Every extension point and what each plugin contributed to it. */
   function list(): ExtensionPointListing[] {
     return [...points.entries()]
@@ -240,6 +259,7 @@ export function createExtensionPointManager() {
   return {
     getExtensionPoint,
     registerExtensionPoint,
+    removePlugin,
     list,
   };
 }

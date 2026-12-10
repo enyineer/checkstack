@@ -58,6 +58,7 @@ import { DEFAULT_ROLE_ID } from "./role-ids";
 import { runRoleModelConversion } from "./role-conversion-runner";
 import { RoleMembershipStore } from "./role-membership-store";
 import { seedSystemRoles, syncAccessRulesToDb } from "./access-rule-sync";
+import { selectAccessRulesToRemove } from "./plugin-access-rule-cleanup";
 import { createAuthCache, type AuthCache } from "./auth-cache";
 import {
   strategyMetaConfig,
@@ -1287,18 +1288,27 @@ export default createBackendPlugin({
         // When a plugin is removed at runtime, delete its access rules from DB
         onHook(
           coreHooks.pluginDeregistered,
-          async ({ pluginId }) => {
+          async ({ packageName, metadataPluginId }) => {
+            // Access rules are keyed `<metadata plugin id>.<rule>`, never by the
+            // npm package name; a package without a backend plugin has none.
+            if (!metadataPluginId) {
+              logger.debug(
+                `Package ${packageName} registered no plugin id; no access rules to clean up`,
+              );
+              return;
+            }
             logger.debug(
-              `Cleaning up access rules for deregistered plugin: ${pluginId}`,
+              `Cleaning up access rules for deregistered plugin: ${metadataPluginId} (package ${packageName})`,
             );
 
             // Delete all access rules with this plugin's prefix
             const allDbAccessRules = await database
               .select()
               .from(schema.accessRule);
-            const pluginAccessRules = allDbAccessRules.filter((p) =>
-              p.id.startsWith(`${pluginId}.`),
-            );
+            const pluginAccessRules = selectAccessRulesToRemove({
+              accessRules: allDbAccessRules,
+              metadataPluginId,
+            });
 
             // Remove the role -> access-rule mappings via the store, which busts
             // the role -> rules cache on the shared backend; then delete the
@@ -1326,7 +1336,7 @@ export default createBackendPlugin({
             }
 
             logger.debug(
-              `Cleaned up ${pluginAccessRules.length} access rules for ${pluginId}`,
+              `Cleaned up ${pluginAccessRules.length} access rules for ${metadataPluginId}`,
             );
           },
           {

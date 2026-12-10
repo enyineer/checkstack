@@ -1,6 +1,7 @@
 import {
   coreHooks,
   type EventBus,
+  type HookUnsubscribe,
   type SafeDatabase,
   type UserDeletedContext,
 } from "@checkstack/backend-api";
@@ -28,8 +29,11 @@ export function createUserDeletedSubscriber({
   handlers,
   eventBus,
   db,
+  track,
 }: {
   pluginId: string;
+  /** Receives each subscription's unsubscribe (removed on uninstall). */
+  track?: (unsubscribe: HookUnsubscribe) => void;
   handlers: readonly UserDeletedHandler[];
   eventBus: Pick<EventBus, "subscribe">;
   db: SafeDatabase<Record<string, unknown>>;
@@ -47,6 +51,7 @@ export function createUserDeletedSubscriber({
   const onHook = createPluginOnHook({
     eventBus,
     pluginId,
+    track,
     onSubscribeError: (error) =>
       rootLogger.error(`Hook subscription failed for ${pluginId}:`, error),
   });
