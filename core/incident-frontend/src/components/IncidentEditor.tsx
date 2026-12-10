@@ -407,7 +407,7 @@ export const IncidentEditor: React.FC<Props> = ({
 
             <div className="grid gap-2">
               <Label id="systems-label" required>
-                Affected Systems
+                Affected systems
               </Label>
               <SystemMultiSelect
                 systems={selectableSystems}

@@ -61,7 +61,7 @@ const DefinitionRow = ({ icon: Icon, term, description }: DefinitionRowProps) =>
 /**
  * Cache configuration tab component.
  *
- * Renders inside the Infrastructure Config page as a registered tab.
+ * Renders as a registered tab of its settings page.
  * Provides plugin selection and configuration form for the cache backend.
  */
 export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {

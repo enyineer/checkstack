@@ -425,7 +425,7 @@ export const MaintenanceEditor: React.FC<Props> = ({
                   aria-labelledby={systemsLabelId}
                 >
                   <Label id={systemsLabelId} required>
-                    Affected Systems
+                    Affected systems
                   </Label>
                   <SystemMultiSelect
                     systems={selectableSystems}

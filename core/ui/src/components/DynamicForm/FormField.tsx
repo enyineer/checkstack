@@ -632,7 +632,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             className="h-8 gap-1 transition-all hover:bg-accent hover:text-accent-foreground"
           >
             <Plus className="h-4 w-4" />
-            Add Item
+            Add item
           </Button>
         </div>
         {items.length === 0 && (

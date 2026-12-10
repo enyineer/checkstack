@@ -81,8 +81,8 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
         />
         <RowAction
           icon={KeyRound}
-          label={`Reset token for ${satellite.name}`}
-          title="Reset token"
+          label={`Rotate token for ${satellite.name}`}
+          title="Rotate token"
           onClick={() => onRotate(satellite)}
         />
         <RowAction

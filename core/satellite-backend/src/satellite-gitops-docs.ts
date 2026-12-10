@@ -6,7 +6,7 @@ export const satelliteKindDocs: KindDocs = {
     "A satellite: a remote node that runs health checks from another network or region and reports back.",
   description: [
     "A **Satellite** is an agent you run close to what you monitor (another region, a private network). Health checks assigned to a system can run on satellites; the results flow back to Checkstack.",
-    "The manifest declares the satellite's **metadata only**: its name, its region and its tags. The authentication token is never written to Git. When a sync creates a satellite it discards the first token; an operator issues a working one with **Reset token** on the Satellites page and gives it to the agent.",
+    "The manifest declares the satellite's **metadata only**: its name, its region and its tags. The authentication token is never written to Git. When a sync creates a satellite it discards the first token; an operator issues a working one with **Rotate token** on the Satellites page and gives it to the agent.",
     "Tags are the envelope's `metadata.labels` (a map of strings), so there is no separate `tags` field.",
   ].join("\n\n"),
   whenToUse:
@@ -34,10 +34,10 @@ spec:
   region: eu-west-1
 `,
   secrets:
-    "A satellite's token is not a manifest field and cannot be referenced from one. Issue it with **Reset token** on the Satellites page; Checkstack shows it once.",
+    "A satellite's token is not a manifest field and cannot be referenced from one. Issue it with **Rotate token** on the Satellites page; Checkstack shows it once.",
   onApply: {
     create:
-      "Creates the satellite (adopting an existing one with the same name instead of creating a duplicate) and discards the generated token. Reset the token on the Satellites page to get a working credential.",
+      "Creates the satellite (adopting an existing one with the same name instead of creating a duplicate) and discards the generated token. Rotate the token on the Satellites page to get a working credential.",
     update:
       "Updates the name, region and tags in place. The token is untouched, so a running agent keeps working.",
     delete:

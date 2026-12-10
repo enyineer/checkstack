@@ -34,7 +34,7 @@ import { VisibilityBadge } from "../utils/visibilityBadge";
 
 interface Props {
   maintenanceId: string;
-  /** The maintenance's current status, shown inline on "Keep Current". */
+  /** The maintenance's current status, shown inline on "Keep current". */
   currentStatus: MaintenanceStatus;
   /** The maintenance's updates (already audience-filtered by the backend). */
   updates: MaintenanceUpdate[];
@@ -148,7 +148,7 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
             onClick={() => setShowUpdateForm(true)}
           >
             <Plus className="h-4 w-4 mr-1" />
-            Add Update
+            Add update
           </Button>
         )}
       </div>

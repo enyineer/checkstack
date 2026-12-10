@@ -83,7 +83,7 @@ export function buildSatelliteKind(
       }
 
       // First-time create. The plaintext token is intentionally discarded —
-      // an operator must use the UI's "Reset token" affordance to retrieve a
+      // an operator must use the UI's "Rotate token" affordance to retrieve a
       // working token. This keeps the secret out of YAML and out of logs.
       const created = await service.createSatellite({
         name: metadata.name,
@@ -92,7 +92,7 @@ export function buildSatelliteKind(
       });
       context.logger.info(
         `GitOps: created Satellite "${metadata.name}" (id: ${created.satellite.id}). ` +
-          `Reset the token via the Satellites page to obtain a working credential.`,
+          `Rotate the token via the Satellites page to obtain a working credential.`,
       );
       return { entityId: created.satellite.id };
     },

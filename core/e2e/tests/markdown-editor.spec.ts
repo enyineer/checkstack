@@ -596,7 +596,7 @@ async function openMaintenanceDetail(page: Page): Promise<void> {
 
 /** Opens the "add update" form and returns its message textarea. */
 async function openUpdateForm(page: Page) {
-  const addUpdate = page.getByRole("button", { name: /Add Update/i }).first();
+  const addUpdate = page.getByRole("button", { name: /Add update/i }).first();
   if (await addUpdate.isVisible().catch(() => false)) {
     await addUpdate.click();
   }

@@ -346,7 +346,7 @@ const IncidentDetailPageContent: React.FC = () => {
 
               <div className="border-t border-border/60 pt-4">
                 <h4 className="text-xs font-medium text-muted-foreground mb-2">
-                  Affected Systems
+                  Affected systems
                 </h4>
                 <div className="flex flex-wrap gap-2">
                   {incident.systemIds.map((systemId) => (

@@ -25,7 +25,7 @@ import { QueueLagAlert } from "./QueueLagAlert";
 /**
  * Queue configuration tab component.
  *
- * Renders inside the Infrastructure Config page as a registered tab.
+ * Renders as a registered tab of its settings page.
  * Extracted from the former QueueConfigPage.
  *
  * Receives `canUpdate` from the infrastructure shell instead of

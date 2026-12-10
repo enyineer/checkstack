@@ -33,7 +33,7 @@ import { VisibilityBadge } from "../utils/visibilityBadge";
 
 interface Props {
   incidentId: string;
-  /** The incident's current status, shown inline on the form's "Keep Current". */
+  /** The incident's current status, shown inline on the form's "Keep current". */
   currentStatus: IncidentStatus;
   /**
    * The incident's severity, which tints the timeline rail dots.
@@ -160,7 +160,7 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
             onClick={() => setShowUpdateForm(true)}
           >
             <Plus className="h-4 w-4 mr-1" />
-            Add Update
+            Add update
           </Button>
         )}
       </div>

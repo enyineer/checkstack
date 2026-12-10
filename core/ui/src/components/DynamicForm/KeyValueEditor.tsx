@@ -141,7 +141,7 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
         className="h-8 gap-1"
       >
         <Plus className="h-4 w-4" />
-        Add Item
+        Add item
       </Button>
     </div>
   );

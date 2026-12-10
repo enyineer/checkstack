@@ -79,7 +79,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
 
   // Per-resource gate: ORs the global rule with a team grant on THIS
   // maintenance (global-manage users pass automatically). Gates the
-  // "Complete" and "Add Update" actions.
+  // "Complete" and "Add update" actions.
   const { canAccess } = accessApi.useResourceAccess({
     accessRule: maintenanceAccess.maintenance.operate,
     objectType: maintenanceResourceTypes.maintenance,
@@ -355,7 +355,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
 
             <div>
               <h4 className="text-sm font-medium text-muted-foreground mb-2">
-                Affected Systems
+                Affected systems
               </h4>
               <div className="flex flex-wrap gap-2">
                 {maintenance.systemIds.map((systemId) => (

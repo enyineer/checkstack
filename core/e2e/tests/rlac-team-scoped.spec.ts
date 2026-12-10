@@ -15,7 +15,7 @@ import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
  *    gating;
  *  - after the grant, the member can reach catalog management and the incidents
  *    surface (`useCanAccessType` / `manageCapability`);
- *  - the incident "Affected Systems" picker offers ONLY the granted system, not
+ *  - the incident "Affected systems" picker offers ONLY the granted system, not
  *    the other one (`useResourceAccess` picker filtering, matching the backend's
  *    per-system authorization);
  *  - the member can actually create the incident, with the owning team
@@ -173,7 +173,7 @@ test("a team member manages only the systems their team is granted", async ({
     });
     await expect(reportButton).toBeVisible({ timeout: NAV });
 
-    // The "Affected Systems" picker offers ONLY the managed system.
+    // The "Affected systems" picker offers ONLY the managed system.
     await reportButton.click();
     const incidentDialog = memberPage.getByRole("dialog");
     await expect(
@@ -186,11 +186,11 @@ test("a team member manages only the systems their team is granted", async ({
     // eligible owner), and the backend - which requires manage on the system -
     // accepts it.
     await incidentDialog.getByLabel("Title").fill(INCIDENT_TITLE);
-    // Select the managed system via its checkbox within the Affected Systems
+    // Select the managed system via its checkbox within the Affected systems
     // group (the dialog also has a "Suppress notifications" checkbox, so scope to
     // the group; only the managed system is offered here).
     await incidentDialog
-      .getByRole("group", { name: /Affected Systems/ })
+      .getByRole("group", { name: /Affected systems/ })
       .getByRole("checkbox")
       .click();
     await expect(

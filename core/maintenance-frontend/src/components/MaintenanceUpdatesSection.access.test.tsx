@@ -67,7 +67,7 @@ describe("MaintenanceUpdatesSection: respond (operate) vs manage controls", () =
     const { queryByText, queryByLabelText } = renderSection({
       updates: [update("me")],
     });
-    expect(queryByText("Add Update")).toBeNull();
+    expect(queryByText("Add update")).toBeNull();
     expect(queryByLabelText("Edit update")).toBeNull();
     expect(queryByLabelText("Delete update")).toBeNull();
   });
@@ -77,7 +77,7 @@ describe("MaintenanceUpdatesSection: respond (operate) vs manage controls", () =
     const { queryByText, queryByLabelText } = renderSection({
       updates: [update("me")],
     });
-    expect(queryByText("Add Update")).not.toBeNull();
+    expect(queryByText("Add update")).not.toBeNull();
     expect(queryByLabelText("Edit update")).not.toBeNull();
     expect(queryByLabelText("Delete update")).toBeNull();
   });

@@ -83,16 +83,16 @@ async function postUpdate({
   message: string;
   statusChange?: string;
 }): Promise<void> {
-  await page.getByRole("button", { name: "Add Update" }).click();
+  await page.getByRole("button", { name: "Add update" }).click();
   await page.getByLabel("Update message").fill(message);
   if (statusChange) {
     // The status-change Select defaults its VALUE to "__keep_current__", so its
-    // trigger shows the selected item text "Keep Current (<status>)" - NOT the
-    // placeholder. It has no accessible name, so target it by that "Keep Current"
+    // trigger shows the selected item text "Keep current (<status>)" - NOT the
+    // placeholder. It has no accessible name, so target it by that "Keep current"
     // text (unique vs the sibling visibility combobox, which shows "Public").
     await page
       .getByRole("combobox")
-      .filter({ hasText: "Keep Current" })
+      .filter({ hasText: "Keep current" })
       .click();
     await page.getByRole("option", { name: statusChange, exact: true }).click();
   }
@@ -480,7 +480,7 @@ async function postUpdateMentioning({
   prefix: string;
   target: string;
 }): Promise<void> {
-  await page.getByRole("button", { name: "Add Update" }).click();
+  await page.getByRole("button", { name: "Add update" }).click();
   const message = page.getByLabel("Update message");
   await message.fill(`${prefix}: `);
 

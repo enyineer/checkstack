@@ -27,7 +27,7 @@ import { INCIDENT_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 
 interface IncidentUpdateFormProps {
   incidentId: string;
-  /** The incident's current status, shown inline on the "Keep Current" option. */
+  /** The incident's current status, shown inline on the "Keep current" option. */
   currentStatus: IncidentStatus;
   onSuccess: () => void;
   onCancel?: () => void;
@@ -161,7 +161,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="__keep_current__">
-              {`Keep Current (${presentIncidentStatus(currentStatus).label})`}
+              {`Keep current (${presentIncidentStatus(currentStatus).label})`}
             </SelectItem>
             <SelectItem value="investigating">Investigating</SelectItem>
             <SelectItem value="identified">Identified</SelectItem>

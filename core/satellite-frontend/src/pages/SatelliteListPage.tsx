@@ -181,8 +181,8 @@ const SatelliteListPageContent: React.FC = () => {
             />
             <RowAction
               icon={KeyRound}
-              label={`Reset token for ${sat.name}`}
-              title="Reset token"
+              label={`Rotate token for ${sat.name}`}
+              title="Rotate token"
               onClick={() => setRotateTarget(sat)}
             />
             <RowAction

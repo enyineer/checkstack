@@ -26,7 +26,7 @@ import { MAINTENANCE_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 
 interface MaintenanceUpdateFormProps {
   maintenanceId: string;
-  /** The maintenance's current status, shown inline on "Keep Current". */
+  /** The maintenance's current status, shown inline on "Keep current". */
   currentStatus: MaintenanceStatus;
   onSuccess: () => void;
   onCancel?: () => void;
@@ -159,7 +159,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="__keep_current__">
-              {`Keep Current (${presentMaintenanceStatus(currentStatus).label})`}
+              {`Keep current (${presentMaintenanceStatus(currentStatus).label})`}
             </SelectItem>
             <SelectItem value="scheduled">Scheduled</SelectItem>
             <SelectItem value="in_progress">In progress</SelectItem>

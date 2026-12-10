@@ -174,7 +174,7 @@ export const ProviderEditor: React.FC<ProviderEditorProps> = ({
 
             <div className="space-y-2">
               <Label htmlFor="provider-auth-token">
-                Auth Token {initialData ? "(leave empty to keep current)" : "(optional)"}
+                Auth token {initialData ? "(leave empty to keep current)" : "(optional)"}
               </Label>
               {clearToken ? (
                 <div className="flex items-center gap-2 p-2 rounded-md border border-border bg-surface-inset">
