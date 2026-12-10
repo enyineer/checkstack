@@ -1,11 +1,10 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type Logger,
   type RealUser,
   type ResourceResolverRegistry,
   type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   navigationContract,
@@ -29,6 +28,9 @@ import type { FindabilityService } from "./findability/service";
  * instance-wide aggregate counters and never look at the user at all (the
  * admin ones are gated on `navigation.findability.manage` by the contract).
  */
+const sessionUserId = (context: RpcContext): string =>
+  (context.user as RealUser).id;
+
 export const createNavigationRouter = ({
   store,
   findability,
@@ -40,13 +42,7 @@ export const createNavigationRouter = ({
   resourceResolvers: Pick<ResourceResolverRegistry, "get">;
   logger: Pick<Logger, "warn">;
 }) => {
-  const os = implement(navigationContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
-
-  const sessionUserId = (context: RpcContext): string =>
-    (context.user as RealUser).id;
+  const os = implementContract(navigationContract);
 
   // Resource items are shown only while the caller can still read them, so a
   // revoked grant never keeps leaking the stored name.

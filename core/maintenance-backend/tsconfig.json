@@ -53,6 +53,9 @@
       "path": "../maintenance-common"
     },
     {
+      "path": "../notification-backend"
+    },
+    {
       "path": "../notification-common"
     },
     {

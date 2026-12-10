@@ -1,5 +1,4 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
 import type {
   ResultMessage,
   SatelliteAssignment,
@@ -47,7 +46,7 @@ export interface SatelliteCheckBridge {
 
 /** The surface the owning plugin uses to contribute to the satellite channel. */
 export interface SatelliteCheckBridgeRegistry {
-  registerCheckBridge(bridge: SatelliteCheckBridge, meta: PluginMetadata): void;
+  registerCheckBridge(bridge: SatelliteCheckBridge): void;
   /**
    * Ask the core to push the fresh assignment list to every satellite connected
    * to THIS pod. Call it whenever the set of assignments changed.

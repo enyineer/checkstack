@@ -1,6 +1,6 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { autoAuthMiddleware, correlationMiddleware, encrypt, type RpcContext } from "@checkstack/backend-api";
+import { encrypt, implementContract } from "@checkstack/backend-api";
 import { gitopsContract, deriveSourceUrl } from "@checkstack/gitops-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
@@ -20,10 +20,7 @@ import { v4 as uuidv4 } from "uuid";
  * Auth and access rules are automatically enforced via autoAuthMiddleware
  * based on the contract's meta.userType and meta.access.
  */
-const os = implement(gitopsContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(gitopsContract);
 
 export interface GitOpsRouterDeps {
   database: SafeDatabase<typeof schema>;

@@ -320,10 +320,6 @@ Map SAML groups to Checkstack roles for automatic role assignment:
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Register the SAML strategy
-    const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
-    extensionPoint.addStrategy(samlStrategy);
-
     // Register init logic for SAML endpoints
     env.registerInit({
       deps: {
@@ -333,6 +329,10 @@ export default createBackendPlugin({
         cacheManager: coreServices.cacheManager,
       },
       init: async ({ rpc, logger, rpcClient, cacheManager }) => {
+        // Register the SAML strategy
+        const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
+        extensionPoint.addStrategy(samlStrategy);
+
         logger.debug("[auth-saml-backend] Initializing SAML authentication...");
 
         // Create auth client once for reuse

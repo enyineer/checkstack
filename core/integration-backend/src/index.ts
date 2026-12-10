@@ -13,7 +13,6 @@ import {
   integrationSettingsPage,
 } from "@checkstack/integration-common";
 import { resolveRoute } from "@checkstack/common";
-import type { PluginMetadata } from "@checkstack/common";
 import type { IntegrationProvider } from "./provider-types";
 
 import * as schema from "./schema";
@@ -23,7 +22,7 @@ import {
   type ConnectionStore,
 } from "./connection-store";
 import { createIntegrationRouter } from "./router";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
   secretResolverRef,
   internalSecretsRef,
@@ -56,7 +55,6 @@ export const connectionStoreRef = createServiceRef<ConnectionStore>(
 export interface IntegrationProviderExtensionPoint {
   addProvider<TConnection = undefined>(
     provider: IntegrationProvider<TConnection>,
-    pluginMetadata: PluginMetadata,
   ): void;
 }
 
@@ -69,12 +67,6 @@ export const integrationProviderExtensionPoint =
 // Plugin Definition
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-// Set in `init`, called by `afterPluginsReady` for the credential migration.
-// Module-scoped holder bridges init() -> afterPluginsReady() (mirrors
-// healthcheck-backend's `storedEmitHook`). Pod-local setup closure, not
-// queryable current state, so it is scale-safe.
-let runCredentialMigration: (() => Promise<void>) | undefined;
-
 export default createBackendPlugin({
   metadata: pluginMetadata,
 
@@ -83,14 +75,14 @@ export default createBackendPlugin({
 
     env.registerCapabilities(Object.values(integrationCapabilities));
 
-    env.registerExtensionPoint(integrationProviderExtensionPoint, {
-      addProvider: (provider, metadata) => {
+    env.registerExtensionPoint(integrationProviderExtensionPoint, ({ plugin }) => ({
+      addProvider: (provider) => {
         providerRegistry.register(
           provider as IntegrationProvider<unknown>,
-          metadata,
+          plugin,
         );
       },
-    });
+    }));
 
     env.registerInit({
       schema,
@@ -119,10 +111,6 @@ export default createBackendPlugin({
           credentials: { secretResolver, internalSecrets },
         });
         env.registerService(connectionStoreRef, connectionStore);
-        // Stash the migration for afterPluginsReady (all providers + their
-        // connectionSchemas are registered only by then).
-        runCredentialMigration = () =>
-          connectionStore.runCredentialMigration();
 
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
@@ -130,7 +118,6 @@ export default createBackendPlugin({
             listRawConnectionConfigs: () =>
               connectionStore.listRawConnectionConfigs(),
           }),
-          pluginMetadata,
         );
 
         const router = createIntegrationRouter({
@@ -141,8 +128,7 @@ export default createBackendPlugin({
         });
         rpc.registerRouter(router, integrationContract);
 
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { pages: [integrationSettingsPage] },
           commands: [
             {
@@ -160,14 +146,20 @@ export default createBackendPlugin({
         logger.debug(
           `📡 Integration Backend init complete with ${providerRegistry.getProviders().length} providers`,
         );
+
+        // Handed to afterPluginsReady: all providers + their connectionSchemas
+        // are registered only by then.
+        return {
+          runCredentialMigration: () => connectionStore.runCredentialMigration(),
+        };
       },
 
       // Consolidate legacy inline connection credentials onto the secrets
       // platform once every provider (and its connectionSchema) is
       // registered. Idempotent + parity-verified + reversible (backup).
-      afterPluginsReady: async ({ logger }) => {
+      afterPluginsReady: async ({ logger, initResult }) => {
         try {
-          await runCredentialMigration?.();
+          await initResult.runCredentialMigration();
         } catch (error) {
           logger.error(
             `Connection credential migration failed: ${String(error)}`,

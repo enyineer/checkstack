@@ -21,17 +21,17 @@ export default createBackendPlugin({
   register(env) {
     env.registerCapabilities(Object.values(apiDocsCapabilities));
 
-    const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
-    for (const section of buildApiDocsGuidance()) {
-      guidance.contribute(section, pluginMetadata);
-    }
-
     env.registerInit({
       deps: {
         rpc: coreServices.rpc,
         contractRegistry: coreServices.contractRegistry,
       },
       init: async ({ rpc, contractRegistry }) => {
+        const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildApiDocsGuidance()) {
+          guidance.contribute(section);
+        }
+
         const service = createApiDocsService({
           registry: contractRegistry,
           getBaseUrl: () => process.env.BASE_URL || "http://localhost:3000",

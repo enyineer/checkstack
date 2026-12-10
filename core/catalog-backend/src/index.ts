@@ -81,7 +81,7 @@ import { authHooks } from "@checkstack/auth-backend";
 import {
   type InferClient,
   extractErrorMessage } from "@checkstack/common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { searchCatalogSystems } from "./system-search";
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
 import { createCatalogNotificationAccessResolver } from "./notification-access";
@@ -104,41 +104,12 @@ import { catalogTourContribution } from "@checkstack/catalog-common";
 
 export let db: SafeDatabase<typeof schema> | undefined;
 
-// Reactive catalog entity handles (§10.4). Defined in register() via the
-// entity extension point; mutate from init()/afterPluginsReady onward.
-let systemEntity: EntityHandle<CatalogSystemState> | undefined;
-
-let groupEntity: EntityHandle<CatalogGroupState> | undefined;
-
 // Hook emitter, available from afterPluginsReady on (GitOps deletes run later).
 let storedEmitHook: EmitHookFn | undefined;
 
 /** Escape LIKE wildcards so user input matches literally inside an ILIKE pattern. */
 const escapeLike = (value: string): string =>
   value.replaceAll("\\", "\\\\").replaceAll("%", String.raw`\%`).replaceAll("_", String.raw`\_`);
-
-// The catalog EntityService is created in init() (it needs the resolved
-// database), but the PLUGIN-BACKED entity `read` accessors must be supplied
-// at `defineEntity` time in register(). This holder bridges the two: the
-// `read` closures resolve the service lazily, and init() sets it before any
-// mutation runs (the registry only mutates from init() onward).
-let catalogEntityServiceRef: EntityService | undefined;
-
-/**
- * Resolve the catalog EntityService for the PLUGIN-BACKED entity `read`
- * accessors. Throws if invoked before init() has published the service —
- * which never happens in practice, since the registry only reads/mutates
- * from init() onward.
- */
-function resolveCatalogEntityService(): EntityService {
-  const svc = catalogEntityServiceRef;
-  if (!svc) {
-    throw new Error(
-      "catalog entity read before init: service not yet resolved",
-    );
-  }
-  return svc;
-}
 
 // Export hooks for other plugins to subscribe to
 export { catalogHooks } from "./hooks";
@@ -174,12 +145,6 @@ export {
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(catalogTourContribution);
-    // Opt-in anonymous usage reporting: contribute bucketed sizes (see
-    // usage-reporting-backend). Inert unless an admin opted in.
-    const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
-
     const systemRegistration = env.registerResource(catalogSystemResource);
     const groupRegistration = env.registerResource(catalogGroupResource);
     const environmentRegistration = env.registerResource(
@@ -201,288 +166,6 @@ export default createBackendPlugin({
       systemHubRegistry.extensionPoint,
     );
 
-    // ─── Automation Platform: triggers + artifact type ─────────────────
-    // Buffered behind the extension point until automation-backend's
-    // register() runs. The action factory is wired in afterPluginsReady
-    // below — that's where `emitHook` becomes available, which the
-    // `update_metadata` action needs in order to fire `systemUpdated`.
-    const automationTriggers = env.getExtensionPoint(
-      automationTriggerExtensionPoint,
-    );
-    for (const trigger of catalogTriggers) {
-      automationTriggers.registerTrigger(trigger, pluginMetadata);
-    }
-    env
-      .getExtensionPoint(automationArtifactTypeExtensionPoint)
-      .registerArtifactType(systemRecordArtifactType, pluginMetadata);
-
-    // ─── Reactive catalog entities (§10.4) ─────────────────────────────
-    // PLUGIN-BACKED (Model B): the `systems` / `groups` tables ARE the
-    // current-state storage. `read` routes straight to the EntityService's
-    // batched authoritative read — no framework `entity_state` row, so no
-    // `indexes` (those only apply to store-backed kinds). The `read` closures
-    // resolve the service set by init() (mutations only happen from init on).
-    const entityPoint = env.getExtensionPoint(entityExtensionPoint);
-    systemEntity = entityPoint.defineEntity<CatalogSystemState>({
-      kind: CATALOG_SYSTEM_ENTITY_KIND,
-      state: CatalogSystemStateSchema,
-      read: (ids) =>
-        createCatalogSystemEntityRead(resolveCatalogEntityService())(ids),
-    });
-    groupEntity = entityPoint.defineEntity<CatalogGroupState>({
-      kind: CATALOG_GROUP_ENTITY_KIND,
-      state: CatalogGroupStateSchema,
-      read: (ids) =>
-        createCatalogGroupEntityRead(resolveCatalogEntityService())(ids),
-    });
-    entityPoint.registerChangeDeriver({
-      kind: CATALOG_SYSTEM_ENTITY_KIND,
-      derive: deriveCatalogSystemTriggerEvents,
-      toPayload: catalogSystemChangeToPayload,
-    });
-    entityPoint.registerChangeDeriver({
-      kind: CATALOG_GROUP_ENTITY_KIND,
-      derive: deriveCatalogGroupTriggerEvents,
-      toPayload: catalogGroupChangeToPayload,
-    });
-
-    // ─── GitOps Entity Kind Registration ───────────────────────────────
-    // Mutable DB reference — populated during init(), consumed by reconcile closures.
-    // Safe because reconcile is only called during sync (afterPluginsReady), by which
-    // point init() has already completed.
-    let gitopsDb: SafeDatabase<typeof schema> | undefined;
-
-    const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-
-    // Register kind: System
-    kindRegistry.registerKind({
-      // Free-form custom fields (mirror "Environment"): `spec.fields` surface to
-      // health-check config templating as `{{ system.metadata.<key> }}`.
-      // Schema + docs live in catalog-gitops-kinds.ts.
-      ...systemKindStatic,
-      reconcile: async ({ entity, existingEntityId, context }) => {
-        if (!gitopsDb) throw new Error("Catalog database not initialized");
-        const entityService = new EntityService(gitopsDb);
-        const displayName = entity.metadata.title ?? entity.metadata.name;
-        const description = entity.metadata.description;
-        const metadata = entity.spec.fields ?? {};
-
-        if (existingEntityId) {
-          await entityService.updateSystem(existingEntityId, {
-            name: displayName,
-            description,
-            metadata,
-          });
-          context.logger.info(
-            `GitOps: updated System "${displayName}" (id: ${existingEntityId})`,
-          );
-          return { entityId: existingEntityId };
-        }
-
-        const system = await entityService.createSystem({
-          name: displayName,
-          description,
-          metadata,
-        });
-        context.logger.info(
-          `GitOps: created System "${displayName}" (id: ${system.id})`,
-        );
-        return { entityId: system.id };
-      },
-      delete: async ({ entityId, context }) => {
-        if (!gitopsDb) throw new Error("Catalog database not initialized");
-        if (!entityId) return;
-        const entityService = new EntityService(gitopsDb);
-        await entityService.deleteSystem(entityId);
-        context.logger.info(`GitOps: deleted System (id: ${entityId})`);
-      },
-    }, pluginMetadata);
-
-    // Register kind extension: System -> groups
-    kindRegistry.registerKindExtension({
-      ...systemGroupsExtensionStatic,
-      reconcile: async ({ entity, extensionSpec, entityId, context }) => {
-        if (!gitopsDb) throw new Error("Catalog database not initialized");
-        if (!extensionSpec || extensionSpec.length === 0) return;
-
-        const entityService = new EntityService(gitopsDb);
-        const systemEntityId = entityId;
-
-        const desiredGroupIds = new Set<string>();
-
-        for (const entry of extensionSpec) {
-          const groupId = await context.resolveEntityRef({
-            kind: entry.kind,
-            entityName: entry.name,
-          });
-
-          if (!groupId) {
-            throw new Error(
-              `Cannot resolve ${entry.kind} ref "${entry.name}" — ensure the entity exists`
-            );
-          }
-
-          desiredGroupIds.add(groupId);
-
-          await entityService.addSystemToGroup({
-            groupId: groupId,
-            systemId: systemEntityId,
-          });
-
-          context.logger.info(
-            `GitOps: associated System "${entity.metadata.name}" with Group "${entry.name}" (${groupId})`
-          );
-        }
-
-        // Remove stale associations not in the spec
-        const currentAssociations = await entityService.getGroupsForSystem(systemEntityId);
-        for (const existing of currentAssociations) {
-          if (!desiredGroupIds.has(existing.groupId)) {
-            await entityService.removeSystemFromGroup({
-              groupId: existing.groupId,
-              systemId: systemEntityId,
-            });
-            context.logger.info(
-              `GitOps: removed stale association ${existing.groupId} from System "${entity.metadata.name}"`
-            );
-          }
-        }
-      },
-    }, pluginMetadata);
-
-    // Register kind: Group
-    kindRegistry.registerKind({
-      ...groupKindStatic,
-      reconcile: async ({ entity, existingEntityId, context }) => {
-        if (!gitopsDb) throw new Error("Catalog database not initialized");
-        const entityService = new EntityService(gitopsDb);
-        const displayName = entity.metadata.title ?? entity.metadata.name;
-
-        if (existingEntityId) {
-          await entityService.updateGroup(existingEntityId, {
-            name: displayName,
-          });
-          context.logger.info(
-            `GitOps: updated Group "${displayName}" (id: ${existingEntityId})`,
-          );
-          return { entityId: existingEntityId };
-        }
-
-        const group = await entityService.createGroup({
-          name: displayName,
-        });
-        context.logger.info(
-          `GitOps: created Group "${displayName}" (id: ${group.id})`,
-        );
-        return { entityId: group.id };
-      },
-      delete: async ({ entityId, context }) => {
-        if (!gitopsDb) throw new Error("Catalog database not initialized");
-        if (!entityId) return;
-        const entityService = new EntityService(gitopsDb);
-        await entityService.deleteGroup(entityId);
-        context.logger.info(`GitOps: deleted Group (id: ${entityId})`);
-      },
-    }, pluginMetadata);
-
-    // Register kind: Environment (mirror "Group")
-    kindRegistry.registerKind({
-      ...environmentKindStatic,
-      reconcile: async ({ entity, existingEntityId, context }) => {
-        if (!gitopsDb) throw new Error("Catalog database not initialized");
-        const entityService = new EntityService(gitopsDb);
-        const displayName = entity.metadata.title ?? entity.metadata.name;
-        const description = entity.metadata.description;
-        const metadata = entity.spec.fields ?? {};
-
-        if (existingEntityId) {
-          await entityService.updateEnvironment(existingEntityId, {
-            name: displayName,
-            description,
-            metadata,
-          });
-          context.logger.info(
-            `GitOps: updated Environment "${displayName}" (id: ${existingEntityId})`,
-          );
-          return { entityId: existingEntityId };
-        }
-
-        const environment = await entityService.createEnvironment({
-          name: displayName,
-          description,
-          metadata,
-        });
-        context.logger.info(
-          `GitOps: created Environment "${displayName}" (id: ${environment.id})`,
-        );
-        return { entityId: environment.id };
-      },
-      delete: async ({ entityId, context }) => {
-        if (!gitopsDb) throw new Error("Catalog database not initialized");
-        if (!entityId) return;
-        const entityService = new EntityService(gitopsDb);
-        await entityService.deleteEnvironment(entityId);
-        // Same cleanup signal as the admin API, so streams drop the reference.
-        await storedEmitHook?.(catalogHooks.environmentDeleted, {
-          environmentId: entityId,
-        });
-        context.logger.info(`GitOps: deleted Environment (id: ${entityId})`);
-      },
-    }, pluginMetadata);
-
-    // Register kind extension: System -> environments (mirror System -> groups)
-    kindRegistry.registerKindExtension({
-      ...systemEnvironmentsExtensionStatic,
-      reconcile: async ({ entity, extensionSpec, entityId, context }) => {
-        if (!gitopsDb) throw new Error("Catalog database not initialized");
-        if (!extensionSpec || extensionSpec.length === 0) return;
-
-        const entityService = new EntityService(gitopsDb);
-        const systemEntityId = entityId;
-
-        const desiredEnvironmentIds = new Set<string>();
-
-        for (const entry of extensionSpec) {
-          const environmentId = await context.resolveEntityRef({
-            kind: entry.kind,
-            entityName: entry.name,
-          });
-
-          if (!environmentId) {
-            throw new Error(
-              `Cannot resolve ${entry.kind} ref "${entry.name}" — ensure the entity exists`,
-            );
-          }
-
-          desiredEnvironmentIds.add(environmentId);
-
-          await entityService.addSystemToEnvironment({
-            environmentId,
-            systemId: systemEntityId,
-          });
-
-          context.logger.info(
-            `GitOps: associated System "${entity.metadata.name}" with Environment "${entry.name}" (${environmentId})`,
-          );
-        }
-
-        // Remove stale associations not in the spec
-        const currentAssociations =
-          await entityService.getEnvironmentsForSystem(systemEntityId);
-        for (const existing of currentAssociations) {
-          if (!desiredEnvironmentIds.has(existing.environmentId)) {
-            await entityService.removeSystemFromEnvironment({
-              environmentId: existing.environmentId,
-              systemId: systemEntityId,
-            });
-            context.logger.info(
-              `GitOps: removed stale association ${existing.environmentId} from System "${entity.metadata.name}"`,
-            );
-          }
-        }
-      },
-    }, pluginMetadata);
-
     env.registerInit({
       schema,
       deps: {
@@ -501,6 +184,25 @@ export default createBackendPlugin({
         cacheManager,
         signalService,
       }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(catalogTourContribution);
+        // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+        // usage-reporting-backend). Inert unless an admin opted in.
+        const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+        // ─── Automation Platform: triggers + artifact type ─────────────────
+        // Buffered behind the extension point until automation-backend's
+        // register() runs. The action factory is wired in afterPluginsReady
+        // below — that's where `emitHook` becomes available, which the
+        // `update_metadata` action needs in order to fire `systemUpdated`.
+        const automationTriggers = env.getExtensionPoint(
+          automationTriggerExtensionPoint,
+        );
+        for (const trigger of catalogTriggers) {
+          automationTriggers.registerTrigger(trigger);
+        }
+        env
+          .getExtensionPoint(automationArtifactTypeExtensionPoint)
+          .registerArtifactType(systemRecordArtifactType);
         usageMetrics.registerSizeMetric(
           {
             key: "systems",
@@ -511,14 +213,266 @@ export default createBackendPlugin({
               return Number(row?.n ?? 0);
             },
           },
-          pluginMetadata,
         );
         logger.debug("Initializing Catalog Backend...");
 
-        // Populate the mutable DB reference for GitOps reconcile closures
-        gitopsDb = database as SafeDatabase<typeof schema>;
-
         const typedDb = database as SafeDatabase<typeof schema>;
+        const catalogEntityService = new EntityService(typedDb);
+
+        // ─── Reactive catalog entities (§10.4) ─────────────────────────────
+        // PLUGIN-BACKED (Model B): the `systems` / `groups` tables ARE the
+        // current-state storage. `read` routes straight to the EntityService's
+        // batched authoritative read — no framework `entity_state` row, so no
+        // `indexes` (those only apply to store-backed kinds).
+        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
+        const systemEntity: EntityHandle<CatalogSystemState> =
+          entityPoint.defineEntity<CatalogSystemState>({
+          kind: CATALOG_SYSTEM_ENTITY_KIND,
+          state: CatalogSystemStateSchema,
+          read: (ids) =>
+            createCatalogSystemEntityRead(catalogEntityService)(ids),
+        });
+        const groupEntity: EntityHandle<CatalogGroupState> =
+          entityPoint.defineEntity<CatalogGroupState>({
+          kind: CATALOG_GROUP_ENTITY_KIND,
+          state: CatalogGroupStateSchema,
+          read: (ids) =>
+            createCatalogGroupEntityRead(catalogEntityService)(ids),
+        });
+        entityPoint.registerChangeDeriver({
+          kind: CATALOG_SYSTEM_ENTITY_KIND,
+          derive: deriveCatalogSystemTriggerEvents,
+          toPayload: catalogSystemChangeToPayload,
+        });
+        entityPoint.registerChangeDeriver({
+          kind: CATALOG_GROUP_ENTITY_KIND,
+          derive: deriveCatalogGroupTriggerEvents,
+          toPayload: catalogGroupChangeToPayload,
+        });
+
+        // ─── GitOps Entity Kind Registration ───────────────────────────────
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+
+        // Register kind: System
+        kindRegistry.registerKind({
+          // Free-form custom fields (mirror "Environment"): `spec.fields` surface to
+          // health-check config templating as `{{ system.metadata.<key> }}`.
+          // Schema + docs live in catalog-gitops-kinds.ts.
+          ...systemKindStatic,
+          reconcile: async ({ entity, existingEntityId, context }) => {
+            const entityService = new EntityService(typedDb);
+            const displayName = entity.metadata.title ?? entity.metadata.name;
+            const description = entity.metadata.description;
+            const metadata = entity.spec.fields ?? {};
+
+            if (existingEntityId) {
+              await entityService.updateSystem(existingEntityId, {
+                name: displayName,
+                description,
+                metadata,
+              });
+              context.logger.info(
+                `GitOps: updated System "${displayName}" (id: ${existingEntityId})`,
+              );
+              return { entityId: existingEntityId };
+            }
+
+            const system = await entityService.createSystem({
+              name: displayName,
+              description,
+              metadata,
+            });
+            context.logger.info(
+              `GitOps: created System "${displayName}" (id: ${system.id})`,
+            );
+            return { entityId: system.id };
+          },
+          delete: async ({ entityId, context }) => {
+            if (!entityId) return;
+            const entityService = new EntityService(typedDb);
+            await entityService.deleteSystem(entityId);
+            context.logger.info(`GitOps: deleted System (id: ${entityId})`);
+          },
+        });
+
+        // Register kind extension: System -> groups
+        kindRegistry.registerKindExtension({
+          ...systemGroupsExtensionStatic,
+          reconcile: async ({ entity, extensionSpec, entityId, context }) => {
+            if (!extensionSpec || extensionSpec.length === 0) return;
+
+            const entityService = new EntityService(typedDb);
+            const systemEntityId = entityId;
+
+            const desiredGroupIds = new Set<string>();
+
+            for (const entry of extensionSpec) {
+              const groupId = await context.resolveEntityRef({
+                kind: entry.kind,
+                entityName: entry.name,
+              });
+
+              if (!groupId) {
+                throw new Error(
+                  `Cannot resolve ${entry.kind} ref "${entry.name}" — ensure the entity exists`
+                );
+              }
+
+              desiredGroupIds.add(groupId);
+
+              await entityService.addSystemToGroup({
+                groupId: groupId,
+                systemId: systemEntityId,
+              });
+
+              context.logger.info(
+                `GitOps: associated System "${entity.metadata.name}" with Group "${entry.name}" (${groupId})`
+              );
+            }
+
+            // Remove stale associations not in the spec
+            const currentAssociations = await entityService.getGroupsForSystem(systemEntityId);
+            for (const existing of currentAssociations) {
+              if (!desiredGroupIds.has(existing.groupId)) {
+                await entityService.removeSystemFromGroup({
+                  groupId: existing.groupId,
+                  systemId: systemEntityId,
+                });
+                context.logger.info(
+                  `GitOps: removed stale association ${existing.groupId} from System "${entity.metadata.name}"`
+                );
+              }
+            }
+          },
+        });
+
+        // Register kind: Group
+        kindRegistry.registerKind({
+          ...groupKindStatic,
+          reconcile: async ({ entity, existingEntityId, context }) => {
+            const entityService = new EntityService(typedDb);
+            const displayName = entity.metadata.title ?? entity.metadata.name;
+
+            if (existingEntityId) {
+              await entityService.updateGroup(existingEntityId, {
+                name: displayName,
+              });
+              context.logger.info(
+                `GitOps: updated Group "${displayName}" (id: ${existingEntityId})`,
+              );
+              return { entityId: existingEntityId };
+            }
+
+            const group = await entityService.createGroup({
+              name: displayName,
+            });
+            context.logger.info(
+              `GitOps: created Group "${displayName}" (id: ${group.id})`,
+            );
+            return { entityId: group.id };
+          },
+          delete: async ({ entityId, context }) => {
+            if (!entityId) return;
+            const entityService = new EntityService(typedDb);
+            await entityService.deleteGroup(entityId);
+            context.logger.info(`GitOps: deleted Group (id: ${entityId})`);
+          },
+        });
+
+        // Register kind: Environment (mirror "Group")
+        kindRegistry.registerKind({
+          ...environmentKindStatic,
+          reconcile: async ({ entity, existingEntityId, context }) => {
+            const entityService = new EntityService(typedDb);
+            const displayName = entity.metadata.title ?? entity.metadata.name;
+            const description = entity.metadata.description;
+            const metadata = entity.spec.fields ?? {};
+
+            if (existingEntityId) {
+              await entityService.updateEnvironment(existingEntityId, {
+                name: displayName,
+                description,
+                metadata,
+              });
+              context.logger.info(
+                `GitOps: updated Environment "${displayName}" (id: ${existingEntityId})`,
+              );
+              return { entityId: existingEntityId };
+            }
+
+            const environment = await entityService.createEnvironment({
+              name: displayName,
+              description,
+              metadata,
+            });
+            context.logger.info(
+              `GitOps: created Environment "${displayName}" (id: ${environment.id})`,
+            );
+            return { entityId: environment.id };
+          },
+          delete: async ({ entityId, context }) => {
+            if (!entityId) return;
+            const entityService = new EntityService(typedDb);
+            await entityService.deleteEnvironment(entityId);
+            // Same cleanup signal as the admin API, so streams drop the reference.
+            await storedEmitHook?.(catalogHooks.environmentDeleted, {
+              environmentId: entityId,
+            });
+            context.logger.info(`GitOps: deleted Environment (id: ${entityId})`);
+          },
+        });
+
+        // Register kind extension: System -> environments (mirror System -> groups)
+        kindRegistry.registerKindExtension({
+          ...systemEnvironmentsExtensionStatic,
+          reconcile: async ({ entity, extensionSpec, entityId, context }) => {
+            if (!extensionSpec || extensionSpec.length === 0) return;
+
+            const entityService = new EntityService(typedDb);
+            const systemEntityId = entityId;
+
+            const desiredEnvironmentIds = new Set<string>();
+
+            for (const entry of extensionSpec) {
+              const environmentId = await context.resolveEntityRef({
+                kind: entry.kind,
+                entityName: entry.name,
+              });
+
+              if (!environmentId) {
+                throw new Error(
+                  `Cannot resolve ${entry.kind} ref "${entry.name}" — ensure the entity exists`,
+                );
+              }
+
+              desiredEnvironmentIds.add(environmentId);
+
+              await entityService.addSystemToEnvironment({
+                environmentId,
+                systemId: systemEntityId,
+              });
+
+              context.logger.info(
+                `GitOps: associated System "${entity.metadata.name}" with Environment "${entry.name}" (${environmentId})`,
+              );
+            }
+
+            // Remove stale associations not in the spec
+            const currentAssociations =
+              await entityService.getEnvironmentsForSystem(systemEntityId);
+            for (const existing of currentAssociations) {
+              if (!desiredEnvironmentIds.has(existing.environmentId)) {
+                await entityService.removeSystemFromEnvironment({
+                  environmentId: existing.environmentId,
+                  systemId: systemEntityId,
+                });
+                context.logger.info(
+                  `GitOps: removed stale association ${existing.environmentId} from System "${entity.metadata.name}"`,
+                );
+              }
+            }
+          },
+        });
 
         // Resolve/search systems by name for the Teams admin UI (team grants
         // are stored as opaque catalog.system:<id> rows). Lets the auth backend
@@ -590,10 +544,6 @@ export default createBackendPlugin({
           },
         } });
 
-        // Publish the EntityService for the PLUGIN-BACKED catalog entity
-        // `read` accessors (defined in register()). Mutations only run from
-        // here onward, so the lazy `read` closures always find it resolved.
-        catalogEntityServiceRef = new EntityService(typedDb);
 
         // Get notification client for group management and sending notifications
         const notificationClient = rpcClient.forPlugin(NotificationApi);
@@ -606,7 +556,6 @@ export default createBackendPlugin({
         const triageScopes = env.getExtensionPoint(triageScopeExtensionPoint);
         triageScopes.registerScope(
           createTeamsTriageScope({ authClient }),
-          pluginMetadata,
         );
         triageScopes.provideDirectory(
           createTriageSystemDirectory({
@@ -664,7 +613,6 @@ export default createBackendPlugin({
               },
             },
           }),
-          pluginMetadata,
         );
 
         // "My tasks" on Home: the systems whose on-call contact is the user.
@@ -687,7 +635,6 @@ export default createBackendPlugin({
                   .where(eq(schema.systemContacts.userId, userId)),
             },
           }),
-          pluginMetadata,
         );
 
         const cache = createCatalogCache({ cacheManager, logger });
@@ -739,12 +686,11 @@ export default createBackendPlugin({
           .getExtensionPoint(notificationResourceAccessExtensionPoint)
           .registerResourceAccessResolver(
             createCatalogNotificationAccessResolver({ authClient }),
-            pluginMetadata,
           );
 
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildCatalogAiTools()) {
-          aiToolExt.registerTool(tool, pluginMetadata);
+          aiToolExt.registerTool(tool);
         }
         // The access rules that gate a catalog system, so the AI platform can
         // authorize `system`-scoped memories without importing catalog.
@@ -755,17 +701,15 @@ export default createBackendPlugin({
               read: catalogAccess.system.read,
               manage: catalogAccess.system.manage,
             },
-            pluginMetadata,
           );
         // "Investigating one system": the hub read chain for agents.
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildCatalogGuidance()) {
-          aiGuidanceExt.contribute(section, pluginMetadata);
+          aiGuidanceExt.contribute(section);
         }
 
         // Register catalog systems as searchable in the command palette
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           provider: {
             id: "systems",
             name: "Systems",
@@ -799,6 +743,7 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Catalog Backend initialized.");
+        return { systemEntity, groupEntity };
       },
       // Phase 3: Safe to make RPC calls after all plugins are ready
       afterPluginsReady: async ({
@@ -809,7 +754,10 @@ export default createBackendPlugin({
         onHook,
         cacheManager,
         signalService,
+        initResult,
       }) => {
+        const { systemEntity } = initResult;
+        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const typedDb = database as SafeDatabase<typeof schema>;
         storedEmitHook = emitHook;
 
@@ -848,7 +796,7 @@ export default createBackendPlugin({
           cache,
           getSystemEntity: () => systemEntity,
         })) {
-          automationActions.registerAction(action, pluginMetadata);
+          automationActions.registerAction(action);
         }
 
         // Tell subscribers (triage) once per cluster when a system is deleted:

@@ -389,10 +389,6 @@ Map LDAP groups to Checkstack roles for automatic role assignment:
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Register the LDAP strategy
-    const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
-    extensionPoint.addStrategy(ldapStrategy);
-
     // Register init logic for custom login endpoint
     env.registerInit({
       deps: {
@@ -401,6 +397,10 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
       },
       init: async ({ rpc, logger, rpcClient }) => {
+        // Register the LDAP strategy
+        const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
+        extensionPoint.addStrategy(ldapStrategy);
+
         logger.debug("[auth-ldap-backend] Initializing LDAP authentication...");
 
         // Create auth client once for reuse

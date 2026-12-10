@@ -277,5 +277,9 @@ const maintenance: WidgetTypeDefinition = {
 export function registerMaintenanceStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
-  ext.registerWidgetType(maintenance, statusPagePluginMetadata);
+  // Persisted page configs reference `statuspage.maintenance`.
+  ext.registerWidgetType({
+    ...maintenance,
+    idNamespace: statusPagePluginMetadata.pluginId,
+  });
 }

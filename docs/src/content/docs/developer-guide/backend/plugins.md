@@ -125,18 +125,16 @@ The router implements the contract from your common package using the contract-b
 **src/router.ts:**
 
 ```typescript
-import { implement } from "@orpc/server";
-import { autoAuthMiddleware, type RpcContext } from "@checkstack/backend-api";
+import { implementContract } from "@checkstack/backend-api";
 import { myFeatureContract } from "@checkstack/myfeature-common";
 
 /**
  * Create the router using contract-based implementation.
- * Auth and access rules are automatically enforced via autoAuthMiddleware
- * based on the contract's meta.userType and meta.access.
+ * `implementContract` returns the oRPC builder with correlation and auth
+ * middleware already applied, so auth and access rules are always enforced
+ * from the contract's meta.userType and meta.access.
  */
-const os = implement(myFeatureContract)
-  .$context<RpcContext>()
-  .use(autoAuthMiddleware);
+const os = implementContract(myFeatureContract);
 
 export function createMyFeatureRouter({ database }: { database: Database }) {
   const service = new MyFeatureService(database);
@@ -291,8 +289,8 @@ Register the plugin's initialization function.
 **Config:**
 - `schema`: Drizzle schema object (optional)
 - `deps`: Dependencies to inject
-- `init`: Async initialization function (Phase 2)
-- `afterPluginsReady`: Async function called after all plugins initialized (Phase 3, optional)
+- `init`: Async initialization function. May return a value; it reaches `afterPluginsReady` as `initResult`.
+- `afterPluginsReady`: Async function called after all plugins initialized (optional)
 
 ```typescript
 import { OtherApi } from "@checkstack/other-common";
@@ -304,15 +302,23 @@ env.registerInit({
     logger: coreServices.logger,
     rpcClient: coreServices.rpcClient,
   },
-  // Phase 2: Register routers and services
+  // Build services, register routers and contribute to extension points.
   // DO NOT make RPC calls to other plugins here
   init: async ({ database, rpc, logger }) => {
     const router = createMyRouter(database);
     rpc.registerRouter(router);  // No plugin ID needed - auto-detected from metadata
+
+    // Contribute to another plugin's extension point. The handle is bound to
+    // this plugin, so registrations take ONE argument. Calls made before the
+    // owner is up are buffered and replayed in order.
+    env.getExtensionPoint(someExtensionPoint).registerThing(myThing);
+
+    // Whatever init returns is handed to afterPluginsReady, typed.
+    return { router };
   },
-  // Phase 3: Called after ALL plugins are initialized
+  // Called after ALL plugins are initialized
   // Safe to make RPC calls and subscribe to hooks
-  afterPluginsReady: async ({ database, rpcClient, onHook, emitHook }) => {
+  afterPluginsReady: async ({ database, rpcClient, onHook, emitHook, initResult }) => {
     // Call other plugins via RPC using their Api definition
     const otherClient = rpcClient.forPlugin(OtherApi);
     await otherClient.someMethod({ ... });
@@ -324,6 +330,35 @@ env.registerInit({
   },
 });
 ```
+
+#### What `register()` is for
+
+`register(env)` only DECLARES what the loader must know before it can order and
+start plugins: `registerInit` (its `deps` and `schema` decide the topological
+order), `registerService` (which plugin provides a service reference),
+`registerExtensionPoint` (the owner's side), and the access declarations
+(`registerResource`, `registerCapabilities`, `registerAccessRules`). It runs
+before anything is initialized.
+
+Everything you CONTRIBUTE (actions, triggers, tools, widgets, kinds, search
+providers, subscription specs) happens in `init`, through
+`env.getExtensionPoint(ref)`. Calling `getExtensionPoint` inside `register()`
+throws. Because the handle buffers calls until the owner registers, the order
+in which plugins initialize does not matter.
+
+An extension-point owner registers a factory that receives the contributing
+plugin, so the owner never asks contributors to pass their own metadata:
+
+```typescript
+// owner, in register()
+env.registerExtensionPoint(thingExtensionPoint, ({ plugin }) => ({
+  registerThing: (thing) => registry.add({ thing, ownerPluginId: plugin.pluginId }),
+}));
+```
+
+Contributions can arrive during other plugins' `init`, after the owner's own
+`init` ran. An owner must therefore read its registry lazily (at use time or in
+`afterPluginsReady`) and never snapshot it during `init`.
 
 ### Contributing readiness probes
 
@@ -775,21 +810,19 @@ Contracts are defined in the `-common` package using `@orpc/contract`. See [Comm
 
 ### 2. Implement Contract in Backend
 
-The backend router implements the contract using the **contract-based approach** with `implement()` and `autoAuthMiddleware`:
+The backend router implements the contract using the **contract-based approach** with `implementContract()`:
 
 ```typescript
-import { implement } from "@orpc/server";
-import { autoAuthMiddleware, type RpcContext } from "@checkstack/backend-api";
+import { implementContract } from "@checkstack/backend-api";
 import { myPluginContract } from "@checkstack/myplugin-common";
 
 /**
  * Creates the router using contract-based implementation.
- * Auth and access rules are automatically enforced via autoAuthMiddleware
- * based on the contract's meta.userType and meta.access.
+ * `implementContract` returns the oRPC builder with correlation and auth
+ * middleware already applied, so auth and access rules are always enforced
+ * from the contract's meta.userType and meta.access.
  */
-const os = implement(myPluginContract)
-  .$context<RpcContext>()
-  .use(autoAuthMiddleware);
+const os = implementContract(myPluginContract);
 
 export const createMyPluginRouter = (database: Database) => {
   return os.router({
@@ -807,7 +840,7 @@ export const createMyPluginRouter = (database: Database) => {
 The project uses **contract-driven security enforcement**:
 
 - **Contracts declare** auth requirements via `.meta({ userType: "user", access: [...] })`
-- **autoAuthMiddleware** automatically enforces these requirements at runtime
+- **`implementContract`** applies the correlation and auth middleware itself, so these requirements are enforced at runtime for every procedure. A router cannot be built without them.
 
 This pattern ensures security is:
 - **Self-documenting**: Requirements visible in the contract

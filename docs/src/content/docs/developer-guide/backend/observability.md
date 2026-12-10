@@ -40,23 +40,15 @@ const res = await fetch("/api/...", {
 
 ## The middleware
 
-`correlationMiddleware` is exported from `@checkstack/backend-api` and
-must be applied to every plugin router BEFORE `autoAuthMiddleware`.
+`implementContract` from `@checkstack/backend-api` applies
+`correlationMiddleware` and then the auth middleware to every plugin router.
 The order matters: correlation runs first so that auth failures still
-log with the correlation ID attached.
+log with the correlation ID attached. You do not apply either one yourself.
 
 ```ts
-import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
-} from "@checkstack/backend-api";
-import { implement } from "@orpc/server";
+import { implementContract } from "@checkstack/backend-api";
 
-const os = implement(myContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(myContract);
 ```
 
 The scaffolding template at `core/scripts/src/templates/backend/`

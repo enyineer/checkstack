@@ -12,8 +12,8 @@ import {
   notificationContract,
   notificationRoutingSettingsPage,
   notificationsSettingsPage } from "@checkstack/notification-common";
-import { resolveRoute, type PluginMetadata, type AccessRule } from "@checkstack/common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { resolveRoute, type AccessRule } from "@checkstack/common";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
@@ -32,7 +32,12 @@ import {
 import { createNotificationCache } from "./cache";
 import { authHooks } from "@checkstack/auth-backend";
 import { createOAuthCallbackHandler } from "./oauth-callback-handler";
-import { createStrategyService, type StrategyService } from "./strategy-service";
+import { createStrategyService } from "./strategy-service";
+import {
+  createSubscriptionSpecContributions,
+  notificationSubscriptionExtensionPoint,
+  persistSubscriptionSpec,
+} from "./subscription-spec-contributions";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
@@ -69,7 +74,6 @@ export interface NotificationStrategyExtensionPoint {
    */
   addStrategy<TConfig, TUserConfig, TLayoutConfig>(
     strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig>,
-    pluginMetadata: PluginMetadata
   ): void;
 }
 
@@ -106,6 +110,10 @@ export type { WebhookEgressOptions, WebhookUrlValidation } from "./egress";
 
 // External-audience fan-out (status-page email subscribers, ...).
 export { notificationAudienceExtensionPoint } from "./audience";
+export {
+  notificationSubscriptionExtensionPoint,
+  type NotificationSubscriptionExtensionPoint,
+} from "./subscription-spec-contributions";
 export type {
   NotificationAudienceEvent,
   NotificationAudienceSink,
@@ -144,17 +152,10 @@ const DIGEST_FLUSH_QUEUE = "notification-digest-flush";
 const DIGEST_FLUSH_JOB_ID = "notification-digest-flush";
 const DIGEST_FLUSH_WORKER_GROUP = "notification-digest-flush-worker";
 
-// Set in `init`, read by `afterPluginsReady`'s user-cleanup hook. Module-scoped
-// holder bridges init() -> afterPluginsReady() (mirrors healthcheck-backend's
-// `storedEmitHook`). Pod-local service handle, not queryable current state.
-let storedStrategyService: StrategyService | undefined;
-
 export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(notificationTourContribution);
     // Create the strategy registry
     const strategyRegistry = createNotificationStrategyRegistry();
 
@@ -175,14 +176,14 @@ export default createBackendPlugin({
     env.registerCapabilities(Object.values(notificationCapabilities));
 
     // Register the extension point
-    env.registerExtensionPoint(notificationStrategyExtensionPoint, {
-      addStrategy: (strategy, metadata) => {
-        strategyRegistry.register(strategy, metadata);
+    env.registerExtensionPoint(notificationStrategyExtensionPoint, ({ plugin }) => ({
+      addStrategy: (strategy) => {
+        strategyRegistry.register(strategy, plugin);
       },
-    });
+    }));
     env.registerExtensionPoint(
       notificationAudienceExtensionPoint,
-      audienceRegistry.extensionPoint,
+      () => audienceRegistry.extensionPoint,
     );
 
     // Resource read-access resolvers: the plugin owning a notification target
@@ -194,23 +195,13 @@ export default createBackendPlugin({
       notificationResourceAccessExtensionPoint,
       resourceAccessRegistry.extensionPoint,
     );
-
-    // ─── Automation Platform: triggers + artifact type ─────────────────
-    const automationTriggers = env.getExtensionPoint(
-      automationTriggerExtensionPoint,
+    // Subscription specs other plugins declare (incident, maintenance, ...),
+    // persisted once every plugin has registered its notification target.
+    const subscriptionSpecs = createSubscriptionSpecContributions();
+    env.registerExtensionPoint(
+      notificationSubscriptionExtensionPoint,
+      subscriptionSpecs.extensionPoint,
     );
-    for (const trigger of notificationTriggers) {
-      automationTriggers.registerTrigger(trigger, pluginMetadata);
-    }
-    env
-      .getExtensionPoint(automationArtifactTypeExtensionPoint)
-      .registerArtifactType(notificationSendArtifactType, pluginMetadata);
-
-    // Late-bound hook sink. `afterPluginsReady` populates it once
-    // `emitHook` is available; the router reads it lazily on every
-    // dispatch, so until populated, delivery still works but no
-    // automation triggers fire.
-    const dispatchHookSinkRef: { current?: DispatchAttemptHookSink } = {};
 
     env.registerInit({
       schema,
@@ -237,7 +228,29 @@ export default createBackendPlugin({
         queueManager,
         rpcClientAsUser,
       }) => {
+        // ─── Automation Platform: triggers + artifact type ─────────────────
+        const automationTriggers = env.getExtensionPoint(
+          automationTriggerExtensionPoint,
+        );
+        for (const trigger of notificationTriggers) {
+          automationTriggers.registerTrigger(trigger);
+        }
+        env
+          .getExtensionPoint(automationArtifactTypeExtensionPoint)
+          .registerArtifactType(notificationSendArtifactType);
+
         logger.debug("🔔 Initializing Notification Backend...");
+
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env
+          .getExtensionPoint(tourChapterExtensionPoint)
+          .registerChapters(notificationTourContribution);
+
+        // Late-bound hook sink. `afterPluginsReady` populates it once
+        // `emitHook` is available; the router reads it lazily on every
+        // dispatch, so until populated, delivery still works but no
+        // automation triggers fire.
+        const dispatchHookSinkRef: { current?: DispatchAttemptHookSink } = {};
 
         const db = database;
         const baseUrl =
@@ -249,9 +262,6 @@ export default createBackendPlugin({
           configService: config,
           strategyRegistry,
         });
-
-        // Store for afterPluginsReady access
-        storedStrategyService = strategyService;
 
         const cache = createNotificationCache({ cacheManager, logger });
 
@@ -358,7 +368,7 @@ export default createBackendPlugin({
 
         const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildNotificationGuidance()) {
-          guidance.contribute(section, pluginMetadata);
+          guidance.contribute(section);
         }
 
         // Register OAuth callback handler for strategy OAuth flows
@@ -378,8 +388,7 @@ export default createBackendPlugin({
         // Settings > Notifications and Settings > Notification routing
         // (palette results + command.findSettings, gated by the descriptors),
         // plus the "Notification settings" navigation command.
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: {
             pages: [notificationsSettingsPage, notificationRoutingSettingsPage],
           },
@@ -395,12 +404,14 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Notification Backend initialized.");
+        return { strategyService, dispatchHookSinkRef };
       },
       afterPluginsReady: async ({
         database,
         logger,
         onHook,
         emitHook,
+        initResult: { strategyService, dispatchHookSinkRef },
       }) => {
         const db = database;
 
@@ -421,7 +432,7 @@ export default createBackendPlugin({
           automationActionExtensionPoint,
         );
         for (const action of notificationActions) {
-          automationActionsExt.registerAction(action, pluginMetadata);
+          automationActionsExt.registerAction(action);
         }
 
         // Log registered strategies
@@ -466,9 +477,7 @@ export default createBackendPlugin({
               `Cleaning up notifications for deleted user: ${userId}`
             );
             // Delete user notification preferences via ConfigService
-            if (storedStrategyService) {
-              await storedStrategyService.deleteUserPreferences(userId);
-            }
+            await strategyService.deleteUserPreferences(userId);
             // Delete subscriptions (has userId reference)
             await db
               .delete(schema.notificationSubscriptions)
@@ -497,6 +506,20 @@ export default createBackendPlugin({
             logger.debug(`Cleaned up notifications for user: ${userId}`);
           },
           { mode: "work-queue", workerGroup: "user-cleanup" }
+        );
+
+        // Persist the subscription specs plugins declared, once every plugin's
+        // own `afterPluginsReady` has run (the targets they point at, e.g.
+        // catalog's systems and groups, are registered by then).
+        onHook(
+          coreHooks.pluginsReady,
+          async () => {
+            await subscriptionSpecs.flush({
+              logger,
+              persist: (input) => persistSubscriptionSpec({ database: db, input }),
+            });
+          },
+          { mode: "instance-local" },
         );
 
         logger.debug("✅ Notification Backend afterPluginsReady complete.");

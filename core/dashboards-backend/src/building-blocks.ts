@@ -1,5 +1,4 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
 import {
   checkDataSourceSpec,
   type DashboardDataSourceSpec,
@@ -20,9 +19,8 @@ import {
 export interface DashboardBuildingBlocksExtensionPoint {
   registerDataSource<Q extends DataSourceQuery>(
     spec: DashboardDataSourceSpec<Q>,
-    pluginMetadata: PluginMetadata,
   ): void;
-  registerWidget(spec: DashboardWidgetSpec, pluginMetadata: PluginMetadata): void;
+  registerWidget(spec: DashboardWidgetSpec): void;
 }
 
 export const dashboardBuildingBlocksExtensionPoint =

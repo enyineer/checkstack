@@ -7,7 +7,7 @@ import {
   pluginMetadata,
   themeContract,
 } from "@checkstack/theme-common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createThemeRouter } from "./router";
@@ -30,8 +30,7 @@ export default createBackendPlugin({
         const router = createThemeRouter(database);
         rpc.registerRouter(router, themeContract);
         // Settings > Personal > Appearance: palette + command.findSettings.
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { pages: [appearanceSettingsPage] },
         });
       },

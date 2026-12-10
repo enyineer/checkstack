@@ -11,7 +11,7 @@ import {
   satelliteSettingsPage,
 } from "@checkstack/satellite-common";
 import { resolveRoute } from "@checkstack/common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { ScriptPackagesApi } from "@checkstack/script-packages-common";
 import {
   scriptPackagesChangedHook,
@@ -79,12 +79,12 @@ export default createBackendPlugin({
     // handler + the broadcast config-change relay are wired in
     // afterPluginsReady. See capability-registry.ts.
     const capabilityRegistry = new SatelliteCapabilityRegistryImpl();
-    env.registerExtensionPoint(satelliteCapabilityExtensionPoint, {
-      registerCapability: (handler, meta) =>
-        capabilityRegistry.registerCapability(handler, meta),
+    env.registerExtensionPoint(satelliteCapabilityExtensionPoint, ({ plugin }) => ({
+      registerCapability: (handler) =>
+        capabilityRegistry.registerCapability({ handler, plugin }),
       notifyCapabilityConfigChanged: (input) =>
         capabilityRegistry.notifyCapabilityConfigChanged(input),
-    });
+    }));
 
     // ─── Satellite check bridge (dependency inversion) ───────────────────
     // satellite-backend OWNS the health-check bridge contract (assignments out,
@@ -92,62 +92,8 @@ export default createBackendPlugin({
     // checks CONTRIBUTES the implementation. Satellite never imports it. See
     // check-bridge.ts.
     const checkBridge = new SatelliteCheckBridgeRegistryImpl();
-    env.registerExtensionPoint(satelliteCheckBridgeExtensionPoint, checkBridge);
-
-    // ─── Automation Platform: reactive connection entity ─────────────
-    // Satellite connection state is the `satellite-connection` entity
-    // (reactive automation engine §10.6, §9.1), PLUGIN-BACKED (Model B) and
-    // COMPUTE-ON-READ: its `status` is DERIVED on read from the DURABLE, shared
-    // `satellites.lastHeartbeatAt` column (the single liveness source of truth,
-    // same as the admin list), and `lastConnectionEvent` is the only extra
-    // durable column (the deriver's event discriminator). There is NO stored
-    // status copy and NO framework `entity_state` mirror, so EVERY pod computes
-    // the same state AND a stale row self-heals to offline once the heartbeat
-    // ages out (this fixes the horizontal-scaling bug twice: the old in-memory
-    // map made pod A's satellite invisible to pod B, and the prior fix's stored
-    // status got stuck `online` after a pod crash because the heartbeat-lost
-    // EDGE was detected pod-locally). The three lifecycle sites (connect /
-    // disconnect / heartbeat-lost) write the liveness inputs through
-    // `handle.mutate`, and the framework records full transition HISTORY in
-    // `entity_transitions`.
-    //
-    // The `satellite.connected` / `.disconnected` / `.heartbeat_lost` trigger
-    // events are DERIVED from its changes (no hook-backed triggers). The
-    // ENTITY-DRIVEN triggers below stay registered so they remain in the
-    // editor's trigger catalog + payload-introspectable, and a `toPayload`
-    // mapper makes the runtime `trigger.payload` match their `payloadSchema`
-    // (mirroring incident / catalog / dependency / healthcheck).
-    const automationTriggers = env.getExtensionPoint(
-      automationTriggerExtensionPoint,
-    );
-    for (const trigger of satelliteTriggers) {
-      automationTriggers.registerTrigger(trigger, pluginMetadata);
-    }
-
-    const entity = env.getExtensionPoint(entityExtensionPoint);
-    entity.registerChangeDeriver({
-      kind: SATELLITE_CONNECTION_ENTITY_KIND,
-      derive: deriveSatelliteConnectionEvents,
-      toPayload: satelliteChangeToPayload,
-    });
-    entity.declareNonReactiveState({
-      table: "satellites",
-      reason: "bookkeeping",
-      note: "lastHeartbeatAt is the raw liveness timestamp; the satellite-connection entity's reactive status is computed from it on read.",
-    });
+    env.registerExtensionPoint(satelliteCheckBridgeExtensionPoint, () => checkBridge);
     // Created once in init; reused by the WS handler + heartbeat monitor.
-    let satelliteEntityHandle: EntityHandle<SatelliteConnectionState>;
-
-    // ─── GitOps Entity Kind Registration ─────────────────────────────
-    let gitopsService: SatelliteService | undefined;
-    const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-    registerSatelliteGitOpsKinds({
-      kindRegistry,
-      getService: () => {
-        if (!gitopsService) throw new Error("SatelliteService not initialized");
-        return gitopsService;
-      },
-    });
 
     env.registerInit({
       schema,
@@ -162,12 +108,59 @@ export default createBackendPlugin({
         secretResolver: secretResolverRef,
       },
       init: async ({ logger, database, rpc, signalService, cacheManager }) => {
+        // ─── Automation Platform: reactive connection entity ─────────────
+        // Satellite connection state is the `satellite-connection` entity
+        // (reactive automation engine §10.6, §9.1), PLUGIN-BACKED (Model B) and
+        // COMPUTE-ON-READ: its `status` is DERIVED on read from the DURABLE, shared
+        // `satellites.lastHeartbeatAt` column (the single liveness source of truth,
+        // same as the admin list), and `lastConnectionEvent` is the only extra
+        // durable column (the deriver's event discriminator). There is NO stored
+        // status copy and NO framework `entity_state` mirror, so EVERY pod computes
+        // the same state AND a stale row self-heals to offline once the heartbeat
+        // ages out (this fixes the horizontal-scaling bug twice: the old in-memory
+        // map made pod A's satellite invisible to pod B, and the prior fix's stored
+        // status got stuck `online` after a pod crash because the heartbeat-lost
+        // EDGE was detected pod-locally). The three lifecycle sites (connect /
+        // disconnect / heartbeat-lost) write the liveness inputs through
+        // `handle.mutate`, and the framework records full transition HISTORY in
+        // `entity_transitions`.
+        //
+        // The `satellite.connected` / `.disconnected` / `.heartbeat_lost` trigger
+        // events are DERIVED from its changes (no hook-backed triggers). The
+        // ENTITY-DRIVEN triggers below stay registered so they remain in the
+        // editor's trigger catalog + payload-introspectable, and a `toPayload`
+        // mapper makes the runtime `trigger.payload` match their `payloadSchema`
+        // (mirroring incident / catalog / dependency / healthcheck).
+        const automationTriggers = env.getExtensionPoint(
+          automationTriggerExtensionPoint,
+        );
+        for (const trigger of satelliteTriggers) {
+          automationTriggers.registerTrigger(trigger);
+        }
+
+        const entity = env.getExtensionPoint(entityExtensionPoint);
+        entity.registerChangeDeriver({
+          kind: SATELLITE_CONNECTION_ENTITY_KIND,
+          derive: deriveSatelliteConnectionEvents,
+          toPayload: satelliteChangeToPayload,
+        });
+        entity.declareNonReactiveState({
+          table: "satellites",
+          reason: "bookkeeping",
+          note: "lastHeartbeatAt is the raw liveness timestamp; the satellite-connection entity's reactive status is computed from it on read.",
+        });
         logger.debug("🛰️ Initializing Satellite Backend...");
 
         const service = new SatelliteService(
           database as SafeDatabase<typeof schema>,
         );
-        gitopsService = service;
+
+        // ─── GitOps Entity Kind Registration ─────────────────────────────
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+        registerSatelliteGitOpsKinds({
+          kindRegistry,
+          getService: () => service,
+        });
 
         // Declare the reactive `satellite-connection` entity once. PLUGIN-
         // BACKED, COMPUTE-ON-READ: `read` computes status from the durable
@@ -177,7 +170,8 @@ export default createBackendPlugin({
         // is the only typed path that drives connection-state changes (reactive
         // automation engine §4.2); it is reused by the WS handler + heartbeat
         // monitor wired in afterPluginsReady.
-        satelliteEntityHandle = entity.defineEntity({
+        const satelliteEntityHandle: EntityHandle<SatelliteConnectionState> =
+          entity.defineEntity({
           kind: SATELLITE_CONNECTION_ENTITY_KIND,
           state: satelliteConnectionStateSchema,
           read: createSatelliteConnectionRead(service),
@@ -194,8 +188,7 @@ export default createBackendPlugin({
         // Register the "Satellites" navigation command in the command palette
         // so the sidebar destination is reachable from Cmd+K. Gated on manage
         // (the page is entirely manage-gated, mirroring the nav entry).
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { pages: [satelliteSettingsPage] },
           commands: [
             {
@@ -210,8 +203,10 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Satellite Backend initialized.");
+        return { satelliteEntityHandle };
       },
       afterPluginsReady: async ({
+        initResult,
         database,
         queueManager,
         logger,
@@ -222,6 +217,7 @@ export default createBackendPlugin({
         onHook,
         emitHook,
       }) => {
+        const { satelliteEntityHandle } = initResult;
         const service = new SatelliteService(
           database as SafeDatabase<typeof schema>,
         );

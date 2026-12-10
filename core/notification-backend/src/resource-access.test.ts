@@ -158,13 +158,12 @@ describe("resource access registry", () => {
     const registry = createNotificationResourceAccessRegistry();
     const resolver = catalogLikeResolver([]);
     expect(() =>
-      registry.extensionPoint.registerResourceAccessResolver(resolver, {
-        pluginId: "evil",
-      }),
+      registry.extensionPoint({ plugin: { pluginId: "evil" } as never })
+        .registerResourceAccessResolver(resolver),
     ).toThrow(/not its own target type/);
-    registry.extensionPoint.registerResourceAccessResolver(resolver, {
-      pluginId: "catalog",
-    });
+    registry
+      .extensionPoint({ plugin: { pluginId: "catalog" } as never })
+      .registerResourceAccessResolver(resolver);
     expect(registry.get("catalog.system")).toBe(resolver);
   });
 });

@@ -186,13 +186,18 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the Pushover strategy with our plugin metadata
-    extensionPoint.addStrategy(pushoverStrategy, pluginMetadata);
+        // Register the Pushover strategy with our plugin metadata
+        extensionPoint.addStrategy(pushoverStrategy);
+      },
+    });
   },
 });
 

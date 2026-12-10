@@ -1,5 +1,5 @@
 import { createExtensionPoint, type Hook } from "@checkstack/backend-api";
-import type { AccessRule, PluginMetadata } from "@checkstack/common";
+import type { AccessRule } from "@checkstack/common";
 import type {
   CatalogAccessAuth,
   CatalogAccessCaller,
@@ -142,10 +142,7 @@ export function systemHubChangeHook<T>(hook: {
 }
 
 export interface SystemHubExtensionPoint {
-  contribute(
-    contributor: SystemHubContributor,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  contribute(contributor: SystemHubContributor): void;
 }
 
 export const systemHubExtensionPoint =

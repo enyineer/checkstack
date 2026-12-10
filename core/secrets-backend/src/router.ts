@@ -1,9 +1,8 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type Logger,
   type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   computeSecretRotation,
@@ -32,10 +31,7 @@ import {
   type SecretReferenceContributor,
 } from "./secret-reference";
 
-const os = implement(secretsContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(secretsContract);
 
 const QUALIFIED_MANAGE_RULE = secretsAccess.secret.manage.qualifiedId;
 

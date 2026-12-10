@@ -8,7 +8,6 @@ import {
 import {
   AnomalySettingsSchema,
   AnomalyFieldConfigSchema,
-  pluginMetadata,
 } from "@checkstack/anomaly-common";
 import {
   healthcheckAnomalyExtensionDocs,
@@ -259,10 +258,8 @@ export function registerAnomalyGitOpsKinds({
 }): void {
   kindRegistry.registerKindExtension(
     buildHealthcheckAnomalyExtension(deps),
-    pluginMetadata,
   );
   kindRegistry.registerKindExtension(
     buildSystemAnomalyExtension(deps),
-    pluginMetadata,
   );
 }

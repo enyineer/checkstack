@@ -1,7 +1,7 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { authHooks } from "@checkstack/auth-backend";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { triageScopeExtensionPoint } from "@checkstack/triage-backend";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -37,12 +37,6 @@ export default createBackendPlugin({
     // Findability telemetry settings and report (admins only by default).
     env.registerCapabilities(Object.values(navigationCapabilities));
 
-    // How agents should use the user's Starred / Recent items.
-    const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
-    for (const section of buildNavigationGuidance()) {
-      aiGuidance.contribute(section, pluginMetadata);
-    }
-
     env.registerInit({
       schema,
       deps: {
@@ -61,6 +55,12 @@ export default createBackendPlugin({
         queueManager,
         resourceResolverRegistry,
       }) => {
+        // How agents should use the user's Starred / Recent items.
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildNavigationGuidance()) {
+          aiGuidance.contribute(section);
+        }
+
         const findability = createFindabilityService({
           store: createDbFindabilityStore({ db: database }),
           settings: createConfigFindabilitySettingsStore({ config }),
@@ -74,8 +74,7 @@ export default createBackendPlugin({
         rpc.registerRouter(router, navigationContract);
 
         // Settings > Platform > Findability (palette, findSettings).
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { pages: [findabilitySettingsPage] },
         });
 
@@ -88,7 +87,6 @@ export default createBackendPlugin({
             createStarredTriageScope({
               store: createDbNavigationStore({ db: database }),
             }),
-            pluginMetadata,
           );
 
         // Delete findability counters older than the retention window.

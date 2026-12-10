@@ -19,18 +19,6 @@ import {
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env
-      .getExtensionPoint(automationArtifactTypeExtensionPoint)
-      .registerArtifactType(shellResultArtifactType, pluginMetadata);
-    env
-      .getExtensionPoint(automationArtifactTypeExtensionPoint)
-      .registerArtifactType(scriptResultArtifactType, pluginMetadata);
-    // Shell scripts run via `sh -c` and don't resolve npm modules, so the
-    // shell action needs no resolution root.
-    env
-      .getExtensionPoint(automationActionExtensionPoint)
-      .registerAction(shellRunAction, pluginMetadata);
-
     // The TS `run_script` action resolves the managed npm-package tree at
     // run time. The desired hash comes from script-packages over RPC; the
     // local `<store>/current` path check decides ready / notReady. Built in
@@ -40,6 +28,18 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
       },
       init: async ({ rpcClient }) => {
+        env
+          .getExtensionPoint(automationArtifactTypeExtensionPoint)
+          .registerArtifactType(shellResultArtifactType);
+        env
+          .getExtensionPoint(automationArtifactTypeExtensionPoint)
+          .registerArtifactType(scriptResultArtifactType);
+        // Shell scripts run via `sh -c` and don't resolve npm modules, so the
+        // shell action needs no resolution root.
+        env
+          .getExtensionPoint(automationActionExtensionPoint)
+          .registerAction(shellRunAction);
+
         // The GLOBAL sandbox policy is owned by `script-packages` (the single
         // source of truth). It registers the one process-wide policy provider
         // that every script runner on this pod resolves through, so this plugin
@@ -66,7 +66,7 @@ export default createBackendPlugin({
         });
         env
           .getExtensionPoint(automationActionExtensionPoint)
-          .registerAction(scriptRunAction, pluginMetadata);
+          .registerAction(scriptRunAction);
       },
     });
   },

@@ -1,5 +1,11 @@
-import { os as baseOs, ORPCError, Router } from "@orpc/server";
-import { AnyContractRouter } from "@orpc/contract";
+import {
+  implement,
+  os as baseOs,
+  ORPCError,
+  Router,
+  type ImplementerInternal,
+} from "@orpc/server";
+import type { AnyContractProcedure, AnyContractRouter } from "@orpc/contract";
 import { HealthCheckRegistry } from "./health-check";
 import { CollectorRegistry } from "./collector-registry";
 import { QueuePluginRegistry, QueueManager } from "@checkstack/queue-api";
@@ -206,7 +212,8 @@ export function isServiceAllowedByScope({
  *   - Global access OR team grants (when resource is NOT teamOnly)
  *   - Team grants only (when resource IS teamOnly)
  *
- * Use this in backend routers: `implement(contract).$context<RpcContext>().use(autoAuthMiddleware)`
+ * Not exported from the package: routers get it through `implementContract` /
+ * `rpc.implement`, which applies it so it can never be forgotten.
  */
 export const autoAuthMiddleware = os.middleware(
   async ({ next: rawNext, context, procedure }, input: unknown) => {
@@ -1184,16 +1191,9 @@ export const CORRELATION_ID_HEADER = "x-correlation-id";
  * tests), the echo silently no-ops; the ID is still bound to the child
  * logger so server-side correlation still works.
  *
- * Order matters: in plugin routers, `.use(correlationMiddleware)` MUST
- * appear BEFORE `.use(autoAuthMiddleware)` so that auth failures still log
- * with the correlation ID attached.
- *
- * Usage:
- *
- *   const os = implement(myContract)
- *     .$context<RpcContext>()
- *     .use(correlationMiddleware)
- *     .use(autoAuthMiddleware);
+ * Order matters: it runs BEFORE `autoAuthMiddleware` so that auth failures
+ * still log with the correlation ID attached. `implementContract` applies both
+ * in that order; routers never compose them by hand.
  */
 export const correlationMiddleware = os.middleware(
   async ({ next, context }) => {
@@ -1632,6 +1632,35 @@ function resourceScopeDenied(rule: {
  */
 export const baseContractBuilder = os.use(autoAuthMiddleware).meta({});
 
+/**
+ * The ONE way to implement a plugin contract. Returns the oRPC builder with the
+ * request context typed as {@link RpcContext} and the correlation and
+ * authorization middleware already applied, in the right order. A router built
+ * from it therefore enforces every procedure's `userType`, `access` and
+ * `instanceAccess` metadata; there is no way to forget the middleware, and a
+ * handler can never run for a caller the contract does not admit.
+ *
+ * Also available as `rpc.implement` on the `rpc` core service.
+ *
+ * @example
+ * const os = implementContract(incidentContract);
+ * export const router = os.router({
+ *   listIncidents: os.listIncidents.handler(async ({ context }) => { ... }),
+ * });
+ */
+export function implementContract<C extends AnyContractRouter>(
+  contract: C,
+): ImplementerInternal<C, RpcContext, RpcContext> {
+  // The generic contract type defers oRPC's conditional builder type, which
+  // cannot be chained with `.use` until `C` is concrete. Callers see the
+  // concrete type through the return annotation.
+  const builder = implement(contract as unknown as Record<string, AnyContractProcedure>)
+      .$context<RpcContext>()
+      .use(correlationMiddleware)
+      .use(autoAuthMiddleware);
+  return builder as unknown as ImplementerInternal<C, RpcContext, RpcContext>;
+}
+
 // =============================================================================
 // RPC SERVICE INTERFACE
 // =============================================================================
@@ -1654,6 +1683,13 @@ export interface RegisterRouterOptions {
  * Service interface for the RPC registry.
  */
 export interface RpcService {
+  /**
+   * Implement a plugin contract with correlation + authorization middleware
+   * already applied (see {@link implementContract}). Use the returned builder
+   * for the plugin's router; never compose the middleware yourself.
+   */
+  implement: typeof implementContract;
+
   /**
    * Registers an oRPC router and its contract for this plugin.
    * Routes are automatically prefixed with /api/{pluginName}/

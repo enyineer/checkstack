@@ -1,5 +1,5 @@
 import { canReadIncidentById } from "./reference-access";
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
   incidentAccess,
   incidentContract,
@@ -7,12 +7,10 @@ import {
   parseIncidentReference,
   ListIncidentsInputSchema } from "@checkstack/incident-common";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   readScopeOf,
   Logger,
   type EventBus,
-  type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type { IncidentLifecycleChangedPayload } from "@checkstack/incident-common";
@@ -245,10 +243,7 @@ export function createRouter({
     return "deleted";
   }
 
-  const os = implement(incidentContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(incidentContract);
 
   return os.router({
     listIncidents: os.listIncidents.handler(async ({ input: rawInput, context }) => {

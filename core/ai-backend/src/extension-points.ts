@@ -1,6 +1,5 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { AuthUser } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
 import type { AiSkillDefinitionInput } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "./tool-registry";
 import type { AiGuidanceSection } from "./guidance";
@@ -17,7 +16,6 @@ import type { AiGuidanceSection } from "./guidance";
 export interface AiToolExtensionPoint {
   registerTool<TInput, TOutput>(
     tool: RegisteredAiTool<TInput, TOutput>,
-    pluginMetadata: PluginMetadata,
   ): void;
 }
 
@@ -33,10 +31,7 @@ export const aiToolExtensionPoint = createExtensionPoint<AiToolExtensionPoint>(
  * read-only (operators author their own GLOBAL skills via the `ai_skill` table).
  */
 export interface AiSkillExtensionPoint {
-  registerSkill(
-    skill: AiSkillDefinitionInput,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerSkill(skill: AiSkillDefinitionInput): void;
 }
 
 export const aiSkillExtensionPoint = createExtensionPoint<AiSkillExtensionPoint>(
@@ -53,7 +48,7 @@ export const aiSkillExtensionPoint = createExtensionPoint<AiSkillExtensionPoint>
  * domain knows how its tools are meant to be used together.
  */
 export interface AiGuidanceExtensionPoint {
-  contribute(section: AiGuidanceSection, pluginMetadata: PluginMetadata): void;
+  contribute(section: AiGuidanceSection): void;
 }
 
 export const aiGuidanceExtensionPoint =

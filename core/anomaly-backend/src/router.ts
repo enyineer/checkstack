@@ -1,12 +1,10 @@
-import { implement } from "@orpc/server";
 import { anomalyContract } from "@checkstack/anomaly-common";
 import type { AnomalyService } from "./service";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type Logger,
   type RealUser,
   type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import type { AnomalyRouterCache } from "./router-cache";
 import {
@@ -50,10 +48,7 @@ export function createRouter(
       listAllSystemIds: () => service.listAnomalySystemIds(),
     });
 
-  const os = implement(anomalyContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(anomalyContract);
 
   return os.router({
     getAnomalies: os.getAnomalies.handler(

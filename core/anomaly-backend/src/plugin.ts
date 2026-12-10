@@ -1,3 +1,4 @@
+import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
 import { createBackendPlugin, coreServices, type SafeDatabase } from "@checkstack/backend-api";
 import {
   createTriageChangeNotifier,
@@ -21,15 +22,15 @@ import { CatalogApi, SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common
 import { NotificationApi } from "@checkstack/notification-common";
 import { AnomalyService } from "./service";
 import { createRouter } from "./router";
-import { createAnomalyRouterCache, type AnomalyRouterCache } from "./router-cache";
+import { createAnomalyRouterCache} from "./router-cache";
 import {
   anomalyContract,
   anomalyCapabilities,
   anomalySystemSubscription,
   anomalyGroupSubscription,
   ANOMALY_STATE_CHANGED,
-  pluginMetadata as anomalyPluginMetadata } from "@checkstack/anomaly-common";
-import { specToRegistration } from "@checkstack/notification-common";
+  pluginMetadata,
+} from "@checkstack/anomaly-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import {
@@ -37,25 +38,13 @@ import {
   registerAnomalyGitOpsDocumentation,
 } from "./anomaly-gitops-kinds";
 
-import { definePluginMetadata } from "@checkstack/common";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { anomalyTourContribution } from "@checkstack/anomaly-common";
-
-const pluginMetadata = definePluginMetadata({
-  pluginId: "anomaly",
-});
 
 export const plugin = createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(anomalyTourContribution);
     env.registerCapabilities(Object.values(anomalyCapabilities));
-    // How to investigate and tune anomaly detection (discover -> read -> update).
-    const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
-    for (const section of buildAnomalyGuidance()) {
-      aiGuidance.contribute(section, anomalyPluginMetadata);
-    }
     // Every ANOMALY_STATE_CHANGED broadcast (the inline spike detector and the
     // drift evaluator) also tells triage its anomaly issues may have changed.
     const triageNotifier = createTriageChangeNotifier();
@@ -83,27 +72,6 @@ export const plugin = createBackendPlugin({
     // implicit init-order dep, so anomaly waits for catalog (the
     // owner of catalogSystemTarget / catalogGroupTarget) before its
     // own init + afterPluginsReady runs.
-    env.registerSubscriptionSpecs([
-      anomalySystemSubscription,
-      anomalyGroupSubscription,
-    ]);
-
-    let routerCache: AnomalyRouterCache | undefined;
-
-    // ─── GitOps Entity Kind Registration ─────────────────────────────
-    // Mutable ref populated during init(); the reconciler closure pulls
-    // the service via the lazy accessor at sync time.
-    let gitopsService: AnomalyService | undefined;
-
-    const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-    registerAnomalyGitOpsKinds({
-      kindRegistry,
-      getService: () => {
-        if (!gitopsService)
-          throw new Error("AnomalyService not initialized");
-        return gitopsService;
-      },
-    });
 
     env.registerInit({
       schema,
@@ -118,6 +86,22 @@ export const plugin = createBackendPlugin({
         collectorRegistry: coreServices.collectorRegistry,
       },
       init: async ({ db, logger, queueManager, cacheManager, rpc, signalService: rawSignalService, rpcClient, collectorRegistry }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(anomalyTourContribution);
+        // How to investigate and tune anomaly detection (discover -> read -> update).
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildAnomalyGuidance()) {
+          aiGuidance.contribute(section);
+        }
+
+        // Declare the notification subscription specs this plugin owns (the
+        // platform persists them once every target is registered).
+        const subscriptionSpecs = env.getExtensionPoint(
+          notificationSubscriptionExtensionPoint,
+        );
+        subscriptionSpecs.registerSubscriptionSpec(anomalySystemSubscription);
+        subscriptionSpecs.registerSubscriptionSpec(anomalyGroupSubscription);
+
         logger.debug("Initializing Anomaly Detection Backend...");
         const signalService = notifyingSignals(rawSignalService);
 
@@ -131,7 +115,6 @@ export const plugin = createBackendPlugin({
         // cached anomaly lists on every row write, the same way the inline
         // spike detector does.
         const cacheForRouter = createAnomalyRouterCache({ cacheManager, logger });
-        routerCache = cacheForRouter;
 
         await setupBaselineAnalyzerJob({
           db: typedDb,
@@ -147,14 +130,19 @@ export const plugin = createBackendPlugin({
         });
 
         const service = new AnomalyService(typedDb);
-        gitopsService = service;
+
+        // ─── GitOps Entity Kind Registration ─────────────────────────────
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+        registerAnomalyGitOpsKinds({
+          kindRegistry,
+          getService: () => service,
+        });
 
         // Contribute active anomalies to triage (Home + the AI
         // `system.issues` tool), read globally from shared Postgres. Triage
         // gates them on `anomaly_feed.read`.
         env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
           createAnomalyTriageSource({ service, notifier: triageNotifier }),
-          anomalyPluginMetadata,
         );
 
         // System hub: active (confirmed, unsuppressed) anomalies of one
@@ -169,7 +157,6 @@ export const plugin = createBackendPlugin({
                 limit: 50,
               }),
           }),
-          pluginMetadata,
         );
 
         const router = createRouter(service, logger, cacheForRouter, {
@@ -186,8 +173,12 @@ export const plugin = createBackendPlugin({
         rpc.registerRouter(router, anomalyContract);
 
         logger.debug("Anomaly Detection Backend initialized.");
+        return { routerCache: cacheForRouter };
       },
-      afterPluginsReady: async ({ onHook, db, logger, cacheManager, rpcClient, collectorRegistry, signalService: rawSignalService }) => {
+      afterPluginsReady: async ({ onHook, db, logger, cacheManager, rpcClient, collectorRegistry, signalService: rawSignalService, initResult }) => {
+        const { routerCache } = initResult;
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+
         const signalService = notifyingSignals(rawSignalService);
         const cache = cacheManager.getProvider();
         const typedDb = db as SafeDatabase<typeof schema>;
@@ -199,14 +190,6 @@ export const plugin = createBackendPlugin({
         // the spec's target type onto the resource registry catalog already
         // pushes — anomaly never needs to know about per-system or
         // per-group lifecycle.
-        await Promise.all([
-          notificationClient.registerSubscriptionSpec(
-            specToRegistration(anomalySystemSubscription),
-          ),
-          notificationClient.registerSubscriptionSpec(
-            specToRegistration(anomalyGroupSubscription),
-          ),
-        ]);
 
         // GitOps spec-schema docs need the collector registry to be
         // populated so we can enumerate per-collector result fields and

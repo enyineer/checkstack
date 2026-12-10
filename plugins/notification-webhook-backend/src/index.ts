@@ -188,10 +188,15 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
-    extensionPoint.addStrategy(webhookStrategy, pluginMetadata);
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
+        extensionPoint.addStrategy(webhookStrategy);
+      },
+    });
   },
 });
 

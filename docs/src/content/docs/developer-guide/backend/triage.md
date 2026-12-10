@@ -231,7 +231,7 @@ interface TriageTimelineProvider {
   }): Promise<Record<string, { buckets: Array<StatusKind | null>; nextMaintenanceAt?: string | null }>>;
 }
 
-env.getExtensionPoint(triageTimelineExtensionPoint).contribute(provider, pluginMetadata);
+env.getExtensionPoint(triageTimelineExtensionPoint).contribute(provider);
 ```
 
 Health checks contribute the run strip (from `getBulkSystemHeartbeat`, see [data management](/checkstack/developer-guide/backend/healthchecks/data-management/)); maintenances contribute the hatched windows and the next maintenance within 24 hours. Triage merges them per bucket: maintenance wins, otherwise the worst status, otherwise no data. A provider that fails marks the snapshot `incomplete` instead of failing the wall.

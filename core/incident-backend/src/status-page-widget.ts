@@ -284,5 +284,9 @@ const incidents: WidgetTypeDefinition = {
 export function registerIncidentStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
-  ext.registerWidgetType(incidents, statusPagePluginMetadata);
+  // Persisted page configs reference `statuspage.incidents`.
+  ext.registerWidgetType({
+    ...incidents,
+    idNamespace: statusPagePluginMetadata.pluginId,
+  });
 }

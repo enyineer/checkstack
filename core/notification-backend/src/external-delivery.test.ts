@@ -106,15 +106,14 @@ function harness({
   const interactions = createMemoryInteractionStore();
   const schedules = new Map<string, UserSchedule>();
   const acknowledgeActions = createAcknowledgeActionRegistry();
-  acknowledgeActions.extensionPoint.registerAction(
-    {
+  acknowledgeActions.extensionPoint({
+    plugin: { pluginId: "triage" } as never,
+  }).registerAction({
       id: "triage.acknowledge",
       label: "Acknowledge",
       paramsSchema: z.object({ systemIds: z.array(z.string()).min(1) }),
       execute: async () => ({ status: "done", message: "ok" }),
-    },
-    { pluginId: "triage" } as never,
-  );
+    });
   const database = {
     insert: () => ({ values: async () => {} }),
   } as never;

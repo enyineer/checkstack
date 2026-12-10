@@ -234,9 +234,10 @@ describe("ai.listDocs tool", () => {
 describe("docs tools registration + resolution", () => {
   test("both qualify to ai.* and a chat user sees them", () => {
     const registry = createAiToolRegistry();
-    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
+    const toolExtensionPoint = createTool({ plugin: aiPluginMetadata });
     for (const tool of createDocsTools({ index: FIXTURE_INDEX })) {
-      toolExtensionPoint.registerTool(tool, aiPluginMetadata);
+      toolExtensionPoint.registerTool(tool);
     }
     const resolver = createAiToolResolver({ registry });
 
@@ -249,9 +250,10 @@ describe("docs tools registration + resolution", () => {
 
   test("a principal without ai.chat.read sees neither docs tool", () => {
     const registry = createAiToolRegistry();
-    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
+    const toolExtensionPoint = createTool({ plugin: aiPluginMetadata });
     for (const tool of createDocsTools({ index: FIXTURE_INDEX })) {
-      toolExtensionPoint.registerTool(tool, aiPluginMetadata);
+      toolExtensionPoint.registerTool(tool);
     }
     const resolver = createAiToolResolver({ registry });
 

@@ -3,7 +3,6 @@ import {
   coreServices,
   createServiceRef,
   runOnce,
-  type ResourceInheritanceRegistry,
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import {
@@ -19,7 +18,7 @@ import {
   pluginMetadata,
   telemetrySettingsPage } from "@checkstack/telemetry-common";
 import { ilike, inArray } from "drizzle-orm";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import * as schema from "./schema";
 import {
   createTelemetrySinkRegistry,
@@ -30,7 +29,7 @@ import {
 } from "./extension-points";
 import { createDeriveTapPoint } from "./derive";
 import { registerBuiltinDeriveSourceTypes } from "./derive-sources";
-import { registerTelemetry, type TelemetryTeardown } from "./setup";
+import { registerTelemetry} from "./setup";
 import type { PushTokenVerifier } from "./push-tokens";
 import type { TelemetrySourceLifecycle } from "./service";
 import { backfillPromotedSourceGrants } from "./grant-backfill";
@@ -87,37 +86,36 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(telemetryTourContribution);
     const sourceRegistration = env.registerResource(telemetrySourceResource);
     env.registerCapabilities(Object.values(telemetryCapabilities));
 
     // The plugin owns both registries; contributions are buffered behind the
     // extension points, so load order does not matter.
     const sinkRegistry = createTelemetrySinkRegistry();
-    env.registerExtensionPoint(telemetrySinkExtensionPoint, {
-      registerSink: (contribution, meta) =>
-        sinkRegistry.register(contribution, meta),
-    });
+    env.registerExtensionPoint(telemetrySinkExtensionPoint, ({ plugin }) => ({
+      registerSink: (contribution) => sinkRegistry.register(contribution, plugin),
+    }));
 
     const sourceRegistry = createTelemetrySourceRegistry();
-    env.registerExtensionPoint(telemetrySourceExtensionPoint, {
-      registerSourceType: (def, meta) => sourceRegistry.register(def, meta),
-    });
+    env.registerExtensionPoint(telemetrySourceExtensionPoint, ({ plugin }) => ({
+      registerSourceType: (def) => sourceRegistry.register(def, plugin),
+    }));
 
     // Built-in signal-to-signal DERIVE source types (log-to-metric,
     // log-to-trace) - platform-generic, so the platform registers them itself.
     registerBuiltinDeriveSourceTypes({
       point: {
-        registerSourceType: (def, meta) => sourceRegistry.register(def, meta),
+        registerSourceType: (def) => sourceRegistry.register(def, pluginMetadata),
       },
-      pluginMetadata,
     });
 
     // The derive TAP point: sink-owning plugins connect their post-flush
     // batches here (buffered); setup() activates it with the dispatcher.
     const deriveTapPoint = createDeriveTapPoint();
-    env.registerExtensionPoint(telemetryDeriveTapExtensionPoint, deriveTapPoint.point);
+    env.registerExtensionPoint(
+      telemetryDeriveTapExtensionPoint,
+      () => deriveTapPoint.point,
+    );
 
     // The push-token verifier needs the db, which only exists in init(). Register
     // a bridge now (register phase, where registerService lives) that delegates
@@ -154,22 +152,6 @@ export default createBackendPlugin({
       },
     });
 
-    // satellite-backend's capability registry (dependency inversion: telemetry,
-    // a DOMAIN platform, CONTRIBUTES its pull handler; satellite-backend never
-    // imports telemetry). The handle is captured here; the handler is registered
-    // in init() once the db / service exist (registration is buffered behind the
-    // point, so this is load-order safe). `notifyCapabilityConfigChanged` re-pushes
-    // a satellite's pull config on source CRUD.
-    const satelliteCapabilities = env.getExtensionPoint(
-      satelliteCapabilityExtensionPoint,
-    );
-
-    // Captured in init() so afterPluginsReady() can run the initial reconcile
-    // once every plugin's source types / sinks are registered.
-    let telemetry: TelemetryTeardown | null = null;
-    // Captured in init() for the one-shot grant backfill in afterPluginsReady().
-    let inheritance: ResourceInheritanceRegistry | undefined;
-
     env.registerInit({
       schema,
       deps: {
@@ -198,10 +180,22 @@ export default createBackendPlugin({
         secretResolver,
         resourceResolverRegistry,
       }) => {
-        inheritance = resourceResolverRegistry.inheritance;
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(telemetryTourContribution);
+
+        // satellite-backend's capability registry (dependency inversion: telemetry,
+        // a DOMAIN platform, CONTRIBUTES its pull handler; satellite-backend never
+        // imports telemetry). The handle is captured here; the handler is registered
+        // in init() once the db / service exist (registration is buffered behind the
+        // point, so this is load-order safe). `notifyCapabilityConfigChanged` re-pushes
+        // a satellite's pull config on source CRUD.
+        const satelliteCapabilities = env.getExtensionPoint(
+          satelliteCapabilityExtensionPoint,
+        );
+
+        const inheritance = resourceResolverRegistry.inheritance;
         // Settings > Organization > Telemetry (palette, findSettings).
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { pages: [telemetrySettingsPage] },
         });
         // The runtime injects the plugin's schema-scoped db typed generically;
@@ -233,10 +227,9 @@ export default createBackendPlugin({
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
           createTelemetrySecretReferenceContributor({ db }),
-          pluginMetadata,
         );
 
-        telemetry = registerTelemetry({
+        const telemetry = registerTelemetry({
           rpc,
           rpcClient,
           db,
@@ -264,7 +257,7 @@ export default createBackendPlugin({
         // tracestream) run their final flush, so nothing arrives after it.
         // `quiesce` runs ahead of every `flush` hook regardless of dependency
         // order. Idempotent: the cleanup handler may fire as well.
-        const stopTelemetry = runOnce(() => telemetry?.stop() ?? Promise.resolve());
+        const stopTelemetry = runOnce(() => telemetry.stop());
         env.registerShutdownHook({
           name: "stop-telemetry-intake",
           phase: "quiesce",
@@ -276,6 +269,9 @@ export default createBackendPlugin({
         logger.debug(
           `Telemetry platform initialized (${sourceRegistry.list().length} source types, ${sinkRegistry.list().length} sinks at init)`,
         );
+        // afterPluginsReady converges pull schedules and runs the grant
+        // backfill once every plugin's source types / sinks are registered.
+        return { telemetry, inheritance };
       },
 
       // Once cross-plugin registration has settled: converge pull schedules and
@@ -287,16 +283,18 @@ export default createBackendPlugin({
         advisoryLock,
         internalSecrets,
         logger,
+        initResult,
       }) => {
+        const { telemetry, inheritance } = initResult;
         try {
-          await telemetry?.reconcileAll();
+          await telemetry.reconcileAll();
         } catch (error) {
           logger.warn(
             `telemetry: initial pull reconcile failed: ${String(error)}`,
           );
         }
         try {
-          await telemetry?.startListeners();
+          await telemetry.startListeners();
         } catch (error) {
           logger.warn(
             `telemetry: failed to start listeners: ${String(error)}`,

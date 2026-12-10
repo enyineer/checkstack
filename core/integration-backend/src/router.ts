@@ -1,10 +1,8 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type Logger,
-  type RpcContext,
   type SafeDatabase,
+  implementContract,
 } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { maskSecrets } from "@checkstack/secrets-common";
@@ -50,10 +48,7 @@ const RESOLVE_OPTIONS_TIMEOUT_MS = 12_000;
 export function createIntegrationRouter(deps: RouterDeps) {
   const { db, providerRegistry, connectionStore, logger } = deps;
 
-  const os = implement(integrationContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(integrationContract);
 
   return os.router({
     // ─── Providers ───────────────────────────────────────────────────────

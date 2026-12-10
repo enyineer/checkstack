@@ -16,7 +16,7 @@ import {
   triageCapabilities,
   triageContract,
   wallLinksSettingsPage } from "@checkstack/triage-common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import * as schema from "./schema";
 import {
   triageIssuesExtensionPoint,
@@ -84,8 +84,6 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(triageTourContribution);
     env.registerCapabilities(Object.values(triageCapabilities));
 
     const registry = createTriageRegistry();
@@ -94,31 +92,28 @@ export default createBackendPlugin({
     let onSourceChanged:
       | ((args: { sourceId: string; systemIds?: string[] }) => void)
       | undefined;
-    // Set in init, used by afterPluginsReady (system deletion cleanup).
-    let forgetSystem: ((args: { systemId: string }) => Promise<void>) | undefined;
 
-    env.registerExtensionPoint(triageIssuesExtensionPoint, {
-      contribute: (source, meta) => {
-        registry.addSource(source, meta);
+    env.registerExtensionPoint(triageIssuesExtensionPoint, ({ plugin }) => ({
+      contribute: (source) => {
+        registry.addSource(source, plugin);
         source.subscribe?.(({ systemIds }) =>
           onSourceChanged?.({ sourceId: source.sourceId, systemIds }),
         );
       },
-    });
-    env.registerExtensionPoint(triageScopeExtensionPoint, {
-      registerScope: (provider, meta) => registry.addScope(provider, meta),
-      provideDirectory: (directory, meta) =>
-        registry.setDirectory(directory, meta),
-    });
-    env.registerExtensionPoint(triageTasksExtensionPoint, {
-      contribute: (source, meta) => registry.addTaskSource(source, meta),
-    });
-    env.registerExtensionPoint(triageTimelineExtensionPoint, {
-      contribute: (provider, meta) => registry.addTimeline(provider, meta),
-    });
-    env.registerExtensionPoint(triageWallViewExtensionPoint, {
-      registerWallView: (provider, meta) => registry.addWallView(provider, meta),
-    });
+    }));
+    env.registerExtensionPoint(triageScopeExtensionPoint, ({ plugin }) => ({
+      registerScope: (provider) => registry.addScope(provider, plugin),
+      provideDirectory: (directory) => registry.setDirectory(directory, plugin),
+    }));
+    env.registerExtensionPoint(triageTasksExtensionPoint, ({ plugin }) => ({
+      contribute: (source) => registry.addTaskSource(source, plugin),
+    }));
+    env.registerExtensionPoint(triageTimelineExtensionPoint, ({ plugin }) => ({
+      contribute: (provider) => registry.addTimeline(provider, plugin),
+    }));
+    env.registerExtensionPoint(triageWallViewExtensionPoint, ({ plugin }) => ({
+      registerWallView: (provider) => registry.addWallView(provider, plugin),
+    }));
 
     env.registerInit({
       schema,
@@ -139,6 +134,9 @@ export default createBackendPlugin({
         signalService,
         queueManager,
       }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(triageTourContribution);
+
         const db = database as SafeDatabase<typeof schema>;
 
         const scope = createCachedScope({
@@ -187,7 +185,8 @@ export default createBackendPlugin({
           void service.notifyChanged(args);
         };
 
-        forgetSystem = (args) => service.forgetSystem(args);
+        const forgetSystem = (args: { systemId: string }) =>
+          service.forgetSystem(args);
 
         const probes = createWallLinkProbeStore({ db });
         const authClient = rpcClient.forPlugin(AuthApi);
@@ -245,22 +244,23 @@ export default createBackendPlugin({
         // clicking user (so the procedure's own access rules apply).
         env
           .getExtensionPoint(notificationAcknowledgeActionExtensionPoint)
-          .registerAction(createTriageAcknowledgeAction(), pluginMetadata);
+          .registerAction(createTriageAcknowledgeAction());
 
         const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildTriageGuidance()) {
-          guidance.contribute(section, pluginMetadata);
+          guidance.contribute(section);
         }
 
         // Settings > Organization > Wall links (palette, findSettings).
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { pages: [wallLinksSettingsPage] },
         });
 
         logger.debug("✅ Triage backend initialized");
+        return { forgetSystem };
       },
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+        const { forgetSystem } = initResult;
         const typedDb = database as SafeDatabase<typeof schema>;
         const store = createTriageAckStore({ db: typedDb });
         const wallLinks = createWallLinkStore({ db: typedDb });
@@ -284,7 +284,7 @@ export default createBackendPlugin({
         // it. The catalog (the directory's owner) delivers the deletion once
         // per cluster; triage imports no catalog package.
         registry.directory?.onSystemDeleted?.(async ({ systemId }) => {
-          await forgetSystem?.({ systemId });
+          await forgetSystem({ systemId });
           logger.debug(
             `[triage] removed acknowledgement and snoozes of deleted system ${systemId}`,
           );

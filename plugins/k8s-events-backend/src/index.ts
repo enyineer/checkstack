@@ -11,9 +11,14 @@ import { k8sEventsSourceType } from "./source-type";
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env
-      .getExtensionPoint(telemetrySourceExtensionPoint)
-      .registerSourceType(k8sEventsSourceType, pluginMetadata);
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        env
+          .getExtensionPoint(telemetrySourceExtensionPoint)
+          .registerSourceType(k8sEventsSourceType);
+      },
+    });
   },
 });
 

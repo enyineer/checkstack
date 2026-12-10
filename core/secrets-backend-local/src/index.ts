@@ -31,7 +31,7 @@ export default createBackendPlugin({
         const backend = createLocalSecretBackend({ db: database });
         env
           .getExtensionPoint(secretBackendExtensionPoint)
-          .registerSecretBackend(backend, pluginMetadata);
+          .registerSecretBackend(backend);
         logger.debug(
           `🔐 Registered "${LOCAL_SECRET_BACKEND_ID}" secret backend.`,
         );

@@ -1,8 +1,6 @@
 import type { HeartbeatReader } from "./heartbeat";
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   toJsonSchema,
   readScopeOf,
   type RpcContext,
@@ -10,6 +8,7 @@ import {
   type SafeDatabase,
   type CollectorRegistry,
   type ConfigService,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   healthCheckContract,
@@ -231,10 +230,7 @@ export const createHealthCheckRouter = (opts: {
   };
 
   // Create contract implementer with context type AND auto auth middleware
-  const os = implement(healthCheckContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(healthCheckContract);
 
   /**
    * Run `write` after the collector duplicate guard (CONFLICT on a duplicate),

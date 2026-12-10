@@ -331,7 +331,6 @@ describe("createDeriveTapPoint", () => {
     // Registered BEFORE activation -> buffered.
     tap.point.connectTap(
       { signal: "logs", onReady: () => received.push("logs") },
-      { pluginId: "logstream" },
     );
     expect(received).toHaveLength(0);
 
@@ -345,7 +344,6 @@ describe("createDeriveTapPoint", () => {
     // Registered AFTER activation -> resolves immediately.
     tap.point.connectTap(
       { signal: "metrics", onReady: () => received.push("metrics") },
-      { pluginId: "metricstream" },
     );
     expect(received).toEqual(["logs", "metrics"]);
   });

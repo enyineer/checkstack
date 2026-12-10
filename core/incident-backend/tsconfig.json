@@ -53,6 +53,9 @@
       "path": "../integration-common"
     },
     {
+      "path": "../notification-backend"
+    },
+    {
       "path": "../notification-common"
     },
     {

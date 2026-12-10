@@ -22,7 +22,25 @@ export * from "./config-service";
 export * from "zod";
 export * from "./config-versioning";
 export * from "./stored-config";
-export * from "./rpc";
+// `autoAuthMiddleware` and `correlationMiddleware` are deliberately NOT
+// re-exported: routers get them through `implementContract` / `rpc.implement`.
+export {
+  os,
+  isServiceAllowedByScope,
+  CORRELATION_ID_HEADER,
+  readScopeOf,
+  baseContractBuilder,
+  implementContract,
+  zod,
+  type EmitHookFn,
+  type RpcContext,
+  type UserRpcContext,
+  type ServiceRpcContext,
+  type ProcedureMetadata,
+  type ReadScopeHandle,
+  type RegisterRouterOptions,
+  type RpcService,
+} from "./rpc";
 export * from "./release-grants";
 export * from "./read-scope-sql";
 export * from "./hooks";

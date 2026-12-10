@@ -1,13 +1,11 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
   type AuthUser,
   type RealUser,
   type AuthStrategy,
   type ConfigService,
   toJsonSchema,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   authContract,
@@ -161,10 +159,7 @@ function callerHoldsRoleWithoutWildcard({
  * Auth and access rules are automatically enforced via autoAuthMiddleware
  * based on the contract's meta.userType and meta.access.
  */
-const os = implement(authContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(authContract);
 
 /**
  * Get the enabled state for an authentication strategy from its meta config.

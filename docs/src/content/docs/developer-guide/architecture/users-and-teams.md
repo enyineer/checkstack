@@ -149,7 +149,7 @@ section is the architectural map.
 
 - For `ServiceUser` callers - service identity bypasses team and role checks.
 - For pure role checks unrelated to specific resources - those are handled by
-  the `autoAuthMiddleware` declared `access:` array on each procedure; you do
+  the declared `access:` array (enforced by `implementContract`) on each procedure; you do
   not need to call into auth-backend at all.
 
 ## Deferred to v1.1

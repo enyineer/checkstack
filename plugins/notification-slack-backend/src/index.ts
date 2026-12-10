@@ -558,13 +558,18 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the Slack strategy with our plugin metadata
-    extensionPoint.addStrategy(slackStrategy, pluginMetadata);
+        // Register the Slack strategy with our plugin metadata
+        extensionPoint.addStrategy(slackStrategy);
+      },
+    });
   },
 });
 

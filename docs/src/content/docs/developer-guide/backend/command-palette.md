@@ -24,14 +24,13 @@ Commands are actionable items that navigate users to specific routes. They can h
 For most plugins, use the simplified `commands` API:
 
 ```typescript
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { pluginMetadata, access } from "@checkstack/my-plugin-common";
 import { resolveRoute } from "@checkstack/common";
 import { myRoutes } from "./routes";
 
 // In your plugin's init phase
-registerSearchProvider({
-  pluginMetadata,
+env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
   commands: [
     {
       id: "create",
@@ -86,13 +85,12 @@ shortcuts: ["meta+shift+i", "ctrl+shift+i"]
 For searchable entities (like systems, incidents, etc.), use the `provider` option:
 
 ```typescript
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { pluginMetadata, myAccess } from "@checkstack/my-plugin-common";
 import { resolveRoute } from "@checkstack/common";
 import * as schema from "./schema";
 
-registerSearchProvider({
-  pluginMetadata,
+env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
   provider: {
     id: "items",
     name: "Items",
@@ -217,7 +215,7 @@ Here's how the incident plugin registers its commands:
 
 ```typescript
 // incident-backend/src/index.ts
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
   pluginMetadata,
   access,
@@ -234,8 +232,7 @@ export default createBackendPlugin({
         // ... other initialization ...
 
         // Register command palette entries
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           commands: [
             {
               id: "create",
@@ -258,7 +255,7 @@ export default createBackendPlugin({
 
 ### Backend Flow
 
-1. Plugins call `registerSearchProvider()` during initialization
+1. Plugins call `registerSearchProvider()` on the `searchProviderExtensionPoint` handle during `init`
 2. The command backend aggregates all providers
 3. When a search query comes in:
    - All providers are queried in parallel

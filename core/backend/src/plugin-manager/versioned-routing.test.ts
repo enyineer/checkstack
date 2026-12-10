@@ -1,14 +1,12 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { z } from "zod";
-import { implement } from "@orpc/server";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { proc } from "@checkstack/common";
 import {
   coreServices,
-  autoAuthMiddleware,
-  correlationMiddleware,
+  implementContract,
   type AuthService,
   type EventBus,
   type RpcContext,
@@ -53,10 +51,7 @@ function buildContract({ deprecated }: { deprecated?: boolean } = {}) {
 
 function buildRouter({ version }: { version: number }) {
   const contract = buildContract();
-  const os = implement(contract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(contract);
   return os.router({ whoami: os.whoami.handler(async () => ({ version })) });
 }
 

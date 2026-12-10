@@ -143,7 +143,7 @@ export default createBackendPlugin({
       init: async ({ logger }) => {
         env
           .getExtensionPoint(blobStoreExtensionPoint)
-          .registerBlobStore(createGcsBlobStore(), pluginMetadata);
+          .registerBlobStore(createGcsBlobStore());
         logger.debug("Registered the GCS script-package blob store.");
       },
     });

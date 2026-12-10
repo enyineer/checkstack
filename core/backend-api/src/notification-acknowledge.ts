@@ -1,7 +1,6 @@
 import type { z } from "zod";
 import { createExtensionPoint } from "./extension-point";
 import type { Logger, RpcClient } from "./types";
-import type { PluginMetadata } from "@checkstack/common";
 
 /**
  * What an "Acknowledge" button does, contributed by the plugin that owns the
@@ -35,7 +34,6 @@ export interface NotificationAcknowledgeAction<TParams = unknown> {
 export interface NotificationAcknowledgeActionExtensionPoint {
   registerAction<TParams>(
     action: NotificationAcknowledgeAction<TParams>,
-    pluginMetadata: PluginMetadata,
   ): void;
 }
 

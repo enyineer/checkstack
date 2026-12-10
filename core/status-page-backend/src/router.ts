@@ -1,9 +1,7 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   readScopeOf,
-  type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   statusPageAccess,
@@ -18,10 +16,7 @@ import {
 import type { StatusPageService } from "./service";
 import type { SubscriberService } from "./subscriber-service";
 
-const os = implement(statusPageContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(statusPageContract);
 
 export interface StatusPageRouterDeps {
   service: StatusPageService;

@@ -1,7 +1,6 @@
 import { createExtensionPoint, type AuthUser } from "@checkstack/backend-api";
 import type {
   AccessRule,
-  PluginMetadata,
   StatusKind,
 } from "@checkstack/common";
 import type {
@@ -65,7 +64,7 @@ export interface TriageIssueSource {
 }
 
 export interface TriageIssuesExtensionPoint {
-  contribute(source: TriageIssueSource, pluginMetadata: PluginMetadata): void;
+  contribute(source: TriageIssueSource): void;
 }
 
 export const triageIssuesExtensionPoint =
@@ -145,14 +144,8 @@ export interface TriageSystemDirectory {
 }
 
 export interface TriageScopeExtensionPoint {
-  registerScope(
-    provider: TriageScopeProvider,
-    pluginMetadata: PluginMetadata,
-  ): void;
-  provideDirectory(
-    directory: TriageSystemDirectory,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerScope(provider: TriageScopeProvider): void;
+  provideDirectory(directory: TriageSystemDirectory): void;
 }
 
 export const triageScopeExtensionPoint =
@@ -197,10 +190,7 @@ export interface TriageTimelineProvider {
 }
 
 export interface TriageTimelineExtensionPoint {
-  contribute(
-    provider: TriageTimelineProvider,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  contribute(provider: TriageTimelineProvider): void;
 }
 
 export const triageTimelineExtensionPoint =
@@ -244,7 +234,7 @@ export interface TriageTaskSource {
 }
 
 export interface TriageTasksExtensionPoint {
-  contribute(source: TriageTaskSource, pluginMetadata: PluginMetadata): void;
+  contribute(source: TriageTaskSource): void;
 }
 
 export const triageTasksExtensionPoint =
@@ -329,10 +319,7 @@ export interface TriageWallViewProvider {
 }
 
 export interface TriageWallViewExtensionPoint {
-  registerWallView(
-    provider: TriageWallViewProvider,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerWallView(provider: TriageWallViewProvider): void;
 }
 
 export const triageWallViewExtensionPoint =

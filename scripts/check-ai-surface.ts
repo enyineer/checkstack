@@ -275,7 +275,7 @@ function registerHandAuthored({
   problems: SurfaceProblem[];
 }): void {
   const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
-  const guidanceExt = createGuidanceExtensionPoint({ guidance });
+  const guidanceFactory = createGuidanceExtensionPoint({ guidance });
 
   const registerTools = ({
     tools,
@@ -286,7 +286,7 @@ function registerHandAuthored({
   }): void => {
     for (const tool of tools) {
       try {
-        toolExtensionPoint.registerTool(tool, metadata);
+        toolExtensionPoint({ plugin: metadata }).registerTool(tool);
       } catch (error) {
         problems.push({
           kind: "registration",
@@ -364,7 +364,7 @@ function registerHandAuthored({
   ] as const) {
     for (const section of sections) {
       try {
-        guidanceExt.contribute(section, metadata);
+        guidanceFactory({ plugin: metadata }).contribute(section);
       } catch (error) {
         problems.push({
           kind: "registration",

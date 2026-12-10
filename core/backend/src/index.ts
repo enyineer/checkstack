@@ -132,7 +132,7 @@ const pluginManager = new PluginManager();
 const publicHostRegistry = createPublicHostRegistry();
 pluginManager.registerExtensionPoint(
   publicHostResolverExtensionPoint,
-  publicHostRegistry.extensionPoint,
+  () => publicHostRegistry.extensionPoint,
 );
 
 // Same-origin public path prefixes (e.g. `/statuspage/view`) contributed by
@@ -151,13 +151,13 @@ const instanceNamespace = parseInstanceNamespace(
   process.env.CHECKSTACK_INSTANCE_NAMESPACE,
 );
 
-pluginManager.registerExtensionPoint(publicPathExtensionPoint, {
+pluginManager.registerExtensionPoint(publicPathExtensionPoint, () => ({
   registerPublicPath: ({ pathPrefix }) => {
     if (!publicPathPrefixes.includes(pathPrefix)) {
       publicPathPrefixes.push(pathPrefix);
     }
   },
-});
+}));
 
 /** The app's own host (from BASE_URL); requests on it skip host resolution. */
 const primaryHost = normalizeHost(

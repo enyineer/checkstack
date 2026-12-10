@@ -15,7 +15,6 @@ import type {
 } from "@checkstack/backend-api";
 import {
   NotificationPolicySchema,
-  pluginMetadata,
 } from "@checkstack/healthcheck-common";
 import { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
@@ -688,10 +687,9 @@ export function registerHealthcheckGitOpsKinds({
 }: HealthcheckGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKind(buildHealthcheckKind(deps), pluginMetadata);
+  kindRegistry.registerKind(buildHealthcheckKind(deps));
   kindRegistry.registerKindExtension(
     buildSystemHealthcheckExtension(deps),
-    pluginMetadata,
   );
 }
 

@@ -46,10 +46,7 @@ export interface SecretReferenceContributor {
 }
 
 export interface SecretReferenceExtensionPoint {
-  contribute(
-    contributor: SecretReferenceContributor,
-    metadata: PluginMetadata,
-  ): void;
+  contribute(contributor: SecretReferenceContributor): void;
 }
 
 export const secretReferenceExtensionPoint =

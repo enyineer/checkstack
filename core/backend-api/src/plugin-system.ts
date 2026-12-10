@@ -1,6 +1,6 @@
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ServiceRef } from "./service-ref";
-import { ExtensionPoint } from "./extension-point";
+import type { ExtensionPoint, ExtensionPointFactory } from "./extension-point";
 import type {
   AccessRule,
   CapabilityDefinition,
@@ -153,26 +153,54 @@ export interface ResourceRegistration {
   linksChanged: () => Promise<void>;
 }
 
+/**
+ * What `afterPluginsReady` receives from `init`: the value `init` returned,
+ * typed. Build services once in `init`, return what the later phase needs, and
+ * destructure it here; there is no module-level holder to assign and no getter
+ * that throws "not initialized".
+ */
+export type InitResultContext<R> = {
+  /** The value `init` returned (`void` when it returned nothing). */
+  initResult: R;
+};
+
 export type BackendPluginRegistry = {
+  /**
+   * Declare the plugin's init: its service dependencies, its database schema and
+   * the two lifecycle callbacks. Call it exactly once from `register`; the host
+   * reads `deps` BEFORE any `init` runs to order plugins (dependencies first).
+   */
   registerInit: <
     D extends Deps,
     S extends Record<string, unknown> | undefined = undefined,
+    R = void,
   >(args: {
     deps: D;
     schema?: S;
     /**
-     * Phase 2: Initialize the plugin.
-     * Use this to register routers, services, and set up internal state.
+     * The one place a plugin builds things: create services, register
+     * routers, contribute to extension points
+     * (`env.getExtensionPoint(x).registerY(def)`), start workers. Runs after
+     * the plugin's dependencies have initialized. Calls on an extension point
+     * whose owner has not registered it yet are buffered and replayed when it
+     * does, so contributing never depends on init order.
+     *
+     * Return whatever `afterPluginsReady` needs; it arrives typed as
+     * `initResult`.
+     *
      * DO NOT make RPC calls to other plugins here - use afterPluginsReady instead.
      */
-    init: (deps: ResolvedDeps<D> & DatabaseDeps<S>) => Promise<void>;
+    init: (deps: ResolvedDeps<D> & DatabaseDeps<S>) => Promise<R>;
     /**
-     * Phase 3: Called after ALL plugins have initialized.
+     * Called after ALL plugins have initialized.
      * Safe to make RPC calls to other plugins and subscribe to hooks.
-     * Receives the same deps as init, plus onHook and emitHook.
+     * Receives the same deps as init, plus onHook, emitHook and `initResult`.
      */
     afterPluginsReady?: (
-      deps: ResolvedDeps<D> & DatabaseDeps<S> & AfterPluginsReadyContext,
+      deps: ResolvedDeps<D> &
+        DatabaseDeps<S> &
+        AfterPluginsReadyContext &
+        InitResultContext<R>,
     ) => Promise<void>;
   }) => void;
   registerService: <S>(ref: ServiceRef<S>, impl: S) => void;
@@ -190,7 +218,24 @@ export type BackendPluginRegistry = {
    * registered.
    */
   getService: <S>(ref: ServiceRef<S>) => Promise<S>;
-  registerExtensionPoint: <T>(ref: ExtensionPoint<T>, impl: T) => void;
+  /**
+   * Offer an extension point other plugins contribute to. `create` builds the
+   * handle for ONE contributing plugin and receives that plugin's metadata, so
+   * the owner can qualify ids and attribute the contribution without the
+   * contributor passing anything. Register it from `register` (the handle then
+   * exists before any `init`, so methods that return a value work) or from
+   * `init` (contributions made earlier are buffered and replayed).
+   */
+  registerExtensionPoint: <T>(
+    ref: ExtensionPoint<T>,
+    create: ExtensionPointFactory<T>,
+  ) => void;
+  /**
+   * The handle of an extension point, bound to THIS plugin. Call it from
+   * `init` / `afterPluginsReady` (never from `register`). A contribution made
+   * before the owner registered the extension point is buffered and replayed
+   * once it does.
+   */
   getExtensionPoint: <T>(ref: ExtensionPoint<T>) => T;
   /**
    * Register access rules for this plugin.
@@ -250,25 +295,6 @@ export type BackendPluginRegistry = {
    * hook fast and idempotent.
    */
   registerShutdownHook: (hook: ShutdownHook) => void;
-  /**
-   * Declare notification subscription specs this plugin owns. Called
-   * synchronously during `register()` so the plugin loader can derive
-   * init-order dependencies from each spec's target: an emitter
-   * targeting `catalogSystemTarget` automatically waits for catalog's
-   * init + afterPluginsReady before its own. Plugins still call the
-   * notification-backend RPC `registerSubscriptionSpec` from
-   * afterPluginsReady — this declaration is purely for ordering.
-   *
-   * Each entry must carry an `ownerPlugin` that matches the calling
-   * plugin id, and a `target.ownerPlugin` describing the plugin that
-   * owns the target type the spec is bound to.
-   */
-  registerSubscriptionSpecs: (
-    specs: ReadonlyArray<{
-      readonly ownerPlugin: string;
-      readonly target: { readonly ownerPlugin: string };
-    }>,
-  ) => void;
   pluginManager: {
     getAllAccessRules: () => { id: string; description?: string }[];
     /**

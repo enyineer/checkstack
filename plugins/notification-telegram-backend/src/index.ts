@@ -307,13 +307,18 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the Telegram strategy with our plugin metadata
-    extensionPoint.addStrategy(telegramStrategy, pluginMetadata);
+        // Register the Telegram strategy with our plugin metadata
+        extensionPoint.addStrategy(telegramStrategy);
+      },
+    });
   },
 });
 

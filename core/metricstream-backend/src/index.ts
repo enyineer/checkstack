@@ -28,7 +28,7 @@ import {
   METRICSTREAM_IMPORTANT_EVENT,
   metricstreamSettingsSection,
 } from "@checkstack/metricstream-common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 import {
   telemetrySinkExtensionPoint,
@@ -78,22 +78,6 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(metricstreamTourContribution);
-    // Describe this plugin's dashboard building blocks to AI agents.
-    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-    dashboardBlocks.registerDataSource(metricDataSourceSpec, pluginMetadata);
-    // ... and let a dashboard wall link show it (server-side snapshots).
-    env
-      .getExtensionPoint(dashboardSnapshotExtensionPoint)
-      .registerSnapshotReader(metricSnapshotReader, pluginMetadata);
-
-    // How to build a metric health check well (ratios, the no-data trap).
-    const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
-    for (const section of buildMetricstreamGuidance()) {
-      aiGuidance.contribute(section, pluginMetadata);
-    }
-
     // Team access inheritance: a stream follows the system(s) it is linked to.
     // Configuration kind: a role on ANY linked system reads it; changing it needs
     // the Editor role on EVERY linked system.
@@ -101,47 +85,6 @@ export default createBackendPlugin({
       inherits: { parent: catalogSystemResource.type, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(metricstreamCapabilities));
-
-    // Bridges init() -> afterPluginsReady(): maintenance scheduling waits until
-    // every plugin's router is registered - the retention pass resolves
-    // healthcheck-referenced metric names over cross-plugin RPC, and an overdue
-    // job firing mid-boot would 404 and skip its sweep.
-    let startMaintenance: (() => void) | null = null;
-
-    // Bridges init() -> afterPluginsReady(): the migrated-scrape-bearer re-key
-    // re-stores secrets through telemetry's PUBLIC update RPC, which is only
-    // routable once every plugin's router is registered.
-    let runScrapeBearerRekey: (() => Promise<void>) | null = null;
-
-    // Bridges init() -> afterPluginsReady(): a deleted catalog system takes its
-    // stream links with it (a stream must not keep inheriting through a system
-    // that no longer exists). Set once the API is registered.
-    let removeSystemLinks:
-      | ((args: { systemId: string }) => Promise<number>)
-      | null = null;
-    const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
-
-    // Satellite capability contribution (dependency inversion: metricstream, a
-    // DOMAIN plugin, CONTRIBUTES handlers to satellite-backend, the platform
-    // host). The handle is captured here; the handler is registered in init()
-    // once the sink / auth / db exist (registration is buffered, so this is
-    // load-order safe).
-    const satelliteCapabilities = env.getExtensionPoint(
-      satelliteCapabilityExtensionPoint,
-    );
-
-    // Telemetry SOURCE-TYPE contribution: metricstream contributes the
-    // "prometheus-scrape" pull source type to the telemetry platform (which owns
-    // scheduling + satellite dispatch). Captured here; registered in init() once
-    // secretResolver exists (buffered behind the point, load-order safe).
-    const telemetrySource = env.getExtensionPoint(telemetrySourceExtensionPoint);
-
-    // Telemetry SINK contribution (dependency inversion: metricstream OWNS the
-    // "metrics" signal and contributes its sink to the telemetry platform). The
-    // handle is captured here; the sink is registered in init() once the shared
-    // ingest sink + db exist (registration is buffered behind the point, so this
-    // is load-order safe - mirrors satelliteCapabilities above).
-    const telemetrySink = env.getExtensionPoint(telemetrySinkExtensionPoint);
 
     env.registerInit({
       schema,
@@ -184,9 +127,46 @@ export default createBackendPlugin({
         pushTokenVerifier,
         sourceLifecycle,
       }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(metricstreamTourContribution);
+        // Describe this plugin's dashboard building blocks to AI agents.
+        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
+        dashboardBlocks.registerDataSource(metricDataSourceSpec);
+        // ... and let a dashboard wall link show it (server-side snapshots).
+        env
+          .getExtensionPoint(dashboardSnapshotExtensionPoint)
+          .registerSnapshotReader(metricSnapshotReader);
+
+        // How to build a metric health check well (ratios, the no-data trap).
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildMetricstreamGuidance()) {
+          aiGuidance.contribute(section);
+        }
+
+        // Satellite capability contribution (dependency inversion: metricstream, a
+        // DOMAIN plugin, CONTRIBUTES handlers to satellite-backend, the platform
+        // host). The handle is captured here; the handler is registered in init()
+        // once the sink / auth / db exist (registration is buffered, so this is
+        // load-order safe).
+        const satelliteCapabilities = env.getExtensionPoint(
+          satelliteCapabilityExtensionPoint,
+        );
+
+        // Telemetry SOURCE-TYPE contribution: metricstream contributes the
+        // "prometheus-scrape" pull source type to the telemetry platform (which owns
+        // scheduling + satellite dispatch). Captured here; registered in init() once
+        // secretResolver exists (buffered behind the point, load-order safe).
+        const telemetrySource = env.getExtensionPoint(telemetrySourceExtensionPoint);
+
+        // Telemetry SINK contribution (dependency inversion: metricstream OWNS the
+        // "metrics" signal and contributes its sink to the telemetry platform). The
+        // handle is captured here; the sink is registered in init() once the shared
+        // ingest sink + db exist (registration is buffered behind the point, so this
+        // is load-order safe - mirrors satelliteCapabilities above).
+        const telemetrySink = env.getExtensionPoint(telemetrySinkExtensionPoint);
+
         // Settings > Organization > Telemetry (palette, findSettings).
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { sections: [metricstreamSettingsSection] },
         });
         // The runtime injects the plugin's schema-scoped db typed as
@@ -212,7 +192,6 @@ export default createBackendPlugin({
         // (Home + the AI `system.issues` tool), gated per stream id.
         env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
           createMetricstreamTriageSource({ db, notifier: triageNotifier }),
-          pluginMetadata,
         );
 
         const ingest = registerIngest({
@@ -255,7 +234,6 @@ export default createBackendPlugin({
         // promoted the legacy token rows into push source instances.
         telemetrySource.registerSourceType(
           createMetricstreamPushSourceType(),
-          pluginMetadata,
         );
 
         // Contribute the "prometheus-scrape" telemetry source type. The platform
@@ -264,13 +242,12 @@ export default createBackendPlugin({
         // a `${{ secrets.NAME }}` bearer reference resolves at run time.
         telemetrySource.registerSourceType(
           createPrometheusScrapeSourceType({ secretResolver, recorder }),
-          pluginMetadata,
         );
 
         // One-shot: re-key any MIGRATED scrape-target bearer (a metricstream
         // inline-secret marker) into telemetry's own secret store. Deferred to
         // afterPluginsReady since it re-stores via telemetry's update RPC.
-        runScrapeBearerRekey = async () => {
+        const runScrapeBearerRekey = async () => {
           if (!rpcClient) {
             logger.warn(
               "metricstream: rpcClient unavailable; skipping migrated scrape-bearer re-key",
@@ -336,7 +313,6 @@ export default createBackendPlugin({
             auth,
             logger,
           }),
-          pluginMetadata,
         );
 
         // Contribute the satellite forward capability (a receiver forwards push
@@ -367,7 +343,7 @@ export default createBackendPlugin({
         // pass); the cleanup hook is registered immediately with a late-bound
         // handle so shutdown always works.
         let maintenance: ReturnType<typeof registerMaintenance> | null = null;
-        startMaintenance = () => {
+        const startMaintenance = () => {
           maintenance = registerMaintenance({
             queueManager,
             db,
@@ -383,7 +359,7 @@ export default createBackendPlugin({
           await maintenance?.stop();
         });
 
-        ({ removeSystemLinks } = registerApi({
+        const { removeSystemLinks } = registerApi({
           rpc,
           db,
           storage,
@@ -394,15 +370,20 @@ export default createBackendPlugin({
           // Caller-scoped system-links readability gate re-enters the router over
           // the internal URL (same convention as status-page's publish gate).
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
-        }));
+        });
 
 
 
 
         logger.debug("✅ Metricstream backend init complete.");
+        return { removeSystemLinks, startMaintenance, runScrapeBearerRekey };
       },
 
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+        const { removeSystemLinks, startMaintenance, runScrapeBearerRekey } =
+          initResult;
+        const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
+
         const db = database as SafeDatabase<typeof schema>;
         // A deleted catalog environment must not linger on streams as a
         // dangling id. Work-queue mode: exactly one pod clears per event.
@@ -424,7 +405,7 @@ export default createBackendPlugin({
           kind: CATALOG_SYSTEM_ENTITY_KIND,
           handler: async (change) => {
             if (change.next !== null) return; // tombstones only
-            const removed = await removeSystemLinks?.({ systemId: change.id });
+            const removed = await removeSystemLinks({ systemId: change.id });
             if (removed) {
               logger.debug(
                 `metricstream: removed ${removed} stream link(s) of deleted system ${change.id}`,
@@ -439,8 +420,8 @@ export default createBackendPlugin({
         // Phase 3: cross-plugin RPC is now routable; start the recurring
         // rollup/retention/silence jobs, then re-key any migrated scrape bearers
         // (both need the router up).
-        startMaintenance?.();
-        await runScrapeBearerRekey?.();
+        startMaintenance();
+        await runScrapeBearerRekey();
       },
     });
   },

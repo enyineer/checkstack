@@ -1,6 +1,6 @@
 import { type ResolvedTimeRange } from "@checkstack/common";
 import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
-import type { AccessRule, PluginMetadata } from "@checkstack/common";
+import type { AccessRule} from "@checkstack/common";
 import type { TriageCreatorIssueReader } from "@checkstack/triage-backend";
 import type { DataFrame, DataSourceQuery } from "@checkstack/dashboards-common";
 
@@ -94,7 +94,6 @@ export interface DashboardSnapshotReader<
 export interface DashboardSnapshotExtensionPoint {
   registerSnapshotReader<Q extends DataSourceQuery>(
     reader: DashboardSnapshotReader<Q>,
-    pluginMetadata: PluginMetadata,
   ): void;
 }
 
@@ -177,10 +176,7 @@ export interface DashboardWidgetSnapshotReader {
 }
 
 export interface DashboardWidgetSnapshotExtensionPoint {
-  registerWidgetSnapshotReader(
-    reader: DashboardWidgetSnapshotReader,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerWidgetSnapshotReader(reader: DashboardWidgetSnapshotReader): void;
 }
 
 export const dashboardWidgetSnapshotExtensionPoint =

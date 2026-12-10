@@ -1,10 +1,8 @@
 import { filterGuestCommands } from "./guest-commands";
-import { implement } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type RpcContext,
   type Logger,
+  implementContract,
 } from "@checkstack/backend-api";
 import { extractErrorMessage, gateNamesTeamManagers } from "@checkstack/common";
 import {
@@ -60,10 +58,7 @@ function applyGuestCommandRule<
   return filterGuestCommands({ items, anonymousRules: callerRules });
 }
 
-const os = implement(commandContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(commandContract);
 
 /**
  * Extract access rules from the context user.

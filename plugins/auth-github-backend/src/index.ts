@@ -67,8 +67,13 @@ const githubStrategy: AuthStrategy<z.infer<typeof githubConfigV2>> = {
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
-    extensionPoint.addStrategy(githubStrategy);
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
+        extensionPoint.addStrategy(githubStrategy);
+      },
+    });
   },
 });
 

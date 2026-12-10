@@ -12,14 +12,12 @@ import {
   dependencyRoutes,
   pluginMetadata,
   dependencyContract,
-  dependencySystemSubscription,
-  dependencyGroupSubscription,
   DEPENDENCY_CHANGED,
   DEPENDENCY_WARNINGS_CHANGED,
 } from "@checkstack/dependency-common";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { resolveRoute } from "@checkstack/common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
@@ -71,88 +69,13 @@ import { dependencyTourContribution } from "@checkstack/dependency-common";
 // Plugin Definition
 // =============================================================================
 
-// Reactive `dependency-edge` entity handle (§10.5). Defined in register();
-// mutated from the router/actions onward.
-let dependencyEntity: EntityHandle<DependencyEdgeState> | undefined;
-
-// The DependencyService is created in init() (it needs the resolved
-// database), but the PLUGIN-BACKED entity `read` accessor must be supplied at
-// `defineEntity` time in register(). This holder bridges the two: the `read`
-// closure resolves the service lazily, and init() sets it before any mutation
-// runs (the registry only mutates from init() onward).
-let dependencyServiceRef: DependencyService | undefined;
-
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(dependencyTourContribution);
     const dependencyRegistration = env.registerResource(dependencyResource, {
       inherits: { parent: catalogSystemResource.type, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(dependencyCapabilities));
-    env.registerSubscriptionSpecs([
-      dependencySystemSubscription,
-      dependencyGroupSubscription,
-    ]);
-
-    // ─── Automation Platform: triggers + artifact type ─────────────────
-    const automationTriggers = env.getExtensionPoint(
-      automationTriggerExtensionPoint,
-    );
-    for (const trigger of dependencyTriggers) {
-      automationTriggers.registerTrigger(trigger, pluginMetadata);
-    }
-    env
-      .getExtensionPoint(automationArtifactTypeExtensionPoint)
-      .registerArtifactType(dependencyArtifactType, pluginMetadata);
-
-    // ─── Reactive `dependency-edge` entity (§10.5) ─────────────────────
-    // PLUGIN-BACKED (Model B): the `dependencies` table IS the current-state
-    // storage. `read` routes straight to the service's batched authoritative
-    // read — no framework `entity_state` row, so no `indexes` (those only
-    // apply to store-backed kinds). The `read` closure resolves the service
-    // set by init() (mutations only happen from init on).
-    const entityPoint = env.getExtensionPoint(entityExtensionPoint);
-    dependencyEntity = entityPoint.defineEntity<DependencyEdgeState>({
-      kind: DEPENDENCY_EDGE_ENTITY_KIND,
-      state: DependencyEdgeStateSchema,
-      read: (ids) => {
-        const svc = dependencyServiceRef;
-        if (!svc) {
-          throw new Error(
-            "dependency entity read before init: service not yet resolved",
-          );
-        }
-        return createDependencyEntityRead(svc)(ids);
-      },
-    });
-    entityPoint.registerChangeDeriver({
-      kind: DEPENDENCY_EDGE_ENTITY_KIND,
-      derive: deriveDependencyTriggerEvents,
-      toPayload: dependencyChangeToPayload,
-    });
-    const onEntityChanged = entityPoint.onEntityChanged;
-    // The propagation cursor is internal bookkeeping (§5): derived
-    // per-system state is reachable via the `health` entity, not this table.
-    entityPoint.declareNonReactiveState({
-      table: "dependency_derived_states",
-      reason: "bookkeeping",
-      note: "Propagation cursor for downstream impact evaluation. Derived per-system state is reachable via the health entity.",
-    });
-
-    // ─── GitOps Entity Kind Registration ─────────────────────────────
-    let gitopsService: DependencyService | undefined;
-    const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-    registerDependencyGitOpsKinds({
-      kindRegistry,
-      getService: () => {
-        if (!gitopsService)
-          throw new Error("DependencyService not initialized");
-        return gitopsService;
-      },
-    });
-
 
     // Every dependency edit and warning transition also tells triage its
     // dependency issues may have changed (it evicts its shared-cache entry).
@@ -182,6 +105,18 @@ export default createBackendPlugin({
         signalService: rawSignalService,
       }) => {
         logger.debug("🔧 Initializing Dependency Backend...");
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(dependencyTourContribution);
+        // ─── Automation Platform: triggers + artifact type ─────────────────
+        const automationTriggers = env.getExtensionPoint(
+          automationTriggerExtensionPoint,
+        );
+        for (const trigger of dependencyTriggers) {
+          automationTriggers.registerTrigger(trigger);
+        }
+        env
+          .getExtensionPoint(automationArtifactTypeExtensionPoint)
+          .registerArtifactType(dependencyArtifactType);
         // Team access inheritance: an edge follows BOTH systems it connects.
         // Configuration kind: anyone with a role on either system may read it,
         // but changing it needs the Editor role on the source AND the target.
@@ -198,7 +133,6 @@ export default createBackendPlugin({
           database as SafeDatabase<typeof schema>,
           { onLinksChanged: announceLinksChanged },
         );
-        gitopsService = service;
         dependencyRegistration.provide({
           links: {
             parentsOf: ({ childIds }) =>
@@ -207,9 +141,37 @@ export default createBackendPlugin({
               service.listDependencyIdsBySystems(parentIds),
           },
         });
-        // Publish the service for the PLUGIN-BACKED entity `read` accessor
-        // (defined in register()). Mutations only run from here onward.
-        dependencyServiceRef = service;
+        // ─── Reactive `dependency-edge` entity (§10.5) ─────────────────────
+        // PLUGIN-BACKED (Model B): the `dependencies` table IS the current-state
+        // storage. `read` routes straight to the service's batched authoritative
+        // read — no framework `entity_state` row, so no `indexes` (those only
+        // apply to store-backed kinds).
+        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
+        const dependencyEntity: EntityHandle<DependencyEdgeState> =
+          entityPoint.defineEntity<DependencyEdgeState>({
+          kind: DEPENDENCY_EDGE_ENTITY_KIND,
+          state: DependencyEdgeStateSchema,
+          read: (ids) => createDependencyEntityRead(service)(ids),
+        });
+        entityPoint.registerChangeDeriver({
+          kind: DEPENDENCY_EDGE_ENTITY_KIND,
+          derive: deriveDependencyTriggerEvents,
+          toPayload: dependencyChangeToPayload,
+        });
+        // The propagation cursor is internal bookkeeping (§5): derived
+        // per-system state is reachable via the `health` entity, not this table.
+        entityPoint.declareNonReactiveState({
+          table: "dependency_derived_states",
+          reason: "bookkeeping",
+          note: "Propagation cursor for downstream impact evaluation. Derived per-system state is reachable via the health entity.",
+        });
+
+        // ─── GitOps Entity Kind Registration ─────────────────────────────
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+        registerDependencyGitOpsKinds({
+          kindRegistry,
+          getService: () => service,
+        });
         const warningService = new WarningEvaluationService();
 
         const router = createRouter({
@@ -236,7 +198,6 @@ export default createBackendPlugin({
             logger,
             notifier: triageNotifier,
           }),
-          pluginMetadata,
         );
 
         // System hub: who depends on this system, transitively, and how they
@@ -268,13 +229,11 @@ export default createBackendPlugin({
               );
             },
           }),
-          pluginMetadata,
         );
 
         // Register the "Dependency map" navigation command in the command
         // palette so the sidebar destination is reachable from Cmd+K.
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           commands: [
             {
               id: "map",
@@ -288,6 +247,7 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Dependency Backend initialized.");
+        return { dependencyEntity };
       },
       afterPluginsReady: async ({
         database,
@@ -295,7 +255,10 @@ export default createBackendPlugin({
         logger,
         emitHook,
         signalService: rawSignalService,
+        initResult,
       }) => {
+        const { dependencyEntity } = initResult;
+        const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const signalService = notifyingSignals(rawSignalService);
         // Bound callback that fires `dependency.impact_propagated`
         // when `evaluateAndNotifyDownstream` reports actual downstream
@@ -326,7 +289,7 @@ export default createBackendPlugin({
           emitHook,
           getDependencyEntity: () => dependencyEntity,
         })) {
-          automationActions.registerAction(action, pluginMetadata);
+          automationActions.registerAction(action);
         }
 
         const catalogClient = rpcClient.forPlugin(CatalogApi);

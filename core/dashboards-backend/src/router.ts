@@ -1,8 +1,7 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import { dashboardsContract } from "@checkstack/dashboards-common";
 import type { DashboardService } from "./service";
@@ -29,10 +28,7 @@ export function createRouter({
   /** Every capability registered on this instance. */
   getCapabilities?: () => CapabilityDefinition[];
 }) {
-  const os = implement(dashboardsContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(dashboardsContract);
 
   return os.router({
     listDashboards: os.listDashboards.handler(async ({ context }) => {

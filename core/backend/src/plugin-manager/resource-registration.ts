@@ -105,12 +105,12 @@ export function createResourceRegistrar({
      * Wrap the plugin's `init`: bind the registry first, then verify every
      * declared inheritance edge was completed.
      */
-    wrapInit<Args extends unknown[]>(
-      init: (...args: Args) => Promise<void>,
-    ): (...args: Args) => Promise<void> {
+    wrapInit<Args extends unknown[], R>(
+      init: (...args: Args) => Promise<R>,
+    ): (...args: Args) => Promise<R> {
       return async (...args: Args) => {
         if (resources.size > 0) resolverRegistry = await getResolverRegistry();
-        await init(...args);
+        const result = await init(...args);
         for (const entry of resources.values()) {
           if (entry.options.inherits && !entry.runtime?.links) {
             throw new Error(
@@ -118,6 +118,7 @@ export function createResourceRegistrar({
             );
           }
         }
+        return result;
       };
     },
 

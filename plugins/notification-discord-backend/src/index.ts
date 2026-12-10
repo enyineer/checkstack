@@ -633,13 +633,18 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the Discord strategy with our plugin metadata
-    extensionPoint.addStrategy(discordStrategy, pluginMetadata);
+        // Register the Discord strategy with our plugin metadata
+        extensionPoint.addStrategy(discordStrategy);
+      },
+    });
   },
 });
 

@@ -285,13 +285,18 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the SMTP strategy with our plugin metadata
-    extensionPoint.addStrategy(smtpStrategy, pluginMetadata);
+        // Register the SMTP strategy with our plugin metadata
+        extensionPoint.addStrategy(smtpStrategy);
+      },
+    });
   },
 });
 

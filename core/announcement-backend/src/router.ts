@@ -1,4 +1,4 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
   announcementContract,
   ANNOUNCEMENT_UPDATED,
@@ -6,10 +6,8 @@ import {
 } from "@checkstack/announcement-common";
 import type { SignalService } from "@checkstack/signal-common";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
   type RealUser,
+  implementContract,
 } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
@@ -49,10 +47,7 @@ export function createAnnouncementRouter(
   signalService: SignalService,
   cache: AnnouncementCache,
 ) {
-  const os = implement(announcementContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(announcementContract);
 
   return os.router({
     // -------------------------------------------------------------------------

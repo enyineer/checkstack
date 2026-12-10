@@ -61,9 +61,10 @@ function makeLoopback(
   };
 
   const coreRegistry = new SatelliteCapabilityRegistryImpl();
-  coreRegistry.registerCapability(handlerDef, {
-    pluginId: "test",
-  } as unknown as Parameters<typeof coreRegistry.registerCapability>[1]);
+  coreRegistry.registerCapability({
+    handler: handlerDef,
+    plugin: { pluginId: "test" } as never,
+  });
 
   const coreHandler = new SatelliteWsHandler(
     service,

@@ -1,14 +1,12 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
   dependencyContract,
   DEPENDENCY_CHANGED,
   DEPENDENCY_WARNINGS_CHANGED,
 } from "@checkstack/dependency-common";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type Logger,
-  type RpcContext,
+  implementContract,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type { DependencyService } from "./services/dependency-service";
@@ -69,10 +67,7 @@ export function createRouter({
     });
   }
 
-  const os = implement(dependencyContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(dependencyContract);
 
   return os.router({
     listSystemDependencies: os.listSystemDependencies.handler(async ({ input, context }) => {

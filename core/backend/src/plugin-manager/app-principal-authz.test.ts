@@ -1,12 +1,11 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { z } from "zod";
-import { implement } from "@orpc/server";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import { defineAccessRule, proc } from "@checkstack/common";
-import { coreServices, autoAuthMiddleware, correlationMiddleware, type AuthService, type AuthUser, type EventBus, type RpcContext } from "@checkstack/backend-api";
+import { coreServices, implementContract, type AuthService, type AuthUser, type EventBus, type RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { ServiceRegistry } from "../services/service-registry";
 import { createApiRouteHandler, registerApiRoute } from "./api-router";
@@ -44,10 +43,7 @@ const targetContract = {
 type RootClient = ContractRouterClient<{ target: typeof targetContract }>;
 
 function buildTargetRouter() {
-  const os = implement(targetContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(targetContract);
   return os.router({
     manageThing: os.manageThing.handler(async ({ context }) => ({
       ok: true,

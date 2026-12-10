@@ -11,7 +11,7 @@ import {
   createMockLoggerModule,
   createMockLogger,
 } from "@checkstack/test-utils-backend";
-import { coreServices } from "@checkstack/backend-api";
+import { coreServices, implementContract } from "@checkstack/backend-api";
 import path from "node:path";
 import { registerVersionedRouter } from "./plugin-manager/versioned-router";
 
@@ -144,6 +144,7 @@ mock.module(coreServicesPath, () => ({
           });
         }
       },
+      implement: implementContract,
       registerHttpHandler: () => {},
       registerWellKnownHandler: () => {},
     }));

@@ -103,44 +103,31 @@ export const anomalySystemSubscription = defineSubscription({
 });
 ```
 
-### Declare specs at register time
+### Declare the spec in `init`
 
-In your plugin's `register()` block, declare every spec you intend to
-register at runtime. This is what feeds the plugin loader's
-dependency sorter:
+Declare each spec once, from `init`, on the notification extension point:
 
 ```ts
-register(env) {
-  env.registerSubscriptionSpecs([
-    anomalySystemSubscription,
-    anomalyGroupSubscription,
-  ]);
-  // ...
-}
+import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
+
+init: async () => {
+  const specs = env.getExtensionPoint(notificationSubscriptionExtensionPoint);
+  specs.registerSubscriptionSpec(anomalySystemSubscription);
+  specs.registerSubscriptionSpec(anomalyGroupSubscription);
+},
 ```
 
-The loader walks each spec's `target.ownerPlugin` and adds an
-init-order edge from the target owner to the emitting plugin. For
-catalog-owned targets that means catalog finishes both init *and*
-afterPluginsReady before any emitting plugin runs them - so by the
-time the emitter calls `registerSubscriptionSpec` over RPC, the
-target type is already in the registry. No manual `dependsOnPlugins`
-list, no string parsing, no stub rows.
+The handle is bound to your plugin, and a spec whose `ownerPlugin` is another
+plugin is rejected. There is no second registration over RPC and nothing to
+declare at register time.
 
-If a plugin forgets to declare its specs at register time, the
-dispatcher returns a `Target type X is not registered. Did the
-emitting plugin declare this spec via env.registerSubscriptionSpecs?`
-error pointing right at the missing declaration.
-
-### Register at runtime
-
-Then in `afterPluginsReady`:
-
-```ts
-await notificationClient.registerSubscriptionSpec(
-  specToRegistration(anomalySystemSubscription),
-);
-```
+notification-backend collects every contributed spec and persists them after
+all plugins finished `afterPluginsReady` (the `pluginsReady` hook), so the
+target types the specs point at (registered by their owning plugins in their
+own `afterPluginsReady`) are guaranteed to exist. A spec contributed later, by
+a plugin installed at runtime, is persisted immediately. If a spec still points
+at a target nobody registered, notification-backend logs a
+`Target type X is not registered` error naming the spec.
 
 notification-backend joins the spec against every resource of
 `anomalySystemSubscription.target.targetTypeId` and provisions a
@@ -254,7 +241,7 @@ Inside, the dialog calls `notificationClient.listSubscriptionSpecs`,
 filters by `target.targetTypeId`, and renders one row per registered
 spec using the spec's `display` metadata (title, description,
 iconName). The spec registry - populated server-side from each
-plugin's `registerSubscriptionSpec` call - is the **single source of
+plugin's `registerSubscriptionSpec` call on the extension point - is the **single source of
 truth** for which notification types exist. A plugin that registers a
 backend spec automatically gets a row in every host surface; no
 frontend extension to remember.

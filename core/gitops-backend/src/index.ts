@@ -14,8 +14,7 @@ import {
   gitopsKindRegistrySection,
 } from "@checkstack/gitops-common";
 import { resolveRoute } from "@checkstack/common";
-import type { PluginMetadata } from "@checkstack/common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import type {
   EntityKindDefinition,
   EntityKindExtensionDefinition,
@@ -74,34 +73,21 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(gitopsTourContribution);
     // Create the kind registry
     const kindRegistry = createEntityKindRegistry();
-
-    // How to write GitOps files well (discover -> read -> draft -> validate).
-    const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
-    for (const section of buildGitopsGuidance()) {
-      aiGuidance.contribute(section, pluginMetadata);
-    }
-
     // Register access rules
     env.registerCapabilities(Object.values(gitopsCapabilities));
 
     // Register the Entity Kind Extension Point
     // Other plugins call this to register their entity kinds and extensions
-    env.registerExtensionPoint(entityKindExtensionPoint, {
-      registerKind<TSpec>(
-        definition: EntityKindDefinition<TSpec>,
-        pluginMetadata?: PluginMetadata,
-      ) {
-        kindRegistry.registerKind(definition, pluginMetadata);
+    env.registerExtensionPoint(entityKindExtensionPoint, ({ plugin }) => ({
+      registerKind<TSpec>(definition: EntityKindDefinition<TSpec>) {
+        kindRegistry.registerKind(definition, plugin);
       },
       registerKindExtension<TExtensionSpec>(
         definition: EntityKindExtensionDefinition<TExtensionSpec>,
-        pluginMetadata?: PluginMetadata,
       ) {
-        kindRegistry.registerKindExtension(definition, pluginMetadata);
+        kindRegistry.registerKindExtension(definition, plugin);
       },
       registerSpecSchemaDocumentation(params) {
         kindRegistry.registerSpecSchemaDocumentation(params);
@@ -109,7 +95,7 @@ export default createBackendPlugin({
       registerSpecSchemaDocumentationProvider(provider) {
         kindRegistry.registerSpecSchemaDocumentationProvider(provider);
       },
-    });
+    }));
 
     env.registerInit({
       schema,
@@ -126,6 +112,15 @@ export default createBackendPlugin({
         queueManager,
         secretResolver,
       }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(gitopsTourContribution);
+
+        // How to write GitOps files well (discover -> read -> draft -> validate).
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildGitopsGuidance()) {
+          aiGuidance.contribute(section);
+        }
+
         logger.debug("🔄 Initializing GitOps Backend...");
 
         const db = database as SafeDatabase<typeof schema>;
@@ -136,7 +131,6 @@ export default createBackendPlugin({
           .getExtensionPoint(secretReferenceExtensionPoint)
           .contribute(
             createGitOpsSecretReferenceContributor({ getDb: () => db }),
-            pluginMetadata,
           );
 
         const router = createGitOpsRouter({
@@ -155,8 +149,7 @@ export default createBackendPlugin({
 
         // Register the "GitOps" and "Kind Registry" navigation commands in the
         // command palette so both sidebar destinations are reachable from Cmd+K.
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: {
             pages: [gitopsSettingsPage],
             sections: [gitopsKindRegistrySection],

@@ -6,13 +6,10 @@ description: "Starter snippets for plugin routers, contract bindings, and oRPC h
 
 ```typescript
 // plugins/my-feature-backend/src/router.ts
-import { implement } from "@orpc/server";
-import { autoAuthMiddleware, type RpcContext } from "@checkstack/backend-api";
+import { implementContract } from "@checkstack/backend-api";
 import { myFeatureContract } from "@checkstack/my-feature-common";
 
-const os = implement(myFeatureContract)
-  .$context<RpcContext>()
-  .use(autoAuthMiddleware);
+const os = implementContract(myFeatureContract);
 
 export function createMyFeatureRouter({ database }) {
   return os.router({

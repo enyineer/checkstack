@@ -1,13 +1,11 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
   sloContract,
   SLO_STATUS_CHANGED,
 } from "@checkstack/slo-common";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
   type RpcClient,
+  implementContract,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -29,10 +27,7 @@ export function createRouter({
   rpcClient: RpcClient;
   cache: SloCache;
 }) {
-  const os = implement(sloContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(sloContract);
 
   // Self-heal a missed recovery before reporting status. Closing a downtime
   // window relies on a transient health-recovery edge (`onEntityChanged`), and

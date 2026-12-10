@@ -492,6 +492,10 @@ export function registerHealthcheckStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
   for (const w of [banner, systemHealth, groupStatus, uptime]) {
-    ext.registerWidgetType(w, statusPagePluginMetadata);
+    // Persisted page configs reference `statuspage.<id>`.
+    ext.registerWidgetType({
+      ...w,
+      idNamespace: statusPagePluginMetadata.pluginId,
+    });
   }
 }

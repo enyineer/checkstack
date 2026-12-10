@@ -1,6 +1,5 @@
 import {
   AnnouncementApi,
-  pluginMetadata,
   ANNOUNCEMENTS_WIDGET_ID,
   AnnouncementsWidgetConfigSchema,
   AnnouncementsWidgetDtoSchema,
@@ -66,5 +65,5 @@ const announcements: WidgetTypeDefinition = {
 export function registerAnnouncementStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
-  ext.registerWidgetType(announcements, pluginMetadata);
+  ext.registerWidgetType(announcements);
 }

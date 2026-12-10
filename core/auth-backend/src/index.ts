@@ -80,7 +80,7 @@ import {
   createBetterAuthRateLimitStore,
   pruneExpiredBetterAuthRateLimits,
 } from "./better-auth-rate-limit-store";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { resolveRoute, extractErrorMessage, type ProcedureWithMeta, flattenAccessRules } from "@checkstack/common";
 import {
   CLIENT_IP_HEADER,
@@ -171,10 +171,6 @@ export const betterAuthExtensionPoint =
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Opt-in anonymous usage reporting: contribute bucketed sizes (see
-    // usage-reporting-backend). Inert unless an admin opted in.
-    const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
-
     let auth: ReturnType<typeof betterAuth> | undefined;
     // Whether the MCP / OAuth AS is enabled in the auth instance currently
     // built on this pod. Set by every (re)build from the shared `ai.mcp-oauth`
@@ -229,7 +225,7 @@ export default createBackendPlugin({
     env.registerAccessRules(flattenAccessRules(authAccess));
     env.registerCapabilities(Object.values(authCapabilities));
 
-    env.registerExtensionPoint(betterAuthExtensionPoint, {
+    env.registerExtensionPoint(betterAuthExtensionPoint, () => ({
       addStrategy: (s) => {
         // Validate that the strategy schema doesn't have required fields without defaults
         try {
@@ -256,7 +252,7 @@ export default createBackendPlugin({
         }
         strategies.push(s);
       },
-    });
+    }));
 
     // Helper to fetch access rules
     const enrichUserLocal = async (user: User) => {
@@ -467,16 +463,6 @@ export default createBackendPlugin({
     });
     env.registerCleanup(stopAuthReconcile);
 
-    // Role design for agents: the propose tool (dry run + apply) and its guide.
-    env.getExtensionPoint(aiToolExtensionPoint).registerTool(
-      createProposeRoleTool(),
-      pluginMetadata,
-    );
-    const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
-    for (const section of buildAuthGuidance()) {
-      aiGuidance.contribute(section, pluginMetadata);
-    }
-
     env.registerInit({
       schema,
       deps: {
@@ -505,6 +491,19 @@ export default createBackendPlugin({
         contractRegistry,
         advisoryLock,
       }) => {
+        // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+        // usage-reporting-backend). Inert unless an admin opted in.
+        const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+
+        // Role design for agents: the propose tool (dry run + apply) and its guide.
+        env.getExtensionPoint(aiToolExtensionPoint).registerTool(
+          createProposeRoleTool(),
+        );
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildAuthGuidance()) {
+          aiGuidance.contribute(section);
+        }
+
         usageMetrics.registerSizeMetric(
           {
             key: "users",
@@ -515,7 +514,6 @@ export default createBackendPlugin({
               return Number(row?.n ?? 0);
             },
           },
-          pluginMetadata,
         );
         usageMetrics.registerSizeMetric(
           {
@@ -527,7 +525,6 @@ export default createBackendPlugin({
               return Number(row?.n ?? 0);
             },
           },
-          pluginMetadata,
         );
         logger.debug("[auth-backend] Initializing Auth Backend...");
 
@@ -1125,8 +1122,7 @@ export default createBackendPlugin({
         // Note: Admin user seeding removed - handled via onboarding flow
 
         // Register command palette commands
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           // Auth settings pages (palette + command.findSettings).
           settings: {
             pages: [

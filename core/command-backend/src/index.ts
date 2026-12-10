@@ -9,14 +9,19 @@ import {
 } from "@checkstack/command-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { createCommandRouter } from "./router";
-import { unregisterProvidersByPluginId } from "./registry";
+import {
+  registerSearchProviderFor,
+  searchProviderExtensionPoint,
+  unregisterProvidersByPluginId,
+} from "./registry";
 import { registerHostSettingsPages } from "./host-settings";
 
 // Re-export registry functions for other plugins to use
 export {
-  registerSearchProvider,
+  searchProviderExtensionPoint,
   unregisterSearchProvider,
   clearRegistry,
+  type SearchProviderExtensionPoint,
   type BackendSearchProvider,
   type SearchContext,
   type CommandDefinition,
@@ -36,6 +41,13 @@ export {
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // Plugins contribute commands and search providers from their own `init`;
+    // the handle knows the contributing plugin, so ids are qualified for it.
+    env.registerExtensionPoint(searchProviderExtensionPoint, ({ plugin }) => ({
+      registerSearchProvider: (contribution) =>
+        registerSearchProviderFor({ plugin, contribution }),
+    }));
+
     env.registerInit({
       deps: {
         rpc: coreServices.rpc,

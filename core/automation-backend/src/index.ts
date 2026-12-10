@@ -16,9 +16,8 @@ import {
   pluginMetadata,
 } from "@checkstack/automation-common";
 import { resolveRoute, extractErrorMessage } from "@checkstack/common";
-import type { PluginMetadata } from "@checkstack/common";
 import { inArray, ilike } from "drizzle-orm";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
   createDefaultFilterRegistry,
   type FilterRegistry,
@@ -159,17 +158,6 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(automationTourContribution);
-    // Opt-in anonymous usage reporting (see usage-reporting-backend).
-    automationRunsCounter.current = env
-      .getExtensionPoint(usageMetricsExtensionPoint)
-      .registerFeatureCounter({ name: "runs_started" }, pluginMetadata);
-
-    // Mutable DB ref — populated in init(), consumed by the GitOps
-    // reconcile/delete closures (only called during sync, after init).
-    let gitopsDb: SafeDatabase<typeof schema> | undefined;
-
     const triggerRegistry = createTriggerRegistry();
     const actionRegistry = createActionRegistry();
     const artifactTypeRegistry = createArtifactTypeRegistry();
@@ -222,8 +210,6 @@ export default createBackendPlugin({
     // state, so they are scale-safe (mirrors healthcheck-backend's
     // `storedEmitHook`). The registries above are already register-scope consts
     // and are referenced directly.
-    let automationStore: ReturnType<typeof createAutomationStore> | undefined;
-    let dispatchDeps: DispatchDeps | undefined;
     let triggerSubscriptions: TriggerSubscriptions | undefined;
     let stalledSweeper: StalledSweeper | undefined;
     let delayConsumer: DelayQueueConsumer | undefined;
@@ -237,54 +223,52 @@ export default createBackendPlugin({
 
     // Phase 1: register the entity extension point so other plugins can
     // resolve it and call `defineEntity` during their own register/init.
-    env.registerExtensionPoint(entityExtensionPoint, {
+    env.registerExtensionPoint(entityExtensionPoint, () => ({
       defineEntity: entityRegistry.defineEntity,
       declareNonReactiveState: entityRegistry.declareNonReactiveState,
       onEntityChanged: entityChangedSubscriptions.onEntityChanged,
       registerChangeDeriver: (input) => changeDerivers.register(input),
-    });
+    }));
 
-    env.registerExtensionPoint(automationTriggerExtensionPoint, {
+    env.registerExtensionPoint(automationTriggerExtensionPoint, ({ plugin }) => ({
       registerTrigger: <TPayload, TConfig = void>(
         definition: TriggerDefinition<TPayload, TConfig>,
-        metadata: PluginMetadata,
       ) => {
         triggerRegistry.register(
           definition as TriggerDefinition<unknown, unknown>,
-          metadata,
+          plugin,
         );
       },
-    });
+    }));
 
-    env.registerExtensionPoint(automationActionExtensionPoint, {
+    env.registerExtensionPoint(automationActionExtensionPoint, ({ plugin }) => ({
       registerAction: <TConfig, TArtifact = unknown>(
         definition: ActionDefinition<TConfig, TArtifact>,
-        metadata: PluginMetadata,
       ) => {
         actionRegistry.register(
           definition as ActionDefinition<unknown, unknown>,
-          metadata,
+          plugin,
         );
       },
-    });
+    }));
 
-    env.registerExtensionPoint(automationArtifactTypeExtensionPoint, {
-      registerArtifactType: <T>(
-        definition: ArtifactTypeDefinition<T>,
-        metadata: PluginMetadata,
-      ) => {
-        artifactTypeRegistry.register(
-          definition as ArtifactTypeDefinition<unknown>,
-          metadata,
-        );
-      },
-    });
+    env.registerExtensionPoint(
+      automationArtifactTypeExtensionPoint,
+      ({ plugin }) => ({
+        registerArtifactType: <T>(definition: ArtifactTypeDefinition<T>) => {
+          artifactTypeRegistry.register(
+            definition as ArtifactTypeDefinition<unknown>,
+            plugin,
+          );
+        },
+      }),
+    );
 
-    env.registerExtensionPoint(automationTemplateExtensionPoint, {
-      registerTemplate: (template, metadata) => {
-        templateRegistry.register(template, metadata);
+    env.registerExtensionPoint(automationTemplateExtensionPoint, ({ plugin }) => ({
+      registerTemplate: (template) => {
+        templateRegistry.register(template, plugin);
       },
-    });
+    }));
 
     // Register this plugin's own built-in example templates. They reference
     // ids by string (incl. other plugins' actions); the startup validator
@@ -293,23 +277,37 @@ export default createBackendPlugin({
       templateRegistry.register(template, pluginMetadata);
     }
 
-    // Filters registered by plugins in Phase 1 are collected here and
-    // applied (with collision-warning) in `init()` where a logger is
-    // available. Collecting first keeps `register()` logger-free.
+    // Plugin-contributed filters. A contributor may call in before this
+    // plugin's init (buffered by the extension point) or after it (during its
+    // own init), so filters that arrive before a logger exists wait in
+    // `pendingFilters` and are flushed by `init()`; later ones apply at once.
+    // A filter that would shadow an existing one is skipped with a warning.
     const pendingFilters: Array<{
       name: string;
       filter: Parameters<FilterRegistry["register"]>[1];
       pluginId: string;
     }> = [];
-    env.registerExtensionPoint(automationFilterExtensionPoint, {
-      registerFilter: (definition, metadata) => {
-        pendingFilters.push({
+    let filterLogger: { warn: (message: string) => void } | undefined;
+    const applyFilter = (pf: (typeof pendingFilters)[number]) => {
+      if (filterRegistry.has(pf.name)) {
+        filterLogger?.warn(
+          `Plugin ${pf.pluginId} tried to register filter "${pf.name}" which already exists; skipping.`,
+        );
+        return;
+      }
+      filterRegistry.register(pf.name, pf.filter);
+    };
+    env.registerExtensionPoint(automationFilterExtensionPoint, ({ plugin }) => ({
+      registerFilter: (definition) => {
+        const pf = {
           name: definition.name,
           filter: definition.filter,
-          pluginId: metadata.pluginId,
-        });
+          pluginId: plugin.pluginId,
+        };
+        if (filterLogger) applyFilter(pf);
+        else pendingFilters.push(pf);
       },
-    });
+    }));
 
     // Live health state for the sensing layer is CONTRIBUTED by the plugin that
     // owns health checks (automation imports no health-check package). Buffered
@@ -317,49 +315,8 @@ export default createBackendPlugin({
     const healthStateRegistry = new AutomationHealthStateRegistry();
     env.registerExtensionPoint(
       automationHealthStateExtensionPoint,
-      healthStateRegistry,
+      () => healthStateRegistry,
     );
-
-    // GitOps `Automation` kind. The DB isn't available until init(), so a
-    // mutable ref is populated there and read by the reconcile closures
-    // (only invoked during sync, well after init) — mirrors catalog-backend.
-    const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-    kindRegistry.registerKind({
-      apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Automation",
-      specSchema: AutomationDefinitionSchema,
-      docs: automationKindDocs,
-      reconcile: async ({ entity, existingEntityId, context }) => {
-        if (!gitopsDb) throw new Error("Automation database not initialized");
-        return reconcileAutomation(gitopsDb, {
-          entity,
-          existingEntityId,
-          logger: context.logger,
-        });
-      },
-      delete: async ({ entityId, context }) => {
-        if (!gitopsDb) throw new Error("Automation database not initialized");
-        await deleteAutomationEntity(gitopsDb, {
-          entityId,
-          logger: context.logger,
-        });
-      },
-    }, pluginMetadata);
-
-    // Register the GitOps spec-schema documentation PROVIDER for the
-    // `Automation` kind HERE in register() (not afterPluginsReady). It is a
-    // LAZY provider: it re-reads the trigger/action registries on every
-    // kind-browser query (`describeKinds()`), so it needs no populated
-    // registries at registration time — registering it early, before any
-    // init / afterPluginsReady ordering, guarantees it is always present.
-    // Surfaces each trigger's / provider action's config schema in the Kind
-    // Registry, conditioned on the chosen `triggers[].event` /
-    // `actions[].action`.
-    registerAutomationGitOpsDocumentation({
-      kindRegistry,
-      triggerRegistry,
-      actionRegistry,
-    });
 
     env.registerInit({
       schema,
@@ -382,17 +339,58 @@ export default createBackendPlugin({
         signalService,
         advisoryLock,
       }) => {
-        logger.debug("⚙️  Initializing Automation Backend...");
-
-        // Populate the mutable DB ref the GitOps reconcile closures read.
-        gitopsDb = database as SafeDatabase<typeof schema>;
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(automationTourContribution);
+        // Opt-in anonymous usage reporting (see usage-reporting-backend).
+        automationRunsCounter.current = env
+          .getExtensionPoint(usageMetricsExtensionPoint)
+          .registerFeatureCounter({ name: "runs_started" });
 
         const typedDb = database as SafeDatabase<typeof schema>;
+
+        // GitOps `Automation` kind.
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+        kindRegistry.registerKind({
+          apiVersion: CHECKSTACK_API_VERSION,
+          kind: "Automation",
+          specSchema: AutomationDefinitionSchema,
+          docs: automationKindDocs,
+          reconcile: async ({ entity, existingEntityId, context }) => {
+            return reconcileAutomation(typedDb, {
+              entity,
+              existingEntityId,
+              logger: context.logger,
+            });
+          },
+          delete: async ({ entityId, context }) => {
+            await deleteAutomationEntity(typedDb, {
+              entityId,
+              logger: context.logger,
+            });
+          },
+        });
+
+        // Register the GitOps spec-schema documentation PROVIDER for the
+        // `Automation` kind HERE in register() (not afterPluginsReady). It is a
+        // LAZY provider: it re-reads the trigger/action registries on every
+        // kind-browser query (`describeKinds()`), so it needs no populated
+        // registries at registration time — registering it early, before any
+        // init / afterPluginsReady ordering, guarantees it is always present.
+        // Surfaces each trigger's / provider action's config schema in the Kind
+        // Registry, conditioned on the chosen `triggers[].event` /
+        // `actions[].action`.
+        registerAutomationGitOpsDocumentation({
+          kindRegistry,
+          triggerRegistry,
+          actionRegistry,
+        });
+
+        logger.debug("⚙️  Initializing Automation Backend...");
+
 
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
           createAutomationSecretReferenceContributor({ db: typedDb }),
-          pluginMetadata,
         );
 
         // Resolve/search automations by name for the Teams admin UI (team
@@ -458,7 +456,7 @@ export default createBackendPlugin({
         );
         const dwellStore = createDwellStore(database);
         const windowStore = createWindowStore(database);
-        automationStore = createAutomationStore(database);
+        const automationStore = createAutomationStore(database);
 
         // Bind the DB-backed transition store to the registry (the extension
         // point impl registered in `register()` forwards through it). Model B:
@@ -521,27 +519,19 @@ export default createBackendPlugin({
         // registry via the extension point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildAutomationAiTools()) {
-          aiToolExt.registerTool(tool, pluginMetadata);
+          aiToolExt.registerTool(tool);
         }
         // The automation-building playbook lives with the plugin that owns it.
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildAutomationGuidance()) {
-          aiGuidanceExt.contribute(section, pluginMetadata);
+          aiGuidanceExt.contribute(section);
         }
 
-        // Apply plugin-contributed filters collected in register(),
-        // skipping any that would shadow a built-in (warn, don't clobber).
-        for (const pf of pendingFilters) {
-          if (filterRegistry.has(pf.name)) {
-            logger.warn(
-              `Plugin ${pf.pluginId} tried to register filter "${pf.name}" which already exists; skipping.`,
-            );
-            continue;
-          }
-          filterRegistry.register(pf.name, pf.filter);
-        }
+        // Flush the filters contributed before init; later ones apply directly.
+        filterLogger = logger;
+        for (const pf of pendingFilters.splice(0)) applyFilter(pf);
 
-        dispatchDeps = {
+        const dispatchDeps: DispatchDeps = {
           logger,
           filters: filterRegistry,
           registries: {
@@ -631,18 +621,15 @@ export default createBackendPlugin({
             reader: triageRunReader,
             notifier: triageRunNotifier,
           }),
-          pluginMetadata,
         );
         env.getExtensionPoint(triageTasksExtensionPoint).contribute(
           createAutomationTaskSource({
             reader: triageRunReader,
             resolver: createSystemAccessResolver(rpcClient),
           }),
-          pluginMetadata,
         );
 
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           commands: [
             {
               id: "list",
@@ -702,6 +689,7 @@ export default createBackendPlugin({
         env.registerCleanup(stopAutomation);
 
         logger.debug("✅ Automation Backend initialized.");
+        return { automationStore, dispatchDeps };
       },
 
       afterPluginsReady: async ({
@@ -710,16 +698,9 @@ export default createBackendPlugin({
         onHook,
         emitHook,
         rpcClient,
+        initResult,
       }) => {
-        // init() always runs before afterPluginsReady(), so these bridge
-        // holders are populated; assert + narrow once for the whole block.
-        if (!automationStore || !dispatchDeps) {
-          throw new Error(
-            "Automation backend: init() did not populate automationStore/dispatchDeps before afterPluginsReady().",
-          );
-        }
-        const store = automationStore;
-        const deps = dispatchDeps;
+        const { automationStore: store, dispatchDeps: deps } = initResult;
 
         const triggers = triggerRegistry.getTriggers();
         const actions = actionRegistry.getActions();

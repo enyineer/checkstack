@@ -16,9 +16,9 @@ import { resolveRoute } from "@checkstack/common";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createAnnouncementRouter } from "./router";
-import { createAnnouncementCache, type AnnouncementCache } from "./cache";
+import { createAnnouncementCache} from "./cache";
 import { authHooks } from "@checkstack/auth-backend";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 import { registerAnnouncementStatusWidgets } from "./status-page-widget";
 import type { SafeDatabase } from "@checkstack/backend-api";
@@ -27,34 +27,8 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Describe this plugin's dashboard building blocks to AI agents.
-    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-    dashboardBlocks.registerWidget(
-      {
-        widgetId: "announcement.dashboard.cards",
-        title: "Announcements",
-        description:
-          "Active announcements for the organization. Renders nothing when there are none, so it suits the top of a home dashboard.",
-        defaultSize: { w: 24, h: 4 },
-      },
-      pluginMetadata,
-    );
-    // ... and let a dashboard wall link show it (server-side snapshots).
-    env
-      .getExtensionPoint(dashboardWidgetSnapshotExtensionPoint)
-      .registerWidgetSnapshotReader(announcementsWidgetReader, pluginMetadata);
-
     // Register access rules
     env.registerCapabilities(Object.values(announcementCapabilities));
-
-    // Status-page "Announcements" widget, owned by announcement-backend (it
-    // owns announcements + their public-safe projection). Buffered behind the
-    // status-page extension point - status-page never depends on announcement.
-    registerAnnouncementStatusWidgets(
-      env.getExtensionPoint(statusWidgetTypeExtensionPoint),
-    );
-
-    let announcementCache: AnnouncementCache | undefined;
 
     env.registerInit({
       schema,
@@ -65,18 +39,39 @@ export default createBackendPlugin({
         cacheManager: coreServices.cacheManager,
       },
       init: async ({ database, rpc, signalService, logger, cacheManager }) => {
+        // Describe this plugin's dashboard building blocks to AI agents.
+        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
+        dashboardBlocks.registerWidget(
+          {
+            widgetId: "announcement.dashboard.cards",
+            title: "Announcements",
+            description:
+              "Active announcements for the organization. Renders nothing when there are none, so it suits the top of a home dashboard.",
+            defaultSize: { w: 24, h: 4 },
+          },
+        );
+        // ... and let a dashboard wall link show it (server-side snapshots).
+        env
+          .getExtensionPoint(dashboardWidgetSnapshotExtensionPoint)
+          .registerWidgetSnapshotReader(announcementsWidgetReader);
+
+        // Status-page "Announcements" widget, owned by announcement-backend (it
+        // owns announcements + their public-safe projection). Buffered behind the
+        // status-page extension point - status-page never depends on announcement.
+        registerAnnouncementStatusWidgets(
+          env.getExtensionPoint(statusWidgetTypeExtensionPoint),
+        );
+
         const db = database as SafeDatabase<typeof schema>;
 
         const cache = createAnnouncementCache({ cacheManager, logger });
-        announcementCache = cache;
 
         // Create and register the announcement router
         const router = createAnnouncementRouter(db, signalService, cache);
         rpc.registerRouter(router, announcementContract);
 
         // Register commands in the command palette
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { pages: [announcementSettingsPage] },
           commands: [
             {
@@ -100,8 +95,10 @@ export default createBackendPlugin({
             },
           ],
         });
+        return { announcementCache: cache };
       },
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+        const { announcementCache } = initResult;
         const db = database as SafeDatabase<typeof schema>;
 
         // Clean up dismissals when a user is deleted
@@ -114,7 +111,7 @@ export default createBackendPlugin({
             await db
               .delete(schema.announcementDismissals)
               .where(eq(schema.announcementDismissals.userId, userId));
-            await announcementCache?.invalidateUserActive(userId);
+            await announcementCache.invalidateUserActive(userId);
             logger.debug(
               `Cleaned up announcement dismissals for user: ${userId}`,
             );

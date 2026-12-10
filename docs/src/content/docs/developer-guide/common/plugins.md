@@ -626,17 +626,14 @@ The CI guard `bun run check:ai-exposure` imports every `*-common` contract and f
 
 ### Backend Enforcement
 
-The `autoAuthMiddleware` from `@checkstack/backend-api` automatically enforces auth based on contract metadata:
+`implementContract` from `@checkstack/backend-api` returns the oRPC builder with the correlation and auth middleware already applied, so auth is always enforced from contract metadata:
 
 ```typescript
-import { implement } from "@orpc/server";
-import { autoAuthMiddleware, type RpcContext, type RealUser } from "@checkstack/backend-api";
+import { implementContract, type RealUser } from "@checkstack/backend-api";
 import { catalogContract } from "@checkstack/catalog-common";
 
-// Create implementer with context and auth middleware
-const os = implement(catalogContract)
-  .$context<RpcContext>()
-  .use(autoAuthMiddleware);
+// Create the implementer (auth middleware is built in)
+const os = implementContract(catalogContract);
 
 // Auth and access rules are automatically enforced!
 return os.router({
@@ -675,8 +672,7 @@ export const catalogAccess = catalogResource.rules;
 ### In Backend Plugin
 
 ```typescript
-import { implement } from "@orpc/server";
-import { autoAuthMiddleware, type RpcContext, type RealUser } from "@checkstack/backend-api";
+import { implementContract, type RealUser } from "@checkstack/backend-api";
 import { catalogContract, catalogResource } from "@checkstack/catalog-common";
 
 export default createBackendPlugin({
@@ -689,9 +685,7 @@ export default createBackendPlugin({
       // ...
       init: async ({ rpc }) => {
         // Contract-based implementation with auto auth enforcement
-        const os = implement(catalogContract)
-          .$context<RpcContext>()
-          .use(autoAuthMiddleware);
+        const os = implementContract(catalogContract);
         
         const router = os.router({
           listSystems: os.listSystems.handler(async ({ context }) => {

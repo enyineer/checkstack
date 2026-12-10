@@ -65,7 +65,7 @@ const cloudwatchSource = defineTelemetrySourceType({
 // In the plugin's register():
 env
   .getExtensionPoint(telemetrySourceExtensionPoint)
-  .registerSourceType(cloudwatchSource, pluginMetadata);
+  .registerSourceType(cloudwatchSource);
 ```
 
 A source type implements at least one of five seams:
