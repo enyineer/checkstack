@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/server";
 import {
   announcementContract,
   ANNOUNCEMENT_UPDATED,
@@ -8,6 +7,7 @@ import type { SignalService } from "@checkstack/signal-common";
 import {
   type RealUser,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
@@ -145,9 +145,7 @@ export function createAnnouncementRouter(
             .limit(1);
 
           if (existing.length === 0) {
-            throw new ORPCError("NOT_FOUND", {
-              message: "Announcement not found",
-            });
+            throw notFound("Announcement");
           }
 
           // Upsert dismissal (idempotent)
@@ -275,9 +273,7 @@ export function createAnnouncementRouter(
         .returning();
 
       if (!row) {
-        throw new ORPCError("NOT_FOUND", {
-          message: "Announcement not found",
-        });
+        throw notFound("Announcement");
       }
 
       const announcement = toAnnouncement(row);

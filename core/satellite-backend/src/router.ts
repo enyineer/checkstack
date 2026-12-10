@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/server";
 import {
   satelliteContract,
   SATELLITE_STATUS_CHANGED,
@@ -7,6 +6,7 @@ import {
 import {
   type Logger,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type { SatelliteService } from "./service";
@@ -82,9 +82,7 @@ export function createSatelliteRouter(props: {
     updateSatellite: os.updateSatellite.handler(async ({ input }) => {
       const updated = await service.updateSatelliteMetadata(input);
       if (!updated) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Satellite not found: ${input.id}`,
-        });
+        throw notFound("Satellite", { id: input.id });
       }
       logger.info(`Satellite metadata updated: ${updated.name}`);
       await signalService.broadcast(SATELLITE_CONFIG_CHANGED, {
@@ -96,9 +94,7 @@ export function createSatelliteRouter(props: {
     rotateSatelliteToken: os.rotateSatelliteToken.handler(async ({ input }) => {
       const result = await service.rotateSatelliteToken(input.id);
       if (!result) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Satellite not found: ${input.id}`,
-        });
+        throw notFound("Satellite", { id: input.id });
       }
       logger.info(`Satellite token rotated: ${result.satellite.name}`);
       await signalService.broadcast(SATELLITE_CONFIG_CHANGED, {

@@ -7,6 +7,7 @@ import {
   toJsonSchema,
   implementContract,
   coreHooks,
+  notFound,
 } from "@checkstack/backend-api";
 import {
   authContract,
@@ -738,7 +739,7 @@ export const createAuthRouter = (
   }): Promise<void> => {
     const record = await roleRepository.getRole({ roleId: id });
     if (!record) {
-      throw new ORPCError("NOT_FOUND", { message: `Role ${id} not found` });
+      throw notFound("Role", { id: id });
     }
     const kind = roleKindOf({ roleId: id });
     if (kind === "preset") {
@@ -874,9 +875,7 @@ export const createAuthRouter = (
       .where(eq(schema.role.id, id));
 
     if (existingRole.length === 0) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Role ${id} not found`,
-      });
+      throw notFound("Role", { id: id });
     }
 
     if (existingRole[0].isSystem) {
@@ -994,9 +993,7 @@ export const createAuthRouter = (
     const strategy = strategyRegistry.getStrategies().find((s) => s.id === id);
 
     if (!strategy) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Strategy ${id} not found`,
-      });
+      throw notFound("Strategy", { id: id });
     }
 
     // Save strategy configuration (if provided)
@@ -1242,9 +1239,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (users.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: "User not found",
-        });
+        throw notFound("User");
       }
 
       // Check if user has a credential account
@@ -1953,9 +1948,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (existing.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Application ${id} not found`,
-        });
+        throw notFound("Application", { id: id });
       }
 
       // Delegation guard: a non-`*` application manager may only modify an
@@ -2028,9 +2021,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (existing.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Application ${id} not found`,
-        });
+        throw notFound("Application", { id: id });
       }
 
       // Cascade delete is handled by FK constraint on applicationRole
@@ -2053,9 +2044,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (existing.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Application ${id} not found`,
-        });
+        throw notFound("Application", { id: id });
       }
 
       // Delegation guard: re-keying an application hands its full authority

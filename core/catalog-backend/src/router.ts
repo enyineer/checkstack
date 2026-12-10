@@ -4,6 +4,7 @@ import {
   readScopeOf,
   type RpcContext,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import {
   catalogContract,
@@ -316,9 +317,7 @@ export const createCatalogRouter = ({
       entityService.getSystem(systemId),
     );
     if (!system) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `System ${systemId} not found`,
-      });
+      throw notFound("System", { id: systemId });
     }
   };
 
@@ -473,9 +472,7 @@ export const createCatalogRouter = ({
     // without driving an entity write.
     const exists = await entityService.getSystem(input.id);
     if (!exists) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "System not found",
-      });
+      throw notFound("System");
     }
 
     // Renaming to a name another system already uses is rejected, so the
@@ -506,7 +503,7 @@ export const createCatalogRouter = ({
         apply: async () => {
           const updated = await entityService.updateSystem(input.id, cleanData);
           if (!updated) {
-            throw new ORPCError("NOT_FOUND", { message: "System not found" });
+            throw notFound("System");
           }
           result = updated;
           return toCatalogSystemState({
@@ -626,9 +623,7 @@ export const createCatalogRouter = ({
     const existing = await entityService.getGroups();
     const existingGroup = existing.find((g) => g.id === input.id);
     if (!existingGroup) {
-      throw new ORPCError("NOT_FOUND", {
-        message: "Group not found",
-      });
+      throw notFound("Group");
     }
 
     // Drive the update through the reactive `catalog-group` entity (§10.4).
@@ -645,7 +640,7 @@ export const createCatalogRouter = ({
       apply: async () => {
         const result = await entityService.updateGroup(input.id, cleanData);
         if (!result) {
-          throw new ORPCError("NOT_FOUND", { message: "Group not found" });
+          throw notFound("Group");
         }
         // Get the full group with systemIds after update
         const groups = await entityService.getGroups();
@@ -721,7 +716,7 @@ export const createCatalogRouter = ({
           groupId: input.groupId,
         }))
       ) {
-        throw new ORPCError("NOT_FOUND", { message: "Group not found" });
+        throw notFound("Group");
       }
       await enforceNotGitOpsLocked("System", input.systemId);
       await entityService.addSystemToGroup(input);
@@ -902,7 +897,7 @@ export const createCatalogRouter = ({
       url: input.url,
     });
     if (!updated) {
-      throw new ORPCError("NOT_FOUND", { message: "Link not found" });
+      throw notFound("Link");
     }
     await cache.invalidateLinks(input.systemId);
     return updated;
@@ -996,7 +991,7 @@ export const createCatalogRouter = ({
     await enforceNotGitOpsLocked("Environment", input.environmentId);
     const existing = await entityService.getEnvironment(input.environmentId);
     if (!existing) {
-      throw new ORPCError("NOT_FOUND", { message: "Environment not found" });
+      throw notFound("Environment");
     }
     const cleanData: Partial<{
       name: string;
@@ -1051,7 +1046,7 @@ export const createCatalogRouter = ({
         environmentId: input.environmentId,
       });
       if (!result.found) {
-        throw new ORPCError("NOT_FOUND", { message: "Environment not found" });
+        throw notFound("Environment");
       }
       await broadcastChanged({
         entity: "environment",

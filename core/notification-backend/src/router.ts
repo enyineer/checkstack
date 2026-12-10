@@ -13,6 +13,7 @@ import {
   Logger,
   signOAuthState,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import { notificationOAuthStatePurpose } from "./oauth-callback-handler";
 import {
@@ -1794,9 +1795,7 @@ export const createNotificationRouter = ({
 
         const strategy = strategyRegistry.getStrategy(strategyId);
         if (!strategy) {
-          throw new ORPCError("NOT_FOUND", {
-            message: `Strategy not found: ${strategyId}`,
-          });
+          throw notFound("Strategy", { id: strategyId });
         }
 
         // Update meta-config (enabled state)
@@ -1905,9 +1904,7 @@ export const createNotificationRouter = ({
 
         const strategy = strategyRegistry.getStrategy(strategyId);
         if (!strategy) {
-          throw new ORPCError("NOT_FOUND", {
-            message: `Strategy not found: ${strategyId}`,
-          });
+          throw notFound("Strategy", { id: strategyId });
         }
 
         await strategyService.setUserPreference(userId, strategyId, {
@@ -1924,9 +1921,7 @@ export const createNotificationRouter = ({
 
         const strategy = strategyRegistry.getStrategy(strategyId);
         if (!strategy) {
-          throw new ORPCError("NOT_FOUND", {
-            message: `Strategy not found: ${strategyId}`,
-          });
+          throw notFound("Strategy", { id: strategyId });
         }
 
         if (!strategy.oauth) {
@@ -1984,9 +1979,7 @@ export const createNotificationRouter = ({
 
         const strategy = strategyRegistry.getStrategy(strategyId);
         if (!strategy) {
-          throw new ORPCError("NOT_FOUND", {
-            message: `Strategy not found: ${strategyId}`,
-          });
+          throw notFound("Strategy", { id: strategyId });
         }
 
         // Clear OAuth tokens

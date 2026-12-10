@@ -7,6 +7,7 @@ import {
 import {
   type Logger,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type { DependencyService } from "./services/dependency-service";
@@ -165,9 +166,7 @@ export function createRouter({
           targetSystemId: input.targetSystemId,
         });
         if (targetVerdict === "not-found") {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Target system not found",
-          });
+          throw notFound("Target system");
         }
         if (targetVerdict === "forbidden") {
           throw new ORPCError("FORBIDDEN", {
@@ -232,9 +231,7 @@ export function createRouter({
         // `systemId` must still name the edge's source, so a stale or forged
         // pairing is rejected as not found.
         if (!exists || !edgeBelongsToSystem({ edge: exists, systemId: input.systemId })) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Dependency not found",
-          });
+          throw notFound("Dependency");
         }
 
         // Drive the update through the reactive `dependency-edge` entity
@@ -250,9 +247,7 @@ export function createRouter({
           apply: async () => {
             const updated = await service.updateDependency(input);
             if (!updated) {
-              throw new ORPCError("NOT_FOUND", {
-                message: "Dependency not found",
-              });
+              throw notFound("Dependency");
             }
             result = updated;
             return toDependencyEdgeState(result);
@@ -283,9 +278,7 @@ export function createRouter({
           existing &&
           !edgeBelongsToSystem({ edge: existing, systemId: input.systemId })
         ) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Dependency not found",
-          });
+          throw notFound("Dependency");
         }
 
         // Drive the delete through the reactive `dependency-edge` entity

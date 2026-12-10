@@ -1,5 +1,4 @@
 import type { ReadScope } from "@checkstack/common";
-import { ORPCError } from "@orpc/server";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import {
   acceptAnyEnvironment,
@@ -45,6 +44,7 @@ import {
   type TraceMultiStreamReads,
 } from "./multi-stream";
 import { resolveGrain } from "./grain";
+import { notFound } from "@checkstack/backend-api";
 
 /** Overview / streams-list rollups look back this far. */
 const OVERVIEW_WINDOW_MS = 24 * 3_600_000;
@@ -150,7 +150,7 @@ export function createTracestreamService({
   async function getStreamOrThrow(id: string): Promise<TraceStream> {
     const stream = await storage.streams.get({ id });
     if (!stream) {
-      throw new ORPCError("NOT_FOUND", { message: "Trace stream not found" });
+      throw notFound("Trace stream");
     }
     return stream;
   }
@@ -178,7 +178,7 @@ export function createTracestreamService({
         ...(body.config === undefined ? {} : { config: body.config }),
       });
       if (!updated) {
-        throw new ORPCError("NOT_FOUND", { message: "Trace stream not found" });
+        throw notFound("Trace stream");
       }
       return updated;
     },
@@ -252,7 +252,7 @@ export function createTracestreamService({
     async getTrace({ streamId, traceId }) {
       const summary = await storage.summaries.getSummary({ streamId, traceId });
       if (!summary) {
-        throw new ORPCError("NOT_FOUND", { message: "Trace not found" });
+        throw notFound("Trace");
       }
       const spans = await storage.spans.listSpansForTrace({ streamId, traceId });
       return { summary, spans };

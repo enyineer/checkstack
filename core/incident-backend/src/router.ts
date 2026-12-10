@@ -11,6 +11,7 @@ import {
   Logger,
   type EventBus,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type { IncidentLifecycleChangedPayload } from "@checkstack/incident-common";
@@ -457,7 +458,7 @@ export function createRouter({
       // NOT_FOUND without driving an entity write.
       const exists = await service.getIncident(input.id);
       if (!exists) {
-        throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+        throw notFound("Incident");
       }
 
       // Newly ATTACHED systems need the same MANAGE the create.parent gate
@@ -489,7 +490,7 @@ export function createRouter({
         apply: async () => {
           const updated = await service.updateIncident(input);
           if (!updated) {
-            throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+            throw notFound("Incident");
           }
           result = updated;
           return toIncidentEntityState(result);
@@ -553,7 +554,7 @@ export function createRouter({
           // The incident must exist (the update FK-references it); guard for
           // the type and to fail loudly if it vanished mid-write.
           if (!incident) {
-            throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+            throw notFound("Incident");
           }
           return toIncidentEntityState(incident);
         },
@@ -623,7 +624,7 @@ export function createRouter({
         const existing = await service.getIncident(input.incidentId);
         const target = existing?.updates.find((u) => u.id === input.id);
         if (!target) {
-          throw new ORPCError("NOT_FOUND", { message: "Update not found" });
+          throw notFound("Update");
         }
         const userId =
           context.user && "id" in context.user ? context.user.id : undefined;
@@ -653,17 +654,17 @@ export function createRouter({
         apply: async () => {
           updateResult = await service.editUpdate(input);
           if (!updateResult) {
-            throw new ORPCError("NOT_FOUND", { message: "Update not found" });
+            throw notFound("Update");
           }
           incident = await service.getIncident(input.incidentId);
           if (!incident) {
-            throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+            throw notFound("Incident");
           }
           return toIncidentEntityState(incident);
         },
       });
       if (!updateResult || !incident) {
-        throw new ORPCError("NOT_FOUND", { message: "Update not found" });
+        throw notFound("Update");
       }
 
       await cache.invalidateForMutation({
@@ -699,7 +700,7 @@ export function createRouter({
           await service.deleteUpdate(input.id, input.incidentId);
           incident = await service.getIncident(input.incidentId);
           if (!incident) {
-            throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+            throw notFound("Incident");
           }
           return toIncidentEntityState(incident);
         },
@@ -730,7 +731,7 @@ export function createRouter({
         userId,
       });
       if (outcome.status !== "resolved" || !outcome.incident) {
-        throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+        throw notFound("Incident");
       }
       return outcome.incident;
     }),
@@ -817,7 +818,7 @@ export function createRouter({
       // Verify incident exists so the FK violation surfaces as NOT_FOUND.
       const incident = await service.getIncident(input.incidentId);
       if (!incident) {
-        throw new ORPCError("NOT_FOUND", { message: "Incident not found" });
+        throw notFound("Incident");
       }
       const link = await service.addLink(input);
       await cache.invalidateForMutation({
@@ -830,7 +831,7 @@ export function createRouter({
     updateLink: os.updateLink.handler(async ({ input }) => {
       const link = await service.updateLink(input);
       if (!link) {
-        throw new ORPCError("NOT_FOUND", { message: "Link not found" });
+        throw notFound("Link");
       }
       const incident = await service.getIncident(input.incidentId);
       if (incident) {

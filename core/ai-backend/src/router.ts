@@ -1,6 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import {
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import {
   aiContract,
@@ -291,7 +292,7 @@ export function createAiRouter({
         userId: principal.id,
       });
       if (!conversation) {
-        throw new ORPCError("NOT_FOUND", { message: "Conversation not found" });
+        throw notFound("Conversation");
       }
       const messages = await conversations.listMessages({
         conversationId: input.id,
@@ -318,9 +319,7 @@ export function createAiRouter({
             userId: principal.id,
           });
           if (!existing) {
-            throw new ORPCError("NOT_FOUND", {
-              message: "Conversation not found",
-            });
+            throw notFound("Conversation");
           }
           model = await coerceConversationModel({
             integrations,
@@ -336,9 +335,7 @@ export function createAiRouter({
           permissionMode: input.permissionMode,
         });
         if (!row) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Conversation not found",
-          });
+          throw notFound("Conversation");
         }
         return toConversationDto(row);
       },

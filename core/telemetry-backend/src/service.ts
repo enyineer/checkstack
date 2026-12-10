@@ -59,6 +59,7 @@ import {
   createGuardedFetch,
   readScopeSql,
   type GuardedLookupFn,
+  notFound,
 } from "@checkstack/backend-api";
 import { clampInterval } from "./reconciler";
 import { webhookPath } from "./webhooks";
@@ -339,7 +340,7 @@ export function createTelemetryService({
       .where(eq(telemetrySources.id, id))
       .limit(1);
     if (!row) {
-      throw new ORPCError("NOT_FOUND", { message: "Source not found" });
+      throw notFound("Source");
     }
     return row;
   }
@@ -668,7 +669,7 @@ export function createTelemetryService({
         .where(eq(telemetrySources.id, id))
         .returning();
       if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: "Source not found" });
+        throw notFound("Source");
       }
 
       await reconcile.scheduleSource({ sourceId: id });

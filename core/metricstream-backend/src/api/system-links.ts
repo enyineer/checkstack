@@ -1,7 +1,6 @@
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { ORPCError } from "@orpc/server";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction, notFound } from "@checkstack/backend-api";
 import type { ReadScope } from "@checkstack/common";
 import { METRICSTREAM_SIGNAL_EVENT_TYPES } from "@checkstack/metricstream-common";
 import type {
@@ -164,7 +163,7 @@ export function createSystemLinkOperations({
         .where(eq(metricStreams.id, streamId))
         .limit(1);
       if (!stream) {
-        throw new ORPCError("NOT_FOUND", { message: "Metric stream not found" });
+        throw notFound("Metric stream");
       }
 
       // De-dupe (a duplicated id in the request is not an extra system).

@@ -5,7 +5,7 @@ import type {
   Logger,
   RpcClient,
 } from "@checkstack/backend-api";
-import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction, notFound } from "@checkstack/backend-api";
 import type { ReadScope } from "@checkstack/common";
 import {
   acceptAnyEnvironment,
@@ -172,7 +172,7 @@ export function createMetricstreamService({
       .where(eq(metricStreams.id, id))
       .limit(1);
     if (!row) {
-      throw new ORPCError("NOT_FOUND", { message: "Metric stream not found" });
+      throw notFound("Metric stream");
     }
     return row;
   }
@@ -276,7 +276,7 @@ export function createMetricstreamService({
         .where(eq(metricStreams.id, id))
         .returning();
       if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: "Metric stream not found" });
+        throw notFound("Metric stream");
       }
       return mapStreamRow(row);
     },

@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/server";
 import {
   sloContract,
   SLO_STATUS_CHANGED,
@@ -6,6 +5,7 @@ import {
 import {
   type RpcClient,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -175,9 +175,7 @@ export function createRouter({
     updateObjective: os.updateObjective.handler(async ({ input }) => {
       const objective = await service.updateObjective({ input });
       if (!objective) {
-        throw new ORPCError("NOT_FOUND", {
-          message: "SLO objective not found",
-        });
+        throw notFound("SLO objective");
       }
 
       // Reconcile: if system is currently down but no event exists

@@ -1,7 +1,6 @@
 import { and, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
-import { ORPCError } from "@orpc/server";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction, notFound } from "@checkstack/backend-api";
 import type { ReadScope } from "@checkstack/common";
 import {
   MAX_SERVICE_NAME_SUGGESTIONS,
@@ -175,7 +174,7 @@ export function createSystemLinkOperations({
         .where(eq(logStreams.id, streamId))
         .limit(1);
       if (!stream) {
-        throw new ORPCError("NOT_FOUND", { message: "Log stream not found" });
+        throw notFound("Log stream");
       }
       const rows = await db
         .select({ systemId: logStreamSystemLinks.systemId })

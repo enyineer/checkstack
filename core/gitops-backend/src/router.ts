@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { encrypt, implementContract } from "@checkstack/backend-api";
+import { encrypt, implementContract, notFound } from "@checkstack/backend-api";
 import { gitopsContract, deriveSourceUrl } from "@checkstack/gitops-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
@@ -190,9 +190,7 @@ export const createGitOpsRouter = ({
       .where(eq(schema.providers.id, input.id));
 
     if (!existing[0]) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Provider not found: ${input.id}`,
-      });
+      throw notFound("Provider", { id: input.id });
     }
 
     const updates: Record<string, unknown> = { updatedAt: new Date() };
@@ -234,9 +232,7 @@ export const createGitOpsRouter = ({
       .where(eq(schema.providers.id, input.id));
 
     if (!existing[0]) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Provider not found: ${input.id}`,
-      });
+      throw notFound("Provider", { id: input.id });
     }
 
     // Provenance entries are cascade-deleted via FK constraint
@@ -259,9 +255,7 @@ export const createGitOpsRouter = ({
       .where(eq(schema.providers.id, input.providerId));
 
     if (!provider[0]) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Provider not found: ${input.providerId}`,
-      });
+      throw notFound("Provider", { id: input.providerId });
     }
 
     // Dispatch one-off sync job via the queue
@@ -282,9 +276,7 @@ export const createGitOpsRouter = ({
 
       const prov = rows[0];
       if (!prov) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Provenance entry not found: ${input.provenanceId}`,
-        });
+        throw notFound("Provenance entry", { id: input.provenanceId });
       }
 
       if (prov.status !== "orphaned") {
@@ -354,9 +346,7 @@ export const createGitOpsRouter = ({
       .where(eq(schema.provenance.id, input.provenanceId));
 
     if (!rows[0]) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Provenance entry not found: ${input.provenanceId}`,
-      });
+      throw notFound("Provenance entry", { id: input.provenanceId });
     }
 
     await db
@@ -371,9 +361,7 @@ export const createGitOpsRouter = ({
       const value = await secretResolver.resolveSecret({ name: input.name });
       return { value };
     } catch {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Secret not found: ${input.name}`,
-      });
+      throw notFound("Secret", { id: input.name });
     }
   });
 

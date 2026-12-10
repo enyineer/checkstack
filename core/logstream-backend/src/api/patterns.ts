@@ -18,6 +18,7 @@ import {
   type Logger,
   type SafeDatabase,
   type ScopedTransaction,
+  notFound,
 } from "@checkstack/backend-api";
 import {
   bandFromSeverityNumber,
@@ -302,7 +303,7 @@ export function createPatternOperations({
         )
         .limit(1);
       if (!existing) {
-        throw new ORPCError("NOT_FOUND", { message: "Pattern not found" });
+        throw notFound("Pattern");
       }
       if (existing.origin !== "user") {
         // Mined patterns are owned by the Drain engine (learned from lines), not
@@ -369,7 +370,7 @@ export function createPatternOperations({
         )
         .returning();
       if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: "Pattern not found" });
+        throw notFound("Pattern");
       }
 
       // Post-commit: tell every pod's engine (in-process or worker tree) so
@@ -409,7 +410,7 @@ export function createPatternOperations({
         )
         .returning();
       if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: "Pattern not found" });
+        throw notFound("Pattern");
       }
 
       // Post-commit: tell every pod's engine (in-process or worker tree) so

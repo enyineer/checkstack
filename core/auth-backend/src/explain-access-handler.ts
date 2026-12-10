@@ -8,6 +8,7 @@ import {
   type ProcedureWithMeta,
 } from "@checkstack/common";
 import { GUEST_ACCESS_PRESETS } from "@checkstack/auth-common";
+import { notFound } from "@checkstack/backend-api";
 import type {
   AuthUser,
   ResourceResolverRegistry,
@@ -52,10 +53,6 @@ export type ProcedureResolver = (args: {
   pluginId: string;
   procedure: string;
 }) => ProcedureWithMeta | undefined;
-
-function notFound(what: string) {
-  return new ORPCError("NOT_FOUND", { message: `${what} not found` });
-}
 
 function getByPath({ input, path }: { input: unknown; path: string }): unknown {
   let current: unknown = input;
