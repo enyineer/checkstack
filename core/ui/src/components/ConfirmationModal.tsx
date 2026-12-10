@@ -138,7 +138,15 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             </div>
             <div className="flex-1 min-w-0">
               <DialogTitle>{title}</DialogTitle>
-              <DialogDescription className="mt-2">{message}</DialogDescription>
+              {typeof message === "string" || typeof message === "number" ? (
+                <DialogDescription className="mt-2">{message}</DialogDescription>
+              ) : (
+                // Rich messages hold paragraphs, lists and controls, which a
+                // <p> must not contain, so render the description as a div.
+                <DialogDescription asChild className="mt-2">
+                  <div>{message}</div>
+                </DialogDescription>
+              )}
             </div>
           </div>
         </DialogHeader>
