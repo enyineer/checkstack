@@ -154,28 +154,31 @@ const systemIdField = () =>
   configString({
     "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
     "x-searchable": true,
-  });
+  }).max(200);
 
 const maintenanceIdField = configString({
   "x-options-resolver": MAINTENANCE_OPTIONS_RESOLVER,
   "x-searchable": true,
 })
   .min(1)
+  .max(200)
   .describe("The maintenance to change")
   .meta({ title: "Maintenance" });
 
 const createConfigSchema = z.object({
-  title: z.string().min(1).describe("Maintenance title shown on the status page"),
-  description: z.string().optional().describe("What is being done and what is affected"),
+  title: z.string().min(1).max(200).describe("Maintenance title shown on the status page"),
+  description: z.string().max(10_000).optional().describe("What is being done and what is affected"),
   systemIds: z
     .array(systemIdField().describe("A system in maintenance"))
     .min(1)
+    .max(500)
     .describe("The systems under maintenance")
     .meta({ title: "Systems" }),
   startAt: z
     .string()
+    .max(64)
     .describe("ISO timestamp when the window starts"),
-  endAt: z.string().describe("ISO timestamp when the window ends"),
+  endAt: z.string().max(64).describe("ISO timestamp when the window ends"),
   suppressNotifications: z
     .boolean()
     .optional()
@@ -185,15 +188,16 @@ const createConfigSchema = z.object({
 
 const updateConfigSchema = z.object({
   maintenanceId: maintenanceIdField,
-  title: z.string().optional().describe("New title (leave empty to keep)"),
-  description: z.string().optional().describe("New description (leave empty to keep)"),
+  title: z.string().max(200).optional().describe("New title (leave empty to keep)"),
+  description: z.string().max(10_000).optional().describe("New description (leave empty to keep)"),
   systemIds: z
     .array(systemIdField().describe("A system in maintenance"))
+    .max(500)
     .optional()
     .describe("Replace the affected systems (leave empty to keep)")
     .meta({ title: "Systems" }),
-  startAt: z.string().optional().describe("New start, ISO timestamp (leave empty to keep)"),
-  endAt: z.string().optional().describe("New end, ISO timestamp (leave empty to keep)"),
+  startAt: z.string().max(64).optional().describe("New start, ISO timestamp (leave empty to keep)"),
+  endAt: z.string().max(64).optional().describe("New end, ISO timestamp (leave empty to keep)"),
   suppressNotifications: z
     .boolean()
     .optional()
@@ -202,7 +206,7 @@ const updateConfigSchema = z.object({
 
 const addUpdateConfigSchema = z.object({
   maintenanceId: maintenanceIdField,
-  message: z.string().min(1).describe("The update to post on the maintenance timeline"),
+  message: z.string().min(1).max(10_000).describe("The update to post on the maintenance timeline"),
   statusChange: MaintenanceStatusEnum.optional().describe(
     "Optionally move the maintenance to this status with the update",
   ),
@@ -213,8 +217,8 @@ const setSystemConfigSchema = z.object({
     .min(1)
     .describe("The system to put into maintenance")
     .meta({ title: "System" }),
-  title: z.string().optional().describe("Maintenance title (a generic one is used if empty)"),
-  description: z.string().optional().describe("What is being done"),
+  title: z.string().max(200).optional().describe("Maintenance title (a generic one is used if empty)"),
+  description: z.string().max(10_000).optional().describe("What is being done"),
   durationMinutes: z
     .number()
     .int()
@@ -235,6 +239,7 @@ const clearSystemConfigSchema = z.object({
     .meta({ title: "System" }),
   message: z
     .string()
+    .max(10_000)
     .optional()
     .describe(
       "Note appended to the maintenance update log; defaults to a generic 'cleared by automation' message",

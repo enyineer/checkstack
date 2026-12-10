@@ -85,20 +85,23 @@ const notificationSendConfigSchema = z.object({
     "x-searchable": true,
   })
     .min(1)
+    .max(200)
     .describe("The user to notify")
     .meta({ title: "User" }),
-  title: z.string().min(1).describe("Notification title"),
-  body: z.string().min(1).describe("Notification body (supports markdown)"),
+  title: z.string().min(1).max(200).describe("Notification title"),
+  body: z.string().min(1).max(10_000).describe("Notification body (supports markdown)"),
   importance: z
     .enum(["info", "warning", "critical"])
     .optional()
     .describe("Severity; defaults to 'info'"),
   actionLabel: z
     .string()
+    .max(100)
     .optional()
     .describe("Optional action button label"),
   actionUrl: z
     .string()
+    .max(2048)
     .optional()
     .describe("Optional action button URL"),
 });

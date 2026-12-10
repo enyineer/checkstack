@@ -215,6 +215,7 @@ const systemField = (description: string) =>
     "x-searchable": true,
   })
     .min(1)
+    .max(200)
     .describe(description)
     .meta({ title: "System" });
 
@@ -224,6 +225,7 @@ const configurationField = (description: string) =>
     "x-searchable": true,
   })
     .min(1)
+    .max(200)
     .describe(description)
     .meta({ title: "Health check" });
 

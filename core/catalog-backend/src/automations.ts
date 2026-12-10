@@ -123,6 +123,7 @@ const systemUpdateMetadataConfigSchema = z.object({
     "x-searchable": true,
   })
     .min(1)
+    .max(200)
     .describe("The system whose metadata to change")
     .meta({ title: "System" }),
   /**

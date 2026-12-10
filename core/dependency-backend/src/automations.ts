@@ -169,6 +169,7 @@ const dependencyCreateConfigSchema = z.object({
     "x-searchable": true,
   })
     .min(1)
+    .max(200)
     .describe("The upstream system the target depends on")
     .meta({ title: "Source system" }),
   targetSystemId: configString({
@@ -176,6 +177,7 @@ const dependencyCreateConfigSchema = z.object({
     "x-searchable": true,
   })
     .min(1)
+    .max(200)
     .describe("The downstream system that depends on the source")
     .meta({ title: "Target system" }),
   impactType: impactTypeSchema,
@@ -184,7 +186,11 @@ const dependencyCreateConfigSchema = z.object({
     .optional()
     .default(false)
     .describe("Also propagate impact through the source's own dependencies"),
-  label: z.string().optional().describe("Optional label shown on the dependency map"),
+  label: z
+    .string()
+    .max(200)
+    .optional()
+    .describe("Optional label shown on the dependency map"),
 });
 
 export type DependencyCreateConfig = z.infer<
@@ -197,6 +203,7 @@ const dependencyRemoveConfigSchema = z.object({
     "x-searchable": true,
   })
     .min(1)
+    .max(200)
     .describe("The dependency to remove")
     .meta({ title: "Dependency" }),
 });
