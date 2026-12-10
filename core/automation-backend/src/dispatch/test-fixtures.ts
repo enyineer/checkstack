@@ -4,6 +4,7 @@
  * Provides minimal implementations of `RunStore`, `ArtifactStore`, and
  * registries so engine tests can run without a real database or queue.
  */
+import { defineArtifactType } from "../action-types";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
@@ -814,6 +815,13 @@ export const testPlugin = { pluginId: "test" } as const;
  * MUST be given an `id` in the automation so the artifact is referenceable
  * as `artifacts.<id>.recorded.*`.
  */
+/** The artifact type the recording action produces (`test.recorded`). */
+export const recordedArtifactType = defineArtifactType({
+  id: "recorded",
+  label: "Recorded",
+  schema: z.unknown(),
+});
+
 export function makeRecordingAction(opts?: { produces?: boolean }): {
   definition: ActionDefinition<{ value: string }, { recorded: string }>;
   calls: Array<{ value: string; consumedArtifacts: Record<string, unknown> }>;
@@ -833,7 +841,7 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
       }),
       // Local artifact id — the registry qualifies it to `test.recorded`
       // (pluginId `test`).
-      ...(produces ? { produces: "recorded" } : {}),
+      ...(produces ? { produces: recordedArtifactType } : {}),
       execute: async (ctx) => {
         calls.push({
           value: ctx.config.value,

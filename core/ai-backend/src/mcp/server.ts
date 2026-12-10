@@ -250,7 +250,7 @@ function withInputSchemas({
   return {
     ...parsed.data,
     tools: parsed.data.tools.map((found) => {
-      const tool = registry.getTool(found.name);
+      const tool = registry.findTool(found.name);
       return tool
         ? { ...found, inputSchema: toInputJsonSchema(tool.input) }
         : found;
@@ -527,8 +527,8 @@ export function createMcpRequestHandler({
     }
     // Re-parse for the typed value (validateToolInput returns `unknown`).
     const call = CallToolInputSchema.parse(validated.data);
-    const targetName = registry.resolveName(call.name) ?? call.name;
-    const target = registry.getTool(targetName);
+    const target = registry.findTool(call.name);
+    const targetName = target?.name ?? call.name;
     if (!target) {
       return jsonResponse(
         rpcResult(
@@ -603,7 +603,7 @@ export function createMcpRequestHandler({
         toolset,
       });
     }
-    const tool = registry.getTool(name);
+    const tool = registry.findTool(name);
     if (!tool) {
       return jsonResponse(
         rpcError(id, RPC_INVALID_PARAMS, `Unknown tool: ${name}`),

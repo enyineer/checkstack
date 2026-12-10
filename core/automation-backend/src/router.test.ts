@@ -10,6 +10,7 @@
  * round-trip behaviour is covered by integration tests against a real DB
  * via the dispatch engine tests.
  */
+import { defineArtifactType } from "./action-types";
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
@@ -71,6 +72,13 @@ const sampleTrigger: TriggerDefinition<{ incidentId: string }> = {
   contextKeyLabel: "incident",
 };
 
+const sampleArtifactType = defineArtifactType({
+  id: "thing",
+  label: "Thing",
+  description: "A test artifact",
+  schema: z.object({ id: z.string() }),
+});
+
 const sampleAction: ActionDefinition<{ message: string }, { id: string }> = {
   id: "noop",
   label: "No-op",
@@ -79,17 +87,11 @@ const sampleAction: ActionDefinition<{ message: string }, { id: string }> = {
     version: 1,
     schema: z.object({ message: z.string().max(1000).describe("Message") }),
   }),
-  // Local artifact id; the registry qualifies it to `test.thing`.
-  produces: "thing",
+  // The registry qualifies the artifact id to `test.thing`.
+  produces: sampleArtifactType,
   execute: async () => ({ success: true, artifact: { id: "x" } }),
 };
 
-const sampleArtifactType: ArtifactTypeDefinition<{ id: string }> = {
-  id: "thing",
-  label: "Thing",
-  description: "A test artifact",
-  schema: z.object({ id: z.string() }),
-};
 
 const sampleDefinition: AutomationDefinition = {
   name: "Sample",

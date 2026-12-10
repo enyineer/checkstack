@@ -73,7 +73,7 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     const dependencyRegistration = env.registerResource(dependencyResource, {
-      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+      inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(dependencyCapabilities));
 

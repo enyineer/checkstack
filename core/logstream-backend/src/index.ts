@@ -75,7 +75,7 @@ export default createBackendPlugin({
     // Configuration kind: a role on ANY linked system reads it; changing it needs
     // the Editor role on EVERY linked system.
     const logstreamRegistration = env.registerResource(logstreamResource, {
-      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+      inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(logstreamCapabilities));
     // Connect the logs DERIVE TAP: the platform hands back the dispatch fn

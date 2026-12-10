@@ -1,5 +1,5 @@
 import type { Logger } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type ToolName } from "@checkstack/common";
 import type { AiToolRegistry } from "./tool-registry";
 import {
   buildProjectedTool,
@@ -59,7 +59,7 @@ export function createContractToolSync({
   logger?: Pick<Logger, "error" | "debug">;
 }): ContractToolSync {
   /** Tools this sync owns, by provider-safe registry name. */
-  const owned = new Map<string, ProjectedEntry>();
+  const owned = new Map<ToolName, ProjectedEntry>();
   /** `<plugin>.<procedureKey>` aliases of `coveredBy` hand-authored tools. */
   const coveredAliases = new Set<string>();
 
@@ -77,9 +77,9 @@ export function createContractToolSync({
 
       // Desired set, keyed by provider-safe name. Two procedures claiming one
       // name is an authoring error: the first wins, the rest are reported.
-      const desired = new Map<string, ProjectedToolSpec>();
+      const desired = new Map<ToolName, ProjectedToolSpec>();
       for (const spec of collected.projections) {
-        let name: string;
+        let name: ToolName;
         try {
           name = toProviderToolName(projectedToolName(spec));
         } catch (error) {

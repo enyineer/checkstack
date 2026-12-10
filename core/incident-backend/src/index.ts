@@ -82,7 +82,7 @@ export default createBackendPlugin({
     // Editor role on any attached system; a system a team cannot see
     // hides the incidents attached only to private systems.
     const incidentRegistration = env.registerResource(incidentResource, {
-      inherits: { parent: catalogSystemResource.type, kind: "operational" },
+      inherits: { parent: catalogSystemResource, kind: "operational" },
     });
     env.registerCapabilities(Object.values(incidentCapabilities));
 

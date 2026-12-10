@@ -1,3 +1,4 @@
+import { defineArtifactType } from "../action-types";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned, createServiceRef } from "@checkstack/backend-api";
@@ -83,16 +84,17 @@ function makeProviderAction(opts?: { storeRefId?: string }): {
   // Ref typed to the minimal shape the action uses; same id as the real
   // `connectionStoreRef` so the run-secret masking interceptor matches.
   const storeRef = createServiceRef<FakeConnectionStore>(storeRefId);
+  const artifactType = defineArtifactType({
+    id: "issue",
+    label: "Issue (fake provider)",
+    schema: z.object({ token: z.string() }),
+  });
   return {
-    artifactType: {
-      id: "issue",
-      label: "Issue (fake provider)",
-      schema: z.object({ token: z.string() }),
-    },
+    artifactType,
     definition: {
       id: "create_issue",
       label: "Create Issue (fake provider)",
-      produces: "issue",
+      produces: artifactType,
       config: new Versioned({
         version: 1,
         schema: z.object({ connectionId: z.string().max(200).describe("Connection") }),

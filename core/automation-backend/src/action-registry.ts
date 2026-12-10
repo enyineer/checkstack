@@ -57,8 +57,9 @@ export function createActionRegistry(): ActionRegistry {
         // local `consumes` ids stay as declared and are qualified against
         // this same plugin when resolved at run time.
         produces: definition.produces
-          ? `${pluginMetadata.pluginId}.${definition.produces}`
+          ? `${pluginMetadata.pluginId}.${definition.produces.id}`
           : undefined,
+        consumes: definition.consumes?.map((type) => type.id),
       };
 
       actions.set(qualifiedId, registered as RegisteredAction);

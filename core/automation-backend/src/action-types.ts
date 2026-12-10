@@ -15,25 +15,28 @@ import type {
   ServiceRef,
   Versioned,
 } from "@checkstack/backend-api";
-import type {
-  AccessRule,
-  Actor,
-  RegistryDefinition,
+import {
+  artifactTypeId,
+  type AccessRule,
+  type Actor,
+  type ArtifactTypeId,
+  type RegistryDefinition,
 } from "@checkstack/common";
 
 // ─── Artifact types ────────────────────────────────────────────────────────
 
 /**
- * Reference to an artifact type.
- *
- * In a {@link ActionDefinition} (`produces` / `consumes`) this is the
- * **local** artifact-type id (e.g. `"issue"`) — the action registry
- * prefixes it with the owning plugin's id at registration, exactly as it
- * qualifies the action's own `id`, yielding the fully-qualified id (e.g.
- * `"integration-jira.issue"`). On a {@link RegisteredAction}, `produces`
- * is already qualified.
+ * Reference to an artifact type from an action's `produces` / `consumes`: the
+ * artifact type DEFINITION itself (anything minted by
+ * {@link defineArtifactType}), never a hand-typed string. The action registry
+ * qualifies its local id with the owning plugin's id at registration, exactly
+ * as it qualifies the action's own `id` (`"issue"` becomes
+ * `"integration-jira.issue"`). On a {@link RegisteredAction} `produces` is
+ * that qualified string and `consumes` the local ids.
  */
-export type ArtifactTypeRef = string;
+export interface ArtifactTypeRef {
+  readonly id: ArtifactTypeId;
+}
 
 /**
  * Definition of an artifact type. Plugins register these so their actions
@@ -47,12 +50,31 @@ export type ArtifactTypeRef = string;
  */
 export interface ArtifactTypeDefinition<T = unknown> {
   /** Local id; namespaced on registration to `{pluginId}.{id}`. */
-  id: string;
+  id: ArtifactTypeId;
   /** Name for UI listings. */
   label: string;
   description?: string;
   /** Zod schema for the artifact's `data` payload. */
   schema: z.ZodType<T>;
+}
+
+/**
+ * Define an artifact type. The returned object is what an action's `produces`
+ * / `consumes` reference and what the plugin registers, so the id string is
+ * written exactly once, here.
+ */
+export function defineArtifactType<T>({
+  id,
+  label,
+  description,
+  schema,
+}: {
+  id: string;
+  label: string;
+  description?: string;
+  schema: z.ZodType<T>;
+}): ArtifactTypeDefinition<T> {
+  return { id: artifactTypeId(id), label, description, schema };
 }
 
 export interface RegisteredArtifactType<T = unknown>
@@ -369,14 +391,14 @@ export interface ActionDefinition<TConfig = unknown, TArtifact = unknown>
   config: Versioned<TConfig>;
 
   /**
-   * Local id of the artifact type this action produces, if any (e.g.
-   * `"issue"`). The registry qualifies it with the owning plugin id.
+   * The artifact type this action produces, if any. The registry qualifies
+   * its id with the owning plugin id.
    */
   produces?: ArtifactTypeRef;
   /**
-   * Local ids of the artifact types this action consumes — resolved from
-   * upstream scope within the owning plugin's namespace. `consumedArtifacts`
-   * is keyed by these same local ids.
+   * The artifact types this action consumes - resolved from upstream scope
+   * within the owning plugin's namespace. `consumedArtifacts` is keyed by
+   * their local ids.
    */
   consumes?: ArtifactTypeRef[];
 
@@ -430,8 +452,15 @@ export interface ActionDefinition<TConfig = unknown, TArtifact = unknown>
 }
 
 export interface RegisteredAction<TConfig = unknown, TArtifact = unknown>
-  extends Omit<ActionDefinition<TConfig, TArtifact>, "requiredAccessRules"> {
+  extends Omit<
+    ActionDefinition<TConfig, TArtifact>,
+    "requiredAccessRules" | "produces" | "consumes"
+  > {
   qualifiedId: string;
+  /** Qualified id (`<plugin>.<local>`) of the artifact type produced. */
+  produces?: string;
+  /** Local ids of the artifact types consumed (qualified by `ownerPluginId`). */
+  consumes?: string[];
   /** The qualified ids (`<plugin>.<resource>.<level>`) of the declared rules. */
   requiredAccessRules?: string[];
   ownerPluginId: string;

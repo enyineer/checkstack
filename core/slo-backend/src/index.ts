@@ -130,7 +130,7 @@ export default createBackendPlugin({
     // the system reads it, an Editor changes it, and an objective of a private
     // system is hidden from global readers without a team role.
     const sloRegistration = env.registerResource(sloResource, {
-      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+      inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(sloCapabilities));
 

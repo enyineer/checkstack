@@ -22,6 +22,7 @@
  *     covers a given system. The convenient "let it back into rotation
  *     even if maintenance was over-scheduled" operation.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned } from "@checkstack/backend-api";
 import {
@@ -241,12 +242,12 @@ const maintenanceArtifactSchema = z.object({
 
 export type MaintenanceArtifact = z.infer<typeof maintenanceArtifactSchema>;
 
-export const maintenanceArtifactType = {
+export const maintenanceArtifactType = defineArtifactType({
   id: "window",
   label: "Maintenance window",
   description: "Maintenance row touched (created/updated/closed) by an automation",
   schema: maintenanceArtifactSchema,
-} as const;
+});
 
 // ─── Action factory ────────────────────────────────────────────────────
 
@@ -416,7 +417,7 @@ export function createMaintenanceActions(
     category: "Maintenance",
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: createConfigSchema }),
-    produces: "window",
+    produces: maintenanceArtifactType,
     // Validates the systems and the window, writes nothing.
     dryRun: async ({ config, rpcClient }) => {
       const problems = [
@@ -476,7 +477,7 @@ export function createMaintenanceActions(
     category: "Maintenance",
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: updateConfigSchema }),
-    produces: "window",
+    produces: maintenanceArtifactType,
     // Reads the window and shows the before/after of each changed field.
     dryRun: async ({ config, rpcClient }) => {
       const existing = await deps.service.getMaintenance(config.maintenanceId);
@@ -563,7 +564,7 @@ export function createMaintenanceActions(
     category: "Maintenance",
     icon: "MessageSquarePlus",
     config: new Versioned({ version: 1, schema: addUpdateConfigSchema }),
-    produces: "window",
+    produces: maintenanceArtifactType,
     dryRun: async ({ config }) => {
       const existing = await deps.service.getMaintenance(config.maintenanceId);
       if (!existing) {
@@ -646,7 +647,7 @@ export function createMaintenanceActions(
     category: "Maintenance",
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: setSystemConfigSchema }),
-    produces: "window",
+    produces: maintenanceArtifactType,
     dryRun: async ({ config, rpcClient }) => {
       const problems = await unknownSystemProblems({
         rpcClient,
@@ -708,7 +709,7 @@ export function createMaintenanceActions(
     category: "Maintenance",
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: clearSystemConfigSchema }),
-    produces: "window",
+    produces: maintenanceArtifactType,
     dryRun: async ({ config }) => {
       const active = await deps.service.getMaintenancesForSystem(config.systemId);
       const message = config.message ?? "Cleared by automation";

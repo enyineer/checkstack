@@ -144,17 +144,17 @@ export async function captureRegistrations({
       // An entity declares the triggers it drives: they register as triggers
       // whatever the API that carried them.
       if (method === "defineEntity") {
-        const triggers = (arg as { triggers?: Record<string, unknown> })
-          ?.triggers;
-        if (triggers && typeof triggers === "object") {
-          for (const triggerId of Object.keys(triggers)) {
-            ids.add(triggerId);
-            result.definitions.push({
-              pluginId,
-              id: triggerId,
-              definition: triggers[triggerId],
-            });
-          }
+        const declared = (arg as { triggers?: unknown })?.triggers;
+        // Triggers are declared as a list of `defineEntityTrigger` specs
+        // (or, historically, a record keyed by trigger id).
+        const entries: Array<[string, unknown]> = Array.isArray(declared)
+          ? declared.map((spec: { id: string }) => [spec.id, spec])
+          : declared && typeof declared === "object"
+            ? Object.entries(declared)
+            : [];
+        for (const [triggerId, definition] of entries) {
+          ids.add(triggerId);
+          result.definitions.push({ pluginId, id: triggerId, definition });
         }
         return;
       }

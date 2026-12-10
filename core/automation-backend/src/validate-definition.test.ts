@@ -6,6 +6,7 @@
  * trigger/action ids, and — the gap this module closes — invalid
  * provider-action config values + unknown config keys.
  */
+import { defineArtifactType } from "./action-types";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
@@ -74,6 +75,9 @@ function makeDeps() {
  * Deps whose action registry includes a producing action (`test.create`,
  * `produces: "thing"`) so the artifact-id invariants can be exercised.
  */
+const thingType = defineArtifactType({ id: "thing", label: "Thing", schema: z.unknown() });
+const issueType = defineArtifactType({ id: "issue", label: "Issue", schema: z.unknown() });
+
 function makeProducerDeps() {
   const { triggerRegistry, actionRegistry } = makeDeps();
   actionRegistry.register(
@@ -81,7 +85,7 @@ function makeProducerDeps() {
       id: "create",
       label: "Create Thing",
       config: new Versioned({ version: 1, schema: z.object({}) }),
-      produces: "thing",
+      produces: thingType,
       execute: async () => ({ success: true, artifact: { ok: true } }),
     },
     meta,
@@ -106,7 +110,7 @@ function makeConnectionDeps() {
         }),
       }),
       connectionProviderId: "integration-jira.jira",
-      produces: "issue",
+      produces: issueType,
       execute: async () => ({ success: true, artifact: { key: "X-1" } }),
     },
     meta,

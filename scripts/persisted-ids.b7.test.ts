@@ -268,12 +268,6 @@ async function capture(): Promise<Snapshot> {
     if (typeof record !== "object" || record === null) continue;
     if (method === "defineEntity") {
       (entityKinds[pluginId] ??= []).push(String(record.kind));
-      // Entity-driven triggers are declared on the entity and qualified by the
-      // owning plugin, exactly as the standalone registration used to do.
-      const declared = Array.isArray(record.triggers) ? record.triggers : [];
-      for (const trigger of declared as Array<{ id?: unknown }>) {
-        triggers.add(`${pluginId}.${String(trigger.id)}`);
-      }
       continue;
     }
     if (

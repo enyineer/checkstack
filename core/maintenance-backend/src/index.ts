@@ -94,7 +94,7 @@ export default createBackendPlugin({
     // maintenance attached only to private systems is hidden from a global
     // reader without a team role.
     const maintenanceRegistration = env.registerResource(maintenanceResource, {
-      inherits: { parent: catalogSystemResource.type, kind: "operational" },
+      inherits: { parent: catalogSystemResource, kind: "operational" },
     });
     env.registerCapabilities(Object.values(maintenanceCapabilities));
     env.registerInit({

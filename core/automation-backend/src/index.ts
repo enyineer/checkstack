@@ -948,6 +948,7 @@ export type {
 // consumers type against this). Re-exported from automation-common so a
 // domain plugin needs only the automation-backend dependency.
 export type { EntityChanged } from "@checkstack/automation-common";
+export { defineArtifactType } from "./action-types";
 
 export type {
   TriggerDefinition,

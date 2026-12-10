@@ -13,7 +13,11 @@ import {
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
-import { createIncidentActions, incidentTriggers } from "./automations";
+import {
+  createIncidentActions,
+  incidentArtifactType,
+  incidentTriggers,
+} from "./automations";
 import type { IncidentService } from "./service";
 
 /** The trigger ids an `incident` change fires (as Stage-1 routing derives them). */
@@ -536,7 +540,7 @@ describe("incident automation actions", () => {
       const [createAction] = createIncidentActions({
         service: makeServiceStub(),
       });
-      expect(createAction.produces).toBe("incident");
+      expect(createAction.produces).toBe(incidentArtifactType);
     });
 
     it("incident.resolve consumes the upstream incident artifact when incidentId is omitted", async () => {
@@ -552,7 +556,7 @@ describe("incident automation actions", () => {
         ) as unknown as IncidentService["resolveIncident"],
       });
       const resolveAction = createIncidentActions({ service })[1];
-      expect(resolveAction.consumes).toEqual(["incident"]);
+      expect(resolveAction.consumes).toEqual([incidentArtifactType]);
 
       const result = await resolveAction.execute({
         ...actionContext,

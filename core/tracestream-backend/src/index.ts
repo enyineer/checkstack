@@ -70,7 +70,7 @@ export default createBackendPlugin({
     // its links) needs the Editor role on EVERY linked system; a stream linked
     // only to private systems is hidden from global readers without a team role.
     const streamRegistration = env.registerResource(tracestreamResource, {
-      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+      inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(tracestreamCapabilities));
     env.registerInit({

@@ -18,6 +18,7 @@
  * factory dep) so downstream automations / caches react the same way
  * they do when the mutation comes in via RPC.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned, type Hook } from "@checkstack/backend-api";
 import {
@@ -215,12 +216,12 @@ const dependencyArtifactSchema = z.object({
 
 export type DependencyArtifact = z.infer<typeof dependencyArtifactSchema>;
 
-export const dependencyArtifactType = {
+export const dependencyArtifactType = defineArtifactType({
   id: "edge",
   label: "Dependency edge",
   description: "Source → target edge produced or removed by an automation",
   schema: dependencyArtifactSchema,
-} as const;
+});
 
 // ─── Actions ───────────────────────────────────────────────────────────
 
@@ -266,7 +267,7 @@ export function createDependencyActions(
       version: 1,
       schema: dependencyCreateConfigSchema,
     }),
-    produces: "edge",
+    produces: dependencyArtifactType,
     // Validates both systems (read through the run's service account), the
     // duplicate edge and the cycle check, then reports the edge it would add.
     // Writes nothing.
@@ -369,7 +370,7 @@ export function createDependencyActions(
       version: 1,
       schema: dependencyRemoveConfigSchema,
     }),
-    produces: "edge",
+    produces: dependencyArtifactType,
     // Looks the edge up and reports what would be deleted. Deletes nothing.
     dryRun: async ({ config }) => {
       const existing = await deps.service.getDependencyById(

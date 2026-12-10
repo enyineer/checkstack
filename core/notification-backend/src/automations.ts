@@ -14,6 +14,7 @@
  * per-user strategy preferences + contact resolution as code-driven
  * ones.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned } from "@checkstack/backend-api";
 import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
@@ -130,13 +131,13 @@ export type NotificationSendArtifact = z.infer<
   typeof notificationSendArtifactSchema
 >;
 
-export const notificationSendArtifactType = {
+export const notificationSendArtifactType = defineArtifactType({
   id: "send_result",
   label: "Notification send result",
   description:
     "Per-strategy outcome from a `notification.send` automation action",
   schema: notificationSendArtifactSchema,
-} as const;
+});
 
 // ─── Action: notification.send ─────────────────────────────────────────
 
@@ -184,7 +185,7 @@ export const notificationSendAction: ActionDefinition<
     version: 1,
     schema: notificationSendConfigSchema,
   }),
-  produces: "send_result",
+  produces: notificationSendArtifactType,
   // Sends nothing and persists no attempt: validates the input and shows the
   // exact `sendTransactional` input. The recipient's existence is not checked:
   // the user directory is not readable by a service account.

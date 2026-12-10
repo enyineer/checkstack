@@ -14,7 +14,7 @@ import {
   statusPageCapabilities,
   statusPageAccess,
   statusPageRoutes } from "@checkstack/status-page-common";
-import { resolveRoute } from "@checkstack/common";
+import { foreignResourceType, resolveRoute } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { notificationAudienceExtensionPoint } from "@checkstack/notification-backend";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
@@ -47,7 +47,10 @@ export default createBackendPlugin({
     // a team role. `catalog.system` is a literal: this platform package must
     // not import the catalog (dependencies.md).
     const pageRegistration = env.registerResource(statusPageResource, {
-      inherits: { parent: "catalog.system", kind: "configuration" },
+      inherits: {
+        parent: foreignResourceType({ qualified: "catalog.system" }),
+        kind: "configuration",
+      },
     });
     env.registerCapabilities(Object.values(statusPageCapabilities));
 

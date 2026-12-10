@@ -10,6 +10,7 @@
  * `incidentId` — the dispatch engine uses it to scope artifact lookups
  * and to match `wait_for_trigger` waits against the same incident.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned, type EventBus } from "@checkstack/backend-api";
 import {
@@ -18,7 +19,6 @@ import {
 } from "@checkstack/catalog-common";
 import type {
   ActionDefinition,
-  ArtifactTypeDefinition,
   EntityChanged,
   EntityHandle,
 } from "@checkstack/automation-backend";
@@ -153,14 +153,12 @@ const incidentDataSchema = z.object({
   systemIds: z.array(z.string()),
 });
 
-export const incidentArtifactType: ArtifactTypeDefinition<
-  z.infer<typeof incidentDataSchema>
-> = {
+export const incidentArtifactType = defineArtifactType({
   id: "incident",
   label: "Incident",
   description: "An incident opened by an upstream automation action",
   schema: incidentDataSchema,
-};
+});
 
 // ─── Action configs ────────────────────────────────────────────────────
 
@@ -353,7 +351,7 @@ export function createIncidentActions(
       version: 1,
       schema: incidentCreateConfigSchema,
     }),
-    produces: "incident",
+    produces: incidentArtifactType,
     // Reads the systems (as the service account) and, with dedupe, the open
     // incident. Writes nothing and emits no lifecycle event.
     dryRun: async ({ config, rpcClient }) => {
@@ -515,7 +513,7 @@ export function createIncidentActions(
       version: 1,
       schema: incidentResolveConfigSchema,
     }),
-    consumes: ["incident"],
+    consumes: [incidentArtifactType],
     dryRun: async ({ config, consumedArtifacts }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) return dryRunProblems({ problems: [`${NO_INCIDENT_ERROR}.`] });
@@ -624,7 +622,7 @@ export function createIncidentActions(
       version: 1,
       schema: incidentAddUpdateConfigSchema,
     }),
-    consumes: ["incident"],
+    consumes: [incidentArtifactType],
     dryRun: async ({ config, consumedArtifacts }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) return dryRunProblems({ problems: [`${NO_INCIDENT_ERROR}.`] });
@@ -730,7 +728,7 @@ export function createIncidentActions(
       version: 1,
       schema: incidentUpdateStatusConfigSchema,
     }),
-    consumes: ["incident"],
+    consumes: [incidentArtifactType],
     dryRun: async ({ config, consumedArtifacts }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) return dryRunProblems({ problems: [`${NO_INCIDENT_ERROR}.`] });

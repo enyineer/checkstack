@@ -19,6 +19,7 @@
  * separate refactor (covered elsewhere). For now, both paths emit the
  * hook so downstream automations + cache subscribers see the change.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned } from "@checkstack/backend-api";
 import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
@@ -138,12 +139,12 @@ const systemRecordArtifactSchema = z.object({
 
 export type SystemRecordArtifact = z.infer<typeof systemRecordArtifactSchema>;
 
-export const systemRecordArtifactType = {
+export const systemRecordArtifactType = defineArtifactType({
   id: "system_record",
   label: "System record",
   description: "Snapshot of a system after an automation-driven change",
   schema: systemRecordArtifactSchema,
-} as const;
+});
 
 /**
  * The metadata a system ends up with. Shared by `execute` and `dryRun` so the
@@ -190,7 +191,7 @@ export function createCatalogActions(
       version: 1,
       schema: systemUpdateMetadataConfigSchema,
     }),
-    produces: "system_record",
+    produces: systemRecordArtifactType,
     // Reads the system, writes nothing: reports the metadata diff.
     dryRun: async ({ config }) => {
       const existing = await deps.entityService.getSystem(config.systemId);

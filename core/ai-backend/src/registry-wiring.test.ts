@@ -1,3 +1,4 @@
+import { mintToolName } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { definePluginMetadata } from "@checkstack/common";
@@ -31,10 +32,10 @@ describe("createRegistryExtensionPoints (end-to-end registration)", () => {
 
     // Qualified to `automation.propose`, then normalized to the provider-safe
     // name set (the "." the provider rejects becomes "_").
-    expect(registry.hasTool("automation_propose")).toBe(true);
-    expect(registry.getTool("automation_propose")?.effect).toBe("mutate");
+    expect(registry.hasTool(mintToolName("automation_propose"))).toBe(true);
+    expect(registry.findTool("automation_propose")?.effect).toBe("mutate");
     // The dotted form is NOT a key (the provider would never send it).
-    expect(registry.hasTool("automation.propose")).toBe(false);
+    expect(registry.hasTool(mintToolName("automation.propose"))).toBe(false);
   });
 
   test("registerTool leaves an already-qualified name unchanged (modulo sanitization)", () => {
@@ -43,8 +44,8 @@ describe("createRegistryExtensionPoints (end-to-end registration)", () => {
 
     createTool({ plugin: definePluginMetadata({ pluginId: "different" }) }).register({ ...handAuthoredTool(), name: "automation.propose" });
 
-    expect(registry.hasTool("automation_propose")).toBe(true);
-    expect(registry.hasTool("different_automation_propose")).toBe(false);
+    expect(registry.hasTool(mintToolName("automation_propose"))).toBe(true);
+    expect(registry.hasTool(mintToolName("different_automation_propose"))).toBe(false);
   });
 
   // Belt-and-suspenders: every registered tool carries a VALID effect. The

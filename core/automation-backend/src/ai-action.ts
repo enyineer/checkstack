@@ -12,6 +12,7 @@
  * is consumed here via the `aiAgentRunnerRef` service - automation-backend
  * already depends on ai-backend, so this is a one-directional consumer.
  */
+import { defineArtifactType } from "./action-types";
 import { z } from "zod";
 import {
   Versioned,
@@ -139,13 +140,13 @@ const aiAnalysisArtifactSchema = z.object({
 
 export type AiAnalysisArtifact = z.infer<typeof aiAnalysisArtifactSchema>;
 
-export const aiAnalysisArtifactType = {
+export const aiAnalysisArtifactType = defineArtifactType({
   id: "analysis",
   label: "AI analysis",
   description:
     "Result of an `ai_analyze` action: a summary plus the author-defined structured fields and the tools the agent used",
   schema: aiAnalysisArtifactSchema,
-} as const;
+});
 
 // ─── Helpers ─────────────────────────────────────────────────────────────
 
@@ -262,7 +263,7 @@ export const aiAnalyzeAction: ActionDefinition<
   // re-qualified to "automation.automation.analysis", which then exposes the
   // artifact in scope under that double-prefixed key and breaks the documented
   // reference `artifacts.<actionId>.analysis.data.<field>`.
-  produces: "analysis",
+  produces: aiAnalysisArtifactType,
   // Never calls the model (an outbound request that costs money and lets the
   // agent act through tools). It validates the service account, the AI
   // connection and the skill, and shows the prompt, the output fields and the

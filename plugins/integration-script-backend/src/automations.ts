@@ -19,6 +19,7 @@
  * Templates inside `config.script` are expanded by the dispatch engine
  * before `execute` runs.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import {
   configNumber,
@@ -169,12 +170,12 @@ const shellResultDataSchema = z.object({
 
 export type ShellResultArtifact = z.infer<typeof shellResultDataSchema>;
 
-export const shellResultArtifactType = {
+export const shellResultArtifactType = defineArtifactType({
   id: "shell_result",
   label: "Shell script result",
   description: "Exit code + stdout + stderr from a `sh -c` run",
   schema: shellResultDataSchema,
-} as const;
+});
 
 export interface ShellActionDeps {
   /**
@@ -205,7 +206,7 @@ export function createShellRunAction(
       schema: shellRunConfigSchema,
       migrations: [dropSandboxMigration],
     }),
-    produces: "shell_result",
+    produces: shellResultArtifactType,
     execute: async ({ config, logger, scope = EMPTY_SCOPE, getService }) => {
       const startedAt = Date.now();
       // Resolve the declared least-privilege secret allowlist into env +
@@ -347,13 +348,13 @@ const scriptResultDataSchema = z.object({
 
 export type ScriptResultArtifact = z.infer<typeof scriptResultDataSchema>;
 
-export const scriptResultArtifactType = {
+export const scriptResultArtifactType = defineArtifactType({
   id: "script_result",
   label: "Script result",
   description:
     "Return value + stdout + stderr from a Bun-subprocess ESM script run",
   schema: scriptResultDataSchema,
-} as const;
+});
 
 /**
  * Context object exposed to user scripts as `globalThis.context`. Kept
@@ -451,7 +452,7 @@ export function createScriptRunAction(
       schema: scriptRunConfigSchema,
       migrations: [dropSandboxMigration],
     }),
-    produces: "script_result",
+    produces: scriptResultArtifactType,
     execute: async ({
       config,
       logger,

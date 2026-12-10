@@ -23,6 +23,7 @@
  * dep) so downstream automations + caches react the same way as
  * RPC-driven mutations.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned, type Hook } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
@@ -273,13 +274,13 @@ const assignmentArtifactSchema = z.object({
 
 export type AssignmentArtifact = z.infer<typeof assignmentArtifactSchema>;
 
-export const assignmentArtifactType = {
+export const assignmentArtifactType = defineArtifactType({
   id: "assignment",
   label: "Healthcheck assignment",
   description:
     "Identifies the system↔configuration assignment touched by an automation action",
   schema: assignmentArtifactSchema,
-} as const;
+});
 
 // ─── Action factory ────────────────────────────────────────────────────
 
@@ -359,7 +360,7 @@ export function createHealthCheckActions(
     category: "Health",
     icon: "Play",
     config: new Versioned({ version: 1, schema: runNowConfigSchema }),
-    produces: "assignment",
+    produces: assignmentArtifactType,
     // Resolves the environment slices (read-only) and reports the jobs that
     // would be enqueued. Enqueues nothing.
     dryRun: async ({ config, logger }) => {
@@ -426,7 +427,7 @@ export function createHealthCheckActions(
     category: "Health",
     icon: "Power",
     config: new Versioned({ version: 1, schema: assignmentToggleConfigSchema }),
-    produces: "assignment",
+    produces: assignmentArtifactType,
     // Reads the assignment and reports the before -> after; changes nothing.
     dryRun: async ({ config }) => dryRunToggle({ config, enabled: true }),
     execute: async ({ config, logger }) => {
@@ -471,7 +472,7 @@ export function createHealthCheckActions(
     category: "Health",
     icon: "PowerOff",
     config: new Versioned({ version: 1, schema: assignmentToggleConfigSchema }),
-    produces: "assignment",
+    produces: assignmentArtifactType,
     // Reads the assignment and reports the before -> after; changes nothing.
     dryRun: async ({ config }) => dryRunToggle({ config, enabled: false }),
     execute: async ({ config, logger }) => {

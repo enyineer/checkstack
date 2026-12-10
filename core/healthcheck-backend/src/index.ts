@@ -143,7 +143,7 @@ export default createBackendPlugin({
     // one assigned only to private systems is hidden from global readers
     // without a team role.
     const healthCheckRegistration = env.registerResource(healthCheckResource, {
-      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+      inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(healthcheckCapabilities));
 
