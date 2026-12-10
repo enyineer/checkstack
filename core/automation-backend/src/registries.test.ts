@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
-import { createHook, Versioned } from "@checkstack/backend-api";
+import { defineHook, Versioned } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   createTriggerRegistry,
@@ -31,9 +31,7 @@ const incidentPayload = z.object({
   incidentId: z.string(),
   severity: z.enum(["info", "degraded", "critical"]),
 });
-const incidentHook = createHook<z.infer<typeof incidentPayload>>(
-  "incident.created",
-);
+const incidentHook = defineHook({ id: "incident.created", payload: z.custom<z.infer<typeof incidentPayload>>() });
 
 const jiraConfig = z.object({
   projectKey: z.string().max(100).describe("Project"),

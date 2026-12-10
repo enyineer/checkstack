@@ -4,6 +4,7 @@ export * from "./migration";
 export * from "./actor";
 export * from "./pagination";
 export * from "./ids";
+export * from "./hooks";
 export * from "./routes";
 export * from "./ia";
 export * from "./plugin-metadata";

@@ -37,7 +37,7 @@ import {
   EntityChangedSchema,
   type EntityChanged,
 } from "@checkstack/automation-common";
-import type { HookEventMeta, Logger } from "@checkstack/backend-api";
+import type { Hook, HookEventMeta, Logger } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 
 import { ENTITY_CHANGED_HOOK } from "./hook";
@@ -79,7 +79,7 @@ export type OnEntityChanged = (
 
 /** Type of the `onHook` fn injected in afterPluginsReady (mirrors backend-api). */
 export type OnHookFn = <T>(
-  hook: { id: string; _type?: T },
+  hook: Hook<T>,
   listener: (payload: T, meta?: HookEventMeta) => Promise<void>,
   options?:
     | { mode?: "broadcast"; maxRetries?: number }

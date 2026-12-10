@@ -7,6 +7,7 @@ import type {
   ClientsContext,
   ClientsSpec,
   ExtensionPoint,
+  Hook,
   SafeDatabase,
   ShutdownHook,
 } from "@checkstack/backend-api";
@@ -935,7 +936,7 @@ export async function loadPlugins({
             ),
         });
         resolvedDeps["emitHook"] = async <T>(
-          hook: { id: string },
+          hook: Hook<T>,
           payload: T,
         ) => {
           await eventBus.emit(hook, payload);

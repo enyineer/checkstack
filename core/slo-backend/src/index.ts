@@ -26,7 +26,6 @@ import {
 import {
   createBackendPlugin,
   coreServices,
-  createHook,
 } from "@checkstack/backend-api";
 import { inArray, ilike } from "drizzle-orm";
 import {
@@ -44,8 +43,7 @@ import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
   IncidentApi,
-  INCIDENT_LIFECYCLE_CHANGED_HOOK_ID,
-  type IncidentLifecycleChangedPayload,
+  incidentLifecycleChangedHook,
 } from "@checkstack/incident-common";
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
@@ -116,14 +114,10 @@ const sloWeeklyDigestPayloadSchema = z.object({
   ),
 });
 
-// Distributed hook fired by incident-backend on EVERY incident lifecycle change
-// (create/update/resolve/delete, incl. override added/changed/cleared). The id +
-// payload contract live in the incident-common LEAF, so subscribing here needs
-// no dependency on incident-backend. Consumed with `work-queue` delivery so the
-// downtime reconcile runs exactly once per cluster (like the health handlers).
-const incidentLifecycleChangedHook = createHook<IncidentLifecycleChangedPayload>(
-  INCIDENT_LIFECYCLE_CHANGED_HOOK_ID,
-);
+// `incidentLifecycleChangedHook` (incident-common) fires on EVERY incident
+// lifecycle change (create/update/resolve/delete, incl. override changes).
+// Consumed with `work-queue` delivery so the downtime reconcile runs exactly
+// once per cluster (like the health handlers).
 
 // =============================================================================
 // Plugin Definition

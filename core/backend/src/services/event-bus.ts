@@ -7,7 +7,7 @@ import type {
   Logger,
 } from "@checkstack/backend-api";
 import type { EventBus as IEventBus } from "@checkstack/backend-api";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import { SYSTEM_ACTOR, extractErrorMessage } from "@checkstack/common";
 
 export type HookListener<T> = (
   payload: T,
@@ -260,22 +260,35 @@ export class EventBus implements IEventBus {
       return;
     }
 
-    let channel = this.queueChannels.get(hook.id);
+    try {
+      let channel = this.queueChannels.get(hook.id);
 
-    // Create channel lazily if not exists
-    if (!channel) {
-      channel = this.queueManager.getQueue<unknown>(hook.id);
-      this.queueChannels.set(hook.id, channel);
+      // Create channel lazily if not exists
+      if (!channel) {
+        channel = this.queueManager.getQueue<unknown>(hook.id);
+        this.queueChannels.set(hook.id, channel);
+      }
+
+      // Enqueue the payload wrapped in an envelope so the acting actor
+      // (defaulting to the system actor for background/unauthenticated emits)
+      // travels with it.
+      const envelope: HookEnvelope<T> = {
+        [HOOK_ENVELOPE_MARKER]: 1,
+        payload,
+        meta: meta ?? { actor: SYSTEM_ACTOR },
+      };
+      await channel.enqueue(envelope);
+    } catch (error) {
+      // A best-effort hook (`defineHook({ bestEffort: true })`) is a liveness
+      // signal: its emitter already committed its own work and consumers
+      // reconcile on the next event, so a delivery failure is logged, never
+      // thrown at the emitter. Every other hook surfaces the failure.
+      if (!hook.bestEffort) throw error;
+      this.logger.warn(
+        `Best-effort hook ${hook.id} could not be delivered: ${extractErrorMessage(error)}`,
+      );
+      return;
     }
-
-    // Enqueue the payload wrapped in an envelope so the acting actor (defaulting
-    // to the system actor for background/unauthenticated emits) travels with it.
-    const envelope: HookEnvelope<T> = {
-      [HOOK_ENVELOPE_MARKER]: 1,
-      payload,
-      meta: meta ?? { actor: SYSTEM_ACTOR },
-    };
-    await channel.enqueue(envelope);
     this.logger.debug(`Emitted hook: ${hook.id}`);
   }
 

@@ -14,6 +14,7 @@ import type {
   Trigger,
 } from "@checkstack/automation-common";
 import type {
+  Hook,
   HookEventMeta,
   HookSubscribeOptions,
   Logger,
@@ -54,7 +55,7 @@ export interface TriggerSubscriptions {
  * Promise<HookUnsubscribe>.
  */
 export type OnHookFn = <T>(
-  hook: { id: string; _type?: T },
+  hook: Hook<T>,
   listener: (payload: T, meta?: HookEventMeta) => Promise<void>,
   options?: HookSubscribeOptions,
 ) => () => Promise<void>;

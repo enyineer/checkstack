@@ -457,7 +457,6 @@ export function createIncidentActions(
           // so SLO already reconciled it at its original creation.
           await emitIncidentLifecycleChanged({
             eventBus,
-            logger,
             payload: {
               incidentId: incident.id,
               systemIds: incident.systemIds,
@@ -491,7 +490,6 @@ export function createIncidentActions(
       logger.info(`Automation created incident ${incident.id}`);
       await emitIncidentLifecycleChanged({
         eventBus,
-        logger,
         payload: {
           incidentId: incident.id,
           systemIds: incident.systemIds,
@@ -601,7 +599,6 @@ export function createIncidentActions(
       // incident-forced downtime — the defect this notifier fixes.
       await emitIncidentLifecycleChanged({
         eventBus,
-        logger,
         payload: {
           incidentId: incident.id,
           systemIds: incident.systemIds,
@@ -708,7 +705,6 @@ export function createIncidentActions(
       if (config.statusChange) {
         await emitIncidentLifecycleChanged({
           eventBus,
-          logger,
           payload: {
             incidentId,
             systemIds: captured.systemIds,
@@ -811,7 +807,6 @@ export function createIncidentActions(
         config.status === "resolved" ? "resolved" : "updated";
       await emitIncidentLifecycleChanged({
         eventBus,
-        logger,
         payload: {
           incidentId,
           systemIds: captured.systemIds,

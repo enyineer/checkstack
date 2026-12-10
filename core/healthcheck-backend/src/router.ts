@@ -64,7 +64,7 @@ import { extractErrorMessage, type InferClient } from "@checkstack/common";
 import { GitOpsApi } from "@checkstack/gitops-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
-import type { Logger } from "@checkstack/backend-api";
+import type { EmitHookFn, Logger } from "@checkstack/backend-api";
 import type { HealthCheckCache } from "./cache";
 import {
   applySystemHealthOverrides,
@@ -86,7 +86,7 @@ export const createHealthCheckRouter = (opts: {
   registry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
   gitOpsClient: InferClient<typeof GitOpsApi>;
-  getEmitHook: () => ((hook: { id: string }, payload: Record<string, unknown>) => Promise<void>) | undefined;
+  getEmitHook: () => EmitHookFn | undefined;
   cache: HealthCheckCache;
   settings: SettingsService;
   catalogClient: InferClient<typeof CatalogApi>;

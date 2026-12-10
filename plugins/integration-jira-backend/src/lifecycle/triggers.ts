@@ -29,7 +29,7 @@
  * the per-issue `contextKey` scopes the incident artifact to the issue.
  */
 import { z } from "zod";
-import { createHook, Versioned } from "@checkstack/backend-api";
+import { defineHook, Versioned } from "@checkstack/backend-api";
 import type { TriggerDefinition } from "@checkstack/automation-backend";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
 import { JIRA_PROVIDER_QUALIFIED_ID } from "../provider";
@@ -85,9 +85,10 @@ export const issueLifecyclePayloadSchema = issueChangedPayloadSchema.extend({
     ),
 });
 
-export const issueChangedHook = createHook<IssueChangedPayload>(
-  `${pluginMetadata.pluginId}.issue.changed`,
-);
+export const issueChangedHook = defineHook({
+  id: `${pluginMetadata.pluginId}.issue.changed`,
+  payload: issueChangedPayloadSchema,
+});
 
 export function buildIssueContextKey({
   connectionId,

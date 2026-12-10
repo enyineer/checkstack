@@ -1,4 +1,5 @@
-import { createHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/backend-api";
+import { z } from "zod";
 
 /**
  * Satellite hooks for cross-plugin communication.
@@ -18,9 +19,10 @@ export const satelliteHooks = {
    * Healthcheck-backend subscribes to scrub this satellite's ID
    * from all systemHealthChecks.satelliteIds arrays.
    */
-  satelliteRemoved: createHook<{
-    satelliteId: string;
-  }>("satellite.removed"),
+  satelliteRemoved: defineHook({
+    id: "satellite.removed",
+    payload: z.object({ satelliteId: z.string() }),
+  }),
 } as const;
 
 /**
@@ -33,7 +35,11 @@ export const satelliteHooks = {
  * rebuilt fresh from the domain plugin's durable tables on the next connect
  * regardless, so a missed event self-heals.
  */
-export const satelliteCapabilityConfigChangedHook = createHook<{
-  kind: string;
-  satelliteId?: string;
-}>("satellite.capabilityConfigChanged");
+export const satelliteCapabilityConfigChangedHook = defineHook({
+  id: "satellite.capabilityConfigChanged",
+  payload: z.object({
+    kind: z.string(),
+    satelliteId: z.string().optional(),
+  }),
+  bestEffort: true,
+});

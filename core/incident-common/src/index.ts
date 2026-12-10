@@ -61,7 +61,7 @@ export {
   type BulkResolveIncidentsInput,
 } from "./schemas";
 export {
-  INCIDENT_LIFECYCLE_CHANGED_HOOK_ID,
+  incidentLifecycleChangedHook,
   IncidentLifecycleActionEnum,
   incidentLifecycleChangedPayloadSchema,
   type IncidentLifecycleAction,

@@ -11,11 +11,11 @@ import {
 } from "@checkstack/satellite-common";
 import { resolveRoute } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
-import { ScriptPackagesApi } from "@checkstack/script-packages-common";
 import {
+  ScriptPackagesApi,
   scriptPackagesChangedHook,
   sandboxPolicyChangedHook,
-} from "@checkstack/script-packages-backend";
+} from "@checkstack/script-packages-common";
 import { resolveSatelliteRunSecrets } from "./run-secret-resolver";
 import {
   SatelliteCheckBridgeRegistryImpl,

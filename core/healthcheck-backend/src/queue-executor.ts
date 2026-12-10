@@ -184,7 +184,7 @@ async function emitCheckCompletedHook({
   getEmitHook: () => EmitHookFn | undefined;
   systemId: string;
   configurationId: string;
-  status: string;
+  status: HealthCheckStatus;
   latencyMs: number | undefined;
   result: Record<string, unknown> | undefined;
   environmentId: string | null;

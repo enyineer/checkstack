@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import type { EventBus } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
+import { z } from "zod";
 import { createPluginOnHook } from "./plugin-on-hook";
 
-const hook = { id: "test.hook" };
+const hook = defineHook({ id: "test.hook", payload: z.unknown() });
 
 function fakeBus({ fail = false }: { fail?: boolean } = {}) {
   const calls = { subscribed: 0, unsubscribed: 0 };

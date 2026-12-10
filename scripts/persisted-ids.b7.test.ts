@@ -126,9 +126,9 @@ const HOOK_MODULES = [
   "core/satellite-backend/src/hooks.ts",
   "core/automation-backend/src/hooks.ts",
   "core/healthcheck-backend/src/hooks.ts",
-  "core/script-packages-backend/src/hooks.ts",
+  "core/script-packages-common/src/hooks.ts",
   "core/signal-backend/src/hooks.ts",
-  "core/secrets-backend/src/hooks.ts",
+  "core/secrets-common/src/hooks.ts",
   "core/slo-backend/src/hooks.ts",
   "core/backend-api/src/hooks.ts",
   "plugins/integration-jira-backend/src/lifecycle/triggers.ts",
@@ -319,8 +319,16 @@ describe("typed-id refactor keeps every persisted id byte-identical", () => {
       }
     }
 
+    // Hooks that moved into their `*-common` package (a hook is data: id +
+    // payload schema) are compared at their new home; the ids are unchanged.
+    const MOVED_HOOK_MODULES: Record<string, string> = {
+      "core/script-packages-backend/src/hooks.ts":
+        "core/script-packages-common/src/hooks.ts",
+      "core/secrets-backend/src/hooks.ts": "core/secrets-common/src/hooks.ts",
+    };
     for (const [file, ids] of Object.entries(before.hooks)) {
-      expect({ file, hooks: current.hooks[file] }).toEqual({ file, hooks: ids });
+      const now = MOVED_HOOK_MODULES[file] ?? file;
+      expect({ file, hooks: current.hooks[now] }).toEqual({ file, hooks: ids });
     }
     for (const [pluginId, kinds] of Object.entries(before.entityKinds)) {
       expect({ pluginId, kinds: current.entityKinds[pluginId] }).toEqual({

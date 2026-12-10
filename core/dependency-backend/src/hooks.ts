@@ -1,5 +1,6 @@
-import { createHook } from "@checkstack/backend-api";
-import type { DerivedState } from "@checkstack/dependency-common";
+import { defineHook } from "@checkstack/backend-api";
+import { DerivedStateSchema } from "@checkstack/dependency-common";
+import { z } from "zod";
 
 /**
  * Dependency hooks for cross-plugin communication.
@@ -31,13 +32,18 @@ export const dependencyHooks = {
    * upstream event (deduplicated by `sourceSystemId`, not by
    * downstream).
    */
-  impactPropagated: createHook<{
-    sourceSystemId: string;
-    affectedSystems: Array<{
-      systemId: string;
-      previousState: DerivedState | null;
-      newState: DerivedState | null;
-    }>;
-    timestamp: string;
-  }>("dependency.impact_propagated"),
+  impactPropagated: defineHook({
+    id: "dependency.impact_propagated",
+    payload: z.object({
+      sourceSystemId: z.string(),
+      affectedSystems: z.array(
+        z.object({
+          systemId: z.string(),
+          previousState: DerivedStateSchema.nullable(),
+          newState: DerivedStateSchema.nullable(),
+        }),
+      ),
+      timestamp: z.string(),
+    }),
+  }),
 } as const;

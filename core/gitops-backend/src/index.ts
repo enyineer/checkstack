@@ -28,10 +28,8 @@ import { buildGitopsGuidance } from "./ai/guidance";
 import { createSyncWorker, scheduleExistingProviders } from "./sync/sync-worker";
 import { bindSyncEventListener } from "./sync/provenance-events";
 import { gitopsHooks } from "./hooks";
-import {
-  secretReferenceExtensionPoint,
-  secretsChangedHook,
-} from "@checkstack/secrets-backend";
+import { secretReferenceExtensionPoint } from "@checkstack/secrets-backend";
+import { secretsChangedHook } from "@checkstack/secrets-common";
 import {
   createGitOpsSecretReferenceContributor,
 } from "./secret-usage-contributor";
@@ -202,9 +200,8 @@ export default createBackendPlugin({
 
         // Tell subscribers (the system hub) when a sync-history event lands.
         bindSyncEventListener((event) => {
-          void emitHook(gitopsHooks.syncEventRecorded, event).catch((error) => {
-            logger.warn(`gitops sync event hook failed: ${String(error)}`);
-          });
+          // `syncEventRecorded` is `bestEffort`: the bus logs a failed delivery.
+          void emitHook(gitopsHooks.syncEventRecorded, event);
         });
         const registeredKinds = kindRegistry.getKinds();
         logger.debug(

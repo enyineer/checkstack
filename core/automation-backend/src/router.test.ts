@@ -15,7 +15,7 @@ import { z } from "zod";
 import { call } from "@orpc/server";
 import { AuthApi } from "@checkstack/auth-common";
 import { resolveProcedureEmissions } from "@checkstack/backend-api";
-import { createHook, Versioned, type RpcClient, type RpcContext } from "@checkstack/backend-api";
+import { defineHook, Versioned, type RpcClient, type RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import {
   AUTOMATION_DEFINITION_CHANGED,
@@ -59,7 +59,7 @@ const testPlugin = { pluginId: "test" } as const;
 // ─── Sample fixtures ─────────────────────────────────────────────────────
 
 const samplePayloadSchema = z.object({ incidentId: z.string() });
-const sampleHook = createHook<{ incidentId: string }>("incident.created");
+const sampleHook = defineHook({ id: "incident.created", payload: z.custom<{ incidentId: string }>() });
 
 const sampleTrigger: TriggerDefinition<{ incidentId: string }> = {
   id: "incident.created",

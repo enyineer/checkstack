@@ -9,7 +9,7 @@ import type {
   ActionDefinition,
   TriggerDefinition,
 } from "./action-types";
-import { createHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/backend-api";
 import { validateTemplates } from "./validate-templates";
 
 // ─── Fixtures: a registry seeded with `core.log` + `core.system_degraded` ──
@@ -22,7 +22,7 @@ const logAction: ActionDefinition<{ message: string }, void> = {
   execute: async () => ({ success: true }),
 };
 
-const degradedHook = createHook<{ systemId: string }>("core.system_degraded");
+const degradedHook = defineHook({ id: "core.system_degraded", payload: z.custom<{ systemId: string }>() });
 const degradedTrigger: TriggerDefinition<{ systemId: string }> = {
   id: "system_degraded",
   label: "System Degraded",

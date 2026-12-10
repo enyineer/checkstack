@@ -1,4 +1,5 @@
-import { createHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/backend-api";
+import { z } from "zod";
 
 /**
  * GitOps hooks other plugins may subscribe to.
@@ -6,13 +7,18 @@ import { createHook } from "@checkstack/backend-api";
  * `syncEventRecorded` fires after a sync-history event (created, updated,
  * failed, deleted, ...) was stored for a managed entity. The system hub uses it
  * to refresh a system's "Synced from Git" history. Cluster-wide: subscribe in
- * work-queue mode to act once per event.
+ * work-queue mode to act once per event. Best-effort: the history row is
+ * already stored, so a delivery failure only delays a refresh.
  */
 export const gitopsHooks = {
-  syncEventRecorded: createHook<{
-    /** The entity kind, e.g. `"System"`. */
-    kind: string;
-    /** The platform id of the managed entity. */
-    entityId: string;
-  }>("gitops.sync.eventRecorded"),
+  syncEventRecorded: defineHook({
+    id: "gitops.sync.eventRecorded",
+    payload: z.object({
+      /** The entity kind, e.g. `"System"`. */
+      kind: z.string(),
+      /** The platform id of the managed entity. */
+      entityId: z.string(),
+    }),
+    bestEffort: true,
+  }),
 } as const;

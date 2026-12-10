@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
-import { createHook, Versioned } from "@checkstack/backend-api";
+import { defineHook, Versioned } from "@checkstack/backend-api";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import type { SpecSchemaDocumentationProvider } from "@checkstack/gitops-common";
 import { createTriggerRegistry } from "./trigger-registry";
@@ -73,7 +73,7 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
         id: "incident.created",
         label: "Incident created",
         payloadSchema: z.object({ incidentId: z.string() }),
-        hook: createHook<{ incidentId: string }>("incident.created"),
+        hook: defineHook({ id: "incident.created", payload: z.custom<{ incidentId: string }>() }),
       },
       testPlugin,
     );

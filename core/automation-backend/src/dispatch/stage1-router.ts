@@ -18,7 +18,7 @@
  * Stage 1 never executes a run — it only enqueues Stage-2 jobs onto the
  * `automation-dispatch` queue, keeping the claim fast.
  */
-import type { HookEventMeta, Logger } from "@checkstack/backend-api";
+import type { Hook, HookEventMeta, Logger } from "@checkstack/backend-api";
 import {
   EntityChangedSchema,
   type DispatchJob,
@@ -36,7 +36,7 @@ export const ENTITY_ROUTE_WORKER_GROUP = "automation-entity-route";
 
 /** Type of `onHook` injected in afterPluginsReady (mirrors backend-api). */
 export type OnHookFn = <T>(
-  hook: { id: string; _type?: T },
+  hook: Hook<T>,
   listener: (payload: T, meta?: HookEventMeta) => Promise<void>,
   options?:
     | { mode?: "broadcast"; maxRetries?: number }

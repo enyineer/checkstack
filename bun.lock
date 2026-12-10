@@ -2573,13 +2573,13 @@
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
+        "zod": "^4.0.0",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "latest",
         "typescript": "^5.7.2",
-        "zod": "^4.0.0",
       },
     },
     "core/signal-common": {
