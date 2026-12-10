@@ -133,7 +133,7 @@ describe("CpuCollector", () => {
       const collector = new CpuCollector();
 
       expect(collector.id).toBe("cpu");
-      expect(collector.displayName).toBe("CPU metrics");
+      expect(collector.label).toBe("CPU metrics");
       expect(collector.supportedPlugins).toHaveLength(1);
     });
   });

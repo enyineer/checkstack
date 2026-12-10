@@ -152,7 +152,7 @@ export class LookupCollector implements CollectorStrategy<
   LookupAggregatedResult
 > {
   id = "lookup";
-  displayName = "DNS lookup";
+  label = "DNS lookup";
   description = "Resolve DNS records and check the results";
 
   supportedPlugins = [pluginMetadata];

@@ -194,7 +194,7 @@ export class PingHealthCheckStrategy implements HealthCheckStrategy<
   typeof pingAggregatedFields
 > {
   id = "ping";
-  displayName = "Ping health check";
+  label = "Ping health check";
   description = "ICMP ping check for network reachability and latency";
   category = StrategyCategory.NETWORKING;
 

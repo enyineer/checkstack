@@ -265,7 +265,7 @@ export class GrpcHealthCheckStrategy implements HealthCheckStrategy<
   typeof grpcAggregatedFields
 > {
   id = "grpc";
-  displayName = "gRPC Health Check";
+  label = "gRPC Health Check";
   description =
     "gRPC server health check using the standard Health Checking Protocol";
   category = StrategyCategory.APPLICATION;

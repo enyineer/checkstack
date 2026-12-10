@@ -2,11 +2,8 @@ import { createServiceRef } from "./service-ref";
 import type { RpcService } from "./rpc";
 import type { HealthCheckRegistry } from "./health-check";
 import type { CollectorRegistry } from "./collector-registry";
-import type { QueuePluginRegistry, QueueManager } from "@checkstack/queue-api";
-import type {
-  CachePluginRegistry,
-  CacheManager,
-} from "@checkstack/cache-api";
+import type { QueueManager } from "@checkstack/queue-api";
+import type { CacheManager } from "@checkstack/cache-api";
 import type { ConfigService, SettingsService } from "./config-service";
 import type { SecretsService } from "./secrets-service";
 import type { SignalService } from "@checkstack/signal-common";
@@ -98,9 +95,6 @@ export const coreServices = {
   rpcClientAsUser: createServiceRef<(userId: string) => Promise<RpcClient>>(
     "core.rpcClientAsUser",
   ),
-  queuePluginRegistry: createServiceRef<QueuePluginRegistry>(
-    "core.queuePluginRegistry",
-  ),
   queueManager: createServiceRef<QueueManager>("core.queueManager"),
   config: createServiceRef<ConfigService>("core.config"),
   /** Typed reads/writes of the plugin's `defineSettings` definitions. */
@@ -114,9 +108,6 @@ export const coreServices = {
   eventBus: createServiceRef<EventBus>("core.eventBus"),
   signalService: createServiceRef<SignalService>("core.signalService"),
   wsRegistry: createServiceRef<WebSocketRouteRegistry>("core.wsRegistry"),
-  cachePluginRegistry: createServiceRef<CachePluginRegistry>(
-    "core.cachePluginRegistry",
-  ),
   cacheManager: createServiceRef<CacheManager>("core.cacheManager"),
   readinessRegistry: createServiceRef<ReadinessRegistry>(
     "core.readinessRegistry",

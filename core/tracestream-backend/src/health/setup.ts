@@ -8,8 +8,8 @@
 
 import type {
   Logger,
-  HealthCheckRegistry,
-  CollectorRegistry,
+  HealthCheckStrategyExtensionPoint,
+  HealthCheckCollectorExtensionPoint,
   RpcClient,
 } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
@@ -62,22 +62,22 @@ export function registerHealthIntegration({
   queueManager,
   cacheManager,
   logger,
-  healthCheckRegistry,
-  collectorRegistry,
+  strategies,
+  collectors,
   rpcClient,
 }: {
   storage: Storage;
   queueManager: QueueManager;
   cacheManager: CacheManager;
   logger: Logger;
-  healthCheckRegistry: HealthCheckRegistry;
-  collectorRegistry: CollectorRegistry;
+  strategies: HealthCheckStrategyExtensionPoint;
+  collectors: HealthCheckCollectorExtensionPoint;
   rpcClient?: RpcClient;
 }): HealthIntegration {
   // 1. Strategy + collectors (immediate).
-  healthCheckRegistry.register(new TraceStreamHealthStrategy({ storage }));
-  collectorRegistry.register(new TraceWindowCollector());
-  collectorRegistry.register(new OperationLatencyCollector());
+  strategies.register(new TraceStreamHealthStrategy({ storage }));
+  collectors.register(new TraceWindowCollector());
+  collectors.register(new OperationLatencyCollector());
 
   // 2. Fast-path evaluation trigger. Requires the cross-plugin RPC client.
   if (!rpcClient) {

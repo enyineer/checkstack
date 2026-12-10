@@ -241,7 +241,7 @@ export class RedisHealthCheckStrategy implements HealthCheckStrategy<
   typeof redisAggregatedFields
 > {
   id = "redis";
-  displayName = "Redis health check";
+  label = "Redis health check";
   description = "Redis server connectivity and health monitoring";
   category = StrategyCategory.DATABASE;
 

@@ -8,11 +8,8 @@ import {
 import type { AnyContractProcedure, AnyContractRouter } from "@orpc/contract";
 import { HealthCheckRegistry } from "./health-check";
 import { CollectorRegistry } from "./collector-registry";
-import { QueuePluginRegistry, QueueManager } from "@checkstack/queue-api";
-import {
-  CachePluginRegistry,
-  CacheManager,
-} from "@checkstack/cache-api";
+import { QueueManager } from "@checkstack/queue-api";
+import { CacheManager } from "@checkstack/cache-api";
 import {
   type AccessLevel,
   type InstanceAccess,
@@ -66,9 +63,7 @@ export interface RpcContext {
   user?: AuthUser;
   healthCheckRegistry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
-  queuePluginRegistry: QueuePluginRegistry;
   queueManager: QueueManager;
-  cachePluginRegistry: CachePluginRegistry;
   cacheManager: CacheManager;
   /** Emit a hook event for cross-plugin communication */
   emitHook: EmitHookFn;

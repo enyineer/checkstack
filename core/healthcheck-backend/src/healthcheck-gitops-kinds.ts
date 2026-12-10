@@ -713,7 +713,7 @@ export function registerHealthcheckGitOpsDocumentation({
       kind: "Healthcheck",
       fieldPath: "config",
       variantId: registered.qualifiedId,
-      label: registered.strategy.displayName,
+      label: registered.strategy.label,
       description: `ID: ${registered.qualifiedId}\n\n${registered.strategy.description}`,
       schema: registered.strategy.config.schema,
     });
@@ -735,7 +735,7 @@ export function registerHealthcheckGitOpsDocumentation({
       kind: "Healthcheck",
       fieldPath: "collectors[].config",
       variantId: registered.qualifiedId,
-      label: registered.collector.displayName,
+      label: registered.collector.label,
       description: `ID: ${registered.qualifiedId}\n\n${registered.collector.description}`,
       schema: registered.collector.config.schema,
       conditions: [
@@ -779,7 +779,7 @@ export function registerHealthcheckGitOpsDocumentation({
           fieldPath: "collectors[].assertions",
           variantId: `${registered.qualifiedId}.assert.${key}`,
           label: `Assert: ${key}`,
-          description: `Assertion documentation for the '${key}' field of ${registered.collector.displayName}.`,
+          description: `Assertion documentation for the '${key}' field of ${registered.collector.label}.`,
           schema: z.array(fieldSchema).describe(`Assertions array`),
           conditions: [
             {
@@ -796,7 +796,7 @@ export function registerHealthcheckGitOpsDocumentation({
         kind: "Healthcheck",
         fieldPath: "collectors[].assertions",
         variantId: `${registered.qualifiedId}.assert.generic`,
-        label: `${registered.collector.displayName} Assertions`,
+        label: `${registered.collector.label} Assertions`,
         description: `Define assertions against the result of this collector.`,
         schema: z.array(
           z.object({

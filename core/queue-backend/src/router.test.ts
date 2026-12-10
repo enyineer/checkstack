@@ -21,12 +21,9 @@ describe("Queue Router", () => {
     },
   ];
 
-  const mockRegistry: any = {
+  const mockManager: any = {
     getPlugins: mock(() => mockPlugins),
     getPlugin: mock((id: string) => mockPlugins.find((p) => p.id === id)),
-  };
-
-  const mockManager: any = {
     getActivePlugin: mock(() => "memory"),
     setActiveBackend: mock(() =>
       Promise.resolve({ success: true, migratedRecurringJobs: 0, warnings: [] })
@@ -67,7 +64,7 @@ describe("Queue Router", () => {
   it("getPlugins returns list of plugins", async () => {
     const context = createMockRpcContext({
       user: mockUser,
-      queuePluginRegistry: mockRegistry,
+      queueManager: mockManager,
     });
 
     const result = await call(router.getPlugins, undefined, { context });
@@ -78,7 +75,6 @@ describe("Queue Router", () => {
   it("getConfiguration returns redacted config", async () => {
     const context = createMockRpcContext({
       user: mockUser,
-      queuePluginRegistry: mockRegistry,
       queueManager: mockManager,
     });
 

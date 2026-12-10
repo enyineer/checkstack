@@ -263,7 +263,7 @@ export class PostgresHealthCheckStrategy implements HealthCheckStrategy<
   typeof postgresAggregatedFields
 > {
   id = "postgres";
-  displayName = "PostgreSQL health check";
+  label = "PostgreSQL health check";
   description = "PostgreSQL database connectivity and query health check";
   category = StrategyCategory.DATABASE;
 

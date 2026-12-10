@@ -324,7 +324,7 @@ export class ExecuteCollector implements CollectorStrategy<
   ExecuteAggregatedResult
 > {
   id = "execute";
-  displayName = "Shell script";
+  label = "Shell script";
   description =
     "Run a shell script and expose its exit code as an assertable metric";
 

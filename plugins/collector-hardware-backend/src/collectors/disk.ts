@@ -136,7 +136,7 @@ export class DiskCollector implements CollectorStrategy<
   DiskAggregatedResult
 > {
   id = "disk";
-  displayName = "Disk metrics";
+  label = "Disk metrics";
   description = "Collects disk usage for a specific mount point via SSH";
 
   supportedPlugins = [sshPluginMetadata];

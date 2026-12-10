@@ -1,4 +1,9 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
+} from "@checkstack/backend-api";
 import { SshHealthCheckStrategy } from "./strategy";
 import { CommandCollector } from "./command-collector";
 import { pluginMetadata } from "./plugin-metadata";
@@ -8,17 +13,17 @@ export default createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         logger: coreServices.logger,
       },
-      init: async ({ healthCheckRegistry, collectorRegistry, logger }) => {
+      init: async ({ logger }) => {
+        const strategies = env.getExtensionPoint(healthCheckStrategyExtensionPoint);
+        const collectors = env.getExtensionPoint(healthCheckCollectorExtensionPoint);
         logger.debug("🔌 Registering SSH Health Check Strategy...");
         const strategy = new SshHealthCheckStrategy();
-        healthCheckRegistry.register(strategy);
+        strategies.register(strategy);
 
         // Register the built-in command collector (allows "basic mode" via collector UI)
-        collectorRegistry.register(new CommandCollector());
+        collectors.register(new CommandCollector());
         logger.debug("   -> Registered __command__ collector");
       },
     });

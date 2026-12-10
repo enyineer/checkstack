@@ -112,16 +112,12 @@ export class CoreCollectorRegistry {
 }
 
 /**
- * Creates a scoped CollectorRegistry that auto-injects owning plugin metadata.
+ * Creates the read-only CollectorRegistry service handed to plugins.
  */
 export function createScopedCollectorRegistry(
   globalRegistry: CoreCollectorRegistry,
-  ownerPlugin: PluginMetadata
 ) {
   return {
-    register(collector: CollectorStrategy<TransportClient<unknown, unknown>>) {
-      globalRegistry.registerWithOwner(collector, ownerPlugin);
-    },
     getCollector(id: string) {
       return globalRegistry.getCollector(id);
     },

@@ -65,7 +65,7 @@ export class SnmpCollector implements CollectorStrategy<
   SnmpAggregatedResult
 > {
   id = "snmp";
-  displayName = "SNMP GET";
+  label = "SNMP GET";
   description = "Read an SNMP OID and check its value";
 
   supportedPlugins = [pluginMetadata];

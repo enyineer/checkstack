@@ -54,7 +54,7 @@ describe("TraceStreamHealthStrategy DTO conformance", () => {
   it("assembles into a valid HealthCheckStrategyDto (getStrategies shape)", () => {
     const dto = {
       id: `tracestream.${strategy.id}`,
-      displayName: strategy.displayName,
+      displayName: strategy.label,
       description: strategy.description,
       category: strategy.category,
       setupInstructions: strategy.setupInstructions,

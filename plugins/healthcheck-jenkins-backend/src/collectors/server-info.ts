@@ -112,7 +112,7 @@ export class ServerInfoCollector implements CollectorStrategy<
   ServerInfoAggregatedResult
 > {
   id = "server-info";
-  displayName = "Server info";
+  label = "Server info";
   description = "Collects Jenkins server information and health metrics";
 
   supportedPlugins = [pluginMetadata];

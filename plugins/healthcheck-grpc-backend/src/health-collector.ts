@@ -130,7 +130,7 @@ export class HealthCollector implements CollectorStrategy<
   HealthAggregatedResult
 > {
   id = "health";
-  displayName = "gRPC Health Check";
+  label = "gRPC Health Check";
   description = "Check gRPC service health status";
 
   supportedPlugins = [pluginMetadata];

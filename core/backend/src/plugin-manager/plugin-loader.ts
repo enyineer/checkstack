@@ -3,7 +3,11 @@ import fs from "node:fs";
 import type { Hono } from "hono";
 import { z } from "zod";
 import { eq, and } from "drizzle-orm";
-import type { SafeDatabase, ShutdownHook } from "@checkstack/backend-api";
+import type {
+  ExtensionPoint,
+  SafeDatabase,
+  ShutdownHook,
+} from "@checkstack/backend-api";
 import {
   coreServices,
   BackendPlugin,
@@ -220,6 +224,7 @@ export function registerPlugin({
     >(args: {
       deps: D;
       schema?: S;
+      contributes?: ExtensionPoint<unknown>[];
       init: (deps: ResolvedDeps<D> & DatabaseDeps<S>) => Promise<R>;
       afterPluginsReady?: (
         deps: ResolvedDeps<D> &
@@ -232,6 +237,7 @@ export function registerPlugin({
         metadata: backendPlugin.metadata,
         pluginPath: pluginPath,
         deps: args.deps,
+        contributes: args.contributes,
         init: resources.wrapInit(args.init as InitCallback),
         afterPluginsReady: args.afterPluginsReady as InitCallback | undefined,
         schema: args.schema,

@@ -39,7 +39,7 @@ export class SnmpHealthCheckStrategy implements HealthCheckStrategy<
   typeof snmpAggregatedFields
 > {
   id = "snmp";
-  displayName = "SNMP health check";
+  label = "SNMP health check";
   description = "Query an SNMP agent OID and assert on the returned value";
   category = StrategyCategory.NETWORKING;
 

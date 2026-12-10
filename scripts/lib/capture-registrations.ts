@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 import type { BackendPlugin } from "../../core/backend-api/src/plugin-system";
 
 /**
@@ -40,11 +40,11 @@ function deepProxy({
 }: { record?: Recorder; name?: string; settled?: boolean } = {}): unknown {
   return new Proxy(function () {}, {
     get(_target, prop) {
-      if (typeof prop === "symbol") return undefined;
+      if (typeof prop === "symbol") return;
       if (prop === "then") {
         // Awaiting (or `.then`-ing) a proxy yields a settled proxy, which is
         // not thenable itself, so `await` never loops.
-        if (settled) return undefined;
+        if (settled) return;
         return (resolve?: (value: unknown) => void) => {
           if (typeof resolve === "function") {
             resolve(deepProxy({ record, settled: true }));
@@ -66,17 +66,17 @@ function deepProxy({
 function listBackendPackages({ root }: { root: string }): string[] {
   const dirs: string[] = [];
   for (const group of ["core", "plugins"]) {
-    const groupDir = join(root, group);
+    const groupDir = path.join(root, group);
     if (!existsSync(groupDir)) continue;
     for (const entry of readdirSync(groupDir)) {
-      const pkgPath = join(groupDir, entry, "package.json");
+      const pkgPath = path.join(groupDir, entry, "package.json");
       if (!existsSync(pkgPath)) continue;
       const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as {
         checkstack?: { type?: string };
       };
       // `core/backend` is the host itself (importing it starts the server).
       if (pkg.checkstack?.type === "backend" && entry !== "backend") {
-        dirs.push(join(groupDir, entry));
+        dirs.push(path.join(groupDir, entry));
       }
     }
   }
@@ -118,7 +118,7 @@ export async function captureRegistrations({
 
   for (const dir of listBackendPackages({ root })) {
     if (process.env.CAPTURE_TRACE) console.error(`loading ${dir}`);
-    const module = (await import(join(dir, "src", "index.ts"))) as {
+    const module = (await import(path.join(dir, "src", "index.ts"))) as {
       default?: BackendPlugin;
     };
     const plugin = module.default;
@@ -128,6 +128,7 @@ export async function captureRegistrations({
     const ids = new Set<string>();
     const versions: Record<string, number> = {};
     const namespaces: Record<string, string> = {};
+    // eslint-disable-next-line unicorn/consistent-function-scoping -- closes over the per-plugin accumulators
     const record: Recorder = ({ arg }) => {
       const id = definitionIdOf({ arg });
       if (id === undefined) return;
@@ -157,7 +158,7 @@ export async function captureRegistrations({
             return () => deepProxy({ record });
           }
           if (prop === "registerExtensionPoint") return () => {};
-          if (prop === "then" || typeof prop === "symbol") return undefined;
+          if (prop === "then" || typeof prop === "symbol") return;
           return deepProxy();
         },
       },

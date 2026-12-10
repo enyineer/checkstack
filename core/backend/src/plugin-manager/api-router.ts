@@ -17,11 +17,8 @@ import {
   type EmitHookFn,
   type Hook,
 } from "@checkstack/backend-api";
-import type { QueuePluginRegistry, QueueManager } from "@checkstack/queue-api";
-import type {
-  CachePluginRegistry,
-  CacheManager,
-} from "@checkstack/cache-api";
+import type { QueueManager } from "@checkstack/queue-api";
+import type { CacheManager } from "@checkstack/cache-api";
 import type { ServiceRegistry } from "../services/service-registry";
 import type { EventBus } from "@checkstack/backend-api";
 import {
@@ -90,13 +87,7 @@ async function resolveRequestContext({
     coreServices.healthCheckRegistry,
   );
   const collectorRegistry = await getService(coreServices.collectorRegistry);
-  const queuePluginRegistry = await getService(
-    coreServices.queuePluginRegistry,
-  );
   const queueManager = await getService(coreServices.queueManager);
-  const cachePluginRegistry = await getService(
-    coreServices.cachePluginRegistry,
-  );
   const cacheManager = await getService(coreServices.cacheManager);
   const eventBus = await getService(coreServices.eventBus);
 
@@ -107,9 +98,7 @@ async function resolveRequestContext({
     !fetch ||
     !healthCheckRegistry ||
     !collectorRegistry ||
-    !queuePluginRegistry ||
     !queueManager ||
-    !cachePluginRegistry ||
     !cacheManager ||
     !eventBus
   ) {
@@ -120,9 +109,7 @@ async function resolveRequestContext({
       !fetch && "fetch",
       !healthCheckRegistry && "healthCheckRegistry",
       !collectorRegistry && "collectorRegistry",
-      !queuePluginRegistry && "queuePluginRegistry",
       !queueManager && "queueManager",
-      !cachePluginRegistry && "cachePluginRegistry",
       !cacheManager && "cacheManager",
       !eventBus && "eventBus",
     ]
@@ -177,9 +164,7 @@ async function resolveRequestContext({
     fetch: fetch as Fetch,
     healthCheckRegistry: healthCheckRegistry as HealthCheckRegistry,
     collectorRegistry: collectorRegistry as CollectorRegistry,
-    queuePluginRegistry: queuePluginRegistry as QueuePluginRegistry,
     queueManager: queueManager as QueueManager,
-    cachePluginRegistry: cachePluginRegistry as CachePluginRegistry,
     cacheManager: cacheManager as CacheManager,
     user,
     // The incoming request's headers, so a handler can forward the caller's OWN

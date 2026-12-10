@@ -157,7 +157,7 @@ export class JenkinsHealthCheckStrategy implements HealthCheckStrategy<
   typeof jenkinsAggregatedFields
 > {
   id = "jenkins";
-  displayName = "Jenkins health check";
+  label = "Jenkins health check";
   description = "Monitor Jenkins CI/CD server health and job status";
   category = StrategyCategory.INTEGRATION;
 

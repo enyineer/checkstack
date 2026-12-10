@@ -26,6 +26,8 @@ import {
   coreHooks,
   publicHostResolverExtensionPoint,
   publicPathExtensionPoint,
+  queueBackendExtensionPoint,
+  cacheBackendExtensionPoint,
   parseInstanceNamespace,
   createInstanceRuntime,
   type PublicHostMatch,
@@ -804,10 +806,9 @@ const init = async () => {
     configService,
     rootLogger
   );
-  pluginManager.registerService(
-    coreServices.queuePluginRegistry,
-    queueRegistry
-  );
+  pluginManager.registerExtensionPoint(queueBackendExtensionPoint, () => ({
+    register: (plugin) => queueRegistry.register(plugin),
+  }));
   pluginManager.registerService(coreServices.queueManager, queueManager);
   shutdownTargets.queueManager = queueManager;
 
@@ -823,10 +824,9 @@ const init = async () => {
     configService,
     rootLogger
   );
-  pluginManager.registerService(
-    coreServices.cachePluginRegistry,
-    cacheRegistry
-  );
+  pluginManager.registerExtensionPoint(cacheBackendExtensionPoint, () => ({
+    register: (plugin) => cacheRegistry.register(plugin),
+  }));
   pluginManager.registerService(coreServices.cacheManager, cacheManager);
   shutdownTargets.cacheManager = cacheManager;
 

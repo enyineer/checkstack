@@ -37,7 +37,7 @@ describe("CoreHealthCheckRegistry", () => {
 
   const mockStrategy1: HealthCheckStrategy = {
     id: "test-strategy-1",
-    displayName: "Test Strategy 1",
+    label: "Test Strategy 1",
     description: "A test strategy",
     config: new Versioned({
       version: 1,
@@ -61,7 +61,7 @@ describe("CoreHealthCheckRegistry", () => {
 
   const mockStrategy2: HealthCheckStrategy = {
     id: "test-strategy-2",
-    displayName: "Test Strategy 2",
+    label: "Test Strategy 2",
     description: "Another test strategy",
     config: new Versioned({
       version: 1,
@@ -98,7 +98,7 @@ describe("CoreHealthCheckRegistry", () => {
     it("throws at register time when a field is both secret and templatable", () => {
       const conflictingStrategy: HealthCheckStrategy = {
         id: "conflicting-strategy",
-        displayName: "Conflicting",
+        label: "Conflicting",
         description: "Has a field that is both secret and templatable",
         config: new Versioned({
           version: 1,
@@ -131,14 +131,14 @@ describe("CoreHealthCheckRegistry", () => {
     it("should overwrite an existing strategy with the same qualified ID", () => {
       const overwritingStrategy: HealthCheckStrategy = {
         ...mockStrategy1,
-        displayName: "New Name",
+        label: "New Name",
       };
       registry.registerWithOwner(mockStrategy1, mockOwner);
       registry.registerWithOwner(overwritingStrategy, mockOwner);
 
       const qualifiedId = `${mockOwner.pluginId}.${mockStrategy1.id}`;
       expect(registry.getStrategy(qualifiedId)).toBe(overwritingStrategy);
-      expect(registry.getStrategy(qualifiedId)?.displayName).toBe("New Name");
+      expect(registry.getStrategy(qualifiedId)?.label).toBe("New Name");
     });
   });
 
@@ -171,9 +171,9 @@ describe("CoreHealthCheckRegistry", () => {
   });
 
   describe("createScopedHealthCheckRegistry", () => {
-    it("should auto-qualify strategy IDs on register", () => {
+    it("should qualify strategy IDs with the owner plugin on register", () => {
       const scoped = createScopedHealthCheckRegistry(registry, mockOwner);
-      scoped.register(mockStrategy1);
+      registry.registerWithOwner(mockStrategy1, mockOwner);
 
       // The scoped registry should auto-prefix with pluginId
       const qualifiedId = `${mockOwner.pluginId}.${mockStrategy1.id}`;
@@ -182,7 +182,7 @@ describe("CoreHealthCheckRegistry", () => {
 
     it("should lookup strategies by both qualified and unqualified ID", () => {
       const scoped = createScopedHealthCheckRegistry(registry, mockOwner);
-      scoped.register(mockStrategy1);
+      registry.registerWithOwner(mockStrategy1, mockOwner);
 
       // Should be able to lookup by unqualified ID in scoped registry
       expect(scoped.getStrategy(mockStrategy1.id)).toBe(mockStrategy1);

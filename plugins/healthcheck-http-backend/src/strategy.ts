@@ -325,7 +325,7 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
   typeof httpAggregatedFields
 > {
   id = "http";
-  displayName = "HTTP/HTTPS Health Check";
+  label = "HTTP/HTTPS Health Check";
   description = "HTTP endpoint health monitoring";
   category = StrategyCategory.NETWORKING;
 

@@ -169,7 +169,7 @@ export class PatternOccurrenceCollector
     >
 {
   id = PATTERN_OCCURRENCE_COLLECTOR_ID;
-  displayName = "Pattern occurrence";
+  label = "Pattern occurrence";
   description =
     "Count occurrences of one log pattern over a window (assertable). The " +
     "pattern can be a custom one defined before it has ever occurred.";

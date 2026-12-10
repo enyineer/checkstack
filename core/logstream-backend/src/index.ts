@@ -12,6 +12,8 @@ import {
   createBackendPlugin,
   coreServices,
   type SafeDatabase,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
 } from "@checkstack/backend-api";
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 import {
@@ -93,8 +95,6 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         eventBus: coreServices.eventBus,
         auth: coreServices.auth,
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         instanceRuntime: coreServices.instanceRuntime,
         // The platform push-token verifier: drives the ingest authenticator's
         // token lookup over the `logstream.push` source type.
@@ -113,8 +113,6 @@ export default createBackendPlugin({
         rpcClient,
         eventBus,
         auth,
-        healthCheckRegistry,
-        collectorRegistry,
         instanceRuntime,
         pushTokenVerifier,
         sourceLifecycle,
@@ -205,8 +203,8 @@ export default createBackendPlugin({
           signalService,
           logger,
           instanceRuntime,
-          healthCheckRegistry,
-          collectorRegistry,
+          strategies: env.getExtensionPoint(healthCheckStrategyExtensionPoint),
+          collectors: env.getExtensionPoint(healthCheckCollectorExtensionPoint),
         });
 
         const ingest = registerIngestEndpoints({

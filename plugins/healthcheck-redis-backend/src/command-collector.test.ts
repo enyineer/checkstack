@@ -141,7 +141,7 @@ describe("CommandCollector", () => {
       const collector = new CommandCollector();
 
       expect(collector.id).toBe("command");
-      expect(collector.displayName).toBe("Redis command");
+      expect(collector.label).toBe("Redis command");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

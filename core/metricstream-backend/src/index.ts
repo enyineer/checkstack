@@ -14,6 +14,8 @@ import {
   createBackendPlugin,
   coreServices,
   type SafeDatabase,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
 } from "@checkstack/backend-api";
 import { eq, inArray } from "drizzle-orm";
 import {
@@ -97,8 +99,6 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         eventBus: coreServices.eventBus,
         auth: coreServices.auth,
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         instanceRuntime: coreServices.instanceRuntime,
         advisoryLock: coreServices.advisoryLock,
         secrets: coreServices.secrets,
@@ -117,8 +117,6 @@ export default createBackendPlugin({
         rpcClient,
         eventBus,
         auth,
-        healthCheckRegistry,
-        collectorRegistry,
         instanceRuntime,
         advisoryLock,
         pushTokenVerifier,
@@ -334,8 +332,8 @@ export default createBackendPlugin({
           cacheManager,
           rpcClient,
           logger,
-          healthCheckRegistry,
-          collectorRegistry,
+          strategies: env.getExtensionPoint(healthCheckStrategyExtensionPoint),
+          collectors: env.getExtensionPoint(healthCheckCollectorExtensionPoint),
         });
 
         // Deferred to afterPluginsReady (cross-plugin RPC in the retention

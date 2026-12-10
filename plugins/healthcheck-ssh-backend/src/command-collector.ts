@@ -147,7 +147,7 @@ export class CommandCollector implements CollectorStrategy<
    * Fully-qualified: healthcheck-ssh.command
    */
   id = "command";
-  displayName = "Shell command";
+  label = "Shell command";
   description = "Execute a shell command and check the result";
 
   supportedPlugins = [sshPluginMetadata];

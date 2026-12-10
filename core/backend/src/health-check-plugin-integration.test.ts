@@ -2,6 +2,7 @@ import { describe, it, expect, mock, beforeEach } from "bun:test";
 import {
   coreServices,
   createBackendPlugin,
+  healthCheckStrategyExtensionPoint,
   HealthCheckStrategy,
   Versioned,
   VersionedAggregated,
@@ -42,11 +43,18 @@ describe("HealthCheck Plugin Integration", () => {
     // 1. Define a mock strategy with createClient pattern
     const mockStrategy: HealthCheckStrategy = {
       id: "test-strategy",
-      displayName: "Test Strategy",
+      label: "Test Strategy",
       description: "A test strategy for integration testing",
       config: new Versioned({
         version: 1,
-        schema: z.object({ timeout: z.number().default(30_000) }),
+        schema: z.object({
+          timeout: z
+            .number()
+            .min(1)
+            .max(600_000)
+            .default(30_000)
+            .describe("Timeout in milliseconds"),
+        }),
       }),
       result: new Versioned({
         version: 1,
@@ -65,11 +73,11 @@ describe("HealthCheck Plugin Integration", () => {
       metadata: { pluginId: "test-plugin" },
       register(env) {
         env.registerInit({
-          deps: {
-            healthCheckRegistry: coreServices.healthCheckRegistry,
-          },
-          init: async ({ healthCheckRegistry }) => {
-            healthCheckRegistry.register(mockStrategy);
+          deps: {},
+          init: async () => {
+            env
+              .getExtensionPoint(healthCheckStrategyExtensionPoint)
+              .register(mockStrategy);
           },
         });
       },
@@ -97,9 +105,9 @@ describe("HealthCheck Plugin Integration", () => {
     );
     expect(registry).toBeDefined();
 
-    const retrieved = registry?.getStrategy(mockStrategy.id);
+    const retrieved = registry?.getStrategy(`test-plugin.${mockStrategy.id}`);
     expect(retrieved).toBe(mockStrategy);
-    expect(retrieved?.displayName).toBe("Test Strategy");
+    expect(retrieved?.label).toBe("Test Strategy");
     expect(retrieved?.id).toBe("test-strategy");
     expect(retrieved?.createClient).toBe(mockCreateClient);
   });

@@ -175,7 +175,7 @@ export class NodeHealthCollector implements CollectorStrategy<
   NodeHealthAggregatedResult
 > {
   id = "node-health";
-  displayName = "Node health";
+  label = "Node health";
   description = "Monitor Jenkins agent/node availability and executor usage";
 
   supportedPlugins = [pluginMetadata];

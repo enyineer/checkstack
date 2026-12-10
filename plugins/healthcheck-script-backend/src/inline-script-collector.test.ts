@@ -43,7 +43,7 @@ describe("InlineScriptCollector", () => {
   describe("metadata", () => {
     it("has correct basic metadata", () => {
       expect(collector.id).toBe("inline-script");
-      expect(collector.displayName).toBe("Inline script");
+      expect(collector.label).toBe("Inline script");
       expect(collector.description).toContain("TypeScript");
     });
 

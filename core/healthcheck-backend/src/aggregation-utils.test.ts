@@ -23,7 +23,6 @@ import {
 // Helper to create mock registries for testing
 const createMockRegistries = () => {
   const collectorRegistry: CollectorRegistry = {
-    register: mock(() => {}),
     getCollector: mock(() => undefined),
     getCollectors: mock(() => []),
     getCollectorsForPlugin: mock(() => []),
@@ -31,7 +30,6 @@ const createMockRegistries = () => {
 
   const registry: HealthCheckRegistry = {
     getStrategy: mock(() => undefined),
-    register: mock(() => {}),
     getStrategies: mock(() => []),
     getStrategiesWithMeta: mock(() => []),
   };
@@ -774,7 +772,7 @@ describe("aggregation-utils", () => {
       const mockRegistry: HealthCheckRegistry = {
         getStrategy: mock(() => ({
           id: "test-strategy",
-          displayName: "Test",
+          label: "Test",
           description: "Test",
           config: { version: 1 } as never,
           result: { version: 1 } as never,
@@ -782,13 +780,11 @@ describe("aggregation-utils", () => {
           createClient: mock() as never,
           mergeResult: mock() as never,
         })),
-        register: mock(() => {}),
         getStrategies: mock(() => []),
         getStrategiesWithMeta: mock(() => []),
       };
 
       const mockCollectorRegistry: CollectorRegistry = {
-        register: mock(() => {}),
         getCollector: mock(() => undefined),
         getCollectors: mock(() => []),
         getCollectorsForPlugin: mock(() => []),
@@ -869,7 +865,7 @@ describe("aggregation-utils", () => {
       const mockRegistry: HealthCheckRegistry = {
         getStrategy: mock(() => ({
           id: "test-strategy",
-          displayName: "Test",
+          label: "Test",
           description: "Test",
           config: { version: 1 } as never,
           result: { version: 1 } as never,
@@ -877,19 +873,17 @@ describe("aggregation-utils", () => {
           createClient: mock() as never,
           mergeResult: mock() as never,
         })),
-        register: mock(() => {}),
         getStrategies: mock(() => []),
         getStrategiesWithMeta: mock(() => []),
       };
 
       const mockCollectorRegistry = {
-        register: mock(() => {}),
         getCollector: mock((id: string) => {
           if (id === "test-collector") {
             return {
               collector: {
                 id: "test-collector",
-                displayName: "Test Collector",
+                label: "Test Collector",
                 description: "Test",
                 result: { version: 1 },
                 aggregatedResult: collectorAggregatedResult,
@@ -954,13 +948,11 @@ describe("aggregation-utils", () => {
     it("falls back to preserving first result when strategy not found", () => {
       const mockRegistry: HealthCheckRegistry = {
         getStrategy: mock(() => undefined), // Strategy not found
-        register: mock(() => {}),
         getStrategies: mock(() => []),
         getStrategiesWithMeta: mock(() => []),
       };
 
       const mockCollectorRegistry: CollectorRegistry = {
-        register: mock(() => {}),
         getCollector: mock(() => undefined),
         getCollectors: mock(() => []),
         getCollectorsForPlugin: mock(() => []),
@@ -1058,12 +1050,10 @@ describe("assertion stats in aggregation", () => {
         getStrategy: mock(() => ({
           aggregatedResult: { mergeAggregatedStates },
         })),
-        register: mock(() => {}),
         getStrategies: mock(() => []),
         getStrategiesWithMeta: mock(() => []),
       } as unknown as HealthCheckRegistry;
       const collectorRegistry = {
-        register: mock(() => {}),
         getCollector: mock(() => undefined),
         getCollectors: mock(() => []),
       } as unknown as CollectorRegistry;

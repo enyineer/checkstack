@@ -135,7 +135,7 @@ export class LogStreamHealthStrategy
     >
 {
   id = LOGSTREAM_STRATEGY_ID;
-  displayName = "Log stream";
+  label = "Log stream";
   description = "Assert on windowed metrics derived from a log stream";
   // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
   // endpoint validates its output against StrategyCategorySchema, and a

@@ -16,12 +16,6 @@ export interface QueuePlugin<Config = unknown>
   createQueue<T>(name: string, config: Config, logger: Logger): Queue<T>;
 }
 
-export interface QueuePluginRegistry {
-  register(plugin: QueuePlugin<unknown>): void;
-  getPlugin(id: string): QueuePlugin<unknown> | undefined;
-  getPlugins(): QueuePlugin<unknown>[];
-}
-
 /**
  * Result of switching queue backends
  */
@@ -60,6 +54,12 @@ export interface QueueManager {
    * Get the currently active queue plugin ID
    */
   getActivePlugin(): string;
+
+  /** Every queue backend registered on this instance. */
+  getPlugins(): QueuePlugin<unknown>[];
+
+  /** One registered queue backend by its id. */
+  getPlugin(id: string): QueuePlugin<unknown> | undefined;
 
   /**
    * Get the currently active queue plugin configuration

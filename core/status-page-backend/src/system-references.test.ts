@@ -214,6 +214,8 @@ function memoryCacheManager() {
   const manager = {
     getProvider: () => provider,
     getActivePlugin: () => "memory",
+    getPlugins: () => [],
+    getPlugin: () => undefined,
     getActiveConfig: () => ({}),
     setActiveBackend: async () => {},
     shutdown: async () => {},

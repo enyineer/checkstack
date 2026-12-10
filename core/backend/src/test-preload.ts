@@ -14,6 +14,11 @@ import {
 import { coreServices, implementContract } from "@checkstack/backend-api";
 import path from "node:path";
 import { registerVersionedRouter } from "./plugin-manager/versioned-router";
+import {
+  CoreHealthCheckRegistry,
+  createScopedHealthCheckRegistry,
+} from "./services/health-check-registry";
+import { CoreCollectorRegistry } from "./services/collector-registry";
 
 // Get absolute paths to the modules we need to mock
 const backendSrcDir = path.join(__dirname);
@@ -108,15 +113,12 @@ mock.module(coreServicesPath, () => ({
       forPlugin: () => ({}),
     }));
 
-    // Register mock health check registry (singleton) - with actual storage
-    const strategies = new Map<string, unknown>();
-    registry.registerFactory(coreServices.healthCheckRegistry, () => ({
-      register: (strategy: { id: string }) => {
-        strategies.set(strategy.id, strategy);
-      },
-      getStrategy: (id: string) => strategies.get(id),
-      getAllStrategies: () => [...strategies.values()],
-    }));
+    // Real (in-memory) health check registry: strategies arrive through the
+    // `healthcheck.strategy` extension point, reads go through the service.
+    const healthCheckRegistry = new CoreHealthCheckRegistry();
+    registry.registerFactory(coreServices.healthCheckRegistry, (metadata) =>
+      createScopedHealthCheckRegistry(healthCheckRegistry, metadata),
+    );
 
     // Register mock RPC service factory.
     //
@@ -171,18 +173,9 @@ mock.module(coreServicesPath, () => ({
     }));
 
     // Return the registries object to match actual function signature
-    // Create a mock collector registry
-    const collectors = new Map<string, unknown>();
     return {
-      collectorRegistry: {
-        register: (collector: { id: string }) => {
-          collectors.set(collector.id, collector);
-        },
-        getCollector: (id: string) => collectors.get(id),
-        getAllCollectors: () => [...collectors.values()],
-        unregisterByOwner: () => {},
-        unregisterByMissingStrategies: () => {},
-      },
+      healthCheckRegistry,
+      collectorRegistry: new CoreCollectorRegistry(),
     };
   },
 }));

@@ -239,7 +239,6 @@ const createMockCollectorRegistry = (): CollectorRegistry => {
   } as unknown as RegisteredCollector;
 
   return {
-    register: mock(() => {}),
     getCollector: mock(() => registered),
     getCollectorsForPlugin: mock(() => [registered]),
     getCollectors: mock(() => [registered]),
@@ -815,7 +814,6 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     const cache = createMockCache(new Map([[cacheKeyPrefix, baseline]]));
     const db = createMockDb();
     const emptyRegistry = {
-      register: mock(() => {}),
       getCollector: mock(() => undefined),
       getCollectorsForPlugin: mock(() => []),
       getCollectors: mock(() => []),

@@ -305,7 +305,7 @@ export class TlsHealthCheckStrategy implements HealthCheckStrategy<
   typeof tlsAggregatedFields
 > {
   id = "tls";
-  displayName = "TLS/SSL Health Check";
+  label = "TLS/SSL Health Check";
   description = "SSL/TLS certificate validation and expiry monitoring";
   category = StrategyCategory.NETWORKING;
 

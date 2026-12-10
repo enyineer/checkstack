@@ -105,7 +105,7 @@ export class ContainerStatsCollector
     >
 {
   id = "container-stats";
-  displayName = "Container stats";
+  label = "Container stats";
   description = "CPU and memory usage of the container";
 
   supportedPlugins = [pluginMetadata];

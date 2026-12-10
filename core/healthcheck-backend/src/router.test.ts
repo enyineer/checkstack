@@ -100,7 +100,7 @@ describe("HealthCheck Router", () => {
           {
             strategy: {
               id: "http",
-              displayName: "HTTP",
+              label: "HTTP",
               description: "Check HTTP",
               category: "networking",
               config: {
@@ -152,7 +152,7 @@ describe("HealthCheck Router", () => {
       qualifiedId: "collector-hardware.cpu",
       collector: {
         id: "cpu",
-        displayName: "CPU metrics",
+        label: "CPU metrics",
         description: "Collect CPU stats",
         supportedPlugins: [{ pluginId: "healthcheck-ssh" }],
         allowMultiple: false,
@@ -215,7 +215,7 @@ describe("HealthCheck Router", () => {
     const registeredStrategy = {
       strategy: {
         id: "http",
-        displayName: "HTTP",
+        label: "HTTP",
         config: new Versioned({ version: 1, schema: strategyConfigSchema }),
         aggregatedResult: { schema: z.object({}) },
       },
@@ -225,7 +225,7 @@ describe("HealthCheck Router", () => {
     const registeredCollector = {
       qualifiedId: "collector-file.file",
       collector: {
-        displayName: "File",
+        label: "File",
         config: new Versioned({ version: 1, schema: collectorConfigSchema }),
         result: { schema: z.object({}) },
         supportedPlugins: [{ pluginId: "healthcheck-http" }],

@@ -40,7 +40,7 @@ export const createQueueRouter = ({
 }) => {
   return os.router({
     getPlugins: os.getPlugins.handler(async ({ context }) => {
-      const plugins = context.queuePluginRegistry.getPlugins().map((p) => ({
+      const plugins = context.queueManager.getPlugins().map((p) => ({
         id: p.id,
         displayName: p.label,
         description: p.description,
@@ -52,7 +52,7 @@ export const createQueueRouter = ({
 
     getConfiguration: os.getConfiguration.handler(async ({ context }) => {
       const activePluginId = context.queueManager.getActivePlugin();
-      const plugin = context.queuePluginRegistry.getPlugin(activePluginId);
+      const plugin = context.queueManager.getPlugin(activePluginId);
 
       if (!plugin) {
         throw new Error("Active queue plugin not found");

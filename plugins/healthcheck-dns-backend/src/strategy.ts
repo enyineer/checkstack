@@ -195,7 +195,7 @@ export class DnsHealthCheckStrategy implements HealthCheckStrategy<
   typeof dnsAggregatedFields
 > {
   id = "dns";
-  displayName = "DNS health check";
+  label = "DNS health check";
   description = "DNS record resolution with response validation";
   category = StrategyCategory.NETWORKING;
 

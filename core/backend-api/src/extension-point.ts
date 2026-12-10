@@ -1,4 +1,5 @@
 import type { PluginMetadata } from "@checkstack/common";
+import type { ServiceRef } from "./service-ref";
 
 /**
  * A reference to an extension point. `T` is the HANDLE a contributing plugin
@@ -15,6 +16,14 @@ export interface ExtensionPoint<T> {
    * fails its plugin's boot naming both plugins.
    */
   singleContributor?: boolean;
+  /**
+   * Services whose consumers must wait for the contributors: a plugin that
+   * declares `registerInit({ contributes: [thisPoint] })` initializes before
+   * every plugin that depends on one of these services. Use it when a
+   * consumer needs the contributions to exist when its own `init` runs (the
+   * queue manager needs the queue backends registered).
+   */
+  initBeforeConsumersOf?: ServiceRef<unknown>[];
   T: T; // phantom type for type safety
 }
 
@@ -28,8 +37,11 @@ export type ExtensionPointFactory<T> = (args: { plugin: PluginMetadata }) => T;
 /**
  * Creates a reference to an extension point.
  */
-export function createExtensionPoint<T>(id: string): ExtensionPoint<T> {
-  return { id } as ExtensionPoint<T>;
+export function createExtensionPoint<T>(
+  id: string,
+  options?: { initBeforeConsumersOf?: ServiceRef<unknown>[] },
+): ExtensionPoint<T> {
+  return { id, ...options } as ExtensionPoint<T>;
 }
 
 /**

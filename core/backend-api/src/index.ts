@@ -4,6 +4,7 @@ export * from "./script-sandbox";
 export * from "./service-ref";
 export * from "./extension-point";
 export * from "./core-services";
+export * from "./infrastructure-extension-points";
 export * from "./plugin-system";
 export * from "./run-once";
 export * from "./tracked-subprocess";

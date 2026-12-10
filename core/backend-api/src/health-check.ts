@@ -1,4 +1,6 @@
+import type { RegistryDefinition } from "@checkstack/common";
 import { Versioned } from "./config-versioning";
+import { createExtensionPoint } from "./extension-point";
 import type { TransportClient } from "./transport-client";
 import type {
   VersionedAggregated,
@@ -101,10 +103,7 @@ export interface HealthCheckStrategy<
   >,
   TResult = unknown,
   TAggregatedFields extends AggregatedResultShape = AggregatedResultShape,
-> {
-  id: string;
-  displayName: string;
-  description?: string;
+> extends RegistryDefinition<TConfig> {
   /** Strategy category for UI grouping in the strategy picker */
   category?: string;
   /**
@@ -115,9 +114,6 @@ export interface HealthCheckStrategy<
    * Keep it concise and link to the full docs page for depth.
    */
   setupInstructions?: string;
-
-  /** Configuration schema with versioning and migrations */
-  config: Versioned<TConfig>;
 
   /** Optional result schema with versioning and migrations */
   result?: Versioned<TResult>;
@@ -167,8 +163,11 @@ export interface RegisteredStrategy {
   qualifiedId: string;
 }
 
+/**
+ * Read side of the registered health-check strategies. Contribute a strategy
+ * with {@link healthCheckStrategyExtensionPoint}, never through this service.
+ */
 export interface HealthCheckRegistry {
-  register<S extends HealthCheckStrategy>(strategy: S): void;
   getStrategy(id: string): HealthCheckStrategy | undefined;
   getStrategies(): HealthCheckStrategy[];
   /**
@@ -176,3 +175,17 @@ export interface HealthCheckRegistry {
    */
   getStrategiesWithMeta(): RegisteredStrategy[];
 }
+
+/**
+ * Contribute a health-check strategy: `register(strategy)`. Its qualified id is
+ * `<contributing plugin id>.<strategy id>` and is stored in every health check
+ * of that kind, so a registered id never changes.
+ */
+export interface HealthCheckStrategyExtensionPoint {
+  register<S extends HealthCheckStrategy>(strategy: S): void;
+}
+
+export const healthCheckStrategyExtensionPoint =
+  createExtensionPoint<HealthCheckStrategyExtensionPoint>(
+    "healthcheck.strategy",
+  );

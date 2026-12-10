@@ -1,4 +1,8 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  healthCheckCollectorExtensionPoint,
+} from "@checkstack/backend-api";
 import { CpuCollector, MemoryCollector, DiskCollector } from "./collectors";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -7,17 +11,17 @@ export default createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
-        collectorRegistry: coreServices.collectorRegistry,
         logger: coreServices.logger,
       },
-      init: async ({ collectorRegistry, logger }) => {
+      init: async ({ logger }) => {
+        const collectors = env.getExtensionPoint(healthCheckCollectorExtensionPoint);
         logger.debug("🔌 Registering hardware collectors...");
 
         // Register all hardware collectors
         // Owner plugin metadata is auto-injected via scoped factory
-        collectorRegistry.register(new CpuCollector());
-        collectorRegistry.register(new MemoryCollector());
-        collectorRegistry.register(new DiskCollector());
+        collectors.register(new CpuCollector());
+        collectors.register(new MemoryCollector());
+        collectors.register(new DiskCollector());
 
         logger.info("✅ Hardware collectors registered (CPU, Memory, Disk)");
       },

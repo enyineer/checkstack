@@ -1,5 +1,6 @@
 import type {
   CacheManager,
+  CachePlugin,
   CacheProvider,
   CacheStats,
   ListEntriesOptions,
@@ -174,6 +175,14 @@ export class CacheManagerImpl implements CacheManager {
 
   getActivePlugin(): string {
     return this.activePluginId;
+  }
+
+  getPlugins(): CachePlugin<unknown>[] {
+    return this.registry.getPlugins();
+  }
+
+  getPlugin(id: string): CachePlugin<unknown> | undefined {
+    return this.registry.getPlugin(id);
   }
 
   getActiveConfig(): unknown {

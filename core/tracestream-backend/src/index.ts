@@ -13,6 +13,8 @@ import {
   createBackendPlugin,
   coreServices,
   type SafeDatabase,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
 } from "@checkstack/backend-api";
 import {
   tracestreamResource,
@@ -84,8 +86,6 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         eventBus: coreServices.eventBus,
         instanceRuntime: coreServices.instanceRuntime,
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         pushTokenVerifier: telemetryPushTokenVerifierRef,
         // The platform source-lifecycle service: `deleteStream` calls
         // `handleStreamDeleted` so deleting a stream cascades to bound sources.
@@ -102,8 +102,6 @@ export default createBackendPlugin({
         rpcClient,
         eventBus,
         instanceRuntime,
-        healthCheckRegistry,
-        collectorRegistry,
         pushTokenVerifier,
         sourceLifecycle,
       }) => {
@@ -167,8 +165,8 @@ export default createBackendPlugin({
           queueManager,
           cacheManager,
           logger,
-          healthCheckRegistry,
-          collectorRegistry,
+          strategies: env.getExtensionPoint(healthCheckStrategyExtensionPoint),
+          collectors: env.getExtensionPoint(healthCheckCollectorExtensionPoint),
           rpcClient,
         });
 

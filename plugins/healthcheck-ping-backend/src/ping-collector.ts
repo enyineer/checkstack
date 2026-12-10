@@ -188,7 +188,7 @@ export class PingCollector implements CollectorStrategy<
   PingAggregatedResult
 > {
   id = "ping";
-  displayName = "ICMP ping";
+  label = "ICMP ping";
   description = "Ping a host and check latency";
 
   supportedPlugins = [pluginMetadata];

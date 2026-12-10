@@ -241,7 +241,7 @@ export class RequestCollector implements CollectorStrategy<
   RequestAggregatedResult
 > {
   id = "request";
-  displayName = "HTTP request";
+  label = "HTTP request";
   description = "Make an HTTP request and check the response";
 
   supportedPlugins = [pluginMetadata];

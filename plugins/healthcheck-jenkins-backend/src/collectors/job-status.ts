@@ -183,7 +183,7 @@ export class JobStatusCollector implements CollectorStrategy<
   JobStatusAggregatedResult
 > {
   id = "job-status";
-  displayName = "Job status";
+  label = "Job status";
   description = "Monitor Jenkins job status and last build information";
 
   supportedPlugins = [pluginMetadata];

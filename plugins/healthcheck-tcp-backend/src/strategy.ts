@@ -269,7 +269,7 @@ export class TcpHealthCheckStrategy implements HealthCheckStrategy<
   typeof tcpAggregatedFields
 > {
   id = "tcp";
-  displayName = "TCP health check";
+  label = "TCP health check";
   description = "TCP port connectivity check with optional banner grab";
   category = StrategyCategory.NETWORKING;
 

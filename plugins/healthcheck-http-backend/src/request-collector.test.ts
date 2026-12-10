@@ -432,7 +432,7 @@ describe("RequestCollector", () => {
       const collector = new RequestCollector();
 
       expect(collector.id).toBe("request");
-      expect(collector.displayName).toBe("HTTP request");
+      expect(collector.label).toBe("HTTP request");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });
