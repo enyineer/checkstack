@@ -30,12 +30,12 @@ jobs:
 
       # Static checks of the plugin's package.json files, manifest and layout.
       - name: Doctor
-        run: bunx checkstack-scripts doctor
+        run: bun run doctor
 
       # Verifies every @checkstack/* symbol the plugin imports still exists in the
       # installed Checkstack packages (each ships an exports-snapshot.json).
       - name: Compatibility with the Checkstack host
-        run: bunx checkstack-scripts compat
+        run: bun run compat
 
       - name: Typecheck
         run: bun run typecheck

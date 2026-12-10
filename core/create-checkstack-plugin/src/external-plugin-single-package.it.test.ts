@@ -171,7 +171,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       // so this also proves the snapshots ship in the tarballs.
       const compat = run({
         command: "bun",
-        args: ["x", "checkstack-scripts", "compat", "--strict"],
+        args: ["run", "compat", "--strict"],
         cwd: workspaceDir,
         env: env(),
       });

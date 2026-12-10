@@ -87,6 +87,34 @@ describe("runCompat", () => {
     expect(text).toContain("1 error(s)");
   });
 
+  test("resolves host packages per importing package (isolated install)", () => {
+    // Bun's isolated linker puts @checkstack/* in each workspace package's own
+    // node_modules, not the root's: resolution starts from the importer.
+    const root = mkdtempSync(path.join(tmpdir(), "compat-isolated-"));
+    roots.push(root);
+    write({
+      root,
+      files: {
+        "package.json": JSON.stringify({ name: "demo", private: true, workspaces: ["packages/*"] }),
+        "packages/demo-backend/package.json": JSON.stringify({ name: "@acme/demo-backend" }),
+        "packages/demo-backend/src/index.ts": `import { kept } from "@checkstack/host";`,
+        "packages/demo-backend/node_modules/@checkstack/host/exports-snapshot.json":
+          snapshotJson({ names: ["kept"] }),
+        "packages/demo-frontend/package.json": JSON.stringify({ name: "@acme/demo-frontend" }),
+        "packages/demo-frontend/src/index.ts": `import { gone } from "@checkstack/host";`,
+        "packages/demo-frontend/node_modules/@checkstack/host/exports-snapshot.json":
+          snapshotJson({ names: ["kept"] }),
+      },
+    });
+    const report = runCompat({ rootDir: root, strict: true });
+    const byName = new Map(report.packages.map((pkg) => [pkg.name, pkg]));
+    expect(byName.get("@acme/demo-backend")?.findings).toEqual([]);
+    expect(byName.get("@acme/demo-frontend")?.findings).toMatchObject([
+      { code: "missing-export", name: "gone" },
+    ]);
+    expect(report.errors).toBe(1);
+  });
+
   test("--against compares with another snapshot set", () => {
     const root = makePlugin();
     write({

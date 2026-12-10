@@ -78,7 +78,7 @@ curl -X POST http://localhost:3000/api/{{pluginBaseName}}/listItems \
 ## Check compatibility with Checkstack
 
 ```bash
-bunx checkstack-scripts compat
+bun run compat
 ```
 
 Verifies that every `@checkstack/*` symbol your plugin imports still exists in

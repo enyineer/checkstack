@@ -64,8 +64,13 @@ export function runCompat({
     ),
   ].filter((name) => !ownPackages.has(name));
 
-  let snapshots: ReadonlyMap<string, ExportSnapshot>;
-  let invalidSnapshots: { file: string; reason: string }[];
+  // Which host snapshots each plugin package is checked against. An installed
+  // host package is resolved from the IMPORTING package's directory upwards,
+  // like TypeScript and Bun resolve it: an isolated install links
+  // `@checkstack/*` into each workspace package's own `node_modules`, a hoisted
+  // one into the root's.
+  let snapshotsFor: (dir: string) => ReadonlyMap<string, ExportSnapshot>;
+  const invalidByFile = new Map<string, { file: string; reason: string }>();
   let source: string;
   if (against) {
     const dir = path.resolve(rootDir, against);
@@ -77,21 +82,25 @@ export function runCompat({
       );
     }
     const loaded = loadSnapshotsFromDir({ dir });
-    snapshots = loaded.snapshots;
-    invalidSnapshots = loaded.invalid;
+    for (const invalid of loaded.invalid) invalidByFile.set(invalid.file, invalid);
+    snapshotsFor = () => loaded.snapshots;
     source = `snapshots under ${against}`;
   } else {
-    const loaded = loadInstalledSnapshots({
-      fromDir: rootDir,
-      packageNames: hostNames,
-    });
-    snapshots = loaded.snapshots;
-    invalidSnapshots = loaded.invalid;
+    snapshotsFor = (dir) => {
+      const loaded = loadInstalledSnapshots({ fromDir: dir, packageNames: hostNames });
+      for (const invalid of loaded.invalid) invalidByFile.set(invalid.file, invalid);
+      return loaded.snapshots;
+    };
     source = "installed @checkstack/* packages";
   }
 
   const packages = importsByPackage.map(({ pkg, files, imports }) => {
-    const result = checkCompat({ imports, snapshots, ownPackages, strict });
+    const result = checkCompat({
+      imports,
+      snapshots: snapshotsFor(pkg.dir),
+      ownPackages,
+      strict,
+    });
     return {
       name: pkg.name,
       relDir: path.relative(rootDir, pkg.dir) || ".",
@@ -100,6 +109,7 @@ export function runCompat({
       findings: result.findings,
     };
   });
+  const invalidSnapshots = [...invalidByFile.values()];
 
   const all = packages.flatMap((pkg) => pkg.findings);
   return {

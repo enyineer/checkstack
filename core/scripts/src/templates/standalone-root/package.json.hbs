@@ -16,6 +16,8 @@
     "dev": "bun run --filter '{{scoped pluginBaseName}}-backend' dev",
     "pack": "bun run --filter '{{scoped pluginBaseName}}-backend' pack -- --bundle",
 {{/if}}
+    "doctor": "checkstack-scripts doctor",
+    "compat": "checkstack-scripts compat",
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "bun run --filter '*' lint",
     "test": "bun run --filter '*' test",
@@ -24,6 +26,7 @@
   "devDependencies": {
     "@changesets/cli": "^2.31.0",
     "@checkstack/eslint-plugin": "workspace:*",
+    "@checkstack/scripts": "workspace:*",
     "@eslint/js": "^9.39.4",
     "@typescript/native-preview": "^7.0.0-dev.20260707.2",
     "eslint": "^9.39.4",

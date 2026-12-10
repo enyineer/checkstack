@@ -427,8 +427,10 @@ imported name against the installed Checkstack packages. It is the Checkstack
 counterpart of Grafana's `is-compatible`.
 
 ```bash
-bunx checkstack-scripts compat
+bun run compat
 ```
+
+The scaffolded workspace root runs `checkstack-scripts compat` for this script (and `checkstack-scripts doctor` for `bun run doctor`) from its `@checkstack/scripts` dev dependency. Do not call `bunx checkstack-scripts`: `bunx` looks the name up in the registry instead of using the installed bin.
 
 Every published `@checkstack/*` package ships an `exports-snapshot.json` at its
 root: each entry point of its `exports` map (or `main`) mapped to the names it
@@ -486,7 +488,7 @@ SHA.
 
 ```yaml
 - name: Compatibility with the Checkstack host
-  run: bunx checkstack-scripts compat
+  run: bun run compat
 ```
 
 To check your plugin against an upcoming host release before bumping the
@@ -494,7 +496,7 @@ dependency ranges, install that release's packages in a scratch checkout and
 point `--against` at its `node_modules`:
 
 ```bash
-bunx checkstack-scripts compat --against ../checkstack-next/node_modules
+bun run compat --against ../checkstack-next/node_modules
 ```
 
 ### Maintainers: regenerating the snapshots

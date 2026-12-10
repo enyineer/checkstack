@@ -26,9 +26,20 @@ describe("standalone root CI workflow", () => {
       "utf8",
     );
 
+    // `bunx checkstack-scripts` would look the name up in the registry: the
+    // bin is reached through the root's own scripts and dependency.
+    const rootPkg = JSON.parse(readFileSync(path.join(rootDir, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    expect(rootPkg.scripts.doctor).toBe("checkstack-scripts doctor");
+    expect(rootPkg.scripts.compat).toBe("checkstack-scripts compat");
+    expect(rootPkg.devDependencies["@checkstack/scripts"]).toBeDefined();
+    expect(workflow).not.toContain("bunx");
+
     for (const step of [
-      "checkstack-scripts doctor",
-      "checkstack-scripts compat",
+      "bun run doctor",
+      "bun run compat",
       "bun run typecheck",
       "bun run lint",
       "bun run test",
