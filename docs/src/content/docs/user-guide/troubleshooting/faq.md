@@ -47,7 +47,7 @@ That's almost everything: every system, health check, incident, maintenance, int
 The two pieces you also need to keep:
 
 1. **Your `.env` file**, in particular `ENCRYPTION_MASTER_KEY`. Without it, every encrypted secret in the dump is unreadable.
-2. **The `runtime_plugins/` directory** if you want to skip the re-extract step on a fresh boot. It's not strictly required - the platform rebuilds it from `plugin_artifacts` on startup - but having it speeds up first boot after a restore.
+2. **The `runtime_plugins/` directory** (or the folder `CHECKSTACK_RUNTIME_PLUGINS_DIR` names) if you want to skip the re-extract step on a fresh boot. It's not strictly required - the platform rebuilds it from `plugin_artifacts` on startup - but having it speeds up first boot after a restore.
 
 To restore:
 

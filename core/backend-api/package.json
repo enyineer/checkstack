@@ -13,6 +13,10 @@
       "import": "./src/recording-proxy.ts",
       "types": "./src/recording-proxy.ts"
     },
+    "./dev-state": {
+      "import": "./src/dev-state.ts",
+      "types": "./src/dev-state.ts"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

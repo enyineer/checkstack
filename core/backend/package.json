@@ -7,7 +7,7 @@
   },
   "type": "module",
   "scripts": {
-    "dev": "bun --env-file=../../.env --watch src/index.ts",
+    "dev": "bun --env-file=../../.env --watch src/dev.ts",
     "dev:auth": "CHECKSTACK_DISABLE_AUTO_MIGRATIONS=true bun --env-file=../../.env src/index.ts",
     "typecheck": "tsgo -b",
     "generate": "checkstack-migrate-generate",

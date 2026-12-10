@@ -13,6 +13,7 @@ import {
   type ShutdownStep,
 } from "./shutdown";
 import path from "node:path";
+import { resolveRuntimePluginsDir } from "./runtime-plugins-dir";
 import fs from "node:fs";
 import { rootLogger } from "./logger";
 import { detectInsecureDefaults } from "./utils/insecure-defaults";
@@ -854,7 +855,10 @@ const init = async () => {
 
   // 1.9. Register Plugin Install Services (artifact store + installer registry)
   rootLogger.debug("Registering plugin install services...");
-  const runtimePluginsDir = path.join(process.cwd(), "runtime_plugins");
+  const runtimePluginsDir = resolveRuntimePluginsDir({
+    env: process.env,
+    cwd: process.cwd(),
+  });
   fs.mkdirSync(runtimePluginsDir, { recursive: true });
   const pluginArtifactStore = new PostgresPluginArtifactStore(db);
   const pluginInstallerRegistry = new DefaultPluginInstallerRegistry({

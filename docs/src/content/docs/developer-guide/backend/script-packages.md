@@ -274,7 +274,7 @@ const summary = await auditNow(); // { ran, lockfileHash, total, notified }
 
 ## Data directory
 
-The on-disk package store lives at `<dataDir>/script-packages/`, where `dataDir` is `CHECKSTACK_DATA_DIR` (defaulting to `.data/` under the backend). The cold-start cost (a fresh host pulls the full blob set once) is accepted and bounded by the size cap; a persistent cache volume is an optional deployment-side optimization, not required.
+The on-disk package store lives at `<dataDir>/script-packages/`, where `dataDir` is `CHECKSTACK_DATA_DIR` (defaulting to `.data/` under the backend; `bun run dev` points it at the user cache instead, see [Parallel instances](/checkstack/developer-guide/architecture/parallel-instances/#dev-state-outside-the-checkout)). The cold-start cost (a fresh host pulls the full blob set once) is accepted and bounded by the size cap; a persistent cache volume is an optional deployment-side optimization, not required.
 
 ## Registry auth
 

@@ -770,6 +770,11 @@
       "z": "namespace",
       "zod": "namespace"
     },
+    "./dev-state": {
+      "DevStatePaths": "interface",
+      "devStateEnvDefaults": "function",
+      "devStatePaths": "function"
+    },
     "./recording-proxy": {
       "REGISTRATION_METHOD": "const",
       "RegistrationRecorder": "type",

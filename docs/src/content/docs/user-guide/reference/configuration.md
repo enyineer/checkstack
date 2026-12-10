@@ -18,6 +18,8 @@ This page is the authoritative list. If you are just looking for the minimum req
 | `NODE_ENV` | no | `development` | Set to `production` for JSON-formatted logs and to disable the dev log files under `.dev/logs/`. Also blocks `CHECKSTACK_DEV_AUTH=true` (it throws on boot when set in production). |
 | `CHECKSTACK_FRONTEND_DIST` | no (set by Docker image) | unset | Absolute path to the built frontend `dist/` directory. The official Docker image sets it to `/app/core/frontend/dist`. If you run the backend without static assets, leave this unset and serve the frontend separately. |
 | `INTERNAL_URL` | no | falls back to `BASE_URL` or `http://localhost:3000` | URL used for backend-to-backend RPC inside the cluster. Set this to a cluster-internal address (e.g. a Kubernetes service name like `http://checkstack-svc:3000`) when running multiple replicas so internal traffic skips the external load balancer. |
+| `CHECKSTACK_RUNTIME_PLUGINS_DIR` | no | `runtime_plugins/` under the backend's working directory | Where runtime-installed plugins are unpacked. The folder is a cache: the backend rebuilds it from the database (`plugin_artifacts`) on boot, so a persistent volume only speeds up the first boot. A relative path is resolved against the working directory. |
+| `CHECKSTACK_DATA_DIR` | no (set by Docker image) | `.data/` under the backend's working directory | Root of the backend's on-disk data, such as the script-package store (`<dir>/script-packages`). The official Docker image sets it to `/app/data`. It is rebuilt from the database when empty. |
 
 ## Shutdown
 
