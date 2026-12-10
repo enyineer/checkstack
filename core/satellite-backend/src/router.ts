@@ -1,7 +1,6 @@
 import {
   satelliteContract,
   SATELLITE_STATUS_CHANGED,
-  SATELLITE_CONFIG_CHANGED,
 } from "@checkstack/satellite-common";
 import {
   type Logger,
