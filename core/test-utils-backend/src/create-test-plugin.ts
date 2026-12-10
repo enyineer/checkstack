@@ -22,6 +22,8 @@ import {
   type WorkerDefinition,
   type WorkerHandle,
 } from "@checkstack/backend-api";
+import { isSecretSchema } from "@checkstack/common";
+import { z } from "zod";
 import type {
   AccessRule,
   CapabilityDefinition,
@@ -251,17 +253,46 @@ export interface TestPlugin {
   cleanup(): Promise<void>;
 }
 
-function createMemoryConfig(): ConfigService {
-  const rows = new Map<string, unknown>();
+/** The top-level `secret()` fields of a config schema, as production sees them. */
+function secretKeys(schema: unknown): string[] {
+  if (!(schema instanceof z.ZodObject)) return [];
+  return Object.entries(schema.shape as Record<string, z.ZodTypeAny>)
+    .filter(([, field]) => isSecretSchema(field))
+    .map(([key]) => key);
+}
+
+/**
+ * An in-memory {@link ConfigService} with the production secret semantics:
+ * a write whose secret is blank or absent keeps the stored one, and a
+ * redacted read drops every `secret()` field. (Nothing is encrypted.)
+ */
+export function createMemoryConfig(): ConfigService {
+  const rows = new Map<string, Record<string, unknown>>();
   return {
-    set: async ({ id, data }) => {
-      rows.set(id, data);
+    set: async ({ id, config, data }) => {
+      const next: Record<string, unknown> = {
+        ...(data as Record<string, unknown>),
+      };
+      const existing = rows.get(id);
+      if (existing) {
+        for (const key of secretKeys(config.schema)) {
+          const value = next[key];
+          const provided = typeof value === "string" && value.trim() !== "";
+          if (!provided && existing[key] !== undefined) {
+            next[key] = existing[key];
+          }
+        }
+      }
+      rows.set(id, next);
     },
     get: async <T>({ id }: { id: string }) => rows.get(id) as T | undefined,
-    // The in-memory store keeps what was written and cannot tell a secret from
-    // any other field, so a redacted read returns the stored value as is.
-    getRedacted: async <T>({ id }: { id: string }) =>
-      rows.get(id) as Partial<T> | undefined,
+    getRedacted: async <T>({ id, config }: { id: string; config: { schema: unknown } }) => {
+      const stored = rows.get(id);
+      if (stored === undefined) return undefined;
+      const redacted = { ...stored };
+      for (const key of secretKeys(config.schema)) delete redacted[key];
+      return redacted as Partial<T>;
+    },
     delete: async ({ id }) => {
       rows.delete(id);
     },

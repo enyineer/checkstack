@@ -39,6 +39,7 @@ export {
 } from "./fake-auth";
 export { createMockRpcContext } from "./mock-rpc-context";
 export {
+  createMemoryConfig,
   createTestPlugin,
   provideService,
   stubExtensionPoint,
