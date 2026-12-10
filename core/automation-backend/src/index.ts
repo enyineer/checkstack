@@ -128,6 +128,10 @@ import {
 } from "./entity";
 import { ENTITY_CHANGED_HOOK } from "./entity/hook";
 import {
+  deriveEntityTriggerEvents,
+  toTriggerDefinition,
+} from "./entity/entity-triggers";
+import {
   notifyUserAction,
   logAction,
   notifyUserArtifactType,
@@ -209,11 +213,30 @@ export default createBackendPlugin({
 
     // Phase 1: register the entity extension point so other plugins can
     // resolve it and call `defineEntity` during their own register/init.
-    env.registerExtensionPoint(entityExtensionPoint, () => ({
-      defineEntity: entityRegistry.defineEntity,
+    env.registerExtensionPoint(entityExtensionPoint, ({ plugin }) => ({
+      defineEntity: (input) => {
+        const handle = entityRegistry.defineEntity(input);
+        const triggers = input.triggers ?? [];
+        // The entity's triggers register under the owning plugin's id and
+        // Stage-1 routing derives the fired ids from them: one declaration,
+        // no hand-kept deriver or `trigger.event` constant.
+        for (const trigger of triggers) {
+          triggerRegistry.register(toTriggerDefinition(trigger), plugin);
+        }
+        changeDerivers.register({
+          kind: input.kind,
+          derive: (changed) =>
+            deriveEntityTriggerEvents({
+              pluginId: plugin.pluginId,
+              triggers,
+              changed,
+            }),
+          toPayload: input.toPayload,
+        });
+        return handle;
+      },
       declareNonReactiveState: entityRegistry.declareNonReactiveState,
       onEntityChanged: entityChangedSubscriptions.onEntityChanged,
-      registerChangeDeriver: (input) => changeDerivers.register(input),
     }));
 
     env.registerExtensionPoint(automationTriggerExtensionPoint, ({ plugin }) => ({
@@ -893,7 +916,12 @@ export {
 // ENTITY_CHANGED hook is intentionally NOT re-exported (§6.1).
 export { entityExtensionPoint } from "./entity";
 export { automationHooks } from "./hooks";
-export { withEntityWrite, withEntityRemove } from "./entity";
+export {
+  withEntityWrite,
+  withEntityRemove,
+  defineEntityTrigger,
+  deriveEntityTriggerEvents,
+} from "./entity";
 export type {
   EntityExtensionPoint,
   DefineEntity,
@@ -906,9 +934,9 @@ export type {
   MutateInput,
   RemoveInput,
   EntityTx,
-  EntityChangeDeriver,
   EntityChangePayloadMapper,
-  RegisterChangeDeriver,
+  EntityTriggerSpec,
+  AnyEntityTriggerSpec,
   OnEntityChanged,
   OnEntityChangedInput,
   EntityChangedHandler,
@@ -920,6 +948,7 @@ export type {
 // consumers type against this). Re-exported from automation-common so a
 // domain plugin needs only the automation-backend dependency.
 export type { EntityChanged } from "@checkstack/automation-common";
+export { defineArtifactType } from "./action-types";
 
 export type {
   TriggerDefinition,
@@ -937,7 +966,6 @@ export type {
   TriggerTeardown,
 } from "./action-types";
 
-export { makeEntityDrivenTriggerSetup } from "./entity-driven-trigger";
 export {
   dryRunPlan,
   dryRunProblems,

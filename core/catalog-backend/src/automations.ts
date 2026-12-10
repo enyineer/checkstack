@@ -1,8 +1,8 @@
 /**
  * Catalog triggers + actions registered with the Automation Platform.
  *
- * Triggers re-expose the existing `catalogHooks` as automation entry
- * points (`system.created`, `system.updated`, `system.deleted`).
+ * Triggers (`system.created`, `system.updated`, `system.deleted`) are
+ * declared here and attached to the `catalog-system` entity.
  * Actions wrap the existing `EntityService` so operators can mutate
  * systems from automation flows (e.g. "when an incident is resolved,
  * clear the system's `incident_severity` metadata field").
@@ -19,17 +19,15 @@
  * separate refactor (covered elsewhere). For now, both paths emit the
  * hook so downstream automations + cache subscribers see the change.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned } from "@checkstack/backend-api";
 import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
-import type {
-  ActionDefinition,
-  TriggerDefinition,
-} from "@checkstack/automation-backend";
+import type { ActionDefinition } from "@checkstack/automation-backend";
 import {
+  defineEntityTrigger,
   dryRunPlan,
   dryRunProblems,
-  makeEntityDrivenTriggerSetup,
   type EntityHandle,
 } from "@checkstack/automation-backend";
 import type { EntityService } from "./services/entity-service";
@@ -60,59 +58,47 @@ const systemDeletedPayloadSchema = z.object({
 
 // ─── Triggers ──────────────────────────────────────────────────────────
 
-// These triggers are ENTITY-DRIVEN (§10.4): the `catalog-system` entity's
-// change deriver fires `catalog.created/.updated/.deleted` via Stage-1
-// routing, so they no longer subscribe to a hook. A no-op `setup` keeps
-// them in the editor's trigger catalog without re-introducing a hook.
-export const systemCreatedTrigger: TriggerDefinition<
-  z.infer<typeof systemCreatedPayloadSchema>
-> = {
+// ENTITY-DRIVEN: declared on the `catalog-system` entity (see
+// `catalog-entity.ts`), fired by its changes. Their qualified ids are
+// `catalog.created` / `.updated` / `.deleted`.
+export const systemCreatedTrigger = defineEntityTrigger({
   id: "created",
   label: "System created",
   description: "Fires when a new system is added to the catalog",
   category: "Catalog",
   icon: "Activity",
   payloadSchema: systemCreatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof systemCreatedPayloadSchema>
-  >(),
   contextKey: (p) => p.systemId,
-};
+  when: (changed) => changed.prev === null && changed.next !== null,
+});
 
-export const systemUpdatedTrigger: TriggerDefinition<
-  z.infer<typeof systemUpdatedPayloadSchema>
-> = {
+export const systemUpdatedTrigger = defineEntityTrigger({
   id: "updated",
   label: "System updated",
   description: "Fires when a system's name, description, or metadata changes",
   category: "Catalog",
   icon: "Activity",
   payloadSchema: systemUpdatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof systemUpdatedPayloadSchema>
-  >(),
   contextKey: (p) => p.systemId,
-};
+  when: (changed) => changed.prev !== null && changed.next !== null,
+});
 
-export const systemDeletedTrigger: TriggerDefinition<
-  z.infer<typeof systemDeletedPayloadSchema>
-> = {
+export const systemDeletedTrigger = defineEntityTrigger({
   id: "deleted",
   label: "System deleted",
   description: "Fires when a system is removed from the catalog",
   category: "Catalog",
   icon: "Activity",
   payloadSchema: systemDeletedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof systemDeletedPayloadSchema>
-  >(),
   contextKey: (p) => p.systemId,
-};
+  when: (changed) => changed.next === null,
+});
 
-export const catalogTriggers: TriggerDefinition<unknown>[] = [
-  systemCreatedTrigger as TriggerDefinition<unknown>,
-  systemUpdatedTrigger as TriggerDefinition<unknown>,
-  systemDeletedTrigger as TriggerDefinition<unknown>,
+/** The catalog system triggers, in the order they are declared on the entity. */
+export const catalogTriggers = [
+  systemCreatedTrigger,
+  systemUpdatedTrigger,
+  systemDeletedTrigger,
 ];
 
 // ─── Action: system.update_metadata ────────────────────────────────────
@@ -153,12 +139,12 @@ const systemRecordArtifactSchema = z.object({
 
 export type SystemRecordArtifact = z.infer<typeof systemRecordArtifactSchema>;
 
-export const systemRecordArtifactType = {
+export const systemRecordArtifactType = defineArtifactType({
   id: "system_record",
   label: "System record",
   description: "Snapshot of a system after an automation-driven change",
   schema: systemRecordArtifactSchema,
-} as const;
+});
 
 /**
  * The metadata a system ends up with. Shared by `execute` and `dryRun` so the
@@ -205,7 +191,7 @@ export function createCatalogActions(
       version: 1,
       schema: systemUpdateMetadataConfigSchema,
     }),
-    produces: "system_record",
+    produces: systemRecordArtifactType,
     // Reads the system, writes nothing: reports the metadata diff.
     dryRun: async ({ config }) => {
       const existing = await deps.entityService.getSystem(config.systemId);

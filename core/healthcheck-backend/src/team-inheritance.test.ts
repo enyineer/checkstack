@@ -201,7 +201,6 @@ function buildRouter({ assigned }: { assigned: string[] }) {
     database: createDb({ assigned }) as never,
     registry: { getStrategy: mock(() => undefined) } as never,
     collectorRegistry: { getCollector: mock(() => undefined) } as never,
-    gitOpsClient: { getProvenance: mock(() => Promise.resolve(null)) } as never,
     signalService: { broadcast: mock(() => Promise.resolve()) } as never,
     getEmitHook: () => undefined,
     cache: createStubHealthCheckCache(),

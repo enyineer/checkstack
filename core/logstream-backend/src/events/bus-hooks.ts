@@ -1,4 +1,5 @@
-import { createHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/backend-api";
+import { z } from "zod";
 
 /**
  * Cross-pod user-pattern sync, emitted by the API area after a `createPattern` /
@@ -19,26 +20,31 @@ import { createHook } from "@checkstack/backend-api";
  * misses it still converges on its next hydration (the durable row is the
  * source of truth).
  */
-export interface LogstreamPatternsChangedPayload {
-  streamId: string;
-  patternId: string;
+export const LogstreamPatternsChangedPayloadSchema = z.object({
+  streamId: z.string(),
+  patternId: z.string(),
   /** The pattern's masked template (so a consumer can seed without a DB read). */
-  template: string;
+  template: z.string(),
   /**
    * `upserted` after a create; `removed` after a delete; `hidden-changed`
    * after a hide/unhide toggle (the `hidden` field carries the new state);
    * `muted-changed` after a mute/unmute (the `mute` field carries it).
    */
-  action: "upserted" | "removed" | "hidden-changed" | "muted-changed";
+  action: z.enum(["upserted", "removed", "hidden-changed", "muted-changed"]),
   /** New hidden state; only meaningful for `action: "hidden-changed"`. */
-  hidden?: boolean;
+  hidden: z.boolean().optional(),
   /**
    * New alerting mute; only meaningful for `action: "muted-changed"`. `null`
    * = unmuted; `untilMs: null` = muted indefinitely. Plain numbers so the
    * payload survives JSON transport across pods.
    */
-  mute?: { untilMs: number | null } | null;
-}
+  mute: z.object({ untilMs: z.number().nullable() }).nullable().optional(),
+});
+export type LogstreamPatternsChangedPayload = z.infer<
+  typeof LogstreamPatternsChangedPayloadSchema
+>;
 
-export const logstreamPatternsChangedHook =
-  createHook<LogstreamPatternsChangedPayload>("logstream.patterns.changed");
+export const logstreamPatternsChangedHook = defineHook({
+  id: "logstream.patterns.changed",
+  payload: LogstreamPatternsChangedPayloadSchema,
+});

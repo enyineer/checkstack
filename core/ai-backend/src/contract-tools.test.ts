@@ -1,3 +1,4 @@
+import { mintToolName } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { defineAccessRule, defineAiToolRef, proc } from "@checkstack/common";
@@ -77,7 +78,7 @@ describe("projected tool input schemas", () => {
   test("do not advertise defaulted fields as required (strict MCP clients)", () => {
     const { registry, sync } = setup({ incident: { listRuns } });
     sync.sync();
-    const tool = registry.getTool("incident_listRuns");
+    const tool = registry.findTool("incident_listRuns");
     expect(tool).toBeDefined();
     if (!tool) return;
     // Both transports' descriptors: the serializer and the MCP tools/list entry.
@@ -108,10 +109,10 @@ describe("createContractToolSync", () => {
       "incident_getIncident",
       "incident_list",
     ]);
-    const list = registry.getTool("incident_list");
+    const list = registry.findTool("incident_list");
     expect(list?.effect).toBe("read");
     expect(list?.requiredAccessRules).toEqual(["incident.incident.read"]);
-    expect(registry.getTool("incident_deleteIncident")?.effect).toBe(
+    expect(registry.findTool("incident_deleteIncident")?.effect).toBe(
       "destructive",
     );
   });
@@ -120,11 +121,11 @@ describe("createContractToolSync", () => {
     const { registry, sync } = setup({ incident: { listIncidents, getIncident } });
     const report = sync.sync();
     expect(report.unresolvedPlaceholders).toEqual([]);
-    expect(registry.getTool("incident_getIncident")?.description).toBe(
+    expect(registry.findTool("incident_getIncident")?.description).toBe(
       "Get one incident. Ids come from incident_list.",
     );
     // The default name still resolves although the tool overrides its name.
-    expect(registry.resolveName("incident.listIncidents")).toBe("incident_list");
+    expect(registry.resolveName("incident.listIncidents")).toBe(mintToolName("incident_list"));
   });
 
   test("is idempotent: an unchanged contract map registers nothing new", () => {
@@ -148,19 +149,19 @@ describe("createContractToolSync", () => {
       }),
     });
     expect(sync.sync().registered).toEqual(["billing_listInvoices"]);
-    expect(registry.hasTool("billing_listInvoices")).toBe(true);
+    expect(registry.hasTool(mintToolName("billing_listInvoices"))).toBe(true);
 
     contracts.delete("billing");
     const removed = sync.sync();
     expect(removed.removed).toEqual(["billing_listInvoices"]);
-    expect(registry.hasTool("billing_listInvoices")).toBe(false);
-    expect(registry.hasTool("incident_list")).toBe(true);
+    expect(registry.hasTool(mintToolName("billing_listInvoices"))).toBe(false);
+    expect(registry.hasTool(mintToolName("incident_list"))).toBe(true);
   });
 
   test("a contract procedure is re-registered when its plugin is reloaded", () => {
     const { contracts, registry, sync } = setup({ incident: { listIncidents } });
     sync.sync();
-    const before = registry.getTool("incident_list");
+    const before = registry.findTool("incident_list");
 
     const reloaded = proc({
     access: [],
@@ -172,8 +173,8 @@ describe("createContractToolSync", () => {
     const report = sync.sync();
 
     expect(report.registered).toEqual(["incident_list"]);
-    expect(registry.getTool("incident_list")?.description).toBe("New text.");
-    expect(registry.getTool("incident_list")).not.toBe(before);
+    expect(registry.findTool("incident_list")?.description).toBe("New text.");
+    expect(registry.findTool("incident_list")).not.toBe(before);
   });
 
   test("never overwrites a hand-authored tool: the clash is reported", () => {
@@ -183,7 +184,7 @@ describe("createContractToolSync", () => {
 
     expect(report.registered).toEqual([]);
     expect(report.invalid[0]?.reason).toContain("clashes with a hand-authored");
-    expect(registry.getTool("incident_list")?.description).toBe("hand-authored");
+    expect(registry.findTool("incident_list")?.description).toBe("hand-authored");
     expect(errors.length).toBeGreaterThan(0);
   });
 
@@ -247,9 +248,9 @@ describe("createContractToolSync", () => {
 
     expect(report.unresolvedPlaceholders).toEqual([]);
     expect(registry.resolveName("automation.createAutomation")).toBe(
-      "automation_propose",
+      mintToolName("automation_propose"),
     );
-    expect(registry.getTool("automation_user")?.description).toBe(
+    expect(registry.findTool("automation_user")?.description).toBe(
       "Use automation_propose to write.",
     );
 

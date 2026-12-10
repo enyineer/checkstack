@@ -6,15 +6,28 @@
  */
 import { describe, it, expect, mock } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
+import {
+  deriveEntityTriggerEvents,
+  type EntityChanged,
+} from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
-import { createIncidentActions } from "./automations";
 import {
-  deriveIncidentTriggerEvents,
-  INCIDENT_TRIGGER_EVENTS,
-} from "./incident-entity";
+  createIncidentActions,
+  incidentArtifactType,
+  incidentTriggers,
+} from "./automations";
 import type { IncidentService } from "./service";
+
+/** The trigger ids an `incident` change fires (as Stage-1 routing derives them). */
+const deriveIncidentTriggerEvents = (changed: EntityChanged) =>
+  deriveEntityTriggerEvents({
+    pluginId: "incident",
+    triggers: incidentTriggers,
+    changed,
+  });
+
 
 /**
  * A default existing incident the stubbed `getIncident` returns. The
@@ -458,7 +471,7 @@ describe("incident automation actions", () => {
         actor: SYSTEM_ACTOR,
         occurredAt: new Date().toISOString(),
       });
-      expect(events).toEqual([INCIDENT_TRIGGER_EVENTS.resolved]);
+      expect(events).toEqual(["incident.resolved"]);
     });
   });
 
@@ -527,7 +540,7 @@ describe("incident automation actions", () => {
       const [createAction] = createIncidentActions({
         service: makeServiceStub(),
       });
-      expect(createAction.produces).toBe("incident");
+      expect(createAction.produces).toBe(incidentArtifactType);
     });
 
     it("incident.resolve consumes the upstream incident artifact when incidentId is omitted", async () => {
@@ -543,7 +556,7 @@ describe("incident automation actions", () => {
         ) as unknown as IncidentService["resolveIncident"],
       });
       const resolveAction = createIncidentActions({ service })[1];
-      expect(resolveAction.consumes).toEqual(["incident"]);
+      expect(resolveAction.consumes).toEqual([incidentArtifactType]);
 
       const result = await resolveAction.execute({
         ...actionContext,

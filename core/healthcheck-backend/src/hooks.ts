@@ -1,5 +1,21 @@
-import { createHook } from "@checkstack/backend-api";
-import type { HealthCheckStatus } from "@checkstack/healthcheck-common";
+import { defineHook } from "@checkstack/backend-api";
+import { HealthCheckStatusSchema } from "@checkstack/healthcheck-common";
+import { z } from "zod";
+
+const checkRunPayloadSchema = z.object({
+  systemId: z.string(),
+  configurationId: z.string(),
+  status: HealthCheckStatusSchema,
+  latencyMs: z.number().optional(),
+  result: z.record(z.string(), z.unknown()).optional(),
+  timestamp: z.string(),
+  /**
+   * Environment the run was executed for. null = the env-less slice (no
+   * environment membership). Forwarded by the anomaly plugin so its inline
+   * detector resolves the per-env baseline rather than a cross-env one.
+   */
+  environmentId: z.string().nullable(),
+});
 
 /**
  * Health check hooks for cross-plugin communication and external integrations.
@@ -30,29 +46,19 @@ export const healthCheckHooks = {
    * Subscribers (e.g., satellite-backend) can use this to push
    * updated assignments to connected satellites.
    */
-  assignmentChanged: createHook<{
-    systemId: string;
-    configurationId: string;
-  }>("healthcheck.assignment.changed"),
+  assignmentChanged: defineHook({
+    id: "healthcheck.assignment.changed",
+    payload: z.object({ systemId: z.string(), configurationId: z.string() }),
+  }),
 
   /**
    * Emitted when a single health check execution finishes.
    * This is used by the anomaly detection engine to run the inline fast detector.
    */
-  checkCompleted: createHook<{
-    systemId: string;
-    configurationId: string;
-    status: HealthCheckStatus;
-    latencyMs: number | undefined;
-    result: Record<string, unknown> | undefined;
-    timestamp: string;
-    /**
-     * Environment the run was executed for. null = the env-less slice (no
-     * environment membership). Forwarded by the anomaly plugin so its inline
-     * detector resolves the per-env baseline rather than a cross-env one.
-     */
-    environmentId: string | null;
-  }>("healthcheck.check.completed"),
+  checkCompleted: defineHook({
+    id: "healthcheck.check.completed",
+    payload: checkRunPayloadSchema,
+  }),
 
   /**
    * Narrow variant of `checkCompleted` — fires only when an individual
@@ -63,13 +69,8 @@ export const healthCheckHooks = {
    * a "trigger on any completion, then filter" automation is harder
    * to read at a glance than a typed `check_failed` entry point.
    */
-  checkFailed: createHook<{
-    systemId: string;
-    configurationId: string;
-    status: HealthCheckStatus;
-    latencyMs: number | undefined;
-    result: Record<string, unknown> | undefined;
-    timestamp: string;
-    environmentId: string | null;
-  }>("healthcheck.check.failed"),
+  checkFailed: defineHook({
+    id: "healthcheck.check.failed",
+    payload: checkRunPayloadSchema,
+  }),
 } as const;

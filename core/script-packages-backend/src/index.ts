@@ -52,7 +52,10 @@ import { createReconcileFsDeps } from "./reconcile-fs";
 import { reconcileToHash } from "./reconciler";
 import { serializeCalls } from "./serialize";
 import { convergeOnStartup } from "./reconcile-self-heal";
-import { scriptPackagesChangedHook, sandboxPolicyChangedHook } from "./hooks";
+import {
+  scriptPackagesChangedHook,
+  sandboxPolicyChangedHook,
+} from "@checkstack/script-packages-common";
 import {
   createSandboxPolicyService,
   registerScriptPackagesSandboxProvider,
@@ -755,7 +758,6 @@ export {
   type ReconcileDeps,
   type ReconcileResult,
 } from "./reconciler";
-export { scriptPackagesChangedHook, sandboxPolicyChangedHook } from "./hooks";
 export {
   createSandboxPolicyService,
   registerScriptPackagesSandboxProvider,

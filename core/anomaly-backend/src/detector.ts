@@ -52,8 +52,8 @@ export async function processCheckCompleted({
   systemId: string;
   configurationId: string;
   status: string;
-  latencyMs: number | undefined;
-  result: Record<string, unknown> | undefined;
+  latencyMs?: number | undefined;
+  result?: Record<string, unknown> | undefined;
   timestamp: string;
   /**
    * Environment the run was executed for. null = the env-less slice (no

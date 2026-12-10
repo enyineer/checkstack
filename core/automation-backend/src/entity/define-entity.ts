@@ -1,5 +1,8 @@
 import type { z } from "zod";
-import type { Actor } from "@checkstack/common";
+import type { Actor, EntityKind } from "@checkstack/common";
+
+import type { EntityChangePayloadMapper } from "./change-derivers";
+import type { AnyEntityTriggerSpec } from "./entity-triggers";
 
 /**
  * Plugin-owned read accessor (Model B). A kind declares where its CURRENT
@@ -17,8 +20,11 @@ export type EntityRead<TState extends Record<string, unknown>> = (
 ) => Promise<Record<string, TState>>;
 
 export interface DefineEntityInput<TState extends Record<string, unknown>> {
-  /** Globally-unique entity kind (e.g. "incident", "maintenance", "health"). */
-  kind: string;
+  /**
+   * Globally-unique entity kind (e.g. "incident", "maintenance", "health"),
+   * minted once with `entityKind("...")` next to the definition.
+   */
+  kind: EntityKind;
   /**
    * zod = single source of truth: typing, validation, scope projection,
    * UI/editor introspection, change-event shape. MUST be a z.object.
@@ -30,6 +36,22 @@ export interface DefineEntityInput<TState extends Record<string, unknown>> {
    * state and the prev-snapshot for diffs.
    */
   read: EntityRead<TState>;
+  /**
+   * The automation triggers this entity's changes fire, declared as data
+   * (`defineEntityTrigger`). The extension point registers each one (ids are
+   * qualified with the owning plugin id) and derives the fired trigger ids
+   * from every change by evaluating each trigger's `when`. Omit for an entity
+   * that is reactive state only (usable in `wait_until` / scope, fires no
+   * trigger).
+   */
+  triggers?: ReadonlyArray<AnyEntityTriggerSpec>;
+  /**
+   * Map a change to the domain-named `trigger.payload` the triggers declare via
+   * `payloadSchema` (`incidentId`, `systemId`, ...). Without it a run sees the
+   * generic `{ kind, id, prev, next, delta, ... }` change shape. Required in
+   * practice whenever `triggers` is set.
+   */
+  toPayload?: EntityChangePayloadMapper;
 }
 
 /** Mutation context so change events carry the causing actor (§3.1). */
@@ -100,7 +122,7 @@ export interface RemoveInput {
 }
 
 export interface EntityHandle<TState extends Record<string, unknown>> {
-  readonly kind: string;
+  readonly kind: EntityKind;
   /**
    * The single driven mutation entry point (Model B). Snapshots prev via
    * `read`, runs `apply()` (the plugin's own write, committed in the plugin's

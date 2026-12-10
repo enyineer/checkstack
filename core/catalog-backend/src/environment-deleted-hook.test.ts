@@ -26,7 +26,6 @@ function makeRouter() {
     database: db as never,
     notificationClient: {} as never,
     authClient: {} as never,
-    gitOpsClient: { getProvenance: mock(() => Promise.resolve(null)) } as never,
     pluginId: "catalog",
     cache: { scope: {} } as unknown as CatalogCache,
     logger: createMockLogger() as Logger,

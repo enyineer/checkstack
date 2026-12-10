@@ -64,11 +64,11 @@ spec:                                  # Kind-specific configuration.
 
 ## Registering a Kind
 
-Register kinds during your plugin's `register()` phase via the `entityKindExtensionPoint`:
+Register kinds from your plugin's `init`, on the extension point handle `env.getExtensionPoint(entityKindExtensionPoint)` returns (`register()` only declares; the loader rejects `getExtensionPoint` there). Registration is buffered behind the extension point, so load order does not matter. Pass the services the callbacks reconcile through as lazy accessors, since they run long after `init` returns.
 
 ```typescript
 // my-plugin-backend/src/index.ts
-import { createBackendPlugin } from "@checkstack/backend-api";
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import { z } from "zod";
@@ -78,31 +78,28 @@ export default createBackendPlugin({
 
   register(env) {
     env.registerInit({
-      deps: {},
-      init: async () => {
-        // Register kinds from init, on the handle bound to this plugin.
-        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+      deps: { database: coreServices.database },
+      init: async ({ database }) => {
+        const items = new ItemService(database);
 
-        kindRegistry.register({
+        env.getExtensionPoint(entityKindExtensionPoint).register({
           apiVersion: CHECKSTACK_API_VERSION,
-          kind: "System",
+          kind: "Item",
           specSchema: z.object({
             // Define the fields that appear under `spec:` in the YAML
           }),
 
           reconcile: async ({ entity, existingEntityId, context }) => {
-            // Create or update the resource in your plugin's database.
             // `entity.spec` is fully validated and typed.
             // `existingEntityId` is set when updating an existing resource.
-            //
-            // Must return { entityId: string } — the plugin-specific ID.
-            const id = existingEntityId ?? await createResource(entity);
+            // Must return { entityId: string }, the plugin-specific ID.
+            const id = existingEntityId ?? (await items.create(entity)).id;
             return { entityId: id };
           },
 
-          delete: async ({ entityName, entityId, context }) => {
+          delete: async ({ entityId }) => {
             // Optional. Called when the entity is removed from Git.
-            if (entityId) await deleteResource(entityId);
+            if (entityId) await items.remove(entityId);
           },
         });
       },
@@ -110,6 +107,25 @@ export default createBackendPlugin({
   },
 });
 ```
+
+Keep a kind's schema and its documentation (`docs`: description, examples, what applying does) in one module next to the kind's definition, and register the reconcile logic from a function in its neighbour (the catalog does this in `catalog-gitops-kinds.ts` and `catalog-gitops-register.ts`). The repository-wide kind-docs test then validates every example against the real schema without a database.
+
+## Locking managed objects
+
+An object that a GitOps manifest manages is read-only in the UI and over the API. Declare which procedures write such an object in the contract, once, and the RPC pipeline refuses the write BEFORE the handler runs:
+
+```typescript
+updateSystem: proc({
+  operationType: "mutation",
+  userType: "user",
+  access: catalogAccess.system.manage,
+  instanceAccess: { by: "id", param: "id" },
+  gitops: { kind: "System", idParam: "id" }, // input field that carries the entity id
+  ai: { effect: "write", description: "Update a system" },
+})
+```
+
+`kind` is the GitOps kind, `idParam` the input field holding the managed entity's id. The pipeline asks `coreServices.gitopsLock` (provided by gitops-backend) and throws FORBIDDEN `"<kind> is managed by GitOps and cannot be modified manually."` for a locked object, after authorization and before the handler. Never hand-write the check in a handler. Test each declared procedure both ways, locked (FORBIDDEN, handler untouched) and unlocked (handler reached); `core/catalog-backend/src/gitops-lock.test.ts` shows the table form with a coverage assertion that the cases equal exactly the procedures declaring `meta.gitops`.
 
 ### `EntityKindDefinition<TSpec>` Interface
 
@@ -638,7 +654,7 @@ ready-to-copy YAML examples, see
 
 1. Verify your plugin is loaded (check Admin → Plugins)
 2. Ensure `entityKindExtensionPoint` is imported from `@checkstack/gitops-backend`
-3. Check that `register()` is called in `init()` (calling `getExtensionPoint` in `register()` throws)
+3. Check that `register()` is called from `init`, on the handle returned by `env.getExtensionPoint(entityKindExtensionPoint)` (calling `getExtensionPoint` in `register()` throws)
 
 ### Extension Not Merging
 

@@ -5,6 +5,7 @@ import { aiAgentRunnerRef, type AgentTaskInput } from "@checkstack/ai-backend";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 import {
   aiAnalyzeAction,
+  aiAnalysisArtifactType,
   buildAgentRunContext,
   buildOutputSchema,
   composeSkillSeed,
@@ -163,7 +164,7 @@ describe("aiAnalyzeAction", () => {
     // UNqualified local id — the action registry qualifies it to
     // `automation.analysis` (matching the artifact type). Pre-qualifying here
     // would double-prefix to `automation.automation.analysis`.
-    expect(aiAnalyzeAction.produces).toBe("analysis");
+    expect(aiAnalyzeAction.produces).toBe(aiAnalysisArtifactType);
   });
 
   it("fails clearly when the automation has no service account", async () => {

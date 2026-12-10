@@ -13,13 +13,13 @@
  * deriver reproduces `maintenance.created` / `.updated` so automations keep
  * firing.
  */
+import { entityKind } from "@checkstack/common";
 import { z } from "zod";
 import {
   MaintenanceStatusEnum,
   type MaintenanceStatus,
 } from "@checkstack/maintenance-common";
 import type {
-  EntityChanged,
   EntityChangePayloadMapper,
   EntityHandle,
   EntityMutationOpts,
@@ -33,7 +33,7 @@ import {
 import type { MaintenanceService } from "./service";
 
 /** Globally-unique entity kind for a maintenance window. */
-export const MAINTENANCE_ENTITY_KIND = "maintenance";
+export const MAINTENANCE_ENTITY_KIND = entityKind("maintenance");
 
 /**
  * Qualified trigger event ids the deriver maps to — `${pluginId}.${triggerId}`
@@ -41,8 +41,6 @@ export const MAINTENANCE_ENTITY_KIND = "maintenance";
  * these strings in `definition.triggers[].event`, so the deriver MUST return
  * them verbatim for Stage-1 routing to match.
  */
-export const MAINTENANCE_CREATED_EVENT = "maintenance.created";
-export const MAINTENANCE_UPDATED_EVENT = "maintenance.updated";
 
 /**
  * Reactive state of a maintenance window (reactive automation engine §10.2).
@@ -80,32 +78,6 @@ export function toMaintenanceEntityState(row: {
       row.startAt instanceof Date ? row.startAt.toISOString() : row.startAt,
     endAt: row.endAt instanceof Date ? row.endAt.toISOString() : row.endAt,
   };
-}
-
-/**
- * Map a `maintenance` entity change to the qualified trigger event id(s) it
- * should fire (reactive automation engine §7, Stage-1 routing):
- *
- *   - create (`prev === null`)            → `maintenance.created`
- *   - update (a real diff, prev present)  → `maintenance.updated`
- *   - remove (tombstone, `next === null`) → nothing (the old domain never
- *     emitted a hook on delete)
- *
- * The deriver never sees no-op writes — the handle only emits a change event
- * on a real diff — so a plain non-tombstone change is always a meaningful
- * `created`/`updated`.
- */
-export function deriveMaintenanceEvents(
-  changed: EntityChanged,
-): ReadonlyArray<string> {
-  if (changed.next === null) {
-    // Tombstone — delete fired no maintenance hook historically.
-    return [];
-  }
-  if (changed.prev === null) {
-    return [MAINTENANCE_CREATED_EVENT];
-  }
-  return [MAINTENANCE_UPDATED_EVENT];
 }
 
 /**

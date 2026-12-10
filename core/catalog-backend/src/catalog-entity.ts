@@ -10,13 +10,13 @@
  * the REAL `systems`/`groups` write via the catalog `EntityService` (the
  * plugin's own db/tx) and returns the resulting reactive subset. The
  * framework snapshots `prev` via `read`, appends the transition log (its own
- * db), and emits `ENTITY_CHANGED`. The change → trigger-event derivers
- * reproduce `catalog.created/.updated/.deleted` +
- * `catalog.group.created/.deleted` so automations keep firing.
+ * db), and emits `ENTITY_CHANGED`. The `catalog-system` entity declares the
+ * `catalog.created/.updated/.deleted` triggers (see `automations.ts`); the
+ * group entity has no triggers.
  */
 import { z } from "zod";
+import { entityKind } from "@checkstack/common";
 import type {
-  EntityChangeDeriver,
   EntityChangePayloadMapper,
   EntityHandle,
   EntityMutationOpts,
@@ -29,8 +29,8 @@ import {
 
 import type { EntityService } from "./services/entity-service";
 
-export const CATALOG_SYSTEM_ENTITY_KIND = "catalog-system";
-export const CATALOG_GROUP_ENTITY_KIND = "catalog-group";
+export const CATALOG_SYSTEM_ENTITY_KIND = entityKind("catalog-system");
+export const CATALOG_GROUP_ENTITY_KIND = entityKind("catalog-group");
 
 /** Reactive state for a catalog system. */
 export const CatalogSystemStateSchema = z.object({
@@ -46,63 +46,6 @@ export const CatalogGroupStateSchema = z.object({
   metadata: z.record(z.string(), z.unknown()),
 });
 export type CatalogGroupState = z.infer<typeof CatalogGroupStateSchema>;
-
-/**
- * Qualified TRIGGER event ids (`${pluginId}.${trigger.id}`) that automations
- * store in `trigger.event` and Stage-1 routing matches on — NOT the dotted
- * hook ids. The catalog system triggers use ids `created`/`updated`/`deleted`
- * (pluginId `catalog`), so the deriver emits `catalog.created` etc., not the
- * hook id `catalog.system.created`. (Verified against `automations.ts`.)
- *
- * There are NO registered catalog GROUP triggers today, so the group deriver
- * fires nothing that any automation matches — kept for forward-compat + so
- * group changes still drive scope/wake resolution as a known reactive kind.
- */
-export const CATALOG_SYSTEM_TRIGGER_EVENTS = {
-  created: "catalog.created",
-  updated: "catalog.updated",
-  deleted: "catalog.deleted",
-} as const;
-
-export const CATALOG_GROUP_TRIGGER_EVENTS = {
-  created: "catalog.group.created",
-  deleted: "catalog.group.deleted",
-} as const;
-
-/**
- * `catalog-system` change → trigger events. Create (`prev === null`),
- * tombstone (`next === null`), or a field update map to the matching
- * lifecycle event. A no-op diff never reaches a deriver (the handle
- * suppresses it), so an update always carries a real change.
- */
-export const deriveCatalogSystemTriggerEvents: EntityChangeDeriver = (
-  changed,
-) => {
-  if (changed.prev === null && changed.next !== null) {
-    return [CATALOG_SYSTEM_TRIGGER_EVENTS.created];
-  }
-  if (changed.next === null) {
-    return [CATALOG_SYSTEM_TRIGGER_EVENTS.deleted];
-  }
-  return [CATALOG_SYSTEM_TRIGGER_EVENTS.updated];
-};
-
-/**
- * `catalog-group` change → trigger events. Only create + delete have
- * matching hooks today (there is no `catalog.group.updated`), so a pure
- * update diff fires nothing.
- */
-export const deriveCatalogGroupTriggerEvents: EntityChangeDeriver = (
-  changed,
-) => {
-  if (changed.prev === null && changed.next !== null) {
-    return [CATALOG_GROUP_TRIGGER_EVENTS.created];
-  }
-  if (changed.next === null) {
-    return [CATALOG_GROUP_TRIGGER_EVENTS.deleted];
-  }
-  return [];
-};
 
 /** The catalog `system.updated` trigger's `changedFields` enum members. */
 const CATALOG_SYSTEM_CHANGED_FIELDS = ["name", "description", "metadata"] as const;

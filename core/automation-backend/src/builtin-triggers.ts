@@ -34,7 +34,7 @@
  * back in place by the time the consumer would dispatch.
  */
 import { z } from "zod";
-import { createHook, Versioned, type Logger } from "@checkstack/backend-api";
+import { defineHook, Versioned, type Logger } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { PluginMetadata } from "@checkstack/common";
 
@@ -218,9 +218,9 @@ export function createTimeIntervalTrigger(
 
 /**
  * The `healthcheck.check.completed` hook this trigger rides. Referenced
- * by id only (a `Hook` is just `{ id }`), so automation-backend needs no
- * compile-time dependency on healthcheck-backend — the id must match what
- * healthcheck emits.
+ * by id only, so automation-backend needs no compile-time dependency on
+ * healthcheck-backend (a platform package never imports a domain one) - the
+ * id must match what healthcheck emits.
  */
 const HEALTHCHECK_CHECK_COMPLETED = "healthcheck.check.completed";
 
@@ -298,7 +298,12 @@ export function createNumericStateTrigger(): TriggerDefinition<
     config: new Versioned({ version: 1, schema: numericStateConfigSchema }),
     // Rides the healthcheck check-completed hook; the threshold gate below
     // decides whether a given completion fires this automation.
-    hook: createHook<NumericStatePayload>(HEALTHCHECK_CHECK_COMPLETED),
+    // Declared by id: the raw payload is the healthcheck one, narrowed by
+    // `evaluateConfig` below (see the cast there).
+    hook: defineHook({
+      id: HEALTHCHECK_CHECK_COMPLETED,
+      payload: numericStatePayloadSchema,
+    }),
     contextKey: (payload) => payload.systemId,
     contextKeyLabel: "system",
     evaluateConfig: (payload, config) => {

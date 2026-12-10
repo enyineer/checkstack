@@ -14,7 +14,7 @@
  * It flags two shapes inside a backend plugin (`core/*-backend` /
  * `plugins/*-backend`):
  *
- *   (a) A `createHook(...)` call whose hook id matches the removed-hook naming
+ *   (a) A `defineHook(...)` call whose hook id matches the removed-hook naming
  *       shape (`*.created` / `*.updated` / `*.deleted` / `*.changed` /
  *       `*.resolved`). These are entity-change-ish hooks that should become an
  *       entity's auto-emitted change events via `defineEntity` (plan §9, §4.3).
@@ -136,7 +136,7 @@ export const noUnmanagedEntityState = {
     },
     messages: {
       changeHook:
-        "Hook id '{{hookId}}' matches the entity-change naming shape ('*.created/.updated/.deleted/.changed/.resolved'). Entity state changes should be emitted via the entity's auto-emitted change events — declare the entity with defineEntity (automation.entity extension point) instead of a manual createHook. If this is intentionally NOT a reactive entity, add its id to this rule's 'allowedHookIds' option.",
+        "Hook id '{{hookId}}' matches the entity-change naming shape ('*.created/.updated/.deleted/.changed/.resolved'). Entity state changes should be emitted via the entity's auto-emitted change events — declare the entity with defineEntity (automation.entity extension point) instead of a manual defineHook. If this is intentionally NOT a reactive entity, add its id to this rule's 'allowedHookIds' option.",
       stateColumnWrite:
         "Direct write to '{{table}}.{{column}}' — this is a migrated domain's former state column. Mutate through the defineEntity handle (set/patch) so the change is reactive. If this data is intentionally non-reactive, declare it with declareNonReactiveState({{ table: '{{table}}' }}) and add '{{table}}' to this rule's 'allowedTables' option.",
     },
@@ -192,18 +192,29 @@ export const noUnmanagedEntityState = {
     }
 
     return {
-      // (a) createHook("<id>") with a removed-hook naming shape.
+      // (a) defineHook({ id: "<id>", ... }) with a removed-hook naming shape.
       CallExpression(node) {
         const callee = node.callee;
-        const isCreateHook =
-          (callee.type === "Identifier" && callee.name === "createHook") ||
+        const isDefineHook =
+          (callee.type === "Identifier" && callee.name === "defineHook") ||
           (callee.type === "MemberExpression" &&
             !callee.computed &&
             callee.property.type === "Identifier" &&
-            callee.property.name === "createHook");
+            callee.property.name === "defineHook");
 
-        if (isCreateHook) {
-          const idArg = node.arguments[0];
+        if (isDefineHook) {
+          const spec = node.arguments[0];
+          const idProp =
+            spec?.type === "ObjectExpression"
+              ? spec.properties.find(
+                  (property) =>
+                    property.type === "Property" &&
+                    !property.computed &&
+                    property.key.type === "Identifier" &&
+                    property.key.name === "id",
+                )
+              : undefined;
+          const idArg = idProp?.value;
           if (idArg?.type === "Literal" && typeof idArg.value === "string") {
             const hookId = idArg.value;
             if (

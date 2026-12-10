@@ -327,6 +327,7 @@ export const catalogContract = {
   // this override the middleware looks for a non-existent `input.systemId`,
   // finds nothing, and silently skips the per-system check (the G9 gap).
   updateSystem: proc({
+    gitops: { kind: "System", idParam: "id" },
     docs: {
       summary: "Change a system's name, description or metadata",
       sideEffects: [
@@ -377,6 +378,7 @@ export const catalogContract = {
   // point at, so scoping was impossible before). Keystone G9 fix: deleting a
   // system now requires manage on THAT system.
   deleteSystem: proc({
+    gitops: { kind: "System", idParam: "id" },
     docs: {
       summary: "Delete a system and clean up everything attached to it",
       sideEffects: [
@@ -435,6 +437,7 @@ export const catalogContract = {
     .output(z.array(SystemContactSchema)),
 
   addSystemContact: proc({
+    gitops: { kind: "System", idParam: "systemId" },
     docs: {
       summary: "Add a user or mailbox contact to a system",
       sideEffects: [
@@ -485,6 +488,7 @@ export const catalogContract = {
   // contact id (grants are keyed on "catalog.system"), so `idParam` points at
   // `systemId`. The frontend already holds the systemId, so passing it is free.
   removeSystemContact: proc({
+    gitops: { kind: "System", idParam: "systemId" },
     docs: {
       summary: "Remove a contact from a system",
       sideEffects: [
@@ -533,6 +537,7 @@ export const catalogContract = {
     .output(z.array(SystemLinkSchema)),
 
   addSystemLink: proc({
+    gitops: { kind: "System", idParam: "systemId" },
     docs: {
       summary: "Add a hotlink (runbook, dashboard, repo) to a system",
       sideEffects: [
@@ -571,6 +576,7 @@ export const catalogContract = {
   // cannot be paired with a foreign system the caller manages. Only the
   // provided fields change.
   updateSystemLink: proc({
+    gitops: { kind: "System", idParam: "systemId" },
     docs: {
       summary: "Edit a system link's label or URL",
       sideEffects: [
@@ -610,6 +616,7 @@ export const catalogContract = {
   // on "catalog.system"), so `idParam` points at `systemId`. The frontend
   // already holds the systemId.
   removeSystemLink: proc({
+    gitops: { kind: "System", idParam: "systemId" },
     docs: {
       summary: "Remove a link from a system",
       sideEffects: [
@@ -677,6 +684,7 @@ export const catalogContract = {
 
   // Per-instance manage: scoped to the target group's own `catalog.group` grant.
   updateGroup: proc({
+    gitops: { kind: "Group", idParam: "id" },
     docs: {
       summary: "Change a group's name or metadata",
       sideEffects: [
@@ -725,6 +733,7 @@ export const catalogContract = {
   // object field; a bare string has no field to point at). Mirrors the
   // deleteSystem G9 reshape.
   deleteGroup: proc({
+    gitops: { kind: "Group", idParam: "id" },
     docs: {
       summary: "Delete a group (its systems are kept)",
       sideEffects: [
@@ -809,6 +818,7 @@ export const catalogContract = {
   // but both procs are spelled explicitly here for clarity and to guard the
   // keying with a regression test.
   addSystemToGroup: proc({
+    gitops: { kind: "System", idParam: "systemId" },
     docs: {
       summary: "Add a system to a group",
       sideEffects: [
@@ -848,6 +858,7 @@ export const catalogContract = {
     .output(z.object({ success: z.boolean() })),
 
   removeSystemFromGroup: proc({
+    gitops: { kind: "System", idParam: "systemId" },
     docs: {
       summary: "Remove a system from a group",
       sideEffects: [
@@ -961,6 +972,7 @@ export const catalogContract = {
 
   // Per-instance manage: scoped to the target environment's own grant.
   updateEnvironment: proc({
+    gitops: { kind: "Environment", idParam: "environmentId" },
     docs: {
       summary: "Change an environment's name, description or metadata",
       sideEffects: [
@@ -994,6 +1006,7 @@ export const catalogContract = {
     .output(EnvironmentSchema),
 
   deleteEnvironment: proc({
+    gitops: { kind: "Environment", idParam: "environmentId" },
     docs: {
       summary: "Delete an environment and detach it from systems",
       sideEffects: [
@@ -1060,6 +1073,7 @@ export const catalogContract = {
    * (mirrors the GitOps System->environments reconcile).
    */
   setSystemEnvironments: proc({
+    gitops: { kind: "System", idParam: "systemId" },
     docs: {
       summary: "Replace the set of environments a system belongs to",
       description: "Sets the complete list: environments you leave out are detached, new ones are attached. Authorized by manage on the system, whoever owns the environments.",

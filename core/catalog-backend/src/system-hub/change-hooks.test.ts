@@ -1,12 +1,13 @@
+import { z } from "zod";
 import { describe, expect, it } from "bun:test";
-import { createHook, type Hook } from "@checkstack/backend-api";
+import { defineHook, type Hook } from "@checkstack/backend-api";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { subscribeSystemHubChangeHooks } from "./change-hooks";
 import { systemHubChangeHook } from "./extension-point";
 
 describe("subscribeSystemHubChangeHooks", () => {
   it("re-emits one situation signal per named system, in work-queue mode", async () => {
-    const hook = createHook<{ systemIds: string[] }>("incident.updated");
+    const hook = defineHook({ id: "incident.updated", payload: z.custom<{ systemIds: string[] }>() });
     const listeners = new Map<string, (payload: unknown) => Promise<void>>();
     const options: unknown[] = [];
     const broadcasts: unknown[] = [];
@@ -53,7 +54,7 @@ describe("subscribeSystemHubChangeHooks", () => {
   });
 
   it("a failed broadcast is logged, not thrown", async () => {
-    const hook = createHook<{ systemId: string }>("x.changed");
+    const hook = defineHook({ id: "x.changed", payload: z.custom<{ systemId: string }>() });
     let listener: ((payload: { systemId: string }) => Promise<void>) | undefined;
     const warnings: string[] = [];
     subscribeSystemHubChangeHooks({

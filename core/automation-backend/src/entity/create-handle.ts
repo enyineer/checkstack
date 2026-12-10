@@ -45,6 +45,7 @@
  * plugin write still happened, but no transition is appended and no event is
  * emitted.
  */
+import type { EntityKind } from "@checkstack/common";
 import type { z } from "zod";
 import { SYSTEM_ACTOR, type Actor } from "@checkstack/common";
 
@@ -62,7 +63,7 @@ import type { ChangeEmitter } from "./change-emitter";
 import type { RunSecretRegistry } from "../dispatch/run-secret-registry";
 
 export interface CreateHandleArgs<TState extends Record<string, unknown>> {
-  kind: string;
+  kind: EntityKind;
   schema: z.ZodType<TState>;
   store: EntityStore;
   emitter: ChangeEmitter;

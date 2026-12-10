@@ -10,6 +10,7 @@ import {
   dependencyArtifactType,
   dependencyCreatedTrigger,
   dependencyDeletedTrigger,
+  dependencyEntityTriggers,
   dependencyImpactPropagatedTrigger,
   dependencyTriggers,
   dependencyUpdatedTrigger,
@@ -30,18 +31,14 @@ const ctxBase = {
 };
 
 describe("dependency triggers", () => {
-  it("exposes four triggers in a stable order", () => {
-    expect(dependencyTriggers).toHaveLength(4);
+  it("exposes three entity triggers and one hook trigger in a stable order", () => {
+    expect(dependencyEntityTriggers).toEqual([
+      dependencyCreatedTrigger,
+      dependencyUpdatedTrigger,
+      dependencyDeletedTrigger,
+    ]);
+    expect(dependencyTriggers).toHaveLength(1);
     expect(dependencyTriggers[0]).toBe(
-      dependencyCreatedTrigger as (typeof dependencyTriggers)[number],
-    );
-    expect(dependencyTriggers[1]).toBe(
-      dependencyUpdatedTrigger as (typeof dependencyTriggers)[number],
-    );
-    expect(dependencyTriggers[2]).toBe(
-      dependencyDeletedTrigger as (typeof dependencyTriggers)[number],
-    );
-    expect(dependencyTriggers[3]).toBe(
       dependencyImpactPropagatedTrigger as (typeof dependencyTriggers)[number],
     );
   });

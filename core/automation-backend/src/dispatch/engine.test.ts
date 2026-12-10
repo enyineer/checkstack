@@ -10,6 +10,7 @@ import {
   makeFailingAction,
   makeRecordingAction,
   testPlugin,
+  recordedArtifactType,
 } from "./test-fixtures";
 import type { LoadedAutomation } from "./types";
 
@@ -186,7 +187,7 @@ describe("dispatch engine — action primitive", () => {
         config: new Versioned({ version: 1, schema: z.object({}) }),
         // Local artifact id; resolved against this plugin's namespace
         // (`test.recorded`) and keyed back by the local id.
-        consumes: ["recorded"],
+        consumes: [recordedArtifactType],
         execute: async (ctx) => {
           consumed.push(ctx.consumedArtifacts);
           return { success: true };

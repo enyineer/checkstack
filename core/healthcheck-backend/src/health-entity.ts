@@ -21,11 +21,11 @@
  *    automations keep firing), and
  *  - the `writeHealthEntity` helper called at every evaluation-write site.
  */
+import { entityKind } from "@checkstack/common";
 import { z } from "zod";
 import { SystemHealthStatusSchema } from "@checkstack/healthcheck-common";
 import type { AdvisoryLockService } from "@checkstack/backend-api";
 import type {
-  EntityChangeDeriver,
   EntityChangePayloadMapper,
   EntityHandle,
   EntityRead,
@@ -34,7 +34,7 @@ import type { HealthCheckService } from "./service";
 import { parseHealthEntityId } from "./health-entity-id";
 
 /** Entity kind id for the aggregated health (system rollup + per-environment). */
-export const HEALTH_ENTITY_KIND = "health";
+export const HEALTH_ENTITY_KIND = entityKind("health");
 
 /**
  * Reactive state subset surfaced as the entity view. The full aggregate
@@ -57,22 +57,6 @@ export const HealthEntityStateSchema = z.object({
 export type HealthEntityState = z.infer<typeof HealthEntityStateSchema>;
 
 /**
- * Qualified trigger event ids the health entity drives. These are the
- * TRIGGER qualifiedIds (`${pluginId}.${trigger.id}`) that automations store
- * in `trigger.event` and that Stage-1 routing matches on via
- * `findEnabledByTriggerEvent` — NOT the underlying hook ids. The healthcheck
- * triggers use underscore ids (`system_degraded`, …), so the deriver must
- * emit `healthcheck.system_degraded`, not the dotted hook id
- * `healthcheck.system.degraded`. (Verified against `automations.ts` trigger
- * ids + `trigger-subscriber.ts` which fires on `t.event === qualifiedId`.)
- */
-export const HEALTH_TRIGGER_EVENTS = {
-  degraded: "healthcheck.system_degraded",
-  healthy: "healthcheck.system_healthy",
-  healthChanged: "healthcheck.system_health_changed",
-} as const;
-
-/**
  * Read `status` off a serialized entity-state record (the change payload's
  * `prev` / `next` are plain JSON records, not the typed state).
  */
@@ -81,36 +65,6 @@ function readStatus(state: Record<string, unknown> | null): string | null {
   const status = state["status"];
   return typeof status === "string" ? status : null;
 }
-
-/**
- * Map a `health` entity change to the qualified trigger event id(s) the
- * existing automations match on. Reproduces the directional + umbrella emit
- * conditions that lived inline in `queue-executor.ts`:
- *  - recovery (→ healthy):  next === "healthy" && prev !== "healthy"
- *  - degradation:           prev === "healthy" && next !== "healthy"
- *  - umbrella (any change): prev !== next
- *
- * A create (`prev === null`) or tombstone (`next === null`) fires nothing —
- * there is no prior aggregate transition to react to, matching the old
- * behavior where the directional/umbrella hooks only emitted on a real
- * status transition of an already-tracked system.
- */
-export const deriveHealthTriggerEvents: EntityChangeDeriver = (changed) => {
-  const prev = readStatus(changed.prev);
-  const next = readStatus(changed.next);
-  if (prev === null || next === null) return [];
-  if (prev === next) return [];
-
-  const events: string[] = [];
-  if (next === "healthy") {
-    events.push(HEALTH_TRIGGER_EVENTS.healthy);
-  } else if (prev === "healthy") {
-    events.push(HEALTH_TRIGGER_EVENTS.degraded);
-  }
-  // Umbrella fires on every transition, alongside the directional event.
-  events.push(HEALTH_TRIGGER_EVENTS.healthChanged);
-  return events;
-};
 
 function readNumber(
   state: Record<string, unknown> | null,

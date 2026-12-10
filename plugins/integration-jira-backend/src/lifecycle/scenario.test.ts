@@ -24,7 +24,10 @@ import {
 } from "@checkstack/automation-common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
-import type { ActionDefinition } from "@checkstack/automation-backend";
+import {
+  defineArtifactType,
+  type ActionDefinition,
+} from "@checkstack/automation-backend";
 // Engine internals (not part of the package API) - test-only deep imports.
 import { createActionRegistry } from "@checkstack/automation-backend/src/action-registry";
 import { createTriggerRegistry } from "@checkstack/automation-backend/src/trigger-registry";
@@ -51,6 +54,12 @@ interface FakeIncident {
   updates: string[];
 }
 
+const incidentArtifact = defineArtifactType({
+  id: "incident",
+  label: "Incident",
+  schema: z.unknown(),
+});
+
 function createIncidentPlugin() {
   const incidents: FakeIncident[] = [];
   const byId = (id: string | undefined) => incidents.find((i) => i.id === id);
@@ -61,7 +70,7 @@ function createIncidentPlugin() {
   > = {
     id: "create",
     label: "Create incident",
-    produces: "incident",
+    produces: incidentArtifact,
     config: new Versioned({
       version: 1,
       schema: z.object({
@@ -99,7 +108,7 @@ function createIncidentPlugin() {
   const addUpdate: ActionDefinition<{ incidentId?: string; message: string }> = {
     id: "add_update",
     label: "Add incident update",
-    consumes: ["incident"],
+    consumes: [incidentArtifact],
     config: new Versioned({
       version: 1,
       schema: z.object({
@@ -118,7 +127,7 @@ function createIncidentPlugin() {
   const resolve: ActionDefinition<{ incidentId?: string; message?: string }> = {
     id: "resolve",
     label: "Resolve incident",
-    consumes: ["incident"],
+    consumes: [incidentArtifact],
     config: new Versioned({
       version: 1,
       schema: z.object({

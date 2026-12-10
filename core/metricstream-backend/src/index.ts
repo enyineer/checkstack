@@ -83,7 +83,7 @@ export default createBackendPlugin({
     // Configuration kind: a role on ANY linked system reads it; changing it needs
     // the Editor role on EVERY linked system.
     const metricstreamRegistration = env.registerResource(metricstreamResource, {
-      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+      inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(metricstreamCapabilities));
 

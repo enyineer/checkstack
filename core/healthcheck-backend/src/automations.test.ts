@@ -12,6 +12,7 @@ import {
   createHealthCheckActions,
   type HealthCheckActionDeps,
   healthCheckTriggers,
+  healthEntityTriggers,
   systemDegradedTrigger,
   systemHealthChangedTrigger,
   systemHealthyTrigger,
@@ -33,18 +34,14 @@ const ctxBase = {
 };
 
 describe("healthcheck triggers", () => {
-  it("exposes four triggers in a stable order", () => {
-    expect(healthCheckTriggers).toHaveLength(4);
+  it("exposes the three entity triggers and the hook-backed one in a stable order", () => {
+    expect(healthEntityTriggers).toEqual([
+      systemDegradedTrigger,
+      systemHealthyTrigger,
+      systemHealthChangedTrigger,
+    ]);
+    expect(healthCheckTriggers).toHaveLength(1);
     expect(healthCheckTriggers[0]).toBe(
-      systemDegradedTrigger as unknown as (typeof healthCheckTriggers)[number],
-    );
-    expect(healthCheckTriggers[1]).toBe(
-      systemHealthyTrigger as unknown as (typeof healthCheckTriggers)[number],
-    );
-    expect(healthCheckTriggers[2]).toBe(
-      systemHealthChangedTrigger as unknown as (typeof healthCheckTriggers)[number],
-    );
-    expect(healthCheckTriggers[3]).toBe(
       checkFailedTrigger as unknown as (typeof healthCheckTriggers)[number],
     );
   });

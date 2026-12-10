@@ -40,6 +40,7 @@ import {
 import type { Hook } from "./hooks";
 import { releaseDeletedGrants } from "./release-grants";
 import { emitProcedureSignals } from "./procedure-emits";
+import { assertNotGitOpsLocked, type GitOpsLockService } from "./gitops-lock";
 import type { Signal } from "@checkstack/signal-common";
 
 // =============================================================================
@@ -85,6 +86,12 @@ export interface RpcContext {
    * (some tests, scheduled jobs).
    */
   broadcastSignal?: BroadcastSignalFn;
+  /**
+   * Answers whether an object is GitOps-managed, so the framework can enforce a
+   * procedure's `meta.gitops` lock. Absent when the GitOps plugin is not
+   * loaded (nothing is locked then).
+   */
+  gitopsLock?: GitOpsLockService;
   /**
    * Inbound HTTP request headers (read-only view). Populated by the
    * `/api/*` and `/rest/*` Hono handlers in `core/backend`. Optional
@@ -239,9 +246,21 @@ export const autoAuthMiddleware = os.middleware(
     // A procedure that declares `emits` broadcasts its signal(s) once its
     // handler has succeeded, on the same terms.
     const emits = meta?.emits;
+    // A procedure that declares `gitops` is refused (FORBIDDEN) when the object
+    // it names is managed by a GitOps repository. The check runs here, after
+    // authorization succeeded (every path below reaches the handler only
+    // through `next`) and before the handler, so no handler repeats it.
+    const gitops = meta?.gitops;
     const next =
-      deletes || emits
+      deletes || emits || gitops
         ? (async (...args: Parameters<typeof rawNext>) => {
+            if (gitops) {
+              await assertNotGitOpsLocked({
+                gitops,
+                input,
+                lock: context.gitopsLock,
+              });
+            }
             const result = await rawNext(...args);
             if (deletes) {
               await releaseDeletedGrants({

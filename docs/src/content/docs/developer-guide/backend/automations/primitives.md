@@ -290,7 +290,7 @@ A filter the builder cannot represent (nested groups, comparing two fields, othe
 The `contains` filter returns `true` when a string contains the substring, or an array contains the value (loose `==` semantics). It never throws: a missing field or any other type yields `false`. Because a pipe binds looser than `&&` / `||`, wrap it in parentheses when combining it with other conditions.
 
 > [!NOTE]
-> Health lifecycle events use the underscore trigger ids `healthcheck.system_degraded` / `healthcheck.system_healthy` / `healthcheck.system_health_changed` (the qualified `${pluginId}.${triggerId}`). These are now driven by the reactive `health` entity's change deriver rather than a hook; the event ids are unchanged from an operator's point of view. See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).
+> Health lifecycle events use the underscore trigger ids `healthcheck.system_degraded` / `healthcheck.system_healthy` / `healthcheck.system_health_changed` (the qualified `${pluginId}.${triggerId}`). These are now driven by the triggers the reactive `health` entity declares rather than a hook; the event ids are unchanged from an operator's point of view. See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).
 
 ### for: dwell
 

@@ -7,6 +7,7 @@
  * the operator pasting the issue key — this is the "close-Jira-on-
  * incident-resolve" showcase flow.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned, type Logger } from "@checkstack/backend-api";
 import {
@@ -14,7 +15,6 @@ import {
   dryRunProblems,
   redactHeaders,
   type ActionDefinition,
-  type ArtifactTypeDefinition,
 } from "@checkstack/automation-backend";
 import {
   connectionStoreRef,
@@ -51,14 +51,12 @@ const jiraIssueDataSchema = z.object({
   status: z.string().optional().describe("Status name at creation time"),
 });
 
-export const jiraIssueArtifactType: ArtifactTypeDefinition<
-  z.infer<typeof jiraIssueDataSchema>
-> = {
+export const jiraIssueArtifactType = defineArtifactType({
   id: "issue",
   label: "Jira issue",
   description: "A Jira ticket created by an upstream action",
   schema: jiraIssueDataSchema,
-};
+});
 
 // ─── jira.issue_search artifact type ───────────────────────────────────
 
@@ -88,14 +86,12 @@ const jiraIssueSearchDataSchema = z.object({
  * an expression — reference the field directly, no `{{ }}`) so an automation
  * does not file a duplicate ticket.
  */
-export const jiraIssueSearchArtifactType: ArtifactTypeDefinition<
-  z.infer<typeof jiraIssueSearchDataSchema>
-> = {
+export const jiraIssueSearchArtifactType = defineArtifactType({
   id: "issue_search",
   label: "Jira issue search",
   description: "Result of a read-only Jira issue lookup",
   schema: jiraIssueSearchDataSchema,
-};
+});
 
 // ─── Action configs ────────────────────────────────────────────────────
 
@@ -431,7 +427,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
       version: 1,
       schema: jiraCreateIssueConfigSchema,
     }),
-    produces: "issue",
+    produces: jiraIssueArtifactType,
     // No network: the live-field coercion of fieldMappings needs Jira, so the
     // mappings are listed raw and checked when the step runs for real.
     dryRun: async ({ config, getService }) => {
@@ -561,8 +557,8 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
       version: 1,
       schema: jiraTransitionIssueConfigSchema,
     }),
-    consumes: ["issue"],
-    produces: "issue",
+    consumes: [jiraIssueArtifactType],
+    produces: jiraIssueArtifactType,
     // No network: whether the transition is available on the issue is only
     // known to Jira, so that check happens when the step runs for real.
     dryRun: async ({ config, consumedArtifacts, getService }) => {
@@ -659,7 +655,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
       version: 1,
       schema: jiraAddCommentConfigSchema,
     }),
-    consumes: ["issue"],
+    consumes: [jiraIssueArtifactType],
     dryRun: async ({ config, consumedArtifacts, getService }) => {
       const problems: string[] = [];
       const issueKey = resolveIssueKey(config.issueKey, consumedArtifacts);
@@ -738,7 +734,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
       version: 1,
       schema: jiraSearchIssuesConfigSchema,
     }),
-    produces: "issue_search",
+    produces: jiraIssueSearchArtifactType,
     // Searching is read-only but still a call to Jira, which a dry run never
     // makes: it shows the JQL and request instead of the matches.
     dryRun: async ({ config, getService }) => {

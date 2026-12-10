@@ -1,3 +1,4 @@
+import type { GitOpsLockService } from "./gitops-lock";
 import { createServiceRef } from "./service-ref";
 import type { RpcService } from "./rpc";
 import type { HealthCheckRegistry } from "./health-check";
@@ -107,6 +108,12 @@ export const coreServices = {
   secrets: createServiceRef<SecretsService>("core.secrets"),
   eventBus: createServiceRef<EventBus>("core.eventBus"),
   signalService: createServiceRef<SignalService>("core.signalService"),
+  /**
+   * Whether an object is managed by a GitOps repository. Provided by the
+   * GitOps plugin; the RPC pipeline reads it to enforce a procedure's
+   * `meta.gitops` lock. See {@link GitOpsLockService}.
+   */
+  gitopsLock: createServiceRef<GitOpsLockService>("core.gitopsLock"),
   wsRegistry: createServiceRef<WebSocketRouteRegistry>("core.wsRegistry"),
   cacheManager: createServiceRef<CacheManager>("core.cacheManager"),
   readinessRegistry: createServiceRef<ReadinessRegistry>(

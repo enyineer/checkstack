@@ -3,18 +3,15 @@ import type {
   EntityChanged,
   EntityHandle,
 } from "@checkstack/automation-backend";
+import { deriveEntityTriggerEvents } from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
   CATALOG_GROUP_ENTITY_KIND,
-  CATALOG_GROUP_TRIGGER_EVENTS,
   CATALOG_SYSTEM_ENTITY_KIND,
-  CATALOG_SYSTEM_TRIGGER_EVENTS,
   catalogSystemChangeToPayload,
   createCatalogGroupEntityRead,
   createCatalogSystemEntityRead,
-  deriveCatalogGroupTriggerEvents,
-  deriveCatalogSystemTriggerEvents,
   removeCatalogEntity,
   toCatalogGroupState,
   toCatalogSystemState,
@@ -24,11 +21,20 @@ import {
   type CatalogSystemState,
 } from "./catalog-entity";
 import {
+  catalogTriggers,
   systemCreatedTrigger,
   systemDeletedTrigger,
   systemUpdatedTrigger,
 } from "./automations";
 import type { EntityService } from "./services/entity-service";
+
+/** The trigger ids a `catalog-system` change fires (as Stage-1 routing derives them). */
+const deriveCatalogSystemTriggerEvents = (changed: EntityChanged) =>
+  deriveEntityTriggerEvents({
+    pluginId: "catalog",
+    triggers: catalogTriggers,
+    changed,
+  });
 
 function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
   return {
@@ -44,33 +50,22 @@ function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
   };
 }
 
-describe("CATALOG_SYSTEM_TRIGGER_EVENTS (must equal the trigger qualifiedIds)", () => {
-  it("emits the registered system trigger qualifiedIds, not the dotted hook ids", () => {
-    // The catalog system triggers have ids `created`/`updated`/`deleted`
-    // (pluginId `catalog`), so the deriver MUST emit `catalog.created` etc.,
-    // NOT the dotted hook ids `catalog.system.created`.
-    expect(CATALOG_SYSTEM_TRIGGER_EVENTS.created).toBe("catalog.created");
-    expect(CATALOG_SYSTEM_TRIGGER_EVENTS.updated).toBe("catalog.updated");
-    expect(CATALOG_SYSTEM_TRIGGER_EVENTS.deleted).toBe("catalog.deleted");
-  });
-});
-
-describe("deriveCatalogSystemTriggerEvents", () => {
+describe("catalog-system triggers (qualified ids a change fires)", () => {
   it("maps a create (prev === null) to system.created", () => {
     expect(
       deriveCatalogSystemTriggerEvents(
         change({ prev: null, next: { name: "n", description: null, metadata: {} } }),
       ),
-    ).toEqual([CATALOG_SYSTEM_TRIGGER_EVENTS.created]);
+    ).toEqual(["catalog.created"]);
   });
   it("maps a tombstone (next === null) to system.deleted", () => {
     expect(
       deriveCatalogSystemTriggerEvents(change({ next: null })),
-    ).toEqual([CATALOG_SYSTEM_TRIGGER_EVENTS.deleted]);
+    ).toEqual(["catalog.deleted"]);
   });
   it("maps a field update to system.updated", () => {
     expect(deriveCatalogSystemTriggerEvents(change())).toEqual([
-      CATALOG_SYSTEM_TRIGGER_EVENTS.updated,
+      "catalog.updated",
     ]);
   });
 });
@@ -113,38 +108,6 @@ describe("catalogSystemChangeToPayload — payloadSchema parity", () => {
     );
     const parsed = systemUpdatedTrigger.payloadSchema.parse(payload);
     expect(parsed.changedFields).toEqual(["name", "metadata"]);
-  });
-});
-
-describe("deriveCatalogGroupTriggerEvents", () => {
-  it("maps a create to group.created", () => {
-    expect(
-      deriveCatalogGroupTriggerEvents(
-        change({
-          kind: CATALOG_GROUP_ENTITY_KIND,
-          prev: null,
-          next: { name: "g", metadata: {} },
-        }),
-      ),
-    ).toEqual([CATALOG_GROUP_TRIGGER_EVENTS.created]);
-  });
-  it("maps a tombstone to group.deleted", () => {
-    expect(
-      deriveCatalogGroupTriggerEvents(
-        change({ kind: CATALOG_GROUP_ENTITY_KIND, next: null }),
-      ),
-    ).toEqual([CATALOG_GROUP_TRIGGER_EVENTS.deleted]);
-  });
-  it("fires nothing on a group update (no group.updated hook)", () => {
-    expect(
-      deriveCatalogGroupTriggerEvents(
-        change({
-          kind: CATALOG_GROUP_ENTITY_KIND,
-          prev: { name: "a", metadata: {} },
-          next: { name: "b", metadata: {} },
-        }),
-      ),
-    ).toEqual([]);
   });
 });
 

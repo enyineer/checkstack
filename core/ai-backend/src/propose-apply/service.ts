@@ -186,7 +186,7 @@ export function createProposeApplyService({
       rpcClient: RpcClient;
     }): Promise<ProposeResult> {
       const auditPrincipal = auditPrincipalOf(principal);
-      const tool = registry.getTool(toolName);
+      const tool = registry.findTool(toolName);
       if (!tool) {
         throw new ProposeApplyError("not_found", `Unknown tool: ${toolName}`);
       }
@@ -338,7 +338,7 @@ export function createProposeApplyService({
         throw new ProposeApplyError("expired", "Proposal token has expired.");
       }
 
-      const tool = registry.getTool(existing.toolName);
+      const tool = registry.findTool(existing.toolName);
       if (!tool) {
         throw new ProposeApplyError(
           "not_found",

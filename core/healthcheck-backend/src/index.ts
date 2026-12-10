@@ -78,7 +78,6 @@ import {
   HEALTH_ENTITY_KIND,
   HealthEntityStateSchema,
   createHealthEntityRead,
-  deriveHealthTriggerEvents,
   healthChangeToPayload,
   type HealthEntityState,
 } from "./health-entity";
@@ -97,6 +96,7 @@ import {
   assignmentArtifactType,
   createHealthCheckActions,
   healthCheckTriggers,
+  healthEntityTriggers,
 } from "./automations";
 import {
   registerHealthcheckGitOpsKinds,
@@ -116,7 +116,6 @@ import { createAutomationHealthStateProvider } from "./automation-health-state";
 import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
-import { GitOpsApi } from "@checkstack/gitops-common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { resolveRoute } from "@checkstack/common";
 import { setupRollupConsumer } from "./rollup-consumer";
@@ -143,12 +142,12 @@ export default createBackendPlugin({
     // one assigned only to private systems is hidden from global readers
     // without a team role.
     const healthCheckRegistration = env.registerResource(healthCheckResource, {
-      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+      inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(healthcheckCapabilities));
 
     env.registerInit({
-      clients: { catalog: CatalogApi, gitOps: GitOpsApi, incident: IncidentApi, maintenance: MaintenanceApi, notification: NotificationApi, satellite: SatelliteApi },
+      clients: { catalog: CatalogApi, incident: IncidentApi, maintenance: MaintenanceApi, notification: NotificationApi, satellite: SatelliteApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -163,7 +162,7 @@ export default createBackendPlugin({
         advisoryLock: coreServices.advisoryLock,
       },
       // Phase 2: Register router and setup worker
-      init: async ({ clients: { satellite: satelliteClient, catalog: catalogClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient, gitOps: gitOpsClient },
+      init: async ({ clients: { satellite: satelliteClient, catalog: catalogClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient },
         logger,
         database,
         healthCheckRegistry,
@@ -354,10 +353,7 @@ export default createBackendPlugin({
           kind: HEALTH_ENTITY_KIND,
           state: HealthEntityStateSchema,
           read: (ids) => createHealthEntityRead({ service })(ids),
-        });
-        entityPoint.registerChangeDeriver({
-          kind: HEALTH_ENTITY_KIND,
-          derive: deriveHealthTriggerEvents,
+          triggers: healthEntityTriggers,
           toPayload: healthChangeToPayload,
         });
         // Raw per-check samples + cursors are intentionally NON-reactive (§5):
@@ -553,7 +549,6 @@ export default createBackendPlugin({
           heartbeatReader,
           registry: healthCheckRegistry,
           collectorRegistry,
-          gitOpsClient,
           getEmitHook: () => storedEmitHook,
           cache,
           settings,

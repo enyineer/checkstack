@@ -23,24 +23,24 @@ ruleTester.run("no-unmanaged-entity-state", noUnmanagedEntityState, {
     // (a) A non-entity-shaped hook id is fine.
     {
       filename: BACKEND,
-      code: `const h = createHook("notification.delivered");`,
+      code: `const h = defineHook({ id: "notification.delivered" });`,
     },
     // (a) An entity-shaped hook id OUTSIDE a backend plugin is not flagged
     // (structural scope guard).
     {
       filename: NON_BACKEND,
-      code: `const h = createHook("incident.created");`,
+      code: `const h = defineHook({ id: "incident.created" });`,
     },
     // (a) An entity-shaped id explicitly allow-listed is suppressed.
     {
       filename: BACKEND,
-      code: `const h = createHook("auth.user.deleted");`,
+      code: `const h = defineHook({ id: "auth.user.deleted" });`,
       options: [{ allowedHookIds: ["auth.user.deleted"] }],
     },
     // (a) Non-literal id argument cannot be statically classified → ignored.
     {
       filename: BACKEND,
-      code: `const h = createHook(buildId());`,
+      code: `const h = defineHook({ id: buildId() });`,
     },
     // (b) Direct state-column write with an EMPTY denylist (the current-phase
     // default) is a no-op.
@@ -78,33 +78,33 @@ ruleTester.run("no-unmanaged-entity-state", noUnmanagedEntityState, {
     // (a) Each entity-change naming-shape suffix inside a backend plugin.
     {
       filename: BACKEND,
-      code: `const h = createHook("incident.created");`,
+      code: `const h = defineHook({ id: "incident.created" });`,
       errors: [{ messageId: "changeHook" }],
     },
     {
       filename: BACKEND,
-      code: `const h = createHook("incident.updated");`,
+      code: `const h = defineHook({ id: "incident.updated" });`,
       errors: [{ messageId: "changeHook" }],
     },
     {
       filename: BACKEND,
-      code: `const h = createHook("catalog.system.deleted");`,
+      code: `const h = defineHook({ id: "catalog.system.deleted" });`,
       errors: [{ messageId: "changeHook" }],
     },
     {
       filename: BACKEND,
-      code: `const h = createHook("healthcheck.system.health_changed");`,
+      code: `const h = defineHook({ id: "healthcheck.system.health_changed" });`,
       errors: [{ messageId: "changeHook" }],
     },
     {
       filename: BACKEND,
-      code: `const h = createHook("incident.resolved");`,
+      code: `const h = defineHook({ id: "incident.resolved" });`,
       errors: [{ messageId: "changeHook" }],
     },
-    // (a) Namespaced/member createHook (e.g. `hooks.createHook(...)`).
+    // (a) Namespaced/member defineHook (e.g. `hooks.defineHook(...)`).
     {
       filename: BACKEND,
-      code: `const h = api.createHook("maintenance.updated");`,
+      code: `const h = api.defineHook({ id: "maintenance.updated" });`,
       errors: [{ messageId: "changeHook" }],
     },
     // (b) Direct write to a denied former-state column via .set().

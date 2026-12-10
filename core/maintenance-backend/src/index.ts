@@ -40,7 +40,6 @@ import { createMaintenanceTimelineProvider } from "./triage-timeline";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
-  automationTriggerExtensionPoint,
   entityExtensionPoint,
   type EntityHandle,
 } from "@checkstack/automation-backend";
@@ -66,7 +65,6 @@ import {
 import {
   MAINTENANCE_ENTITY_KIND,
   createMaintenanceEntityRead,
-  deriveMaintenanceEvents,
   maintenanceChangeToPayload,
   maintenanceEntityStateSchema,
   type MaintenanceEntityState,
@@ -94,7 +92,7 @@ export default createBackendPlugin({
     // maintenance attached only to private systems is hidden from a global
     // reader without a team role.
     const maintenanceRegistration = env.registerResource(maintenanceResource, {
-      inherits: { parent: catalogSystemResource.type, kind: "operational" },
+      inherits: { parent: catalogSystemResource, kind: "operational" },
     });
     env.registerCapabilities(Object.values(maintenanceCapabilities));
     env.registerInit({
@@ -156,12 +154,6 @@ export default createBackendPlugin({
         // init onward).
         const entity = env.getExtensionPoint(entityExtensionPoint);
 
-        const automationTriggers = env.getExtensionPoint(
-          automationTriggerExtensionPoint,
-        );
-        for (const trigger of maintenanceTriggers) {
-          automationTriggers.register(trigger);
-        }
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
           .register(maintenanceArtifactType);
@@ -196,12 +188,9 @@ export default createBackendPlugin({
             kind: MAINTENANCE_ENTITY_KIND,
             state: maintenanceEntityStateSchema,
             read: (ids) => createMaintenanceEntityRead(maintenanceService)(ids),
+            triggers: maintenanceTriggers,
+            toPayload: maintenanceChangeToPayload,
           });
-        entity.registerChangeDeriver({
-          kind: MAINTENANCE_ENTITY_KIND,
-          derive: deriveMaintenanceEvents,
-          toPayload: maintenanceChangeToPayload,
-        });
 
 
         // Resolve/search maintenances by title for cross-plugin grant display

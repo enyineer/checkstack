@@ -1,8 +1,8 @@
 /**
  * Incident triggers + actions registered with the Automation platform.
  *
- * Triggers re-expose the existing incident hooks as automation entry
- * points; actions wrap the existing `IncidentService` methods so
+ * Triggers are declared here and attached to the `incident` entity (they fire
+ * on its changes); actions wrap the existing `IncidentService` methods so
  * operators can compose them into automation flows (e.g. "when an
  * incident is created, file a Jira ticket and post an update").
  *
@@ -10,6 +10,7 @@
  * `incidentId` — the dispatch engine uses it to scope artifact lookups
  * and to match `wait_for_trigger` waits against the same incident.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned, type EventBus } from "@checkstack/backend-api";
 import {
@@ -18,14 +19,13 @@ import {
 } from "@checkstack/catalog-common";
 import type {
   ActionDefinition,
-  ArtifactTypeDefinition,
+  EntityChanged,
   EntityHandle,
-  TriggerDefinition,
 } from "@checkstack/automation-backend";
 import {
+  defineEntityTrigger,
   dryRunPlan,
   dryRunProblems,
-  makeEntityDrivenTriggerSetup,
 } from "@checkstack/automation-backend";
 import {
   IncidentSeverityEnum,
@@ -81,28 +81,30 @@ const incidentResolvedPayloadSchema = z.object({
 
 // ─── Triggers ──────────────────────────────────────────────────────────
 
-// These triggers are ENTITY-DRIVEN (§10.1): the `incident` entity's change
-// deriver fires `incident.created/.updated/.resolved` via Stage-1 routing,
-// so they no longer subscribe to a hook. A no-op `setup` keeps them in the
-// editor's trigger catalog without re-introducing a hook.
-export const incidentCreatedTrigger: TriggerDefinition<
-  z.infer<typeof incidentCreatedPayloadSchema>
-> = {
+// These triggers are ENTITY-DRIVEN: the `incident` entity (see
+// `incident-entity.ts`) declares them, and `when` decides which changes fire
+// each one. Their qualified ids (`incident.created` / `.updated` /
+// `.resolved`) are what stored automations reference.
+
+/** Does this change flip the incident INTO `resolved`? */
+const becameResolved = (changed: EntityChanged): boolean =>
+  changed.next?.["status"] === "resolved" &&
+  changed.prev?.["status"] !== "resolved";
+
+export const incidentCreatedTrigger = defineEntityTrigger({
   id: "created",
   label: "Incident created",
   description: "Fires when a new incident is created",
   category: "Incidents",
   icon: "CircleAlert",
   payloadSchema: incidentCreatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof incidentCreatedPayloadSchema>
-  >(),
   contextKey: (p) => p.incidentId,
-};
+  when: (changed) => changed.prev === null && changed.next !== null,
+});
 
-export const incidentUpdatedTrigger: TriggerDefinition<
-  z.infer<typeof incidentUpdatedPayloadSchema>
-> = {
+// NOTE: a resolution fires only `incident.resolved`, never also the generic
+// `incident.updated`; a tombstone (delete) fires nothing.
+export const incidentUpdatedTrigger = defineEntityTrigger({
   id: "updated",
   label: "Incident updated",
   description:
@@ -110,37 +112,28 @@ export const incidentUpdatedTrigger: TriggerDefinition<
   category: "Incidents",
   icon: "CircleAlert",
   payloadSchema: incidentUpdatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof incidentUpdatedPayloadSchema>
-  >(),
   contextKey: (p) => p.incidentId,
-};
+  when: (changed) =>
+    changed.prev !== null && changed.next !== null && !becameResolved(changed),
+});
 
-export const incidentResolvedTrigger: TriggerDefinition<
-  z.infer<typeof incidentResolvedPayloadSchema>
-> = {
+export const incidentResolvedTrigger = defineEntityTrigger({
   id: "resolved",
   label: "Incident resolved",
   description: "Fires when an incident is marked as resolved",
   category: "Incidents",
   icon: "CircleCheck",
   payloadSchema: incidentResolvedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof incidentResolvedPayloadSchema>
-  >(),
   contextKey: (p) => p.incidentId,
-};
+  when: (changed) =>
+    changed.prev !== null && changed.next !== null && becameResolved(changed),
+});
 
-/**
- * All incident triggers as a heterogeneous list. Typed as
- * `TriggerDefinition<unknown>[]` so the array can be iterated in the
- * plugin entry without TypeScript collapsing the union to a single
- * payload shape.
- */
-export const incidentTriggers: TriggerDefinition<unknown>[] = [
-  incidentCreatedTrigger as TriggerDefinition<unknown>,
-  incidentUpdatedTrigger as TriggerDefinition<unknown>,
-  incidentResolvedTrigger as TriggerDefinition<unknown>,
+/** All incident triggers, in the order they are declared on the entity. */
+export const incidentTriggers = [
+  incidentCreatedTrigger,
+  incidentUpdatedTrigger,
+  incidentResolvedTrigger,
 ];
 
 // ─── incident artifact type ────────────────────────────────────────────
@@ -160,14 +153,12 @@ const incidentDataSchema = z.object({
   systemIds: z.array(z.string()),
 });
 
-export const incidentArtifactType: ArtifactTypeDefinition<
-  z.infer<typeof incidentDataSchema>
-> = {
+export const incidentArtifactType = defineArtifactType({
   id: "incident",
   label: "Incident",
   description: "An incident opened by an upstream automation action",
   schema: incidentDataSchema,
-};
+});
 
 // ─── Action configs ────────────────────────────────────────────────────
 
@@ -360,7 +351,7 @@ export function createIncidentActions(
       version: 1,
       schema: incidentCreateConfigSchema,
     }),
-    produces: "incident",
+    produces: incidentArtifactType,
     // Reads the systems (as the service account) and, with dedupe, the open
     // incident. Writes nothing and emits no lifecycle event.
     dryRun: async ({ config, rpcClient }) => {
@@ -457,7 +448,6 @@ export function createIncidentActions(
           // so SLO already reconciled it at its original creation.
           await emitIncidentLifecycleChanged({
             eventBus,
-            logger,
             payload: {
               incidentId: incident.id,
               systemIds: incident.systemIds,
@@ -491,7 +481,6 @@ export function createIncidentActions(
       logger.info(`Automation created incident ${incident.id}`);
       await emitIncidentLifecycleChanged({
         eventBus,
-        logger,
         payload: {
           incidentId: incident.id,
           systemIds: incident.systemIds,
@@ -524,7 +513,7 @@ export function createIncidentActions(
       version: 1,
       schema: incidentResolveConfigSchema,
     }),
-    consumes: ["incident"],
+    consumes: [incidentArtifactType],
     dryRun: async ({ config, consumedArtifacts }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) return dryRunProblems({ problems: [`${NO_INCIDENT_ERROR}.`] });
@@ -601,7 +590,6 @@ export function createIncidentActions(
       // incident-forced downtime — the defect this notifier fixes.
       await emitIncidentLifecycleChanged({
         eventBus,
-        logger,
         payload: {
           incidentId: incident.id,
           systemIds: incident.systemIds,
@@ -634,7 +622,7 @@ export function createIncidentActions(
       version: 1,
       schema: incidentAddUpdateConfigSchema,
     }),
-    consumes: ["incident"],
+    consumes: [incidentArtifactType],
     dryRun: async ({ config, consumedArtifacts }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) return dryRunProblems({ problems: [`${NO_INCIDENT_ERROR}.`] });
@@ -708,7 +696,6 @@ export function createIncidentActions(
       if (config.statusChange) {
         await emitIncidentLifecycleChanged({
           eventBus,
-          logger,
           payload: {
             incidentId,
             systemIds: captured.systemIds,
@@ -741,7 +728,7 @@ export function createIncidentActions(
       version: 1,
       schema: incidentUpdateStatusConfigSchema,
     }),
-    consumes: ["incident"],
+    consumes: [incidentArtifactType],
     dryRun: async ({ config, consumedArtifacts }) => {
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) return dryRunProblems({ problems: [`${NO_INCIDENT_ERROR}.`] });
@@ -811,7 +798,6 @@ export function createIncidentActions(
         config.status === "resolved" ? "resolved" : "updated";
       await emitIncidentLifecycleChanged({
         eventBus,
-        logger,
         payload: {
           incidentId,
           systemIds: captured.systemIds,

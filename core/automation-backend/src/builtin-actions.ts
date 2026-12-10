@@ -16,6 +16,7 @@
  *     even on a minimal install where the notification integration
  *     plugin hasn't been added.
  */
+import { defineArtifactType } from "./action-types";
 import { z } from "zod";
 import { configString, Versioned } from "@checkstack/backend-api";
 import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
@@ -100,13 +101,13 @@ const notifyUserArtifactSchema = z.object({
 
 export type NotifyUserArtifact = z.infer<typeof notifyUserArtifactSchema>;
 
-export const notifyUserArtifactType = {
+export const notifyUserArtifactType = defineArtifactType({
   id: "notify_user_result",
   label: "Notify user result",
   description:
     "Per-strategy outcome from a built-in `notify_user` automation action",
   schema: notifyUserArtifactSchema,
-} as const;
+});
 
 /**
  * `notify_user` - send a transactional notification to a specific user.
@@ -138,7 +139,7 @@ export const notifyUserAction: ActionDefinition<
   category: "Built-in",
   icon: "BellRing",
   config: new Versioned({ version: 1, schema: notifyUserConfigSchema }),
-  produces: "notify_user_result",
+  produces: notifyUserArtifactType,
   // Sends nothing: reports who WOULD be notified so the inputs can be checked.
   // The recipient's existence is not checked: the user directory is not
   // readable by a service account, so a bad id only surfaces on a real send.

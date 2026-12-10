@@ -11,6 +11,7 @@ import { z } from "zod";
 const GROUPS = {
   generate: [
     "generate:sdk",
+    "migrate:generate",
     "generate:docs-index",
     "generate:release-version",
     "generate:api-snapshots",
@@ -19,6 +20,7 @@ const GROUPS = {
   check: [
     "typecheck:references:check",
     "generate:sdk:check",
+    "check:migrations",
     "generate:docs-index:check",
     "generate:release-version:check",
     "check:manage-capabilities",

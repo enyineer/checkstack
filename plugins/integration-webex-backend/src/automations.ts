@@ -5,6 +5,7 @@
  * handled by the dispatch engine, so `config.markdown` is already the
  * final string by the time `execute` runs.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned, type Logger } from "@checkstack/backend-api";
 import {
@@ -41,12 +42,12 @@ const webexMessageDataSchema = z.object({
   roomId: z.string(),
 });
 
-export const webexMessageArtifactType = {
+export const webexMessageArtifactType = defineArtifactType({
   id: "message",
   label: "Webex message",
   description: "A message posted to a Webex room",
   schema: webexMessageDataSchema,
-} as const;
+});
 
 export const webexPostMessageConfigSchema = z.object({
   connectionId: configString({
@@ -150,7 +151,7 @@ export function createWebexActions(): ActionDefinition<unknown, unknown>[] {
       version: 1,
       schema: webexPostMessageConfigSchema,
     }),
-    produces: "message",
+    produces: webexMessageArtifactType,
     // Reads only the redacted connection (no credential resolution, no
     // network) and reports the request that would be sent.
     dryRun: async ({ config, getService }) => {

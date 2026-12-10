@@ -11,11 +11,11 @@ import {
 } from "@checkstack/satellite-common";
 import { resolveRoute } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
-import { ScriptPackagesApi } from "@checkstack/script-packages-common";
 import {
+  ScriptPackagesApi,
   scriptPackagesChangedHook,
   sandboxPolicyChangedHook,
-} from "@checkstack/script-packages-backend";
+} from "@checkstack/script-packages-common";
 import { resolveSatelliteRunSecrets } from "./run-secret-resolver";
 import {
   SatelliteCheckBridgeRegistryImpl,
@@ -30,7 +30,6 @@ import { ConfigRelay } from "./config-relay";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { registerSatelliteGitOpsKinds } from "./satellite-gitops-kinds";
 import {
-  automationTriggerExtensionPoint,
   entityExtensionPoint,
   withEntityWrite,
   type EntityHandle,
@@ -38,7 +37,6 @@ import {
 import {
   SATELLITE_CONNECTION_ENTITY_KIND,
   createSatelliteConnectionRead,
-  deriveSatelliteConnectionEvents,
   satelliteChangeToPayload,
   satelliteConnectionStateSchema,
   type SatelliteConnectionState,
@@ -126,19 +124,7 @@ export default createBackendPlugin({
         // editor's trigger catalog + payload-introspectable, and a `toPayload`
         // mapper makes the runtime `trigger.payload` match their `payloadSchema`
         // (mirroring incident / catalog / dependency / healthcheck).
-        const automationTriggers = env.getExtensionPoint(
-          automationTriggerExtensionPoint,
-        );
-        for (const trigger of satelliteTriggers) {
-          automationTriggers.register(trigger);
-        }
-
         const entity = env.getExtensionPoint(entityExtensionPoint);
-        entity.registerChangeDeriver({
-          kind: SATELLITE_CONNECTION_ENTITY_KIND,
-          derive: deriveSatelliteConnectionEvents,
-          toPayload: satelliteChangeToPayload,
-        });
         entity.declareNonReactiveState({
           table: "satellites",
           reason: "bookkeeping",
@@ -170,6 +156,8 @@ export default createBackendPlugin({
           kind: SATELLITE_CONNECTION_ENTITY_KIND,
           state: satelliteConnectionStateSchema,
           read: createSatelliteConnectionRead(service),
+          triggers: satelliteTriggers,
+          toPayload: satelliteChangeToPayload,
         });
 
         const router = createSatelliteRouter({

@@ -1,12 +1,7 @@
-import type { AccessRule, Actor } from "@checkstack/common";
+import { z } from "zod";
+import { defineHook, type AccessRule, type Actor } from "@checkstack/common";
 
-/**
- * Hook definition for type-safe event emission and subscription
- */
-export interface Hook<T = unknown> {
-  id: string;
-  _type?: T; // Phantom type for TypeScript inference
-}
+export { defineHook, type DefineHookInput, type Hook } from "@checkstack/common";
 
 /**
  * Envelope metadata that travels alongside every emitted hook payload,
@@ -22,32 +17,31 @@ export interface HookEventMeta {
 }
 
 /**
- * Create a typed hook
- */
-export function createHook<T>(id: string): Hook<T> {
-  return { id } as Hook<T>;
-}
-
-/**
  * Core platform hooks
  */
 export const coreHooks = {
   /**
    * Emitted when a plugin registers access rules
    */
-  accessRulesRegistered: createHook<{
-    pluginId: string;
-    accessRules: AccessRule[];
-  }>("core.accessRules.registered"),
+  accessRulesRegistered: defineHook({
+    id: "core.accessRules.registered",
+    payload: z.object({
+      pluginId: z.string(),
+      accessRules: z.array(z.custom<AccessRule>()),
+    }),
+  }),
 
   /**
    * Emitted when plugin configuration is updated
    */
-  configUpdated: createHook<{
-    pluginId: string;
-    key: string;
-    value: unknown;
-  }>("core.config.updated"),
+  configUpdated: defineHook({
+    id: "core.config.updated",
+    payload: z.object({
+      pluginId: z.string(),
+      key: z.string(),
+      value: z.unknown(),
+    }),
+  }),
 
   /**
    * Emitted when a user is deleted. Subscribe with `env.onUserDeleted`, which
@@ -55,16 +49,18 @@ export const coreHooks = {
    * schema. The id is the pre-1.0 `auth.user.deleted`, kept byte-identical so
    * queued deliveries survive an upgrade.
    */
-  userDeleted: createHook<{
-    userId: string;
-  }>("auth.user.deleted"),
+  userDeleted: defineHook({
+    id: "auth.user.deleted",
+    payload: z.object({ userId: z.string() }),
+  }),
 
   /**
    * Emitted when a plugin completes initialization (Phase 2)
    */
-  pluginInitialized: createHook<{
-    pluginId: string;
-  }>("core.plugin.initialized"),
+  pluginInitialized: defineHook({
+    id: "core.plugin.initialized",
+    payload: z.object({ pluginId: z.string() }),
+  }),
 
   /**
    * INSTANCE-LOCAL: Emitted once on THIS instance after every plugin's
@@ -74,44 +70,52 @@ export const coreHooks = {
    * emitLocal(); subscribe with `{ mode: "instance-local" }`. Not emitted for a
    * plugin installed at runtime (nothing is settling then).
    */
-  pluginsReady: createHook<Record<string, never>>("core.plugins.ready"),
+  pluginsReady: defineHook({
+    id: "core.plugins.ready",
+    payload: z.record(z.string(), z.never()),
+  }),
 
   /**
    * Distributed request to deregister a plugin.
    * All instances receive this and should perform local cleanup.
    * Emitted via broadcast mode.
    */
-  pluginDeregistrationRequested: createHook<{
-    pluginId: string;
-    deleteSchema: boolean;
-  }>("core.plugin.deregistration-requested"),
+  pluginDeregistrationRequested: defineHook({
+    id: "core.plugin.deregistration-requested",
+    payload: z.object({ pluginId: z.string(), deleteSchema: z.boolean() }),
+  }),
 
   /**
    * INSTANCE-LOCAL: Emitted BEFORE a plugin begins shutdown on THIS instance.
    * Use emitLocal() to emit this hook - it does NOT go through the Queue.
    * Listeners should perform cleanup that depends on cross-plugin services.
    */
-  pluginDeregistering: createHook<{
-    pluginId: string;
-    reason: "uninstall" | "disable" | "shutdown";
-  }>("core.plugin.deregistering"),
+  pluginDeregistering: defineHook({
+    id: "core.plugin.deregistering",
+    payload: z.object({
+      pluginId: z.string(),
+      reason: z.enum(["uninstall", "disable", "shutdown"]),
+    }),
+  }),
 
   /**
    * Emitted AFTER a plugin has been fully removed.
    * Use this for orphan cleanup (e.g., removing access rules from DB).
    * Should be emitted with work-queue mode for DB operations.
    */
-  pluginDeregistered: createHook<{
-    pluginId: string;
-  }>("core.plugin.deregistered"),
+  pluginDeregistered: defineHook({
+    id: "core.plugin.deregistered",
+    payload: z.object({ pluginId: z.string() }),
+  }),
 
   /**
    * Emitted when the platform is shutting down.
    * Gives plugins time to gracefully cleanup resources.
    */
-  platformShutdown: createHook<{
-    reason: "signal" | "error" | "manual";
-  }>("core.platform.shutdown"),
+  platformShutdown: defineHook({
+    id: "core.platform.shutdown",
+    payload: z.object({ reason: z.enum(["signal", "error", "manual"]) }),
+  }),
 
   // ─────────────────────────────────────────────────────────────────────────
   // Plugin Installation (Multi-Instance Coordination)
@@ -122,27 +126,29 @@ export const coreHooks = {
    * All instances receive this and should load the plugin into memory.
    * Emitted via broadcast mode.
    */
-  pluginInstallationRequested: createHook<{
-    pluginId: string;
-    pluginPath: string;
-  }>("core.plugin.installation-requested"),
+  pluginInstallationRequested: defineHook({
+    id: "core.plugin.installation-requested",
+    payload: z.object({ pluginId: z.string(), pluginPath: z.string() }),
+  }),
 
   /**
    * INSTANCE-LOCAL: Emitted when a plugin is being loaded on THIS instance.
    * Use emitLocal() to emit this hook - it does NOT go through the Queue.
    */
-  pluginInstalling: createHook<{
-    pluginId: string;
-  }>("core.plugin.installing"),
+  pluginInstalling: defineHook({
+    id: "core.plugin.installing",
+    payload: z.object({ pluginId: z.string() }),
+  }),
 
   /**
    * Emitted AFTER a plugin has been fully installed and loaded.
    * Use this for post-installation tasks (e.g., syncing to DB).
    * Should be emitted with work-queue mode for DB operations.
    */
-  pluginInstalled: createHook<{
-    pluginId: string;
-  }>("core.plugin.installed"),
+  pluginInstalled: defineHook({
+    id: "core.plugin.installed",
+    payload: z.object({ pluginId: z.string() }),
+  }),
 } as const;
 
 /**

@@ -17,6 +17,9 @@
       "path": "../common"
     },
     {
+      "path": "../drizzle-helper"
+    },
+    {
       "path": "../notification-common"
     },
     {

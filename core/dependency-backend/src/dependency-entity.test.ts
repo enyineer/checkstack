@@ -3,26 +3,34 @@ import type {
   EntityChanged,
   EntityHandle,
 } from "@checkstack/automation-backend";
+import { deriveEntityTriggerEvents } from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
   DEPENDENCY_EDGE_ENTITY_KIND,
-  DEPENDENCY_TRIGGER_EVENTS,
   DependencyEdgeStateSchema,
   createDependencyEntityRead,
   dependencyChangeToPayload,
-  deriveDependencyTriggerEvents,
   removeDependencyEdge,
   toDependencyEdgeState,
   writeDependencyEdge,
   type DependencyEdgeState,
 } from "./dependency-entity";
 import {
+  dependencyEntityTriggers,
   dependencyCreatedTrigger,
   dependencyDeletedTrigger,
   dependencyUpdatedTrigger,
 } from "./automations";
 import type { DependencyService } from "./services/dependency-service";
+
+/** The trigger ids a `dependency-edge` change fires (as Stage-1 routing derives them). */
+const deriveDependencyTriggerEvents = (changed: EntityChanged) =>
+  deriveEntityTriggerEvents({
+    pluginId: "dependency",
+    triggers: dependencyEntityTriggers,
+    changed,
+  });
 
 function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
   return {
@@ -101,16 +109,16 @@ describe("deriveDependencyTriggerEvents", () => {
           },
         }),
       ),
-    ).toEqual([DEPENDENCY_TRIGGER_EVENTS.created]);
+    ).toEqual(["dependency.created"]);
   });
   it("tombstone → dependency.deleted", () => {
     expect(deriveDependencyTriggerEvents(change({ next: null }))).toEqual([
-      DEPENDENCY_TRIGGER_EVENTS.deleted,
+      "dependency.deleted",
     ]);
   });
   it("update → dependency.updated", () => {
     expect(deriveDependencyTriggerEvents(change())).toEqual([
-      DEPENDENCY_TRIGGER_EVENTS.updated,
+      "dependency.updated",
     ]);
   });
 });

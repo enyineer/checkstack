@@ -13,6 +13,7 @@
  * native fetch), but every hop's host is re-validated and credentials are
  * dropped on a cross-origin hop.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import {
   configNumber,
@@ -165,6 +166,18 @@ export function buildWebhookRequest({
 /** Redirect hop budget, matching native `fetch`'s limit of 20. */
 const MAX_WEBHOOK_REDIRECTS = 20;
 
+export const webhookDeliveryArtifactType = defineArtifactType({
+  id: "delivery",
+  label: "Webhook delivery",
+  description: "Result of an HTTP delivery attempt",
+  schema: z.object({
+    url: z.string(),
+    status: z.number(),
+    externalId: z.string().optional(),
+    responseBody: z.string(),
+  }),
+});
+
 /**
  * Build the webhook send action. `lookupFn` / `fetchImpl` are injectable for
  * tests only; production uses {@link webhookSendAction} (system DNS + the
@@ -187,7 +200,7 @@ export function createWebhookSendAction({
       version: 1,
       schema: webhookSendConfigSchema,
     }),
-    produces: "delivery",
+    produces: webhookDeliveryArtifactType,
     // No network: validates the config and reports the exact request.
     dryRun: async ({ config }) => {
       const problems: string[] = [];
@@ -317,14 +330,3 @@ export const webhookSendAction: ActionDefinition<
   WebhookDeliveryArtifact
 > = createWebhookSendAction();
 
-export const webhookDeliveryArtifactType = {
-  id: "delivery",
-  label: "Webhook delivery",
-  description: "Result of an HTTP delivery attempt",
-  schema: z.object({
-    url: z.string(),
-    status: z.number(),
-    externalId: z.string().optional(),
-    responseBody: z.string(),
-  }),
-} as const;

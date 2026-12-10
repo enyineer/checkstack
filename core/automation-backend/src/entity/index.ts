@@ -5,10 +5,15 @@
  * entity-change event (§6.1).
  */
 export { entityExtensionPoint } from "./extension-point";
+export type { EntityExtensionPoint } from "./extension-point";
+export {
+  defineEntityTrigger,
+  deriveEntityTriggerEvents,
+} from "./entity-triggers";
 export type {
-  EntityExtensionPoint,
-  RegisterChangeDeriver,
-} from "./extension-point";
+  AnyEntityTriggerSpec,
+  EntityTriggerSpec,
+} from "./entity-triggers";
 export {
   createChangeDeriverRegistry,
 } from "./change-derivers";

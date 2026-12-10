@@ -10,6 +10,7 @@ import type {
   InheritanceKind,
   PluginMetadata,
   ResourceDefinition,
+  ResourceType,
   ResourceLevels,
 } from "@checkstack/common";
 import type { ResourceResolver } from "./resource-resolver";
@@ -122,8 +123,12 @@ export interface RegisterResourceOptions {
    * {@link ResourceRegistration.provide} (they need the database).
    */
   inherits?: {
-    /** The parent type, e.g. `catalogSystem.type`. */
-    parent: string;
+    /**
+     * The parent resource: its definition (`catalogSystemResource`), or, for a
+     * platform package that must not import the owning domain's `*-common`, a
+     * `foreignResourceType({ qualified })`. Never a bare string.
+     */
+    parent: ResourceDefinition | ResourceType;
     kind: InheritanceKind;
   };
 }

@@ -29,6 +29,7 @@
  *     `state.<kind>.<id>` or `health.systems[<id>]` / `health.system`.
  *   - `and` / `or` / `not` combinators recurse into their operands.
  */
+import { entityKind } from "@checkstack/common";
 import {
   parseCondition,
   type Expr,
@@ -36,7 +37,7 @@ import {
 import type { Condition } from "@checkstack/automation-common";
 
 /** The entity kind the rich `health.*` scope snapshot maps to. */
-export const HEALTH_ENTITY_KIND = "health";
+export const HEALTH_ENTITY_KIND = entityKind("health");
 
 /** A single extracted dependency. `id === "*"` is the kind-level wildcard. */
 export interface WakeRef {

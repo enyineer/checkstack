@@ -7,6 +7,7 @@
  * (the write runs inside `apply`); these tests assert the mutate is keyed by
  * maintenance id and `apply` returns the §10.2 entity shape.
  */
+import { entityKind } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import type {
@@ -54,7 +55,7 @@ function makeEntityHandle(): EntityHandle<MaintenanceEntityState> & {
   const mutates: RecordedMutate[] = [];
   const removes: string[] = [];
   return {
-    kind: "maintenance",
+    kind: entityKind("maintenance"),
     mutates,
     removes,
     async mutate(input) {

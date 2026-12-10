@@ -39,7 +39,6 @@ This will create a complete plugin structure with:
 plugins/myfeature-backend/
 ├── .changeset/
 │   └── initial.md              # Version changeset
-├── drizzle.config.ts           # Drizzle Kit configuration
 ├── package.json                # Dependencies
 ├── tsconfig.json               # TypeScript config
 ├── README.md                   # Documentation
@@ -82,10 +81,10 @@ export const myItems = pgTable("items", {
 After modifying the schema:
 
 ```bash
-bun run drizzle-kit generate
+bun run generate
 ```
 
-This creates a migration in the `migrations/` directory.
+This creates the next migration in the `drizzle/` directory.
 
 ### 4. Implement Business Logic
 
@@ -1081,25 +1080,25 @@ See Monorepo Tooling for more information.
 
 ### Configure Drizzle
 
-**drizzle.config.ts:**
+There is no `drizzle.config.ts` to write. Every backend generates migrations with the one shared config of `@checkstack/drizzle-helper`: the schema is `src/schema.ts`, the output folder is `drizzle/`. Add the helper and drizzle-kit as dev dependencies and expose its bin as the `generate` script:
 
-```typescript
-import { defineConfig } from "drizzle-kit";
-
-export default defineConfig({
-  schema: "./src/schema.ts",
-  dialect: "postgresql",
-  out: "./drizzle",
-});
+```json
+{
+  "scripts": { "generate": "checkstack-migrate-generate" },
+  "devDependencies": {
+    "@checkstack/drizzle-helper": "workspace:*",
+    "drizzle-kit": "^0.31.10"
+  }
+}
 ```
 
 ### Generate Migrations
 
 ```bash
-bun run drizzle-kit generate
+bun run generate
 ```
 
-This creates migration files in `./drizzle/`.
+This creates migration files in `./drizzle/`. From the repository root, `bun run migrate:generate` does the same for every package and `bun run check:migrations` fails when any schema is ahead of its migrations.
 
 ### Automatic Migration
 

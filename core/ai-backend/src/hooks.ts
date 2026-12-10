@@ -1,10 +1,17 @@
-import { createHook } from "@checkstack/backend-api";
-import type { AiToolEffect } from "@checkstack/ai-common";
+import { defineHook } from "@checkstack/backend-api";
+import { AiToolEffectSchema } from "@checkstack/ai-common";
+import { z } from "zod";
 
 /**
  * Status reached by a tool call when the {@link aiHooks.toolCalled} hook fires.
  */
-export type AiToolCalledStatus = "proposed" | "applied" | "executed" | "failed";
+export const AiToolCalledStatusSchema = z.enum([
+  "proposed",
+  "applied",
+  "executed",
+  "failed",
+]);
+export type AiToolCalledStatus = z.infer<typeof AiToolCalledStatusSchema>;
 
 /**
  * Payload for the {@link aiHooks.toolCalled} event.
@@ -14,14 +21,15 @@ export type AiToolCalledStatus = "proposed" | "applied" | "executed" | "failed";
  * because they may carry PII or secrets (§10). Subscribers (notifications,
  * anomaly-context, etc.) react to the fact of a call, not its contents.
  */
-export interface AiToolCalledPayload {
-  principalKind: "user" | "application";
-  principalId: string;
-  transport: "chat" | "mcp" | "automation";
-  toolName: string;
-  effect: AiToolEffect;
-  status: AiToolCalledStatus;
-}
+export const AiToolCalledPayloadSchema = z.object({
+  principalKind: z.enum(["user", "application"]),
+  principalId: z.string(),
+  transport: z.enum(["chat", "mcp", "automation"]),
+  toolName: z.string(),
+  effect: AiToolEffectSchema,
+  status: AiToolCalledStatusSchema,
+});
+export type AiToolCalledPayload = z.infer<typeof AiToolCalledPayloadSchema>;
 
 /**
  * AI platform hooks. Emitted on the shared event bus so subscribers on every
@@ -29,5 +37,8 @@ export interface AiToolCalledPayload {
  */
 export const aiHooks = {
   /** Emitted for every tool invocation (propose / apply / read). */
-  toolCalled: createHook<AiToolCalledPayload>("ai.toolCalled"),
+  toolCalled: defineHook({
+    id: "ai.toolCalled",
+    payload: AiToolCalledPayloadSchema,
+  }),
 };

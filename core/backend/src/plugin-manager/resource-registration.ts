@@ -4,6 +4,7 @@ import {
   type CapabilityDefinition,
   type PluginMetadata,
   type ResourceDefinition,
+  type ResourceType,
   type ResourceLevels,
 } from "@checkstack/common";
 import type {
@@ -167,9 +168,18 @@ function publish({
   if (options.inherits && runtime?.links) {
     target.inheritance.register({
       childType: resource.type,
-      parentType: options.inherits.parent,
+      parentType: parentTypeOf({ parent: options.inherits.parent }),
       kind: options.inherits.kind,
       ...runtime.links,
     });
   }
+}
+
+/** The qualified resource type of an `inherits.parent` (a definition or a branded type). */
+function parentTypeOf({
+  parent,
+}: {
+  parent: ResourceDefinition | ResourceType;
+}): ResourceType {
+  return typeof parent === "string" ? parent : parent.type;
 }

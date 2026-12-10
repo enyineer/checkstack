@@ -1,4 +1,5 @@
-import { createHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/backend-api";
+import { z } from "zod";
 
 /**
  * Catalog cross-plugin hooks.
@@ -19,7 +20,8 @@ export const catalogHooks = {
    * Plugins that store a bare environment id (the log, metric and trace
    * streams) subscribe in work-queue mode to clear the dangling reference.
    */
-  environmentDeleted: createHook<{ environmentId: string }>(
-    "catalog.environment.removed",
-  ),
+  environmentDeleted: defineHook({
+    id: "catalog.environment.removed",
+    payload: z.object({ environmentId: z.string() }),
+  }),
 } as const;

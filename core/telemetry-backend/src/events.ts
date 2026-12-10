@@ -1,4 +1,5 @@
-import { createHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/backend-api";
+import { z } from "zod";
 
 /**
  * Backend event-bus hook: a REQUEST for every pod to reconcile the pod-local
@@ -15,15 +16,18 @@ import { createHook } from "@checkstack/backend-api";
  * entity-change suffix convention. Delivery is at-least-once and asynchronous; a
  * manager's own boot reconcile is the backstop if the bus is delayed.
  */
-export interface TelemetrySourceReconcilePayload {
-  sourceId: string;
-  reason: "created" | "updated" | "deleted";
-}
+export const TelemetrySourceReconcilePayloadSchema = z.object({
+  sourceId: z.string(),
+  reason: z.enum(["created", "updated", "deleted"]),
+});
+export type TelemetrySourceReconcilePayload = z.infer<
+  typeof TelemetrySourceReconcilePayloadSchema
+>;
 
-export const telemetrySourceReconcileHook =
-  createHook<TelemetrySourceReconcilePayload>(
-    "telemetry.source.reconcile-requested",
-  );
+export const telemetrySourceReconcileHook = defineHook({
+  id: "telemetry.source.reconcile-requested",
+  payload: TelemetrySourceReconcilePayloadSchema,
+});
 
 /**
  * Backend event-bus hook: a push-mode instance's cached ingest verdict must be
@@ -46,15 +50,18 @@ export const telemetrySourceReconcileHook =
  * to its `IngestAuthenticator` caches. Delivery is at-least-once; the 60s
  * positive-cache TTL bounds the stale window if a "revoked" event is lost.
  */
-export interface TelemetryPushTokenInvalidatedPayload {
-  sourceTypeId: string;
-  sourceId: string;
+export const TelemetryPushTokenInvalidatedPayloadSchema = z.object({
+  sourceTypeId: z.string(),
+  sourceId: z.string(),
   /** sha256 hex of the affected token (never the token itself). */
-  tokenHash: string;
-  reason: "minted" | "revoked";
-}
+  tokenHash: z.string(),
+  reason: z.enum(["minted", "revoked"]),
+});
+export type TelemetryPushTokenInvalidatedPayload = z.infer<
+  typeof TelemetryPushTokenInvalidatedPayloadSchema
+>;
 
-export const telemetryPushTokenInvalidatedHook =
-  createHook<TelemetryPushTokenInvalidatedPayload>(
-    "telemetry.push-token.invalidated",
-  );
+export const telemetryPushTokenInvalidatedHook = defineHook({
+  id: "telemetry.push-token.invalidated",
+  payload: TelemetryPushTokenInvalidatedPayloadSchema,
+});

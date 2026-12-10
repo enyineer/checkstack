@@ -77,7 +77,7 @@ export {
   isInternalSecretName,
 } from "./internal-secrets";
 export {
-  SECRETS_CHANGED_HOOK_ID,
+  secretsChangedHook,
   secretsChangedPayloadSchema,
   type SecretsChangedPayload,
 } from "./hooks";

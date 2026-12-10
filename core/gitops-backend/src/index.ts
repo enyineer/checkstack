@@ -22,16 +22,15 @@ import type {
 } from "@checkstack/gitops-common";
 import { createEntityKindRegistry } from "./kind-registry";
 import { createGitOpsRouter } from "./router";
+import { createGitOpsLockService } from "./lock-service";
 import { createSchemasHandler } from "./schemas-handler";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { buildGitopsGuidance } from "./ai/guidance";
 import { createSyncWorker, scheduleExistingProviders } from "./sync/sync-worker";
 import { bindSyncEventListener } from "./sync/provenance-events";
 import { gitopsHooks } from "./hooks";
-import {
-  secretReferenceExtensionPoint,
-  secretsChangedHook,
-} from "@checkstack/secrets-backend";
+import { secretReferenceExtensionPoint } from "@checkstack/secrets-backend";
+import { secretsChangedHook } from "@checkstack/secrets-common";
 import {
   createGitOpsSecretReferenceContributor,
 } from "./secret-usage-contributor";
@@ -127,6 +126,12 @@ export default createBackendPlugin({
 
         const db = database as SafeDatabase<typeof schema>;
 
+        // The lock every `meta.gitops` procedure is checked against.
+        env.registerService(
+          coreServices.gitopsLock,
+          createGitOpsLockService({ getDb: () => db }),
+        );
+
         // Report repository-managed entities that reference secrets to the
         // Secrets platform's "Used by" view (secrets.getSecretUsage).
         env
@@ -202,9 +207,8 @@ export default createBackendPlugin({
 
         // Tell subscribers (the system hub) when a sync-history event lands.
         bindSyncEventListener((event) => {
-          void emitHook(gitopsHooks.syncEventRecorded, event).catch((error) => {
-            logger.warn(`gitops sync event hook failed: ${String(error)}`);
-          });
+          // `syncEventRecorded` is `bestEffort`: the bus logs a failed delivery.
+          void emitHook(gitopsHooks.syncEventRecorded, event);
         });
         const registeredKinds = kindRegistry.getKinds();
         logger.debug(

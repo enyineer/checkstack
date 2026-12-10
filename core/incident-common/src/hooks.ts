@@ -1,12 +1,12 @@
 import { z } from "zod";
+import { defineHook } from "@checkstack/common";
 
 /**
  * Hook id fired on EVERY incident lifecycle change (create, update — including a
  * health override added / changed / cleared —, resolve, delete, and the
- * auto-incident create/resolve paths). The actual `Hook` object is created in
- * `@checkstack/incident-backend` (via `createHook` from
- * `@checkstack/backend-api`); only the id + payload shape live here so backend
- * consumers can reference them WITHOUT depending on `incident-backend`.
+ * auto-incident create/resolve paths). The hook is defined here (a hook is data:
+ * id + payload schema) so the emitter (`incident-backend`) and every backend
+ * consumer share ONE definition WITHOUT depending on `incident-backend`.
  *
  * Unlike the reactive `incident` entity change (whose state is only
  * `{ status, severity, systemIds }`, so an override-only edit is a no-op that
@@ -14,8 +14,6 @@ import { z } from "zod";
  * `@checkstack/slo-backend`) subscribe with `work-queue` delivery to reconcile
  * per-system state — including closing SLO downtime when an override is cleared.
  */
-export const INCIDENT_LIFECYCLE_CHANGED_HOOK_ID = "incident.lifecycle.changed";
-
 /**
  * What happened to the incident. Mirrors the `INCIDENT_UPDATED` realtime signal
  * so both are emitted from the same lifecycle sites with the same payload.
@@ -42,3 +40,11 @@ export const incidentLifecycleChangedPayloadSchema = z.object({
 export type IncidentLifecycleChangedPayload = z.infer<
   typeof incidentLifecycleChangedPayloadSchema
 >;
+
+export const incidentLifecycleChangedHook = defineHook({
+  id: "incident.lifecycle.changed",
+  payload: incidentLifecycleChangedPayloadSchema,
+  // The incident write is already committed when this fires; consumers
+  // reconcile on the next lifecycle event.
+  bestEffort: true,
+});

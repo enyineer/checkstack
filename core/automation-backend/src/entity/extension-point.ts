@@ -1,31 +1,7 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
 
 import type { DeclareNonReactiveState, DefineEntity } from "./define-entity";
-import type {
-  EntityChangeDeriver,
-  EntityChangePayloadMapper,
-} from "./change-derivers";
 import type { OnEntityChanged } from "./on-entity-changed";
-
-/**
- * Register a per-kind trigger-event deriver (reactive automation engine §7,
- * Stage-1 routing). A domain (Phase 4) maps "this entity kind changed like
- * THIS" → the qualified trigger event id(s) it should fire; Stage 1 unions
- * the results and fans out to the enabled automations referencing them.
- *
- * `toPayload`, when supplied, maps a change of this kind to the DOMAIN-named
- * `trigger.payload` shape the kind's triggers declare via `payloadSchema`
- * (incident `incidentId`, health `systemId` / `previousStatus`, …). Stage-2
- * uses it so operator filters/templates reading `trigger.payload.incidentId`
- * etc. resolve correctly; without it Stage-2 falls back to the generic
- * `{ kind, id, prev, next, delta, ...next }` shape. At most one mapper per
- * kind (a second distinct mapper throws).
- */
-export type RegisterChangeDeriver = (input: {
-  kind: string;
-  derive: EntityChangeDeriver;
-  toPayload?: EntityChangePayloadMapper;
-}) => void;
 
 /**
  * The `automation.entity` extension point — the single typed path to
@@ -37,18 +13,18 @@ export type RegisterChangeDeriver = (input: {
  * automation-backend registers the impl.
  *
  * - `defineEntity` — declare an entity kind + get its typed mutation handle.
+ *   Its `triggers` / `toPayload` describe the automation triggers the entity's
+ *   changes fire; the extension point registers them and derives Stage-1
+ *   routing from them (see `entity-triggers.ts`).
  * - `declareNonReactiveState` — annotate intentionally non-reactive data
  *   (§5, §15.6) so enforcement can be strict on everything unmarked.
  * - `onEntityChanged` — subscribe to ANOTHER domain's entity changes without
  *   touching the internal `ENTITY_CHANGED` hook (§6.1 design decision).
- * - `registerChangeDeriver` — map a kind's change to the trigger event id(s)
- *   Stage-1 routing fans out (Phase 4 supplies the per-domain derivers).
  */
 export interface EntityExtensionPoint {
   defineEntity: DefineEntity;
   declareNonReactiveState: DeclareNonReactiveState;
   onEntityChanged: OnEntityChanged;
-  registerChangeDeriver: RegisterChangeDeriver;
 }
 
 export const entityExtensionPoint = createExtensionPoint<EntityExtensionPoint>(

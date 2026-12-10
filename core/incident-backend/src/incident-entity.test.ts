@@ -3,14 +3,13 @@ import type {
   EntityChanged,
   EntityHandle,
 } from "@checkstack/automation-backend";
+import { deriveEntityTriggerEvents } from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
   INCIDENT_ENTITY_KIND,
-  INCIDENT_TRIGGER_EVENTS,
   IncidentEntityStateSchema,
   createIncidentEntityRead,
-  deriveIncidentTriggerEvents,
   incidentChangeToPayload,
   removeIncidentEntity,
   toIncidentEntityState,
@@ -18,11 +17,20 @@ import {
   type IncidentEntityState,
 } from "./incident-entity";
 import {
+  incidentTriggers,
   incidentCreatedTrigger,
   incidentResolvedTrigger,
   incidentUpdatedTrigger,
 } from "./automations";
 import type { IncidentService } from "./service";
+
+/** The trigger ids an `incident` change fires (as Stage-1 routing derives them). */
+const deriveIncidentTriggerEvents = (changed: EntityChanged) =>
+  deriveEntityTriggerEvents({
+    pluginId: "incident",
+    triggers: incidentTriggers,
+    changed,
+  });
 
 function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
   return {
@@ -47,7 +55,7 @@ describe("deriveIncidentTriggerEvents", () => {
           next: { status: "investigating", severity: "minor", systemIds: ["a"] },
         }),
       ),
-    ).toEqual([INCIDENT_TRIGGER_EVENTS.created]);
+    ).toEqual(["incident.created"]);
   });
 
   it("transition to resolved → incident.resolved", () => {
@@ -58,12 +66,12 @@ describe("deriveIncidentTriggerEvents", () => {
           next: { status: "resolved", severity: "major", systemIds: ["a"] },
         }),
       ),
-    ).toEqual([INCIDENT_TRIGGER_EVENTS.resolved]);
+    ).toEqual(["incident.resolved"]);
   });
 
   it("non-resolve field change → incident.updated", () => {
     expect(deriveIncidentTriggerEvents(change())).toEqual([
-      INCIDENT_TRIGGER_EVENTS.updated,
+      "incident.updated",
     ]);
   });
 
@@ -75,7 +83,7 @@ describe("deriveIncidentTriggerEvents", () => {
           next: { status: "investigating", severity: "major", systemIds: ["a"] },
         }),
       ),
-    ).toEqual([INCIDENT_TRIGGER_EVENTS.updated]);
+    ).toEqual(["incident.updated"]);
   });
 
   it("tombstone → no event (no incident.deleted)", () => {

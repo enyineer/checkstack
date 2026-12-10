@@ -1,3 +1,4 @@
+import { entityKind } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 
@@ -20,7 +21,7 @@ describe("entity registry — validation (§6.3)", () => {
   it("rejects a missing/empty kind", () => {
     const reg = makeRegistry();
     expect(() =>
-      reg.defineEntity({ kind: "   ", state: stateSchema, read: emptyRead }),
+      reg.defineEntity({ kind: entityKind("   "), state: stateSchema, read: emptyRead }),
     ).toThrow(/non-empty string/);
   });
 
@@ -28,7 +29,7 @@ describe("entity registry — validation (§6.3)", () => {
     const reg = makeRegistry();
     expect(() =>
       reg.defineEntity({
-        kind: "bad",
+        kind: entityKind("bad"),
         // @ts-expect-error — deliberately not a z.object
         state: z.string(),
         read: emptyRead,
@@ -38,10 +39,10 @@ describe("entity registry — validation (§6.3)", () => {
 
   it("rejects a duplicate kind (globally unique)", () => {
     const reg = makeRegistry();
-    reg.defineEntity({ kind: "incident", state: stateSchema, read: emptyRead });
+    reg.defineEntity({ kind: entityKind("incident"), state: stateSchema, read: emptyRead });
     expect(() =>
       reg.defineEntity({
-        kind: "incident",
+        kind: entityKind("incident"),
         state: stateSchema,
         read: emptyRead,
       }),
@@ -52,14 +53,14 @@ describe("entity registry — validation (§6.3)", () => {
     const reg = makeRegistry();
     expect(() =>
       // @ts-expect-error — `read` is required in Model B
-      reg.defineEntity({ kind: "incident", state: stateSchema }),
+      reg.defineEntity({ kind: entityKind("incident"), state: stateSchema }),
     ).toThrow(/`read` must be a function/);
   });
 
   it("tracks registered kinds in order", () => {
     const reg = makeRegistry();
-    reg.defineEntity({ kind: "a", state: stateSchema, read: emptyRead });
-    reg.defineEntity({ kind: "b", state: stateSchema, read: emptyRead });
+    reg.defineEntity({ kind: entityKind("a"), state: stateSchema, read: emptyRead });
+    reg.defineEntity({ kind: entityKind("b"), state: stateSchema, read: emptyRead });
     expect(reg.getKinds()).toEqual(["a", "b"]);
   });
 });
@@ -87,7 +88,7 @@ describe("entity registry — store binding", () => {
     const reg = makeRegistry();
     const store = createFakeEntityStore();
     const handle = reg.defineEntity({
-      kind: "incident",
+      kind: entityKind("incident"),
       state: stateSchema,
       read: store.readFor("incident"),
     });
@@ -107,7 +108,7 @@ describe("entity registry — store binding", () => {
     const reg = makeRegistry();
     const store = createFakeEntityStore();
     const handle = reg.defineEntity({
-      kind: "incident",
+      kind: entityKind("incident"),
       state: stateSchema,
       read: store.readFor("incident"),
     });
@@ -134,7 +135,7 @@ describe("entity registry — Model B read + entityResolverFor", () => {
     const reg = makeRegistry();
     expect(() =>
       reg.defineEntity({
-        kind: "incident",
+        kind: entityKind("incident"),
         state: incidentSchema,
         // @ts-expect-error — deliberately not a function
         read: 42,
@@ -149,7 +150,7 @@ describe("entity registry — Model B read + entityResolverFor", () => {
       for (const id of ids) out[id] = { status: "open", severity: "high" };
       return out;
     };
-    reg.defineEntity({ kind: "incident", state: incidentSchema, read });
+    reg.defineEntity({ kind: entityKind("incident"), state: incidentSchema, read });
     const resolver = reg.entityResolverFor("incident");
     expect(resolver).toBeDefined();
     expect(await resolver!(["inc-1"])).toEqual({
@@ -161,7 +162,7 @@ describe("entity registry — Model B read + entityResolverFor", () => {
     const reg = makeRegistry();
     const store = createFakeEntityStore();
     reg.defineEntity({
-      kind: "health",
+      kind: entityKind("health"),
       state: incidentSchema,
       read: store.readFor("health"),
     });

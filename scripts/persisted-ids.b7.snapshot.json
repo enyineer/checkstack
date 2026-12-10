@@ -1,0 +1,665 @@
+{
+ "migrations": {
+  "core/ai-backend": {
+   "files": [
+    "0000_productive_jackpot.sql",
+    "0001_puzzling_purple_man.sql",
+    "0002_sparkling_paper_doll.sql",
+    "0003_married_senator_kelly.sql",
+    "0004_crazy_miek.sql",
+    "0005_tearful_randall_flagg.sql",
+    "0006_normal_husk.sql",
+    "0007_workable_slayback.sql",
+    "0008_cuddly_chronomancer.sql",
+    "0009_outgoing_thunderbolt.sql",
+    "0010_robust_wildside.sql"
+   ],
+   "sha": "c43384a741983b7de60c15200a4c462ed4c5927a0981e1d4da0b2a4a91337129"
+  },
+  "core/announcement-backend": {
+   "files": [
+    "0000_cooing_onslaught.sql",
+    "0001_typical_omega_red.sql"
+   ],
+   "sha": "e27472e8b050aa1679e584c16010e9c6d0d6038b2b79a0859c690f8b44e691fb"
+  },
+  "core/anomaly-backend": {
+   "files": [
+    "0000_soft_amphibian.sql",
+    "0001_warm_spyke.sql",
+    "0002_peaceful_krista_starr.sql",
+    "0003_easy_maginty.sql",
+    "0004_gray_trauma.sql",
+    "0005_cute_blonde_phantom.sql",
+    "0006_sad_retro_girl.sql",
+    "0007_uneven_trauma.sql",
+    "0008_soft_captain_stacy.sql",
+    "0009_bouncy_tomorrow_man.sql"
+   ],
+   "sha": "1b2351945750402e324e792876614334d457831d39d9d569d402cc65b6548bb4"
+  },
+  "core/auth-backend": {
+   "files": [
+    "0000_minor_virginia_dare.sql",
+    "0001_certain_madame_hydra.sql",
+    "0002_lowly_squirrel_girl.sql",
+    "0003_tranquil_sally_floyd.sql",
+    "0004_lucky_power_man.sql",
+    "0005_ambitious_oracle.sql",
+    "0006_aspiring_vin_gonzales.sql",
+    "0007_chunky_mikhail_rasputin.sql",
+    "0008_worthless_shatterstar.sql",
+    "0009_gifted_quasar.sql",
+    "0010_oauth_provider_17.sql",
+    "0011_vengeful_grandmaster.sql",
+    "0012_spotty_hercules.sql",
+    "0013_melodic_landau.sql",
+    "0014_copy_gitops_secret_grants.sql",
+    "0015_personal_access_tokens.sql",
+    "0016_revoke_anonymous_defaults.sql",
+    "0017_access_model_capabilities.sql"
+   ],
+   "sha": "34a1fd6be9b5c128ff2adaf56cc843c8122bb7aa491601e5c85c293fc91ce2ea"
+  },
+  "core/automation-backend": {
+   "files": [
+    "0000_acoustic_diamondback.sql",
+    "0001_mute_vindicator.sql",
+    "0002_silky_omega_red.sql",
+    "0003_sparkling_xorn.sql",
+    "0004_cultured_spyke.sql",
+    "0005_classy_the_hand.sql",
+    "0006_burly_wallop.sql",
+    "0007_nappy_jackal.sql",
+    "0008_remove_seeded_auto_incident_automations.sql",
+    "0009_steady_liz_osborn.sql",
+    "0010_chunky_changeling.sql",
+    "0011_chilly_stryfe.sql",
+    "0012_black_madrox.sql",
+    "0013_curly_ultragirl.sql"
+   ],
+   "sha": "59f9b4cde64ca58f04afe2e2581f76f1c07091bdcb4e51e0058faae4540a8df6"
+  },
+  "core/backend": {
+   "files": [
+    "0000_loose_yellow_claw.sql",
+    "0001_slim_mordo.sql",
+    "0002_cheerful_marvex.sql"
+   ],
+   "sha": "3d3d93c9d55752547b6f041f31db213643aa97844e906bd72ed59ead2c3f5057"
+  },
+  "core/catalog-backend": {
+   "files": [
+    "0000_purple_doomsday.sql",
+    "0001_early_madrox.sql",
+    "0002_harsh_carmella_unuscione.sql",
+    "0003_tan_spot.sql",
+    "0004_heavy_sharon_carter.sql",
+    "0005_normal_shaman.sql",
+    "0006_optimal_gamora.sql",
+    "0007_bright_richard_fisk.sql",
+    "0008_dry_gamma_corps.sql",
+    "0009_eager_dorian_gray.sql",
+    "0010_chemical_senator_kelly.sql"
+   ],
+   "sha": "94808cac8fbcf674f614acb2d1c80157713d468a121553c967f717143d7dcb92"
+  },
+  "core/dashboards-backend": {
+   "files": [
+    "0000_ancient_abomination.sql",
+    "0001_vengeful_lenny_balinger.sql",
+    "0002_flat_hex.sql"
+   ],
+   "sha": "85fda04bbc61198449c86cc2b8ce3b6ac6acbaddd520b7f2a8e5b1d910d06ea6"
+  },
+  "core/dependency-backend": {
+   "files": [
+    "0000_safe_dark_phoenix.sql",
+    "0001_cooing_bedlam.sql",
+    "0002_wakeful_celestials.sql",
+    "0003_tan_lockjaw.sql"
+   ],
+   "sha": "245c39b573525a9e461189d148b7565fd5ae8dd941399761e104464845472219"
+  },
+  "core/gitops-backend": {
+   "files": [
+    "0000_tense_stryfe.sql",
+    "0001_wandering_leech.sql",
+    "0002_far_lady_vermin.sql",
+    "0003_peaceful_starjammers.sql"
+   ],
+   "sha": "72a47f0b34b0d4886e87c46ddcc3db5275659aa303bee5fa6407df980c269ea7"
+  },
+  "core/healthcheck-backend": {
+   "files": [
+    "0000_stormy_slayback.sql",
+    "0001_thin_shotgun.sql",
+    "0002_closed_lucky_pierre.sql",
+    "0003_powerful_rage.sql",
+    "0004_short_ezekiel.sql",
+    "0005_glossy_longshot.sql",
+    "0006_reflective_power_pack.sql",
+    "0007_tense_misty_knight.sql",
+    "0008_broad_black_tom.sql",
+    "0009_late_argent.sql",
+    "0010_colorful_shinobi_shaw.sql",
+    "0011_fluffy_sphinx.sql",
+    "0012_fair_boomer.sql",
+    "0013_clean_fabian_cortez.sql",
+    "0014_chilly_ultragirl.sql",
+    "0015_quiet_meggan.sql",
+    "0016_complex_maginty.sql",
+    "0017_pretty_caretaker.sql",
+    "0018_abnormal_preak.sql",
+    "0019_chemical_frightful_four.sql",
+    "0020_certain_mordo.sql",
+    "0021_amazing_wolf_cub.sql",
+    "0022_clear_veda.sql",
+    "0023_neat_paper_doll.sql",
+    "0024_quick_black_crow.sql"
+   ],
+   "sha": "2f0e36f1f9a98e0e6e54abdc930ee7c419bb7d52ca11c6c3a9a95e948cfb081b"
+  },
+  "core/incident-backend": {
+   "files": [
+    "0000_sticky_unus.sql",
+    "0001_soft_gamma_corps.sql",
+    "0002_brown_thena.sql",
+    "0003_careful_ken_ellis.sql",
+    "0004_flaky_malcolm_colcord.sql",
+    "0005_real_leper_queen.sql",
+    "0006_last_princess_powerful.sql",
+    "0007_colorful_true_believers.sql",
+    "0008_flippant_red_shift.sql"
+   ],
+   "sha": "5bfefb63237d1ad72e1127d231f45b494bb9154808d37eb78502960cee7e5b8a"
+  },
+  "core/integration-backend": {
+   "files": [
+    "0000_glossy_red_hulk.sql",
+    "0001_rich_fixer.sql"
+   ],
+   "sha": "cc03842afb907752154a9b5b47b1c22fc635f3f8d31a444a6b1b2e709010ff5d"
+  },
+  "core/logstream-backend": {
+   "files": [
+    "0000_unusual_starjammers.sql",
+    "0001_quick_masque.sql",
+    "0002_motionless_groot.sql",
+    "0003_big_shaman.sql",
+    "0004_lonely_viper.sql",
+    "0005_sharp_mephistopheles.sql",
+    "0006_sour_gravity.sql",
+    "0007_youthful_rocket_racer.sql",
+    "0008_complete_black_tarantula.sql"
+   ],
+   "sha": "67569067c2872cde260653609c76f74232b0c79e0e7348086f69279bae2b23fc"
+  },
+  "core/maintenance-backend": {
+   "files": [
+    "0000_numerous_shadow_king.sql",
+    "0001_tough_star_brand.sql",
+    "0002_daffy_madelyne_pryor.sql",
+    "0003_cold_bastion.sql",
+    "0004_productive_major_mapleleaf.sql",
+    "0005_lucky_tempest.sql",
+    "0006_colorful_inhumans.sql"
+   ],
+   "sha": "8869e19c04b864d428bde630e96ce2835fde12470b0fa8ba5b6db5396e83f305"
+  },
+  "core/metricstream-backend": {
+   "files": [
+    "0000_burly_sharon_ventura.sql",
+    "0001_swift_the_professor.sql",
+    "0002_neat_warbound.sql",
+    "0003_jittery_whiplash.sql",
+    "0004_rare_white_tiger.sql",
+    "0005_large_black_panther.sql",
+    "0006_conscious_sunset_bain.sql"
+   ],
+   "sha": "8edf96bae0e74db84a7f45ae32e89ede8d599fc803374044162f844df5065383"
+  },
+  "core/navigation-backend": {
+   "files": [
+    "0000_wooden_hex.sql",
+    "0001_mean_ezekiel_stane.sql"
+   ],
+   "sha": "2638bfcde2a8293bf640d4cea9f4835fdb7e23bc70c09a51a9429cf47af85cd5"
+  },
+  "core/notification-backend": {
+   "files": [
+    "0000_tan_stryfe.sql",
+    "0001_futuristic_apocalypse.sql",
+    "0002_early_the_spike.sql",
+    "0003_tiny_wendell_vaughn.sql",
+    "0004_regular_corsair.sql",
+    "0005_material_mauler.sql",
+    "0006_chubby_gladiator.sql",
+    "0007_funny_hobgoblin.sql",
+    "0008_third_paper_doll.sql",
+    "0009_gigantic_texas_twister.sql",
+    "0010_kind_firebrand.sql"
+   ],
+   "sha": "0b729627c41043d82a2469bf7175af3da980a5e2aca71ea59a89a56cbcd1f23c"
+  },
+  "core/satellite-backend": {
+   "files": [
+    "0000_melted_gargoyle.sql",
+    "0001_tiresome_terror.sql",
+    "0002_graceful_mac_gargan.sql",
+    "0003_ordinary_diamondback.sql",
+    "0004_solid_patriot.sql"
+   ],
+   "sha": "60ea7a27fcf10c43893db0cfbff7ed6cc36eecded4237366a6fe8b3d854bb3f8"
+  },
+  "core/script-packages-backend": {
+   "files": [
+    "0000_flashy_squadron_supreme.sql",
+    "0001_flawless_drax.sql",
+    "0002_dry_sue_storm.sql"
+   ],
+   "sha": "d7e2d0d3e1c580f872410b01787ec9cc38e8ffe0c1c7f7dd305c5c49dc7b2335"
+  },
+  "core/script-packages-store-postgres": {
+   "files": [
+    "0000_thankful_doorman.sql"
+   ],
+   "sha": "f535d20a56bff5585f44eae6c56ab6b3341c4b65abeab451109e76193863c808"
+  },
+  "core/secrets-backend": {
+   "files": [
+    "0000_warm_tenebrous.sql"
+   ],
+   "sha": "c5f5aa7c96563653be29f66ddd479aaf9b9504d446226d943f66101cad381227"
+  },
+  "core/secrets-backend-local": {
+   "files": [
+    "0000_dusty_sandman.sql",
+    "0001_promote_gitops_secrets.sql"
+   ],
+   "sha": "f150014672d0fcdb7b8b8a556bad78736d401ad4f65e506045fc70029a599baf"
+  },
+  "core/secrets-backend-vault": {
+   "files": [
+    "0000_marvelous_invaders.sql"
+   ],
+   "sha": "8e9f684f44127a856cb1681712a315f833b17df876a9c0ebfb755657c439d3a0"
+  },
+  "core/slo-backend": {
+   "files": [
+    "0000_rainy_kronos.sql",
+    "0001_blushing_reaper.sql",
+    "0002_amazing_harrier.sql",
+    "0003_mute_edwin_jarvis.sql"
+   ],
+   "sha": "881d09fae69d521475493b7233da7ecfff491aa592214cb95917c8594490841e"
+  },
+  "core/status-page-backend": {
+   "files": [
+    "0000_late_alex_wilder.sql",
+    "0001_youthful_krista_starr.sql",
+    "0002_puzzling_wildside.sql",
+    "0003_glorious_changeling.sql",
+    "0004_freezing_shinobi_shaw.sql",
+    "0005_worried_crusher_hogan.sql",
+    "0006_naive_maelstrom.sql",
+    "0007_slim_kylun.sql",
+    "0008_next_malice.sql"
+   ],
+   "sha": "a6a3b741325eafe8682607c0d2d9bb64f5cf97daf66d2514825980e4765c9284"
+  },
+  "core/telemetry-backend": {
+   "files": [
+    "0000_glossy_toad.sql",
+    "0001_promote_scrape_targets.sql",
+    "0002_lean_warlock.sql",
+    "0003_soft_makkari.sql"
+   ],
+   "sha": "970b3b246f28f72167097659cb97222c001d6b424f7ebf4156d6dec2fc365439"
+  },
+  "core/theme-backend": {
+   "files": [
+    "0000_milky_paladin.sql",
+    "0001_goofy_invisible_woman.sql",
+    "0002_tiny_firestar.sql"
+   ],
+   "sha": "1aa36a77d83c0f6eb0354ed4a2a16baf70f4994414ae6b651e2b054793062009"
+  },
+  "core/tips-backend": {
+   "files": [
+    "0000_initial_tips.sql",
+    "0001_spooky_mordo.sql",
+    "0002_rename_first_steps_chapter.sql"
+   ],
+   "sha": "7805a20e8f15a4cd7d3c66482abf34dedbe2e9ffbbc20b3f32ac3aeea6831b2e"
+  },
+  "core/tracestream-backend": {
+   "files": [
+    "0000_hesitant_deadpool.sql",
+    "0001_fine_komodo.sql",
+    "0002_gifted_living_lightning.sql",
+    "0003_graceful_tusk.sql",
+    "0004_peaceful_morlun.sql",
+    "0005_hard_dormammu.sql",
+    "0006_thick_malice.sql"
+   ],
+   "sha": "e8f268513098a11991bc665ab8dfdfb67fc135af079a9a8f10e58e1303f59a97"
+  },
+  "core/triage-backend": {
+   "files": [
+    "0000_initial_triage.sql",
+    "0001_bouncy_mimic.sql",
+    "0002_yielding_hawkeye.sql",
+    "0003_conscious_luminals.sql"
+   ],
+   "sha": "ae211a0aa6e10f31a91cb7a05d03c8513c7e67b23d08b64955172ee064de4c80"
+  },
+  "core/usage-reporting-backend": {
+   "files": [
+    "0000_mean_susan_delgado.sql"
+   ],
+   "sha": "520deb5d92798c361562192a6ee8bdb1eb5f6887a02adcb81fd7fb3288482761"
+  },
+  "plugins/integration-jira-backend": {
+   "files": [
+    "0000_legal_paibok.sql",
+    "0001_quiet_wolf_cub.sql"
+   ],
+   "sha": "93f210154629646db513ebef92dddbf68c1f7ed411fef540d2806c4acc05513f"
+  }
+ },
+ "hooks": {
+  "core/catalog-backend/src/hooks.ts": [
+   "catalog.environment.removed"
+  ],
+  "core/status-page-backend/src/hooks.ts": [
+   "statuspage.page.published",
+   "statuspage.systemReferences.announced"
+  ],
+  "core/incident-backend/src/hooks.ts": [
+   "incident.lifecycle.changed"
+  ],
+  "core/telemetry-backend/src/events.ts": [
+   "telemetry.push-token.invalidated",
+   "telemetry.source.reconcile-requested"
+  ],
+  "core/gitops-backend/src/hooks.ts": [
+   "gitops.sync.eventRecorded"
+  ],
+  "core/auth-backend/src/hooks.ts": [
+   "auth.config.reload-requested",
+   "auth.personal-access-token.changed"
+  ],
+  "core/notification-backend/src/hooks.ts": [
+   "notification.delivered",
+   "notification.failed"
+  ],
+  "core/dependency-backend/src/hooks.ts": [
+   "dependency.impact_propagated"
+  ],
+  "core/ai-backend/src/hooks.ts": [
+   "ai.toolCalled"
+  ],
+  "core/logstream-backend/src/events/bus-hooks.ts": [
+   "logstream.patterns.changed"
+  ],
+  "core/satellite-backend/src/hooks.ts": [
+   "satellite.capabilityConfigChanged",
+   "satellite.removed"
+  ],
+  "core/automation-backend/src/hooks.ts": [
+   "automation.run.announced"
+  ],
+  "core/healthcheck-backend/src/hooks.ts": [
+   "healthcheck.assignment.changed",
+   "healthcheck.check.completed",
+   "healthcheck.check.failed"
+  ],
+  "core/script-packages-backend/src/hooks.ts": [
+   "script-packages.changed",
+   "script-sandbox.policy-changed"
+  ],
+  "core/signal-backend/src/hooks.ts": [
+   "signal.internal.broadcast",
+   "signal.internal.user"
+  ],
+  "core/secrets-backend/src/hooks.ts": [
+   "secrets.changed"
+  ],
+  "core/slo-backend/src/hooks.ts": [
+   "slo.achievement.unlocked",
+   "slo.weekly.digest"
+  ],
+  "core/backend-api/src/hooks.ts": [
+   "auth.user.deleted",
+   "core.accessRules.registered",
+   "core.config.updated",
+   "core.platform.shutdown",
+   "core.plugin.deregistered",
+   "core.plugin.deregistering",
+   "core.plugin.deregistration-requested",
+   "core.plugin.initialized",
+   "core.plugin.installation-requested",
+   "core.plugin.installed",
+   "core.plugin.installing",
+   "core.plugins.ready"
+  ],
+  "plugins/integration-jira-backend/src/lifecycle/triggers.ts": [
+   "integration-jira.issue.changed"
+  ]
+ },
+ "entityKinds": {
+  "catalog": [
+   "catalog-group",
+   "catalog-system"
+  ],
+  "dependency": [
+   "dependency-edge"
+  ],
+  "healthcheck": [
+   "health"
+  ],
+  "incident": [
+   "incident"
+  ],
+  "maintenance": [
+   "maintenance"
+  ],
+  "satellite": [
+   "satellite-connection"
+  ],
+  "slo": [
+   "slo"
+  ]
+ },
+ "artifactTypes": [
+  "catalog.system_record",
+  "dependency.edge",
+  "healthcheck.assignment",
+  "incident.incident",
+  "integration-jira.issue",
+  "integration-jira.issue_search",
+  "integration-script.script_result",
+  "integration-script.shell_result",
+  "integration-teams.message",
+  "integration-webex.message",
+  "integration-webhook.delivery",
+  "maintenance.window",
+  "notification.send_result"
+ ],
+ "produces": {
+  "incident.create": "incident.incident",
+  "incident.resolve": null,
+  "incident.add_update": null,
+  "incident.update_status": null,
+  "logstream.window-metrics": null,
+  "logstream.pattern-occurrence": null,
+  "logstream.pattern-metric": null,
+  "metricstream.metric-window": null,
+  "tracestream.trace-window": null,
+  "tracestream.operation-latency": null,
+  "triage.triage.acknowledge": null,
+  "collector-hardware.cpu": null,
+  "collector-hardware.memory": null,
+  "collector-hardware.disk": null,
+  "healthcheck-container.container-status": null,
+  "healthcheck-container.container-stats": null,
+  "healthcheck-dns.lookup": null,
+  "healthcheck-grpc.health": null,
+  "healthcheck-http.request": null,
+  "healthcheck-jenkins.server-info": null,
+  "healthcheck-jenkins.job-status": null,
+  "healthcheck-jenkins.build-history": null,
+  "healthcheck-jenkins.queue-info": null,
+  "healthcheck-jenkins.node-health": null,
+  "healthcheck-mysql.query": null,
+  "healthcheck-ping.ping": null,
+  "healthcheck-postgres.query": null,
+  "healthcheck-rcon.command": null,
+  "healthcheck-rcon.minecraft-players": null,
+  "healthcheck-rcon.minecraft-server": null,
+  "healthcheck-rcon.source-status": null,
+  "healthcheck-rcon.source-players": null,
+  "healthcheck-redis.command": null,
+  "healthcheck-script.execute": null,
+  "healthcheck-script.inline-script": null,
+  "healthcheck-snmp.snmp": null,
+  "healthcheck-ssh.command": null,
+  "healthcheck-tcp.banner": null,
+  "healthcheck-tls.certificate": null,
+  "integration-jira.create_issue": "integration-jira.issue",
+  "integration-jira.transition_issue": "integration-jira.issue",
+  "integration-jira.add_comment": null,
+  "integration-jira.search_issues": "integration-jira.issue_search",
+  "integration-script.run_shell": "integration-script.shell_result",
+  "integration-script.run_script": "integration-script.script_result",
+  "integration-teams.post_message": "integration-teams.message",
+  "integration-webex.post_message": "integration-webex.message",
+  "integration-webhook.send": "integration-webhook.delivery",
+  "catalog.update_metadata": "catalog.system_record",
+  "dependency.create": "dependency.edge",
+  "dependency.remove": "dependency.edge",
+  "maintenance.create": "maintenance.window",
+  "maintenance.update": "maintenance.window",
+  "maintenance.add_update": "maintenance.window",
+  "maintenance.set_system": "maintenance.window",
+  "maintenance.clear_system": "maintenance.window",
+  "notification.send": "notification.send_result"
+ },
+ "consumes": {
+  "incident.create": [],
+  "incident.resolve": [
+   "incident"
+  ],
+  "incident.add_update": [
+   "incident"
+  ],
+  "incident.update_status": [
+   "incident"
+  ],
+  "logstream.window-metrics": [],
+  "logstream.pattern-occurrence": [],
+  "logstream.pattern-metric": [],
+  "metricstream.metric-window": [],
+  "tracestream.trace-window": [],
+  "tracestream.operation-latency": [],
+  "triage.triage.acknowledge": [],
+  "collector-hardware.cpu": [],
+  "collector-hardware.memory": [],
+  "collector-hardware.disk": [],
+  "healthcheck-container.container-status": [],
+  "healthcheck-container.container-stats": [],
+  "healthcheck-dns.lookup": [],
+  "healthcheck-grpc.health": [],
+  "healthcheck-http.request": [],
+  "healthcheck-jenkins.server-info": [],
+  "healthcheck-jenkins.job-status": [],
+  "healthcheck-jenkins.build-history": [],
+  "healthcheck-jenkins.queue-info": [],
+  "healthcheck-jenkins.node-health": [],
+  "healthcheck-mysql.query": [],
+  "healthcheck-ping.ping": [],
+  "healthcheck-postgres.query": [],
+  "healthcheck-rcon.command": [],
+  "healthcheck-rcon.minecraft-players": [],
+  "healthcheck-rcon.minecraft-server": [],
+  "healthcheck-rcon.source-status": [],
+  "healthcheck-rcon.source-players": [],
+  "healthcheck-redis.command": [],
+  "healthcheck-script.execute": [],
+  "healthcheck-script.inline-script": [],
+  "healthcheck-snmp.snmp": [],
+  "healthcheck-ssh.command": [],
+  "healthcheck-tcp.banner": [],
+  "healthcheck-tls.certificate": [],
+  "integration-jira.create_issue": [],
+  "integration-jira.transition_issue": [
+   "issue"
+  ],
+  "integration-jira.add_comment": [
+   "issue"
+  ],
+  "integration-jira.search_issues": [],
+  "integration-script.run_shell": [],
+  "integration-script.run_script": [],
+  "integration-teams.post_message": [],
+  "integration-webex.post_message": [],
+  "integration-webhook.send": [],
+  "catalog.update_metadata": [],
+  "dependency.create": [],
+  "dependency.remove": [],
+  "maintenance.create": [],
+  "maintenance.update": [],
+  "maintenance.add_update": [],
+  "maintenance.set_system": [],
+  "maintenance.clear_system": [],
+  "notification.send": []
+ },
+ "triggers": [
+  "catalog.created",
+  "catalog.deleted",
+  "catalog.updated",
+  "dependency.created",
+  "dependency.deleted",
+  "dependency.impact_propagated",
+  "dependency.updated",
+  "healthcheck.check_failed",
+  "healthcheck.system_degraded",
+  "healthcheck.system_health_changed",
+  "healthcheck.system_healthy",
+  "incident.created",
+  "incident.resolved",
+  "incident.updated",
+  "integration-jira.issue_created",
+  "integration-jira.issue_deleted",
+  "integration-jira.issue_lifecycle",
+  "integration-jira.issue_matched",
+  "integration-jira.issue_status_changed",
+  "integration-jira.issue_unmatched",
+  "integration-jira.issue_updated",
+  "maintenance.created",
+  "maintenance.updated",
+  "notification.delivered",
+  "notification.failed",
+  "satellite.connected",
+  "satellite.disconnected",
+  "satellite.heartbeat_lost",
+  "slo.achievement.unlocked",
+  "slo.weekly.digest"
+ ],
+ "gitopsKinds": [
+  "anomaly:checkstack.io/v1alpha1:Healthcheck+anomaly",
+  "anomaly:checkstack.io/v1alpha1:System+anomaly",
+  "automation:checkstack.io/v1alpha1:Automation",
+  "catalog:checkstack.io/v1alpha1:Environment",
+  "catalog:checkstack.io/v1alpha1:Group",
+  "catalog:checkstack.io/v1alpha1:System",
+  "catalog:checkstack.io/v1alpha1:System+environments",
+  "catalog:checkstack.io/v1alpha1:System+groups",
+  "dependency:checkstack.io/v1alpha1:System+dependencies",
+  "healthcheck:checkstack.io/v1alpha1:Healthcheck",
+  "healthcheck:checkstack.io/v1alpha1:System+healthchecks",
+  "satellite:checkstack.io/v1alpha1:Satellite",
+  "slo:checkstack.io/v1alpha1:SLO"
+ ]
+}

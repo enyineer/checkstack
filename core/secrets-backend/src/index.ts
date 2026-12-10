@@ -35,7 +35,7 @@ import {
 } from "./backend-config-store";
 import { createActiveBackendStore } from "./active-backend";
 import { createSecretsRouter } from "./router";
-import { secretsChangedHook } from "./hooks";
+import { secretsChangedHook } from "@checkstack/secrets-common";
 
 /** Built-in default backend id. The local backend plugin registers under this. */
 const DEFAULT_BACKEND_ID = "local";
@@ -313,4 +313,3 @@ export {
   EMPTY_MASKING_CONTEXT,
   type SecretMaskingContext,
 } from "./masking-context";
-export { secretsChangedHook } from "./hooks";

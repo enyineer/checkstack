@@ -6,6 +6,7 @@
  * dispatch-engine level); this action just wraps it in a minimal
  * Adaptive Card and posts it via the Graph API.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned, type Logger } from "@checkstack/backend-api";
 import {
@@ -46,12 +47,12 @@ const teamsMessageDataSchema = z.object({
   channelId: z.string(),
 });
 
-export const teamsMessageArtifactType = {
+export const teamsMessageArtifactType = defineArtifactType({
   id: "message",
   label: "Teams message",
   description: "A message posted to a Teams channel",
   schema: teamsMessageDataSchema,
-} as const;
+});
 
 export const teamsPostMessageConfigSchema = z.object({
   connectionId: configString({
@@ -215,7 +216,7 @@ export function createTeamsActions(): ActionDefinition<unknown, unknown>[] {
       version: 1,
       schema: teamsPostMessageConfigSchema,
     }),
-    produces: "message",
+    produces: teamsMessageArtifactType,
     // Reads only the redacted connection: no credential resolution and no
     // token request (getAppToken calls Microsoft), so nothing leaves the
     // platform. Reports the Graph request that would be sent.

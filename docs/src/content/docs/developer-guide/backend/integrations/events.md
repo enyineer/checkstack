@@ -17,7 +17,7 @@ Integration events bridge platform hooks to external systems. When a domain plug
 │                                                                 │
 │  1. Define Hook      2. Emit Hook        3. Register as Event  │
 │  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐      │
-│  │ createHook() │ -> │ emitHook()   │ -> │ registerEvent│      │
+│  │ defineHook() │ -> │ emitHook()   │ -> │ registerEvent│      │
 │  │              │    │              │    │ (at startup) │      │
 │  └──────────────┘    └──────────────┘    └──────────────┘      │
 └─────────────────────────────────────────────────────────────────┘
@@ -47,22 +47,31 @@ Hooks are defined in your plugin's `hooks.ts`:
 
 ```typescript
 // src/hooks.ts
-import { createHook } from "@checkstack/backend-api";
+import { z } from "zod";
+import { defineHook } from "@checkstack/common";
 
 export const incidentHooks = {
-  incidentCreated: createHook<{
-    incidentId: string;
-    systemIds: string[];
-    title: string;
-    severity: string;
-  }>("incident.created"),
+  incidentCreated: defineHook({
+    id: "incident.created",
+    payload: z.object({
+      incidentId: z.string(),
+      systemIds: z.array(z.string()),
+      title: z.string(),
+      severity: z.string(),
+    }),
+  }),
 
-  incidentResolved: createHook<{
-    incidentId: string;
-    systemIds: string[];
-  }>("incident.resolved"),
+  incidentResolved: defineHook({
+    id: "incident.resolved",
+    payload: z.object({
+      incidentId: z.string(),
+      systemIds: z.array(z.string()),
+    }),
+  }),
 } as const;
 ```
+
+The payload is a zod schema, so the TypeScript type of `emitHook` and `onHook` and the runtime validation come from one definition. The hook id is the persisted wire id: never rename it.
 
 ### Step 2: Emit the Hook When Events Occur
 
@@ -159,7 +168,7 @@ export default createBackendPlugin({
 
 ```typescript
 interface IntegrationEventDefinition<T> {
-  /** The hook to expose (must be created with createHook()) */
+  /** The hook to expose (must be created with defineHook()) */
   hook: HookReference<T>;
 
   /** Human-readable name shown in UI */

@@ -43,6 +43,7 @@
  * Connection comes from `CHECKSTACK_IT_PG_URL`. Each run isolates itself in a
  * freshly created Postgres schema and cleans up after itself.
  */
+import { entityKind } from "@checkstack/common";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { z } from "zod";
@@ -70,8 +71,8 @@ type SharedState = z.infer<typeof sharedStateSchema>;
 const podLocalStateSchema = z.object({ status: z.string() });
 type PodLocalState = z.infer<typeof podLocalStateSchema>;
 
-const SHARED_KIND = "it-shared";
-const POD_LOCAL_KIND = "it-pod-local";
+const SHARED_KIND = entityKind("it-shared");
+const POD_LOCAL_KIND = entityKind("it-pod-local");
 
 /** A `SafeDatabase` over a pool (drizzle's NodePgDatabase, query-API omitted). */
 type StoreSchema = { entityTransitions: typeof entityTransitions };

@@ -67,7 +67,7 @@ export default createBackendPlugin({
     // dashboard of a private system is hidden from global readers who have
     // no team role. A global dashboard (no system) uses direct grants only.
     const dashboardRegistration = env.registerResource(dashboardsResource, {
-      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+      inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(dashboardsCapabilities));
     // Data sources and widgets, contributed by their owning plugins, so AI

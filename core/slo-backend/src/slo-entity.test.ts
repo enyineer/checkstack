@@ -6,36 +6,11 @@ import {
   SloEntityStateSchema,
   computeSloEntityState,
   createSloEntityRead,
-  deriveSloTriggerEvents,
   writeSloEntity,
   type SloEntityState,
 } from "./slo-entity";
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
-
-describe("deriveSloTriggerEvents", () => {
-  it("fires no legacy trigger events (thresholds are numeric_state conditions, §9.2)", () => {
-    expect(
-      deriveSloTriggerEvents({
-        kind: SLO_ENTITY_KIND,
-        id: "obj-1",
-        prev: null,
-        next: {
-          objectiveId: "obj-1",
-          systemId: "sys-1",
-          target: 99.9,
-          budgetRemainingPercent: 10,
-          currentStreak: 0,
-          bestStreak: 5,
-        },
-        delta: {},
-        changedFields: [],
-        actor: { type: "system", id: "system" },
-        occurredAt: new Date().toISOString(),
-      }),
-    ).toEqual([]);
-  });
-});
 
 describe("SloEntityStateSchema", () => {
   it("parses the reactive subset", () => {

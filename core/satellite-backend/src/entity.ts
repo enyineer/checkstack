@@ -36,8 +36,8 @@
  * produced the change; the deriver reads it to preserve the three-way
  * distinction the original triggers had.
  */
+import { entityKind } from "@checkstack/common";
 import { z } from "zod";
-import type { EntityChanged } from "@checkstack/automation-common";
 import type {
   EntityChangePayloadMapper,
   EntityRead,
@@ -46,7 +46,7 @@ import type { SatelliteService } from "./service";
 import { computeStatus } from "./status";
 
 /** Globally-unique entity kind for a satellite connection. */
-export const SATELLITE_CONNECTION_ENTITY_KIND = "satellite-connection";
+export const SATELLITE_CONNECTION_ENTITY_KIND = entityKind("satellite-connection");
 
 /**
  * Qualified trigger event ids the deriver maps to — `${pluginId}.${triggerId}`
@@ -54,9 +54,6 @@ export const SATELLITE_CONNECTION_ENTITY_KIND = "satellite-connection";
  * strings in `definition.triggers[].event`, so the deriver MUST return them
  * verbatim for Stage-1 routing to match.
  */
-export const SATELLITE_CONNECTED_EVENT = "satellite.connected";
-export const SATELLITE_DISCONNECTED_EVENT = "satellite.disconnected";
-export const SATELLITE_HEARTBEAT_LOST_EVENT = "satellite.heartbeat_lost";
 
 /**
  * The lifecycle edge that produced a connection-state change. Preserves the
@@ -96,41 +93,6 @@ export const satelliteConnectionStateSchema = z.object({
 export type SatelliteConnectionState = z.infer<
   typeof satelliteConnectionStateSchema
 >;
-
-/**
- * Map a `satellite-connection` entity change to the qualified trigger event
- * id(s) it should fire (reactive automation engine §7, §10.6). The
- * `lastEvent` discriminator on the NEW state names the lifecycle edge,
- * so the mapping is exact and preserves the three-way distinction:
- *
- *   - `connected`      → `satellite.connected`
- *   - `disconnected`   → `satellite.disconnected`
- *   - `heartbeat_lost` → `satellite.heartbeat_lost`
- *
- * A tombstone (`next === null`, e.g. an entity removed when the satellite is
- * deleted) fires nothing — satellite deletion has its own `satellite.removed`
- * hook (kept), not a connection-lifecycle event.
- */
-export function deriveSatelliteConnectionEvents(
-  changed: EntityChanged,
-): ReadonlyArray<string> {
-  if (changed.next === null) return [];
-  const parsed = satelliteConnectionEventEnum.safeParse(
-    changed.next["lastEvent"],
-  );
-  if (!parsed.success) return [];
-  switch (parsed.data) {
-    case "connected": {
-      return [SATELLITE_CONNECTED_EVENT];
-    }
-    case "disconnected": {
-      return [SATELLITE_DISCONNECTED_EVENT];
-    }
-    case "heartbeat_lost": {
-      return [SATELLITE_HEARTBEAT_LOST_EVENT];
-    }
-  }
-}
 
 function readString(
   state: Record<string, unknown> | null,

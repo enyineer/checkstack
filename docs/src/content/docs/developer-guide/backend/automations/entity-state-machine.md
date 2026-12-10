@@ -1,6 +1,6 @@
 ---
 title: "Entity state machine"
-description: "Expose a plugin's domain state as a reactive entity with defineEntity, the non-reactive escape hatch, cross-plugin change subscriptions, and change derivers."
+description: "Expose a plugin's domain state as a reactive entity with defineEntity, the non-reactive escape hatch, cross-plugin change subscriptions, and entity-driven triggers."
 ---
 
 The entity state machine is the framework primitive every plugin uses to make its domain state reactive. `defineEntity` is a reactive WRAPPER: it owns NO current-state storage of its own. Each plugin keeps its state where it already lives (its own table, an in-memory map, or a computed aggregate) and supplies a `read` accessor; every reactive-state write goes through the single `handle.mutate` entry point, which snapshots the previous state via `read`, runs the plugin's own write, and records the change. One `defineEntity` declaration replaces an ad-hoc change hook, a current-state query helper, and the since/duration bookkeeping that domains used to reimplement on their own - without duplicating the state itself. The automation engine consumes the resulting reactive surface for trigger routing, condition scope, and reactive waits, so state declared this way is automatically visible to automations and state declared off-pattern is structurally invisible to them. This page is the plugin-author guide; for the queue/wake machinery the change events drive, see [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/).
@@ -41,7 +41,7 @@ entity.declareNonReactiveState({
 ```
 
 > [!NOTE]
-> The declaration is consumed by the `no-unmanaged-entity-state` lint rule, which flags `createHook`-based change-ish emits and direct writes to a migrated domain's former state column. Declaring the table suppresses the false positive. The lint rule informs at the project's chosen severity; it is not escalated to an error.
+> The declaration is consumed by the `no-unmanaged-entity-state` lint rule, which flags `defineHook`-based change-ish emits and direct writes to a migrated domain's former state column. Declaring the table suppresses the false positive. The lint rule informs at the project's chosen severity; it is not escalated to an error.
 
 ## Defining an entity
 
@@ -274,74 +274,79 @@ Pick the delivery mode by what the handler does:
 
 Subscriptions are registered eagerly during your plugin's `register()` / `init()`; the underlying hook wiring is deferred until automation-backend reaches `afterPluginsReady` (the only place `onHook` is injected). The call returns an idempotent unsubscribe handle.
 
-## Change derivers
+## Entity-driven triggers
 
-A change deriver maps "this entity kind changed like THIS" to the qualified trigger event id(s) Stage-1 routing should fan out to fresh automation runs. This mapping is domain knowledge - incident's `incident.created` / `.resolved`, health's `healthcheck.system_degraded` - so it cannot live in the kind-agnostic engine. Register one per kind with `registerChangeDeriver`. A deriver is pure and synchronous, receives the validated `EntityChanged`, and returns the trigger event id(s) (an empty array means "fire nothing").
+A reactive entity already knows when it changes, so the domain declares WHICH changes are automation triggers once, as data on the entity. `defineEntity` takes `triggers` (built with `defineEntityTrigger`) and an optional `toPayload` mapper. The extension point registers each trigger in the trigger registry, qualified with your plugin id (`incident` + `created` becomes `incident.created`), and Stage-1 routing derives the fired trigger ids by evaluating each trigger's `when` against the change. There is no second place to keep a trigger definition, a deriver and an event id constant in step.
 
 ```ts
+import { z } from "zod";
 import {
+  defineEntityTrigger,
   entityExtensionPoint,
-  type EntityChangeDeriver,
 } from "@checkstack/automation-backend";
 
-const INCIDENT_TRIGGER_EVENTS = {
-  created: "incident.created",
-  updated: "incident.updated",
-  resolved: "incident.resolved",
-} as const;
+const incidentCreatedTrigger = defineEntityTrigger({
+  id: "created", // qualified to `incident.created`
+  label: "Incident created",
+  description: "Fires when an incident is opened.",
+  category: "Incidents",
+  payloadSchema: z.object({
+    incidentId: z.string(),
+    severity: z.string().optional(),
+  }),
+  // Pure and synchronous. `prev === null` is a create, `next === null` a tombstone.
+  when: (changed) => changed.prev === null && changed.next !== null,
+});
 
-const deriveIncidentTriggerEvents: EntityChangeDeriver = (changed) => {
-  if (changed.prev === null && changed.next !== null) {
-    return [INCIDENT_TRIGGER_EVENTS.created];
-  }
-  if (changed.next === null) return []; // tombstone, no event
-  const prev = changed.prev?.["status"];
-  const next = changed.next?.["status"];
-  if (next === "resolved" && prev !== "resolved") {
-    return [INCIDENT_TRIGGER_EVENTS.resolved];
-  }
-  return [INCIDENT_TRIGGER_EVENTS.updated];
-};
+const incidentResolvedTrigger = defineEntityTrigger({
+  id: "resolved",
+  label: "Incident resolved",
+  description: "Fires when an incident moves to resolved.",
+  category: "Incidents",
+  payloadSchema: z.object({ incidentId: z.string() }),
+  when: (changed) =>
+    changed.next?.["status"] === "resolved" &&
+    changed.prev?.["status"] !== "resolved",
+});
 
 const entity = env.getExtensionPoint(entityExtensionPoint);
-entity.registerChangeDeriver({
+entity.defineEntity({
   kind: INCIDENT_ENTITY_KIND,
-  derive: deriveIncidentTriggerEvents,
+  state: IncidentEntityStateSchema,
+  read: (ids) => incidentService.getManyEntityStates(ids),
   toPayload: incidentChangeToPayload, // see "Trigger payload mappers" below
+  triggers: [incidentCreatedTrigger, incidentResolvedTrigger],
 });
 ```
 
-> [!CAUTION]
-> The deriver must return the qualified TRIGGER event id (`${pluginId}.${trigger.id}`) that automations store in `trigger.event` and that Stage-1 routing matches on - NOT the dotted hook id. The healthcheck triggers use underscore ids, so the health deriver emits `healthcheck.system_degraded` (not `healthcheck.system.degraded`); the catalog system triggers use ids `created` / `updated` / `deleted`, so the catalog deriver emits `catalog.created` (not `catalog.system.created`). Returning the wrong shape means the migrated automations never fire. Verify the exact ids against your plugin's registered triggers.
-
-Multiple derivers may be registered per kind; their outputs union (de-duplicated, registration order). A deriver that throws is skipped so it cannot wedge routing for the others.
+> [!IMPORTANT]
+> The qualified trigger id (`${pluginId}.${trigger.id}`) is what automations store in `trigger.event`, so it is persisted. Keep each trigger's local `id` unchanged when you move a trigger to `defineEntity`. The healthcheck triggers use underscore ids (`healthcheck.system_degraded`), the catalog ones `created` / `updated` / `deleted`. Several triggers may fire for one change; their ids are returned in declaration order.
 
 ### Trigger payload mappers
 
-The generic entity-change shape (`{ kind, id, prev, next, delta, changedFields, ... }`) is engine-internal. Operators author filters and templates against the DOMAIN-named payload your trigger declares via `payloadSchema` - `trigger.payload.incidentId`, `trigger.payload.systemId`, `trigger.payload.previousStatus`. Supply an optional `toPayload` mapper alongside the deriver so the runtime `trigger.payload` matches that schema. Without one, Stage-2 falls back to the generic shape and those domain keys resolve to `undefined`.
+The generic entity-change shape (`{ kind, id, prev, next, delta, changedFields, ... }`) is engine-internal. Operators author filters and templates against the DOMAIN-named payload your trigger declares via `payloadSchema` - `trigger.payload.incidentId`, `trigger.payload.systemId`, `trigger.payload.previousStatus`. Supply `toPayload` on the entity so the runtime `trigger.payload` matches that schema. Without one, Stage-2 falls back to the generic shape and those domain keys resolve to `undefined`.
 
-`toPayload` is pure and synchronous, receives the same validated `EntityChanged`, and returns the domain payload. At most one mapper may be registered per kind (a second distinct mapper throws - the payload shape for a kind must be unambiguous).
+`toPayload` is pure and synchronous, receives the validated `EntityChanged`, and returns the domain payload. One mapper per kind.
 
 ```ts
 import type { EntityChangePayloadMapper } from "@checkstack/automation-backend";
 
 const incidentChangeToPayload: EntityChangePayloadMapper = (changed) => {
   const next = changed.next;
-  const statusChanged = changed.changedFields.includes("status");
   const status = next?.["status"];
   return {
     incidentId: changed.id, // matches the trigger's payloadSchema
     systemIds: next?.["systemIds"] ?? [],
     severity: next?.["severity"],
     status,
-    ...(statusChanged && typeof status === "string"
+    ...(changed.changedFields.includes("status") && typeof status === "string"
       ? { statusChange: status }
       : {}),
   };
 };
 ```
 
-Fields a trigger's `payloadSchema` declares but that are NOT derivable from the reactive entity state (for example an incident's `title` / `createdAt`, which are not part of the `{ status, severity, systemIds }` reactive subset) should be marked OPTIONAL on the schema - the entity-driven payload cannot carry them.
+Fields a trigger's `payloadSchema` declares but that are NOT derivable from the reactive entity state (for example an incident's `title` / `createdAt`) should be marked OPTIONAL on the schema - the entity-driven payload cannot carry them.
 
 ## How automations consume entities
 

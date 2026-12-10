@@ -91,7 +91,7 @@ export function createRouter({
     payload: IncidentLifecycleChangedPayload,
   ) => {
     await signalService.broadcast(INCIDENT_UPDATED, payload);
-    await emitIncidentLifecycleChanged({ eventBus, logger, payload });
+    await emitIncidentLifecycleChanged({ eventBus, payload });
   };
   /**
    * Resolve user IDs to profile names for a list of updates.

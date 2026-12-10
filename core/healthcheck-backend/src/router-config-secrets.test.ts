@@ -98,7 +98,6 @@ function buildRouter(captured: CapturedInsert[]) {
     database: createCapturingDb(captured) as never,
     registry: { getStrategy: mock(() => strategy) } as never,
     collectorRegistry: { getCollector: mock(() => undefined) } as never,
-    gitOpsClient: { getProvenance: mock(() => Promise.resolve(null)) } as never,
     getEmitHook: () => undefined,
     cache: passthroughCache,
     settings: { get: mock(async () => undefined), set: mock(async () => {}) } as never,

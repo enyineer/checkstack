@@ -26,7 +26,6 @@ import {
   type InferClient,
 } from "@checkstack/common";
 import { eq } from "drizzle-orm";
-import { GitOpsApi } from "@checkstack/gitops-common";
 import type { CatalogCache } from "./cache";
 import type { EntityHandle } from "@checkstack/automation-backend";
 import {
@@ -61,7 +60,6 @@ export interface CatalogRouterDeps {
   database: SafeDatabase<typeof schema>;
   notificationClient: InferClient<typeof NotificationApi>;
   authClient: InferClient<typeof AuthApi>;
-  gitOpsClient: InferClient<typeof GitOpsApi>;
   pluginId: string;
   cache: CatalogCache;
   logger: Logger;
@@ -109,7 +107,6 @@ export const createCatalogRouter = ({
   database,
   notificationClient,
   authClient,
-  gitOpsClient,
   pluginId: _pluginId,
   cache,
   logger,
@@ -145,18 +142,6 @@ export const createCatalogRouter = ({
       logger.warn(
         `Failed to broadcast catalog.changed signal: ${extractErrorMessage(error, "unknown")}`,
       );
-    }
-  };
-
-  const enforceNotGitOpsLocked = async (kind: string, entityId: string) => {
-    const provenance = await gitOpsClient.getProvenance({
-      kind,
-      entityId,
-    });
-    if (provenance) {
-      throw new ORPCError("FORBIDDEN", {
-        message: `${kind} is managed by GitOps and cannot be modified manually.`,
-      });
     }
   };
 
@@ -449,7 +434,6 @@ export const createCatalogRouter = ({
   });
 
   const updateSystem = os.updateSystem.handler(async ({ input }) => {
-    await enforceNotGitOpsLocked("System", input.id);
     // Convert null to undefined and filter out fields. The entity mirror
     // diffs internally now, so we no longer track `changedFields` for a
     // hook payload (§10.4).
@@ -539,7 +523,6 @@ export const createCatalogRouter = ({
 
   const deleteSystem = os.deleteSystem.handler(async ({ input }) => {
     const systemId = input.id;
-    await enforceNotGitOpsLocked("System", systemId);
 
     // Drive the delete through the reactive `catalog-system` entity tombstone
     // (§10.4). The REAL delete runs INSIDE `apply`, so `prev` is snapshotted
@@ -612,7 +595,6 @@ export const createCatalogRouter = ({
   });
 
   const updateGroup = os.updateGroup.handler(async ({ input }) => {
-    await enforceNotGitOpsLocked("Group", input.id);
     // Convert null to undefined for optional fields
     const cleanData = {
       ...input.data,
@@ -673,7 +655,6 @@ export const createCatalogRouter = ({
 
   const deleteGroup = os.deleteGroup.handler(async ({ input }) => {
     const groupId = input.id;
-    await enforceNotGitOpsLocked("Group", groupId);
 
     // Drive the delete through the reactive `catalog-group` entity tombstone
     // (§10.4). The REAL delete runs INSIDE `apply`; the deriver fires
@@ -718,7 +699,6 @@ export const createCatalogRouter = ({
       ) {
         throw notFound("Group");
       }
-      await enforceNotGitOpsLocked("System", input.systemId);
       await entityService.addSystemToGroup(input);
       await cache.invalidateTopology();
       // Push refreshed parent edges so notification-backend's dispatcher
@@ -735,7 +715,6 @@ export const createCatalogRouter = ({
 
   const removeSystemFromGroup = os.removeSystemFromGroup.handler(
     async ({ input }) => {
-      await enforceNotGitOpsLocked("System", input.systemId);
       await entityService.removeSystemFromGroup(input);
       await cache.invalidateTopology();
       await refreshSystemParents(input.systemId);
@@ -803,7 +782,6 @@ export const createCatalogRouter = ({
   );
 
   const addSystemContact = os.addSystemContact.handler(async ({ input }) => {
-    await enforceNotGitOpsLocked("System", input.systemId);
     // Validate input based on type
     if (input.type === "user" && !input.userId) {
       throw new ORPCError("BAD_REQUEST", {
@@ -853,7 +831,6 @@ export const createCatalogRouter = ({
 
   const removeSystemContact = os.removeSystemContact.handler(
     async ({ input }) => {
-      await enforceNotGitOpsLocked("System", input.systemId);
       // Delete is scoped to both the contact id AND its parent systemId so a
       // manager of `systemId` cannot delete a contact belonging to a different
       // system (the instanceAccess check only proved manage on `systemId`).
@@ -876,7 +853,6 @@ export const createCatalogRouter = ({
   );
 
   const addSystemLink = os.addSystemLink.handler(async ({ input }) => {
-    await enforceNotGitOpsLocked("System", input.systemId);
     const result = await entityService.addLink({
       systemId: input.systemId,
       label: input.label,
@@ -887,7 +863,6 @@ export const createCatalogRouter = ({
   });
 
   const updateSystemLink = os.updateSystemLink.handler(async ({ input }) => {
-    await enforceNotGitOpsLocked("System", input.systemId);
     // Scoped to both the link id AND its parent systemId so a manager of
     // `systemId` cannot edit a link belonging to a different system.
     const updated = await entityService.updateLink({
@@ -904,7 +879,6 @@ export const createCatalogRouter = ({
   });
 
   const removeSystemLink = os.removeSystemLink.handler(async ({ input }) => {
-    await enforceNotGitOpsLocked("System", input.systemId);
     // Scoped to both the link id AND its parent systemId so a manager of
     // `systemId` cannot delete a link belonging to a different system.
     const removed = await entityService.removeLink({
@@ -988,7 +962,6 @@ export const createCatalogRouter = ({
   });
 
   const updateEnvironment = os.updateEnvironment.handler(async ({ input }) => {
-    await enforceNotGitOpsLocked("Environment", input.environmentId);
     const existing = await entityService.getEnvironment(input.environmentId);
     if (!existing) {
       throw notFound("Environment");
@@ -1022,7 +995,6 @@ export const createCatalogRouter = ({
 
   const deleteEnvironment = os.deleteEnvironment.handler(
     async ({ input, context }) => {
-    await enforceNotGitOpsLocked("Environment", input.environmentId);
     await entityService.deleteEnvironment(input.environmentId);
     await context.emitHook(catalogHooks.environmentDeleted, {
       environmentId: input.environmentId,
@@ -1061,7 +1033,6 @@ export const createCatalogRouter = ({
 
   const setSystemEnvironments = os.setSystemEnvironments.handler(
     async ({ input }) => {
-      await enforceNotGitOpsLocked("System", input.systemId);
       // Read current memberships, diff, and apply the adds/removes atomically
       // in ONE scoped transaction (see EntityService.setSystemEnvironments).
       await entityService.setSystemEnvironments({

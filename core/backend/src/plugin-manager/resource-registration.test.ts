@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   defineCapabilities,
   defineResource,
+  foreignResourceType,
   type AccessRule,
   type CapabilityDefinition,
 } from "@checkstack/common";
@@ -78,7 +79,7 @@ describe("createResourceRegistrar", () => {
   it("publishes the inheritance edge from provide({ links }), merged across calls", async () => {
     const { registrar, inheritance, registered } = setup();
     const registration = registrar.registerResource(widget, {
-      inherits: { parent: "catalog.system", kind: "operational" },
+      inherits: { parent: foreignResourceType({ qualified: "catalog.system" }), kind: "operational" },
     });
     await registrar.wrapInit(async () => {
       registration.provide({
@@ -95,7 +96,7 @@ describe("createResourceRegistrar", () => {
   it("fails the boot when inherits is declared but links never arrive", async () => {
     const { registrar } = setup();
     registrar.registerResource(widget, {
-      inherits: { parent: "catalog.system", kind: "operational" },
+      inherits: { parent: foreignResourceType({ qualified: "catalog.system" }), kind: "operational" },
     });
     await expect(registrar.wrapInit(async () => {})()).rejects.toThrow(
       /never supplied links/,
@@ -105,7 +106,7 @@ describe("createResourceRegistrar", () => {
   it("rejects provide() before init and forwards linksChanged to the registry", async () => {
     const { registrar, inheritance } = setup();
     const registration = registrar.registerResource(widget, {
-      inherits: { parent: "catalog.system", kind: "operational" },
+      inherits: { parent: foreignResourceType({ qualified: "catalog.system" }), kind: "operational" },
     });
     expect(() => registration.provide({ resolver })).toThrow(/init\(\)/);
     const calls: string[] = [];

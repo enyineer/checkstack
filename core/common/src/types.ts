@@ -333,6 +333,37 @@ export interface ProcedureMetadataBase {
    * does not return.
    */
   emits?: ProcedureEmission | readonly ProcedureEmission[];
+
+  /**
+   * The procedure changes an object a GitOps repository manages. The
+   * framework refuses the call (`FORBIDDEN`, before the handler runs, and
+   * after authorization succeeded) when the object named by `input[idParam]`
+   * has GitOps provenance, so a handler never carries its own lock check.
+   * Declare it on EVERY procedure that writes to such an object, including
+   * its sub-resources (a system's links, contacts and group memberships).
+   *
+   * `kind` is the GitOps kind the object is managed as (`"System"`, the same
+   * string `registerKind` uses); `idParam` is the input path (dotted) of the
+   * object's platform id.
+   *
+   * @example
+   * ```typescript
+   * updateSystem: proc({
+   *   operationType: "mutation",
+   *   access: [catalogAccess.system.manage],
+   *   gitops: { kind: "System", idParam: "id" },
+   * })
+   * ```
+   */
+  gitops?: GitOpsLockDeclaration;
+}
+
+/** See {@link ProcedureMetadata.gitops}. */
+export interface GitOpsLockDeclaration {
+  /** The GitOps kind the object is managed as (e.g. `"System"`). */
+  kind: string;
+  /** Input path (dotted) of the managed object's platform id. */
+  idParam: string;
 }
 
 /**

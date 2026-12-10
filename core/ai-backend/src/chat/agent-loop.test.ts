@@ -68,7 +68,7 @@ describe("agent loop tool gating (matrix #14)", () => {
       toolName: "automation_propose",
       principal: limited,
       resolver,
-      getTool: (n) => registry.getTool(n),
+      getTool: (n) => registry.findTool(n),
     });
     expect(d.kind).toBe("refused");
   });
@@ -79,7 +79,7 @@ describe("agent loop tool gating (matrix #14)", () => {
       toolName: "does.not.exist",
       principal: power,
       resolver,
-      getTool: (n) => registry.getTool(n),
+      getTool: (n) => registry.findTool(n),
     });
     expect(d.kind).toBe("refused");
   });
@@ -90,7 +90,7 @@ describe("agent loop tool gating (matrix #14)", () => {
       toolName: "incident_list",
       principal: limited,
       resolver,
-      getTool: (n) => registry.getTool(n),
+      getTool: (n) => registry.findTool(n),
     });
     expect(d.kind).toBe("run");
   });
@@ -101,7 +101,7 @@ describe("agent loop tool gating (matrix #14)", () => {
       toolName: "automation_propose",
       principal: power,
       resolver,
-      getTool: (n) => registry.getTool(n),
+      getTool: (n) => registry.findTool(n),
     });
     expect(d.kind).toBe("confirm");
   });
@@ -112,7 +112,7 @@ describe("agent loop tool gating (matrix #14)", () => {
       toolName: "incident_delete",
       principal: power,
       resolver,
-      getTool: (n) => registry.getTool(n),
+      getTool: (n) => registry.findTool(n),
     });
     expect(d.kind).toBe("confirm");
   });

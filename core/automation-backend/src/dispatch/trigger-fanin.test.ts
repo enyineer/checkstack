@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { createHook, type HookSubscribeOptions } from "@checkstack/backend-api";
+import { defineHook, type HookSubscribeOptions } from "@checkstack/backend-api";
 import type { TriggerDefinition } from "../action-types";
 import { createTriggerRegistry } from "../trigger-registry";
 import type { AutomationStore } from "../automation-store";
@@ -29,7 +29,7 @@ function triggerFor(id: string): TriggerDefinition<{ id: string }> {
     id,
     label: id,
     payloadSchema: z.object({ id: z.string() }),
-    hook: createHook<{ id: string }>(`test.${id}`),
+    hook: defineHook({ id: `test.${id}`, payload: z.custom<{ id: string }>() }),
     contextKey: (p) => p.id,
   };
 }
