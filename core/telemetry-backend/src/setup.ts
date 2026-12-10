@@ -10,11 +10,13 @@
 import { and, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import type {
   EventBus,
+  JobDefinition,
   InstanceRuntime,
   Logger,
   RpcClient,
   RpcService,
   SafeDatabase,
+  WorkerRegistrar,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type { QueueManager } from "@checkstack/queue-api";
@@ -46,6 +48,7 @@ import {
 } from "./webhooks";
 import {
   createPullReconciler,
+  registerPullWork,
   type PullSourceLister,
   type ReconcileSourceRow,
 } from "./reconciler";
@@ -94,6 +97,8 @@ export function registerTelemetry({
   signalService,
   eventBus,
   queueManager,
+  registerJob,
+  registerWorker,
   satelliteCapabilities,
   deriveTapPoint,
   secretResolver,
@@ -111,6 +116,9 @@ export function registerTelemetry({
   signalService: SignalService;
   eventBus: EventBus;
   queueManager: QueueManager;
+  /** `env.registerJob` / `env.registerWorker`: the pull worker and reconcile job. */
+  registerJob: (job: JobDefinition) => void;
+  registerWorker: WorkerRegistrar;
   /** Which instance this backend runs as; gates pod-local listeners on a
    * namespaced secondary instance (port isolation). */
   instanceRuntime: InstanceRuntime;
@@ -288,7 +296,6 @@ export function registerTelemetry({
   const reconciler = createPullReconciler({
     queueManager,
     lister,
-    runner,
     sourceRegistry,
     logger,
   });
@@ -430,11 +437,7 @@ export function registerTelemetry({
   );
 
   // Register the pull + reconcile consumers and the recurring reconcile job.
-  void reconciler.start().catch((error: unknown) => {
-    logger.warn(
-      `telemetry: failed to start pull reconciler: ${String(error)}`,
-    );
-  });
+  registerPullWork({ registerJob, registerWorker, reconciler, runner });
 
   return {
     reconcileAll: () => reconciler.reconcileAll(),

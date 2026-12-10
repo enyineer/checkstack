@@ -42,6 +42,7 @@ import {
   dwellFireWorker,
   waitTimeoutWorker,
 } from "../core/automation-backend/src/jobs";
+import { pullReconcileJob, pullWorker } from "../core/telemetry-backend/src/jobs";
 import { SYNC_QUEUE, syncWorker } from "../core/gitops-backend/src/jobs";
 import signalSnapshot from "./persisted-ids.signals.snapshot.json";
 import { snapshotSignalIds } from "./persisted-ids-signals";
@@ -284,6 +285,23 @@ const EXPECTED_JOBS: ExpectedJob[] = [
     queue: "health-rollup",
     group: "health-rollup",
     jobId: "health-rollup",
+    retries: 3,
+  },
+  {
+    pluginId: "telemetry",
+    spec: pullReconcileJob,
+    queue: "telemetry-reconcile",
+    group: "telemetry-reconcile",
+    jobId: "telemetry-reconcile",
+    schedule: "every:60",
+    retries: 3,
+  },
+  {
+    pluginId: "telemetry",
+    spec: pullWorker,
+    queue: "telemetry-pull",
+    group: "telemetry-pull",
+    jobId: "telemetry-pull",
     retries: 3,
   },
   {

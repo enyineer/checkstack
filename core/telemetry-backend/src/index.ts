@@ -241,6 +241,8 @@ export default createBackendPlugin({
           signalService,
           eventBus,
           queueManager,
+          registerJob: env.registerJob,
+          registerWorker: env.registerWorker,
           satelliteCapabilities,
           instanceRuntime,
           // Caller-scoped satellite-binding authorization re-enters the router
