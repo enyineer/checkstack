@@ -19,6 +19,15 @@ async function loadRemotePluginModule(packageName: string): Promise<unknown> {
   return loadRemote(`${name}/plugin`);
 }
 
+/**
+ * Frontend plugin id registered by each runtime remote, keyed by package name.
+ * The backend signals by PACKAGE name (what the loader resolves), while the
+ * registry is keyed by the plugin id the module exports, so unloading needs
+ * this mapping. It is per-browser state recorded by this very browser when it
+ * loaded the remote, never something another pod must know.
+ */
+const remotePluginIds = new Map<string, string>();
+
 /** Registers the module's plugin; returns its id, or `undefined` when it exports none. */
 function registerFromModule(mod: unknown, label: string): string | undefined {
   if (typeof mod !== "object" || mod === null) return undefined;
@@ -134,6 +143,7 @@ export async function loadRemotePlugins({
       const pluginId = registerFromModule(mod, `remote plugin ${plugin.name}`);
       if (pluginId) {
         loaded.add(plugin.name);
+        remotePluginIds.set(plugin.name, pluginId);
         // Fire and forget: diagnostics must not delay the next plugin.
         void warnOnSharedVersionMismatch({ packageName: plugin.name, pluginId });
       }
@@ -191,11 +201,13 @@ function isFrontendPlugin(candidate: unknown): candidate is FrontendPlugin {
  *   /assets/plugins/<packageName>/ path the backend serves.
  */
 export async function loadSinglePlugin(packageName: string): Promise<void> {
+  if (remotePluginIds.has(packageName)) return;
   console.log(`🔌 Loading single plugin: ${packageName}`);
   try {
     const mod = await loadRemotePluginModule(packageName);
     const pluginId = registerFromModule(mod, packageName);
     if (pluginId) {
+      remotePluginIds.set(packageName, pluginId);
       void warnOnSharedVersionMismatch({ packageName, pluginId });
     }
   } catch (error) {
@@ -209,9 +221,17 @@ export async function loadSinglePlugin(packageName: string): Promise<void> {
  * registry so its routes/slots stop rendering. (The MF remote container stays
  * registered for the session; re-installing reuses it.)
  *
- * @param pluginId - The frontend plugin ID (e.g. "widget").
+ * @param packageName - The plugin's npm package name, as sent by the backend.
+ *   Resolved to the frontend plugin id this browser registered when it loaded
+ *   the remote. A package this browser never loaded is a no-op.
  */
-export function unloadPlugin(pluginId: string): void {
-  console.log(`🔌 Unloading plugin: ${pluginId}`);
+export function unloadPlugin({ packageName }: { packageName: string }): void {
+  const pluginId = remotePluginIds.get(packageName);
+  if (!pluginId) {
+    console.log(`🔌 Nothing to unload for package: ${packageName}`);
+    return;
+  }
+  console.log(`🔌 Unloading plugin: ${pluginId} (${packageName})`);
   pluginRegistry.unregister(pluginId);
+  remotePluginIds.delete(packageName);
 }

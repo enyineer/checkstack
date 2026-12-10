@@ -54,6 +54,7 @@ import { createCorsOriginResolver } from "./public-host/cors";
 import { injectBootstrap } from "./bootstrap-html";
 import { plugins } from "./schema";
 import { eq, and, inArray } from "drizzle-orm";
+import { frontendSignalForHook } from "./services/frontend-lifecycle-signals";
 import { QueuePluginRegistryImpl } from "./services/queue-plugin-registry";
 import { QueueManagerImpl } from "./services/queue-manager";
 import { CachePluginRegistryImpl } from "./services/cache-plugin-registry";
@@ -1271,38 +1272,53 @@ const init = async () => {
   await cacheManager.loadConfiguration();
 
   // 9. Setup plugin lifecycle signal broadcasting to frontend
-  // Only broadcast for frontend plugins (plugins ending with -frontend)
+  // Only packages that are a runtime frontend remote (`frontend` or
+  // single-package `plugin`, per the shared `plugins` row) reach the browser,
+  // identified by package name: the hook carries `hasFrontendRemote`, computed
+  // from the row, never from a name suffix or pod-local state.
   await eventBus.subscribe(
     "core",
     coreHooks.pluginInstalled,
-    async ({ pluginId }) => {
-      // Only signal frontend plugin installations to the frontend
-      if (!pluginId.endsWith("-frontend")) {
+    async ({ pluginId, hasFrontendRemote }) => {
+      const signal = frontendSignalForHook({
+        kind: "installed",
+        pluginId,
+        hasFrontendRemote,
+      });
+      if (!signal) {
         rootLogger.debug(
-          `Skipping PLUGIN_INSTALLED signal for non-frontend plugin: ${pluginId}`
+          `Skipping PLUGIN_INSTALLED signal for package without a frontend remote: ${pluginId}`
         );
         return;
       }
       rootLogger.debug(`Broadcasting PLUGIN_INSTALLED signal for: ${pluginId}`);
-      await signalService.broadcast(PLUGIN_INSTALLED, { pluginId });
+      await signalService.broadcast(PLUGIN_INSTALLED, {
+        packageName: signal.packageName,
+      });
     },
     { mode: "work-queue", workerGroup: "frontend-signal-installed" }
   );
   await eventBus.subscribe(
     "core",
     coreHooks.pluginDeregistered,
-    async ({ pluginId }) => {
-      // Only signal frontend plugin deregistrations to the frontend
-      if (!pluginId.endsWith("-frontend")) {
+    async ({ pluginId, hasFrontendRemote }) => {
+      const signal = frontendSignalForHook({
+        kind: "deregistered",
+        pluginId,
+        hasFrontendRemote,
+      });
+      if (!signal) {
         rootLogger.debug(
-          `Skipping PLUGIN_DEREGISTERED signal for non-frontend plugin: ${pluginId}`
+          `Skipping PLUGIN_DEREGISTERED signal for package without a frontend remote: ${pluginId}`
         );
         return;
       }
       rootLogger.debug(
         `Broadcasting PLUGIN_DEREGISTERED signal for: ${pluginId}`
       );
-      await signalService.broadcast(PLUGIN_DEREGISTERED, { pluginId });
+      await signalService.broadcast(PLUGIN_DEREGISTERED, {
+        packageName: signal.packageName,
+      });
     },
     { mode: "work-queue", workerGroup: "frontend-signal-deregistered" }
   );

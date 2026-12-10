@@ -62,6 +62,7 @@ import { installBundleFromArtifacts } from "./services/plugin-installers/install
 import { verifyAndBackfillArtifactDigest } from "./services/plugin-installers/reload-verification";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import { prepareRuntimeMigrationsFolder } from "./utils/strip-public-schema";
+import { hasFrontendRemote } from "./services/frontend-lifecycle-signals";
 import { runPluginMigrations } from "./utils/run-plugin-migrations";
 import { createScopedDb } from "./utils/scoped-db";
 import { createPluginJobs } from "./plugin-manager/plugin-jobs";
@@ -667,6 +668,21 @@ export class PluginManager {
     const eventBus = await this.registry.get(coreServices.eventBus, {
       pluginId: "core",
     });
+    // Decide from the SHARED `plugins` row (still present: `deletePluginData`
+    // runs after this broadcast settles), read BEFORE teardown, so the
+    // browser signal never depends on this pod's local state or a name suffix.
+    const { plugins: pluginsTable } = await import("./schema");
+    const { eq } = await import("drizzle-orm");
+    const [row] = await db
+      .select({
+        type: pluginsTable.type,
+        isUninstallable: pluginsTable.isUninstallable,
+      })
+      .from(pluginsTable)
+      .where(eq(pluginsTable.name, pluginId))
+      .limit(1);
+    const frontendRemote = row ? hasFrontendRemote({ row }) : false;
+
     await eventBus.emitLocal(coreHooks.pluginDeregistering, {
       pluginId,
       reason: "uninstall" as const,
@@ -710,7 +726,10 @@ export class PluginManager {
       (p) => p.pluginId !== pluginId,
     );
 
-    await eventBus.emit(coreHooks.pluginDeregistered, { pluginId });
+    await eventBus.emit(coreHooks.pluginDeregistered, {
+      pluginId,
+      hasFrontendRemote: frontendRemote,
+    });
     rootLogger.info(`✅ Plugin deregistered in-process: ${pluginId}`);
   }
 
@@ -960,6 +979,7 @@ export class PluginManager {
     if (!row.isUninstallable) {
       if (hasBackendPart({ type: row.type })) {
         await this.loadSinglePlugin(pluginId, row.path, row.type);
+        await this.emitPluginInstalled({ row });
       }
       return;
     }
@@ -1033,6 +1053,27 @@ export class PluginManager {
     if (hasBackendPart({ type: row.type })) {
       await this.loadSinglePlugin(pluginId, pkgDir, row.type);
     }
+    // The package is on disk (the frontend remote is now servable by this
+    // pod) and any backend part is loaded: tell browsers. Frontend-only
+    // siblings of a bundle signal here too, since they never load as backend.
+    if (hasBackendPart({ type: row.type }) || hasFrontendRemote({ row })) {
+      await this.emitPluginInstalled({ row });
+    }
+  }
+
+  /** Emit `pluginInstalled`, flagging whether the package is a frontend remote. */
+  private async emitPluginInstalled({
+    row,
+  }: {
+    row: { name: string; type: string; isUninstallable: boolean };
+  }): Promise<void> {
+    const eventBus = await this.registry.get(coreServices.eventBus, {
+      pluginId: "core",
+    });
+    await eventBus.emit(coreHooks.pluginInstalled, {
+      pluginId: row.name,
+      hasFrontendRemote: hasFrontendRemote({ row }),
+    });
   }
 
   /**
@@ -1370,8 +1411,8 @@ export class PluginManager {
       // 4. Emit pluginInitialized
       await eventBus.emit(coreHooks.pluginInitialized, { pluginId });
 
-      // 5. Emit pluginInstalled
-      await eventBus.emit(coreHooks.pluginInstalled, { pluginId });
+      // `pluginInstalled` is emitted by `hydrateAndLoadPlugin`, which knows
+      // the shared `plugins` row (and so whether a frontend remote exists).
 
       rootLogger.info(`✅ Plugin loaded at runtime: ${pluginId}`);
     } catch (error) {

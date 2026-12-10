@@ -297,28 +297,34 @@ export interface SignalService {
 const coreSignalsPluginMetadata: PluginMetadata = { pluginId: "core" };
 
 /**
- * Broadcast to all frontends when a plugin has been fully installed on the backend.
- * Frontends should dynamically load the plugin's UI assets.
+ * Broadcast to all frontends when a plugin's FRONTEND remote has been installed
+ * on the backend (a `frontend` package of a bundle, or a single-package
+ * `plugin`). Frontends load it as a Module Federation remote by package name.
+ * Never sent for backend-only or common packages.
  */
 export const PLUGIN_INSTALLED = createSignal({
   pluginMetadata: coreSignalsPluginMetadata,
   event: "plugin.installed",
   scope: "plugin",
   payloadSchema: z.object({
-    pluginId: z.string(),
+    /** npm package name of the frontend remote (resolves `/assets/plugins/<name>/`). */
+    packageName: z.string(),
   }),
 });
 
 /**
- * Broadcast to all frontends when a plugin has been deregistered from the backend.
- * Frontends should remove the plugin's extensions and routes.
+ * Broadcast to all frontends when a plugin's FRONTEND remote has been
+ * deregistered from the backend. Frontends remove the plugin's extensions and
+ * routes; the browser maps the package name back to the frontend plugin id it
+ * registered when it loaded the remote.
  */
 export const PLUGIN_DEREGISTERED = createSignal({
   pluginMetadata: coreSignalsPluginMetadata,
   event: "plugin.deregistered",
   scope: "plugin",
   payloadSchema: z.object({
-    pluginId: z.string(),
+    /** npm package name of the frontend remote that was removed. */
+    packageName: z.string(),
   }),
 });
 

@@ -28,7 +28,7 @@ Every package declares `checkstack.type` in its `package.json`. The ESLint rule 
 | `plugin` | A whole plugin as ONE package (see below) | `./common`, `./backend`, `./frontend` exports | Both loaders |
 | `tooling` | Libraries, build tools and test utilities that are not installable plugins: `backend-api`, `frontend-api`, `ui`, `scripts`, the test utilities and so on | none | Never; the plugin discovery skips them |
 
-`bun run create --kind node|react` scaffolds a plain library package (a Node or a React library with an `exports` entry) for code that does not belong to a plugin, such as a shared parser.
+`bun run create --kind node|react` scaffolds a plain library package (a Node or a React library with an `exports` entry) for code that does not belong to a plugin, such as a shared parser. The scaffold declares `"checkstack": { "type": "tooling" }`, like the other library packages in `core/`, so it passes `bun run lint` (`enforce-package-metadata`) and plugin discovery skips it.
 
 A `checkstack` block can also carry:
 

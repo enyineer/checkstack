@@ -377,7 +377,9 @@ The host shares one copy of `react`, `react-dom`, `react-router`, `@tanstack/rea
 
 ## Dynamic loading
 
-A frontend plugin installed or removed on the backend appears in connected browsers without a refresh. When a plugin whose id ends in `-frontend` is installed or deregistered, the backend broadcasts `PLUGIN_INSTALLED` or `PLUGIN_DEREGISTERED`. The `usePluginLifecycle` hook in the app shell listens, calls `loadSinglePlugin` or `unloadPlugin`, and `pluginRegistry` bumps its version so routes and extensions re-render. This is why a plugin module must have no import-time side effects.
+A frontend plugin installed or removed on the backend appears in connected browsers without a refresh. When a runtime-installed package that ships a frontend remote is installed or deregistered, the backend broadcasts `PLUGIN_INSTALLED` or `PLUGIN_DEREGISTERED` with `{ packageName }`. The decision does not look at the package name. It reads the package's `checkstack.type` from the shared `plugins` row: a `frontend` package of a three-package bundle and a single-package `plugin` both have a remote, a `backend` or `common` package does not, and a plugin bundled into the host (a monorepo plugin) is never signalled. Every pod computes the same answer because the row is in the database, and the signal reaches every connected browser.
+
+The `usePluginLifecycle` hook in the app shell listens, calls `loadSinglePlugin(packageName)` (which resolves `/assets/plugins/<packageName>/`) or `unloadPlugin({ packageName })`, and `pluginRegistry` bumps its version so routes and extensions re-render. The browser remembers which plugin id each remote registered, so unloading maps the package name back to it. A repeated install signal for an already loaded package is ignored. This is why a plugin module must have no import-time side effects.
 
 ## Testing
 

@@ -16,6 +16,18 @@ const loadRemote = mock((id: string) => {
       default: { metadata: { pluginId: "remote-plugin" }, extensions: [] },
     });
   }
+  // A single-package plugin: package `@acme/widget`, plugin id `widget`.
+  if (id === "acme_widget/plugin") {
+    return Promise.resolve({
+      default: { metadata: { pluginId: "widget" }, extensions: [] },
+    });
+  }
+  // A bundle's frontend package: package name differs from the plugin id.
+  if (id === "acme_gadget_frontend/plugin") {
+    return Promise.resolve({
+      default: { metadata: { pluginId: "gadget" }, extensions: [] },
+    });
+  }
   return Promise.resolve(undefined);
 });
 
@@ -151,5 +163,56 @@ describe("frontend loadPlugins", () => {
     ).toContain("remote-plugin");
 
     pluginRegistry.reset();
+  });
+
+  describe("runtime install and uninstall by package name", () => {
+    const ids = async () => {
+      const { pluginRegistry } = await import("@checkstack/frontend-api");
+      return pluginRegistry.getPlugins().map((p) => p.metadata.pluginId);
+    };
+
+    it("loads a single-package plugin by its package name and unloads it by the same name", async () => {
+      const { pluginRegistry } = await import("@checkstack/frontend-api");
+      const { loadSinglePlugin, unloadPlugin } = await import("./plugin-loader");
+      pluginRegistry.reset();
+
+      await loadSinglePlugin("@acme/widget");
+      expect(registerRemotes).toHaveBeenCalledWith([
+        { name: "acme_widget", entry: "/assets/plugins/@acme/widget/mf-manifest.json" },
+      ]);
+      expect(await ids()).toContain("widget");
+
+      unloadPlugin({ packageName: "@acme/widget" });
+      expect(await ids()).not.toContain("widget");
+    });
+
+    it("unloads a bundle's frontend package although its package name is not the plugin id", async () => {
+      const { pluginRegistry } = await import("@checkstack/frontend-api");
+      const { loadSinglePlugin, unloadPlugin } = await import("./plugin-loader");
+      pluginRegistry.reset();
+
+      await loadSinglePlugin("@acme/gadget-frontend");
+      expect(await ids()).toContain("gadget");
+
+      unloadPlugin({ packageName: "@acme/gadget-frontend" });
+      expect(await ids()).not.toContain("gadget");
+    });
+
+    it("ignores a repeated install signal and an unload of a package it never loaded", async () => {
+      const { pluginRegistry } = await import("@checkstack/frontend-api");
+      const { loadSinglePlugin, unloadPlugin } = await import("./plugin-loader");
+      pluginRegistry.reset();
+
+      await loadSinglePlugin("@acme/widget");
+      loadRemote.mockClear();
+      await loadSinglePlugin("@acme/widget");
+      expect(loadRemote).not.toHaveBeenCalled();
+
+      unloadPlugin({ packageName: "@acme/never-loaded" });
+      expect(await ids()).toContain("widget");
+
+      unloadPlugin({ packageName: "@acme/widget" });
+      pluginRegistry.reset();
+    });
   });
 });
