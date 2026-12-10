@@ -33,7 +33,7 @@ export const AnomalyFieldMuteList: React.FC<{
     { staleTime: 30_000 },
   );
 
-  const { data: mutes = [], refetch: refetchMutes } =
+  const { data: mutes = [] } =
     anomalyClient.listAnomalyNotificationMutes.useQuery(
       { systemId },
       { staleTime: 30_000 },
@@ -47,11 +47,9 @@ export const AnomalyFieldMuteList: React.FC<{
 
   const muteMutation = anomalyClient.muteAnomalyNotification.useMutation({
     toast: { fail: "Failed to mute notifications" },
-    onSuccess: () => void refetchMutes(),
   });
   const unmuteMutation = anomalyClient.unmuteAnomalyNotification.useMutation({
     toast: { fail: "Failed to unmute notifications" },
-    onSuccess: () => void refetchMutes(),
   });
 
   const isPending = muteMutation.isPending || unmuteMutation.isPending;

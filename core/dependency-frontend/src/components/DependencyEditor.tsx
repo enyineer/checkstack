@@ -148,11 +148,9 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
     },
   });
 
-  const deleteMutation = depClient.deleteDependency.useMutation({
-  });
+  const deleteMutation = depClient.deleteDependency.useMutation();
 
-  const updateMutation = depClient.updateDependency.useMutation({
-  });
+  const updateMutation = depClient.updateDependency.useMutation();
 
   const handleCreate = () => {
     if (!systemId || !selectedTargetId) return;
