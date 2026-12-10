@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   QueuePluginDto,
@@ -15,9 +14,7 @@ import {
   CardHeader,
   CardTitle,
   PluginConfigForm,
-  useToast,
-  toastError,
-  useInitOnceForKey,
+  useEditorForm,
 } from "@checkstack/ui";
 import { AlertTriangle, Save, Info, Gauge, Activity } from "lucide-react";
 import { QueueLagAlert } from "./QueueLagAlert";
@@ -33,42 +30,31 @@ import { QueueLagAlert } from "./QueueLagAlert";
  */
 export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   const queueClient = usePluginClient(QueueApi);
-  const toast = useToast();
 
   // Fetch plugins and configuration. `gcTime: 0` is load-bearing: the form
   // is seeded from this query exactly once via `useInitOnceForKey` below,
   // so a stale-while-revalidate cache hit can never race the one-shot init.
   const { data: pluginsList } = queueClient.getPlugins.useQuery();
-  const { data: configuration } =
-    queueClient.getConfiguration.useQuery(undefined, { gcTime: 0 });
-  const updateConfigMutation = queueClient.updateConfiguration.useMutation();
-
-  const [selectedPluginId, setSelectedPluginId] = useState<string>("");
-  const [config, setConfig] = useState<Record<string, unknown>>({});
-
-  // Seed form state from the fetched configuration exactly once - a
-  // naive `[configuration]` effect would re-fire (and wipe in-progress
-  // edits) on any background refetch of this singleton config.
-  useInitOnceForKey(
-    configuration,
-    configuration ? "queue-config-loaded" : null,
-    (loadedConfig) => {
-      setSelectedPluginId(loadedConfig.pluginId);
-      setConfig(loadedConfig.config);
+  const editor = useEditorForm({
+    useLoader: (options) =>
+      queueClient.getConfiguration.useQuery(undefined, options),
+    toForm: (loaded) => ({
+      pluginId: loaded.pluginId,
+      config: loaded.config as Record<string, unknown>,
+    }),
+    initial: { pluginId: "", config: {} as Record<string, unknown> },
+  });
+  const updateConfigMutation = queueClient.updateConfiguration.useMutation({
+    toast: {
+      ok: "Configuration saved successfully!",
+      fail: "Failed to save queue configuration",
     },
-  );
+  });
+  const { pluginId: selectedPluginId, config } = editor.form;
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!selectedPluginId) return;
-    try {
-      await updateConfigMutation.mutateAsync({
-        pluginId: selectedPluginId,
-        config,
-      });
-      toast.success("Configuration saved successfully!");
-    } catch (error) {
-      toastError(toast, "Failed to save queue configuration", error);
-    }
+    void editor.submit((form) => updateConfigMutation.mutateAsync(form));
   };
 
   const isMemoryQueue = selectedPluginId === "memory";
@@ -106,12 +92,11 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             label="Queue plugin"
             plugins={plugins}
             selectedPluginId={selectedPluginId}
-            onPluginChange={(value) => {
-              setSelectedPluginId(value);
-              setConfig({});
-            }}
+            onPluginChange={(value) =>
+              editor.setForm({ pluginId: value, config: {} })
+            }
             config={config}
-            onConfigChange={setConfig}
+            onConfigChange={(next) => editor.patch({ config: next })}
             disabled={!canUpdate}
           />
         </CardContent>

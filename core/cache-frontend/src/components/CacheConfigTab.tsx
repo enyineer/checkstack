@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   type CachePluginDto,
@@ -15,9 +14,7 @@ import {
   CardHeader,
   CardTitle,
   PluginConfigForm,
-  useInitOnceForKey,
-  useToast,
-  toastError,
+  useEditorForm,
 } from "@checkstack/ui";
 import {
   AlertTriangle,
@@ -66,40 +63,30 @@ const DefinitionRow = ({ icon: Icon, term, description }: DefinitionRowProps) =>
  */
 export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   const cacheClient = usePluginClient(CacheApi);
-  const toast = useToast();
 
   // Fetch plugins and configuration. gcTime: 0 so a stale cached value can't
   // race the one-shot seed below when this tab remounts.
   const { data: pluginsList } = cacheClient.getPlugins.useQuery();
-  const { data: configuration } =
-    cacheClient.getConfiguration.useQuery(undefined, { gcTime: 0 });
-  const updateConfigMutation = cacheClient.updateConfiguration.useMutation();
-
-  const [selectedPluginId, setSelectedPluginId] = useState<string>("");
-  const [config, setConfig] = useState<Record<string, unknown>>({});
-
-  // Seed the editable form once when the configuration loads; ignores
-  // background refetches so in-progress edits are never wiped mid-session.
-  useInitOnceForKey(
-    configuration,
-    configuration ? "cache-config-loaded" : null,
-    (cfg) => {
-      setSelectedPluginId(cfg.pluginId);
-      setConfig(cfg.config);
+  const editor = useEditorForm({
+    useLoader: (options) =>
+      cacheClient.getConfiguration.useQuery(undefined, options),
+    toForm: (loaded) => ({
+      pluginId: loaded.pluginId,
+      config: loaded.config as Record<string, unknown>,
+    }),
+    initial: { pluginId: "", config: {} as Record<string, unknown> },
+  });
+  const updateConfigMutation = cacheClient.updateConfiguration.useMutation({
+    toast: {
+      ok: "Cache configuration saved successfully!",
+      fail: "Failed to save cache configuration",
     },
-  );
+  });
+  const { pluginId: selectedPluginId, config } = editor.form;
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!selectedPluginId) return;
-    try {
-      await updateConfigMutation.mutateAsync({
-        pluginId: selectedPluginId,
-        config,
-      });
-      toast.success("Cache configuration saved successfully!");
-    } catch (error) {
-      toastError(toast, "Failed to save cache configuration", error);
-    }
+    void editor.submit((form) => updateConfigMutation.mutateAsync(form));
   };
 
   const isMemoryCache = selectedPluginId === "memory";
@@ -143,12 +130,11 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             label="Cache plugin"
             plugins={plugins}
             selectedPluginId={selectedPluginId}
-            onPluginChange={(value) => {
-              setSelectedPluginId(value);
-              setConfig({});
-            }}
+            onPluginChange={(value) =>
+              editor.setForm({ pluginId: value, config: {} })
+            }
             config={config}
-            onConfigChange={setConfig}
+            onConfigChange={(next) => editor.patch({ config: next })}
             disabled={!canUpdate}
           />
         </CardContent>
