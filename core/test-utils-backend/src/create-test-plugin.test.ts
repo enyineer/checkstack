@@ -243,6 +243,22 @@ describe("createTestPlugin", () => {
     await expect(lenient.init()).resolves.toBeUndefined();
   });
 
+  it("hands a plugin that declares a schema its database, like the host", async () => {
+    const database = { marker: "the test db" };
+    const plugin = createBackendPlugin({
+      metadata: { pluginId: "with-schema" },
+      register(env) {
+        env.registerInit({
+          schema: { items: {} },
+          deps: { logger: coreServices.logger },
+          init: async ({ database: db }) => db,
+        });
+      },
+    });
+    const t = createTestPlugin({ plugin, database });
+    expect(await t.init()).toBe(database);
+  });
+
   it("lets a test replace a default service", async () => {
     const t = createTestPlugin({
       plugin: widgetsPlugin,

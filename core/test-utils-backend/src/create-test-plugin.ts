@@ -557,6 +557,11 @@ export function createTestPlugin({
     for (const [name, ref] of Object.entries(declared.deps)) {
       resolved[name] = resolveService(ref);
     }
+    // Like the host: a plugin that declares a schema receives its scoped
+    // database as `database`, without listing it in `deps`.
+    if (declared.schema !== undefined) {
+      resolved.database = resolveService(coreServices.database);
+    }
     if (declared.clients) {
       const clients: Record<string, unknown> = {};
       for (const [name, entry] of Object.entries(declared.clients)) {

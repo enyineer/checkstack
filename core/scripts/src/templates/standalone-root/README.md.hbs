@@ -12,15 +12,10 @@ package with a `common` contract part, a `backend` part implementing it, and a
 ## Prerequisites
 
 - [Bun](https://bun.sh) 1.1 or newer.
-- A local Postgres database. The dev server defaults to
-  `postgresql://checkstack:checkstack@localhost:5432/checkstack`. A quick
-  way to get one:
-
-  ```bash
-  docker run --name checkstack-pg -e POSTGRES_USER=checkstack \
-    -e POSTGRES_PASSWORD=checkstack -e POSTGRES_DB=checkstack \
-    -p 5432:5432 -d postgres:16-alpine
-  ```
+- No database to set up: with no `DATABASE_URL` the dev server starts an
+  embedded Postgres in the plugin package's `.checkstack/dev-db` and reuses
+  it across runs. Set `DATABASE_URL` (or pass `--db-url`) to use your own
+  Postgres instead.
 
 No Redis is required: the dev server auto-loads in-memory queue and cache
 providers.
