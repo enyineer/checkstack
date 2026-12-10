@@ -1816,7 +1816,7 @@ export const createAuthRouter = (
       });
 
       context.logger.info(
-        `[auth-backend] Admin created credential user: ${email}`,
+        `Admin created credential user: ${email}`,
       );
 
       return { userId };
@@ -1919,7 +1919,7 @@ export const createAuthRouter = (
       });
 
       context.logger.info(
-        `[auth-backend] Created application: ${name} (${id})`,
+        `Created application: ${name} (${id})`,
       );
 
       return {
@@ -2030,7 +2030,7 @@ export const createAuthRouter = (
         .delete(schema.application)
         .where(eq(schema.application.id, id));
 
-      context.logger.info(`[auth-backend] Deleted application: ${id}`);
+      context.logger.info(`Deleted application: ${id}`);
     },
   );
 
@@ -2063,7 +2063,7 @@ export const createAuthRouter = (
         .where(eq(schema.application.id, id));
 
       context.logger.info(
-        `[auth-backend] Regenerated secret for application: ${id}`,
+        `Regenerated secret for application: ${id}`,
       );
 
       return { secret: `ck_${id}_${secret}` };
@@ -2344,7 +2344,7 @@ export const createAuthRouter = (
       createdAt: now,
       updatedAt: now,
     });
-    context.logger.info(`[auth-backend] Created team: ${input.name}`);
+    context.logger.info(`Created team: ${input.name}`);
     return { id };
   });
 
@@ -2370,7 +2370,7 @@ export const createAuthRouter = (
       .update(schema.team)
       .set(updates)
       .where(eq(schema.team.id, id));
-    context.logger.info(`[auth-backend] Updated team: ${id}`);
+    context.logger.info(`Updated team: ${id}`);
   });
 
   const deleteTeam = os.deleteTeam.handler(async ({ input: { id }, context }) => {
@@ -2400,7 +2400,7 @@ export const createAuthRouter = (
         );
       await tx.delete(schema.team).where(eq(schema.team.id, id));
     });
-    context.logger.info(`[auth-backend] Deleted team: ${id}`);
+    context.logger.info(`Deleted team: ${id}`);
   });
 
   const addUserToTeam = os.addUserToTeam.handler(async ({ input, context }) => {

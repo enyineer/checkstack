@@ -19,6 +19,8 @@
     "typecheck:clean": "find . -name '.tsbuild' -not -path '*/node_modules/*' -prune -exec rm -rf {} + ; find . -name 'tsconfig.tsbuildinfo' -not -path '*/node_modules/*' -delete",
     "typecheck:references:generate": "bun run scripts/generate-tsconfig-references.ts",
     "typecheck:references:check": "bun run scripts/generate-tsconfig-references.ts --check",
+    "generate": "bun run scripts/run-all.ts generate",
+    "check": "bun run scripts/run-all.ts check",
     "generate:sdk": "bun run scripts/generate-sdk.ts",
     "generate:sdk:check": "bun run scripts/generate-sdk.ts --check",
     "generate:docs-index": "bun run scripts/generate-docs-index.ts",

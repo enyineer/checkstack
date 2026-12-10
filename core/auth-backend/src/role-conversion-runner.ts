@@ -84,11 +84,11 @@ export async function runRoleModelConversion({
   });
   if (plan) {
     logger.info(
-      `[auth-backend] Converted roles to the capability model (${plan.conversions.length} roles).`,
+      `Converted roles to the capability model (${plan.conversions.length} roles).`,
     );
-    for (const line of plan.report) logger.info(`[auth-backend]   ${line}`);
+    for (const line of plan.report) logger.info(`  ${line}`);
   } else {
-    logger.debug("[auth-backend] Role model conversion already applied.");
+    logger.debug("Role model conversion already applied.");
   }
   return plan;
 }

@@ -176,7 +176,7 @@ dashboardRegistration.linksChanged();
           cacheManager,
           pluginId: pluginMetadata.pluginId,
           onError: (op, error) =>
-            logger.warn(`[dashboards] cache ${op} failed: ${String(error)}`),
+            logger.warn(`cache ${op} failed: ${String(error)}`),
         });
         const accessResolver = createSystemAccessResolver(rpcClient);
         const wallView: TriageWallViewProvider = createDashboardWallView({
@@ -221,7 +221,7 @@ dashboardRegistration.linksChanged();
           rpcClient,
           onReaderError: ({ dataSourceId, error }) =>
             logger.warn(
-              `[dashboards] wall snapshot reader ${dataSourceId} failed: ${String(error)}`,
+              `wall snapshot reader ${dataSourceId} failed: ${String(error)}`,
             ),
         });
         // The `dashboard` view of triage's wall links, bound to this
@@ -288,13 +288,13 @@ dashboardRegistration.linksChanged();
             });
             if (rewritten > 0) {
               logger.info(
-                `[dashboards] Pointed ${rewritten} dashboard(s) from role "${fromRoleId}" to "${toRoleId}".`,
+                `Pointed ${rewritten} dashboard(s) from role "${fromRoleId}" to "${toRoleId}".`,
               );
             }
           }
         } catch (error) {
           logger.warn(
-            `[dashboards] Could not read replaced roles: ${extractErrorMessage(error)}`,
+            `Could not read replaced roles: ${extractErrorMessage(error)}`,
           );
         }
         // A deleted system takes its dashboards with it. `work-queue` delivery

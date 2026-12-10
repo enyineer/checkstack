@@ -136,7 +136,7 @@ export default createBackendPlugin({
           cacheManager,
           pluginId: pluginMetadata.pluginId,
           onError: (op, error) =>
-            logger.warn(`[triage] cache ${op} failed: ${String(error)}`),
+            logger.warn(`cache ${op} failed: ${String(error)}`),
         });
         const cache: TriageSourceCache = {
           read: ({ sourceId, ttlMs, load }) =>
