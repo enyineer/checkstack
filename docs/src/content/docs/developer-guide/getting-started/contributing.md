@@ -1,556 +1,279 @@
 ---
 title: "Contributing to Checkstack"
-description: "Thank you for your interest in contributing to Checkstack! This guide will help you get started with contributing plugins or code to the project."
+description: "Set up the monorepo, scaffold a plugin, run the checks CI runs, write a changeset and open a pull request."
 ---
 
-Thank you for your interest in contributing to Checkstack! This guide will help you get started with contributing plugins or code to the project.
+This guide takes you from a fresh clone to a pull request: how to run the monorepo locally, scaffold a plugin, which commands to run before you push, and the conventions reviewers check. To build a plugin step by step, follow the [first plugin tutorial](/checkstack/developer-guide/getting-started/first-plugin/). To find where a particular kind of contribution plugs in, see [How to contribute to each extension point](/checkstack/developer-guide/reference/how-to-contribute/).
 
-## Table of Contents
+## Prerequisites
 
-- [Getting Started](#getting-started)
-- [Development Setup](#development-setup)
-- [Creating a Plugin](#creating-a-plugin)
-- [Code Style](#code-style)
-- [Testing](#testing)
-- [Submitting Changes](#submitting-changes)
-- [Plugin Guidelines](#plugin-guidelines)
-
-## Getting Started
-
-### Prerequisites
-
-- **Bun** v1.0 or higher
-- **PostgreSQL** 14 or higher
-- **Node.js** 20+ (for some tooling)
+- **Bun**, the package manager, script runner and test runner
+- **Docker**, which `bun run dev` uses to start the development dependencies (PostgreSQL and Redis from `docker-compose-dev.yml`)
+- **Node.js** at the version in `.node-version`, for some tooling
 - **Git**
 
-### Fork and Clone
+## Fork and clone
 
 ```bash
-# Fork the repository on GitHub
-# Then clone your fork
+# Fork the repository on GitHub, then clone your fork
 git clone https://github.com/YOUR_USERNAME/checkstack.git
 cd checkstack
-```
-
-### Install Dependencies
-
-```bash
 bun install
-```
-
-### Set Up Database
-
-```bash
-# Create a PostgreSQL database
-createdb checkstack_dev
-
-# Set environment variables
 cp .env.example .env
-# Edit .env and set DATABASE_URL
 ```
 
-### Run Development Server
+`.env.example` sets `DATABASE_URL` for the PostgreSQL container from `docker-compose-dev.yml` and a development-only `ENCRYPTION_MASTER_KEY`; replace the key before you expose an instance.
+
+## Run the development instance
 
 ```bash
-# Start the developer cockpit (dev deps, backend and frontend)
 bun run dev
 ```
 
-`bun run dev` opens the developer cockpit. Press `1` to start the dev instance, or `2` for PR preview (see [Cockpit and PR preview](/checkstack/developer-guide/tooling/cockpit-pr-preview/)). To run the dev instance without the cockpit, use `bun run dev:plain`.
+`bun run dev` opens the developer cockpit. Press `1` to start the dev instance (dependencies, backend and frontend), or `2` for PR preview (see [Cockpit and PR preview](/checkstack/developer-guide/tooling/cockpit-pr-preview/)). To run the dev instance without the cockpit, use `bun run dev:plain`.
 
-The application will be available at:
-- Frontend: http://localhost:5173
-- Backend: http://localhost:3000
+The application is available at:
 
-## Development Setup
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:3000`
 
-### Project Structure
+## Project structure
 
 ```text
 checkstack/
-├── core/          # Core packages
-│   ├── backend/      # Backend core
-│   ├── frontend/     # Frontend core
-│   ├── backend-api/  # Backend plugin API
-│   ├── frontend-api/ # Frontend plugin API
-│   ├── common/       # Shared types
-│   ├── ui/           # UI components
-│   ├── tsconfig/     # Shared TypeScript configurations
-│   └── scripts/      # Shared monorepo scripts
-│
-├── plugins/          # Plugin packages
-│   ├── catalog-backend/
-│   ├── catalog-frontend/
-│   ├── catalog-common/
-│   └── ...
-│
-├── docs/             # Documentation
-└── scripts/          # Build and utility scripts
+├── core/         # Platform packages: backend, frontend, the *-api packages,
+│                 # common, ui, scripts, and the core feature plugins
+│                 # (catalog, healthcheck, incident, ...)
+├── plugins/      # Optional plugins: strategies, collectors, integrations
+├── docs/         # This documentation site (Astro Starlight)
+└── scripts/      # Repository checks and generators
 ```
 
-### Available Scripts
+[Packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/) explains what belongs in `core/` and in `plugins/`, and the package types.
+
+## Commands you will use
 
 ```bash
 # Development
 bun run dev              # Developer cockpit (dev instance + PR preview)
 bun run dev:plain        # Dev deps + backend + frontend, no cockpit
-bun run --filter '@checkstack/backend' dev     # Backend only
-bun run --filter '@checkstack/frontend' dev    # Frontend only
 
-# Testing (always through the harness, never bare `bun test`)
-bun run test                      # Run the unit suite
-bun run test path/to/file.test.ts # A single file or name pattern
+# Scaffolding
+bun run create           # Scaffold a plugin (see below)
 
-# Scaffolding and tooling (core/scripts)
-bun run create           # Scaffold a plugin (common + backend + frontend) or a single package
-bun run lint             # ESLint, including the architecture and Porcelain rules
-bun run deps:check       # Verify unified external deps share one range
-                         # (syncpack; CI runs this as the "Deps" check)
-bun run deps:fix         # Auto-align mismatched ranges, then `bun install`
-bun run typecheck        # TypeScript type checking — single `tsgo -b`
-                         # across the whole repo via project references.
-                         # Cold ~12s, warm/incremental ~0.3s.
+# The three checks to run before you push
+bun run lint
+bun run typecheck
+bun run test             # unit suite; never bare `bun test`
 
-# Typecheck maintenance (rarely needed; see "TypeScript setup" below)
-bun run typecheck:references:generate  # Refresh references after editing
-                                       # workspace deps in package.json
-bun run typecheck:references:check     # Dry-run; CI runs this to detect drift
-bun run typecheck:clean                # Wipe `.tsbuild/` + tsbuildinfo
+# Everything CI checks, in one command
+bun run check            # typecheck references, SDK, migrations, docs index,
+                         # IA, access gates, dependency direction, AI exposure,
+                         # API stability, changesets and more
+bun run generate         # regenerate every checked-in generated file
 
-# Repository guards (CI runs these; see "Submitting changes")
-bun run check:ia                    # every route has an IA placement
-bun run check:manage-capabilities   # management gates match the backend
-bun run check:docs-ui-paths         # docs name real app paths and breadcrumbs
-bun run generate:docs-index         # regenerate the AI docs index after a docs edit
-
-# Database: each backend package owns its migrations
-bun run --filter '@checkstack/<pkg>-backend' generate
+# Dependencies and database
+bun run deps:check       # unified external deps share one range (CI "Deps" check)
+bun run deps:fix         # align mismatched ranges, then `bun install`
+bun run migrate:generate # generate migrations for every backend package
 ```
+
+`bun run test path/to/file.test.ts` runs a file or name pattern through the same harness. Always use `bun run test`: a bare `bun test` also globs in the integration lane (`*.it.test.ts`) and the Playwright specs, which need live services, and reports failures that have nothing to do with your change.
 
 Migrations are append-only and applied automatically on startup. See [Drizzle schema isolation](/checkstack/developer-guide/backend/drizzle-schema/).
 
-## Creating a Plugin
+## Create a plugin
 
-### 1. Choose Plugin Type
+### Choose the shape
 
-Decide what type of plugin you're creating:
-- **Backend**: REST APIs, business logic, database
-- **Frontend**: UI components, pages, routing
-- **Common**: Shared types, access rules, constants
+A plugin is up to three packages: `-common` (contract, access rules, routes, schemas), `-backend` and `-frontend`. Most plugins have all three. The same plugin can also be a single package with `--single`.
 
-Most plugins will have all three.
+### Scaffold
 
-### 2. Scaffold the plugin
-
-`bun run create` scaffolds all three packages, writes one root changeset and refreshes the TypeScript references:
+`bun run create` scaffolds the packages, writes one root changeset and refreshes the TypeScript references:
 
 ```bash
+# Three packages in plugins/
 bun run create myplugin --kind full --location plugins --yes
+
+# One package that exports ./common, ./backend and ./frontend
+bun run create myplugin --single --location plugins --yes
+
 bun install
 ```
 
-Omit the flags to be prompted, or pass `--kind backend|frontend|common|node|react` for a single package.
+Omit the flags to be prompted. Pass `--kind backend|frontend|common|node|react` for a single package of one kind, and `--location core` for a platform package. The scaffold passes `lint`, `typecheck`, `test` and `doctor` as generated.
 
-### 3. Check the result
+### Implement
 
-```bash
-bun run typecheck
-bun run lint
-```
-
-See:
-- [Backend Plugin Guide](/checkstack/developer-guide/backend/plugins/)
-- [Frontend Plugin Guide](/checkstack/developer-guide/frontend/plugins/)
-- [Common Plugin Guidelines](/checkstack/developer-guide/common/plugins/)
+- [Backend plugin development](/checkstack/developer-guide/backend/plugins/)
+- [Frontend plugin development](/checkstack/developer-guide/frontend/plugins/)
+- [Common plugin guidelines](/checkstack/developer-guide/common/plugins/)
 - [Monorepo tooling](/checkstack/developer-guide/getting-started/monorepo-tooling/)
 
-### 4. Implement Plugin
-
-Follow the guides above to implement your plugin.
-
-### 5. Test Your Plugin
-
-Write tests for your plugin:
+### Test
 
 ```bash
-# Unit tests
+# Unit tests for one package
 bun run test plugins/myplugin-backend
+```
 
-# Integration lane (needs Postgres and Redis; files named *.it.test.ts).
-# Run it only on purpose; it is not part of `bun run test`.
+The backend scaffold tests through `createTestPlugin` and `callRouterError` from `@checkstack/test-utils-backend`, and the frontend scaffold through `renderPlugin` and the gate matrix from `@checkstack/test-utils-frontend`:
+
+```ts
+import { describe, it, expect } from "bun:test";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+import { myfeatureContract } from "@checkstack/myfeature-common";
+import myfeatureBackend from "./index";
+
+describe("myfeature backend", () => {
+  it("registers its router for the contract", async () => {
+    const t = createTestPlugin({ plugin: myfeatureBackend });
+    await t.init();
+    expect(t.routers.map((router) => router.contract)).toEqual([myfeatureContract]);
+  });
+});
+```
+
+Test-driven development is the rule: new code ships with tests, except for tiny utilities. Cover error cases, and test authorization for each kind of caller. The integration lane (`*.it.test.ts`, real Postgres and Redis) runs only on purpose:
+
+```bash
 CHECKSTACK_IT=1 bun test plugins/myplugin-backend/src/foo.it.test.ts
 ```
 
-### 6. Document Your Plugin
+See [Backend test utilities](/checkstack/developer-guide/testing/backend-utilities/), [Frontend testing](/checkstack/developer-guide/testing/frontend-testing/) and the [integration test lane](/checkstack/developer-guide/testing/integration-lane/).
 
-Create a README in your plugin directory:
+### Document
 
-```markdown
-# My Plugin
+A plugin that others install needs a README that says what it does, how to configure it and what it exposes. A change to a public API, contract, slot or extension point needs a page update under `docs/src/content/docs/` in the same pull request.
 
-## Description
+## Code style
 
-What does this plugin do?
+- Use TypeScript everywhere, extend the shared configurations from `@checkstack/tsconfig`, and avoid `any`: use `unknown` and narrow it. Validate data with `zod` schemas.
+- Functions take a typed object argument and destructure it, rather than positional arguments.
+- Keep code modular. Name files in kebab-case, classes and types in PascalCase, functions in camelCase and constants in UPPER_SNAKE_CASE.
+- Comment why, not what, and use JSDoc on public APIs.
+- A card-like container declares its own opaque background.
 
-## Configuration
+### TypeScript project references
 
-How to configure this plugin.
-
-## Usage
-
-How to use this plugin.
-
-## API
-
-API endpoints or components provided.
-```
-
-## Code Style
-
-### TypeScript
-
-- Use **TypeScript** for all code
-- Extend shared configurations from `@checkstack/tsconfig`
-- Enable **strict mode**
-- Avoid `any` types (use `unknown` if needed)
-- Use **type inference** where possible
-
-#### TypeScript setup (project references + tsgo)
-
-Typechecking uses [`tsgo`](https://www.npmjs.com/package/@typescript/native-preview)
-(the TypeScript 7 native port, in preview) with **project references**
-between every workspace package. A single `bun run typecheck` from the
-repo root walks the dependency graph: cold ~12s, warm/incremental
-~0.3s.
-
-The references graph is generated from `package.json` deps - you don't
-hand-edit `references` arrays. Helper scripts:
+`bun run typecheck` runs a single `tsgo -b` from the repo root over project references between every workspace package. The references are generated from `package.json` dependencies and are never edited by hand.
 
 | Script | When to run |
-|---|---|
-| `bun run typecheck` | Always. The default. Runs `:references:check` first (~150ms) then `tsgo -b`. Reads cached `.tsbuild/` for incremental work. |
-| `bun run typecheck:references:generate` | After **adding or removing a `@checkstack/*` workspace dep** in any `package.json`, **adding a new package** to the workspace, or **removing a package**. `bun run create` runs this for you when scaffolding a new package. If you forget, the next `bun run typecheck` will tell you. |
-| `bun run typecheck:references:check` | Dry-run; runs automatically as part of `typecheck`. Run standalone if you just want the validation without the actual typecheck. |
-| `bun run typecheck:clean` | Almost never. Wipes `.tsbuild/` and `tsconfig.tsbuildinfo` files. Useful when diagnosing a stale cache, after major dep upgrades, or when switching between branches with very different type graphs. **Don't run this routinely** - it forces a 12s cold rebuild on the next typecheck. |
+|--------|-------------|
+| `bun run typecheck` | Always. It first checks that the references are current. |
+| `bun run typecheck:references:generate` | After you add or remove a `@checkstack/*` workspace dependency, add a package, or remove one. `bun run create` does this for you. |
+| `bun run typecheck:references:check` | A dry run that CI uses to detect drift. |
+| `bun run typecheck:clean` | Almost never: it wipes `.tsbuild/` and forces a cold rebuild. |
 
-`bun run typecheck` does **not** auto-run the generator (would mutate
-tsconfig files without explicit intent) or the cleaner (would defeat
-the warm cache). It does run `:references:check` so you find out about
-stale references with a clear error message - not a cryptic tsgo
-failure.
+## Submitting changes
 
-`.tsbuild/` and `tsconfig.tsbuildinfo` are gitignored. Bun runs source
-TypeScript directly at runtime, so emitted `.d.ts` files exist purely
-to satisfy the project-references contract.
-
-### Naming Conventions
-
-- **Files**: kebab-case (`my-service.ts`)
-- **Classes**: PascalCase (`MyService`)
-- **Functions**: camelCase (`myFunction`)
-- **Constants**: UPPER_SNAKE_CASE (`MY_CONSTANT`)
-- **Interfaces**: PascalCase (`MyInterface`)
-- **Types**: PascalCase (`MyType`)
-
-### Code Organization
-
-```typescript
-// 1. Imports (grouped)
-import { z } from "zod";
-import { createBackendPlugin } from "@checkstack/backend-api";
-
-// 2. Types and interfaces
-interface MyData {
-  id: string;
-  name: string;
-}
-
-// 3. Constants
-const DEFAULT_TIMEOUT = 5000;
-
-// 4. Implementation
-export class MyService {
-  // ...
-}
-```
-
-### Comments
-
-- Use JSDoc for public APIs
-- Explain **why**, not **what**
-- Keep comments up to date
-
-```typescript
-/**
- * Fetches items from the database.
- * @param filter - Optional filter criteria
- * @returns Array of items matching the filter
- */
-async getItems(filter?: ItemFilter): Promise<Item[]> {
-  // Use a transaction to ensure consistency
-  return await db.transaction(async (tx) => {
-    // ...
-  });
-}
-```
-
-## Testing
-
-### Unit Tests
-
-Test individual functions and classes:
-
-```typescript
-import { describe, expect, test } from "bun:test";
-import { MyService } from "./my-service";
-
-describe("MyService", () => {
-  test("creates item", async () => {
-    const service = new MyService(mockDb);
-    const item = await service.createItem({ name: "Test" });
-    expect(item.name).toBe("Test");
-  });
-});
-```
-
-### Integration Tests
-
-Test plugin integration with the core:
-
-```typescript
-import { describe, expect, test } from "bun:test";
-import plugin from "./index";
-
-describe("MyPlugin Integration", () => {
-  test("registers correctly", () => {
-    expect(plugin.pluginId).toBe("myplugin");
-    expect(plugin.register).toBeFunction();
-  });
-});
-```
-
-### E2E Tests (Frontend)
-
-Use Playwright for end-to-end tests:
-
-```typescript
-import { test, expect } from "@playwright/test";
-
-test("user can create item", async ({ page }) => {
-  await page.goto("/items");
-  await page.click("text=Create Item");
-  await page.fill("#name", "New Item");
-  await page.click("text=Save");
-  await expect(page.locator("text=New Item")).toBeVisible();
-});
-```
-
-### Test Coverage
-
-Aim for:
-- **80%+ coverage** for business logic
-- **100% coverage** for critical paths
-- Test **error cases** and edge cases
-
-## Submitting Changes
-
-### 1. Create a Branch
+### Create a branch
 
 ```bash
 git checkout -b feature/my-new-plugin
 ```
 
-Use prefixes:
-- `feature/` - New features
-- `fix/` - Bug fixes
-- `docs/` - Documentation
-- `refactor/` - Code refactoring
-- `test/` - Test additions
+Use the prefixes `feature/`, `fix/`, `docs/`, `refactor/` and `test/`.
 
-### 2. Make Changes
-
-- Follow code style guidelines
-- Write tests
-- Update documentation
-- Run standardized linters
+### Run the checks
 
 ```bash
 bun run lint
 bun run typecheck
 bun run test
+bun run check
 ```
 
-For a UI or route change also run the guards that apply: `bun run check:ia`, `bun run check:manage-capabilities` and `bun run check:docs-ui-paths`. After editing any page under `docs/src/content/docs/`, run `bun run generate:docs-index` and add a patch changeset for `@checkstack/ai-backend`.
+`bun run check` includes the guards that matter for plugins: `check:ia` (every route has a place in the information architecture), `check:manage-capabilities` (management gates match the backend), `check:ai-exposure` (every procedure declares `meta.ai`), `check:api-stability` (released contract versions stay frozen), `check:dependency-direction` and `check:changesets`. After any contract change, run `bun run generate:api-snapshots` and commit the result.
 
-### 3. Commit Changes
+### Write a changeset
+
+Create a changeset in `.changeset/` for a change that affects a package's behavior: a bug fix (patch), a new feature or additive API (minor), a performance improvement (patch). You do not need one for documentation-only, test-only, CI or tooling changes.
+
+```md
+---
+"@checkstack/myplugin-backend": minor
+---
+
+Add the item archive procedure.
+```
+
+From 1.0 a breaking change to a package is a major bump, listed under a `BREAKING CHANGES:` heading with one bullet per break and what to do instead. A breaking RPC contract change instead ships as a new contract version registered next to the old one, so the package bump is minor; see [API versioning](/checkstack/developer-guide/architecture/api-versioning/) and [Changesets](/checkstack/developer-guide/tooling/changesets/).
+
+### Update the docs index
+
+When you add, edit, delete or rename any page under `docs/src/content/docs/`, regenerate the index the AI assistant searches, commit it, and add a patch changeset for `@checkstack/ai-backend`:
+
+```bash
+bun run generate:docs-index
+```
+
+Also run `bun run check:docs-ui-paths`, which verifies that docs name real app paths and breadcrumbs.
+
+### Commit and push
 
 Use conventional commits:
 
 ```bash
-git commit -m "feat(myplugin): add new feature"
+git commit -m "feat(myplugin): add item archive"
 git commit -m "fix(catalog): resolve bug in entity service"
 git commit -m "docs: update plugin architecture guide"
 ```
 
-Prefixes:
-- `feat` - New feature
-- `fix` - Bug fix
-- `docs` - Documentation
-- `refactor` - Code refactoring
-- `test` - Tests
-- `chore` - Maintenance
+Prefixes are `feat`, `fix`, `docs`, `refactor`, `test` and `chore`. Then push and open a pull request on GitHub.
 
-### 4. Push and Create PR
+### Pull request guidelines
 
-```bash
-git push origin feature/my-new-plugin
-```
+- **Title:** clear and descriptive.
+- **Description:** explain what and why. For anything stateful, say where the state lives, whether a read returns the same answer on every pod, and whether it is duplicated anywhere.
+- **Tests:** include results.
+- **Screenshots:** for UI changes, in light and dark mode.
+- **Breaking changes:** clearly marked.
 
-Then create a Pull Request on GitHub.
+After the pull request is open, you can preview it merged with other open PRs from the cockpit; see [Cockpit and PR preview](/checkstack/developer-guide/tooling/cockpit-pr-preview/).
 
-### PR Guidelines
+## Plugin guidelines
 
-- **Title**: Clear and descriptive
-- **Description**: Explain what and why
-- **Tests**: Include test results
-- **Screenshots**: For UI changes
-- **Breaking Changes**: Clearly marked
+### Backend plugins
 
-Example PR description:
+- Use oRPC for the API: a contract in the `-common` package, a router in the backend built with `implementContract`.
+- Use Drizzle for the database and Zod for validation. Do not use `pgSchema()`.
+- Declare `access`, `instanceAccess` and `ai` on every procedure.
+- Do not hard-code URLs or ports, and do not skip validation.
+- A health check collector fails only on a transport failure, never on an application result.
 
-```markdown
-## Description
+### Frontend plugins
 
-Adds a new HTTP health check plugin that supports custom headers and retry logic.
+- Use `@checkstack/ui` components and the design tokens; no inline styles and no hard-coded colors.
+- Give every route an `ia` placement and a `gate`, and use `resolveRoute` instead of hard-coded paths.
+- Handle loading and error states, and keep the UI accessible.
 
-## Changes
+### Common packages
 
-- Created `healthcheck-http-backend` plugin
-- Added support for custom headers
-- Implemented retry logic with exponential backoff
-- Added comprehensive tests
+- Export access rules, contracts, routes, schemas and shared types.
+- Keep dependencies minimal. Never import a backend or frontend package.
 
-## Testing
+## Architecture rules
 
-- [x] Unit tests pass
-- [x] Integration tests pass
-- [x] Manual testing completed
+### Dependency direction
 
-## Screenshots
+Dependencies flow from the specific to the general: a domain plugin depends on the platform, never the reverse, and a `-common` package never depends on a `-backend` or `-frontend` package. `bun run check:dependency-direction` and the linter enforce this. See [Dependency direction](/checkstack/developer-guide/architecture/dependency-direction/) and the [dependency linter](/checkstack/developer-guide/tooling/dependency-linter/).
 
-Attach before and after screenshots in light and dark mode.
+### Database isolation
 
-## Breaking Changes
+Each plugin gets its own schema, and migrations are generated and append-only. See [Drizzle schema isolation](/checkstack/developer-guide/backend/drizzle-schema/).
 
-None
-```
+### Versioned configs
 
-## Plugin Guidelines
+Use versioned configs for extension point configuration, provide migrations for schema changes, and test them. See [Versioned configurations](/checkstack/developer-guide/backend/versioned-configs/).
 
-### Backend Plugins
+## Getting help
 
-- ✅ Use oRPC for the API (a contract in the `-common` package, a router in the backend)
-- ✅ Use Drizzle for database
-- ✅ Use Zod for validation
-- ✅ Implement access checks
-- ✅ Write comprehensive tests
-- ✅ Document all endpoints
-- ❌ Don't use `pgSchema()` in Drizzle
-- ❌ Don't hardcode URLs or ports
-- ❌ Don't skip validation
+- [Plugin system architecture](/checkstack/developer-guide/architecture/plugin-system/)
+- [Packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/)
+- [Plugin distribution and packing](/checkstack/developer-guide/architecture/plugin-distribution/)
+- [Extension catalog](/checkstack/developer-guide/reference/extension-catalog/)
+- GitHub Issues for bugs and feature requests, and GitHub Discussions for questions
 
-### Frontend Plugins
-
-- ✅ Use React hooks
-- ✅ Use `@checkstack/ui` components and Porcelain tokens (no gradients, glow or hard-coded colours)
-- ✅ Implement access checks
-- ✅ Handle loading states
-- ✅ Handle error states
-- ✅ Use TypeScript
-- ❌ Don't use inline styles
-- ❌ Don't hardcode API URLs or app paths (use `resolveRoute`)
-- ❌ Don't skip accessibility
-
-### Common Plugins
-
-- ✅ Export access rules
-- ✅ Export shared types
-- ✅ Use Zod for schemas
-- ✅ Keep dependencies minimal
-- ❌ Don't import backend packages
-- ❌ Don't import frontend packages
-- ❌ Don't include runtime-specific code
-
-### Documentation
-
-- ✅ Document all public APIs
-- ✅ Include usage examples
-- ✅ Explain configuration options
-- ✅ Document breaking changes
-- ❌ Don't assume prior knowledge
-- ❌ Don't skip edge cases
-
-## Architecture Rules
-
-### Dependency Rules
-
-These are **automatically enforced** by the linter:
-
-- Common plugins → Common only
-- Frontend plugins → Frontend or Common
-- Backend plugins → Backend or Common
-
-See [Dependency Architecture Linter](/checkstack/developer-guide/tooling/dependency-linter/) and [Dependency direction](/checkstack/developer-guide/architecture/dependency-direction/) for details.
-
-### Database Isolation
-
-- Each plugin gets its own schema
-- Don't use `pgSchema()` in table definitions
-- Migrations are automatic
-
-See [Drizzle Schema Isolation](/checkstack/developer-guide/backend/drizzle-schema/) for details.
-
-### Versioned Configs
-
-- Use versioned configs for extension points
-- Provide migrations for schema changes
-- Test migrations thoroughly
-
-See [Versioned Data System](/checkstack/developer-guide/backend/versioned-configs/) for details.
-
-## Getting Help
-
-### Documentation
-
-- [Plugin Architecture](/checkstack/developer-guide/architecture/plugin-system/)
-- [Monorepo Tooling](/checkstack/developer-guide/getting-started/monorepo-tooling/)
-- [Backend Plugins](/checkstack/developer-guide/backend/plugins/)
-- [Frontend Plugins](/checkstack/developer-guide/frontend/plugins/)
-- [Extension Points](/checkstack/developer-guide/frontend/extension-points/)
-- [Versioned Configs](/checkstack/developer-guide/backend/versioned-configs/)
-
-### Community
-
-- **GitHub Issues**: Report bugs or request features
-- **GitHub Discussions**: Ask questions or share ideas
-- **Pull Requests**: Submit code contributions
-
-### Code Review
-
-All contributions go through code review. Reviewers will check:
-- Code quality and style
-- Test coverage
-- Documentation
-- Architecture compliance
-- Security considerations
-
-Be responsive to feedback and iterate on your PR.
-
-## License
-
-By contributing to Checkstack, you agree that your contributions will be licensed under the same license as the project.
-
-## Thank You!
-
-Thank you for contributing to Checkstack! Your contributions help make this project better for everyone.
+All contributions go through code review. Reviewers check code quality, test coverage, documentation, architecture compliance and security. By contributing, you agree that your contributions are licensed under the same license as the project.

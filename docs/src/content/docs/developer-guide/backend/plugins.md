@@ -1,202 +1,372 @@
 ---
-title: "Backend Plugin Development Guide"
-description: "Scaffold a backend plugin: oRPC contract implementation, Drizzle schemas, Zod validation, and end-to-end type safety."
+title: "Backend plugin development"
+description: "Write a backend plugin: createBackendPlugin and the env registration API, contract routers, resources and access, settings, jobs, hooks, lifecycle and tests."
 ---
 
-## Overview
+A backend plugin gives Checkstack an RPC API, business logic, a database schema and hooks into other plugins. You declare the API as an oRPC contract in a `-common` package, implement it in the backend with `implementContract`, and register everything through the `env` object of `createBackendPlugin`.
 
-Backend plugins provide type-safe RPC APIs, business logic, database schemas, and integration with external services. They are built using **oRPC** for contract implementation, **Drizzle** for database access, and **Zod** for validation.
+This page is the reference for that registration API. To build a plugin from scaffold to published package, follow the [first plugin tutorial](/checkstack/developer-guide/getting-started/first-plugin/). To find the extension point for a particular kind of contribution (a health check strategy, a notification channel, an automation action, a dashboard widget), use the [contribution index](/checkstack/developer-guide/reference/how-to-contribute/) and the generated [extension catalog](/checkstack/developer-guide/reference/extension-catalog/).
 
-The backend implements contracts defined in `-common` packages, ensuring end-to-end type safety from database to frontend.
-
-## Quick Start
-
-### 1. Scaffold Plugin with CLI
-
-The fastest way to create a backend plugin is using the CLI scaffolding tool:
+## Scaffold a plugin
 
 ```bash
-# Whole plugin (common + backend + frontend), no prompts
+# A whole plugin (common + backend + frontend) in plugins/, no prompts
 bun run create myfeature --kind full --location plugins --yes
 
 # Only the backend package
 bun run create myfeature --kind backend --location plugins --yes
-```
 
-Run `bun run create` without flags to be prompted for the kind, location, name and description. The command also writes one root changeset and refreshes the TypeScript references.
+# The same plugin as ONE package (checkstack.type "plugin")
+bun run create myfeature --single --location plugins --yes
 
-This will create a complete plugin structure with:
-- ✅ Package configuration with all required dependencies
-- ✅ TypeScript configuration
-- ✅ Drizzle database schema template
-- ✅ oRPC router with access middleware
-- ✅ Service layer with CRUD operations
-- ✅ Plugin registration
-- ✅ Initial changeset for version management
-
-**Generated structure:**
-```text
-plugins/myfeature-backend/
-├── .changeset/
-│   └── initial.md              # Version changeset
-├── package.json                # Dependencies
-├── tsconfig.json               # TypeScript config
-├── README.md                   # Documentation
-└── src/
-    ├── index.ts                # Plugin entry point
-    ├── router.ts               # oRPC router implementation
-    ├── service.ts              # Business logic layer
-    └── schema.ts               # Drizzle database schema
-```
-
-### 2. Install Dependencies
-
-```bash
-cd plugins/myfeature-backend
 bun install
 ```
 
-### 3. Customize Your Plugin
+Run `bun run create` without flags to be prompted for the kind, location, name and description. The command writes one root changeset and refreshes the TypeScript references. See [Contributing](/checkstack/developer-guide/getting-started/contributing/) and [Packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/) for where each shape lives.
 
-The generated plugin is a fully functional example. Customize it for your domain:
+The backend package of a full plugin looks like this:
 
-#### Update Database Schema
+```text
+plugins/myfeature-backend/
+├── package.json          # checkstack.type "backend", engines, scripts
+├── tsconfig.json
+├── drizzle/              # generated migrations (append-only)
+└── src/
+    ├── index.ts          # createBackendPlugin(...)
+    ├── router.ts         # implementContract(...) router
+    ├── service.ts        # business logic
+    ├── schema.ts         # Drizzle tables
+    └── index.test.ts     # createTestPlugin + callRouterError
+```
 
-**src/schema.ts:**
+The scaffold passes `bun run typecheck`, `bun run lint`, `bun run test` and `doctor` as generated. Keep it that way as you change it.
 
-```typescript
-import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+## The plugin file
 
-export const myItems = pgTable("items", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  description: text("description"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+```ts
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  myfeatureResource,
+  myfeatureContract,
+  pluginMetadata,
+} from "@checkstack/myfeature-common";
+import * as schema from "./schema";
+import { createMyfeatureRouter } from "./router";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerResource(myfeatureResource);
+
+    env.registerInit({
+      schema,
+      deps: { rpc: coreServices.rpc, logger: coreServices.logger },
+      init: async ({ database, rpc, logger }) => {
+        const router = createMyfeatureRouter({ database });
+        rpc.registerRouter(router, myfeatureContract);
+        logger.debug("Myfeature backend initialized.");
+      },
+    });
+  },
 });
 ```
 
-#### Generate Migration
+`metadata` comes from the `-common` package (`definePluginMetadata({ pluginId, title })`), so the id lives in one place. The router is mounted at `/api/<pluginId>/...` and, as REST, at `/rest/<pluginId>/...`; the plugin id is never passed to `registerRouter`.
 
-After modifying the schema:
+### What runs when
 
-```bash
-bun run generate
+| Phase | You write | What belongs there |
+|-------|-----------|--------------------|
+| `register(env)` | `env.registerInit`, `registerResource`, `registerCapabilities`, `registerAccessRules`, `registerService`, `registerExtensionPoint`, `registerCleanup`, `registerShutdownHook`, `onUserDeleted` | Declarations the host must know before it orders plugins. Calling `env.getExtensionPoint` here throws. |
+| `init` | The `init` callback of `registerInit` | Build services and routers, `rpc.registerRouter`, `env.registerSettings`, `env.registerJob`, `env.registerWorker`, contribute to other plugins' extension points. Do not call other plugins here. |
+| `afterPluginsReady` | The callback of `registerInit` | Cross-plugin RPC calls, `onHook` subscriptions, `emitHook`. Receives `initResult`. |
+
+At boot the host does this, in order:
+
+1. Loads every plugin module and calls `register()`. A runtime-installed plugin whose `checkstack.engines` excludes this host is dropped before this step (see [Host compatibility](/checkstack/developer-guide/architecture/plugin-distribution/#host-compatibility-checkstackengines)).
+2. Sorts plugins topologically from the `deps`, `clients` and registered services, then runs every plugin's migrations.
+3. Calls each plugin's `init` in that order.
+4. Validates that every access rule a contract uses is registered.
+5. Calls each plugin's `afterPluginsReady`, then emits the instance-local `pluginsReady` hook.
+
+## The `env` registration API
+
+| Method | Call from | Purpose |
+|--------|-----------|---------|
+| `registerInit({ deps, clients?, schema?, contributes?, init, afterPluginsReady? })` | `register` | The plugin's one init: dependencies, typed clients of other plugins, database schema and the two lifecycle callbacks. Call it exactly once. |
+| `registerResource(resource, options?)` | `register` | A team-scopable resource built with `defineResource`: its access rules, resolver and inheritance edge. |
+| `registerCapabilities(capabilities)` | `register` | The capabilities that group your access rules for admins. |
+| `registerAccessRules(rules)` | `register` | Rules no procedure carries (a rule used only by a handler check). |
+| `registerSettings(definition, { onChange? })` | `register` or `init`, before `registerRouter` | Implements the get and update procedures of a `defineSettings` definition. |
+| `registerJob(job)` | `register` or `init` | A scheduled job that runs once per tick across all pods. |
+| `registerWorker(worker)` | `register` or `init` | A queue worker; returns a typed `enqueue`. |
+| `onUserDeleted(handler, options?)` | `register`, `init` or `afterPluginsReady` | Clean up your data when a user is deleted. |
+| `registerService(ref, impl)` | `register` | Offer a service to other plugins. |
+| `getService(ref)` | `init` and later | Resolve a service by ref at runtime. |
+| `registerExtensionPoint(ref, create)` | `register` or `init` | Offer an extension point other plugins contribute to. |
+| `getExtensionPoint(ref)` | `init` and later | The handle for contributing to an extension point, bound to your plugin. |
+| `registerCleanup(fn)` | `register` | Run on plugin deregistration (and at shutdown). |
+| `registerShutdownHook(hook)` | `register` | Flush state when the process shuts down. |
+
+`rpc.registerRouter`, `rpc.registerHttpHandler` and `rpc.registerWellKnownHandler` come from `coreServices.rpc`, not from `env`.
+
+## Dependencies and typed clients
+
+`deps` injects services from `coreServices` (or a `ServiceRef` another plugin registered). `init` always receives your plugin-scoped `database` when you pass a `schema`.
+
+```ts
+env.registerInit({
+  schema,
+  deps: {
+    rpc: coreServices.rpc,
+    logger: coreServices.logger,
+    settings: coreServices.settings,
+  },
+  init: async ({ database, rpc, logger, settings }) => {
+    /* build services, register the router */
+  },
+});
 ```
 
-This creates the next migration in the `drizzle/` directory.
+To call another plugin over RPC, declare it under `clients` instead of resolving a client by hand. Each entry is the other plugin's `Api` definition from its `-common` package. An entry wrapped in `optional(...)` is `undefined` when that plugin is not installed; a required entry of a missing plugin fails the boot with a message naming both plugins.
 
-### 4. Implement Business Logic
+```ts
+import { optional } from "@checkstack/backend-api";
+import { CatalogApi } from "@checkstack/catalog-common";
+import { NotificationApi } from "@checkstack/notification-common";
 
-The generated service layer provides a starting point. Extend it with your domain logic:
+env.registerInit({
+  clients: { catalog: CatalogApi, notification: optional(NotificationApi) },
+  deps: { logger: coreServices.logger },
+  init: async ({ logger }) => {
+    logger.debug("Clients are declared here and used in afterPluginsReady.");
+  },
+  afterPluginsReady: async ({ clients: { catalog, notification } }) => {
+    const systems = await catalog.listSystems({});
+    await notification?.sendTransactional({ /* ... */ });
+  },
+});
+```
 
-**src/service.ts:**
+A `clients` entry is also an ordering hint: the called plugin initializes first unless that would close a dependency cycle, in which case the edge is dropped (two plugins that call each other are fine, because the client is only used at call time). Calls to other plugins belong in `afterPluginsReady` or in handlers, never in `init`. See [Backend service-to-service communication](/checkstack/developer-guide/backend/services/).
 
-```typescript
-export class MyFeatureService {
-  constructor(private readonly database: Database) {}
+### Passing state from `init` to `afterPluginsReady`
 
-  async getItems() {
-    return await this.database.select().from(myItems);
-  }
+Build things once in `init` and return what the later phase needs. It arrives typed as `initResult`; there is no module-level holder variable to assign.
 
-  async createItem(data: CreateMyItem) {
-    // Add custom validation or business logic
-    const [item] = await this.database
-      .insert(myItems)
-      .values({
-        name: data.name,
-        description: data.description ?? null,
-      })
-      .returning();
+```ts
+env.registerInit({
+  schema,
+  deps: { logger: coreServices.logger },
+  init: async ({ database }) => {
+    const service = new MyfeatureService(database);
+    return { service };
+  },
+  afterPluginsReady: async ({ initResult: { service }, onHook }) => {
+    onHook(someHook, async (payload) => service.handle(payload));
+  },
+});
+```
 
-    return item;
-  }
+## Services
 
-  // Add your custom methods here
+Register a service other plugins can depend on with a `ServiceRef`:
+
+```ts
+import { createServiceRef } from "@checkstack/backend-api";
+
+export const myServiceRef = createServiceRef<MyService>("myfeature.service");
+
+env.registerService(myServiceRef, new MyService());
+```
+
+A consumer lists the ref under `deps`, which also orders initialization. Use `env.getService(ref)` only when the ref is not known until runtime; it uses your plugin's identity and throws if the ref is not registered.
+
+## Extension points
+
+An extension point is how a plugin lets other plugins contribute behavior (a strategy, an action, a widget). You are either the owner of a point or a contributor to one.
+
+### Contributing
+
+`env.getExtensionPoint(ref)` returns a handle already bound to your plugin, so a contribution takes one argument and never your metadata. Call it from `init`; calls made before the owner registered the point are buffered and replayed, so initialization order does not matter.
+
+```ts
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+
+init: async () => {
+  const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+  guidance.register({
+    id: "myfeature",
+    title: "My feature",
+    body: "Read {{tool:myfeature.listItems}} before changing anything.",
+    tools: ["myfeature.listItems"],
+  });
+},
+```
+
+Some points need the contributor to exist before its consumers initialize (the queue and cache backends). Name those in `registerInit({ contributes: [point] })`; the host then initializes you before every plugin that depends on the services that point names.
+
+### Offering a point
+
+Create the reference in a package contributors can import, then register a factory. The factory receives the contributing plugin, so you can qualify ids and attribute failures without asking contributors for anything:
+
+```ts
+import { createExtensionPoint } from "@checkstack/backend-api";
+
+export interface ThingExtensionPoint {
+  register(thing: ThingDefinition): void;
 }
+export const thingExtensionPoint =
+  createExtensionPoint<ThingExtensionPoint>("myfeature.thing");
+
+// in the owner's register()
+env.registerExtensionPoint(thingExtensionPoint, ({ plugin }) => ({
+  register: (thing) => registry.add({ thing, ownerPluginId: plugin.pluginId }),
+}));
 ```
 
-### 5. Update Router Procedures
+Use `createSingleOwnerExtensionPoint` when only one plugin may contribute (the active backend of a kind); a second contributor fails its own boot naming both plugins. Contributions can arrive during other plugins' `init`, after your own `init` ran, so read your registry lazily and never snapshot it during `init`.
 
-The router implements the contract from your common package using the contract-based approach:
+A platform plugin that needs domain data must define the point and let the domain plugin contribute; it never imports the domain package. See [Dependency direction](/checkstack/developer-guide/architecture/dependency-direction/) and [Registries and extension points](/checkstack/developer-guide/backend/registries/).
 
-**src/router.ts:**
+## Routers and contracts
 
-```typescript
-import { implementContract } from "@checkstack/backend-api";
-import { myFeatureContract } from "@checkstack/myfeature-common";
+### The contract
 
-/**
- * Create the router using contract-based implementation.
- * `implementContract` returns the oRPC builder with correlation and auth
- * middleware already applied, so auth and access rules are always enforced
- * from the contract's meta.userType and meta.access.
- */
-const os = implementContract(myFeatureContract);
+The contract lives in `*-common` and is built with `proc()`. Its metadata is data the platform reads for authorization, REST, docs and AI tools.
 
-export function createMyFeatureRouter({ database }: { database: Database }) {
-  const service = new MyFeatureService(database);
+```ts
+import { createClientDefinition, proc } from "@checkstack/common";
+import { z } from "zod";
+import { myfeatureAccess } from "./access";
+import { pluginMetadata } from "./plugin-metadata";
+
+export const myfeatureContract = {
+  listItems: proc({
+    userType: "user",
+    access: [myfeatureAccess.read],
+    instanceAccess: { by: "global" },
+    docs: { summary: "List items, newest first." },
+    ai: { effect: "read", description: "List items, newest first." },
+  })
+    .input(z.object({ limit: z.number().int().min(1).max(200).default(50) }))
+    .output(z.array(ItemSchema)),
+
+  deleteItem: proc({
+    userType: "user",
+    access: [myfeatureAccess.manage],
+    instanceAccess: { by: "global" },
+    docs: { summary: "Delete an item." },
+    ai: {
+      effect: "destructive",
+      description: "Permanently delete an item. Find the id with {{tool:myfeature.listItems}}.",
+    },
+  })
+    .input(z.object({ id: z.string().min(1).max(64) }))
+    .output(z.void()),
+};
+
+export const MyfeatureApi = createClientDefinition(myfeatureContract, pluginMetadata);
+```
+
+`userType` is one of:
+
+| Value | Who may call |
+|-------|--------------|
+| `"anonymous"` | Anyone, no authentication |
+| `"public"` | Anyone the rule allows, including anonymous callers that hold it |
+| `"user"` | Signed-in users and applications only |
+| `"service"` | Backend-to-backend calls only (`serviceScope` can restrict the plugin ids) |
+| `"authenticated"` | Users or services, authenticated |
+
+The types enforce the rest of the metadata:
+
+- `ai` is required on every `user`, `public` and `authenticated` procedure: `{ effect, description }`, a deliberate `{ exclude }` with a reason, or `{ handTool }` for a cross-procedure workflow. A `mutate` or `destructive` effect generates the mutation tool, its dry run and the confirm card (`preview`) from the procedure, so you do not hand-write a propose tool. `service` and `anonymous` procedures carry `docs` and no `ai`.
+- The operation (query or mutation) is derived from `ai.effect`. Only a procedure with nothing to derive it from (`exclude`, `handTool`, `service`, `anonymous`) or a read that must be a `POST` states `operationType` itself.
+- `instanceAccess` is required whenever `access` names a rule minted by `defineResource`. `{ by: "global" }` is the explicit "not team-scoped" marker.
+- Optional metadata: `deletes` (drop team grants of deleted objects), `gitops: { kind, idParam }` (enforce the GitOps lock), `emits` (broadcast a signal after a successful call), `accessNote` (document handler-enforced authorization), `deprecated`.
+
+See [Common plugin guidelines](/checkstack/developer-guide/common/plugins/) and the AI parity requirements in [AI tool registry](/checkstack/developer-guide/ai/tool-registry/).
+
+### `instanceAccess` modes
+
+Exactly one mode per procedure, as a discriminated union on `by`:
+
+| `by` | Fields | Use |
+|------|--------|-----|
+| `global` | none | The endpoint is deliberately not team-scoped; only global rules count |
+| `id` | `param` | One resource named by an input id |
+| `listFilter` | none | List or search over the rule's own type; the handler applies the caller's read scope in SQL before limit and offset |
+| `record` | `key` | A record keyed by the rule's own resource ids |
+| `create` | `teamIdParam?`, `idField?`, `parent?`, `alsoAcceptCreatorOf?` | Create a resource; the owning-team grant is written for the new id |
+| `parent` | `type`, `action?`, `idParam` | Authorize through a parent resource (an incident "for" a system) |
+| `parentRecord` | `type`, `action?`, `key` | A record keyed by parent ids, such as a bulk read keyed by system id |
+| `bulk` | `idsParam` | A bulk write; the handler mutates only `context.bulkAccess[idsParam].authorizedIds` |
+| `type` | `action?` | A no-instance utility endpoint a team-scoped manager still needs (a strategy list, an editor helper) |
+| `object` | `typeParam`, `idParam`, `action?` | The resource type is itself an input (generic relation endpoints) |
+
+Pick the mode by hand: no check flags a `global` endpoint that a team-scoped manager needs. A list handler must read its scope with `readScopeOf({ context })` and filter with `readScopeSql`. [Teams and resource-level access control](/checkstack/developer-guide/backend/teams/) explains every mode and the rules for authorization that no mode can express.
+
+### REST conventions
+
+Every procedure is served at `/rest/<pluginId>/<procedure>` as well. A read is a `GET` and a mutation a `POST` by default. Chain `.route({ method })` to change it: `PATCH` for `update*`, `DELETE` for `delete*` and `remove*`, and `POST` for any read with a large array input (`getBulk*`), because a long id list overflows a URL. A `GET` procedure needs an object input schema (`z.object({ id: z.string() })`, never a bare `z.string()`), or OpenAPI generation fails at boot.
+
+### The router
+
+Implement the contract with `implementContract`. It returns the oRPC builder with correlation and auth middleware already applied, so user type and access rules are enforced for every procedure and cannot be forgotten. Annotate the factory with `ContractRouter` so the emitted declaration does not name oRPC types from a copy a plugin installed from npm cannot resolve (TypeScript error TS2883).
+
+```ts
+import {
+  type ContractRouter,
+  type SafeDatabase,
+  implementContract,
+  orThrow,
+} from "@checkstack/backend-api";
+import { myfeatureContract } from "@checkstack/myfeature-common";
+import type * as schema from "./schema";
+import { MyfeatureService } from "./service";
+
+const os = implementContract(myfeatureContract);
+
+export function createMyfeatureRouter({
+  database,
+}: {
+  database: SafeDatabase<typeof schema>;
+}): ContractRouter<typeof myfeatureContract> {
+  const service = new MyfeatureService(database);
 
   return os.router({
-    // Handler names must match the contract procedure names
-    getItems: os.getItems.handler(async () => {
-      return await service.getItems();
+    listItems: os.listItems.handler(async ({ input }) => service.listItems(input)),
+    getItem: os.getItem.handler(async ({ input }) =>
+      orThrow(await service.getItem(input.id), "Item", { id: input.id }),
+    ),
+    deleteItem: os.deleteItem.handler(async ({ input }) => {
+      await service.deleteItem(input.id);
     }),
-
-    createItem: os.createItem.handler(async ({ input }) => {
-      return await service.createItem(input);
-    }),
-
-    // Add more handlers matching your contract
   });
 }
 ```
 
-### 6. Verify and Test
+`rpc.implement(contract)` on `coreServices.rpc` is the same builder. Do not annotate handler parameters; oRPC infers `input` and `context` from the procedure chain, and an explicit annotation breaks inference.
 
-```bash
-# Type check
-bun run typecheck
+Capture the plugin-scoped `database` in the factory and use it in every handler. `context.db` is the admin pool; plugin tables live in a `plugin_<id>` schema, so using it fails with "relation does not exist".
 
-# Lint
-bun run lint
+Throw `notFound("Incident", { id })` (message `Incident <id> not found`) instead of building an `ORPCError("NOT_FOUND")`. `orThrow(value, "Incident", { id })` returns the value or throws the same error; pass `{ message }` for custom text.
 
-# Run tests
-bun test
-```
+### Versions and raw handlers
 
-That's it! Your backend plugin is ready to use.
+A contract is served at `/api/<pluginId>/v<N>/...`, where `N` is `pluginMetadata.apiVersion` (default 1); the unversioned path is a permanent alias of v1. To serve a second version next to the first, register one router per version with `rpc.registerRouter(router, contract, { version: 2 })`. A released version is frozen. See [API versioning](/checkstack/developer-guide/architecture/api-versioning/).
 
-> **Note:** Don't forget to also create the corresponding `-common` package to define your contract. See [Common Plugin Guidelines](/checkstack/developer-guide/common/plugins/) for details.
+`rpc.registerHttpHandler(handler, path)` mounts a raw handler (for a library that brings its own, such as an OAuth callback) at `/api/<pluginId><path>`. Raw handlers and WebSockets are not contract procedures and are never versioned. Standards-mandated discovery documents live at the origin root: register them with `rpc.registerWellKnownHandler(handler, path)`, which serves `/.well-known/<path>` and its path-suffixed variants.
 
-## Plugin Registration API
+## Access: resources, rules and capabilities
 
-### `createBackendPlugin(config)`
+Declare a team-scopable resource once in `*-common` with `defineResource`. The noun, the rules for each level, the branded resource type and the keys team grants are stored under all derive from that one call:
 
-Creates a backend plugin with the specified configuration.
-
-**Parameters:**
-- `metadata` (PluginMetadata): Plugin metadata object containing `pluginId`
-- `register` (function): Registration function called by the core
-
-### Registration Environment (`env`)
-
-The `register` function receives an environment object with these methods:
-
-#### `env.registerResource(resource, options?)`
-
-Register a team-scopable resource declared with `defineResource` in the `*-common` package. One call registers its rules, its resolver and its inheritance edge.
-
-##### Declaring a resource
-
-```typescript
-// incident-common/src/access.ts
+```ts
 import { defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
-// defineResource(pluginMetadata, noun, { label, labelPlural?, levels: { read, operate?, manage } })
-// returns { type, rules, allRules }. `type` is "<pluginId>.<noun>" (a branded ResourceType).
 export const incidentResource = defineResource(pluginMetadata, "incident", {
   label: "Incident",
   levels: {
@@ -205,907 +375,288 @@ export const incidentResource = defineResource(pluginMetadata, "incident", {
     manage: { description: "Manage incidents" },
   },
 });
-export const incidentAccess = { incident: incidentResource.rules };
+export const incidentAccess = incidentResource.rules; // read, operate, manage
+export const incidentResourceTypes = { incident: incidentResource.type };
 ```
 
-```typescript
-// incident-backend/src/index.ts
-import { catalogSystemResource } from "@checkstack/catalog-common";
+`defineResource(pluginMetadata, "healthcheck", ...)` keys grants on `healthcheck.healthcheck`. Name the noun the clean thing the user manages and use `resource.type` everywhere; never type the string by hand. The backend registers the whole resource in one call:
 
+```ts
 register(env) {
   const registration = env.registerResource(incidentResource, {
-    // The resource inherits team grants from its parent (kind: "operational" | "configuration").
-    inherits: { parent: catalogSystemResource.type, kind: "operational" },
+    // Team grants on a system also cover its incidents.
+    inherits: { parent: catalogSystemResource, kind: "operational" },
   });
 
   env.registerInit({
     deps: { logger: coreServices.logger },
     init: async ({ database }) => {
       const service = new IncidentService(database);
-      // Resolver and link lookups need the database, so they are supplied in init.
+      // The resolver and link lookups need the database, so they are given in init.
       registration.provide({
         resolver: { resolveNames, search },
-        links: { parentsOf: service.listSystemIdsByIncident, childrenOf: service.listIncidentIdsBySystems },
+        links: {
+          parentsOf: service.listSystemIdsByIncident,
+          childrenOf: service.listIncidentIdsBySystems,
+        },
       });
-      // When links change, tell the platform: registration.linksChanged();
+      // After every committed change to the parent links:
+      // await registration.linksChanged();
     },
   });
 }
 ```
 
-`provide` may be called more than once (the parts merge). Declaring `inherits` without ever providing `links` fails the boot. The resolver's `readAccessRuleId` is derived from the read rule. Rules that belong to no resource are declared with `defineAccessRule(pluginMetadata, { resource, level, description })` and registered with `env.registerAccessRules([...])`; `flattenAccessRules(record)` collects every rule of a record of rules.
+`provide` may be called more than once and the parts merge. Declaring `inherits` without ever supplying `links` fails the boot. The resolver's read rule is derived from the resource. `rpc.registerRouter` registers the access rules the contract uses; call `env.registerAccessRules([...])` only for rules no procedure carries. A rule that guards no team-scopable object (a settings page) is a standalone `defineAccessRule(pluginMetadata, { resource, level, description })`.
 
-##### Access rule options
+### Roles get access through capabilities
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `resource` | `string` | Noun of the rule; the id is `<resource>.<level>`, auto-prefixed with the plugin id |
-| `level` | `"read" \| "operate" \| "manage"` | Access level |
-| `description` | `string` | Human-readable description |
-| `isPublic` | `boolean?` | Safe for the anonymous role (published surfaces only) |
+Plugins do not assign rules to roles. A capability is a titled bundle of rules, and the preset roles are computed from the capability registry. A resource whose rules no capability claims gets derived view, operate and edit capabilities, so a new plugin is reachable out of the box. Declare your own with `defineCapabilities` in `*-common` and `env.registerCapabilities(Object.values(...))` for finer titles, `requires` across plugins or admin-level rules.
 
-##### Roles get access through capabilities
-
-Plugins do not assign access rules to roles. A plugin declares **capabilities** (see [Capabilities](/checkstack/developer-guide/backend/capabilities/)) that claim its access rules, and registers them with `env.registerCapabilities(...)`. The built-in preset roles are computed from the capability registry, so a new `view` capability appears in Viewer without anyone editing a role.
-
-There is no per-rule default flag. To make something visible to every new user, declare a `view` capability for it.
-
-```typescript
-// In your capabilities definition (the *-common package)
+```ts
 export const itemCapabilities = defineCapabilities(pluginMetadata, {
   viewItems: {
     title: "View items",
     description: "See items.",
-    level: "view", // part of the Viewer preset
-    rules: [itemAccess.item.read],
+    level: "view",
+    rules: [itemAccess.read],
   },
   manageItems: {
     title: "Manage items",
     description: "Create, change and delete items.",
-    level: "edit", // part of the Editor preset
-    rules: [itemAccess.item.manage],
+    level: "edit",
+    rules: [itemAccess.manage],
     requires: ["viewItems"],
   },
 });
 ```
 
-**System roles:**
+Rule ids, resource types and capability ids are persisted in roles and grants. Never change a noun or a plugin id without a forward-only data migration. See [Capabilities](/checkstack/developer-guide/backend/capabilities/) and the frontend half in [Frontend access gating](/checkstack/developer-guide/frontend/access-gating/).
 
-| Role | Type | Description |
-|------|------|-------------|
-| `admin` | Preset | Wildcard access to every rule. Cannot be deleted or edited. |
-| `editor`, `responder`, `viewer` | Preset | Cumulative by level (edit, operate, view). Computed live from the capabilities, read-only, cannot be deleted. |
-| `anonymous` | System | Logged-out visitors. Holds only guest-safe (`publicSafe`) capabilities plus the public-rule mechanism. |
+## Settings
 
-New users, admin-created users and first-time external logins get `viewer` (`DEFAULT_ROLE_ID` in `@checkstack/auth-common`).
-
-> **See also:** For resource-level access control (restricting access to specific systems, health checks, etc.), see [Teams and Resource-Level Access Control](/checkstack/developer-guide/backend/teams/).
-
-#### `env.registerInit(config)`
-
-Register the plugin's initialization function.
-
-**Config:**
-- `schema`: Drizzle schema object (optional)
-- `deps`: Dependencies to inject
-- `init`: Async initialization function. May return a value; it reaches `afterPluginsReady` as `initResult`.
-- `afterPluginsReady`: Async function called after all plugins initialized (optional)
-
-```typescript
-import { OtherApi } from "@checkstack/other-common";
-
-env.registerInit({
-  schema: mySchema,
-  deps: {
-    rpc: coreServices.rpc,
-    logger: coreServices.logger,
-    rpcClient: coreServices.rpcClient,
-  },
-  // Build services, register routers and contribute to extension points.
-  // DO NOT make RPC calls to other plugins here
-  init: async ({ database, rpc, logger }) => {
-    const router = createMyRouter(database);
-    rpc.registerRouter(router);  // No plugin ID needed - auto-detected from metadata
-
-    // Contribute to another plugin's extension point. The handle is bound to
-    // this plugin, so registrations take ONE argument. Calls made before the
-    // owner is up are buffered and replayed in order.
-    env.getExtensionPoint(someExtensionPoint).registerThing(myThing);
-
-    // Whatever init returns is handed to afterPluginsReady, typed.
-    return { router };
-  },
-  // Called after ALL plugins are initialized
-  // Safe to make RPC calls and subscribe to hooks
-  afterPluginsReady: async ({ database, rpcClient, onHook, emitHook, initResult }) => {
-    // Call other plugins via RPC using their Api definition
-    const otherClient = rpcClient.forPlugin(OtherApi);
-    await otherClient.someMethod({ ... });
-    
-    // Subscribe to hooks
-    onHook(coreHooks.someEvent, async (payload) => {
-      // Handle event
-    });
-  },
-});
-```
-
-#### What `register()` is for
-
-`register(env)` only DECLARES what the loader must know before it can order and
-start plugins: `registerInit` (its `deps` and `schema` decide the topological
-order), `registerService` (which plugin provides a service reference),
-`registerExtensionPoint` (the owner's side), and the access declarations
-(`registerResource`, `registerCapabilities`, `registerAccessRules`). It runs
-before anything is initialized.
-
-Everything you CONTRIBUTE (actions, triggers, tools, widgets, kinds, search
-providers, subscription specs) happens in `init`, through
-`env.getExtensionPoint(ref)`. Calling `getExtensionPoint` inside `register()`
-throws. Because the handle buffers calls until the owner registers, the order
-in which plugins initialize does not matter.
-
-An extension-point owner registers a factory that receives the contributing
-plugin, so the owner never asks contributors to pass their own metadata:
-
-```typescript
-// owner, in register()
-env.registerExtensionPoint(thingExtensionPoint, ({ plugin }) => ({
-  registerThing: (thing) => registry.add({ thing, ownerPluginId: plugin.pluginId }),
-}));
-```
-
-Contributions can arrive during other plugins' `init`, after the owner's own
-`init` ran. An owner must therefore read its registry lazily (at use time or in
-`afterPluginsReady`) and never snapshot it during `init`.
-
-### Contributing readiness probes
-
-Plugins that depend on external connectivity (queues, caches, external
-APIs) should contribute a probe to the `/ready` endpoint via
-`coreServices.readinessRegistry`. The platform's `/ready` probe will not
-return 200 while any critical plugin probe is failing - this gates
-orchestrators (k8s/docker-compose) from sending traffic to a backend
-that isn't actually ready. See **Health & Readiness**
-for the full API and probe contract.
-
-## Translatable labels
-
-User-facing names on definitions you register (strategies, actions, widgets, access resources, capabilities) take a `Text`: a plain string or a message ref from `defineMessages`. Backend code that renders one (a notification, an API response, an AI tool description) calls `resolveText`:
+A set of plugin settings (one stored object with a get and an update procedure) is declared once with `defineSettings` in `*-common`, which emits the contract procedures, the AI descriptions and the stored shape. The backend implements them with one call and reads the value with `settings.get(def)`:
 
 ```ts
-import { defineMessages, resolveText } from "@checkstack/common";
-
-const messages = defineMessages(pluginMetadata, { widget: "Widget" });
-const resource = defineResource(pluginMetadata, "widget", {
-  label: messages.widget,
-  levels: { read: { description: "View widgets" }, manage: { description: "Edit widgets" } },
-});
-resolveText(messages.widget); // "Widget" (English-only in 1.0)
+init: async ({ settings, rpc }) => {
+  // BEFORE rpc.registerRouter: the host merges the settings procedures into your router.
+  env.registerSettings(findabilitySettings, {
+    onChange: ({ value }) => findability.applySettings({ settings: value }),
+  });
+  rpc.registerRouter(router, myfeatureContract);
+},
 ```
 
-See [Registries and extension points](/checkstack/developer-guide/backend/registries/) for the full list.
+Your own router omits the procedures `defineSettings` emitted. See [Plugin settings](/checkstack/developer-guide/backend/settings/). Use `ConfigService` only for the versioned configuration of registered strategies and similar extension-point definitions ([Configuration storage](/checkstack/developer-guide/backend/config-service/), [Versioned configurations](/checkstack/developer-guide/backend/versioned-configs/)); content users create belongs in your own Drizzle tables.
 
-## Hooks and Events
+## Jobs and workers
 
-The platform provides a distributed hook/event system for cross-plugin communication. Hooks are delivered via the queue system for reliable multi-instance support.
+`env.registerJob` runs a function on a schedule once per tick across all pods. The framework derives the queue, consumer group and recurring-job key from your plugin id and the job `id`, keeps exactly one schedule however many pods run, catches and logs failures, and cancels schedules of your plugin that no job claims any more.
 
-### Hook Modes
+```ts
+// jobs.ts: export the persisted half so a test can pin it
+import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
 
-| Mode | Description | Use Case |
-|------|-------------|----------|
-| `broadcast` (default) | All instances receive and process | UI updates, config changes |
-| `work-queue` | Only one instance processes (load-balanced) | DB writes, external API calls |
-| `instance-local` | In-memory only, not distributed | Cleanup hooks, shutdown |
+export const sweepJob = { id: "sweep", cron: "17 * * * *" } satisfies JobSpec;
+export const exportWorker = { id: "export", retries: 3 } satisfies WorkerSpec;
+```
 
-### Subscribing to Hooks
+```ts
+init: async ({ logger }) => {
+  env.registerJob({
+    ...sweepJob,
+    run: async () => {
+      await pruneOldRows();
+    },
+  });
 
-```typescript
+  const exports = env.registerWorker<ExportRequest>({
+    ...exportWorker,
+    handler: async (request) => {
+      await buildExport(request);
+    },
+  });
+  // Anywhere later (a router, a hook): enqueue typed work.
+  await exports.enqueue({ reportId: "r1" }, { startDelay: 5 });
+},
+```
+
+A schedule is `cron` or `intervalSeconds`. Queue names are persisted in the queue backend, so a job that predates the naming convention pins its old strings with `names`. See [Queue system](/checkstack/developer-guide/backend/queue-system/) for the naming rules and retry behavior.
+
+## Hooks and events
+
+Hooks are typed events plugins emit and subscribe to across the cluster. Declare a hook as data with `defineHook` (in a `*-common` package when a frontend or another plugin needs the payload shape):
+
+```ts
+import { defineHook } from "@checkstack/common";
+import { z } from "zod";
+
+export const itemCreatedHook = defineHook({
+  id: "myfeature.item.created",
+  payload: z.object({ itemId: z.string() }),
+  // bestEffort: true,  // log and swallow a delivery failure instead of throwing at the emitter
+});
+```
+
+The id is persisted (queued deliveries, consumer groups and integration event ids derive from it); a rename strands queued work.
+
+Emit from a handler with `context.emitHook(hook, payload)`, or from `afterPluginsReady` with `emitHook`. Subscribe in `afterPluginsReady` with `onHook`:
+
+```ts
 afterPluginsReady: async ({ onHook }) => {
-  // Broadcast mode (default) - all instances receive
-  onHook(coreHooks.configUpdated, async ({ pluginId, key, value }) => {
-    // Handle config change
+  // broadcast (default): every instance receives it
+  onHook(itemCreatedHook, async ({ itemId }, meta) => {
+    /* meta?.actor: who caused it */
   });
 
-  // Work-queue mode - only one instance handles
+  // work-queue: one instance handles it, with retries
   onHook(
-    coreHooks.accessRulesRegistered,
-    async ({ pluginId, accessRules }) => {
-      // Sync to database
-    },
-    {
-      mode: "work-queue",
-      workerGroup: "access-rule-sync", // Namespaced automatically
-      maxRetries: 5,
-    }
+    itemCreatedHook,
+    async ({ itemId }) => syncToDatabase({ itemId }),
+    { mode: "work-queue", workerGroup: "item-sync", maxRetries: 5 },
   );
 
-  // Instance-local mode - not distributed
-  onHook(
-    coreHooks.pluginDeregistering,
-    async ({ pluginId, reason }) => {
-      // Cleanup local resources
-    },
-    { mode: "instance-local" }
-  );
-}
-```
-
-### Emitting Hooks
-
-```typescript
-afterPluginsReady: async ({ emitHook }) => {
-  // Regular emit (distributed via queue)
-  await emitHook(coreHooks.configUpdated, {
-    pluginId: "my-plugin",
-    key: "apiKey",
-    value: "new-value",
+  // instance-local: in memory, not distributed
+  onHook(coreHooks.pluginDeregistering, async () => closeLocalResources(), {
+    mode: "instance-local",
   });
-}
+},
 ```
 
-### Event actor metadata
+| Mode | Delivery | Use for |
+|------|----------|---------|
+| `broadcast` (default) | Every instance | UI updates, cache invalidation, config changes |
+| `work-queue` | One instance, load-balanced, retried; `workerGroup` is required and namespaced by plugin id | Database writes, external API calls |
+| `instance-local` | In memory on this instance | Cleanup, shutdown |
 
-Every emitted hook carries envelope metadata describing the **actor** that
-caused the event - a human `user`, an `application` (API client), a
-`service` (backend-to-backend call), or the `system` (background /
-unauthenticated). You do not set this yourself: the platform captures it
-automatically from the request context when a hook is emitted from an RPC
-handler, and defaults to the system actor for background emits.
+### Event actor
 
-Listeners receive it as an optional second argument:
+Every emitted hook carries the actor that caused it (`user`, `application`, `service` or `system`), captured from the request context; background emits default to `system`. Listeners receive it as the optional second argument, and automations see it as `trigger.actor`, so a trigger filter can gate on it (`{{ trigger.actor.type == "system" }}`). `trigger.id` and `trigger.event` are available on every trigger as well.
 
-```typescript
-onHook(incidentHooks.incidentCreated, async (payload, meta) => {
-  // meta?.actor -> { type: "user" | "application" | "service" | "system"; id; name? }
-  logger.info(`Incident ${payload.incidentId} created by ${meta?.actor.type}`);
-});
-```
+### Core hooks
 
-The actor is surfaced to automations as `trigger.actor`, so a trigger filter
-can gate on it - for example, only react to incidents that were
-auto-created by the system:
-
-```text
-{{ trigger.actor.type == "system" }}
-{{ trigger.actor.type == "user" }}
-{{ trigger.actor.id == "app-deploybot" }}
-```
-
-> [!NOTE]
-> `trigger.actor` is available on **every** trigger (it is injected by the
-> platform, not declared per trigger). Purely automatic events - cron,
-> healthcheck, SLO, etc. - report `trigger.actor.type == "system"`.
-
-### Differentiating triggers (`trigger.id`)
-
-When an automation subscribes to several triggers, the run scope exposes the
-**id of the trigger that fired** as `trigger.id` (and `context.trigger.id` in
-scripts). The editor auto-assigns a unique id to every trigger (derived from
-its event, e.g. `incident_created`), so two triggers on the *same* event are
-still distinguishable:
-
-```text
-{{ trigger.id == "majors" }}          # template / filter
-```
-
-```typescript
-// inline-script action - `id` and `event` are both literal-typed, so either
-// can discriminate the union:
-if (context.trigger.id === "majors") { /* … */ }
-```
-
-The full trigger contract available to templates and scripts is
-`trigger.id`, `trigger.event`, `trigger.actor`, and `trigger.payload`.
-
-### Core Hooks Reference
+`coreHooks` from `@checkstack/backend-api`:
 
 | Hook | Payload | Description |
 |------|---------|-------------|
-| `accessRulesRegistered` | `{ pluginId, accessRules }` | Plugin registered access rules |
-| `configUpdated` | `{ pluginId, key, value }` | Configuration changed |
-| `pluginInitialized` | `{ pluginId }` | Plugin completed init (Phase 2) |
-| **Installation** | | |
-| `pluginInstallationRequested` | `{ pluginId, pluginPath }` | Installation broadcast |
-| `pluginInstalling` | `{ pluginId }` | **LOCAL**: Loading on THIS instance |
-| `pluginInstalled` | `{ pluginId }` | Plugin fully loaded |
-| **Deregistration** | | |
+| `accessRulesRegistered` | `{ pluginId, accessRules }` | A plugin registered access rules |
+| `configUpdated` | `{ pluginId, key, value }` | Configuration or a setting changed (value redacted) |
+| `userDeleted` | `{ userId }` | A user was deleted; prefer `env.onUserDeleted` |
+| `pluginInitialized` | `{ pluginId }` | A plugin finished `init` |
+| `pluginsReady` | none | Instance-local: every plugin's `afterPluginsReady` completed at boot |
+| `pluginInstallationRequested` | `{ pluginId, pluginPath }` | Install broadcast |
+| `pluginInstalling` | `{ pluginId }` | Instance-local: loading on this instance |
+| `pluginInstalled` | `{ pluginId }` | A plugin is fully loaded |
 | `pluginDeregistrationRequested` | `{ pluginId, deleteSchema }` | Deregistration broadcast |
-| `pluginDeregistering` | `{ pluginId, reason }` | **LOCAL**: Cleanup on THIS instance |
-| `pluginDeregistered` | `{ pluginId }` | Plugin fully removed |
-| **Lifecycle** | | |
-| `platformShutdown` | `{ reason }` | Platform shutting down |
+| `pluginDeregistering` | `{ pluginId, reason }` | Instance-local: cleanup on this instance |
+| `pluginDeregistered` | `{ pluginId }` | A plugin is fully removed |
+| `platformShutdown` | `{ reason }` | The platform is shutting down |
 
-> [!NOTE]
-> Two of the hooks above (`pluginInitialized`, `accessRulesRegistered`)
-> are emitted from inside the plugin loader during boot. The platform
-> applies a deliberate per-hook policy if a subscriber throws - see
-> **[Plugin boot-time hook policy](/checkstack/developer-guide/backend/plugin-hook-policy/)** for the
-> rules and the reasoning.
+Two of these (`pluginInitialized`, `accessRulesRegistered`) are emitted inside the plugin loader during boot, with a deliberate failure policy: see [Plugin boot-time hook policy](/checkstack/developer-guide/backend/plugin-hook-policy/).
 
-### Multi-Instance Installation Flow
+### Cleaning up when a user is deleted
 
-When a plugin is installed at runtime in a multi-instance setup:
-
-```mermaid
-sequenceDiagram
-    participant API as Instance A (API)
-    participant FS as Shared Filesystem
-    participant Q as Queue (Broadcast)
-    participant B as Instance B
-
-    API->>FS: 1. npm install plugin
-    API->>API: 2. Set DB enabled=true
-    API->>Q: 3. Emit pluginInstallationRequested (broadcast)
-    Q-->>API: 4a. Receives broadcast
-    Q-->>B: 4b. Receives broadcast
-    
-    par Each instance locally
-        API->>API: 5a. emitLocal pluginInstalling
-        API->>API: 6a. Load plugin into memory
-        B->>B: 5b. emitLocal pluginInstalling
-        B->>B: 6b. Load plugin into memory
-    end
-    
-    API->>Q: 7. Emit pluginInstalled (work-queue)
-    Note over Q: Only ONE instance handles DB sync
+```ts
+register(env) {
+  env.onUserDeleted(async ({ userId, tx }) => {
+    await tx.delete(schema.preferences).where(eq(schema.preferences.userId, userId));
+  });
+}
 ```
 
-### Multi-Instance Deregistration Flow
+The handler runs once per cluster from the deletion work queue, in a transaction on your plugin's own schema, and a failure is retried. Pass `{ workerGroup }` only to keep the name of a subscription that predates the default `user-cleanup`.
 
-When a plugin is deregistered in a multi-instance setup:
+## Lifecycle: readiness, cleanup and shutdown
 
-```mermaid
-sequenceDiagram
-    participant API as Instance A (API)
-    participant Q as Queue (Broadcast)
-    participant B as Instance B
+### Readiness probes
 
-    API->>API: 1. Set DB enabled=false
-    API->>Q: 2. Emit pluginDeregistrationRequested (broadcast)
-    Q-->>API: 3a. Receives broadcast
-    Q-->>B: 3b. Receives broadcast
-    
-    par Each instance locally
-        API->>API: 4a. emitLocal pluginDeregistering
-        API->>API: 5a. Run cleanup handlers
-        B->>B: 4b. emitLocal pluginDeregistering
-        B->>B: 5b. Run cleanup handlers
-    end
-    
-    API->>Q: 6. Emit pluginDeregistered (work-queue)
-    Note over Q: Only ONE instance handles DB cleanup
+A plugin that depends on external connectivity contributes a probe to the `/ready` endpoint. `/ready` does not return 200 while a critical probe fails, which keeps orchestrators from sending traffic to a pod that is not usable.
+
+```ts
+deps: { readiness: coreServices.readinessRegistry },
+init: async ({ readiness }) => {
+  readiness.register({
+    name: "myfeature.upstream",
+    critical: true,
+    check: async () => ({ ok: pool.isConnected(), message: pool.isConnected() ? undefined : "pool not connected" }),
+  });
+},
 ```
 
-### Registering Cleanup Handlers
+Keep a probe under a second; cache the last result for slow checks. See [Health and readiness probes](/checkstack/user-guide/reference/health-probes/).
 
-Plugins can register cleanup logic that runs when deregistered:
+### Cleanup on deregistration
 
-```typescript
-register: (env) => {
-  // Register cleanup handler (runs LIFO on deregistration)
+```ts
+register(env) {
+  // Runs LIFO when the plugin is deregistered (and at shutdown, after its shutdown hooks).
   env.registerCleanup(async () => {
-    // Cancel recurring jobs, close connections, etc.
     await myQueue.cancelRecurring("my-job");
   });
 }
 ```
 
-### Registering shutdown hooks
+When a plugin is installed or deregistered at runtime in a multi-instance setup, the request is broadcast and every instance loads or unloads it locally (`pluginInstalling` and `pluginDeregistering` fire locally); one instance then does the database sync through a work-queue hook.
 
-`registerCleanup` only runs when a plugin is deregistered. To flush buffered
-state or stop timers when the backend process itself shuts down (SIGTERM or
-SIGINT, for example during a rolling deploy), register a shutdown hook:
+### Shutdown hooks
 
-```typescript
-register: (env) => {
-  env.registerShutdownHook({
-    name: "flush-buffer",
-    timeoutMs: 5000, // optional, default 10s
-    run: async ({ signal, deadline }) => {
-      // Idempotent: write buffered rows, stop the flush timer.
-      await buffer.flush({ signal });
-    },
-  });
-}
-```
+`registerCleanup` only runs on deregistration. To flush buffered state or stop timers when the process itself shuts down (SIGTERM or SIGINT, for example during a rolling deploy), register a shutdown hook from `register`, so it can close over state `init` creates and still run when `init` never completed:
 
-The hook is declared in `register` (like `registerCleanup`) rather than as a
-callback next to `init`, so it can close over state that `init` creates and still
-run when `init` never completed.
-
-Semantics:
-
-- **Order**: plugins shut down in reverse dependency order (dependents first), so
-  a hook can still use the services of the plugins it depends on. Within one
-  plugin, hooks run in reverse registration order.
-- **Once**: each hook runs at most once. Handlers registered with
-  `registerCleanup` also run at shutdown, after the plugin's hooks, and are not
-  run again afterwards.
-- **Timeout and isolation**: every hook has its own budget (`timeoutMs`, default
-  10s), also capped by the global shutdown budget. A hook that throws or times
-  out is logged and never blocks other hooks. `signal` aborts when the budget
-  runs out; pass it to `fetch` and other cancellable calls.
-- **What is still available**: hooks run after the HTTP server stopped accepting
-  connections and in-flight requests drained. Queue workers, the cache and the
-  database pools are closed after all hooks, so they are still usable.
-
-See [Graceful shutdown](/checkstack/user-guide/reference/health-probes/#graceful-shutdown)
-for the full sequence and the deployment settings.
-
-#### What to stop and flush
-
-Any plugin that holds state inside the process needs a hook (or a cleanup that
-already does the job). Audit your plugin for:
-
-| State | What the hook does |
-| --- | --- |
-| `setInterval` / `setTimeout` loops started in `init` or `afterPluginsReady` | Clear the timer. Wait for a run that is in progress (`stopAndWait`) so no query is left running when the database closes. |
-| Write-behind buffers and batches (ingest writers, counters, debounced broadcasts) | Write what THIS pod holds, within `deadline`, then stop the flush timer. |
-| Consumers and subscriptions you created | Dispose them (event-bus subscriptions, queue consumers). The platform also closes queue workers, but only after the hooks. |
-| Listeners, sockets and long-lived responses | Stop them in a `quiesce` hook (below). |
-| Child processes | Spawn through `trackSubprocess(...)` from `@checkstack/backend-api`; any child still running when the process exits is killed. |
-
-Rules for every hook:
-
-- **Idempotent.** The hook and a `registerCleanup` handler can both fire (process
-  shutdown, then plugin removal). Share one function with `runOnce` from
-  `@checkstack/backend-api`: the first call does the work, later calls return the
-  same promise.
-- **Only your own state, and never assume you are the last pod.** The platform
-  runs as N pods sharing one database. A flush writes what this pod buffered;
-  other pods flush theirs on their own shutdown. Do not delete shared rows, mark
-  shared work "done" or reset shared counters from a shutdown hook.
-- **A flush that cannot finish must not corrupt data.** Write in a transaction or
-  with an idempotent upsert, and give up when `signal` aborts. Data that is not
-  flushed is lost only if it was never durable; keep a budget (`timeoutMs`) that
-  fits the write.
-- **Do not keep serving.** Stop taking new work first, then flush, so nothing
-  arrives after the flush.
-
-```typescript
+```ts
 import { runOnce } from "@checkstack/backend-api";
 
-register: (env) => {
+register(env) {
   let timer: ReturnType<typeof setInterval> | undefined;
   const stop = runOnce(async () => {
     if (timer) clearInterval(timer);
     timer = undefined;
     await buffer.flush();
   });
-  env.registerShutdownHook({ name: "flush-buffer", run: stop });
+  env.registerShutdownHook({ name: "flush-buffer", timeoutMs: 5000, run: stop });
   env.registerCleanup(stop);
-  // ... init starts `timer` and fills `buffer`
 }
 ```
 
-#### Quiesce hooks: stop intake and end long-lived streams
+- **Order:** plugins shut down in reverse dependency order, so a hook can still use the services of the plugins it depends on. Within one plugin, hooks run in reverse registration order.
+- **Once, isolated, bounded:** each hook runs at most once with its own budget (`timeoutMs`, default 10 seconds, also capped by the global budget). One that throws or times out is logged and never blocks the others. `signal` aborts when the budget runs out; pass it to `fetch` and other cancellable calls.
+- **What is still available:** hooks run after the server stopped accepting connections and in-flight requests drained. Queue workers, the cache and the database pools close after all hooks.
+- **Idempotent and local:** a hook and a `registerCleanup` handler can both fire, so share one function with `runOnce`. Flush only what this pod holds; never delete shared rows or reset shared counters, because other pods flush their own state.
+- **Child processes:** spawn through `trackSubprocess(...)`; any child still running at exit is killed.
 
-A hook declared with `phase: "quiesce"` runs right after the server stops
-listening and BEFORE the request drain, in reverse dependency order, ahead of
-every `flush` hook. Use it for two things:
+A hook declared with `phase: "quiesce"` runs right after the server stops listening and before the request drain, ahead of every flush hook. Use it to stop intake (close listeners) or to end long-lived responses such as SSE streams, and keep it fast. After the quiesce hooks the backend closes every open WebSocket with code `1001`, and clients reconnect to another pod; you do nothing for that. See [Graceful shutdown](/checkstack/user-guide/reference/health-probes/#graceful-shutdown).
 
-1. **Stop intake** so a dependent's final flush is really final. The telemetry
-   platform stops its syslog and watch listeners here, so the log, metric and
-   trace ingest buffers (which depend on it and flush later) receive nothing after
-   their last write. Satellite connections get a close frame and their in-flight
-   message handlers finish here for the same reason.
-2. **End long-lived HTTP responses.** An open stream (for example the AI chat
-   SSE response) would hold the 10 second drain up and then be cut mid-event.
-   End it from a quiesce hook with a final event the client understands.
+## Translatable labels
 
-```typescript
-env.registerShutdownHook({
-  name: "end-chat-streams",
-  phase: "quiesce",
-  timeoutMs: 3000,
-  run: async () => {
-    await chatStreams.endAll(); // final "server restarting" event, then [DONE]
-  },
+User-facing names on definitions you register (strategies, actions, widgets, resources, capabilities, settings pages) take a `Text`: a plain English string or a message ref from `defineMessages`. Backend code that renders one (a notification, an API response, an AI tool description) calls `resolveText`, which is English-only in 1.0:
+
+```ts
+import { defineMessages, resolveText } from "@checkstack/common";
+
+const messages = defineMessages(pluginMetadata, { widget: "Widget" });
+const widgetResource = defineResource(pluginMetadata, "widget", {
+  label: messages.widget,
+  levels: { read: { description: "View widgets" }, manage: { description: "Edit widgets" } },
 });
+resolveText(messages.widget); // "Widget"
 ```
 
-Keep quiesce hooks fast and do not flush buffers in them.
+Declare messages once per plugin in `*-common`. A message key must not contain a dot; it is qualified with the plugin id. See [Registries and extension points](/checkstack/developer-guide/backend/registries/).
 
-#### WebSockets
+## Database
 
-After the quiesce hooks the backend sends a close frame with code `1001`
-("going away") on every open WebSocket, signal and plugin sockets alike, so
-clients reconnect to another pod at once instead of waiting for a connection
-reset. A plugin does not need to do anything for this. `WsConnection.close`
-accepts an optional `code` and `reason` if you close a socket yourself during
-shutdown. Clients should treat `1001` as a planned restart: reconnect right away
-(with a little jitter) and do not count it as a failed attempt. The frontend
-signal client does this.
+Every backend plugin gets an isolated PostgreSQL schema (`plugin_<pluginId>`). Define tables in `src/schema.ts` with plain Drizzle `pgTable` (never `pgSchema()`) and pass the module as `schema` to `registerInit`; `init` then receives a typed `database` that blocks the relational query API, which would bypass the isolation.
 
-#### `env.registerService<S>(ref: ServiceRef<S>, impl: S)`
-
-Register a service that other plugins can use.
-
-```typescript
-const myServiceRef = createServiceRef<MyService>("my-service");
-
-env.registerService(myServiceRef, {
-  doSomething: async () => {
-    // Implementation
-  },
-});
-```
-
-#### `env.getService<S>(ref: ServiceRef<S>): Promise<S>`
-
-Resolve a service registered by another plugin, by its ref. This is the
-runtime counterpart to declaring `deps` on `env.registerInit`: use `deps`
-when you know your dependencies up front (they are resolved and injected
-for you), and use `env.getService` when you must resolve an arbitrary ref
-dynamically (for example, an engine that hands a `getService` to
-plugin-contributed callbacks at execution time).
-
-```typescript
-import { connectionStoreRef } from "@checkstack/integration-backend";
-
-env.registerInit({
-  deps: { logger: coreServices.logger },
-  init: async ({ logger }) => {
-    // Resolve a cross-plugin service on demand.
-    const connectionStore = await env.getService(connectionStoreRef);
-    logger.debug("resolved connection store");
-  },
-});
-```
-
-Resolution uses the calling plugin's identity (for audit and scoped
-factories) and throws a clear error if the ref is not registered - it
-never silently returns `undefined`. Safe to call from `init` /
-`afterPluginsReady` onward, by which point every service is registered.
-
-> [!NOTE]
-> Prefer declaring static dependencies via `env.registerInit`'s `deps`.
-> Reach for `env.getService` only when the ref is not known until runtime.
-
-> [!TIP]
-> Every backend extension point, with its id, owning package, interface and a
-> usage example, is listed in the generated [extension catalog](/checkstack/developer-guide/reference/extension-catalog/).
-
-#### `env.registerExtensionPoint<T>(ref: ExtensionPoint<T>, impl: T)`
-
-Register an implementation for an extension point.
-
-```typescript
-import { healthCheckExtensionPoint } from "@checkstack/backend-api";
-
-env.registerExtensionPoint(healthCheckExtensionPoint, {
-  id: "http-check",
-  label: "HTTP Health Check",
-  execute: async (config) => {
-    // Implementation
-  },
-});
-```
-
-## Core Services
-
-The core provides these services via `coreServices`:
-
-### `coreServices.rpc`
-
-The RPC service for registering oRPC routers.
-
-**Routers are automatically mounted at:** `/api/<pluginId>/`
-
-```typescript
-const router = createMyPluginRouter(database);
-rpc.registerRouter(router);  // Plugin ID auto-detected from metadata
-// Procedures accessible at: /api/myplugin/<procedureName>
-```
-
-> **Critical**: The registration name must match the plugin ID exactly for frontend clients to work correctly.
-
-Raw HTTP handlers (for libraries that bring their own handler) mount the same way with `rpc.registerHttpHandler(handler, path)`, at `/api/<pluginId><path>`.
-
-Standards-mandated discovery documents must live at the origin ROOT, outside any plugin prefix. Register those with `rpc.registerWellKnownHandler(handler, path)`: it serves `/.well-known/<path>` and its path-suffixed variants (`/.well-known/<path>/...`, as RFC 8414 and RFC 9728 require) and passes the original request through unchanged. Core's own well-known routes win, an unmatched `/.well-known/*` path is a JSON `404`, and custom public-domain hosts never serve these paths. Use it only for discovery documents.
-
-```typescript
-// auth-backend: OAuth / MCP discovery for MCP clients
-rpc.registerWellKnownHandler((req) => auth.handler(req), "oauth-protected-resource");
-// GET /.well-known/oauth-protected-resource/api/ai/mcp -> auth.handler(req)
-```
-
-### `coreServices.logger`
-
-Structured logging service.
-
-```typescript
-logger.info("Informational message");
-logger.warn("Warning message");
-logger.error("Error message");
-logger.debug("Debug message");
-```
-
-## Contract Implementation Pattern
-
-### 1. Define Contract in Common Package
-
-Contracts are defined in the `-common` package using `@orpc/contract`. See [Common Plugin Guidelines](/checkstack/developer-guide/common/plugins/) for details.
-
-### 2. Implement Contract in Backend
-
-The backend router implements the contract using the **contract-based approach** with `implementContract()`:
-
-```typescript
-import { type ContractRouter, implementContract } from "@checkstack/backend-api";
-import { myPluginContract } from "@checkstack/myplugin-common";
-
-/**
- * Creates the router using contract-based implementation.
- * `implementContract` returns the oRPC builder with correlation and auth
- * middleware already applied, so auth and access rules are always enforced
- * from the contract's meta.userType and meta.access.
- */
-const os = implementContract(myPluginContract);
-
-export const createMyPluginRouter = (
-  database: Database,
-): ContractRouter<typeof myPluginContract> => {
-  return os.router({
-    // Handler names must match contract procedure names
-    getItems: os.getItems.handler(async () => {
-      // Auth and access rules auto-enforced from contract meta
-      // Implementation
-    }),
-  });
-};
-```
-
-Annotate an exported router factory with `ContractRouter<typeof contract>`. Without it, the emitted declaration names oRPC types from the copy of `@orpc/server` that `@checkstack/backend-api` resolved, which a plugin installed from npm (an isolated install) cannot name (TypeScript error TS2883). `callRouter` from `@checkstack/test-utils-backend` accepts the router's entries as they are.
-
-### 3. Contract-Driven Security
-
-The project uses **contract-driven security enforcement**:
-
-- **Contracts declare** auth requirements via `.meta({ userType: "user", access: [...] })`
-- **`implementContract`** applies the correlation and auth middleware itself, so these requirements are enforced at runtime for every procedure. A router cannot be built without them.
-
-This pattern ensures security is:
-- **Self-documenting**: Requirements visible in the contract
-- **Automatically enforced**: No manual middleware chaining needed
-- **Type-safe**: Contract meta determines context.user type
-
-```typescript
-// In contract (declaration AND enforcement):
-import type { ProcedureMetadata } from "@checkstack/common";
-
-const _base = oc.$meta<ProcedureMetadata>({});
-
-export const myPluginContract = {
-  // Requires authenticated user with specific access
-  getItems: _base
-    .meta({ userType: "user", access: [access.itemRead.id] })
-    .output(z.array(ItemSchema)),
-
-  // Public endpoint (no auth required)
-  getPublicInfo: _base
-    .meta({ userType: "anonymous" })
-    .output(z.object({ version: z.string() })),
-
-  // Service-to-service endpoint
-  internalSync: _base
-    .meta({ userType: "service" })
-    .output(z.void()),
-};
-```
-
-### 4. userType Options
-
-| Value | Description |
-|-------|-------------|
-| `"anonymous"` | No authentication required (public endpoints) |
-| `"user"` | Only real users (frontend authenticated) |
-| `"service"` | Only services (backend-to-backend) |
-| `"authenticated"` | Either users or services, but must be authenticated (default) |
-
-### 5. Handler Type Inference
-
-oRPC automatically infers types from the procedure chain. **Do not** add explicit type annotations to handler parameters.
-
-```typescript
-// ✅ Good - Let oRPC infer types
-.handler(async ({ input, context }) => {
-  // input and context are automatically typed
-})
-
-// ❌ Bad - Don't add complex type annotations
-.handler(async ({ input, context }: { input: SomeType; context: SomeContext }) => {
-  // This breaks inference
-})
-```
-
-### 6. Contract-Level instanceAccess Override
-
-When you have both single-resource and bulk endpoints that share the same permission but need different access control configurations, use the `instanceAccess` override at the contract level.
-
-**Why?** Every procedure picks its own `instanceAccess` mode (`by: "parent"` for a single resource, `by: "parentRecord"` for a bulk record keyed by parent ids, ...). Instead of creating duplicate access rules, the mode is declared per procedure in the contract.
-
-**Example:**
-
-```typescript
-import { proc, defineResource } from "@checkstack/common";
-
-// Declare the resource once; scoping (`by: "parent"` for single
-// resources, `by: "parentRecord"` for bulk) is declared per procedure in `instanceAccess`.
-const incidentResource = defineResource(pluginMetadata, "incident", {
-  label: "Incident",
-  levels: {
-    // No `isPublic`: guests get it only when an admin adds it to the
-    // Anonymous role. `isPublic` is reserved for published or
-    // link-shared surfaces (see scripts/anonymous-defaults.test.ts).
-    read: { description: "View incidents" },
-    manage: { description: "Manage incidents" },
-  },
-});
-export const incidentAccess = { incident: incidentResource.rules };
-
-export const incidentContract = {
-  // Single endpoint - pre-check read on the system
-  getIncidentsForSystem: proc({
-    userType: "public",
-    access: [incidentAccess.incident.read],
-    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
-    docs: { summary: "List the incidents of one system." },
-    ai: { effect: "read", description: "List the incidents of one system." },
-  })
-    .input(z.object({ systemId: z.string() }))
-    .output(z.array(IncidentSchema)),
-
-  // Bulk endpoint - filters a record keyed by system id AND switches to POST so the
-  // potentially-large systemIds array doesn't blow past URL-length limits.
-  getBulkIncidentsForSystems: proc({
-    userType: "public",
-    access: [incidentAccess.incident.read],  // Same access rule
-    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "incidents" },
-    docs: { summary: "List the incidents of several systems." },
-    ai: { effect: "read", description: "List the incidents of several systems." },
-  })
-    .route({ method: "POST" })                   // ← override default GET
-    .input(z.object({ systemIds: z.array(z.string()) }))
-    .output(z.object({ incidents: z.record(z.string(), z.array(IncidentSchema)) })),
-};
-```
-
-## REST method conventions
-
-Procedures are exposed both at `/api/{pluginId}/` (oRPC's native wire format)
-and at `/rest/{pluginId}/{procedure}` (REST/OpenAPI, suitable for external
-clients). The HTTP method on the REST mount is derived by the `proc()` builder
-from the procedure's kind, which it reads from `ai.effect`:
-
-| `ai.effect`                | Kind       | Default method |
-|----------------------------|------------|----------------|
-| `"read"`                   | `query`    | `GET`          |
-| `"mutate"`, `"destructive"`| `mutation` | `POST`         |
-
-Only a procedure with no effect to read it from (`ai: { exclude }`,
-`ai: { handTool }`, `service` and `anonymous` procedures) or a read that must be
-a `POST` (a validate or test call that must not be cached) sets
-`operationType` by hand; `proc()` rejects a hand-set value that contradicts the
-effect.
-
-For idiomatic REST semantics, override the method by chaining
-`.route({ method: "..." })` on mutations after the `proc({...})` call:
-
-| Procedure name pattern        | Convention |
-|-------------------------------|------------|
-| `update*` mutation            | `.route({ method: "PATCH" })` |
-| `delete*` / `remove*` mutation| `.route({ method: "DELETE" })` |
-| `getBulk*` query              | `.route({ method: "POST" })` (see below) |
-| Any query taking a large array input | `.route({ method: "POST" })` |
-
-### Why bulk queries are POST
-
-`@orpc/openapi@1.13.x` has no automatic GET→POST fallback when the URL
-would exceed length limits. Bracket-notation encoding of a `string[]` of
-IDs blows past the typical 8 KB cap quickly, so any query that takes a
-potentially-large array input must opt out of the GET default.
-
-### GET input-shape constraint
-
-When a procedure is `GET`, the **top-level input schema must be an
-`object`** (or `any` / `unknown`). A bare scalar like `.input(z.string())`
-will cause the OpenAPI generator to throw at boot:
-
-```text
-[OpenAPIGenerator] Error occurred while generating OpenAPI for procedure
-at path: <plugin>.<procedure>
-When method is "GET", input schema must satisfy: object | any | unknown
-```
-
-This isn't a serializer limitation - it's that a query string needs a
-field name to attach each value to, and a top-level scalar has no key.
-Fix it by wrapping the input:
-
-```typescript
-// ❌ Won't generate as GET
-.input(z.string())
-
-// ✅ Idiomatic
-.input(z.object({ id: z.string() }))
-```
-
-Nested objects, arrays, and `z.date()` inside the object input are all
-fine - they're serialized as bracket-notation params
-(`?filter[status]=active&ids[0]=a`) and `z.date()` becomes an ISO 8601
-string.
-
-
-**Benefits:**
-- ✅ Single access rule for both single and bulk endpoints
-- ✅ No duplicate access rules in the UI
-- ✅ Same permission governs both endpoint types
-- ✅ Clear separation between authorization (access rule) and filtering strategy (instanceAccess)
-
-**instanceAccess modes (`by`):**
-
-| `by` | Fields | Use case |
-|------|--------|----------|
-| `id` | `param` | Single resource: check access to the resource id in the input |
-| `listFilter` | none | List/search: the handler applies the caller's `ReadScope` in SQL, before limit/offset |
-| `record` | `key` | Record keyed by the rule's own resource ids |
-| `parent` / `parentRecord` | `type`, `action?`, `idParam` / `key` | Authorize through a parent type's grants |
-| `create`, `bulk`, `type`, `object`, `global` | see the teams guide | Create, bulk write, no-instance utility, generic, explicit opt-out |
-
-See the [teams guide](/checkstack/developer-guide/backend/teams/) for every mode.
-
-## Database Schema
-
-### Configuration vs User Data
-
-**Important:** Distinguish between **plugin configuration** and **user data**:
-
-- **Plugin Configuration**: Use `ConfigService` for settings that control plugin behavior
-  - Examples: Active queue provider, enabled auth strategies, API keys
-  - See [Configuration Storage Guide](/checkstack/developer-guide/backend/config-service/) for details
-
--  **User Data**: Use custom Drizzle schemas for user-created content
-  - Examples: Health check instances, catalog systems, user-created items
-  - Define schema in `src/schema.ts` as shown below
-
-> **When in doubt**: Ask "Is this controlling the plugin's behavior, or is it content users create?"  
-> Behavior → ConfigService | Content → Custom schema
-
-### Define Schema
-
-**src/schema.ts:**
-
-```typescript
+```ts
 import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 export const items = pgTable("items", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
-  description: text("description"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 ```
 
-### TypeScript Configuration
-
-Backend plugins should extend the shared backend configuration.
-
-**tsconfig.json:**
-
-```json
-{
-  "extends": "@checkstack/tsconfig/backend.json",
-  "include": ["src"]
-}
-```
-
-See Monorepo Tooling for more information.
-
-### Configure Drizzle
-
-There is no `drizzle.config.ts` to write. Every backend generates migrations with the one shared config of `@checkstack/drizzle-helper`: the schema is `src/schema.ts`, the output folder is `drizzle/`. Add the helper and drizzle-kit as dev dependencies and expose its bin as the `generate` script:
+There is no `drizzle.config.ts` to write. Every backend generates migrations with the shared config of `@checkstack/drizzle-helper`: add it and `drizzle-kit` as dev dependencies and expose its bin as the `generate` script (the scaffold does):
 
 ```json
 {
@@ -1117,327 +668,87 @@ There is no `drizzle.config.ts` to write. Every backend generates migrations wit
 }
 ```
 
-### Generate Migrations
-
 ```bash
-bun run generate
+bun run generate            # in the package: writes the next migration into drizzle/
+bun run migrate:generate    # from the repo root: every package
+bun run check:migrations    # fails when a schema is ahead of its migrations
 ```
 
-This creates migration files in `./drizzle/`. From the repository root, `bun run migrate:generate` does the same for every package and `bun run check:migrations` fails when any schema is ahead of its migrations.
+Migrations are append-only and applied automatically when the plugin loads. Never edit, rename or delete an existing migration; to change the schema, change `schema.ts` and generate a new one. See [Drizzle schema isolation](/checkstack/developer-guide/backend/drizzle-schema/).
 
-### Automatic Migration
+## AI parity
 
-The core **automatically runs migrations** when the plugin loads. No manual migration step needed!
-
-See [Drizzle Schema Isolation](/checkstack/developer-guide/backend/drizzle-schema/) for details.
-
-## Router Factory Pattern
-
-Routers should be created as factory functions that accept the plugin-scoped database instance:
-
-```typescript
-import type { SafeDatabase } from "@checkstack/backend-api";
-
-export const createMyPluginRouter = (
-  database: SafeDatabase<typeof schema>
-) => {
-  return os.router({
-    // Procedures use the captured database, NOT context.db
-  });
-};
-```
-
-**Why?** The `context.db` in oRPC handlers is the admin database pool. Plugin tables are isolated in schemas like `plugin_<id>`, so using `context.db` will result in "relation does not exist" errors.
-
-**Solution:** Capture the plugin-scoped database via the factory pattern and use it in all handlers.
-
-## Dependency Injection
-
-### Declaring Dependencies
-
-```typescript
-env.registerInit({
-  deps: {
-    rpc: coreServices.rpc,
-    logger: coreServices.logger,
-    myService: myServiceRef,
-  },
-  init: async ({ database, rpc, logger, myService }) => {
-    // All dependencies are resolved and typed
-  },
-});
-```
-
-### Type Safety
-
-Dependencies are fully typed. TypeScript will error if:
-- You declare a dependency that doesn't exist
-- You use a dependency with the wrong type
-- You forget to declare a dependency you use
+Anything a user can do in the UI, an AI agent must be able to do with the same permissions. For a backend plugin that means: every procedure declares `meta.ai` (`bun run check:ai-exposure`), the pluggable parts you offer are listed by a read tool instead of prose, and non-trivial creation goes through a `mutate` tool whose dry run validates the whole draft. Contribute a guidance section through `aiGuidanceExtensionPoint` (as above) that says how to use your tools well, and register a plugin that adds hand-authored tools or guidance in `HAND_AUTHORED_SOURCES` in `scripts/check-ai-surface.logic.ts`. See [Registering AI tools](/checkstack/developer-guide/ai/registering-tools/).
 
 ## Testing
 
-### Router Tests
+`@checkstack/test-utils-backend` runs your real `register()` and `init()` against fake core services and calls procedures through the real middleware chain. The scaffold ships this test:
 
-**src/router.test.ts:**
+```ts
+import { describe, it, expect } from "bun:test";
+import {
+  callRouterError,
+  createTestPlugin,
+  userPrincipal,
+} from "@checkstack/test-utils-backend";
+import { myfeatureContract } from "@checkstack/myfeature-common";
+import myfeatureBackend from "./index";
+import type { createMyfeatureRouter } from "./router";
 
-```typescript
-import { describe, it, expect, mock } from "bun:test";
-import { createMyPluginRouter } from "./router";
-import { createMockRpcContext } from "@checkstack/test-utils-backend";
-import { call } from "@orpc/server";
+describe("myfeature backend", () => {
+  it("registers its router for the contract", async () => {
+    const t = createTestPlugin({ plugin: myfeatureBackend });
+    await t.init();
+    expect(t.routers.map((router) => router.contract)).toEqual([myfeatureContract]);
+  });
 
-describe("MyPlugin Router", () => {
-  // 1. Create a mock database instance
-  const mockDb = {
-    select: mock().mockReturnValue({
-      from: mock().mockReturnValue([
-        { id: "1", name: "Test Item", description: null },
-      ]),
-    }),
-  } as any;
+  it("refuses a signed-in user who holds no rule", async () => {
+    const t = createTestPlugin({ plugin: myfeatureBackend });
+    await t.init();
+    const router = t.routerAt<ReturnType<typeof createMyfeatureRouter>>();
 
-  // 2. Initialize the router with the mock database
-  const router = createMyPluginRouter(mockDb);
-
-  it("getItems returns items", async () => {
-    const context = createMockRpcContext({
-      user: { id: "test-user", roles: ["admin"] },
+    const error = await callRouterError({
+      procedure: router.listItems,
+      input: { limit: 10, offset: 0 },
+      as: userPrincipal({ id: "nobody", rules: [] }),
     });
 
-    // 3. Use 'call' from @orpc/server to execute the procedure
-    const result = await call(router.getItems, undefined, { context });
-
-    expect(Array.isArray(result)).toBe(true);
-    expect(mockDb.select).toHaveBeenCalled();
+    expect(error).toMatchObject({ code: "FORBIDDEN" });
   });
 });
 ```
 
-### Service Tests
+`createTestPlugin` also exposes what the plugin registered (`jobs`, `workers`, `resources`, `settings`, `contributions`, `shutdownHooks`) and drives it (`runJob`, `runWorker`, `fireHook`, `deleteUser`, `afterPluginsReady`, `boot`). `callRouter`, `userPrincipal`, `adminPrincipal`, `teamPrincipal`, `servicePrincipal` and `anonymousPrincipal` call a procedure as each kind of caller, which is how you test instance access. `mockApi` and `createMockRpcClient` stub the plugins you call. Run tests with `bun run test`, never bare `bun test`, so the harness excludes the integration lane and groups files that mutate globals. See [Backend test utilities](/checkstack/developer-guide/testing/backend-utilities/) and the [integration test lane](/checkstack/developer-guide/testing/integration-lane/) for the real-Postgres tests.
 
-**src/service.test.ts:**
+## Best practices
 
-```typescript
-import { describe, expect, test, beforeEach } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import * as schema from "./schema";
-import { ItemService } from "./service";
-
-describe("ItemService", () => {
-  let db: ReturnType<typeof drizzle>;
-  let service: ItemService;
-
-  beforeEach(async () => {
-    const pool = new Pool({
-      connectionString: process.env.TEST_DATABASE_URL,
-    });
-    db = drizzle(pool, { schema });
-    service = new ItemService(db);
-
-    // Clean up
-    await db.delete(schema.items);
-  });
-
-  test("creates item", async () => {
-    const item = await service.createItem({
-      name: "Test Item",
-      description: "Test Description",
-    });
-
-    expect(item.name).toBe("Test Item");
-    expect(item.id).toBeDefined();
-  });
-});
-```
-
-### Integration Tests
-
-Test plugin registration and initialization:
-
-```typescript
-import { describe, expect, test } from "bun:test";
-import plugin from "./index";
-
-describe("MyPlugin Backend", () => {
-  test("exports plugin", () => {
-    expect(plugin.pluginId).toBe("myplugin");
-    expect(plugin.register).toBeFunction();
-  });
-});
-```
-
-## Best Practices
-
-### 1. Use Services for Business Logic
-
-Don't put business logic directly in procedure handlers:
-
-```typescript
-// ❌ Bad
-getItems: os.getItems.handler(async () => {
-  const items = await database.select().from(schema.items);
-  return items;
-}),
-
-// ✅ Good
-getItems: os.getItems.handler(async () => {
-  return await itemService.getItems();
-}),
-```
-
-### 2. Generate IDs Server-Side
-
-Never require IDs from the frontend. Generate them in the service layer:
-
-```typescript
-async createItem(data: NewItem) {
-  const [item] = await this.database
-    .insert(schema.items)
-    .values({
-      id: uuidv4(), // Generate ID internally
-      ...data
-    })
-    .returning();
-  return item;
-}
-```
-
-### 3. Use Type Assertions for JSON Fields
-
-Drizzle's `json()` columns infer to `unknown`. Use type assertions to bridge to your contract types:
-
-```typescript
-.handler(async () => {
-  const result = await service.getItems();
-  return result as unknown as Array<typeof result[number] & {
-    metadata: Record<string, unknown> | null
-  }>;
-});
-```
-
-### 4. Log Important Events
-
-```typescript
-logger.info("Item created", { itemId: item.id });
-logger.warn("Item not found", { itemId: id });
-logger.error("Failed to create item", { error: err.message });
-```
-
-### 5. Write Tests
-
-Test all services and critical paths:
-
-```bash
-bun test
-```
+- Keep business logic in a service class, not in procedure handlers. Handlers parse nothing and decide nothing beyond authorization shape.
+- Generate ids on the server; never require them from the frontend.
+- State that matters must work across pods. The platform runs as N pods sharing one database, so a value cached in process memory is invisible to the others. Read from your tables, or use the shared cache (`CacheManager`) and invalidate it on every mutation.
+- Drizzle `json()` columns infer to `unknown`; bridge them with a Zod parse at the service boundary rather than casts.
+- Use the plugin-scoped `logger` (it already carries the plugin id) and structured fields, not string prefixes.
 
 ## Troubleshooting
 
-### 404 Errors
-
-If your oRPC endpoints return 404:
-
-1. Verify router is registered with `rpc.registerRouter`
-2. Ensure registration name exactly matches the plugin ID
-3. Check plugin initialization is executed (check backend logs)
-4. Verify frontend client uses matching plugin ID
-
-### 500 Errors
-
-If your oRPC endpoints return 500 after routing is fixed:
-
-1. **Missing Database Migrations**: Check backend logs for "relation does not exist"
-2. **Context Database**: Ensure handlers use the captured plugin-scoped database, NOT `context.db`
-3. **Validation Errors**: Check that service layer returns data matching the contract output schema
-
-### Type Errors in Handlers
-
-If TypeScript complains about handler types:
-
-1. Remove explicit type annotations from handler parameters
-2. Let oRPC infer types from the procedure chain
-3. Ensure input/output schemas match the contract definition
+| Symptom | Check |
+|---------|-------|
+| 404 from your endpoints | The router is registered with `rpc.registerRouter` in `init`, the frontend client uses the `Api` definition of the same plugin id, and the backend logs show the plugin loaded |
+| 500 with "relation does not exist" | Migrations did not run, or a handler used `context.db` instead of the captured plugin-scoped database |
+| 500 on a response | The service returned data that does not match the contract output schema |
+| A team-scoped user gets 403 | The procedure uses `instanceAccess: { by: "global" }`; pick `type`, `id`, `parent` or another mode |
+| Type error in a handler | Remove explicit parameter annotations and let oRPC infer them |
+| TS2883 on an exported router | Annotate the factory return type with `ContractRouter<typeof contract>` |
+| Boot fails naming `getExtensionPoint` | You called it in `register()`; move the contribution to `init` |
 
 ## Distributing your plugin
 
-Once your backend (and any sibling `-frontend` / `-common` packages) are
-ready, package and publish them so operators can install via the runtime
-Plugin Manager. The full guide - required `package.json` shape, the
-`bunx @checkstack/scripts@latest plugin-pack` CLI, single-package vs `--bundle`
-mode, npm / GitHub release / GitHub Enterprise / tarball-upload distribution,
-and a copy-paste GitHub Actions workflow - lives in
-[Plugin Distribution & Packing](/checkstack/developer-guide/architecture/plugin-distribution/).
+Pack and publish the plugin so operators can install it from the Plugin Manager. [Plugin distribution and packing](/checkstack/developer-guide/architecture/plugin-distribution/) covers the `package.json` shape, `checkstack.engines`, `plugin-pack` and the `doctor` checks it runs, single-package versus bundle, the CI workflow and the distribution channels. For the dev loop, add `@checkstack/dev-server` as a dev dependency, wire `"dev": "checkstack-dev"` into your scripts and run `bun run dev`; see [Developing plugins in isolation](/checkstack/developer-guide/getting-started/plugin-development/).
 
-For the dev loop itself, add `@checkstack/dev-server` as a devDependency,
-wire `"dev": "checkstack-dev"` into your `package.json` scripts, and
-run `bun run dev` from your plugin's repo - it boots a local Checkstack
-with your plugin loaded and auth bypassed. (`bunx @checkstack/dev-server@latest`
-also works as a one-shot before any install.) Full guide:
-[Developing Plugins in Isolation](/checkstack/developer-guide/getting-started/plugin-development/).
+## Next steps
 
-Quick checklist before your first release:
-
-1. Add `@checkstack/scripts` as a devDependency and a `pack` script to every
-   package's `package.json` (the `checkstack-scripts` bin comes from that
-   devDependency and resolves from `node_modules/.bin`):
-   ```json
-   "scripts": { "pack": "checkstack-scripts plugin-pack" }
-   ```
-2. Set the required `checkstack` block (`type`, `engines`) and standard
-   metadata fields (`description`, `author`, `license`). `engines` is the
-   Checkstack host range the plugin supports (`"^1.0.0"`); the platform refuses
-   an incompatible plugin before running any of its migrations. See
-   [Host compatibility](/checkstack/developer-guide/architecture/plugin-distribution/#host-compatibility-checkstackengines).
-3. For multi-package plugins, declare `checkstack.bundle` on the **primary**
-   only - all siblings ship at the same version.
-4. Run `bun run pack` (or `bun run pack -- --bundle` for bundles) locally
-   to verify metadata before pushing the release tag.
-5. Use the [release workflow template](/checkstack/examples/plugin-release.yml) as a
-   starting point for CI.
-
-## Next Steps
-
-- [Developing Plugins in Isolation](/checkstack/developer-guide/getting-started/plugin-development/) - Running Checkstack locally for plugin dev
-- [Plugin Distribution & Packing](/checkstack/developer-guide/architecture/plugin-distribution/) - How to ship your plugin to operators
-- [Configuration Storage](/checkstack/developer-guide/backend/config-service/) - When to use ConfigService vs custom schemas
-- [Health Check Strategies](/checkstack/developer-guide/backend/healthchecks/strategies/) - Transport strategy development
-- [Collector Plugins](/checkstack/developer-guide/backend/healthchecks/collectors/) - Extend strategies with diagnostic collectors
-- [Frontend Plugin Development](/checkstack/developer-guide/frontend/plugins/)
-- [Common Plugin Guidelines](/checkstack/developer-guide/common/plugins/)
-- [Extension Points](/checkstack/developer-guide/frontend/extension-points/)
-- [Versioned Configurations](/checkstack/developer-guide/backend/versioned-configs/)
-
-## Typed clients for other plugins
-
-Declare the plugins you call under `clients` instead of calling `rpcClient.forPlugin` in the init body. Each entry is a typed client definition; an `optional(...)` entry resolves to `undefined` when that plugin is not installed, and a required entry of a missing plugin fails the boot with a clear message.
-
-```ts
-import { optional } from "@checkstack/backend-api";
-
-env.registerInit({
-  clients: { auth: AuthApi, notification: optional(NotificationApi) },
-  deps: { logger: coreServices.logger },
-  init: async ({ clients: { auth, notification }, logger }) => {
-    const roles = await auth.getRoles();
-    await notification?.sendTransactional({ /* ... */ });
-  },
-});
-```
-
-A client declaration is a soft ordering hint: the called plugin initialises first unless that would close a dependency cycle, in which case the edge is dropped. `rpcClient.forPlugin` remains for code that receives the client as an argument (AI tool handlers, per-user clients).
-
-## Cleaning up when a user is deleted
-
-```ts
-env.onUserDeleted(async ({ userId, tx }) => {
-  await tx.delete(schema.preferences).where(eq(schema.preferences.userId, userId));
-});
-```
-
-The handler runs from the deletion work queue with a transaction on the plugin's own schema, and a failure is retried. Pass `{ workerGroup }` as the second argument only to keep the name of a subscription that predates the default `user-cleanup`.
-
-## Not found errors
-
-Throw `notFound("Incident", { id })` (message `Incident <id> not found`) instead of building an `ORPCError("NOT_FOUND")`. `orThrow(value, "Incident", { id })` returns the value or throws the same error. Pass `{ message }` for custom text.
+- [Write your first plugin](/checkstack/developer-guide/getting-started/first-plugin/): scaffold to published package
+- [How to contribute to each extension point](/checkstack/developer-guide/reference/how-to-contribute/)
+- [Extension catalog](/checkstack/developer-guide/reference/extension-catalog/): every slot and extension point, generated
+- [Frontend plugin development](/checkstack/developer-guide/frontend/plugins/) and [Common plugin guidelines](/checkstack/developer-guide/common/plugins/)
+- [Plugin architecture overview](/checkstack/developer-guide/architecture/plugin-system/) and [Packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/)
+- [Plugin doctor](/checkstack/developer-guide/tooling/plugin-doctor/)

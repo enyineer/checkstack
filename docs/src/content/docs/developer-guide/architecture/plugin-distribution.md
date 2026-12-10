@@ -1,29 +1,14 @@
 ---
-title: "Plugin Distribution & Packing"
-description: "This guide is for plugin authors - anyone publishing a Checkstack plugin that operators install via the runtime Plugin Manager UI. It covers the required package.json shape, how to pack with the @c…"
+title: "Plugin distribution and packing"
+description: "Pack and publish a Checkstack plugin: package.json shape, plugin-pack and doctor, host compatibility, shared dependencies, the compat CI check and install channels."
 ---
 
-This guide is for **plugin authors** - anyone publishing a Checkstack plugin
-that operators install via the runtime Plugin Manager UI. It covers the
-required `package.json` shape, how to pack with the
-`@checkstack/scripts plugin-pack` CLI, single-package vs bundle mode, and
-release workflow patterns for npm, GitHub, and direct tarball delivery.
+This guide is for plugin authors: anyone publishing a Checkstack plugin that operators install through the Plugin Manager. It covers the required `package.json` shape, packing with `plugin-pack`, single package versus bundle, host and dependency compatibility, the `compat` CI check, and the channels an operator installs from.
 
-If you only want to *consume* a plugin as a platform operator, see
-[Install a plugin](/checkstack/user-guide/guides/install-a-plugin/) for
-the plugins page walkthrough (**Settings > Platform > Plugins**, `/settings/plugins`).
+If you only want to consume a plugin as an operator, see [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/) (**Settings > Platform > Plugins**, `/settings/plugins`).
 
-> **Looking for the dev loop?** This doc covers the *distribution
-> mechanics* (packing, bundles, channels). For local development - add
-> `@checkstack/dev-server` as a devDependency, wire `"dev": "checkstack-dev"`
-> into your `package.json` scripts, and run `bun run dev` - see
-> [Developing Plugins in Isolation](/checkstack/developer-guide/getting-started/plugin-development/).
-
-> **Distinction:** monorepo-internal plugins (the ones living in `core/` and
-> `plugins/` of this repo) are loaded automatically at boot via filesystem
-> discovery. Everything below is about plugins that ship **independently**
-> via npm / GitHub release / tarball upload - the mechanism the runtime
-> Plugin Manager uses.
+> [!NOTE]
+> Plugins inside this monorepo (`core/` and `plugins/`) are discovered from the filesystem at boot. Everything below is about plugins that ship independently through npm, a GitHub release or a tarball upload, which is the path the Plugin Manager uses. For the local dev loop (`@checkstack/dev-server`, `"dev": "checkstack-dev"`, `bun run dev`) see [Developing plugins in isolation](/checkstack/developer-guide/getting-started/plugin-development/). To scaffold a plugin that is ready to pack, see the [first plugin tutorial](/checkstack/developer-guide/getting-started/first-plugin/).
 
 ## Anatomy of an installable plugin
 
@@ -40,7 +25,7 @@ a `checkstack` block. The platform's install pipeline validates this block
 | `description`             | standard              | One-line summary shown in the install confirmation modal.                                   |
 | `author`                  | standard              | String (`"Jane <jane@example.com>"`) or object (`{ name, email?, url? }`).                  |
 | `license`                 | standard              | Any SPDX identifier (or `SEE LICENSE IN ...`).                                              |
-| `checkstack.type`         | Checkstack            | One of `"backend"`, `"frontend"`, `"common"`, or `"plugin"` (one package with all three parts, see [Single-package plugins](#single-package-plugins)). |
+| `checkstack.type`         | Checkstack            | One of `"backend"`, `"frontend"`, `"common"` or `"plugin"` (one package with all three parts, see [Single-package plugins](#single-package-plugins)). `tooling` marks monorepo-internal libraries and is never installable. |
 | `checkstack.engines`      | Checkstack            | The Checkstack host versions the plugin supports, a semver range of the platform release: `"^1.0.0"`. Required of every plugin that is not a first-party `@checkstack/*` package. See [Host compatibility](#host-compatibility-checkstackengines). |
 | `checkstack.pluginId`     | Checkstack            | Optional in your source. The code (`pluginId` in `plugin-metadata.ts`) is the source of truth: `plugin-pack` writes it into the packed `package.json`. If you do set it, `doctor` fails when it differs from the code. |
 
@@ -64,10 +49,11 @@ A minimal valid package.json:
   "author": "ACME Corp",
   "license": "MIT",
   "checkstack": {
-    "type": "backend"
+    "type": "backend",
+    "engines": "^1.0.0"
   },
   "devDependencies": {
-    "@checkstack/scripts": "^0.4.0"
+    "@checkstack/scripts": "^0.7.9"
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack"
@@ -75,12 +61,12 @@ A minimal valid package.json:
 }
 ```
 
-The `pack` script is the single supported entrypoint. It calls the
-`checkstack-scripts` bin from the `@checkstack/scripts` devDependency (resolved
-from `node_modules/.bin`), so a committed script always runs the pinned version
-- not a cache-resolved "latest". Do not call `bun pm pack` directly -
-`plugin-pack` runs [`doctor`](/checkstack/developer-guide/tooling/plugin-doctor/) before packing, catching issues at build time
-instead of install time.
+The `pack` script is the single supported entry point. It calls the
+`checkstack-scripts` bin from the `@checkstack/scripts` dev dependency
+(resolved from `node_modules/.bin`), so a committed script always runs the
+pinned version, not a cache-resolved "latest". Do not call `bun pm pack`
+directly: `plugin-pack` runs [`doctor`](/checkstack/developer-guide/tooling/plugin-doctor/)
+before packing, so problems surface at build time instead of install time.
 
 ## Single-package plugins
 
@@ -149,7 +135,7 @@ tarball).
 ```bash
 cd packages/widget
 bun run pack
-# -> .checkstack/pack/my-org-widget-1.2.3.tgz   (upload it in the Plugin Manager)
+# .checkstack/pack/my-org-widget-1.2.3.tgz   (upload it in the Plugin Manager)
 ```
 
 The three-package form (`-common`, `-backend`, `-frontend` with a
@@ -158,8 +144,10 @@ package unless the parts need separate versions or separate publishing.
 
 ## The `plugin-pack` CLI
 
-For a one-off run without installing, use `bunx` with an explicit `@latest` so
-Bun does not execute a stale cached copy:
+Run it through the `pack` script (`bun run pack`), so the pinned
+`@checkstack/scripts` version runs. For a one-off run in a directory that does not
+have the dev dependency, use `bunx` with an explicit `@latest` so Bun does not
+execute a stale cached copy:
 
 ```bash
 bunx @checkstack/scripts@latest plugin-pack --help
@@ -205,16 +193,16 @@ Options:
 ```bash
 cd packages/widget-backend
 bun run pack
-# → dist/my-org-widget-backend-1.2.3.tgz
+# dist/my-org-widget-backend-1.2.3.tgz
 ```
 
 **Bundle mode** (what you attach to a GitHub release or upload via the
 Plugin Manager UI):
 
 ```bash
-cd packages/widget-backend  # the *primary* — the one with checkstack.bundle
+cd packages/widget-backend  # the primary, the one with checkstack.bundle
 bun run pack -- --bundle
-# → dist/my-org-widget-backend-1.2.3-bundle.tgz
+# dist/my-org-widget-backend-1.2.3-bundle.tgz
 ```
 
 Bundle tarballs are **never** published to npm. npm always gets the
@@ -321,7 +309,8 @@ all siblings on install.
 Two checks decide whether the platform accepts a plugin: the host range it
 declares (`checkstack.engines`) and the `@checkstack/*` dependency ranges in
 its `dependencies` block. Both run when the plugin is installed and again
-every time the platform boots.
+every time the platform boots. A third check, the shared frontend dependencies,
+runs in `doctor` when you pack.
 
 ### Host compatibility (`checkstack.engines`)
 
@@ -401,9 +390,9 @@ loaded core packages.
 ```jsonc
 {
   "dependencies": {
-    "@checkstack/backend-api": "^0.20.0",  // → must match what's loaded
-    "@checkstack/widget-common": "^0.1.0", // → resolved from bundle if present
-    "lodash": "^4.0.0"                     // → ignored (not @checkstack/*)
+    "@checkstack/backend-api": "^0.20.0",  // must match what is loaded
+    "@checkstack/widget-common": "^0.1.0", // resolved from the bundle if present
+    "lodash": "^4.0.0"                     // ignored (not @checkstack/*)
   }
 }
 ```
@@ -416,6 +405,21 @@ has 2.0.0."`
 `workspace:*` ranges are explicitly rejected by the runtime - they're a
 pack-time-only construct. The `plugin-pack` CLI resolves them
 automatically.
+
+### Shared frontend dependencies
+
+A plugin with a frontend part runs inside the host's browser app, which shares
+one copy of `react`, `react-dom`, `react-router`, `@tanstack/react-query` and
+`@checkstack/frontend-api` with every plugin (Module Federation singletons). The
+plugin uses the host's copy at runtime whatever it built against, so a declared
+range that cannot overlap the host's breaks at runtime, not at install.
+`doctor` (the `shared-deps` check) flags such a range and a `vite.config.ts` that
+does not build through `defineFederationRemote`, which would bundle a second
+React. The shared set is declared once in `@checkstack/frontend-api`
+(`FEDERATION_SHARED`); the scaffold's `vite.config.ts` is
+`export default defineFederationRemote();`. See
+[Plugin federation](/checkstack/developer-guide/frontend/plugin-federation/) and
+[Frontend plugin development](/checkstack/developer-guide/frontend/plugins/#federation).
 
 ## Compatibility check in CI (`compat`)
 
@@ -514,6 +518,30 @@ that sets `files` in its `package.json` must list `exports-snapshot.json`.
 Snapshots describe TypeScript exports; RPC contracts are covered separately by
 `api-snapshots/` (see the API versioning guide).
 
+## Installing into an instance
+
+An operator installs a plugin from **Settings > Platform > Plugins**, or through
+the `pluginmanager` API. The install runs these steps in order, and any failure
+stops it before the next:
+
+1. **Fetch.** The source's installer downloads the tarball (npm, GitHub release
+   or an uploaded file; the `catalog` source is reserved and returns an explicit
+   "not available yet" error) and verifies its integrity.
+2. **Validate.** The package manifest is checked against
+   `installPackageMetadataSchema`, the host range (`checkstack.engines`) against
+   the platform release, and the `@checkstack/*` dependency ranges against the
+   loaded packages. The operator sees the result, plus source, author and
+   license, in the confirmation modal and types the plugin name to confirm.
+3. **Store.** The tarball goes to the artifact store and the `plugins` row is
+   written, with the digest pinned.
+4. **Broadcast and load.** Every instance installs the artifact, loads the
+   plugin and runs its migrations. This is the first point where the database
+   changes, which is why the compatibility checks above come first.
+
+Every instance repeats the host-range check when it boots. See
+[Ordering: the check runs before any migration](#ordering-the-check-runs-before-any-migration)
+and the [Security model](#security-model).
+
 ## Distribution channels
 
 | Channel              | Best for                                    | Pack mode      |
@@ -545,7 +573,7 @@ optional `assetName` field - the Plugin Manager UI exposes this.
 
 ### GitHub Enterprise
 
-Three additional fields on the install source:
+Two additional fields on the install source:
 
 | Source field   | Meaning                                                                        |
 |----------------|--------------------------------------------------------------------------------|
@@ -558,12 +586,13 @@ Multiple GitHub instances in the same deployment? Set different
 
 ### Tarball upload (Plugin Manager UI)
 
-Operators can drag-and-drop a `.tgz` directly. The platform:
+Operators can drag and drop a `.tgz` directly. The platform:
+
 1. Stores the bytes in `plugin_artifacts` and returns an `artifactId`.
 2. Treats it the same as a GitHub-release source - peek the package.json or
    `bundle.json`, validate, install.
 
-Useful for local development where you don't want to push to a registry.
+Useful for local testing when you do not want to push to a registry.
 The 50MB tarball cap applies to all sources.
 
 ## Recommended release workflow (GitHub Actions)
@@ -588,7 +617,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: latest }
       - run: bun install --frozen-lockfile
-      - run: bunx @checkstack/scripts@latest plugin-pack --bundle
+      - run: bun run pack -- --bundle
       - name: Attach bundle to release
         uses: softprops/action-gh-release@v2
         with:
@@ -608,13 +637,14 @@ won't accept it.
 Run the same checks `plugin-pack` runs first, in your own CI, without packing:
 
 ```bash
-bunx @checkstack/scripts@latest plugin-pack --validate-only
+bun run pack -- --validate-only
 ```
 
-Returns non-zero on any finding, with a per-check list. We
-run this in our own publish script before each `bun publish` - 
-[`scripts/publish-packages.ts`](https://github.com/enyineer/checkstack/blob/main/scripts/publish-packages.ts)
-is a working reference if you want to mirror the pattern.
+It returns non-zero on any finding, with a per-check list. The scaffolded CI
+workflow runs `bun run doctor` (the same checks) and `bun run compat`; the
+Checkstack repository runs this validation in its own publish script
+([`scripts/publish-packages.ts`](https://github.com/enyineer/checkstack/blob/main/scripts/publish-packages.ts)
+is a working reference).
 
 ## Security model
 
@@ -689,13 +719,12 @@ the stored tarball bytes and compares to the pinned digest:
 
 ## See also
 
-- [Developing Plugins in Isolation](/checkstack/developer-guide/getting-started/plugin-development/) - 
-  running Checkstack locally to develop your plugin, iteration patterns
-- [Plugin Architecture Overview](/checkstack/developer-guide/architecture/plugin-system/) - how plugins fit
-  into Checkstack at runtime
-- [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/) - writing the
-  `-backend` package
-- [Frontend Plugin Development](/checkstack/developer-guide/frontend/plugins/) - writing the
-  `-frontend` package
-- [`plugin-release.yml`](/checkstack/examples/plugin-release.yml) - 
-  GitHub Actions release workflow template
+- [Write your first plugin](/checkstack/developer-guide/getting-started/first-plugin/): scaffold to published package
+- [Plugin doctor](/checkstack/developer-guide/tooling/plugin-doctor/): every check `plugin-pack` runs
+- [Developing plugins in isolation](/checkstack/developer-guide/getting-started/plugin-development/): the dev loop
+- [Packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/): package types and layering
+- [Plugin system architecture](/checkstack/developer-guide/architecture/plugin-system/): how plugins load at runtime
+- [Backend plugin development](/checkstack/developer-guide/backend/plugins/) and [frontend plugin development](/checkstack/developer-guide/frontend/plugins/)
+- [Backend test utilities](/checkstack/developer-guide/testing/backend-utilities/) and [frontend testing](/checkstack/developer-guide/testing/frontend-testing/): test before you pack
+- [`plugin-release.yml`](/checkstack/examples/plugin-release.yml): GitHub Actions release workflow template
+- [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/): the operator side
