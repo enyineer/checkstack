@@ -46,4 +46,20 @@ describe("createPluginOnHook", () => {
     await unsub();
     expect(errors).toHaveLength(1);
   });
+
+  it("hands every subscription's unsubscribe to `track`, so uninstall can remove it", async () => {
+    const { eventBus, calls } = fakeBus();
+    const tracked: Array<() => Promise<void>> = [];
+    const onHook = createPluginOnHook({
+      eventBus,
+      pluginId: "p",
+      onSubscribeError: () => {},
+      track: (unsubscribe) => tracked.push(unsubscribe),
+    });
+    onHook(hook, async () => {});
+    onHook(hook, async () => {});
+    expect(tracked).toHaveLength(2);
+    for (const unsubscribe of tracked) await unsubscribe();
+    expect(calls).toEqual({ subscribed: 2, unsubscribed: 2 });
+  });
 });

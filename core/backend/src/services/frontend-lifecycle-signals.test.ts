@@ -74,7 +74,7 @@ describe("frontendSignalForHook", () => {
     expect(
       frontendSignalForHook({
         kind: "installed",
-        pluginId: "@acme/widget",
+        packageName: "@acme/widget",
         hasFrontendRemote: true,
       }),
     ).toEqual({ kind: "installed", packageName: "@acme/widget" });
@@ -84,12 +84,12 @@ describe("frontendSignalForHook", () => {
     expect(
       frontendSignalForHook({
         kind: "deregistered",
-        pluginId: "@acme/widget-backend",
+        packageName: "@acme/widget-backend",
         hasFrontendRemote: false,
       }),
     ).toBeUndefined();
     expect(
-      frontendSignalForHook({ kind: "installed", pluginId: "x" }),
+      frontendSignalForHook({ kind: "installed", packageName: "x" }),
     ).toBeUndefined();
   });
 });

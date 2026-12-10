@@ -149,4 +149,45 @@ describe("extension point manager", () => {
       }),
     ).toThrow("already offered by plugin 'owner'");
   });
+
+  it("forgets an uninstalled owner so the point can be offered again", () => {
+    const manager = createExtensionPointManager();
+    const ref = createExtensionPoint<Handle>("test.things");
+    const seen: string[] = [];
+    manager.registerExtensionPoint({
+      ref,
+      owner: "owner",
+      create: () => ({ register: () => {} }),
+    });
+    manager.getExtensionPoint({ ref, plugin: alpha });
+
+    manager.removePlugin({ pluginId: "owner" });
+    expect(manager.list()[0].owner).toBeUndefined();
+
+    // A different plugin may offer it now; contributions replay to it.
+    manager.getExtensionPoint({ ref, plugin: alpha }).register({ id: "a" });
+    manager.registerExtensionPoint({
+      ref,
+      owner: "alpha",
+      create: ({ plugin }) => ({
+        register: (definition) => {
+          seen.push(`${plugin.pluginId}:${definition.id}`);
+        },
+      }),
+    });
+    expect(seen).toEqual(["alpha:a"]);
+  });
+
+  it("drops the contributions handle of an uninstalled contributor", () => {
+    const manager = createExtensionPointManager();
+    const ref = createExtensionPoint<Handle>("test.things");
+    manager.registerExtensionPoint({
+      ref,
+      owner: "owner",
+      create: () => ({ register: () => {} }),
+    });
+    manager.getExtensionPoint({ ref, plugin: alpha }).register({ id: "a" });
+    manager.removePlugin({ pluginId: "alpha" });
+    expect(manager.list()[0].contributors).toEqual([]);
+  });
 });

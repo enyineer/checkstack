@@ -74,11 +74,14 @@ export default createBackendPlugin({
         // Subscribe to plugin deregistration to clean up their commands
         onHook(
           coreHooks.pluginDeregistering,
-          async ({ pluginId }) => {
-            const removed = unregisterProvidersByPluginId(pluginId);
+          async ({ metadataPluginId }) => {
+            // Providers are keyed by the plugin id they registered under; a
+            // package without a backend part registered none.
+            if (!metadataPluginId) return;
+            const removed = unregisterProvidersByPluginId(metadataPluginId);
             if (removed > 0) {
               logger.debug(
-                `[command-backend] Unregistered ${removed} search provider(s) for plugin: ${pluginId}`
+                `[command-backend] Unregistered ${removed} search provider(s) for plugin: ${metadataPluginId}`
               );
             }
           },

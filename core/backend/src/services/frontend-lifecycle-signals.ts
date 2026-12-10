@@ -34,15 +34,15 @@ export function hasFrontendRemote({
  */
 export function frontendSignalForHook({
   kind,
-  pluginId,
+  packageName,
   hasFrontendRemote: remote,
 }: {
   kind: FrontendLifecycleSignal["kind"];
-  pluginId: string;
+  packageName: string;
   hasFrontendRemote?: boolean;
 }): FrontendLifecycleSignal | undefined {
   if (remote !== true) return undefined;
-  return { kind, packageName: pluginId };
+  return { kind, packageName };
 }
 
 /**
@@ -60,7 +60,7 @@ export function planFrontendSignals({
   return packages.flatMap((row) => {
     const signal = frontendSignalForHook({
       kind,
-      pluginId: row.name,
+      packageName: row.name,
       hasFrontendRemote: hasFrontendRemote({ row }),
     });
     return signal ? [signal] : [];

@@ -59,6 +59,18 @@ export class CoreHealthCheckRegistry {
     rootLogger.debug(`✅ Registered HealthCheckStrategy: ${qualifiedId}`);
   }
 
+  /** Remove every strategy an uninstalled plugin registered (by metadata id). */
+  unregisterByOwner({ pluginId }: { pluginId: string }): void {
+    for (const [id, entry] of this.strategies) {
+      if (entry.ownerPlugin.pluginId === pluginId) {
+        this.strategies.delete(id);
+        rootLogger.debug(
+          `🗑️ Unregistered HealthCheckStrategy: ${id} (owner plugin unloaded)`,
+        );
+      }
+    }
+  }
+
   getStrategy(qualifiedId: string) {
     return this.strategies.get(qualifiedId)?.strategy;
   }

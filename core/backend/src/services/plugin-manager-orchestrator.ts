@@ -492,7 +492,7 @@ export async function uninstallOriginator({
   });
   try {
     await pluginManager.deletePluginData({
-      pluginIds: ids,
+      packageNames: ids,
       bundleId: target.bundleId ?? undefined,
       deleteSchema,
       deleteConfigs,

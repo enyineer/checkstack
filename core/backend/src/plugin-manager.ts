@@ -6,6 +6,7 @@ import { adminPool, db } from "./db";
 import { ServiceRegistry } from "./services/service-registry";
 import { registerPluginSettings } from "./plugin-manager/settings-registry";
 import type { CoreCollectorRegistry } from "./services/collector-registry";
+import type { CoreHealthCheckRegistry } from "./services/health-check-registry";
 import type { WebSocketRouteStoreImpl } from "./services/ws-route-registry";
 import type { CoreReadinessRegistry } from "./services/readiness-registry";
 import {
@@ -65,7 +66,15 @@ import { prepareRuntimeMigrationsFolder } from "./utils/strip-public-schema";
 import { hasFrontendRemote } from "./services/frontend-lifecycle-signals";
 import { runPluginMigrations } from "./utils/run-plugin-migrations";
 import { createScopedDb } from "./utils/scoped-db";
-import { createPluginJobs } from "./plugin-manager/plugin-jobs";
+import {
+  createPluginJobs,
+  type PluginJobs,
+} from "./plugin-manager/plugin-jobs";
+import {
+  metadataPluginIdsForPackages,
+  resolveMetadataPluginId,
+  teardownPluginInProcess,
+} from "./plugin-manager/plugin-teardown";
 import { resolveClients, collectClientEdges } from "./plugin-manager/plugin-clients";
 import {
   createUserDeletedSubscriber,
@@ -229,6 +238,17 @@ export class PluginManager {
   // Global collector registry reference for cleanup
   private collectorRegistry: CoreCollectorRegistry;
 
+  // Global health-check strategy registry reference for cleanup
+  private healthCheckRegistry: CoreHealthCheckRegistry;
+
+  // Started jobs and workers per plugin (metadata id), stopped on uninstall
+  private pluginJobs = new Map<string, PluginJobs>();
+
+  // Package name -> metadata plugin id of the backend packages THIS pod loaded.
+  // The shared source of truth is `plugins.metadata_plugin_id`; this is the
+  // fallback for the window before that column was written.
+  private loadedMetadataIds = new Map<string, string>();
+
   // Global WebSocket route store for server-level routing
   private wsStore: WebSocketRouteStoreImpl;
 
@@ -280,6 +300,7 @@ export class PluginManager {
         this.registerContractAccessRules(args),
     });
     this.collectorRegistry = registries.collectorRegistry;
+    this.healthCheckRegistry = registries.healthCheckRegistry;
 
     // The platform owns the health-check registries; strategy and collector
     // plugins contribute through these extension points.
@@ -608,6 +629,11 @@ export class PluginManager {
         hostVersion: RELEASE_VERSION,
         onIncompatiblePlugins: (plugins) =>
           this.reportIncompatiblePlugins(plugins),
+        trackHookSubscription: ({ pluginId, unsubscribe }) =>
+          this.trackHookSubscription(pluginId, unsubscribe),
+        trackPluginJobs: ({ pluginId, jobs }) =>
+          this.pluginJobs.set(pluginId, jobs),
+        onBackendPluginsLoaded: (loaded) => this.recordBackendPlugins(loaded),
       },
     });
     // Defensive: if loadPlugins returned without ever calling the callback
@@ -654,16 +680,51 @@ export class PluginManager {
   }
 
   /**
+   * Record which metadata plugin id each loaded backend package registered
+   * under: in this pod's memory and in the shared `plugins` row (so the
+   * originator's destructive cleanup and every pod's teardown resolve the same
+   * id). Idempotent, written only when the value changed.
+   */
+  async recordBackendPlugins(
+    loaded: ReadonlyArray<{ packageName: string; metadataPluginId: string }>,
+  ): Promise<void> {
+    if (loaded.length === 0) return;
+    const { plugins: pluginsTable } = await import("./schema");
+    const { eq, and, or, isNull, ne } = await import("drizzle-orm");
+    for (const { packageName, metadataPluginId } of loaded) {
+      this.loadedMetadataIds.set(packageName, metadataPluginId);
+      await db
+        .update(pluginsTable)
+        .set({ metadataPluginId })
+        .where(
+          and(
+            eq(pluginsTable.name, packageName),
+            or(
+              isNull(pluginsTable.metadataPluginId),
+              ne(pluginsTable.metadataPluginId, metadataPluginId),
+            ),
+          ),
+        );
+    }
+  }
+
+  /**
    * In-process teardown of a plugin. Runs on EVERY instance that receives
    * the deregistration broadcast (the originator AND all replicas).
+   *
+   * `packageName` is the npm package of the `plugins` row. Everything the
+   * plugin registered in-process is keyed by its METADATA plugin id, so the
+   * id is resolved first (shared row, then this pod's own record) and the
+   * teardown runs against it. A package without a backend part (`common`,
+   * `frontend`) registered nothing and has no id.
    *
    * Strictly memory-only: clears registries, runs cleanup handlers, removes
    * collectors and access rules. **Does NOT touch shared persistent state**
    * (Postgres schemas, plugin_configs, plugin_artifacts, plugins rows) —
    * destructive cleanup is the originator's job, see `deletePluginData`.
    */
-  async deregisterPluginInProcess(pluginId: string): Promise<void> {
-    rootLogger.info(`🔄 Deregistering plugin in-process: ${pluginId}...`);
+  async deregisterPluginInProcess(packageName: string): Promise<void> {
+    rootLogger.info(`🔄 Deregistering plugin in-process: ${packageName}...`);
 
     const eventBus = await this.registry.get(coreServices.eventBus, {
       pluginId: "core",
@@ -677,60 +738,74 @@ export class PluginManager {
       .select({
         type: pluginsTable.type,
         isUninstallable: pluginsTable.isUninstallable,
+        metadataPluginId: pluginsTable.metadataPluginId,
       })
       .from(pluginsTable)
-      .where(eq(pluginsTable.name, pluginId))
+      .where(eq(pluginsTable.name, packageName))
       .limit(1);
     const frontendRemote = row ? hasFrontendRemote({ row }) : false;
+    const metadataPluginId = resolveMetadataPluginId({
+      recordedId: row?.metadataPluginId,
+      loadedId: this.loadedMetadataIds.get(packageName),
+    });
 
     await eventBus.emitLocal(coreHooks.pluginDeregistering, {
-      pluginId,
+      packageName,
+      metadataPluginId,
       reason: "uninstall" as const,
     });
 
-    const handlers = this.cleanupHandlers.get(pluginId) || [];
-    for (const handler of handlers.toReversed()) {
-      try {
-        await handler();
-      } catch (error) {
-        rootLogger.error(`Cleanup handler failed for ${pluginId}:`, error);
-      }
+    if (metadataPluginId) {
+      await teardownPluginInProcess({
+        pluginId: metadataPluginId,
+        state: {
+          cleanupHandlers: this.cleanupHandlers,
+          shutdownHooks: this.shutdownHooks,
+          hookSubscriptions: this.hookSubscriptions,
+          pluginHttpHandlers: this.pluginHttpHandlers,
+          pluginMetadataRegistry: this.pluginMetadataRegistry,
+          pluginJobs: this.pluginJobs,
+          removeRouters: ({ pluginId }) =>
+            deregisterVersionedRouters({
+              routers: this.pluginRpcRouters,
+              contracts: this.pluginContractRegistry,
+              pluginId,
+            }),
+          removeCollectors: ({ pluginId, remainingPluginIds }) => {
+            this.collectorRegistry.unregisterByOwner(pluginId);
+            this.healthCheckRegistry.unregisterByOwner({ pluginId });
+            this.collectorRegistry.unregisterByMissingStrategies(
+              remainingPluginIds,
+            );
+          },
+          removeAccessRules: ({ pluginId }) => {
+            this.registeredAccessRules = this.registeredAccessRules.filter(
+              (rule) => rule.pluginId !== pluginId,
+            );
+            this.registeredCapabilities = this.registeredCapabilities.filter(
+              (capability) => capability.pluginId !== pluginId,
+            );
+          },
+          removeExtensionPoints: ({ pluginId }) =>
+            this.extensionPointManager.removePlugin({ pluginId }),
+          logger: {
+            error: (message, error) => rootLogger.error(message, error),
+          },
+        },
+      });
+    } else {
+      rootLogger.debug(
+        `Package ${packageName} registered no backend plugin in-process; nothing to tear down.`,
+      );
     }
-    this.cleanupHandlers.delete(pluginId);
-
-    const subscriptions = this.hookSubscriptions.get(pluginId) || [];
-    for (const unsubscribe of subscriptions) {
-      try {
-        await unsubscribe();
-      } catch (error) {
-        rootLogger.error(`Failed to unsubscribe hook for ${pluginId}:`, error);
-      }
-    }
-    this.hookSubscriptions.delete(pluginId);
-
-    deregisterVersionedRouters({
-      routers: this.pluginRpcRouters,
-      contracts: this.pluginContractRegistry,
-      pluginId,
-    });
-    this.pluginHttpHandlers.delete(pluginId);
-    this.pluginMetadataRegistry.delete(pluginId);
-
-    this.collectorRegistry.unregisterByOwner(pluginId);
-    const loadedPluginIds = new Set(
-      [...this.pluginMetadataRegistry.keys()].filter((id) => id !== pluginId),
-    );
-    this.collectorRegistry.unregisterByMissingStrategies(loadedPluginIds);
-
-    this.registeredAccessRules = this.registeredAccessRules.filter(
-      (p) => p.pluginId !== pluginId,
-    );
+    this.loadedMetadataIds.delete(packageName);
 
     await eventBus.emit(coreHooks.pluginDeregistered, {
-      pluginId,
+      packageName,
+      metadataPluginId,
       hasFrontendRemote: frontendRemote,
     });
-    rootLogger.info(`✅ Plugin deregistered in-process: ${pluginId}`);
+    rootLogger.info(`✅ Plugin deregistered in-process: ${packageName}`);
   }
 
   /**
@@ -740,26 +815,55 @@ export class PluginManager {
    * across all instances. Drops the plugin's Postgres schema, deletes its
    * plugin_configs rows, deletes the artifact, deletes the `plugins` row.
    *
+   * The schema and the `plugin_configs` rows are keyed by the METADATA plugin
+   * id (`plugin_<id>`), the artifacts and rows by PACKAGE name; the ids are read
+   * from the `plugins` rows before they are deleted. A bundle's `common` and
+   * `frontend` packages have no id and no schema.
+   *
    * Multiple instances must NOT call this concurrently — coordination via
    * the originator's request handler is the contract.
    */
   async deletePluginData({
-    pluginIds,
+    packageNames,
     bundleId,
     deleteSchema,
     deleteConfigs,
   }: {
-    pluginIds: string[];
+    packageNames: string[];
     bundleId?: string | null;
     deleteSchema: boolean;
     deleteConfigs: boolean;
   }): Promise<void> {
     rootLogger.info(
-      `🗑 Originator: cleaning up data for ${pluginIds.join(", ")}...`,
+      `🗑 Originator: cleaning up data for ${packageNames.join(", ")}...`,
     );
 
     const { plugins, pluginConfigs } = await import("./schema");
     const { inArray, eq, and, sql } = await import("drizzle-orm");
+
+    const packageRows = await db
+      .select({
+        name: plugins.name,
+        type: plugins.type,
+        metadataPluginId: plugins.metadataPluginId,
+      })
+      .from(plugins)
+      .where(inArray(plugins.name, packageNames));
+    const { pluginIds, unresolved } = metadataPluginIdsForPackages({
+      rows: packageRows.map((row) => ({
+        ...row,
+        metadataPluginId:
+          resolveMetadataPluginId({
+            recordedId: row.metadataPluginId,
+            loadedId: this.loadedMetadataIds.get(row.name),
+          }) ?? null,
+      })),
+    });
+    if (unresolved.length > 0) {
+      rootLogger.warn(
+        `No plugin id was recorded for ${unresolved.join(", ")} (the package never loaded), so its database schema and settings cannot be located and are kept.`,
+      );
+    }
 
     if (deleteSchema) {
       for (const pluginId of pluginIds) {
@@ -778,7 +882,7 @@ export class PluginManager {
       }
     }
 
-    if (deleteConfigs) {
+    if (deleteConfigs && pluginIds.length > 0) {
       await db
         .delete(pluginConfigs)
         .where(inArray(pluginConfigs.pluginId, pluginIds));
@@ -792,18 +896,22 @@ export class PluginManager {
     if (bundleId) {
       await artifactStore.deleteByBundle({ bundleId });
     } else {
-      for (const pluginName of pluginIds) {
+      for (const pluginName of packageNames) {
         await artifactStore.delete({ pluginName });
       }
     }
     rootLogger.debug(`   -> Deleted plugin_artifacts rows`);
 
-    await (bundleId ? db.delete(plugins).where(eq(plugins.bundleId, bundleId)) : db.delete(plugins).where(
-        and(
-          inArray(plugins.name, pluginIds),
-          eq(plugins.isUninstallable, true),
-        ),
-      ));
+    await (bundleId
+      ? db.delete(plugins).where(eq(plugins.bundleId, bundleId))
+      : db
+          .delete(plugins)
+          .where(
+            and(
+              inArray(plugins.name, packageNames),
+              eq(plugins.isUninstallable, true),
+            ),
+          ));
     rootLogger.info(`✅ Originator: data cleanup complete`);
   }
 
@@ -822,14 +930,14 @@ export class PluginManager {
    * locally on the originator after the broadcast settles
    * (see `deletePluginData`).
    */
-  async broadcastDeregistration(pluginIds: string[]): Promise<void> {
-    rootLogger.info(`📢 Broadcasting deregistration: ${pluginIds.join(", ")}`);
+  async broadcastDeregistration(packageNames: string[]): Promise<void> {
+    rootLogger.info(`📢 Broadcasting deregistration: ${packageNames.join(", ")}`);
     const eventBus = await this.registry.get(coreServices.eventBus, {
       pluginId: "core",
     });
-    for (const pluginId of pluginIds) {
+    for (const packageName of packageNames) {
       await eventBus.emit(coreHooks.pluginDeregistrationRequested, {
-        pluginId,
+        packageName,
         deleteSchema: false, // unused by listeners now — destructive ops are originator-only
       });
     }
@@ -846,7 +954,7 @@ export class PluginManager {
     });
     for (const pluginId of pluginIds) {
       await eventBus.emit(coreHooks.pluginInstallationRequested, {
-        pluginId,
+        packageName: pluginId,
         pluginPath: "", // ignored — receivers resolve via plugin_artifacts
       });
     }
@@ -867,19 +975,19 @@ export class PluginManager {
     await eventBus.subscribe(
       "core",
       coreHooks.pluginDeregistrationRequested,
-      async ({ pluginId }) => {
-        rootLogger.info(`📥 Received deregistration request for: ${pluginId}`);
+      async ({ packageName }) => {
+        rootLogger.info(`📥 Received deregistration request for: ${packageName}`);
         try {
-          await this.deregisterPluginInProcess(pluginId);
+          await this.deregisterPluginInProcess(packageName);
           await this.eventRecorder?.record({
-            pluginName: pluginId,
+            pluginName: packageName,
             action: "uninstall",
             phase: "in-process-unload",
             status: "succeeded",
           });
         } catch (error) {
           await this.eventRecorder?.record({
-            pluginName: pluginId,
+            pluginName: packageName,
             action: "uninstall",
             phase: "in-process-unload",
             status: "failed",
@@ -895,7 +1003,7 @@ export class PluginManager {
     await eventBus.subscribe(
       "core",
       coreHooks.pluginInstallationRequested,
-      async ({ pluginId }) => {
+      async ({ packageName: pluginId }) => {
         rootLogger.info(`📥 Received installation request for: ${pluginId}`);
         try {
           await this.hydrateAndLoadPlugin(pluginId);
@@ -1071,7 +1179,7 @@ export class PluginManager {
       pluginId: "core",
     });
     await eventBus.emit(coreHooks.pluginInstalled, {
-      pluginId: row.name,
+      packageName: row.name,
       hasFrontendRemote: hasFrontendRemote({ row }),
     });
   }
@@ -1166,7 +1274,9 @@ export class PluginManager {
     const eventBus = await this.registry.get(coreServices.eventBus, {
       pluginId: "core",
     });
-    await eventBus.emitLocal(coreHooks.pluginInstalling, { pluginId });
+    await eventBus.emitLocal(coreHooks.pluginInstalling, {
+      packageName: pluginId,
+    });
 
     try {
       let pluginModule;
@@ -1193,6 +1303,10 @@ export class PluginManager {
       }
 
       const metaPluginId = backendPlugin.metadata.pluginId;
+      // Uninstall tears down and deletes by this id, not the package name.
+      await this.recordBackendPlugins([
+        { packageName: pluginId, metadataPluginId: metaPluginId },
+      ]);
 
       // Store metadata for request-time context injection
       this.pluginMetadataRegistry.set(metaPluginId, backendPlugin.metadata);
@@ -1244,6 +1358,7 @@ export class PluginManager {
         getLogger: () =>
           this.registry.get(coreServices.logger, { pluginId: metaPluginId }),
       });
+      this.pluginJobs.set(metaPluginId, jobs);
       const userDeletedHandlers: UserDeletedHandler[] = [];
 
       let registering = true;
@@ -1406,10 +1521,14 @@ export class PluginManager {
         handlers: userDeletedHandlers,
         eventBus,
         db,
+        track: (unsubscribe) =>
+          this.trackHookSubscription(metaPluginId, unsubscribe),
       })();
 
       // 4. Emit pluginInitialized
-      await eventBus.emit(coreHooks.pluginInitialized, { pluginId });
+      await eventBus.emit(coreHooks.pluginInitialized, {
+        pluginId: metaPluginId,
+      });
 
       // `pluginInstalled` is emitted by `hydrateAndLoadPlugin`, which knows
       // the shared `plugins` row (and so whether a frontend remote exists).

@@ -170,6 +170,23 @@ describe("CoreHealthCheckRegistry", () => {
     });
   });
 
+  describe("unregisterByOwner", () => {
+    it("removes only the strategies of the uninstalled plugin", () => {
+      registry.registerWithOwner(mockStrategy1, mockOwner);
+      const other = { pluginId: "other-plugin" } as PluginMetadata;
+      registry.registerWithOwner(mockStrategy2, other);
+
+      registry.unregisterByOwner({ pluginId: mockOwner.pluginId });
+
+      expect(
+        registry.getStrategy(`${mockOwner.pluginId}.${mockStrategy1.id}`),
+      ).toBeUndefined();
+      expect(
+        registry.getStrategy(`other-plugin.${mockStrategy2.id}`),
+      ).toBe(mockStrategy2);
+    });
+  });
+
   describe("createScopedHealthCheckRegistry", () => {
     it("should qualify strategy IDs with the owner plugin on register", () => {
       const scoped = createScopedHealthCheckRegistry(registry, mockOwner);

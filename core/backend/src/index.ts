@@ -1279,19 +1279,19 @@ const init = async () => {
   await eventBus.subscribe(
     "core",
     coreHooks.pluginInstalled,
-    async ({ pluginId, hasFrontendRemote }) => {
+    async ({ packageName, hasFrontendRemote }) => {
       const signal = frontendSignalForHook({
         kind: "installed",
-        pluginId,
+        packageName,
         hasFrontendRemote,
       });
       if (!signal) {
         rootLogger.debug(
-          `Skipping PLUGIN_INSTALLED signal for package without a frontend remote: ${pluginId}`
+          `Skipping PLUGIN_INSTALLED signal for package without a frontend remote: ${packageName}`
         );
         return;
       }
-      rootLogger.debug(`Broadcasting PLUGIN_INSTALLED signal for: ${pluginId}`);
+      rootLogger.debug(`Broadcasting PLUGIN_INSTALLED signal for: ${packageName}`);
       await signalService.broadcast(PLUGIN_INSTALLED, {
         packageName: signal.packageName,
       });
@@ -1301,20 +1301,20 @@ const init = async () => {
   await eventBus.subscribe(
     "core",
     coreHooks.pluginDeregistered,
-    async ({ pluginId, hasFrontendRemote }) => {
+    async ({ packageName, hasFrontendRemote }) => {
       const signal = frontendSignalForHook({
         kind: "deregistered",
-        pluginId,
+        packageName,
         hasFrontendRemote,
       });
       if (!signal) {
         rootLogger.debug(
-          `Skipping PLUGIN_DEREGISTERED signal for package without a frontend remote: ${pluginId}`
+          `Skipping PLUGIN_DEREGISTERED signal for package without a frontend remote: ${packageName}`
         );
         return;
       }
       rootLogger.debug(
-        `Broadcasting PLUGIN_DEREGISTERED signal for: ${pluginId}`
+        `Broadcasting PLUGIN_DEREGISTERED signal for: ${packageName}`
       );
       await signalService.broadcast(PLUGIN_DEREGISTERED, {
         packageName: signal.packageName,

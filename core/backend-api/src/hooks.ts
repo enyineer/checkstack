@@ -55,7 +55,8 @@ export const coreHooks = {
   }),
 
   /**
-   * Emitted when a plugin completes initialization (Phase 2)
+   * Emitted when a plugin completes initialization (Phase 2). `pluginId` is the
+   * plugin's `metadata.pluginId` (not its npm package name).
    */
   pluginInitialized: defineHook({
     id: "core.plugin.initialized",
@@ -79,21 +80,38 @@ export const coreHooks = {
    * Distributed request to deregister a plugin.
    * All instances receive this and should perform local cleanup.
    * Emitted via broadcast mode.
+   *
+   * Payload:
+   * - `packageName`: the npm PACKAGE name of the `plugins` row being
+   *   uninstalled (`@acme/widget-backend`). It is NOT the plugin id the
+   *   package registered under; each receiver resolves that itself.
+   * - `deleteSchema`: unused by listeners (destructive cleanup is
+   *   originator-only).
    */
   pluginDeregistrationRequested: defineHook({
     id: "core.plugin.deregistration-requested",
-    payload: z.object({ pluginId: z.string(), deleteSchema: z.boolean() }),
+    payload: z.object({ packageName: z.string(), deleteSchema: z.boolean() }),
   }),
 
   /**
    * INSTANCE-LOCAL: Emitted BEFORE a plugin begins shutdown on THIS instance.
    * Use emitLocal() to emit this hook - it does NOT go through the Queue.
    * Listeners should perform cleanup that depends on cross-plugin services.
+   *
+   * Payload:
+   * - `packageName`: the npm PACKAGE name of the package being removed.
+   * - `metadataPluginId`: the `metadata.pluginId` the package's
+   *   `BackendPlugin` registered under (`widget`), the key of everything
+   *   registered in-process (routers, access rules, schema, settings, ...).
+   *   Absent for a package without a backend part (`common`, `frontend`) or
+   *   one that never loaded: such a package registered nothing.
+   * - `reason`: why the plugin is going away.
    */
   pluginDeregistering: defineHook({
     id: "core.plugin.deregistering",
     payload: z.object({
-      pluginId: z.string(),
+      packageName: z.string(),
+      metadataPluginId: z.string().optional(),
       reason: z.enum(["uninstall", "disable", "shutdown"]),
     }),
   }),
@@ -106,8 +124,16 @@ export const coreHooks = {
   pluginDeregistered: defineHook({
     id: "core.plugin.deregistered",
     payload: z.object({
-      /** The deregistered PACKAGE name. */
-      pluginId: z.string(),
+      /** The deregistered npm PACKAGE name (the `plugins` row key). */
+      packageName: z.string(),
+      /**
+       * The `metadata.pluginId` the package's `BackendPlugin` registered under
+       * (`widget`): the id its access rules (`<id>.*`), schema (`plugin_<id>`)
+       * and settings are keyed by. Absent for a package without a backend part
+       * (`common`, `frontend`) or one that never loaded; orphan cleanup keyed by
+       * plugin id must skip it.
+       */
+      metadataPluginId: z.string().optional(),
       /**
        * True when the package is a runtime-installed frontend remote
        * (`checkstack.type` `frontend` or `plugin`). Read from the shared
@@ -134,19 +160,24 @@ export const coreHooks = {
    * Distributed request to install/enable a plugin.
    * All instances receive this and should load the plugin into memory.
    * Emitted via broadcast mode.
+   *
+   * Payload: `packageName` is the npm PACKAGE name of the `plugins` row (not
+   * the plugin id the package registers under); `pluginPath` is ignored, each
+   * receiver resolves the artifact itself.
    */
   pluginInstallationRequested: defineHook({
     id: "core.plugin.installation-requested",
-    payload: z.object({ pluginId: z.string(), pluginPath: z.string() }),
+    payload: z.object({ packageName: z.string(), pluginPath: z.string() }),
   }),
 
   /**
    * INSTANCE-LOCAL: Emitted when a plugin is being loaded on THIS instance.
    * Use emitLocal() to emit this hook - it does NOT go through the Queue.
+   * `packageName` is the npm PACKAGE name being loaded.
    */
   pluginInstalling: defineHook({
     id: "core.plugin.installing",
-    payload: z.object({ pluginId: z.string() }),
+    payload: z.object({ packageName: z.string() }),
   }),
 
   /**
@@ -157,8 +188,8 @@ export const coreHooks = {
   pluginInstalled: defineHook({
     id: "core.plugin.installed",
     payload: z.object({
-      /** The installed PACKAGE name. */
-      pluginId: z.string(),
+      /** The installed npm PACKAGE name (the `plugins` row key). */
+      packageName: z.string(),
       /**
        * True when the package is a runtime-installed frontend remote
        * (`checkstack.type` `frontend` or `plugin`), now served to browsers.

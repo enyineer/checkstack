@@ -542,14 +542,14 @@ Every emitted hook carries the actor that caused it (`user`, `application`, `ser
 | `accessRulesRegistered` | `{ pluginId, accessRules }` | A plugin registered access rules |
 | `configUpdated` | `{ pluginId, key, value }` | Configuration or a setting changed (value redacted) |
 | `userDeleted` | `{ userId }` | A user was deleted; prefer `env.onUserDeleted` |
-| `pluginInitialized` | `{ pluginId }` | A plugin finished `init` |
+| `pluginInitialized` | `{ pluginId }` | A plugin finished `init`; `pluginId` is its `metadata.pluginId` |
 | `pluginsReady` | none | Instance-local: every plugin's `afterPluginsReady` completed at boot |
-| `pluginInstallationRequested` | `{ pluginId, pluginPath }` | Install broadcast |
-| `pluginInstalling` | `{ pluginId }` | Instance-local: loading on this instance |
-| `pluginInstalled` | `{ pluginId, hasFrontendRemote? }` | A package is installed and loaded on this pod; `pluginId` is the package name and `hasFrontendRemote` is true for a `frontend` or single-package `plugin` runtime package (it drives the browser signal) |
-| `pluginDeregistrationRequested` | `{ pluginId, deleteSchema }` | Deregistration broadcast |
-| `pluginDeregistering` | `{ pluginId, reason }` | Instance-local: cleanup on this instance |
-| `pluginDeregistered` | `{ pluginId, hasFrontendRemote? }` | A package is fully removed; `hasFrontendRemote` is read from the shared `plugins` row before teardown |
+| `pluginInstallationRequested` | `{ packageName, pluginPath }` | Install broadcast; `packageName` is the npm package name |
+| `pluginInstalling` | `{ packageName }` | Instance-local: loading on this instance |
+| `pluginInstalled` | `{ packageName, hasFrontendRemote? }` | A package is installed and loaded on this pod; `packageName` is the npm package name and `hasFrontendRemote` is true for a `frontend` or single-package `plugin` runtime package (it drives the browser signal) |
+| `pluginDeregistrationRequested` | `{ packageName, deleteSchema }` | Deregistration broadcast; `packageName` is the npm package name of the `plugins` row |
+| `pluginDeregistering` | `{ packageName, metadataPluginId?, reason }` | Instance-local: cleanup on this instance, before the teardown. `metadataPluginId` is the id the package registered under (absent for a `common` or `frontend` package) |
+| `pluginDeregistered` | `{ packageName, metadataPluginId?, hasFrontendRemote? }` | A package is fully removed. `metadataPluginId` is the `metadata.pluginId` its access rules (`<id>.*`), schema (`plugin_<id>`) and settings are keyed by, absent for a package without a backend part. `hasFrontendRemote` is read from the shared `plugins` row before teardown |
 | `platformShutdown` | `{ reason }` | The platform is shutting down |
 
 Two of these (`pluginInitialized`, `accessRulesRegistered`) are emitted inside the plugin loader during boot, with a deliberate failure policy: see [Plugin boot-time hook policy](/checkstack/developer-guide/backend/plugin-hook-policy/).
@@ -597,6 +597,19 @@ register(env) {
 ```
 
 When a plugin is installed or deregistered at runtime in a multi-instance setup, the request is broadcast and every instance loads or unloads it locally (`pluginInstalling` and `pluginDeregistering` fire locally); one instance then does the database sync through a work-queue hook.
+
+### Package name versus plugin id
+
+A runtime plugin has two identities. The npm **package name** (`@acme/widget-backend`, or `@acme/widget` for a single-package plugin) keys the `plugins` row, the stored artifact, the `node_modules` directory and the browser signal. The **plugin id** (`metadata.pluginId`, for example `widget`) keys everything the plugin registers while it runs: its routers, cleanup handlers, hook subscriptions, jobs, collectors, access rules (`widget.*`), extension points, settings, the `plugin_widget` Postgres schema and its `plugin_configs` rows.
+
+Uninstall starts from the package name and tears down by the plugin id. Every instance records the id in `plugins.metadata_plugin_id` when it loads the backend part, so the originator's data deletion and every replica's teardown resolve the same id. A `common` or `frontend` package of a bundle registers nothing in-process: its row has no id, and the hooks carry no `metadataPluginId` for it. Orphan cleanup that is keyed by plugin id must read `metadataPluginId` and skip the hook when it is absent:
+
+```ts
+onHook(coreHooks.pluginDeregistered, async ({ packageName, metadataPluginId }) => {
+  if (!metadataPluginId) return; // a package without a backend part
+  await removeOwnedBy({ pluginId: metadataPluginId });
+}, { mode: "work-queue", workerGroup: "my-orphan-cleanup" });
+```
 
 ### Shutdown hooks
 
