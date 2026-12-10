@@ -1176,7 +1176,7 @@ Dependencies are fully typed. TypeScript will error if:
 ```typescript
 import { describe, it, expect, mock } from "bun:test";
 import { createMyPluginRouter } from "./router";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 
 describe("MyPlugin Router", () => {

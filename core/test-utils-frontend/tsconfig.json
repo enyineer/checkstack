@@ -6,6 +6,15 @@
   "references": [
     {
       "path": "../common"
+    },
+    {
+      "path": "../frontend-api"
+    },
+    {
+      "path": "../test-dom-setup"
+    },
+    {
+      "path": "../ui"
     }
   ]
 }

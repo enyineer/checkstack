@@ -20,9 +20,8 @@ import { call } from "@orpc/server";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { type RpcClient, type SafeDatabase } from "@checkstack/backend-api";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext, createMockSignalService, mockClient } from "@checkstack/test-utils-backend";
 import { AuthApi } from "@checkstack/auth-common";
-import { createMockSignalService, mockClient } from "@checkstack/test-utils-backend";
 import type {
   Automation,
   CreateAutomationInput,

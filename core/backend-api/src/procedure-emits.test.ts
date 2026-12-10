@@ -4,7 +4,7 @@ import { z } from "zod";
 import { proc } from "@checkstack/common";
 import { createSignal, emitsSignal } from "@checkstack/signal-common";
 import { autoAuthMiddleware, type RpcContext } from "./rpc";
-import { createMockRpcContext } from "./test-utils";
+import { createMockRpcContext } from "./internal-test-context";
 import { resolveProcedureEmissions } from "./procedure-emits";
 
 const ITEM_CHANGED = createSignal({

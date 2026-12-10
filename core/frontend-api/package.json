@@ -32,7 +32,7 @@
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
-    "@checkstack/test-utils-frontend": "workspace:*",
+    "@checkstack/test-dom-setup": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@testing-library/react": "^16.3.2",
     "@types/bun": "^1.3.5",

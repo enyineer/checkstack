@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createRouter } from "./router";
 import type { AnomalyService } from "./service";
 import type { AnomalyRouterCache } from "./router-cache";

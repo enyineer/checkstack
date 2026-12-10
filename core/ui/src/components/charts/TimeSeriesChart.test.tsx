@@ -1,4 +1,4 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { render } from "@testing-library/react";
 import { TimeSeriesChart, type TimeSeries } from "./TimeSeriesChart";

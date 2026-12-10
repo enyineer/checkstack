@@ -3,7 +3,7 @@ import { foreignResourceType } from "@checkstack/common";
 import { call, implement, ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { autoAuthMiddleware, isServiceAllowedByScope, RpcContext } from "./rpc";
-import { createMockRpcContext } from "./test-utils";
+import { createMockRpcContext } from "./internal-test-context";
 import { defineAccessRule, defineResource, proc } from "@checkstack/common";
 
 // =============================================================================

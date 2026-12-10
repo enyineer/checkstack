@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createQueueRouter } from "./router";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 import { z } from "zod";
 import { Versioned } from "@checkstack/common";

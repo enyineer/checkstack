@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { RpcContext } from "@checkstack/backend-api";
 import { filterIdsByReadScope, type ReadScope } from "@checkstack/common";
 import {

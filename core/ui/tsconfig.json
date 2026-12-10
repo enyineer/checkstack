@@ -18,7 +18,7 @@
       "path": "../template-engine"
     },
     {
-      "path": "../test-utils-frontend"
+      "path": "../test-dom-setup"
     }
   ]
 }

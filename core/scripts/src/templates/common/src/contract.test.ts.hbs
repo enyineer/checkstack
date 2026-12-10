@@ -1,0 +1,26 @@
+import { describe, it, expect } from "bun:test";
+import { {{pluginNameCamel}}Access, {{pluginNameCamel}}Contract } from "./index";
+import { Create{{pluginNamePascal}}ItemSchema } from "./schemas";
+
+describe("{{pluginBaseName}} common", () => {
+  it("guards every write procedure with the manage rule", () => {
+    const writes = [
+      {{pluginNameCamel}}Contract.createItem,
+      {{pluginNameCamel}}Contract.updateItem,
+      {{pluginNameCamel}}Contract.deleteItem,
+    ];
+    for (const procedure of writes) {
+      const meta = procedure["~orpc"].meta as { access: unknown[] };
+      expect(meta.access).toEqual([{{pluginNameCamel}}Access.manage]);
+    }
+  });
+
+  it("accepts a named item and rejects an empty name", () => {
+    expect(
+      Create{{pluginNamePascal}}ItemSchema.safeParse({ name: "First" }).success,
+    ).toBe(true);
+    expect(
+      Create{{pluginNamePascal}}ItemSchema.safeParse({ name: "" }).success,
+    ).toBe(false);
+  });
+});

@@ -9,10 +9,6 @@
       "import": "./src/index.ts",
       "types": "./src/index.ts"
     },
-    "./test-utils": {
-      "import": "./src/test-utils.ts",
-      "types": "./src/test-utils.ts"
-    },
     "./package.json": "./package.json"
   },
   "scripts": {

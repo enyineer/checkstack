@@ -3,7 +3,7 @@ import { foreignResourceType } from "@checkstack/common";
 import { call, implement } from "@orpc/server";
 import { z } from "zod";
 import { autoAuthMiddleware, type RpcContext } from "./rpc";
-import { createMockRpcContext } from "./test-utils";
+import { createMockRpcContext } from "./internal-test-context";
 import { proc } from "@checkstack/common";
 
 // A procedure that declares `deletes` must drop the deleted object's team

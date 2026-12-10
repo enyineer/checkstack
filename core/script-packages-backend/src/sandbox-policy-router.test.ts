@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { resolveDefaultSandboxProfile, type SafeDatabase } from "@checkstack/backend-api";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { scriptSandboxAccess } from "@checkstack/script-packages-common";
 import type { SandboxPolicy } from "@checkstack/common";
 import { createScriptPackagesRouter } from "./router";

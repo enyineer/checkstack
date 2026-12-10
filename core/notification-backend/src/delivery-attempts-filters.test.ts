@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { Logger } from "@checkstack/backend-api";
 import { createNotificationRouter } from "./router";
 import * as schema from "./schema";

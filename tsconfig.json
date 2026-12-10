@@ -352,6 +352,9 @@
       "path": "./core/template-engine"
     },
     {
+      "path": "./core/test-dom-setup"
+    },
+    {
       "path": "./core/test-utils-backend"
     },
     {

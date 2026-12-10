@@ -1,14 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, mock } from "bun:test";
 import path from "node:path";
 import { call } from "@orpc/server";
-import {
-  withTestDb,
-  isIntegrationEnabled,
-  createMockLogger,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
+import { withTestDb, isIntegrationEnabled, createMockLogger, type TestDb, createMockRpcContext } from "@checkstack/test-utils-backend";
 import { type RpcContext } from "@checkstack/backend-api";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { DEFAULT_LOG_STREAM_CONFIG } from "@checkstack/logstream-common";
 import type { EventCursor } from "@checkstack/logstream-common";
 import * as schema from "../schema";

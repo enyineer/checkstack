@@ -1,8 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext, createMockLogger } from "@checkstack/test-utils-backend";
 import type { Logger } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
 import { createCatalogRouter } from "./router";
 import type { CatalogCache } from "./cache";
 

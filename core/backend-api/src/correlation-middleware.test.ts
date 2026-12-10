@@ -8,7 +8,7 @@ import {
   correlationMiddleware,
   RpcContext,
 } from "./rpc";
-import { createMockRpcContext } from "./test-utils";
+import { createMockRpcContext } from "./internal-test-context";
 import { Logger } from "./types";
 
 const echoLoggerProcedure = proc({

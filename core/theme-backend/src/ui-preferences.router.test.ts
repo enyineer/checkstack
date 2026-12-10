@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { Param, SQL } from "drizzle-orm";
 import { type RealUser } from "@checkstack/backend-api";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { buildUiPreferencesChanges, createThemeRouter } from "./router";
 
 interface Row {

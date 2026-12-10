@@ -28,10 +28,49 @@ export {
 } from "./with-test-db";
 export {
   createInheritanceWorld,
-  PRIVATE_MARKER,
-  teamRole,
   type InheritanceWorld,
 } from "./inheritance-world";
+export {
+  createFakeAuth,
+  PRIVATE_MARKER,
+  teamRole,
+  type FakeAuth,
+  type FakeAuthOptions,
+} from "./fake-auth";
+export { createMockRpcContext } from "./mock-rpc-context";
+export {
+  createTestPlugin,
+  provideService,
+  stubExtensionPoint,
+  type CapturedResource,
+  type CapturedRouter,
+  type CapturedSettings,
+  type CapturedWorker,
+  type Contribution,
+  type ExtensionPointStub,
+  type InitDeclaration,
+  type ServiceProvision,
+  type TestPlugin,
+  type TestPluginOptions,
+} from "./create-test-plugin";
+export {
+  adminPrincipal,
+  anonymousPrincipal,
+  applicationPrincipal,
+  callRouter,
+  callRouterError,
+  createCallContext,
+  fakeAuthFor,
+  servicePrincipal,
+  teamPrincipal,
+  userPrincipal,
+  type Principal,
+  type TeamGrant,
+} from "./call-router";
+export {
+  createRecordingProxy,
+  type RegistrationRecorder,
+} from "./recording-proxy";
 export {
   createMockRpcClient,
   mockApi,

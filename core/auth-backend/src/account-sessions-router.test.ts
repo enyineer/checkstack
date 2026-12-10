@@ -8,7 +8,7 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { type AuthUser } from "@checkstack/backend-api";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { authAccess, type AccountSession } from "@checkstack/auth-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { createAuthRouter } from "./router";

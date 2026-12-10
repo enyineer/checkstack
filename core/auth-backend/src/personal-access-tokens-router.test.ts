@@ -9,7 +9,7 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { type AuthUser, type SafeDatabase } from "@checkstack/backend-api";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import {
   authAccess,
   pluginMetadata,

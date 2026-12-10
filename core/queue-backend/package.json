@@ -28,6 +28,7 @@
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "typescript": "^5.7.2"
   }

@@ -47,3 +47,26 @@ export {
   type ProcedureLike,
   type RecordedCall,
 } from "./gate-harness";
+
+// Mount a plugin's page or extension as a persona, over the real query layer.
+export {
+  provideApi,
+  renderPlugin,
+  type ApiOverride,
+  type RenderPluginOptions,
+  type RenderPluginResult,
+} from "./render-plugin";
+export {
+  adminPersona,
+  createPersonaAccessApi,
+  guestPersona,
+  teamPersona,
+  userPersona,
+  type Persona,
+} from "./persona";
+export {
+  createMockRpcApi,
+  mockApi,
+  type MockApi,
+  type RecordedRpcCall,
+} from "./mock-rpc-api";

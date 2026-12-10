@@ -1,12 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
-import {
-  createInheritanceWorld,
-  PRIVATE_MARKER,
-  teamRole,
-  type InheritanceWorld,
-} from "@checkstack/test-utils-backend";
+import { createMockRpcContext, createInheritanceWorld, PRIVATE_MARKER, teamRole, type InheritanceWorld } from "@checkstack/test-utils-backend";
 import { dependencyResourceTypes } from "@checkstack/dependency-common";
 import { createRouter } from "./router";
 import { DependencyService } from "./services/dependency-service";
