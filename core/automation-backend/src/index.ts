@@ -905,6 +905,8 @@ export {
   automationArtifactStoreRef,
   automationTriggerConfigsRef,
   automationTemplateExtensionPoint,
+  automationFilterExtensionPoint,
+  type AutomationFilterExtensionPoint,
 } from "./extension-points";
 export {
   automationHealthStateExtensionPoint,
