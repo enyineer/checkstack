@@ -29,7 +29,7 @@
  */
 
 import { Glob } from "bun";
-import { toInputJsonSchema, toJsonSchema } from "../core/backend-api/src/schema-utils.ts";
+import { toInputJsonSchema, toJsonSchema } from "../core/common/src/schema-utils.ts";
 import {
   isSettingsPageDescriptor,
   type PluginMetadata,

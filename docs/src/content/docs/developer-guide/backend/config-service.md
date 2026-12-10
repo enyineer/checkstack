@@ -72,7 +72,7 @@ export default createBackendPlugin({
 });
 ```
 
-For a plain settings object with a default and get/update procedures use [`defineSettings`](/checkstack/developer-guide/backend/settings/) instead of calling `ConfigService` by hand.
+For a settings object with a FIXED id (a default, get/update procedures, an active-provider pointer, an internal store) use [`defineSettings`](/checkstack/developer-guide/backend/settings/) and `coreServices.settings` (`get`, `find`, `update`, `set`) instead of calling `ConfigService` by hand. Raw `ConfigService` is for rows addressed by a dynamic id: one row per strategy, per user or per connection.
 
 ### ConfigService API
 
@@ -247,22 +247,20 @@ await config.set({
 });
 ```
 
-**Auth Backend** - Platform registration settings (a `defineSettings` store):
+**Auth Backend** - Platform registration settings (a `defineSettings` store, read through `coreServices.settings`):
 ```typescript
 // Controls whether new user registration is allowed platform-wide.
-const platformRegistration = new Versioned({
+const registrationSettings = defineSettings({
+  id: "platform.registration",
   version: 1,
   schema: z.object({
     allowRegistration: z.boolean().default(true).describe(
       "When enabled, new users can create accounts. When disabled, only existing users can sign in.",
     ),
   }),
+  default: { allowRegistration: true },
 });
-await config.set({
-  id: "platform.registration",
-  config: platformRegistration,
-  data: { allowRegistration: false },
-});
+await settings.update({ def: registrationSettings, patch: { allowRegistration: false } });
 ```
 
 ### ✅ Custom Schema Examples

@@ -29,6 +29,8 @@ export const findabilitySettings = defineSettings({
 - `access` is the manage rule. It guards the update procedure and the redacted read.
 - `ai` is required when `access` is set (it becomes `meta.ai` on both procedures, so agents can find and use them).
 - `names` sets the procedure names. The default is `get<Id>Settings` and `update<Id>Settings`.
+- `update` is `"merge"` (the default: the patch is merged into the stored value) or `"replace"` (the input is the whole new value, for a setting that is one atomic object).
+- `readScope` is `"global"` (the default) or `"type"`. Use `"type"` when the read rule is team-scopable and a team-scoped user must be able to read the value although only a global rule may write it (see [RLAC](/checkstack/developer-guide/backend/teams/)).
 - A definition without `access` is an internal store: it emits no procedures and is only read and written through `coreServices.settings`.
 
 Spread the emitted procedures into the plugin contract:
@@ -67,6 +69,28 @@ The host implements the procedures for you:
 - **Updates** merge a partial patch into the current value, validate the whole result (bounds included) and store it. A blank or absent secret keeps the stored one.
 - `onChange` runs after a successful write with the full (unredacted) value. The host then emits the config-updated hook with the redacted value.
 
+## Render the form from the definition
+
+A section that is a plain form over one settings set needs no hand-written form. `SettingsForm` from `@checkstack/ui` renders the definition's schema with `DynamicForm` (labels and help come from `.describe()`, bounds from `.min()` and `.max()`) and saves the whole value:
+
+```tsx
+import { SettingsForm } from "@checkstack/ui";
+import { retentionSettings } from "@checkstack/notification-common";
+
+const { data } = client.getRetentionSettings.useQuery({}, { gcTime: 0 });
+const save = client.setRetentionSettings.useMutation();
+
+<SettingsForm
+  settings={retentionSettings}
+  value={data}
+  onSave={(value) => save.mutate(value)}
+  saving={save.isPending}
+  saveLabel="Save retention"
+/>;
+```
+
+Keep a custom UI when the page is not a plain form (a wizard, a test-connection flow, derived read-only panels).
+
 ## Read it from a handler
 
 ```ts
@@ -76,12 +100,18 @@ await settings.update({ def: findabilitySettings, patch: { enabled: true } });
 await settings.reset(findabilitySettings);
 ```
 
-`settings.get` never returns `undefined`. A setting where "never configured" is meaningful (for example an active-provider pointer) is not a `defineSettings`: store it with a `Versioned` constant and `ConfigService`:
+`settings.get` never returns `undefined`: a row that was never saved reads as the `default`. When "never saved" is meaningful (an active-provider pointer, a host-derived default), read with `find`, which returns `undefined` when no row exists. `findRedacted` is the same for the secret-free view:
 
 ```ts
-const activeProvider = new Versioned({ version: 1, schema: ActiveProviderSchema });
-const stored = await config.get({ id: "active", config: activeProvider });
+const stored = await settings.find(activeProviderSettings);
+const provider = stored?.activePluginId ?? "memory";
 ```
+
+An internal store (a definition without `access`) with `find` replaces a hand-written `ConfigService` pair for a fixed id. Keep the custom procedures when the write does more than store a value (the secrets backend config tests the chosen backend, the sandbox policy merges a layered override and relays it to satellites).
+
+### What stays on ConfigService
+
+Use `ConfigService` directly only for rows addressed by a DYNAMIC id: one row per authentication strategy (`<strategy>` and `<strategy>.meta`), per notification strategy and per user preference, per integration connection, and the per-backend config of the queue and cache plugins (`<pluginId>`). A fixed id is a settings definition.
 
 ## State and scale
 
@@ -89,7 +119,7 @@ A setting is a row in the plugin's config table, so every pod reads the same val
 
 ## Test it
 
-Test the pure pieces: the service over an in-memory `ConfigService` (default on absent row, merge, bounds, redaction, reset) and old-shape rows through `ConfigService` (see `settings-service.test.ts` and `config-service-compat.test.ts` in the repository).
+Test the pure pieces: the service over an in-memory `ConfigService` (default on absent row, `find`, merge, bounds, redaction, reset), the generated handlers (`settings-router.test.ts`) and old-shape rows through `ConfigService` (see `settings-service.test.ts`, `config-service-compat.test.ts` and `scripts/settings-stored-rows.test.ts` in the repository). When you migrate a hand-written get/set pair, keep the config id and version and add a case to `scripts/settings-stored-rows.test.ts` that loads a row written by the old code.
 
 ## Next steps
 
