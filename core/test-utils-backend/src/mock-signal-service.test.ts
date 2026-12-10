@@ -12,12 +12,14 @@ const testPluginMetadata = { pluginId: "test" };
 const TEST_SIGNAL_A = createSignal({
   pluginMetadata: testPluginMetadata,
   event: "signalA",
+  scope: "plugin",
   payloadSchema: z.object({ value: z.string() }),
 });
 
 const TEST_SIGNAL_B = createSignal({
   pluginMetadata: testPluginMetadata,
   event: "signalB",
+  scope: "plugin",
   payloadSchema: z.object({ count: z.number() }),
 });
 

@@ -1,6 +1,5 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
-import { authHooks } from "@checkstack/auth-backend";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { triageScopeExtensionPoint } from "@checkstack/triage-backend";
 import { extractErrorMessage } from "@checkstack/common";
@@ -127,13 +126,11 @@ export default createBackendPlugin({
         // Remove a deleted user's starred/recent items and preferences.
         // (Findability counters carry no user id, so there is nothing to
         // remove there.)
-        onHook(
-          authHooks.userDeleted,
+        env.onUserDeleted(
           async ({ userId }) => {
             logger.debug(`Cleaning up navigation state for deleted user: ${userId}`);
             await store.deleteUser({ userId });
           },
-          { mode: "work-queue", workerGroup: "user-cleanup" },
         );
       },
     });

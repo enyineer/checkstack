@@ -10,6 +10,7 @@ export function sortPlugins({
   pendingInits,
   providedBy,
   logger,
+  softEdges = [],
 }: {
   pendingInits: {
     metadata: PluginMetadata;
@@ -17,6 +18,12 @@ export function sortPlugins({
   }[];
   providedBy: Map<string, string>;
   logger: Logger;
+  /**
+   * Ordering wishes that yield to the hard service dependencies: the plugin
+   * clients a plugin declares (`registerInit({ clients })`). An edge that would
+   * close a cycle is dropped, since a client is only used at call time.
+   */
+  softEdges?: ReadonlyArray<{ consumer: string; provider: string }>;
 }): string[] {
   logger.debug("🔄 Calculating initialization order...");
 
@@ -96,6 +103,33 @@ export function sortPlugins({
         }
       }
     }
+  }
+
+  // Soft edges (plugin clients): add each one unless the consumer already
+  // leads to the provider, which would make the new edge close a cycle.
+  const leadsTo = ({ from, to }: { from: string; to: string }): boolean => {
+    const seen = new Set<string>();
+    const stack = [from];
+    while (stack.length > 0) {
+      const current = stack.pop()!;
+      if (current === to) return true;
+      if (seen.has(current)) continue;
+      seen.add(current);
+      stack.push(...(graph.get(current) ?? []));
+    }
+    return false;
+  };
+  for (const { consumer, provider } of softEdges) {
+    if (!graph.has(provider) || !graph.has(consumer)) continue;
+    if (graph.get(provider)!.includes(consumer)) continue;
+    if (leadsTo({ from: consumer, to: provider })) {
+      logger.debug(
+        `   -> Skipped ordering '${provider}' before '${consumer}' (a client edge that would close a cycle)`,
+      );
+      continue;
+    }
+    graph.get(provider)!.push(consumer);
+    inDegree.set(consumer, (inDegree.get(consumer) || 0) + 1);
   }
 
   const queue: string[] = [];

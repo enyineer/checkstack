@@ -7,7 +7,6 @@ import {
 import { extractErrorMessage } from "@checkstack/common";
 import { createCachedScope } from "@checkstack/cache-utils";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
-import { authHooks } from "@checkstack/auth-backend";
 import { createTriageAcknowledgeAction } from "./acknowledge-action";
 import { AuthApi } from "@checkstack/auth-common";
 import {
@@ -267,17 +266,16 @@ export default createBackendPlugin({
         const homePreferences = createHomePreferencesStore({ db: typedDb });
         // A deleted user's personal snoozes go with them, and the wall links
         // they issued stop working (their scope was bounded by that user's view).
-        onHook(
-          authHooks.userDeleted,
+        env.onUserDeleted(
           async ({ userId }) => {
             await store.deleteForUser({ userId });
             await wallLinks.revokeForUser({ userId });
             await homePreferences.deleteForUser({ userId });
             logger.debug(
-              `[triage] removed snoozes and revoked wall links of deleted user ${userId}`,
+              `removed snoozes and revoked wall links of deleted user ${userId}`,
             );
           },
-          { mode: "work-queue", workerGroup: "triage-user-cleanup" },
+          { workerGroup: "triage-user-cleanup" },
         );
 
         // A deleted system's acknowledgement and every snooze of it go with

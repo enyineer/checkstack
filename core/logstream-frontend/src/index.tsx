@@ -13,8 +13,6 @@ import {
   logstreamAccess,
   logstreamResourceTypes,
   LOGSTREAM_STRATEGY_ID,
-  LOGSTREAM_ACTIVITY,
-  LOGSTREAM_IMPORTANT_EVENT,
   logstreamSettingsSection,
 } from "@checkstack/logstream-common";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
@@ -36,12 +34,6 @@ const ext = extensionScope(pluginMetadata);
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  // Register the stream-scoped signals so the auto-invalidator narrows
-  // invalidation to the ingesting stream (via each signal's `resourceKey`)
-  // instead of refetching every open logstream query on any stream's activity.
-  // The list page opts its resource-agnostic summaries back into whole-plugin
-  // refresh with `meta: { signalScope: "plugin" }`.
-  signals: [LOGSTREAM_ACTIVITY, LOGSTREAM_IMPORTANT_EVENT],
   // Contribute the stream / pattern dropdown resolvers for the `logstream`
   // health-check strategy's config fields. The editor reads the metadata; the
   // component is never rendered (metadata-only contribution).

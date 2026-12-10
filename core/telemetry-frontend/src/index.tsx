@@ -9,7 +9,6 @@ import {
   SourceConfigSlot,
   LOG_TO_METRIC_SOURCE_TYPE_ID,
   LOG_TO_TRACE_SOURCE_TYPE_ID,
-  TELEMETRY_SOURCE_CHANGED,
   SIGNALS_EXPLORER_GATE,
 } from "@checkstack/telemetry-common";
 import { telemetryTourContribution } from "@checkstack/telemetry-common";
@@ -57,7 +56,6 @@ export default createFrontendPlugin({
       },
     ],
   },
-  signals: [TELEMETRY_SOURCE_CHANGED],
   routes: [
     // Explore > Signals: each tab gates itself on its stream type (global rule
     // OR any team grant), and the page shows an empty state when no tab is

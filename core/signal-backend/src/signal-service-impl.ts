@@ -18,6 +18,39 @@ interface AuthClientForSignals {
 }
 
 /**
+ * The resource id a signal is about, computed from its `scope` for the wire
+ * envelope. `undefined` for a plugin-wide signal, and when the extractor yields
+ * nothing or throws: a bad payload degrades to a plugin-wide refresh, never to
+ * a failed send.
+ */
+export function resolveResourceKey<T>({
+  signal,
+  payload,
+}: {
+  signal: Signal<T>;
+  payload: T;
+}): string | undefined {
+  if (!signal.resourceKey) return undefined;
+  try {
+    const key = signal.resourceKey(payload);
+    return typeof key === "string" && key.length > 0 ? key : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function resourceKeyField<T>({
+  signal,
+  payload,
+}: {
+  signal: Signal<T>;
+  payload: T;
+}): { resourceKey?: string } {
+  const resourceKey = resolveResourceKey({ signal, payload });
+  return resourceKey === undefined ? {} : { resourceKey };
+}
+
+/**
  * SignalService implementation that uses EventBus for multi-instance coordination.
  *
  * When a signal is emitted, it goes through the EventBus (backed by the queue system),
@@ -70,6 +103,7 @@ export class SignalServiceImpl implements SignalService {
       pluginId: signal.pluginId,
       payload,
       timestamp: new Date().toISOString(),
+      ...resourceKeyField({ signal, payload }),
       // Lets each pod decide whether its anonymous sockets may receive it.
       ...(signal.accessRule ? { accessRule: signal.accessRule } : {}),
     };
@@ -92,6 +126,7 @@ export class SignalServiceImpl implements SignalService {
       pluginId: signal.pluginId,
       payload,
       timestamp: new Date().toISOString(),
+      ...resourceKeyField({ signal, payload }),
     };
 
     this.logger.debug(`Sending signal ${signal.id} to user ${userId}`);

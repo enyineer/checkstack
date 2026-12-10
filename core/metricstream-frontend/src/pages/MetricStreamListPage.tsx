@@ -25,7 +25,6 @@ import {
   type MetricStreamSummary,
   metricstreamRoutes,
 } from "@checkstack/metricstream-common";
-import { signalScopeMeta } from "@checkstack/signal-common";
 import { useNavigate } from "react-router";
 import { useStreamEnvironmentColumn } from "@checkstack/catalog-frontend";
 import { CreateStreamDialog } from "../components/CreateStreamDialog";
@@ -50,11 +49,11 @@ export function MetricStreamListPage() {
   // signal via `meta: signalScopeMeta`. Detail-page queries need no opt-in -
   // their input carries the streamId, so they auto-match only their own stream.
   const { data, isLoading, isError, error, refetch } =
-    client.listStreams.useQuery({}, { meta: signalScopeMeta });
+    client.listStreams.useQuery({});
   // Per-stream activity metrics in ONE batched, RLAC-filtered query (never a
   // per-row fetch); joined to the stream rows client-side by `id`.
   const { data: summaryData, isLoading: summariesLoading } =
-    client.listStreamSummaries.useQuery({}, { meta: signalScopeMeta });
+    client.listStreamSummaries.useQuery({});
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     MetricstreamApi.contract.createStream,
   );

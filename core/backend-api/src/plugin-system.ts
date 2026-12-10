@@ -20,6 +20,9 @@ import type {
 import { Router } from "@orpc/server";
 import { RpcContext, type RegisterRouterOptions } from "./rpc";
 import { AnyContractRouter } from "@orpc/contract";
+import type { ClientsSpec, ResolvedClients } from "./clients";
+import type { JobDefinition, WorkerDefinition, WorkerHandle } from "./jobs";
+import type { ScopedTransaction } from "./scoped-transaction";
 
 export type Deps = Record<string, ServiceRef<unknown>>;
 
@@ -164,18 +167,55 @@ export type InitResultContext<R> = {
   initResult: R;
 };
 
+/**
+ * The typed cross-plugin clients of a plugin, handed to `init` and
+ * `afterPluginsReady` next to the service deps.
+ */
+export type ClientsContext<C extends ClientsSpec> = {
+  /**
+   * One typed RPC client per entry of `registerInit({ clients })`. An entry
+   * wrapped in `optional(...)` is `undefined` when that plugin is not installed.
+   */
+  clients: ResolvedClients<C>;
+};
+
+/** What the handler of `env.onUserDeleted` receives. */
+export type UserDeletedContext = {
+  /** The id of the deleted user. */
+  userId: string;
+  /**
+   * A transaction on THIS plugin's own database schema. The cleanup commits or
+   * rolls back as one, and a failure is retried by the queue.
+   */
+  tx: ScopedTransaction<Record<string, unknown>>;
+};
+
 export type BackendPluginRegistry = {
   /**
-   * Declare the plugin's init: its service dependencies, its database schema and
-   * the two lifecycle callbacks. Call it exactly once from `register`; the host
-   * reads `deps` BEFORE any `init` runs to order plugins (dependencies first).
+   * Declare the plugin's init: its service dependencies, its typed clients of
+   * other plugins, its database schema and the two lifecycle callbacks. Call it
+   * exactly once from `register`; the host reads `deps` and `clients` BEFORE
+   * any `init` runs to order plugins (the plugins you use first).
    */
   registerInit: <
     D extends Deps,
     S extends Record<string, unknown> | undefined = undefined,
     R = void,
+    C extends ClientsSpec = Record<never, never>,
   >(args: {
     deps: D;
+    /**
+     * The other plugins this plugin calls over RPC, by the name you want to
+     * use for them: `{ catalog: CatalogApi, notifications: optional(NotificationApi) }`.
+     * Each entry makes the host initialize that plugin first, gives you a typed
+     * client in `init` and `afterPluginsReady`, and, when wrapped in
+     * `optional(...)`, tolerates the plugin being absent (the client is then
+     * `undefined`). A required plugin that is not installed fails the boot with
+     * a message naming both plugins. Two plugins that call each other are fine:
+     * an ordering edge that would close a cycle is dropped, because the client
+     * is only used at call time.
+     */
+    clients?: C;
     schema?: S;
     /**
      * The one place a plugin builds things: create services, register
@@ -190,7 +230,9 @@ export type BackendPluginRegistry = {
      *
      * DO NOT make RPC calls to other plugins here - use afterPluginsReady instead.
      */
-    init: (deps: ResolvedDeps<D> & DatabaseDeps<S>) => Promise<R>;
+    init: (
+      deps: ResolvedDeps<D> & DatabaseDeps<S> & ClientsContext<C>,
+    ) => Promise<R>;
     /**
      * Called after ALL plugins have initialized.
      * Safe to make RPC calls to other plugins and subscribe to hooks.
@@ -199,10 +241,39 @@ export type BackendPluginRegistry = {
     afterPluginsReady?: (
       deps: ResolvedDeps<D> &
         DatabaseDeps<S> &
+        ClientsContext<C> &
         AfterPluginsReadyContext &
         InitResultContext<R>,
     ) => Promise<void>;
   }) => void;
+  /**
+   * Run a job on a schedule, ONCE per tick across all pods. The framework
+   * derives the queue, consumer group and recurring-job key from your plugin id
+   * and the job `id` (pin them with `names` when the job predates the
+   * convention), schedules it under a stable key so N pods keep exactly one
+   * schedule, catches and logs failures, and cancels schedules of this plugin
+   * that no job claims any more. Call it from `init` or `register`; the job is
+   * activated once every plugin has initialized.
+   */
+  registerJob: (job: JobDefinition) => void;
+  /**
+   * Process jobs that code enqueues, once per job across all pods. Returns a
+   * typed `enqueue`. Names follow the same convention as {@link registerJob}.
+   * Failures are logged and rethrown so the queue retries them.
+   */
+  registerWorker: <T>(worker: WorkerDefinition<T>) => WorkerHandle<T>;
+  /**
+   * Clean up after a deleted user. The handler runs once per cluster in a
+   * transaction on this plugin's own schema (`tx`), and is retried on failure.
+   * Replaces a hand-written subscription to the user-deleted hook.
+   *
+   * `workerGroup` defaults to `user-cleanup`; only pass it to keep the name of
+   * a subscription that predates the default.
+   */
+  onUserDeleted: (
+    handler: (context: UserDeletedContext) => Promise<void>,
+    options?: { workerGroup?: string },
+  ) => void;
   registerService: <S>(ref: ServiceRef<S>, impl: S) => void;
   /**
    * Resolve a platform service registered by another plugin under `ref`,

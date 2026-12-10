@@ -24,6 +24,7 @@ import type {
 } from "@checkstack/cache-api";
 import type { ServiceRegistry } from "../services/service-registry";
 import type { EventBus } from "@checkstack/backend-api";
+import type { Signal } from "@checkstack/signal-common";
 import {
   DEFAULT_API_VERSION,
   splitVersionedApiPath,
@@ -99,6 +100,8 @@ async function resolveRequestContext({
   );
   const cacheManager = await getService(coreServices.cacheManager);
   const eventBus = await getService(coreServices.eventBus);
+  // Optional: a procedure's `meta.emits` needs it; without one it logs and skips.
+  const signalService = await getService(coreServices.signalService);
 
   if (
     !auth ||
@@ -188,6 +191,12 @@ async function resolveRequestContext({
     // Also read by correlationMiddleware for the inbound correlation id.
     requestHeaders: c.req.raw.headers,
     emitHook,
+    ...(signalService
+      ? {
+          broadcastSignal: <T,>(signal: Signal<T>, payload: T) =>
+            signalService.broadcast(signal, payload),
+        }
+      : {}),
   };
 
   return { ok: true, resolved: { context, logger: logger as Logger } };

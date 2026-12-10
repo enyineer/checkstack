@@ -23,6 +23,7 @@ export const CATALOG_CHANGED = createSignal({
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: catalogAccess.system.read,
   event: "changed",
+  scope: "plugin",
   payloadSchema: z.object({
     /** Which kind of catalog entity changed. */
     entity: z.enum(["system", "group", "environment", "membership"]),
@@ -48,6 +49,7 @@ export const SYSTEM_SITUATION_CHANGED = createSignal({
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: catalogAccess.system.read,
   event: "system.situation_changed",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     /** Source that changed, e.g. `"healthcheck"` or `"incident"`. */

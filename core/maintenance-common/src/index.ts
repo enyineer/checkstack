@@ -76,6 +76,7 @@ export const MAINTENANCE_UPDATED = createSignal({
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: maintenanceSignalAccess.maintenance.read,
   event: "updated",
+  scope: "plugin",
   payloadSchema: z.object({
     maintenanceId: z.string(),
     systemIds: z.array(z.string()),

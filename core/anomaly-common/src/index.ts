@@ -39,6 +39,7 @@ export const ANOMALY_STATE_CHANGED = createSignal({
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: anomalySignalAccess.feed.read,
   event: "state_changed",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     anomalyId: z.string(),
@@ -51,6 +52,7 @@ export const ANOMALY_BASELINE_UPDATED = createSignal({
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: anomalySignalAccess.feed.read,
   event: "baseline_updated",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     configurationId: z.string(),
@@ -73,6 +75,7 @@ export const ANOMALY_TREND_DETECTED = createSignal({
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: anomalySignalAccess.feed.read,
   event: "trend_detected",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     anomalyId: z.string(),

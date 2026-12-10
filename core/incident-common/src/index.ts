@@ -95,6 +95,7 @@ export const INCIDENT_UPDATED = createSignal({
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: incidentSignalAccess.incident.read,
   event: "updated",
+  scope: "plugin",
   payloadSchema: z.object({
     incidentId: z.string(),
     systemIds: z.array(z.string()),

@@ -61,6 +61,7 @@ export const SLO_STATUS_CHANGED = createSignal({
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: sloSignalAccess.slo.read,
   event: "status.changed",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     objectiveId: z.string(),

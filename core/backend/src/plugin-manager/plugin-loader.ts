@@ -3,7 +3,13 @@ import fs from "node:fs";
 import type { Hono } from "hono";
 import { z } from "zod";
 import { eq, and } from "drizzle-orm";
-import type { SafeDatabase, ShutdownHook } from "@checkstack/backend-api";
+import type {
+  ClientsContext,
+  ClientsSpec,
+  SafeDatabase,
+  ShutdownHook,
+} from "@checkstack/backend-api";
+import type { QueueManager } from "@checkstack/queue-api";
 import {
   coreServices,
   BackendPlugin,
@@ -49,6 +55,9 @@ import { assertCapabilitiesOwnedBy } from "./capability-registration";
 import { createResourceRegistrar } from "./resource-registration";
 import { createScopedDb } from "../utils/scoped-db";
 import { createPluginOnHook } from "./plugin-on-hook";
+import { createPluginJobs } from "./plugin-jobs";
+import { createUserDeletedSubscriber } from "./plugin-user-deleted";
+import { collectClientEdges, resolveClients } from "./plugin-clients";
 import { registerVersionedRouter } from "./versioned-router";
 
 export interface PluginLoaderDeps {
@@ -141,7 +150,13 @@ export function registerPlugin({
   pendingInits,
   providedBy,
   deps,
+  queueManager,
 }: {
+  /**
+   * The queue manager `env.registerJob` / `env.registerWorker` run on. Absent
+   * only in tests that never register one.
+   */
+  queueManager?: QueueManager;
   /**
    * The plugin module's default export. Typed as possibly `undefined` because
    * a package mis-typed as `checkstack.type: "backend"` may have no default
@@ -210,19 +225,34 @@ export function registerPlugin({
       deps.registry.get(coreServices.resourceResolverRegistry, { pluginId }),
   });
 
+  // Jobs, workers and user-deleted cleanups registered through `env`; handed to
+  // the plugin's pending init so the loader activates them at the right phase.
+  const jobs = createPluginJobs({
+    pluginId,
+    queueManager,
+    getLogger: () => deps.registry.get(coreServices.logger, { pluginId }),
+  });
+  const userDeletedHandlers: NonNullable<PendingInit["userDeletedHandlers"]> =
+    [];
+
   // Execute Register
   backendPlugin.register({
     registerInit: <
       D extends Deps,
       S extends Record<string, unknown> | undefined = undefined,
       R = void,
+      C extends ClientsSpec = Record<never, never>,
     >(args: {
       deps: D;
+      clients?: C;
       schema?: S;
-      init: (deps: ResolvedDeps<D> & DatabaseDeps<S>) => Promise<R>;
+      init: (
+        deps: ResolvedDeps<D> & DatabaseDeps<S> & ClientsContext<C>,
+      ) => Promise<R>;
       afterPluginsReady?: (
         deps: ResolvedDeps<D> &
           DatabaseDeps<S> &
+          ClientsContext<C> &
           AfterPluginsReadyContext &
           InitResultContext<R>,
       ) => Promise<void>;
@@ -231,9 +261,20 @@ export function registerPlugin({
         metadata: backendPlugin.metadata,
         pluginPath: pluginPath,
         deps: args.deps,
+        clients: args.clients,
+        jobs,
+        userDeletedHandlers,
         init: resources.wrapInit(args.init as InitCallback),
         afterPluginsReady: args.afterPluginsReady as InitCallback | undefined,
         schema: args.schema,
+      });
+    },
+    registerJob: jobs.registerJob,
+    registerWorker: jobs.registerWorker,
+    onUserDeleted: (handler, options) => {
+      userDeletedHandlers.push({
+        handler,
+        workerGroup: options?.workerGroup ?? "user-cleanup",
       });
     },
     registerService: (ref: ServiceRef<unknown>, impl: unknown) => {
@@ -413,6 +454,11 @@ export async function loadPlugins({
   // Phase 1: Load Modules & Register Services
   const pendingInits: PendingInit[] = [];
   const providedBy = new Map<string, string>();
+  // The queue manager `env.registerJob` / `env.registerWorker` run on (a core
+  // service, registered before any plugin loads).
+  const queueManager = await deps.registry
+    .get(coreServices.queueManager, { pluginId: "core" })
+    .catch(() => undefined);
 
   for (const plugin of allPlugins) {
     rootLogger.debug(`🔌 Loading module ${plugin.name}...`);
@@ -436,6 +482,7 @@ export async function loadPlugins({
         pendingInits,
         providedBy,
         deps,
+        queueManager,
       });
     } catch (error) {
       rootLogger.error(`❌ Failed to load module for ${plugin.name}:`, error);
@@ -455,6 +502,7 @@ export async function loadPlugins({
       pendingInits,
       providedBy,
       deps,
+      queueManager,
     });
   }
 
@@ -473,7 +521,25 @@ export async function loadPlugins({
   const logger = await deps.registry.get(coreServices.logger, {
     pluginId: "core",
   });
-  const sortedIds = sortPlugins({ pendingInits, providedBy, logger });
+  // Plugin clients (`registerInit({ clients })`) order the provider first and
+  // fail the boot on a required client of a plugin that is not installed.
+  const installedPluginIds = new Set([
+    ...pendingInits.map((p) => p.metadata.pluginId),
+    ...deps.pluginMetadataRegistry.keys(),
+  ]);
+  const softEdges = collectClientEdges({
+    plugins: pendingInits.map((p) => ({
+      pluginId: p.metadata.pluginId,
+      clients: p.clients,
+    })),
+    knownPluginIds: installedPluginIds,
+  });
+  const sortedIds = sortPlugins({
+    pendingInits,
+    providedBy,
+    logger,
+    softEdges,
+  });
   rootLogger.debug(`✅ Initialization Order: ${sortedIds.join(" -> ")}`);
   deps.onInitOrder?.(sortedIds);
 
@@ -614,6 +680,13 @@ export async function loadPlugins({
     }
   }
 
+  const resolveClientsFor = async ({ p }: { p: PendingInit }) =>
+    resolveClients({
+      clients: p.clients,
+      installedPluginIds,
+      rpcClient: await deps.registry.get(coreServices.rpcClient, p.metadata),
+    });
+
   // Phase 2, pass 2: initialize plugins in topological order. Every plugin -
   // and therefore every dependency - is fully migrated by now, so an init()
   // can assume all plugin schemas exist.
@@ -636,6 +709,9 @@ export async function loadPlugins({
         const assignedSchema = getPluginSchemaName(p.metadata.pluginId);
         resolvedDeps["database"] = createScopedDb(deps.db, assignedSchema);
       }
+
+      // Typed clients of other plugins (`registerInit({ clients })`).
+      resolvedDeps["clients"] = await resolveClientsFor({ p });
 
       try {
         p.initResult = await p.init(resolvedDeps);
@@ -790,12 +866,27 @@ export async function loadPlugins({
       `❌ ${accessRulesHookFailures} accessRulesRegistered hook subscriber(s) failed during boot. Platform continued but downstream access-rule consumers may be stale.`,
     );
   }
+  // Every plugin has initialized, so the queue backends and every consumer
+  // group are known: start the jobs and workers plugins registered.
+  for (const id of sortedIds) {
+    await pendingInits
+      .find((x) => x.metadata.pluginId === id)!
+      .jobs?.activate();
+  }
+
   // Run afterPluginsReady in topologically-sorted order, matching Phase
   // 2 init order. Iterating `pendingInits` directly would use registration
   // order, which races dependency chains: a plugin's afterPluginsReady may
   // call RPCs of the plugins it depends on, which must already be ready.
   for (const id of sortedIds) {
     const p = pendingInits.find((x) => x.metadata.pluginId === id)!;
+    const subscribeUserDeleted = createUserDeletedSubscriber({
+      pluginId: p.metadata.pluginId,
+      handlers: p.userDeletedHandlers ?? [],
+      eventBus,
+      db: deps.db,
+    });
+    subscribeUserDeleted();
     if (p.afterPluginsReady) {
       try {
         const resolvedDeps: Record<string, unknown> = {};
@@ -831,8 +922,13 @@ export async function loadPlugins({
         };
 
         resolvedDeps["initResult"] = p.initResult;
+        resolvedDeps["clients"] = await resolveClientsFor({ p });
 
         await p.afterPluginsReady(resolvedDeps);
+        // A cleanup registered from afterPluginsReady subscribes now.
+        subscribeUserDeleted();
+        // A job registered from afterPluginsReady starts now.
+        await p.jobs?.activate();
         rootLogger.debug(
           `   -> ${p.metadata.pluginId} afterPluginsReady complete`,
         );

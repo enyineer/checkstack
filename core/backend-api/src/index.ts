@@ -6,6 +6,11 @@ export * from "./extension-point";
 export * from "./core-services";
 export * from "./plugin-system";
 export * from "./run-once";
+export * from "./jobs";
+export * from "./errors";
+export * from "./clients";
+// `optional` also exists in zod (`export * from "zod"`); the explicit export wins.
+export { optional } from "./clients";
 export * from "./tracked-subprocess";
 export * from "./scoped-transaction";
 export * from "./instrumentation";
@@ -33,6 +38,7 @@ export {
   implementContract,
   zod,
   type EmitHookFn,
+  type BroadcastSignalFn,
   type RpcContext,
   type UserRpcContext,
   type ServiceRpcContext,
@@ -42,6 +48,7 @@ export {
   type RpcService,
 } from "./rpc";
 export * from "./release-grants";
+export * from "./procedure-emits";
 export * from "./read-scope-sql";
 export * from "./hooks";
 export * from "./event-bus-types";

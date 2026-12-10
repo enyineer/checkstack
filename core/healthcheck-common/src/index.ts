@@ -76,6 +76,7 @@ export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: healthCheckAccess.status,
   event: "run.completed",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     systemName: z.string(),
@@ -104,6 +105,7 @@ export const SYSTEM_STATUS_CHANGED = createSignal({
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: healthCheckAccess.status,
   event: "system.status_changed",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     /**
@@ -130,6 +132,7 @@ export const SYSTEM_STATUS_CHANGED = createSignal({
 export const ENVIRONMENT_RESOLUTION_FAILED = createSignal({
   pluginMetadata,
   event: "environment.resolution_failed",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     configurationId: z.string(),
@@ -152,6 +155,7 @@ export const ENVIRONMENT_RESOLUTION_FAILED = createSignal({
 export const HEALTHCHECK_CONFIG_CHANGED = createSignal({
   pluginMetadata,
   event: "config.changed",
+  scope: "plugin",
   payloadSchema: z.object({
     /** What changed: a check configuration or a system assignment. */
     entity: z.enum(["configuration", "assignment"]),

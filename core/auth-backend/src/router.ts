@@ -6,6 +6,7 @@ import {
   type ConfigService,
   toJsonSchema,
   implementContract,
+  coreHooks,
 } from "@checkstack/backend-api";
 import {
   authContract,
@@ -617,7 +618,7 @@ export const createAuthRouter = (
     });
 
     // Emit hook for cross-plugin cleanup (notifications, theme preferences, etc.)
-    await context.emitHook(authHooks.userDeleted, { userId: id });
+    await context.emitHook(coreHooks.userDeleted, { userId: id });
   });
 
   const getRoles = os.getRoles.handler(async () => {

@@ -52,6 +52,7 @@ export const DEPENDENCY_CHANGED = createSignal({
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: dependencySignalAccess.dependency.read,
   event: "changed",
+  scope: "plugin",
   payloadSchema: z.object({
     dependencyId: z.string(),
     sourceSystemId: z.string(),
@@ -69,6 +70,7 @@ export const DEPENDENCY_WARNINGS_CHANGED = createSignal({
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: dependencySignalAccess.dependency.read,
   event: "warnings.changed",
+  scope: "plugin",
   payloadSchema: z.object({
     affectedSystemIds: z.array(z.string()),
   }),

@@ -42,6 +42,8 @@ import {
 } from "@checkstack/common";
 import type { Hook } from "./hooks";
 import { releaseDeletedGrants } from "./release-grants";
+import { emitProcedureSignals } from "./procedure-emits";
+import type { Signal } from "@checkstack/signal-common";
 
 // =============================================================================
 // CONTEXT TYPES
@@ -51,6 +53,15 @@ import { releaseDeletedGrants } from "./release-grants";
  * Function type for emitting hooks from request handlers.
  */
 export type EmitHookFn = <T>(hook: Hook<T>, payload: T) => Promise<void>;
+
+/**
+ * Function type for broadcasting a realtime signal from the request pipeline
+ * (what `meta.emits` uses). Best-effort: it never throws into a committed call.
+ */
+export type BroadcastSignalFn = <T>(
+  signal: Signal<T>,
+  payload: T,
+) => Promise<void>;
 
 export interface RpcContext {
   /**
@@ -72,6 +83,13 @@ export interface RpcContext {
   cacheManager: CacheManager;
   /** Emit a hook event for cross-plugin communication */
   emitHook: EmitHookFn;
+  /**
+   * Broadcast a realtime signal to every connected client. Used by the
+   * framework to honour a procedure's `meta.emits`; handlers declare `emits`
+   * instead of calling this. Absent in contexts without a signal service
+   * (some tests, scheduled jobs).
+   */
+  broadcastSignal?: BroadcastSignalFn;
   /**
    * Inbound HTTP request headers (read-only view). Populated by the
    * `/api/*` and `/rest/*` Hono handlers in `core/backend`. Optional
@@ -223,19 +241,34 @@ export const autoAuthMiddleware = os.middleware(
     // (user, application and service callers alike), so each `return next(...)`
     // below is wrapped once instead of repeated.
     const deletes = meta?.deletes;
-    const next = deletes
-      ? (async (...args: Parameters<typeof rawNext>) => {
-          const result = await rawNext(...args);
-          await releaseDeletedGrants({
-            deletes,
-            input,
-            output: result.output,
-            auth: context.auth,
-            logger: context.logger,
-          });
-          return result;
-        }) as unknown as typeof rawNext
-      : rawNext;
+    // A procedure that declares `emits` broadcasts its signal(s) once its
+    // handler has succeeded, on the same terms.
+    const emits = meta?.emits;
+    const next =
+      deletes || emits
+        ? (async (...args: Parameters<typeof rawNext>) => {
+            const result = await rawNext(...args);
+            if (deletes) {
+              await releaseDeletedGrants({
+                deletes,
+                input,
+                output: result.output,
+                auth: context.auth,
+                logger: context.logger,
+              });
+            }
+            if (emits) {
+              await emitProcedureSignals({
+                emits,
+                input,
+                output: result.output,
+                broadcast: context.broadcastSignal,
+                logger: context.logger,
+              });
+            }
+            return result;
+          }) as unknown as typeof rawNext
+        : rawNext;
     const requiredUserType = meta?.userType || "authenticated";
     const accessRules = meta?.access || [];
     // The procedure's ONE instance-access mode (a discriminated union on `by`),

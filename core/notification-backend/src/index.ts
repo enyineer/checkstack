@@ -30,7 +30,6 @@ import {
   notificationResourceAccessExtensionPoint,
 } from "./resource-access";
 import { createNotificationCache } from "./cache";
-import { authHooks } from "@checkstack/auth-backend";
 import { createOAuthCallbackHandler } from "./oauth-callback-handler";
 import { createStrategyService } from "./strategy-service";
 import {
@@ -470,8 +469,7 @@ export default createBackendPlugin({
         }
 
         // Subscribe to user deletion to clean up notifications and subscriptions
-        onHook(
-          authHooks.userDeleted,
+        env.onUserDeleted(
           async ({ userId }) => {
             logger.debug(
               `Cleaning up notifications for deleted user: ${userId}`
@@ -505,7 +503,6 @@ export default createBackendPlugin({
             });
             logger.debug(`Cleaned up notifications for user: ${userId}`);
           },
-          { mode: "work-queue", workerGroup: "user-cleanup" }
         );
 
         // Persist the subscription specs plugins declared, once every plugin's

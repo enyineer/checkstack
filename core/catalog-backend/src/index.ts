@@ -77,7 +77,6 @@ import {
   createTeamsTriageScope,
   createTriageSystemDirectory,
 } from "./triage-scope";
-import { authHooks } from "@checkstack/auth-backend";
 import {
   type InferClient,
   extractErrorMessage } from "@checkstack/common";
@@ -822,15 +821,13 @@ export default createBackendPlugin({
         });
 
         // Subscribe to user deletion to clean up user contacts
-        onHook(
-          authHooks.userDeleted,
+        env.onUserDeleted(
           async ({ userId }) => {
             logger.debug(`Cleaning up contacts for deleted user: ${userId}`);
             const userCleanupService = new EntityService(typedDb);
             await userCleanupService.deleteContactsByUserId(userId);
             logger.debug(`Cleaned up contacts for user: ${userId}`);
           },
-          { mode: "work-queue", workerGroup: "user-cleanup" },
         );
       },
     });

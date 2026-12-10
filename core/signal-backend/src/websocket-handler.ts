@@ -104,6 +104,9 @@ export function createWebSocketHandler(
           pluginId: message.pluginId,
           payload: message.payload,
           timestamp: message.timestamp,
+          ...(message.resourceKey === undefined
+            ? {}
+            : { resourceKey: message.resourceKey }),
         };
         const serialized = JSON.stringify(payload);
         server!.publish(CHANNELS.BROADCAST, serialized);
@@ -142,6 +145,9 @@ export function createWebSocketHandler(
           pluginId: message.pluginId,
           payload: message.payload,
           timestamp: message.timestamp,
+          ...(message.resourceKey === undefined
+            ? {}
+            : { resourceKey: message.resourceKey }),
         };
         server!.publish(CHANNELS.user(userId), JSON.stringify(payload));
         logger.debug(`Relayed signal ${message.signalId} to user ${userId}`);

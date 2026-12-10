@@ -54,6 +54,12 @@ import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import { prepareRuntimeMigrationsFolder } from "./utils/strip-public-schema";
 import { runPluginMigrations } from "./utils/run-plugin-migrations";
 import { createScopedDb } from "./utils/scoped-db";
+import { createPluginJobs } from "./plugin-manager/plugin-jobs";
+import { resolveClients, collectClientEdges } from "./plugin-manager/plugin-clients";
+import {
+  createUserDeletedSubscriber,
+  type UserDeletedHandler,
+} from "./plugin-manager/plugin-user-deleted";
 
 /**
  * Collect the qualified ids (`{pluginId}.{ruleId}`) of access rules an ANONYMOUS
@@ -1085,9 +1091,34 @@ export class PluginManager {
           }),
       });
 
+      const queueManager = await this.registry.get(
+        coreServices.queueManager,
+        { pluginId: "core" },
+      );
+      const jobs = createPluginJobs({
+        pluginId: metaPluginId,
+        queueManager,
+        getLogger: () =>
+          this.registry.get(coreServices.logger, { pluginId: metaPluginId }),
+      });
+      const userDeletedHandlers: UserDeletedHandler[] = [];
+
       let registering = true;
       backendPlugin.register({
+        registerJob: jobs.registerJob,
+        registerWorker: jobs.registerWorker,
+        onUserDeleted: (handler, options) => {
+          userDeletedHandlers.push({
+            handler,
+            workerGroup: options?.workerGroup ?? "user-cleanup",
+          });
+        },
         registerInit: (args) => {
+          // A required client of a plugin that is not installed fails the load.
+          collectClientEdges({
+            plugins: [{ pluginId: metaPluginId, clients: args.clients }],
+            knownPluginIds: this.pluginMetadataRegistry.keys(),
+          });
           pendingInits.push({
             pluginId: metaPluginId,
             init: async () => {
@@ -1099,6 +1130,14 @@ export class PluginManager {
                   backendPlugin.metadata
                 );
               }
+              resolvedDeps["clients"] = resolveClients({
+                clients: args.clients,
+                installedPluginIds: new Set(this.pluginMetadataRegistry.keys()),
+                rpcClient: await this.registry.get(
+                  coreServices.rpcClient,
+                  backendPlugin.metadata,
+                ),
+              });
               // Inject the plugin-scoped database when a schema is declared —
               // mirrors the full-system loader (plugin-loader Phase 2). Without
               // this the `database` init arg is undefined and the plugin's
@@ -1210,6 +1249,14 @@ export class PluginManager {
       for (const pending of pendingInits) {
         await pending.init();
       }
+      // Start the jobs and workers it registered and its user-deleted cleanups.
+      await jobs.activate();
+      createUserDeletedSubscriber({
+        pluginId: metaPluginId,
+        handlers: userDeletedHandlers,
+        eventBus,
+        db,
+      })();
 
       // 4. Emit pluginInitialized
       await eventBus.emit(coreHooks.pluginInitialized, { pluginId });
