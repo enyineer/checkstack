@@ -4,7 +4,7 @@
  * import the exact same schema (`@checkstack/usage-reporting-common/report`)
  * without pulling in React, oRPC or any Node-only module.
  *
- * Privacy contract (see plans/usage-reporting/DESIGN.md): no user ids, emails,
+ * Privacy contract (user docs: reference/usage-reporting): no user ids, emails,
  * names, free text, URLs, hostnames, IPs, entity names, config values or stack
  * traces. Sizes are bucketed, never exact. Counter keys come from closed
  * vocabularies (ids), never from user-supplied strings.

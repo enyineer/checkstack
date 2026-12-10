@@ -249,7 +249,7 @@ export default tseslint.config(
       "checkstack/no-state-seed-in-effect": "warn",
     },
   },
-  // Porcelain visual rules (plans/porcelain-redesign D9, M22): flat opaque
+  // Porcelain visual rules: flat opaque
   // surfaces and design tokens only - no gradients, resting shadows, blurs,
   // glows, raw palette colours, pills or status stripes. The rule ships in the
   // published `@checkstack/eslint-plugin` so third-party plugins run the same
