@@ -132,13 +132,18 @@ export async function computeStats({
 async function cached({
   cache,
   url,
+  version,
   render,
 }: {
   cache: CacheLike | undefined;
   url: URL;
+  /** The deployed Worker version; a new deploy starts with a fresh cache. */
+  version: string | undefined;
   render: () => Promise<Response>;
 }): Promise<Response> {
-  const key = new Request(`${url.origin}${url.pathname}`);
+  const key = new Request(
+    `${url.origin}${url.pathname}${version ? `?v=${encodeURIComponent(version)}` : ""}`,
+  );
   try {
     const hit = await cache?.match(key);
     if (hit) return hit;
@@ -281,6 +286,7 @@ export async function handleRequest({
     return cached({
       cache,
       url: new URL(request.url),
+      version: env.CF_VERSION_METADATA?.id,
       render: async () =>
         json({
           body: await computeStats({ env, until: now }),
@@ -295,6 +301,7 @@ export async function handleRequest({
     return cached({
       cache,
       url: new URL(request.url),
+      version: env.CF_VERSION_METADATA?.id,
       render: async () =>
         new Response(
           renderStatsPage({

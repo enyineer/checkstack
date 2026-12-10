@@ -242,6 +242,26 @@ describe("GET /v1/stats and /", () => {
     expect(cache.entries.size).toBe(2);
   });
 
+  it("keys the cache by deployed version, so a deploy never serves the old page", async () => {
+    await seed({ count: 5 });
+    const cache = createFakeCache();
+    const page = ({ version }: { version: string }) =>
+      handleRequest({
+        request: new Request("https://usage.checkstack.dev/"),
+        env: { DB: db, CF_VERSION_METADATA: { id: version } },
+        now: NOW,
+        cache,
+      });
+    await page({ version: "v1" });
+    await page({ version: "v1" });
+    expect(cache.entries.size).toBe(1);
+    await page({ version: "v2" });
+    expect([...cache.entries.keys()]).toEqual([
+      "https://usage.checkstack.dev/?v=v1",
+      "https://usage.checkstack.dev/?v=v2",
+    ]);
+  });
+
   it("still answers when the cache throws", async () => {
     await seed({ count: 5 });
     const broken: CacheLike = {

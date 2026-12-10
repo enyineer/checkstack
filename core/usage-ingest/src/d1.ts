@@ -21,4 +21,10 @@ export interface Env {
    * `wrangler secret put INSIGHTS_TOKEN`). Unset disables the endpoint.
    */
   INSIGHTS_TOKEN?: string;
+  /**
+   * The deployed Worker version (`[version_metadata]` in wrangler.toml). It is
+   * part of the edge-cache key, so a deploy never serves the previous
+   * version's cached page.
+   */
+  CF_VERSION_METADATA?: { id: string };
 }
