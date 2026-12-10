@@ -356,7 +356,7 @@ blob could fabricate junk (e.g. shell-quoting a missing `command` into
 >    `undefined` when the chain is complete); registry-driven contract tests
 >    enumerate every registered automation config, every health-check
 >    strategy + collector `config` / `result` / `aggregatedResult`, every
->    integration provider `connectionSchema`, and the anomaly + notification
+>    integration provider `config`, and the anomaly + notification
 >    configs, failing CI if a chain is missing - zero per-config upkeep.
 
 > [!NOTE]
@@ -425,7 +425,7 @@ version) or STORED (possibly an older shape that must be migrated first):
 
 ```typescript
 // FRESH: connection form input, already current version.
-const result = provider.connectionSchema.safeValidate(input);
+const result = provider.config.safeValidate(input);
 if (!result.success) throw new ORPCError("BAD_REQUEST", { ... });
 
 // STORED: authored gitops YAML that may use an OLD config shape.
@@ -445,7 +445,7 @@ const config = await strategy.config.parseStrictAssumingV1(authoredConfig);
 > Only the `Versioned` implementation itself (`config-versioning.ts`) is
 > exempt - it is the one place that legitimately calls `this.schema.parse`.
 > Passing a `.schema` to a transport helper that needs the raw zod schema
-> (e.g. `resolveSecretsBySchema({ schema })` for x-secret field discovery)
+> (e.g. `resolveSecretsBySchema({ schema })` for `secret()` field discovery)
 > is fine: the ban only triggers on a parse/validate CALL made on `.schema`.
 
 ## Best Practices

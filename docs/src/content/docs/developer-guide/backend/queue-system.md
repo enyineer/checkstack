@@ -373,14 +373,14 @@ Use these metrics for monitoring, alerting, and capacity planning.
 
 Queue plugins support versioned configurations with automatic migrations:
 
-- **configVersion**: The current schema version
-- **migrations**: Array of migration functions to upgrade old configs
+- **config.version**: The current schema version
+- **config.migrations**: Array of migration functions to upgrade old configs
 
 When loading a config, the system:
 
-1. Checks the stored `configVersion`
+1. Checks the stored version
 2. Applies necessary migrations in sequence
-3. Validates the final config against `configSchema`
+3. Validates the final config against `config.schema`
 
 This ensures backward compatibility when queue configuration evolves.
 
@@ -493,10 +493,9 @@ import { QueuePlugin } from '@checkstack/queue-api';
 
 export class RedisQueuePlugin implements QueuePlugin<RedisQueueConfig> {
   id = 'redis';
-  displayName = 'Redis Queue';
+  label = 'Redis queue';
   description = 'Production-ready queue backed by Redis';
-  configVersion = 1;
-  configSchema = redisConfigSchema;
+  config = new Versioned({ version: 1, schema: redisConfigSchema });
 
   createQueue<T>(name: string, config: RedisQueueConfig): Queue<T> {
     return new RedisQueue<T>(name, config);

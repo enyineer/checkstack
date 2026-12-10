@@ -21,8 +21,8 @@ interface IntegrationProvider<TConfig, TConnection = undefined> {
   /** Local identifier, namespaced on registration */
   id: string;
   
-  /** Display name for UI */
-  displayName: string;
+  /** Name for the UI (sentence case) */
+  label: string;
   
   /** Description of what this provider does */
   description?: string;
@@ -34,7 +34,7 @@ interface IntegrationProvider<TConfig, TConnection = undefined> {
   config: Versioned<TConfig>;
   
   /** Optional site-wide connection schema (for shared credentials) */
-  connectionSchema?: Versioned<TConnection>;
+  config?: Versioned<TConnection>;
   
   /** Events this provider can handle (undefined = all) */
   supportedEvents?: string[];
@@ -80,19 +80,20 @@ mkdir -p plugins/integration-myservice-backend/src
 
 ### 2. Define the Configuration Schema
 
-Use Zod to define the provider's configuration. Use `configString({ "x-secret": true })` for sensitive fields:
+Use Zod to define the provider's configuration. Use `secret()` for sensitive fields:
 
 ```typescript
 // src/provider.ts
 import { z } from "zod";
-import { Versioned, configString, configNumber } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
+import { configString, configNumber, secret } from "@checkstack/backend-api";
 
 export const myServiceConfigSchemaV1 = z.object({
   // Required fields
   apiEndpoint: configString({}).url().describe("Service API endpoint"),
   
   // Secret fields (encrypted at rest)
-  apiKey: configString({ "x-secret": true }).describe("API Key for authentication"),
+  apiKey: secret().describe("API Key for authentication"),
   
   // Optional fields with defaults
   timeout: configNumber({})
@@ -123,7 +124,7 @@ import type {
 
 export const myServiceProvider: IntegrationProvider<MyServiceConfig> = {
   id: "myservice",
-  displayName: "My Service",
+  label: "My service",
   description: "Deliver events to My Service",
   icon: "Bell", // Lucide icon name
 
@@ -314,7 +315,7 @@ interface IntegrationDeliveryResult {
 
 ## Best Practices
 
-1. **Use `configString({ "x-secret": true })` for sensitive config**: API keys, tokens, passwords
+1. **Use `secret()` for sensitive config**: API keys, tokens, passwords
 2. **Set reasonable timeouts**: Default 10 seconds, allow user configuration
 3. **Parse error responses**: Include meaningful error messages for debugging
 4. **Implement `testConnection`**: Helps users validate their configuration
@@ -327,14 +328,14 @@ interface IntegrationDeliveryResult {
 ```typescript
 export const slackProvider: IntegrationProvider<SlackConfig> = {
   id: "slack",
-  displayName: "Slack",
+  label: "Slack",
   description: "Post messages to Slack channels",
   icon: "MessageSquare",
 
   config: new Versioned({
     version: 1,
     schema: z.object({
-      webhookUrl: configString({ "x-secret": true }).describe("Slack Incoming Webhook URL"),
+      webhookUrl: secret().describe("Slack Incoming Webhook URL"),
       channel: configString({}).optional().describe("Override channel (optional)"),
       username: configString({}).default("Checkstack").describe("Bot username"),
       iconEmoji: configString({}).default(":robot_face:").describe("Bot icon emoji"),
@@ -412,19 +413,19 @@ Some integrations (like Jira, Slack, GitHub) require pre-configured connections 
 ### Connection Schema
 
 Define a connection schema for storing API credentials. Credential fields ride
-the config-secret extraction channel, so they MUST use `configSecret({ id })`
-(not `configString({ "x-secret": true })`) - a provider's `connectionSchema` is
-boot-validated and an `x-secret` field without a stable `id` fails registration:
+the config-secret extraction channel, so they MUST use `secret({ id })`
+(not a bare `secret()`) - a provider's `config` is
+boot-validated and a secret field without a stable `id` fails registration:
 
 ```typescript
 import { z } from "zod";
-import { configString, configSecret } from "@checkstack/backend-api";
+import { configString, secret } from "@checkstack/backend-api";
 
 export const MyServiceConnectionConfigSchema = z.object({
   baseUrl: configString({}).url().describe("Service API URL"),
   email: configString({}).email().describe("User email"),
   // Extraction-channel credential: keyed by the stable id, never stored inline.
-  apiToken: configSecret({ id: "apiToken" }).describe("API token"),
+  apiToken: secret({ id: "apiToken" }).describe("API token"),
 });
 
 export type MyServiceConnectionConfig = z.infer<typeof MyServiceConnectionConfigSchema>;
@@ -487,10 +488,10 @@ import type {
 
 export const myServiceProvider: IntegrationProvider<MyServiceConfig> = {
   id: "myservice",
-  displayName: "My Service",
+  label: "My service",
   
   // Connection schema for storing credentials
-  connectionSchema: new Versioned({
+  config: new Versioned({
     version: 1,
     schema: MyServiceConnectionConfigSchema,
   }),

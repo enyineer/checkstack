@@ -112,11 +112,9 @@ Cache backends implement `CachePlugin<Config>` ([core/cache-api/src/cache-plugin
 ```typescript
 interface CachePlugin<Config = unknown> {
   id: string;
-  displayName: string;
+  label: string;
   description?: string;
-  configVersion: number;
-  configSchema: z.ZodType<Config>;
-  migrations?: Migration<unknown, unknown>[];
+  config: Versioned<Config>; // schema, version and migrations
   createProvider(config: Config, logger: Logger): CacheProvider;
 }
 ```
@@ -124,10 +122,9 @@ interface CachePlugin<Config = unknown> {
 | Field | Purpose |
 |---|---|
 | `id` | Stable identifier (e.g. `"memory"`, `"redis"`) - referenced by configuration storage and by the Infrastructure Configuration UI. |
-| `displayName` | Human-readable name shown in the cache backend selector. |
+| `label` | Human-readable name shown in the cache backend selector (sentence case). |
 | `description` | Optional one-line description shown next to the selector. |
-| `configVersion` | Current version of the plugin's `configSchema`. Increment when changing the schema in a non-additive way. |
-| `configSchema` | Zod schema validating the operator-supplied configuration. The Cache configuration tab renders form controls from this schema. |
+| `config` | A `Versioned<Config>`: the Zod schema validating the operator-supplied configuration (the Cache configuration tab renders form controls from it), its version and its migrations. Bump the version when changing the schema in a non-additive way. |
 | `migrations` | Optional list of `Migration` objects allowing old persisted configs to be upgraded to the latest version. |
 | `createProvider(config, logger)` | Build and return a fresh provider for the given config. Called once per `setActiveBackend`. |
 
@@ -153,10 +150,9 @@ const configSchema = z.object({
 
 class RedisCachePlugin implements CachePlugin<z.infer<typeof configSchema>> {
   id = "redis";
-  displayName = "Redis";
+  label = "Redis";
   description = "Distributed cache backed by Redis";
-  configVersion = 1;
-  configSchema = configSchema;
+  config = new Versioned({ version: 1, schema: configSchema });
 
   createProvider(config: z.infer<typeof configSchema>, logger): CacheProvider {
     return new RedisCacheProvider(config, logger);
@@ -203,7 +199,7 @@ The cache backend exposes three RPC endpoints used by the Infrastructure Configu
 
 | Endpoint | Access | Description |
 |---|---|---|
-| `getPlugins` | `cache.settings.read` | List available cache plugins (id, displayName, configSchema). |
+| `getPlugins` | `cache.settings.read` | List available cache plugins (id, label, config schema). |
 | `getConfiguration` | `cache.settings.read` | Get the active plugin id and its current configuration. |
 | `updateConfiguration` | `cache.settings.manage` | Switch the active backend (validates, smoke-tests, persists). |
 

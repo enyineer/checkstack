@@ -5,7 +5,7 @@ description: "How Checkstack manages secrets centrally with pluggable backends, 
 
 The Secrets platform is the central, plugin-agnostic home for secrets. Secrets are created and managed in one place, stored by a pluggable backend (a local AES-256-GCM store by default), referenced from descriptors and configs via `${{ secrets.NAME }}`, and resolved on demand by any plugin through a service reference. No endpoint ever returns a secret value to a browser, and a Jenkins-style masking layer redacts known secret values out of any output before it is persisted or returned.
 
-This page is the canonical contract for the platform. It covers the backend extension point, `${{ secrets.NAME }}` / `x-secret` resolution, the `secretEnv` env-mapping with least-privilege injection, the masking guarantee (and its documented limit), satellite just-in-time delivery, the Vault backend, internal secrets, and the test-panel behavior.
+This page is the canonical contract for the platform. It covers the backend extension point, `${{ secrets.NAME }}` / `secret()` resolution, the `secretEnv` env-mapping with least-privilege injection, the masking guarantee (and its documented limit), satellite just-in-time delivery, the Vault backend, internal secrets, and the test-panel behavior.
 
 > [!NOTE]
 > Satellite-direct-Vault (a satellite reading Vault itself for core-unreachable topologies) is a deferred follow-up; core-mediated delivery is the default and already routes through whichever backend is active, including Vault.
@@ -13,7 +13,7 @@ This page is the canonical contract for the platform. It covers the backend exte
 ## Packages
 
 - `@checkstack/secrets-common` - schemas (`secretNameSchema`, the `${{ secrets.NAME }}` template, the secret metadata DTO, the secret to env mapping, the backend-config DTOs), the oRPC contract, the `secrets.secret.read` / `secrets.secret.manage` / `secrets.secret-reference.operate` access rules, the pure secret-reference write authorization (`authorizeSecretReferences`), the `secrets.changed` hook id, and the pure masking utilities (`maskSecrets`, `maskSecretsDeep`, `maskScriptRunOutput`).
-- `@checkstack/secrets-backend` - the `SecretBackend` extension point, the backend registry, the promoted schema-driven resolver (`resolveSecretsBySchema`), the cross-plugin `secretResolverRef` / `secretAdminRef` / `internalSecretsRef` services, the run-scoped `SecretMaskingContext`, the `secrets.changed` hook, the active-backend selection (persisted via `ConfigService`), and the RPC router.
+- `@checkstack/secrets-backend` - the `SecretBackend` extension point, the backend registry, the promoted schema-driven resolver (`resolveSecretsBySchema`), the cross-plugin `coreServices.secrets` facade (`resolver` / `internal`) / `internalSecretsRef` services, the run-scoped `SecretMaskingContext`, the `secrets.changed` hook, the active-backend selection (persisted via `ConfigService`), and the RPC router.
 - `@checkstack/secrets-backend-local` - the default backend: AES-256-GCM values in the `secrets` table. Owns the table (promoted from gitops).
 - `@checkstack/secrets-backend-vault` - the HashiCorp Vault backend (optional / opt-in). Owns a name → KV v2 path index table.
 - `@checkstack/secrets-frontend` - the admin Settings page (create / rotate / delete, backend selection + Vault config, values write-only).
@@ -49,19 +49,19 @@ The active backend is config-selected (persisted via `ConfigService`, set in Set
 - **`testBackend`** validates auth/connectivity and returns status only.
 
 > [!IMPORTANT]
-> **Bootstrapping the Vault auth credential (the chicken/egg).** The Vault auth secret (token / AppRole `secret_id` / OIDC JWT) cannot live in Vault. It is stored as an `x-secret` field in the Vault backend's own `ConfigService` config, so it is encrypted at rest with the platform AES-GCM master key (env-provided, `ENCRYPTION_MASTER_KEY`) and stripped by `getRedacted`. It is write-only over the API (`setBackendConfig`), never returned in any DTO, and never logged.
+> **Bootstrapping the Vault auth credential (the chicken/egg).** The Vault auth secret (token / AppRole `secret_id` / OIDC JWT) cannot live in Vault. It is stored as a `secret()` field in the Vault backend's own `ConfigService` config, so it is encrypted at rest with the platform AES-GCM master key (env-provided, `ENCRYPTION_MASTER_KEY`) and stripped by `getRedacted`. It is write-only over the API (`setBackendConfig`), never returned in any DTO, and never logged.
 
 ## Resolving secrets from another plugin
 
-Consumer plugins inject `secretResolverRef` and resolve `${{ secrets.NAME }}` in `x-secret`-annotated fields on demand:
+Consumer plugins inject `coreServices.secrets` (one facade) and use its `resolver` to resolve `${{ secrets.NAME }}` in `secret()` fields on demand:
 
 ```ts
-import { secretResolverRef } from "@checkstack/secrets-backend";
+import { coreServices } from "@checkstack/backend-api";
 
 env.registerInit({
-  deps: { secretResolver: secretResolverRef },
-  init: async ({ secretResolver }) => {
-    const { resolved, warnings } = await secretResolver.resolveBySchema({
+  deps: { secrets: coreServices.secrets },
+  init: async ({ secrets }) => {
+    const { resolved, warnings } = await secrets.resolver.resolveBySchema({
       value,
       schema,
     });
@@ -69,9 +69,7 @@ env.registerInit({
 });
 ```
 
-`secretResolverRef` is service-typed and backend-only. Its `resolveSecret`, `resolveBySchema`, and `resolveForRun` methods return values and MUST NOT be exposed to a browser. GitOps consumes this ref instead of reading its own table.
-
-To manage secrets from another plugin (single source of truth), inject `secretAdminRef` (`list` / `setSecret` / `deleteSecret`); it operates against the active backend and emits `secrets.changed`.
+`secrets.resolver` is backend-only. Its `resolveSecret`, `resolveBySchema` and `resolveForRun` methods return values and MUST NOT be exposed to a browser. GitOps consumes it instead of reading its own table. `secrets.internal` (`set`, `get`, `delete` by `parts`) is the store the extraction channel uses.
 
 ## Who may reference a secret
 
@@ -102,22 +100,22 @@ References are collected schema-free: every `${{ secrets.NAME }}` template anywh
 
 ### Kept secrets and destination changes
 
-The configuration editor round-trips a redacted config, so a blank or absent `x-secret` field means "keep the stored value". Without a guard, a team-scoped manager could change where a check connects while keeping a credential they never saw, and the platform would send it to the new destination. Health-check updates (`updateConfiguration`) therefore apply a second handler-enforced rule:
+The configuration editor round-trips a redacted config, so a blank or absent `secret()` field means "keep the stored value". Without a guard, a team-scoped manager could change where a check connects while keeping a credential they never saw, and the platform would send it to the new destination. Health-check updates (`updateConfiguration`) therefore apply a second handler-enforced rule:
 
 - Plugins mark every field that defines where a probe connects or sends credentials with the `x-destination` metadata: hosts, URLs, base URLs, ports, and proxy URLs. Mark them in every strategy and collector config schema that also has `x-secret` fields.
-- When an update changes any `x-destination` value AND keeps any stored `x-secret` value (blank or absent, or a `${{ secrets.NAME }}` reference sent back unchanged), the caller must hold the global `healthcheck.healthcheck.manage` rule, hold `secrets.secret-reference.operate` (or `*`), or be a trusted service (GitOps apply, S2S).
+- When an update changes any `x-destination` value AND keeps any stored `secret()` value (blank or absent, or a `${{ secrets.NAME }}` reference sent back unchanged), the caller must hold the global `healthcheck.healthcheck.manage` rule, hold `secrets.secret-reference.operate` (or `*`), or be a trusted service (GitOps apply, S2S).
 - Otherwise the update fails with `FORBIDDEN` and a message such as "Re-enter password when changing host". The error data lists the field paths (`secretFields`, `destinationFields`, for example `config.password` and `collectors[<entryId>].url`).
 - Re-entering the secret (a non-blank value) or clearing it passes. Edits that change no destination are unaffected.
 - The check spans the whole configuration, because a secret in one scope can be sent to a destination in another: the HTTP strategy's bearer token goes to the HTTP request collector's `url`. A new collector entry's destination counts as changed.
 - Destination values compare raw: a templated value such as `{{ environment.host }}` only counts as changed when its text changes. A blank value equals the field's schema default.
 
 ```ts
-import { configNumber, configSecret, configString } from "@checkstack/backend-api";
+import { configNumber, configString, secret } from "@checkstack/common";
 
 export const fooConfigSchema = baseStrategyConfigSchema.extend({
   host: configString({ "x-templatable": true, "x-destination": true }),
   port: configNumber({ "x-destination": true }).int().default(5432),
-  password: configSecret({ id: "password" }),
+  password: secret({ id: "password" }),
 });
 ```
 
@@ -142,7 +140,7 @@ const config = z.object({
 
 The canonical (stored and serialized) form of each mapping value is the `${{ secrets.NAME }}` template, which the UI picker shows and writes by secret name. As a forgiving input, `secretEnvMappingSchema` also accepts a **bare secret name** as a value (e.g. authored via YAML shorthand `secretEnv: { API_TOKEN: jira_token }`, or legacy data) and normalizes it to the canonical `${{ secrets.NAME }}` template on parse - so downstream resolution, placeholder building, and masking (which parse the template) keep working unchanged. Only a pure secret reference (a whole-value or inline `${{ secrets.NAME }}` template) or a pure bare secret name is accepted; a value that is neither is rejected. The bare-name display tolerance lives in the UI's `parseSecretName` too, so the picker shows the same name for both forms.
 
-At execution the action resolves ONLY the declared secrets via `secretResolverRef.resolveForRun({ secretEnv })`, which returns the concrete env map plus a run-scoped `SecretMaskingContext`. The resolved values are injected into the runner env for that run only (the ESM runner gained a per-run `env` option; the shell runner already had one) and are never persisted. The script reads them as `process.env.ENV_NAME` (TypeScript) or `$ENV_NAME` (shell). A referenced secret that cannot resolve fails the run with a clear error rather than running without it. Decision 5: there is no ambient access; only the named secrets are resolved and injected.
+At execution the action resolves ONLY the declared secrets via `secrets.resolver.resolveForRun({ secretEnv })`, which returns the concrete env map plus a run-scoped `SecretMaskingContext`. The resolved values are injected into the runner env for that run only (the ESM runner gained a per-run `env` option; the shell runner already had one) and are never persisted. The script reads them as `process.env.ENV_NAME` (TypeScript) or `$ENV_NAME` (shell). A referenced secret that cannot resolve fails the run with a clear error rather than running without it. Decision 5: there is no ambient access; only the named secrets are resolved and injected.
 
 The automation `run_script` / `run_shell` actions implement this on the central backend. Healthcheck collectors carry the `secretEnv` field too; they are resolved + injected both when a check runs centrally (the queue executor) and when it runs on a satellite (see below).
 
@@ -174,7 +172,7 @@ The RPC contract exposes only metadata:
 - `getBackendConfig` returns the active backend id, the available ids, a `writable` capability boolean, and (for Vault, to `secrets.secret.manage` holders, wildcard admins and services only) the connection metadata with `hasCredential` - never the credential. Read-only callers do not receive the Vault address, mounts, role, or namespace. `writable` is `true` only when the active backend implements both `set` and `delete` (the local backend); read-through backends (Vault) report `false`, and the admin UI hides its create / rotate / delete controls accordingly instead of inviting writes that always fail.
 - `setBackendConfig` accepts the Vault credential as write-only input (stored encrypted, never returned); `testBackend` returns connectivity/auth status only.
 
-There is no `getSecret` / `resolveSecret` on the browser-facing contract. Resolution to values is the service-only `secretResolverRef` / `internalSecretsRef`.
+There is no `getSecret` / `resolveSecret` on the browser-facing contract. Resolution to values is the service-only `coreServices.secrets` (`resolver` / `internal`).
 
 ## Universal masking (the leak guarantee)
 
@@ -208,7 +206,7 @@ const safe = maskSecrets({
 
 ## Internal (platform-managed) secrets
 
-Some secrets back a specific feature rather than being user-managed named secrets. These use `internalSecretsRef` (get/set/delete) and are:
+Some secrets back a specific feature rather than being user-managed named secrets. These use `coreServices.secrets.internal` (get/set/delete) and are:
 
 - stored under the reserved `__internal__:` name prefix, so the user-facing Secrets UI (`listSecrets` / `listSecretNames`) never shows them and they aren't `${{ secrets.NAME }}`-referenceable;
 - ALWAYS kept on the local (always-writable, AES-GCM) backend, never the active external backend. Vault is read-through with no `set`, so routing internal writes through the active backend would break when Vault is selected.
@@ -221,31 +219,31 @@ A secret rides a plugin config in exactly ONE of three ways. Picking the wrong o
 
 | Mechanism | Declared with | At rest the field holds | Resolved by | Use when |
 | --- | --- | --- | --- | --- |
-| **ConfigService encryption** | `configString({ "x-secret": true })` on a `ConfigService`-stored schema | the value, AES-GCM encrypted IN PLACE | `ConfigService.get` (decrypts); `getRedacted` strips it | only the OWNING backend ever reads the config (auth providers, notification / queue / cache backends, the Vault backend's own auth credential) |
-| **Reference** | `configString({ "x-secret": true })` holding `${{ secrets.NAME }}` | a pointer to a platform-managed named secret | `secretResolverRef` against the ACTIVE backend (local or Vault) | the value should live in the central Secrets store / Vault and be shared and rotated independently (`secretEnv` env-mapping is this) |
-| **Extraction channel** | `configSecret({ id })` | an OPAQUE marker; the value moves to an internal secret keyed by `id` | the shared `ConfigSecretChannel` (`internalSecretsRef`, or a reference through `secretResolverRef`) | the config is RELAYED (to a satellite), PROJECTED (to AI tools), or DIFFED (gitops), so inline ciphertext would leak or break (health-check strategy / collector credentials, integration connection credentials) |
+| **ConfigService encryption** | `secret()` on a `ConfigService`-stored schema | the value, AES-GCM encrypted IN PLACE | `ConfigService.get` (decrypts); `getRedacted` strips it | only the OWNING backend ever reads the config (auth providers, notification / queue / cache backends, the Vault backend's own auth credential) |
+| **Reference** | `secret()` holding `${{ secrets.NAME }}` | a pointer to a platform-managed named secret | `coreServices.secrets.resolver` against the ACTIVE backend (local or Vault) | the value should live in the central Secrets store / Vault and be shared and rotated independently (`secretEnv` env-mapping is this) |
+| **Extraction channel** | `secret({ id })` | an OPAQUE marker; the value moves to an internal secret keyed by `id` | the shared `ConfigSecretChannel` (`coreServices.secrets.internal`, or a reference through `coreServices.secrets.resolver`) | the config is RELAYED (to a satellite), PROJECTED (to AI tools), or DIFFED (gitops), so inline ciphertext would leak or break (health-check strategy / collector credentials, integration connection credentials) |
 
 The deciding question for extraction-vs-encryption is **"does anything other than the owning backend read this config?"** If the config is relayed, projected, or diffed, inline ciphertext is wrong, so EXTRACT. If only the owning backend decrypts it in place, ConfigService encryption is simpler and correct. Never re-implement extraction inside a plugin; bind the shared channel (below).
 
 > [!IMPORTANT]
-> `configString({ "x-secret": true })` and `configSecret({ id })` are NOT interchangeable. The first is mechanisms 1 and 2 (encrypt-in-place or `${{ secrets.* }}` reference). The second is mechanism 3 (extraction). Boot validation (`validateSecretIds`) rejects an `x-secret` field on an extraction-channel schema that lacks an `id`, so a health-check strategy / collector or integration provider MUST use `configSecret`.
+> There is ONE marker, `secret()`, and the optional `id` selects the mechanism. `secret()` without an `id` is mechanisms 1 and 2 (encrypt-in-place or `${{ secrets.* }}` reference). `secret({ id })` is mechanism 3 (extraction). Boot validation (`validateSecretIds`) rejects a `secret()` field on an extraction-channel schema that lacks an `id`, so a health-check strategy / collector or integration provider MUST use `secret({ id })`.
 
-## Config-secret extraction channel (`configSecret`)
+## Config-secret extraction channel (`secret({ id })`)
 
 The extraction channel is ONE shared, domain-agnostic service, `ConfigSecretChannel` in `@checkstack/secrets-backend`. Health-checks and integrations both BIND it to their own scope; neither re-implements the walk.
 
 ### The primitive
 
-Declare an extraction-channel secret with `configSecret({ id })` (from `@checkstack/backend-api`). The `id` is a STABLE identifier that keys the internal secret independently of the field name or position, so renaming or reordering a field never orphans its value:
+Declare an extraction-channel secret with `secret({ id })` (from `@checkstack/common`). The `id` is a STABLE identifier that keys the internal secret independently of the field name or position, so renaming or reordering a field never orphans its value:
 
 ```ts
-import { configSecret } from "@checkstack/backend-api";
+import { secret } from "@checkstack/common";
 
 const strategyConfig = z.object({
   host: z.string(),
   // Extracted into an internal secret keyed by "password"; the stored config
   // keeps only a marker. `id` must be non-empty and unique within the schema.
-  password: configSecret({ id: "password" }).optional(),
+  password: secret({ id: "password" }).optional(),
 });
 ```
 
@@ -288,14 +286,14 @@ Health-check configs run on satellites, which must never persist a secret. The s
 
 ## Connection credentials through the unified channel
 
-Integration connection credentials are one BINDING of the extraction channel above. The provider's `connectionSchema` marks each credential field with `configSecret({ id })` (id equal to the flat field name), and the connection store binds the channel to the `["connection", providerId, connectionId, secretId]` key under the `__connref__:` marker prefix. There are two entry forms:
+Integration connection credentials are one BINDING of the extraction channel above. The provider's `config` marks each credential field with `secret({ id })` (id equal to the flat field name), and the connection store binds the channel to the `["connection", providerId, connectionId, secretId]` key under the `__connref__:` marker prefix. There are two entry forms:
 
-- **Reference form:** the field holds a `${{ secrets.NAME }}` template, resolved through the ACTIVE backend (local or Vault) via `secretResolverRef`. This is the "credential originates from Vault" capability.
-- **Inline form:** an operator-typed value is extracted into an internal secret on the local backend, and the stored config keeps only an internal-reference marker. It resolves via `internalSecretsRef`.
+- **Reference form:** the field holds a `${{ secrets.NAME }}` template, resolved through the ACTIVE backend (local or Vault) via `coreServices.secrets.resolver`. This is the "credential originates from Vault" capability.
+- **Inline form:** an operator-typed value is extracted into an internal secret on the local backend, and the stored config keeps only an internal-reference marker. It resolves via `coreServices.secrets.internal`.
 
 `getConnectionWithCredentials` inflates both forms; `listConnections` / `getConnection` stay redacted (a reference shows the reference, an inline shows the redacted marker, never resolved plaintext). The `ConnectionStore` public API is unchanged, and `createConnection` / `updateConnection` return the redacted preview (never echo submitted credentials). `deleteConnection` deletes the extracted internal secrets before removing the config, and `updateConnection` prunes any orphaned by the change, so an inline credential never outlives its connection.
 
-A one-time, idempotent, parity-verified, REVERSIBLE migration (run in `afterPluginsReady`, once every provider's `connectionSchema` is registered) walks each existing connection, backs up its raw config to a backup `ConfigService` entry, extracts inline `x-secret` values into internal secrets, and rewrites the stored config to the reference form. It only rewrites a connection after inflating the rewritten config back and confirming it resolves to the SAME values as the original, so no live connection breaks and no value is dropped before its platform copy is proven identical. Connections already in reference form are skipped.
+A one-time, idempotent, parity-verified, REVERSIBLE migration (run in `afterPluginsReady`, once every provider's `config` is registered) walks each existing connection, backs up its raw config to a backup `ConfigService` entry, extracts inline `x-secret` values into internal secrets, and rewrites the stored config to the reference form. It only rewrites a connection after inflating the rewritten config back and confirming it resolves to the SAME values as the original, so no live connection breaks and no value is dropped before its platform copy is proven identical. Connections already in reference form are skipped.
 
 ## Migration from GitOps
 
