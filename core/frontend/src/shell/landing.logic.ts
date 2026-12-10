@@ -1,7 +1,9 @@
 import {
   IaNodes,
+  resolveText,
   type IaNodeId,
   type IaSettingsSection,
+  type Text,
 } from "@checkstack/common";
 
 /** A group of cards on a landing page. */
@@ -14,11 +16,14 @@ export interface LandingSection<R> {
 
 interface LandingRoute {
   path: string;
-  nav: { group: string; label: string; order: number };
+  nav: { group: string; label: Text; order: number };
 }
 
 function byOrder(a: LandingRoute, b: LandingRoute): number {
-  return a.nav.order - b.nav.order || a.nav.label.localeCompare(b.nav.label);
+  return (
+    a.nav.order - b.nav.order ||
+    resolveText(a.nav.label).localeCompare(resolveText(b.nav.label))
+  );
 }
 
 /**

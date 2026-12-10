@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import { useMemo } from "react";
 import type React from "react";
 import {
@@ -64,7 +65,9 @@ export function useDataSources(): ReadonlyMap<string, RegisteredDataSource> {
       if (!Editor) continue;
       entries.push([ext.metadata.dataSourceId, { metadata: ext.metadata, Editor }]);
     }
-    entries.sort((a, b) => a[1].metadata.label.localeCompare(b[1].metadata.label));
+    entries.sort((a, b) => resolveText(a[1].metadata.label).localeCompare(
+        resolveText(b[1].metadata.label),
+      ));
     return new Map(entries);
   }, [extensions]);
 }
@@ -87,7 +90,9 @@ export function useVisualizations(): ReadonlyMap<string, RegisteredVisualization
     entries.sort(
       (a, b) =>
         (a[1].metadata.order ?? 100) - (b[1].metadata.order ?? 100) ||
-        a[1].metadata.label.localeCompare(b[1].metadata.label),
+        resolveText(a[1].metadata.label).localeCompare(
+        resolveText(b[1].metadata.label),
+      ),
     );
     return new Map(entries);
   }, [extensions]);

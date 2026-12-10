@@ -1,7 +1,7 @@
 import type { CacheManager } from "@checkstack/cache-api";
 import { createCachedScope } from "@checkstack/cache-utils";
 import type { Logger } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, resolveText } from "@checkstack/common";
 import {
   pluginMetadata,
   type StatusPageLayout,
@@ -98,7 +98,7 @@ export async function buildSystemReferenceIndex({
             ctx,
           });
           // No public name available: label the component by the widget.
-          systems = [...ids].map((id) => ({ id, label: widget.label }));
+          systems = [...ids].map((id) => ({ id, label: resolveText(widget.label) }));
         }
         if (systems.length > 0) {
           components.push({ widgetType: widget.qualifiedId, systems });

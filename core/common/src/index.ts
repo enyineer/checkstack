@@ -50,3 +50,4 @@ export * from "./zod-config";
 export * from "./define-settings";
 export * from "./schema-utils";
 export * from "./registry-definition";
+export * from "./text";

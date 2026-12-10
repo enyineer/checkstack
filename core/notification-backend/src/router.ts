@@ -24,7 +24,11 @@ import {
   notificationRoutes,
   qualifyNotificationUrls,
 } from "@checkstack/notification-common";
-import { resolveRoute } from "@checkstack/common";
+import {
+  resolveOptionalText,
+  resolveRoute,
+  resolveText,
+} from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { NotificationCache } from "./cache";
@@ -462,7 +466,7 @@ export const createNotificationRouter = ({
           });
           return {
             strategyId: strategy.qualifiedId,
-            displayName: strategy.label,
+            displayName: resolveText(strategy.label),
             mode: prefs.mode,
             dailyAt: prefs.dailyAt,
             respectQuietHours: prefs.respectQuietHours,
@@ -1724,8 +1728,8 @@ export const createNotificationRouter = ({
 
           return {
             qualifiedId: strategy.qualifiedId,
-            displayName: strategy.label,
-            description: strategy.description,
+            displayName: resolveText(strategy.label),
+            description: resolveOptionalText(strategy.description),
             icon: strategy.icon,
             ownerPluginId: strategy.ownerPluginId,
             contactResolution: strategy.contactResolution as {
@@ -1842,8 +1846,8 @@ export const createNotificationRouter = ({
 
             return {
               strategyId: strategy.qualifiedId,
-              displayName: strategy.label,
-              description: strategy.description,
+              displayName: resolveText(strategy.label),
+              description: resolveOptionalText(strategy.description),
               icon: strategy.icon,
               contactResolution: {
                 type: resType,
@@ -2023,9 +2027,9 @@ export const createNotificationRouter = ({
       const identities = await interactionStore.listIdentities({ userId });
       return identities.map((identity) => ({
         strategyId: identity.strategyQualifiedId,
-        channelName:
-          strategyRegistry.getStrategy(identity.strategyQualifiedId)
-            ?.label ?? identity.strategyQualifiedId,
+        channelName: resolveOptionalText(
+          strategyRegistry.getStrategy(identity.strategyQualifiedId)?.label,
+          ) ?? identity.strategyQualifiedId,
         externalUserId: identity.externalUserId,
         displayName: identity.displayName,
         linkedAt: identity.linkedAt,
@@ -2049,9 +2053,9 @@ export const createNotificationRouter = ({
       return {
         id: request.id,
         strategyId: request.strategyQualifiedId,
-        channelName:
-          strategyRegistry.getStrategy(request.strategyQualifiedId)
-            ?.label ?? request.strategyQualifiedId,
+        channelName: resolveOptionalText(
+          strategyRegistry.getStrategy(request.strategyQualifiedId)?.label,
+          ) ?? request.strategyQualifiedId,
         externalUserId: request.externalUserId,
         displayName: request.displayName,
         expiresAt: request.expiresAt,
@@ -2139,7 +2143,7 @@ export const createNotificationRouter = ({
         const settingsPath = resolveRoute(notificationRoutes.routes.settings);
         const testNotification: NotificationPayload = {
           title: "🧪 Test Notification",
-          body: `This is a **test notification** from Checkstack!\n\nIf you're seeing this, your *${strategy.label}* channel is working correctly.\n\n✅ Markdown formatting\n✅ Emoji support\n✅ Action buttons (below)`,
+          body: `This is a **test notification** from Checkstack!\n\nIf you're seeing this, your *${resolveText(strategy.label)}* channel is working correctly.\n\n✅ Markdown formatting\n✅ Emoji support\n✅ Action buttons (below)`,
           importance: "info",
           action: {
             label: "Open notification settings",
@@ -2148,7 +2152,7 @@ export const createNotificationRouter = ({
               : settingsPath,
           },
           fields: [
-            { name: "Channel", value: strategy.label, inline: true },
+            { name: "Channel", value: resolveText(strategy.label), inline: true },
             { name: "Status", value: "Working", inline: true },
           ],
           source: "Test notification",

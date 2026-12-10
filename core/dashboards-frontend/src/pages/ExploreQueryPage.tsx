@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Database, Save } from "lucide-react";
@@ -177,7 +178,7 @@ export function ExploreQueryPage(): React.ReactElement {
                     key={metadata.visualizationId}
                     value={metadata.visualizationId}
                   >
-                    {metadata.label}
+                    {resolveText(metadata.label)}
                   </SelectItem>
                 ))}
               </SelectContent>

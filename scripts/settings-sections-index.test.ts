@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { resolveAllPluginRoutes } from "../core/frontend-api/src/index.ts";
+import { resolveText } from "../core/common/src/text.ts";
 import { loadFrontendPlugins } from "./lib/load-frontend-plugins.ts";
 
 async function sectionLabelsByPath(): Promise<Map<string, string[]>> {
@@ -15,7 +16,9 @@ async function sectionLabelsByPath(): Promise<Map<string, string[]>> {
     for (const { route } of routes) {
       const ia = route.ia;
       if (ia === undefined || !("parent" in ia)) continue;
-      const labels = (ia.sections ?? []).map((section) => section.label);
+      const labels = (ia.sections ?? []).map((section) =>
+        resolveText(section.label),
+      );
       if (labels.length > 0) byPath.set(route.fullPath, labels);
     }
   }

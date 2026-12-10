@@ -1,5 +1,6 @@
 import type { Versioned } from "./config-versioning";
 import type { LucideIconName } from "./icons";
+import type { Text } from "./text";
 
 /**
  * The ONE shape every registry entry shares: a health-check strategy, a
@@ -19,8 +20,8 @@ import type { LucideIconName } from "./icons";
 export interface RegistryDefinition<TConfig = unknown> {
   id: string;
   /** Sentence-case name people see. */
-  label: string;
-  description?: string;
+  label: Text;
+  description?: Text;
   icon?: LucideIconName;
   /** The stored config shape (version 1 for an entry that never changed). */
   config: Versioned<TConfig>;

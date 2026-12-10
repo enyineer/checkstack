@@ -3,6 +3,7 @@ import {
   settingsRoutes,
   settingsSectionRoute,
   type RouteDefinition,
+  type Text,
 } from "@checkstack/common";
 import type { FrontendPlugin, PluginRoute } from "./plugin";
 import type {
@@ -194,7 +195,7 @@ function withContributedSections({
   contributed,
 }: {
   route: RouteDefinition;
-  contributed: readonly { id: string; label: string; keywords?: readonly string[] }[];
+  contributed: readonly { id: string; label: Text; keywords?: readonly string[] }[];
 }): RouteDefinition {
   if (contributed.length === 0 || route.ia === undefined || !("parent" in route.ia)) return route;
   const own = route.ia.sections ?? [];

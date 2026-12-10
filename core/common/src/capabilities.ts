@@ -1,4 +1,5 @@
 import { type AccessRule } from "./access-utils";
+import { resolveText, type Text } from "./text";
 import type { PluginMetadata } from "./plugin-metadata";
 
 // =============================================================================
@@ -64,9 +65,9 @@ export interface CapabilityScope {
 /** Author-facing definition of one capability (the value in `defineCapabilities`). */
 export interface CapabilityInput<LocalKey extends string = string> {
   /** Short sentence-case name shown to admins, e.g. "Respond to incidents". */
-  title: string;
+  title: Text;
   /** One or two sentences: what holding this lets someone do. */
-  description: string;
+  description: Text;
   level: CapabilityLevel;
   /** The access rules this capability grants (every rule belongs to exactly one capability). */
   rules: readonly AccessRule[];
@@ -163,8 +164,8 @@ export function defineCapabilities<LocalKey extends string>(
       pluginId,
       pluginTitle: pluginMetadata.title,
       key,
-      title: input.title,
-      description: input.description,
+      title: resolveText(input.title),
+      description: resolveText(input.description),
       level: input.level,
       rules: input.rules,
       // A rule is qualified by ITS OWN plugin, which may differ from the

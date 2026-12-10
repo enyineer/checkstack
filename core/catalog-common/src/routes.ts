@@ -1,6 +1,7 @@
 import { createRoutes, IaNodes, resolveRoute } from "@checkstack/common";
 import type { LegacyRedirect } from "@checkstack/frontend-api";
 import { SystemTabIds } from "./system-tabs";
+import { catalogMessages } from "./messages";
 
 /**
  * Route definitions for the catalog plugin (the Systems area).
@@ -20,10 +21,10 @@ export const catalogRoutes = createRoutes(
       ia: {
         parent: IaNodes.systems,
         icon: "Server",
-        label: "Systems",
+        label: catalogMessages.systems,
         order: 0,
         keywords: ["catalog", "services", "manage systems", "add system"],
-        sections: [{ id: "configure", label: "Configure systems" }],
+        sections: [{ id: "configure", label: catalogMessages.configureSystems }],
       },
       legacy: ["/catalog"],
     },
@@ -32,7 +33,7 @@ export const catalogRoutes = createRoutes(
       ia: {
         parent: IaNodes.systems,
         icon: "FolderTree",
-        label: "Groups",
+        label: catalogMessages.groups,
         order: 2,
         keywords: ["system groups", "teams", "domains"],
       },
@@ -42,21 +43,21 @@ export const catalogRoutes = createRoutes(
       ia: {
         parent: IaNodes.systems,
         icon: "Boxes",
-        label: "Environments",
+        label: catalogMessages.environments,
         order: 3,
         keywords: ["production", "staging", "regions"],
       },
     },
     systemDetail: {
       path: "/:systemId",
-      ia: { parentRoute: "home", label: "System" },
+      ia: { parentRoute: "home", label: catalogMessages.system },
       legacy: ["/catalog/system/:systemId"],
     },
     systemTab: {
       path: "/:systemId/:tab",
       // Tabs are local navigation, not a crumb: the hub labels this crumb
       // with the system's name, like `systemDetail`.
-      ia: { parentRoute: "home", label: "System" },
+      ia: { parentRoute: "home", label: catalogMessages.system },
     },
   },
   { mount: "/systems" },

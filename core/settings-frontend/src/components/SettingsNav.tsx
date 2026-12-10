@@ -4,6 +4,7 @@ import {
   resolveSettingsPath,
   type ResolvedSettingsPage,
 } from "@checkstack/common";
+import { useText } from "@checkstack/frontend-api";
 import {
   DynamicIcon,
   Select,
@@ -31,6 +32,7 @@ export function SettingsNav({
   activePageId: string | undefined;
 }): React.ReactElement {
   const navigate = useNavigate();
+  const t = useText();
   const groups = groupSettingsPages({ pages });
   return (
     <>
@@ -50,7 +52,7 @@ export function SettingsNav({
                 </SelectLabel>
                 {groupPages.map((page) => (
                   <SelectItem key={page.id} value={page.id}>
-                    {page.label}
+                    {t(page.label)}
                   </SelectItem>
                 ))}
               </SelectGroup>
@@ -86,7 +88,7 @@ export function SettingsNav({
                         name={page.icon}
                         className="h-4 w-4 shrink-0 text-muted-foreground"
                       />
-                      <span className="truncate">{page.label}</span>
+                      <span className="truncate">{t(page.label)}</span>
                     </Link>
                   </li>
                 );

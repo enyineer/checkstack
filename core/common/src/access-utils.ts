@@ -1,4 +1,5 @@
 import type { PluginMetadata } from "./plugin-metadata";
+import { resolveOptionalText, resolveText, type Text } from "./text";
 
 // =============================================================================
 // UNIFIED ACCESS CONTROL
@@ -356,23 +357,23 @@ export function defineAccessRule(
     resource: string;
     level: AccessLevel;
     /** Human-readable description of what this rule allows. */
-    description: string;
+    description: Text;
     /** Whether this rule is granted to anonymous/public users ("anonymous" role). */
     isPublic?: boolean;
     /** Singular sentence-case noun shown in "who can change this" text. */
-    label?: string;
+    label?: Text;
     /** Plural of `label`; defaults to the label plus "s". */
-    labelPlural?: string;
+    labelPlural?: Text;
   },
 ): AccessRule {
   return {
     id: `${resource}.${level}`,
     qualifiedId: `${pluginMetadata.pluginId}.${resource}.${level}`,
     resource,
-    resourceLabel: label,
-    resourceLabelPlural: labelPlural,
+    resourceLabel: resolveOptionalText(label),
+    resourceLabelPlural: resolveOptionalText(labelPlural),
     level,
-    description,
+    description: resolveText(description),
     pluginId: pluginMetadata.pluginId,
     isPublic,
   };
@@ -381,7 +382,7 @@ export function defineAccessRule(
 /** One level of a resource: what holding it allows. */
 export interface ResourceLevelConfig {
   /** Human-readable description of what this access level allows. */
-  description: string;
+  description: Text;
 
   /** Whether this rule is granted to anonymous/public users ("anonymous" role). */
   isPublic?: boolean;
@@ -468,15 +469,15 @@ export function defineResource<const Levels extends ResourceLevels>(
     levels,
   }: {
     /** Singular sentence-case name of the resource type, e.g. "Health check". */
-    label: string;
+    label: Text;
     /** Plural of `label`; defaults to the label plus "s". */
-    labelPlural?: string;
+    labelPlural?: Text;
     levels: Levels;
   },
 ): ResourceDefinition<Levels> {
   const { pluginId } = pluginMetadata;
   assertNoun({ pluginId, noun, what: "resource noun" });
-  const plural = labelPlural ?? `${label}s`;
+  const plural = resolveText(labelPlural ?? `${resolveText(label)}s`);
   const make = (
     level: AccessLevel,
     config: ResourceLevelConfig,
@@ -505,7 +506,7 @@ export function defineResource<const Levels extends ResourceLevels>(
     // The sole place a ResourceType is minted: a plain `<pluginId>.<noun>`
     // string at runtime; the nominal brand is erased.
     type: `${pluginId}.${noun}` as ResourceType,
-    label,
+    label: resolveText(label),
     labelPlural: plural,
     rules,
     allRules: operate ? [read, operate, manage] : [read, manage],

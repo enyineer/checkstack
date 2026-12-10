@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { IaNodes } from "@checkstack/common";
+import { IaNodes, defineMessages } from "@checkstack/common";
 import { buildIaTree } from "@checkstack/frontend-api";
 import { buildBreadcrumbs } from "./breadcrumbs.logic";
 
@@ -155,5 +155,40 @@ describe("buildBreadcrumbs", () => {
       labels: { "bare.page": "Runtime" },
     });
     expect(crumbs.at(-1)).toEqual({ label: "Runtime" });
+  });
+});
+
+describe("buildBreadcrumbs with message refs", () => {
+  const messages = defineMessages(
+    { pluginId: "demo" },
+    { systems: "Systems", system: "System" },
+  );
+  const refTree = buildIaTree({
+    routes: [
+      {
+        id: "demo.home",
+        path: "/systems",
+        ia: { parent: IaNodes.systems, label: messages.systems, icon: "Boxes" },
+      },
+      {
+        id: "demo.detail",
+        path: "/systems/:systemId",
+        ia: { parentRoute: "demo.home", label: messages.system },
+      },
+    ],
+  });
+
+  it("renders the default string of every crumb", () => {
+    const crumbs = buildBreadcrumbs({
+      tree: refTree,
+      routeId: "demo.detail",
+      pathname: "/systems/s1",
+      params: { systemId: "s1" },
+      labels: {},
+    });
+    expect(crumbs).toEqual([
+      { label: "Systems", to: "/systems" },
+      { label: "System" },
+    ]);
   });
 });

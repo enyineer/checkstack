@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react";
-import { evaluateGate } from "@checkstack/common";
+import { evaluateGate, resolveText } from "@checkstack/common";
 import { iaTrail, pluginRegistry } from "@checkstack/frontend-api";
 import { useGatePrincipal } from "@checkstack/auth-frontend";
 import type { SearchResult } from "@checkstack/command-common";
@@ -31,7 +31,7 @@ export function usePageIndex(): PageIndexEntry[] {
       },
       contextOf: (route) => {
         const trail = iaTrail({ tree, routeId: route.id });
-        const context = trail.slice(0, -1).map((item) => item.label);
+        const context = trail.slice(0, -1).map((item) => resolveText(item.label));
         return context.length > 0 ? context.join(" > ") : undefined;
       },
     });

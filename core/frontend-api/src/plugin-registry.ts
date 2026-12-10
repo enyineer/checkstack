@@ -7,6 +7,7 @@ import {
   type IaNodeId,
   type IaPlacement,
   type LucideIconName,
+  type Text,
 } from "@checkstack/common";
 import type { FrontendPlugin, Extension, PluginRoute } from "./plugin";
 import { resolvePluginRoutes } from "./resolve-plugin-routes";
@@ -36,7 +37,7 @@ export interface ResolvedNavEntry {
   /** The IA node the entry sits under (`ia.parent`). */
   group: IaNodeId;
   /** From `ia.label`. */
-  label: string;
+  label: Text;
   /** From `ia.order` (default 0). */
   order: number;
   /** From `ia.icon`. */

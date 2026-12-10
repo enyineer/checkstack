@@ -5,7 +5,11 @@ import {
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  resolveOptionalText,
+  resolveText,
+} from "@checkstack/common";
 import { maskSecrets } from "@checkstack/secrets-common";
 import {
   integrationContract,
@@ -58,8 +62,8 @@ export function createIntegrationRouter(deps: RouterDeps) {
       const providers = providerRegistry.getProviders();
       return providers.map((p) => ({
         qualifiedId: p.qualifiedId,
-        displayName: p.label,
-        description: p.description,
+        displayName: resolveText(p.label),
+        description: resolveOptionalText(p.description),
         icon: p.icon,
         ownerPluginId: p.ownerPluginId,
         hasConnectionSchema: !!p.config,

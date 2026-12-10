@@ -1,5 +1,10 @@
 import type React from "react";
-import type { AccessRule, IaNodeId, StatusKind } from "@checkstack/common";
+import type {
+  AccessRule,
+  IaNodeId,
+  StatusKind,
+  Text,
+} from "@checkstack/common";
 
 /**
  * A type-safe slot definition that can be exported from plugin common packages.
@@ -106,8 +111,8 @@ export const DashboardSlot = createSlot<undefined, DashboardSectionMetadata>(
  */
 export interface DashboardSectionMetadata {
   priority?: number;
-  title?: string;
-  description?: string;
+  title?: Text;
+  description?: Text;
   icon?: React.ComponentType<{ className?: string }>;
   defaultSize?: { w: number; h: number };
 }
@@ -120,7 +125,7 @@ export interface HomeViewMetadata {
    */
   id: string;
   /** Label in Home's view switch, e.g. "Triage". */
-  title: string;
+  title: Text;
   /** Position in the view switch (lower first). The lowest is the default view. */
   order?: number;
   /**
@@ -225,7 +230,7 @@ export interface ShellRightPanelMetadata {
   /** Stable id; the open panel is kept in the URL as `?panel=<id>`. */
   id: string;
   /** Label of the top bar toggle button and the panel heading. */
-  label: string;
+  label: Text;
   /** Keyboard shortcut, e.g. `"mod+j"` (mod = Cmd on macOS, Ctrl elsewhere). */
   shortcut?: string;
   /**

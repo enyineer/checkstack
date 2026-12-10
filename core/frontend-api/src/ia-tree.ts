@@ -12,6 +12,8 @@ import {
   isRoutePlacement,
   type IaNodeId,
   type IaPlacement,
+  type Text,
+  resolveText,
 } from "@checkstack/common";
 
 /** The route fields the tree reads. */
@@ -26,7 +28,8 @@ export interface IaRouteInfo {
 export interface IaTreeRoute {
   id: string;
   path: string;
-  label: string;
+  /** Plain string or message ref; resolve with `useText()` to render. */
+  label: Text;
   placement: IaPlacement | undefined;
   /** Set when the route attaches to a node (level-1 or settings section). */
   parentNode?: IaNodeId;
@@ -45,8 +48,8 @@ export interface IaTree {
 
 /** One crumb of a trail: a node or a route. */
 export type IaTrailItem =
-  | { kind: "node"; id: IaNodeId; label: string; path?: string }
-  | { kind: "route"; id: string; label: string; path: string };
+  | { kind: "node"; id: IaNodeId; label: Text; path?: string }
+  | { kind: "route"; id: string; label: Text; path: string };
 
 export function buildIaTree({
   routes,
@@ -86,7 +89,9 @@ export function buildIaTree({
     sorted.set(
       node,
       list.toSorted(
-        (a, b) => a.order - b.order || a.label.localeCompare(b.label),
+        (a, b) =>
+          a.order - b.order ||
+          resolveText(a.label).localeCompare(resolveText(b.label)),
       ),
     );
   }

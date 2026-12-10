@@ -15,7 +15,7 @@ function action(over: Partial<RegisteredAction<{ message: string }>> = {}) {
     id: "say",
     qualifiedId: "t.say",
     ownerPluginId: "t",
-    displayName: "Say",
+    label: "Say",
     config: new Versioned({ version: 1, schema }),
     configJsonSchema: { properties: { message: { type: "string" } } },
     execute: async () => {

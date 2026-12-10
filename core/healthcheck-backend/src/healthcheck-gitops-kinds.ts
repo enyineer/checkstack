@@ -29,7 +29,11 @@ import {
 } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import {
+  resolveOptionalText,
+  resolveText,
+  type InferClient,
+} from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type * as schema from "./schema";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
@@ -714,7 +718,7 @@ export function registerHealthcheckGitOpsDocumentation({
       fieldPath: "config",
       variantId: registered.qualifiedId,
       label: registered.strategy.label,
-      description: `ID: ${registered.qualifiedId}\n\n${registered.strategy.description}`,
+      description: `ID: ${registered.qualifiedId}\n\n${resolveOptionalText(registered.strategy.description) ?? ""}`,
       schema: registered.strategy.config.schema,
     });
   }
@@ -736,7 +740,7 @@ export function registerHealthcheckGitOpsDocumentation({
       fieldPath: "collectors[].config",
       variantId: registered.qualifiedId,
       label: registered.collector.label,
-      description: `ID: ${registered.qualifiedId}\n\n${registered.collector.description}`,
+      description: `ID: ${registered.qualifiedId}\n\n${resolveOptionalText(registered.collector.description) ?? ""}`,
       schema: registered.collector.config.schema,
       conditions: [
         {
@@ -779,7 +783,7 @@ export function registerHealthcheckGitOpsDocumentation({
           fieldPath: "collectors[].assertions",
           variantId: `${registered.qualifiedId}.assert.${key}`,
           label: `Assert: ${key}`,
-          description: `Assertion documentation for the '${key}' field of ${registered.collector.label}.`,
+          description: `Assertion documentation for the '${key}' field of ${resolveText(registered.collector.label)}.`,
           schema: z.array(fieldSchema).describe(`Assertions array`),
           conditions: [
             {
@@ -796,7 +800,7 @@ export function registerHealthcheckGitOpsDocumentation({
         kind: "Healthcheck",
         fieldPath: "collectors[].assertions",
         variantId: `${registered.qualifiedId}.assert.generic`,
-        label: `${registered.collector.label} Assertions`,
+        label: `${resolveText(registered.collector.label)} Assertions`,
         description: `Define assertions against the result of this collector.`,
         schema: z.array(
           z.object({

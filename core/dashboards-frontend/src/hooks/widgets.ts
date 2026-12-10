@@ -1,3 +1,4 @@
+import { resolveOptionalText, resolveText } from "@checkstack/common";
 import { useMemo } from "react";
 import type React from "react";
 import {
@@ -30,8 +31,8 @@ export function useDashboardWidgets(): ReadonlyMap<string, DashboardWidget> {
     const widgets = extensions.map(
       (extension): DashboardWidget => ({
         id: extension.id,
-        title: extension.metadata?.title ?? extension.id,
-        description: extension.metadata?.description,
+        title: resolveText(extension.metadata?.title ?? extension.id),
+        description: resolveOptionalText(extension.metadata?.description),
         icon: extension.metadata?.icon,
         defaultSize: extension.metadata?.defaultSize ?? DEFAULT_WIDGET_SIZE,
         priority: extension.metadata?.priority ?? 0,

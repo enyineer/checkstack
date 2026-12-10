@@ -20,7 +20,11 @@ import {
 } from "@checkstack/backend-api";
 import { AuthApi, isApplicationBindable } from "@checkstack/auth-common";
 import type { SignalService } from "@checkstack/signal-common";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  resolveOptionalText,
+  resolveText,
+} from "@checkstack/common";
 import {
   AUTOMATION_RUN_COMPLETED,
   automationContract,
@@ -286,7 +290,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       kind === "trigger"
         ? triggerRegistry.getTrigger(id)?.label
         : actionRegistry.getAction(id)?.label;
-    return name ?? id;
+    return name === undefined ? id : resolveText(name);
   }
 
   /**
@@ -794,8 +798,8 @@ export function createAutomationRouter(deps: RouterDeps) {
         .getTriggers()
         .map((t) => ({
           qualifiedId: t.qualifiedId,
-          displayName: t.label,
-          description: t.description,
+          displayName: resolveText(t.label),
+          description: resolveOptionalText(t.description),
           category: t.category ?? "Uncategorized",
           ownerPluginId: t.ownerPluginId,
           payloadSchema: t.payloadJsonSchema,
@@ -809,8 +813,8 @@ export function createAutomationRouter(deps: RouterDeps) {
     listActions: os.listActions.handler(async () => {
       const items = actionRegistry.getActions().map((a) => ({
         qualifiedId: a.qualifiedId,
-        displayName: a.label,
-        description: a.description,
+        displayName: resolveText(a.label),
+        description: resolveOptionalText(a.description),
         category: a.category ?? "Uncategorized",
         ownerPluginId: a.ownerPluginId,
         configSchema: a.configJsonSchema,
@@ -826,8 +830,8 @@ export function createAutomationRouter(deps: RouterDeps) {
     listArtifactTypes: os.listArtifactTypes.handler(async () => {
       const items = artifactTypeRegistry.getArtifactTypes().map((t) => ({
         qualifiedId: t.qualifiedId,
-        displayName: t.label,
-        description: t.description,
+        displayName: resolveText(t.label),
+        description: resolveOptionalText(t.description),
         ownerPluginId: t.ownerPluginId,
         schema: t.jsonSchema,
       }));

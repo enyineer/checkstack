@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { toJsonSchema } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
+import {
+  resolveOptionalText,
+  resolveText,
+  type PluginMetadata,
+} from "@checkstack/common";
 import type {
   EntityKindDefinition,
   EntityKindExtensionDefinition,
@@ -89,8 +93,8 @@ function describeRegisteredKind({
   ].map((doc) => ({
     fieldPath: doc.fieldPath,
     variantId: doc.variantId,
-    label: doc.label,
-    description: doc.description,
+    label: resolveText(doc.label),
+    description: resolveOptionalText(doc.description),
     specSchema: toJsonSchema(doc.schema),
     conditions: doc.conditions,
   }));

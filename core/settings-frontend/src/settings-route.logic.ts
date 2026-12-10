@@ -1,7 +1,9 @@
 import {
   buildSettingsRegistry,
   describeWhoCanChange,
+  resolveOptionalText,
   resolveSettingsPath,
+  resolveText,
   SETTINGS_GROUP_META,
   SETTINGS_ROOT_PATH,
   type ResolvedSettingsPage,
@@ -96,8 +98,8 @@ export function resolveSettingsLocation({
   const layout = layouts.get(page.id) ?? "stack";
   const sections = visible.sections.map((section) => ({
     id: section.id,
-    label: section.label,
-    description: section.description,
+    label: resolveText(section.label),
+    description: resolveOptionalText(section.description),
     href: resolveSettingsPath({ page, section: section.id }),
   }));
   let activeSectionId: string | undefined;
@@ -109,8 +111,8 @@ export function resolveSettingsLocation({
     kind: "page",
     view: {
       pageId: page.id,
-      title: page.label,
-      description: page.description,
+      title: resolveText(page.label),
+      description: resolveText(page.description),
       layout,
       sections,
       activeSectionId,

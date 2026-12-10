@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { IaNodes, type IaNodeId } from "./ia";
 import type { LucideIconName } from "./icons";
+import { resolveText, type Text } from "./text";
 import { auditChangeLevelGate, auditGateCapabilities } from "./gate-audit";
 import {
   assertValidGate,
@@ -82,15 +83,15 @@ export const SETTINGS_ROOT_PATH = "/settings";
 /** A searchable field of a section; deep-linked with `#field-<id>`. */
 export interface SettingsFieldDescriptor {
   id: string;
-  label: string;
+  label: Text;
   keywords?: readonly string[];
 }
 
 export interface SettingsSectionDescriptor {
   /** URL segment: `/settings/<page>/<section>`. Kebab case. */
   id: string;
-  label: string;
-  description?: string;
+  label: Text;
+  description?: Text;
   keywords?: readonly string[];
   fields?: readonly SettingsFieldDescriptor[];
   /**
@@ -145,7 +146,7 @@ export interface SettingsSubRoute {
   /** Path below the page, e.g. `/install` or `/:name`. */
   path: string;
   /** Breadcrumb label. */
-  label: string;
+  label: Text;
   /** Local route key (route id `<pluginId>.<key>`). */
   key: string;
   legacy?: readonly string[];
@@ -164,9 +165,9 @@ export interface SettingsPageDescriptor {
   id: string;
   group: SettingsGroup;
   /** Sentence case. */
-  label: string;
+  label: Text;
   /** One line shown under the page title and in search results. */
-  description: string;
+  description: Text;
   /** Lucide icon of the page: sidebar landing, settings nav and palette. */
   icon: LucideIconName;
   keywords?: readonly string[];
@@ -295,11 +296,14 @@ export interface ResolvedSettingsPage extends SettingsPageDescriptor {
   sections: readonly SettingsSectionDescriptor[];
 }
 
-function byOrderThenLabel<T extends { order?: number; label: string }>(
+function byOrderThenLabel<T extends { order?: number; label: Text }>(
   a: T,
   b: T,
 ): number {
-  return (a.order ?? 0) - (b.order ?? 0) || a.label.localeCompare(b.label);
+  return (
+    (a.order ?? 0) - (b.order ?? 0) ||
+    resolveText(a.label).localeCompare(resolveText(b.label))
+  );
 }
 
 /**
@@ -505,33 +509,37 @@ export function buildSettingsSearchIndex({
   const entries: SettingsSearchEntry[] = [];
   for (const page of pages) {
     const groupLabel = SETTINGS_GROUP_META[page.group].label;
-    const pageCrumb = `Settings / ${groupLabel} / ${page.label}`;
+    const pageLabel = resolveText(page.label);
+    const pageCrumb = `Settings / ${groupLabel} / ${pageLabel}`;
     const base = { pageId: page.id, pluginId: page.pluginId, group: page.group };
     entries.push({
       ...base,
-      label: page.label,
+      label: pageLabel,
       breadcrumb: pageCrumb,
       path: resolveSettingsPath({ page }),
       text: {
-        label: [page.label],
+        label: [pageLabel],
         keyword: [...(page.keywords ?? [])],
         field: [],
-        description: [page.description],
+        description: [resolveText(page.description)],
       },
     });
     for (const section of page.sections) {
-      const sectionCrumb = `${pageCrumb} / ${section.label}`;
+      const sectionLabel = resolveText(section.label);
+      const sectionCrumb = `${pageCrumb} / ${sectionLabel}`;
       entries.push({
         ...base,
         sectionId: section.id,
-        label: section.label,
+        label: sectionLabel,
         breadcrumb: sectionCrumb,
         path: resolveSettingsPath({ page, section: section.id }),
         text: {
-          label: [section.label],
+          label: [sectionLabel],
           keyword: [...(section.keywords ?? [])],
-          field: (section.fields ?? []).map((f) => f.label),
-          description: section.description ? [section.description] : [],
+          field: (section.fields ?? []).map((f) => resolveText(f.label)),
+          description: section.description
+            ? [resolveText(section.description)]
+            : [],
         },
       });
       for (const field of section.fields ?? []) {
@@ -539,15 +547,15 @@ export function buildSettingsSearchIndex({
           ...base,
           sectionId: section.id,
           fieldId: field.id,
-          label: field.label,
-          breadcrumb: `${sectionCrumb} > ${field.label}`,
+          label: resolveText(field.label),
+          breadcrumb: `${sectionCrumb} > ${resolveText(field.label)}`,
           path: resolveSettingsPath({
             page,
             section: section.id,
             field: field.id,
           }),
           text: {
-            label: [field.label],
+            label: [resolveText(field.label)],
             keyword: [...(field.keywords ?? [])],
             field: [],
             description: [],

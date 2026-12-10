@@ -4,6 +4,7 @@ import { ORPCError } from "@orpc/server";
 import {
   extractErrorMessage,
   filterIdsByReadScope,
+  resolveText,
   type ReadScope,
 } from "@checkstack/common";
 import {
@@ -637,8 +638,8 @@ export class StatusPageService {
   listWidgetTypes(): WidgetTypeDescriptor[] {
     return this.deps.registry.list().map((w) => ({
       id: w.qualifiedId,
-      displayName: w.label,
-      description: w.description,
+      displayName: resolveText(w.label),
+      description: resolveText(w.description),
       category: w.category,
       binding: w.binding,
     }));
@@ -668,7 +669,7 @@ export class StatusPageService {
       if (!widget.assertBindingsReadable) {
         throw new ORPCError("FORBIDDEN", {
           message:
-            `The "${widget.label}" widget binds resources but provides ` +
+            `The "${resolveText(widget.label)}" widget binds resources but provides ` +
             "no access check, so it cannot be published.",
         });
       }

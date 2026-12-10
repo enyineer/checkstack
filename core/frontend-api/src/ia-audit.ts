@@ -9,6 +9,7 @@ import {
   isNodePlacement,
   isRoutePlacement,
   mountViolation,
+  resolveText,
 } from "@checkstack/common";
 import type { FrontendPlugin } from "./plugin";
 import {
@@ -119,19 +120,20 @@ function auditRoutePlacement({
     });
   }
   if (ia !== undefined && !isExemptPlacement(ia)) {
-    if (ia.label.trim() === "") {
+    const label = resolveText(ia.label);
+    if (label.trim() === "") {
       gaps.push({
         ...base,
         kind: "empty-label",
         message: `route "${route.id}" has an empty ia.label`,
       });
     } else if (
-      !isSentenceCase({ label: ia.label, allowlist: sentenceCaseAllowlist })
+      !isSentenceCase({ label, allowlist: sentenceCaseAllowlist })
     ) {
       gaps.push({
         ...base,
         kind: "not-sentence-case",
-        message: `route "${route.id}" label "${ia.label}" is not sentence case`,
+        message: `route "${route.id}" label "${label}" is not sentence case`,
       });
     }
   }

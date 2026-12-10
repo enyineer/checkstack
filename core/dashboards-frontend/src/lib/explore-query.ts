@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import type {
   DashboardDataSourceMetadata,
   DashboardVisualizationMetadata,
@@ -78,7 +79,7 @@ export function seedPanel({
   return {
     id: EXPLORE_PANEL_ID,
     type: visualization?.visualizationId ?? "dashboards.timeseries",
-    title: dataSource.label,
+    title: resolveText(dataSource.label),
     gridPos: {
       x: 0,
       y: 0,

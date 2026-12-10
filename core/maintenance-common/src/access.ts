@@ -1,5 +1,6 @@
 import { defineAccessRule, defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
+import { maintenanceMessages } from "./messages";
 
 /**
  * Maintenances: a team-scopable resource with read, operate and manage levels.
@@ -11,7 +12,7 @@ export const maintenanceResource = defineResource(
   pluginMetadata,
   "maintenance",
   {
-    label: "Maintenance",
+    label: maintenanceMessages.maintenance,
     levels: {
       read: { description: "View planned maintenances" },
       operate: {

@@ -369,6 +369,23 @@ orchestrators (k8s/docker-compose) from sending traffic to a backend
 that isn't actually ready. See **Health & Readiness**
 for the full API and probe contract.
 
+## Translatable labels
+
+User-facing names on definitions you register (strategies, actions, widgets, access resources, capabilities) take a `Text`: a plain string or a message ref from `defineMessages`. Backend code that renders one (a notification, an API response, an AI tool description) calls `resolveText`:
+
+```ts
+import { defineMessages, resolveText } from "@checkstack/common";
+
+const messages = defineMessages(pluginMetadata, { widget: "Widget" });
+const resource = defineResource(pluginMetadata, "widget", {
+  label: messages.widget,
+  levels: { read: { description: "View widgets" }, manage: { description: "Edit widgets" } },
+});
+resolveText(messages.widget); // "Widget" (English-only in 1.0)
+```
+
+See [Registries and extension points](/checkstack/developer-guide/backend/registries/) for the full list.
+
 ## Hooks and Events
 
 The platform provides a distributed hook/event system for cross-plugin communication. Hooks are delivered via the queue system for reliable multi-instance support.

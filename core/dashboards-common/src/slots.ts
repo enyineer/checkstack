@@ -3,6 +3,7 @@ import type {
   PluginMetadata,
   ResolvedTimeRange,
   TimeRange,
+  Text,
 } from "@checkstack/common";
 import { createSlot, createSlotExtension } from "@checkstack/frontend-api";
 import type { DataFrame, DataFrameKind } from "./data-frames";
@@ -56,8 +57,8 @@ export interface DataSourceUseQueryDataArgs<Q extends QueryDocument = QueryDocum
 export interface DashboardDataSourceMetadata {
   /** Qualified id, `${pluginId}.${id}` - stored in each panel query. */
   dataSourceId: string;
-  label: string;
-  description: string;
+  label: Text;
+  description: Text;
   icon?: DashboardIcon;
   /** Frame kinds this data source can emit (used to suggest visualizations). */
   produces: DataFrameKind[];
@@ -219,8 +220,8 @@ export interface VisualizationOptionsEditorProps {
 export interface DashboardVisualizationMetadata {
   /** Qualified id, `${pluginId}.${id}` - stored as the panel `type`. */
   visualizationId: string;
-  label: string;
-  description: string;
+  label: Text;
+  description: Text;
   icon?: DashboardIcon;
   /** False for static panels (text) - hides the query editor. */
   acceptsQueries: boolean;

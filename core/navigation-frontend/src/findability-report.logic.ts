@@ -1,4 +1,4 @@
-import type { IaPlacement } from "@checkstack/common";
+import { resolveText, type IaPlacement } from "@checkstack/common";
 import { HOME_ROUTE_ID } from "./findability.logic";
 
 /** The route fields a label is read from (structural, for tests). */
@@ -23,7 +23,7 @@ export function routeLabel({
   if (routeId === "") return "No matching page";
   const route = routes.find((candidate) => candidate.id === routeId);
   if (!route) return routeId;
-  if (route.ia && "label" in route.ia && route.ia.label) return route.ia.label;
+  if (route.ia && "label" in route.ia && route.ia.label) return resolveText(route.ia.label);
   return routeId;
 }
 

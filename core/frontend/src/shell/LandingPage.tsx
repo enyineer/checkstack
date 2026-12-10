@@ -4,6 +4,7 @@ import {
   ExtensionComponent,
   IaLandingStatSlot,
   useSlotExtensions,
+  useText,
 } from "@checkstack/frontend-api";
 import {
   IA_LEVEL1,
@@ -34,6 +35,7 @@ function CardStat({ routeId }: { routeId: string }): React.ReactElement | null {
 }
 
 function LandingCard({ route }: { route: NavRoute }): React.ReactElement {
+  const t = useText();
   return (
     <Link
       to={route.path}
@@ -47,7 +49,7 @@ function LandingCard({ route }: { route: NavRoute }): React.ReactElement {
           name={route.nav.icon}
           className="h-4 w-4 text-muted-foreground"
         />
-        <span className="font-bold text-foreground">{route.nav.label}</span>
+        <span className="font-bold text-foreground">{t(route.nav.label)}</span>
       </div>
       <CardStat routeId={route.id} />
     </Link>

@@ -60,7 +60,12 @@ import { runCollectorScriptTest } from "./collector-script-test";
 import { healthCheckHooks } from "./hooks";
 import * as schema from "./schema";
 import { toJsonSchemaWithChartMeta } from "./schema-utils";
-import { extractErrorMessage, type InferClient } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  resolveOptionalText,
+  resolveText,
+  type InferClient,
+} from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import type { EmitHookFn, Logger } from "@checkstack/backend-api";
@@ -382,8 +387,8 @@ export const createHealthCheckRouter = (opts: {
     getStrategies: os.getStrategies.handler(async ({ context }) => {
       return context.healthCheckRegistry.getStrategiesWithMeta().map((r) => ({
         id: r.qualifiedId, // Return fully qualified ID
-        displayName: r.strategy.label,
-        description: r.strategy.description,
+        displayName: resolveText(r.strategy.label),
+        description: resolveOptionalText(r.strategy.description),
         category: (r.strategy.category ?? "other") as StrategyCategory,
         setupInstructions: r.strategy.setupInstructions,
         configSchema: toJsonSchema(r.strategy.config.schema),
@@ -421,8 +426,8 @@ export const createHealthCheckRouter = (opts: {
 
       return registeredCollectors.map(({ qualifiedId, collector }) => ({
         id: qualifiedId,
-        displayName: collector.label,
-        description: collector.description,
+        displayName: resolveText(collector.label),
+        description: resolveOptionalText(collector.description),
         configSchema: toJsonSchema(collector.config.schema),
         resultSchema: toJsonSchemaWithChartMeta(collector.result.schema),
         aggregatedResultSchema: collector.aggregatedResult

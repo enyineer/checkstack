@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useApi } from "@checkstack/frontend-api";
@@ -49,7 +50,7 @@ export function TourPrompt(): React.ReactElement | null {
           ? [
               {
                 chapterId: item.chapterId,
-                title: entry.chapter.title,
+                title: resolveText(entry.chapter.title),
                 promise: chapterPromise({
                   chapter: entry.chapter,
                   level: entry.level,

@@ -3,6 +3,7 @@ import {
   IA_SETTINGS,
   fillRoutePath,
   isExemptPlacement,
+  resolveText,
   trimTrailingSlashes,
 } from "@checkstack/common";
 import { iaTrail, type IaTree } from "@checkstack/frontend-api";
@@ -74,7 +75,7 @@ export function buildBreadcrumbs({
     if (item.kind === "node") return true;
     // The tree falls back to the route id when `ia.label` is absent; a raw id
     // is never a crumb label.
-    if (labels[item.id] === undefined && item.label === item.id) {
+    if (labels[item.id] === undefined && resolveText(item.label) === item.id) {
       onMissingLabel?.(item.id);
       return false;
     }
@@ -82,11 +83,12 @@ export function buildBreadcrumbs({
   });
   const crumbs: ShellCrumb[] = trail.map((item) => {
     if (item.kind === "node") {
+      const nodeLabel = resolveText(item.label);
       return item.path === undefined
-        ? { label: item.label }
-        : { label: item.label, to: item.path };
+        ? { label: nodeLabel }
+        : { label: nodeLabel, to: item.path };
     }
-    const label = labels[item.id] ?? item.label;
+    const label = labels[item.id] ?? resolveText(item.label);
     const filled = fillRoutePath({
       path: item.path,
       params: encodeRouteParams(params),

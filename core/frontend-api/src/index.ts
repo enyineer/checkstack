@@ -32,3 +32,4 @@ export * from "./navigation-source";
 export * from "./caught-errors";
 export * from "./registered-context";
 export * from "./mutation-feedback";
+export * from "./use-text";

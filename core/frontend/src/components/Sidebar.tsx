@@ -9,6 +9,7 @@ import {
   pluginRegistry,
   useRegisteredSettings,
   useSlotExtensions,
+  useText,
   type AppRoute,
 } from "@checkstack/frontend-api";
 import { useGatePrincipal } from "@checkstack/auth-frontend";
@@ -190,6 +191,7 @@ interface NavListProps {
 function DockedNavList({ onNavigate, mobile = false }: NavListProps): React.ReactElement {
   const { isLowPower } = usePerformance();
   const { roots, activeRoot, activeChildId } = useSidebarModel();
+  const t = useText();
   const [overrides, setOverrides] =
     useState<GroupCollapseOverrides>(loadExpanded);
   const allRoots = useMemo(
@@ -287,7 +289,7 @@ function DockedNavList({ onNavigate, mobile = false }: NavListProps): React.Reac
                     aria-current={child.id === activeChildId ? "page" : undefined}
                     className={childClass(child.id === activeChildId)}
                   >
-                    <span className="truncate">{child.nav.label}</span>
+                    <span className="truncate">{t(child.nav.label)}</span>
                   </NavLink>
                 ))}
               </div>
@@ -362,6 +364,7 @@ const railItemClass = (active: boolean): string =>
 /** The 88px rail: icon ABOVE label, never icon-only; children in flyouts. */
 function RailNavList(): React.ReactElement {
   const { roots, activeRoot, activeChildId } = useSidebarModel();
+  const t = useText();
   return (
     <nav
       className="flex flex-col items-center gap-1"
@@ -411,7 +414,7 @@ function RailNavList(): React.ReactElement {
                         : "hover:bg-hover",
                     )}
                   >
-                    {child.nav.label}
+                    {t(child.nav.label)}
                   </NavLink>
                 ))}
               </div>

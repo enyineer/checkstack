@@ -1,5 +1,6 @@
 import { defineTourContribution, defineTourChapter } from "@checkstack/tips-common";
 import { pluginMetadata } from "./plugin-metadata";
+import { incidentMessages } from "./messages";
 import { incidentContract } from "./rpc-contract";
 import { incidentRoutes } from "./routes";
 import { IaNodes, navAnchor, resolveRoute } from "@checkstack/common";
@@ -11,7 +12,7 @@ export const incidentTourContribution = defineTourContribution({
   defineTourChapter({
     plugin: pluginMetadata,
     key: "respond",
-    title: "Incidents",
+    title: incidentMessages.tourTitle,
     promise: "Incidents tell everyone what is broken and what you are doing about it.",
     order: 40,
     since: "1.0.0",

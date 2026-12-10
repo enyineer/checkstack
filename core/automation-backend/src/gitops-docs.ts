@@ -39,6 +39,7 @@ import type {
   SpecSchemaDocumentation,
 } from "@checkstack/gitops-common";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import { resolveOptionalText } from "@checkstack/common";
 import type { TriggerRegistry } from "./trigger-registry";
 import type { ActionRegistry } from "./action-registry";
 
@@ -98,7 +99,7 @@ export function buildAutomationSpecSchemaDocumentation({
       label: trigger.label,
       description: buildDescription({
         qualifiedId: trigger.qualifiedId,
-        description: trigger.description,
+        description: resolveOptionalText(trigger.description),
       }),
       schema: trigger.config.schema,
     });
@@ -119,7 +120,7 @@ export function buildAutomationSpecSchemaDocumentation({
       label: action.label,
       description: buildDescription({
         qualifiedId: action.qualifiedId,
-        description: action.description,
+        description: resolveOptionalText(action.description),
       }),
       schema: action.config.schema,
     });

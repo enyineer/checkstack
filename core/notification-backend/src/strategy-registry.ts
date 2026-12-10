@@ -1,4 +1,4 @@
-import { isRuleGranted } from "@checkstack/common";
+import { isRuleGranted, resolveText } from "@checkstack/common";
 import {
   enforceConfigBounds,
   type NotificationStrategy,
@@ -66,7 +66,7 @@ export function createNotificationStrategyRegistry(): NotificationStrategyRegist
       // owner plugin id (`{ownerPluginId}.strategy.{id}.manage`) to match the
       // id shape of every other registered rule - that prefix is also what
       // the plugin-deregistered cleanup sweeps by.
-      const strategyAccessRule = defineAccessRule({ pluginId: metadata.pluginId }, { resource: `strategy.${strategy.id}`, level: "manage", description: `Use ${strategy.label} notification channel` });
+      const strategyAccessRule = defineAccessRule({ pluginId: metadata.pluginId }, { resource: `strategy.${strategy.id}`, level: "manage", description: `Use ${resolveText(strategy.label)} notification channel` });
       const accessRuleId = `${metadata.pluginId}.${strategyAccessRule.id}`;
 
       // Cast to unknown for storage - registry stores heterogeneous strategies
