@@ -46,7 +46,7 @@ import {
   accessApiRef,
 } from "@checkstack/frontend-api";
 import { Link } from "react-router";
-import { useInitOnceForKey } from "@checkstack/ui";
+import { useEditorForm } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import {
   StatusPageApi,
@@ -930,12 +930,14 @@ const SubscribersSection: React.FC<{
   // Seeded once per page (via `pageId` as both value and key, since `quota`
   // itself is legitimately `null`) so a background refetch of `page` doesn't
   // wipe an in-progress edit; re-seeds only when navigating to a different page.
-  const [quotaDraft, setQuotaDraft] = useState(
-    quota === null ? "" : String(quota),
-  );
-  useInitOnceForKey(pageId, pageId, () => {
-    setQuotaDraft(quota === null ? "" : String(quota));
+  const quotaEditor = useEditorForm<string, string>({
+    data: pageId,
+    key: (id) => id,
+    toForm: () => (quota === null ? "" : String(quota)),
+    initial: quota === null ? "" : String(quota),
   });
+  const quotaDraft = quotaEditor.form;
+  const setQuotaDraft = (value: string) => quotaEditor.setForm(value);
 
   const onRemove = (id: string) =>
     removeMutation.mutate({ statusPageId: pageId, id });
@@ -1191,12 +1193,49 @@ export const StatusPageBuilderPage: React.FC = () => {
     ),
   );
 
-  const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
-  const [visibility, setVisibility] = useState<StatusPageVisibility>("public");
-  const [brandColor, setBrandColor] = useState("");
-  const [logoUrl, setLogoUrl] = useState("");
-  const [blocks, setBlocks] = useState<StatusPageBlock[]>([]);
+  // The editable draft, seeded once per page id (a background refetch of the
+  // same page never wipes in-progress edits).
+  const editor = useEditorForm({
+    data: page ?? undefined,
+    key: (p) => p.id,
+    toForm: (p) => ({
+      title: p.title,
+      slug: p.slug,
+      visibility: p.visibility as StatusPageVisibility,
+      brandColor: p.theme.brandColorHsl ?? "",
+      logoUrl: p.theme.logoUrl ?? "",
+      blocks: p.draftLayout as StatusPageBlock[],
+      // Empty = publish all environments (backward-compatible default).
+      publishedEnvironmentIds: p.publishedEnvironmentIds ?? [],
+    }),
+    initial: {
+      title: "",
+      slug: "",
+      visibility: "public" as StatusPageVisibility,
+      brandColor: "",
+      logoUrl: "",
+      blocks: [] as StatusPageBlock[],
+      publishedEnvironmentIds: [] as string[],
+    },
+  });
+  const {
+    title,
+    slug,
+    visibility,
+    brandColor,
+    logoUrl,
+    blocks,
+    publishedEnvironmentIds,
+  } = editor.form;
+  const setTitle = (value: string) => editor.patch({ title: value });
+  const setSlug = (value: string) => editor.patch({ slug: value });
+  const setVisibility = (value: StatusPageVisibility) =>
+    editor.patch({ visibility: value });
+  const setBrandColor = (value: string) => editor.patch({ brandColor: value });
+  const setLogoUrl = (value: string) => editor.patch({ logoUrl: value });
+  const setBlocks = (value: StatusPageBlock[]) => editor.patch({ blocks: value });
+  const setPublishedEnvironmentIds = (value: string[]) =>
+    editor.patch({ publishedEnvironmentIds: value });
   // Pickers offer only systems the caller may manage (the backend rejects the
   // rest), plus whatever the page already references so it stays removable.
   const keepSystemIds = useMemo(() => selectedSystemIds({ blocks }), [blocks]);
@@ -1207,21 +1246,6 @@ export const StatusPageBuilderPage: React.FC = () => {
   });
   const [addType, setAddType] = useState("");
   const confirm = useConfirm();
-  // Empty = publish all environments (backward-compatible default).
-  const [publishedEnvironmentIds, setPublishedEnvironmentIds] = useState<
-    string[]
-  >([]);
-
-  useInitOnceForKey(page ?? undefined, page?.id, (p) => {
-    setTitle(p.title);
-    setSlug(p.slug);
-    setVisibility(p.visibility);
-    setBrandColor(p.theme.brandColorHsl ?? "");
-    setLogoUrl(p.theme.logoUrl ?? "");
-    setBlocks(p.draftLayout);
-    setPublishedEnvironmentIds(p.publishedEnvironmentIds ?? []);
-  });
-
   const updateMutation = client.updateStatusPage.useMutation();
   const publishMutation = client.publishStatusPage.useMutation();
   const unpublishMutation = client.unpublishStatusPage.useMutation();
@@ -1230,28 +1254,9 @@ export const StatusPageBuilderPage: React.FC = () => {
     publishMutation.isPending ||
     unpublishMutation.isPending;
 
-  // Dirty = local edits diverge from the loaded snapshot. Drives the unsaved
+  // Dirty = local edits diverge from the saved baseline. Drives the unsaved
   // guard + Save/Publish enablement (there is no autosave).
-  const dirty = page
-    ? JSON.stringify([
-        title,
-        slug,
-        visibility,
-        brandColor,
-        logoUrl,
-        blocks,
-        [...publishedEnvironmentIds].toSorted(),
-      ]) !==
-      JSON.stringify([
-        page.title,
-        page.slug,
-        page.visibility,
-        page.theme.brandColorHsl ?? "",
-        page.theme.logoUrl ?? "",
-        page.draftLayout,
-        [...(page.publishedEnvironmentIds ?? [])].toSorted(),
-      ])
-    : false;
+  const dirty = editor.dirty;
 
   React.useEffect(() => {
     if (!dirty) return;
@@ -1281,6 +1286,7 @@ export const StatusPageBuilderPage: React.FC = () => {
   const save = async () => {
     try {
       await updateMutation.mutateAsync(buildPatch());
+      editor.markSaved();
       toastSuccess(toast, "Saved");
     } catch (error) {
       toastError(toast, "Couldn't save", error);
@@ -1292,6 +1298,7 @@ export const StatusPageBuilderPage: React.FC = () => {
     // and if only the publish leg fails, say the save DID land.
     try {
       await updateMutation.mutateAsync(buildPatch());
+      editor.markSaved();
     } catch (error) {
       toastError(toast, "Couldn't save", error);
       return;

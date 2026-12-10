@@ -32,7 +32,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   const queueClient = usePluginClient(QueueApi);
 
   // Fetch plugins and configuration. `gcTime: 0` is load-bearing: the form
-  // is seeded from this query exactly once via `useInitOnceForKey` below,
+  // is seeded from this query exactly once via `useEditorForm` below,
   // so a stale-while-revalidate cache hit can never race the one-shot init.
   const { data: pluginsList } = queueClient.getPlugins.useQuery();
   const editor = useEditorForm({
