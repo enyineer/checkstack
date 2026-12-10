@@ -185,6 +185,10 @@ export interface HealthCheckStrategyExtensionPoint {
   register<S extends HealthCheckStrategy>(strategy: S): void;
 }
 
+/**
+ * Register a health-check strategy, a kind of check (HTTP, TCP, SQL, ...)
+ * with its config schema and transport.
+ */
 export const healthCheckStrategyExtensionPoint =
   createExtensionPoint<HealthCheckStrategyExtensionPoint>(
     "healthcheck.strategy",

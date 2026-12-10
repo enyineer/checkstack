@@ -606,7 +606,9 @@ Use `resolveText` from `@checkstack/common` in pure helpers. See [Information ar
 
 ### Available Slots
 
-Core slots are available from `@checkstack/frontend-api`:
+Every slot in the platform (id, owning package, context type and a usage
+example) is listed in the generated [extension catalog](/checkstack/developer-guide/reference/extension-catalog/). Core slots are
+available from `@checkstack/frontend-api`:
 
 ```typescript
 import {

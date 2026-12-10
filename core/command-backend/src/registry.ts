@@ -133,6 +133,10 @@ export interface SearchProviderExtensionPoint {
   register(contribution: RegisterSearchProviderOptions): void;
 }
 
+/**
+ * Contribute commands, search results and settings pages to the command
+ * palette and the `command.findSettings` agent tool.
+ */
 export const searchProviderExtensionPoint =
   createExtensionPoint<SearchProviderExtensionPoint>(
     "command.searchProvider",

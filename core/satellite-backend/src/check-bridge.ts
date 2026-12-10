@@ -54,6 +54,10 @@ export interface SatelliteCheckBridgeRegistry {
   notifyAssignmentsChanged(): Promise<void>;
 }
 
+/**
+ * Supply the bridge that hands health-check assignments to satellites and
+ * ingests their results.
+ */
 export const satelliteCheckBridgeExtensionPoint =
   createExtensionPoint<SatelliteCheckBridgeRegistry>("satellite.checkBridge");
 

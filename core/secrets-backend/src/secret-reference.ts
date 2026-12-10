@@ -49,6 +49,10 @@ export interface SecretReferenceExtensionPoint {
   register(contributor: SecretReferenceContributor): void;
 }
 
+/**
+ * Report the `${{ secrets.NAME }}` references a plugin stores, so secret
+ * usage can be listed and checked before deletion.
+ */
 export const secretReferenceExtensionPoint =
   createExtensionPoint<SecretReferenceExtensionPoint>(
     "secrets.reference",

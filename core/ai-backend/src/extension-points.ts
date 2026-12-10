@@ -19,6 +19,10 @@ export interface AiToolExtensionPoint {
   ): void;
 }
 
+/**
+ * Register a hand-authored AI tool (a curated composite beyond the tools
+ * projected automatically from contract `ai` metadata).
+ */
 export const aiToolExtensionPoint = createExtensionPoint<AiToolExtensionPoint>(
   "ai.tool",
 );
@@ -34,6 +38,10 @@ export interface AiSkillExtensionPoint {
   register(skill: AiSkillDefinitionInput): void;
 }
 
+/**
+ * Contribute a builtin AI skill, a reusable prompt template shown in the chat
+ * skill picker.
+ */
 export const aiSkillExtensionPoint = createExtensionPoint<AiSkillExtensionPoint>(
   "ai.skill",
 );
@@ -51,6 +59,10 @@ export interface AiGuidanceExtensionPoint {
   register(section: AiGuidanceSection): void;
 }
 
+/**
+ * Contribute a domain guidance section (how to use a plugin's AI tools well)
+ * to the chat prompt, MCP instructions and `ai.getGuidance`.
+ */
 export const aiGuidanceExtensionPoint =
   createExtensionPoint<AiGuidanceExtensionPoint>("ai.guidance");
 

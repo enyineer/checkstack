@@ -78,6 +78,9 @@ export interface NotificationStrategyExtensionPoint {
   ): void;
 }
 
+/**
+ * Register a notification delivery strategy (email, chat, push, ...).
+ */
 export const notificationStrategyExtensionPoint =
   createExtensionPoint<NotificationStrategyExtensionPoint>(
     "notification.strategy"

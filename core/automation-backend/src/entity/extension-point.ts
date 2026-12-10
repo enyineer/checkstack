@@ -27,6 +27,10 @@ export interface EntityExtensionPoint {
   onEntityChanged: OnEntityChanged;
 }
 
+/**
+ * Define reactive entity kinds and subscribe to entity changes, the typed
+ * path to the automation engine's reactive state.
+ */
 export const entityExtensionPoint = createExtensionPoint<EntityExtensionPoint>(
   "automation.entity",
 );

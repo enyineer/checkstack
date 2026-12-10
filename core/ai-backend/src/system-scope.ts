@@ -21,6 +21,10 @@ export interface AiSystemScopeExtensionPoint {
   register(scope: AiSystemScope): void;
 }
 
+/**
+ * Supply the access rules that gate acting on a system, so system-scoped AI
+ * memories can be authorized without ai-backend importing the catalog.
+ */
 export const aiSystemScopeExtensionPoint =
   createExtensionPoint<AiSystemScopeExtensionPoint>("ai.systemScope");
 

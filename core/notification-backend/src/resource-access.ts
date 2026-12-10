@@ -87,6 +87,10 @@ export function createNotificationResourceAccessRegistry(): NotificationResource
   };
 }
 
+/**
+ * Register a resolver that decides who may receive or subscribe to
+ * notifications about a plugin's resource type.
+ */
 export const notificationResourceAccessExtensionPoint =
   createExtensionPoint<NotificationResourceAccessExtensionPoint>(
     "notification.resourceAccess",

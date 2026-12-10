@@ -87,6 +87,10 @@ export interface SecretBackendExtensionPoint {
   register(backend: SecretBackend): void;
 }
 
+/**
+ * Register a secret backend (built-in encrypted store, Vault, ...) that
+ * resolves secret values.
+ */
 export const secretBackendExtensionPoint =
   createExtensionPoint<SecretBackendExtensionPoint>(
     "secrets.backend",

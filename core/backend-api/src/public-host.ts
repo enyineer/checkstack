@@ -58,6 +58,10 @@ export interface PublicHostResolverExtensionPoint {
   register(resolver: PublicHostResolver): void;
 }
 
+/**
+ * Register a resolver that maps a custom-domain Host header to a public
+ * surface (for example a status page).
+ */
 export const publicHostResolverExtensionPoint =
   createExtensionPoint<PublicHostResolverExtensionPoint>(
     "core.publicHost",

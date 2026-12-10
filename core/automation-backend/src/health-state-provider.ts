@@ -50,6 +50,10 @@ export interface AutomationHealthStateExtensionPoint {
   register(provider: AutomationHealthStateProvider): void;
 }
 
+/**
+ * Supply the live health state that the automation sensing layer reads, so
+ * automation-backend needs no health-check import.
+ */
 export const automationHealthStateExtensionPoint =
   createExtensionPoint<AutomationHealthStateExtensionPoint>(
     "automation.healthState",

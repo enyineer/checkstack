@@ -25,6 +25,8 @@
     "check:migrations": "bun run scripts/migrate-generate.ts --check",
     "generate:sdk": "bun run scripts/generate-sdk.ts",
     "generate:sdk:check": "bun run scripts/generate-sdk.ts --check",
+    "generate:extension-catalog": "bun run scripts/generate-extension-catalog.ts",
+    "generate:extension-catalog:check": "bun run scripts/generate-extension-catalog.ts --check",
     "generate:docs-index": "bun run scripts/generate-docs-index.ts",
     "generate:docs-index:check": "bun run scripts/generate-docs-index.ts --check",
     "generate:export-snapshots": "bun run scripts/generate-export-snapshots.ts",

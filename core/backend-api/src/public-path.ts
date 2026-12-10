@@ -21,5 +21,9 @@ export interface PublicPathExtensionPoint {
   register(def: { pathPrefix: string }): void;
 }
 
+/**
+ * Declare a same-origin path prefix whose pages are public and render through
+ * the lean public bundle.
+ */
 export const publicPathExtensionPoint =
   createExtensionPoint<PublicPathExtensionPoint>("core.publicPath");

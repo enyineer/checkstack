@@ -34,6 +34,10 @@ export interface NotificationSubscriptionExtensionPoint {
   ): void;
 }
 
+/**
+ * Declare a notification subscription spec the plugin owns, once from its
+ * init.
+ */
 export const notificationSubscriptionExtensionPoint =
   createExtensionPoint<NotificationSubscriptionExtensionPoint>(
     "notification.subscription",

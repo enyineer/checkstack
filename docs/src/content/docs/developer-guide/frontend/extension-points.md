@@ -7,6 +7,9 @@ description: "Slot-based extension points that let plugins provide pluggable imp
 
 Extension points enable plugins to provide **pluggable implementations** for core functionality. They follow the **Strategy Pattern**, allowing different implementations to be swapped at runtime.
 
+> [!TIP]
+> Looking for a specific slot or extension point? The generated [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) lists every frontend slot and backend extension point with its id, owning package, context or interface and a usage example. It is rebuilt from the source with `bun run generate:extension-catalog`, so it never drifts.
+
 ## Core Concepts
 
 ### Extension Point
@@ -1164,6 +1167,9 @@ Contributions in the tree, as a reference:
 
 ## Creating Custom Extension Points
 
+> [!IMPORTANT]
+> Every exported `createSlot(...)` / `createExtensionPoint(...)` const needs a JSDoc comment whose first sentence says what the point is for. The [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) is generated from it, and `bun run generate:extension-catalog` (and CI) fails with the file and line of any definition that has none. After adding or changing a definition, run `bun run generate:extension-catalog`, then `bun run generate:docs-index`, and commit the result.
+
 ### Backend Extension Point
 
 ```typescript
@@ -1338,6 +1344,7 @@ describe("HTTP Health Check Strategy", () => {
 
 ## Next Steps
 
+- [Extension catalog](/checkstack/developer-guide/reference/extension-catalog/)
 - [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/)
 - [Frontend Plugin Development](/checkstack/developer-guide/frontend/plugins/)
 - [Versioned Configurations](/checkstack/developer-guide/backend/versioned-configs/)

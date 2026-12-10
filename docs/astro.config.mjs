@@ -141,6 +141,7 @@ export default defineConfig({
             { label: "Security", collapsed: true, items: [{ autogenerate: { directory: "developer-guide/security" } }] },
             { label: "Testing",  collapsed: true, items: [{ autogenerate: { directory: "developer-guide/testing" } }] },
             { label: "Tooling",  collapsed: true, items: [{ autogenerate: { directory: "developer-guide/tooling" } }] },
+            { label: "Reference", collapsed: true, items: [{ autogenerate: { directory: "developer-guide/reference" } }] },
             { label: "Examples", collapsed: true, items: [{ autogenerate: { directory: "developer-guide/examples" } }] },
           ],
         },

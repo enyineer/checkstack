@@ -145,5 +145,9 @@ export interface SystemHubExtensionPoint {
   register(contributor: SystemHubContributor): void;
 }
 
+/**
+ * Contribute a source to the system hub: the situation and recent-activity
+ * slices shown for a system.
+ */
 export const systemHubExtensionPoint =
   createExtensionPoint<SystemHubExtensionPoint>("catalog.systemHub");

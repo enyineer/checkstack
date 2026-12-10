@@ -58,6 +58,10 @@ export interface IntegrationProviderExtensionPoint {
   ): void;
 }
 
+/**
+ * Register an integration provider: connection metadata, dropdown resolvers
+ * and a connection test.
+ */
 export const integrationProviderExtensionPoint =
   createExtensionPoint<IntegrationProviderExtensionPoint>(
     "integration.provider",

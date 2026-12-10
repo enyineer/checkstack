@@ -166,7 +166,10 @@ export class SatelliteCapabilityRegistryImpl
 }
 
 /**
- * Extension point domain plugins register their capability handlers against.
+ * Register a satellite capability handler that ingests the telemetry a
+ * satellite forwards for one `kind` and builds the config pushed back to it.
+ * The satellite plugin implements this extension point; domain plugins register
+ * their handlers against it.
  * satellite-backend registers the concrete registry as its implementation in
  * `register()` (buffered), so load order does not matter.
  */
