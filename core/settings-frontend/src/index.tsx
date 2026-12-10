@@ -1,6 +1,6 @@
 import {
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
   SettingsShellSlot,
 } from "@checkstack/frontend-api";
 import { definePluginMetadata } from "@checkstack/common";
@@ -8,6 +8,8 @@ import { SettingsShell } from "./components/SettingsShell";
 
 /** The settings shell plugin. It owns no settings page and no route. */
 export const pluginMetadata = definePluginMetadata({ pluginId: "settings" });
+
+const ext = extensionScope(pluginMetadata);
 
 /**
  * Settings shell (Porcelain): wraps every page under `/settings` with
@@ -19,8 +21,8 @@ export const pluginMetadata = definePluginMetadata({ pluginId: "settings" });
 export const settingsPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   extensions: [
-    createSlotExtension(SettingsShellSlot, {
-      id: "settings.shell",
+    ext.slot(SettingsShellSlot, {
+      id: "shell",
       component: SettingsShell,
     }),
   ],
@@ -32,3 +34,4 @@ export {
   groupSettingsPages,
   resolveSettingsLocation,
 } from "./settings-route.logic";
+

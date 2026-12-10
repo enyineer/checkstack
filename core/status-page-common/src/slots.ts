@@ -165,13 +165,12 @@ export interface StatusPageScopeSourceMetadata {
  * page is a platform surface: it DEFINES this slot and stays ignorant of where
  * systems, groups and environments come from; the plugin that owns them (the
  * catalog) SUPPLIES a loader here. Contributions are concatenated in plugin
- * order. The extension's `component` is never rendered; pass
- * `component: () => null`.
+ * order. The extension has no component;
+ * contribute it with `ext.metadata(...)`.
  *
  * ```tsx
- * createSlotExtension(StatusPageScopeSourceSlot, {
- *   id: "catalog.status-page-scope-source",
- *   component: () => null,
+ * ext.metadata(StatusPageScopeSourceSlot, {
+ *   id: "status-page-scope-source",
  *   metadata: {
  *     loadScopeOptions: async ({ rpcApi }) => {
  *       const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});

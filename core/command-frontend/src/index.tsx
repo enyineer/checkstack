@@ -2,6 +2,7 @@ import { useEffect, useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   createFrontendPlugin,
+  extensionScope,
   TopBarSearchSlot,
   usePluginClient,
 } from "@checkstack/frontend-api";
@@ -12,6 +13,9 @@ import {
 } from "@checkstack/command-common";
 import { NavbarSearch } from "./components/NavbarSearch";
 
+const ext = extensionScope(pluginMetadata);
+
+
 // =============================================================================
 // PLUGIN
 // =============================================================================
@@ -20,11 +24,10 @@ export const commandPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [],
   extensions: [
-    {
-      id: "command.navbar.search",
-      slot: TopBarSearchSlot,
+    ext.slot(TopBarSearchSlot, {
+      id: "navbar.search",
       component: NavbarSearch,
-    },
+    }),
   ],
 });
 

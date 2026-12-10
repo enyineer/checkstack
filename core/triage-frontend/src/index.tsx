@@ -2,9 +2,8 @@ import {
   AppStatusSlot,
   HomeViewSlot,
   IaBadgeSlot,
-  ShellHeadlessSlot,
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
 } from "@checkstack/frontend-api";
 import { IaNodes } from "@checkstack/common";
 import { Tv } from "lucide-react";
@@ -14,8 +13,10 @@ import {
   triageRoutes,
   wallLinksSettingsPage,
 } from "@checkstack/triage-common";
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { triageTourContribution } from "@checkstack/triage-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /**
  * Home (`/`): the triage queue, the Home sidebar badge and the live favicon.
@@ -53,10 +54,10 @@ export const triagePlugin = createFrontendPlugin({
   settings: {
     pages: [{ descriptor: wallLinksSettingsPage, sectionLayout: "stack" }],
   },
+  tour: { contribution: triageTourContribution },
   extensions: [
-    tourChaptersExtension({ id: "triage.tour", contribution: triageTourContribution }),
-    createSlotExtension(HomeViewSlot, {
-      id: "triage.home-view",
+    ext.slot(HomeViewSlot, {
+      id: "home-view",
       metadata: {
         id: "triage",
         title: "Triage",
@@ -69,23 +70,23 @@ export const triagePlugin = createFrontendPlugin({
         })),
     }),
     // Headless: moves this browser's old Home choices to the server once.
-    createSlotExtension(ShellHeadlessSlot, {
-      id: "triage.shell.home-preferences-sync",
+    ext.headless({
+      id: "shell.home-preferences-sync",
       load: () =>
         import("./components/HomePreferencesSynchronizer").then((m) => ({
           default: m.HomePreferencesSynchronizer,
         })),
     }),
-    createSlotExtension(IaBadgeSlot, {
-      id: "triage.ia-badge.home",
+    ext.slot(IaBadgeSlot, {
+      id: "ia-badge.home",
       metadata: { node: IaNodes.home },
       load: () =>
         import("./components/HomeIssueBadge").then((m) => ({
           default: m.HomeIssueBadge,
         })),
     }),
-    createSlotExtension(AppStatusSlot, {
-      id: "triage.app-status.favicon",
+    ext.slot(AppStatusSlot, {
+      id: "app-status.favicon",
       // Headless: the worst status on the user's Home drives the favicon.
       load: () =>
         import("./components/TriageFaviconStatusSource").then((m) => ({

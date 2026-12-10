@@ -10,9 +10,8 @@ import {
 import { usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
 import {
-  getSubscriptionSubControls,
-  type SubscriptionSubControlsComponent,
-} from "./SubscriptionSubControlsRegistry";
+  useSubscriptionSubControls,
+} from "./SubscriptionSubControls";
 
 /**
  * Inheritance source enriched with display data. The row reveals these
@@ -80,9 +79,7 @@ export function SubscriptionRow({
   const toast = useToast();
   const [expanded, setExpanded] = React.useState(false);
 
-  const SubControls = getSubscriptionSubControls(specId) as
-    | SubscriptionSubControlsComponent<unknown>
-    | undefined;
+  const SubControls = useSubscriptionSubControls(specId);
 
   const inheritedActive = (inheritance ?? []).filter(
     (i) => inheritanceStatus?.[i.groupId],

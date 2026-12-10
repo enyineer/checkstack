@@ -329,7 +329,15 @@ export interface NavItemDecoratorMetadata {
 export const NavItemDecoratorSlot = createSlot<
   NavItemDecoratorContext,
   NavItemDecoratorMetadata
->("core.shell.nav-item.decorator");
+>("core.shell.nav-item.decorator", {
+  // Mounted once per Starred / Recent row: re-render only when the row or the
+  // (referentially stable) sibling list changes.
+  contextKey: ({ resourceType, resourceId, siblingIds }) => [
+    resourceType,
+    resourceId,
+    siblingIds,
+  ],
+});
 
 /**
  * One row a plugin adds to the command palette. Structurally a subset of

@@ -1,7 +1,6 @@
 import {
   createFrontendPlugin,
-  createSlotExtension,
-  ShellHeadlessSlot,
+  extensionScope,
 } from "@checkstack/frontend-api";
 import { AboutSectionsSlot } from "@checkstack/about-common";
 import {
@@ -15,6 +14,9 @@ import { AboutUsageReporting } from "./components/AboutUsageReporting";
 import { ClientErrorRecorder } from "./components/ClientErrorRecorder";
 import { ConsentGate } from "./components/ConsentGate";
 import { UiEventsRecorder } from "./components/UiEventsRecorder";
+
+const ext = extensionScope(pluginMetadata);
+
 
 export const usageReportingPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
@@ -38,26 +40,23 @@ export const usageReportingPlugin = createFrontendPlugin({
   },
   extensions: [
     // The consent step for a platform admin who has not decided yet.
-    {
-      id: "usage-reporting.shell.consent",
-      slot: ShellHeadlessSlot,
+    ext.headless({
+      id: "shell.consent",
       component: ConsentGate,
-    },
+    }),
     // Page-view counters (usage level and up). Inert otherwise.
-    {
-      id: "usage-reporting.shell.ui-events",
-      slot: ShellHeadlessSlot,
+    ext.headless({
+      id: "shell.ui-events",
       component: UiEventsRecorder,
-    },
+    }),
     // Error fingerprints (errors level). Inert otherwise.
-    {
-      id: "usage-reporting.shell.client-errors",
-      slot: ShellHeadlessSlot,
+    ext.headless({
+      id: "shell.client-errors",
       component: ClientErrorRecorder,
-    },
+    }),
     // "Usage reporting: <level>" on the About page.
-    createSlotExtension(AboutSectionsSlot, {
-      id: "usage-reporting.about.status",
+    ext.slot(AboutSectionsSlot, {
+      id: "about.status",
       metadata: { priority: 90 },
       component: AboutUsageReporting,
     }),

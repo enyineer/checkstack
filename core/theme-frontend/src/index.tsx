@@ -1,7 +1,6 @@
 import {
   createFrontendPlugin,
-  createSlotExtension,
-  ShellHeadlessSlot,
+  extensionScope,
   TopBarActionsSlot,
 } from "@checkstack/frontend-api";
 import {
@@ -14,10 +13,13 @@ import { NavbarThemeToggle } from "./components/NavbarThemeToggle";
 import { NavbarPerformanceToggle } from "./components/NavbarPerformanceToggle";
 import { UiPreferencesSynchronizer } from "./components/UiPreferencesSynchronizer";
 
+const ext = extensionScope(pluginMetadata);
+
 export {
   useUiPreferences,
   type UseUiPreferencesResult,
 } from "./hooks/useUiPreferences";
+
 
 export const themePlugin = createFrontendPlugin({
   metadata: pluginMetadata,
@@ -43,29 +45,27 @@ export const themePlugin = createFrontendPlugin({
   },
   extensions: [
     // Theme synchronizer - headless component that syncs theme from backend on load
-    {
-      id: "theme.shell.synchronizer",
-      slot: ShellHeadlessSlot,
+    ext.headless({
+      id: "shell.synchronizer",
       component: ThemeSynchronizer,
-    },
+    }),
     // UI preferences synchronizer - headless; applies the signed-in user's
     // server-stored density / reduce motion (one-time import of the old
     // localStorage values on first load)
-    {
-      id: "theme.shell.ui-preferences.synchronizer",
-      slot: ShellHeadlessSlot,
+    ext.headless({
+      id: "shell.ui-preferences.synchronizer",
       component: UiPreferencesSynchronizer,
-    },
+    }),
     // Signed-out visitors have no account menu or settings page, so they keep
     // a compact theme / reduce-motion control in the top bar. Both render
     // nothing for signed-in users.
-    createSlotExtension(TopBarActionsSlot, {
-      id: "theme.topbar.toggle",
+    ext.slot(TopBarActionsSlot, {
+      id: "topbar.toggle",
       metadata: { position: "account", priority: -20 },
       component: NavbarThemeToggle,
     }),
-    createSlotExtension(TopBarActionsSlot, {
-      id: "theme.topbar.performance.toggle",
+    ext.slot(TopBarActionsSlot, {
+      id: "topbar.performance.toggle",
       metadata: { position: "account", priority: -10 },
       component: NavbarPerformanceToggle,
     }),

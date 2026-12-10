@@ -1,6 +1,6 @@
 import {
   accessApiRef,
-  createSlotExtension,
+  extensionScope,
   useApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
@@ -20,8 +20,12 @@ import {
   HealthCheckApi,
   healthCheckAccess,
   healthcheckRoutes,
+  pluginMetadata,
 } from "@checkstack/healthcheck-common";
 import { addHealthCheckHref, checksTabState } from "./system-hub.logic";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /** Checks tab badge: the same query (and key) the tab body issues. */
 function useChecksTabState({ systemId }: SystemTabStateInput): SystemTabState {
@@ -52,8 +56,8 @@ function useAddHealthCheckAction({
 
 /** Every system hub contribution of the health check plugin. */
 export const healthCheckSystemHubExtensions = [
-  createSlotExtension(SystemTabsSlot, {
-    id: "healthcheck.system-tab.checks",
+  ext.slot(SystemTabsSlot, {
+    id: "system-tab.checks",
     // Heavy (drawer pulls the chart kit + history table): lazy.
     load: () =>
       import("./components/HealthCheckSystemOverview").then((m) => ({
@@ -79,8 +83,8 @@ export const healthCheckSystemHubExtensions = [
       }),
     },
   }),
-  createSlotExtension(SystemOverviewCardsSlot, {
-    id: "healthcheck.system-overview.checks",
+  ext.slot(SystemOverviewCardsSlot, {
+    id: "system-overview.checks",
     load: () =>
       import("./components/SystemChecksOverviewCard").then((m) => ({
         default: m.SystemChecksOverviewCard,
@@ -92,9 +96,8 @@ export const healthCheckSystemHubExtensions = [
       readAccess: healthCheckAccess.status,
     },
   }),
-  createSlotExtension(SystemActionsSlot, {
-    id: "healthcheck.system-action.add-check",
-    component: () => null,
+  ext.metadata(SystemActionsSlot, {
+    id: "system-action.add-check",
     metadata: {
       placement: "menu",
       priority: 10,

@@ -2,9 +2,8 @@ import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
 import { buildIncidentAutomationResolvers } from "./automation-options-resolvers";
 import {
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
   IaBadgeSlot,
-  ShellHeadlessSlot,
 } from "@checkstack/frontend-api";
 import { IaNodes } from "@checkstack/common";
 import {
@@ -21,20 +20,20 @@ import {
 import { AlertTriangle } from "lucide-react";
 import { incidentSystemHubExtensions } from "./system-hub";
 import { IncidentMentionRegistrar } from "./components/IncidentMentionRegistrar";
-import { registerIncidentMentions } from "./utils/mentions";
+import { incidentMention } from "./utils/mentions";
 import { SystemIncidentBadge } from "./components/SystemIncidentBadge";
 import { IncidentAccessMeta } from "./components/IncidentAccessMeta";
 import { IncidentsNavBadge } from "./components/IncidentsNavBadge";
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { incidentTourContribution } from "@checkstack/incident-common";
 
-// Registered at MODULE scope so every already-written incident mention
-// resolves as soon as this plugin loads - before, and independently of,
-// anything React renders. The search half installs later (see the registrar).
-registerIncidentMentions();
+const ext = extensionScope(pluginMetadata);
+
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
+  // Routing half of the mention provider; the search half installs from
+  // `IncidentMentionRegistrar`.
+  mentions: [incidentMention],
   routes: [
     {
       // The ONE incidents page. Read-gated, so it shows logged-out
@@ -74,36 +73,33 @@ export default createFrontendPlugin({
       manageCapability: { objectType: incidentResourceTypes.incident },
     },
   ],
-  // No APIs needed - components use usePluginClient() directly
-  apis: [],
+  tour: { contribution: incidentTourContribution },
   extensions: [
-    tourChaptersExtension({ id: "incident.tour", contribution: incidentTourContribution }),
     // Open-incident count on the Incidents sidebar entry.
-    createSlotExtension(IaBadgeSlot, {
-      id: "incident.nav-badge.open",
+    ext.slot(IaBadgeSlot, {
+      id: "nav-badge.open",
       component: IncidentsNavBadge,
       metadata: { node: IaNodes.incidents },
     }),
     // Incident's own detail slot, filled with auth's generic ResourceManagedBy
     // here so auth-frontend (platform) never imports the incident domain.
-    createSlotExtension(IncidentDetailsSlot, {
-      id: "incident.access-meta",
+    ext.slot(IncidentDetailsSlot, {
+      id: "access-meta",
       component: IncidentAccessMeta,
     }),
-    createSlotExtension(AutomationOptionsResolverSlot, {
-      id: "incident.automation-options-resolvers",
-      component: () => null,
+    ext.metadata(AutomationOptionsResolverSlot, {
+      id: "automation-options-resolvers",
       metadata: { buildResolvers: buildIncidentAutomationResolvers },
     }),
     // Mounted once by the shell (ShellHeadlessSlot), NOT on a per-row slot:
     // this is a headless singleton that issues one query, and a per-row slot
     // would mount (and query) once per visible system.
-    createSlotExtension(ShellHeadlessSlot, {
-      id: "incident.mention-registrar",
+    ext.headless({
+      id: "mention-registrar",
       component: IncidentMentionRegistrar,
     }),
-    createSlotExtension(SystemStateBadgesSlot, {
-      id: "incident.system-incident-badge",
+    ext.slot(SystemStateBadgesSlot, {
+      id: "system-incident-badge",
       component: SystemIncidentBadge,
     }),
     // System hub: Incidents tab, open-incidents Overview card and the

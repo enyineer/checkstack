@@ -1,6 +1,6 @@
 import {
   accessApiRef,
-  createSlotExtension,
+  extensionScope,
   useApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
@@ -20,8 +20,12 @@ import {
   DependencyApi,
   dependencyAccess,
   dependencyRoutes,
+  pluginMetadata,
 } from "@checkstack/dependency-common";
 import { addDependencyHref } from "./system-hub.logic";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /**
  * Dependencies tab badge: the system's edges in both directions. Same query
@@ -69,8 +73,8 @@ function useAddDependencyAction({
 
 /** Every system hub contribution of the dependency plugin. */
 export const dependencySystemHubExtensions = [
-  createSlotExtension(SystemTabsSlot, {
-    id: "dependency.system-tab.dependencies",
+  ext.slot(SystemTabsSlot, {
+    id: "system-tab.dependencies",
     load: () =>
       import("./components/SystemDependenciesTab").then((m) => ({
         default: m.SystemDependenciesTab,
@@ -94,9 +98,8 @@ export const dependencySystemHubExtensions = [
       }),
     },
   }),
-  createSlotExtension(SystemActionsSlot, {
-    id: "dependency.system-action.add-dependency",
-    component: () => null,
+  ext.metadata(SystemActionsSlot, {
+    id: "system-action.add-dependency",
     metadata: {
       placement: "menu",
       priority: 8,
@@ -104,8 +107,8 @@ export const dependencySystemHubExtensions = [
       useAction: useAddDependencyAction,
     },
   }),
-  createSlotExtension(SystemRailSectionsSlot, {
-    id: "dependency.system-rail.depends-on",
+  ext.slot(SystemRailSectionsSlot, {
+    id: "system-rail.depends-on",
     load: () =>
       import("./components/DependsOnRailSection").then((m) => ({
         default: m.DependsOnRailSection,

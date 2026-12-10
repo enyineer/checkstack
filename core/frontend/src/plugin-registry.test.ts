@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach } from "bun:test";
-import { pluginRegistry, createSlot } from "@checkstack/frontend-api";
+import {
+  pluginRegistry,
+  createSlot,
+  createSlotExtension,
+} from "@checkstack/frontend-api";
 import { FrontendPlugin } from "@checkstack/frontend-api";
 import { createRoutes, IaNodes } from "@checkstack/common";
 import React from "react";
@@ -31,11 +35,10 @@ describe("PluginRegistry", () => {
   const mockPlugin: FrontendPlugin = {
     metadata: { pluginId: "test" },
     extensions: [
-      {
+      createSlotExtension(slotA, {
         id: "extension-1",
-        slot: slotA,
         component: () => React.createElement("div", null, "Hello"),
-      },
+      }),
     ],
     routes: [
       {
@@ -83,22 +86,20 @@ describe("PluginRegistry", () => {
     const pluginA: FrontendPlugin = {
       metadata: { pluginId: "plugin-a" },
       extensions: [
-        {
+        createSlotExtension(sharedSlot, {
           id: "ext-a",
-          slot: sharedSlot,
           component: () => React.createElement("div", null, "A"),
-        },
+        }),
       ],
     };
 
     const pluginB: FrontendPlugin = {
       metadata: { pluginId: "plugin-b" },
       extensions: [
-        {
+        createSlotExtension(sharedSlot, {
           id: "ext-b",
-          slot: sharedSlot,
           component: () => React.createElement("div", null, "B"),
-        },
+        }),
       ],
     };
 

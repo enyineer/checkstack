@@ -22,7 +22,6 @@ import { StatusAnnouncementsWidget } from "./components/StatusAnnouncementsWidge
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [],
-  apis: [],
   extensions: [
     defineStatusWidgetRenderer({
       pluginMetadata,

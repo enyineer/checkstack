@@ -1,8 +1,7 @@
 import {
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
   HomeTopSlot,
-  ShellHeadlessSlot,
   ShellRightPanelSlot,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
@@ -11,7 +10,6 @@ import {
   pluginMetadata,
   tipsAppearanceSection,
   tipsTourContribution,
-  tourChaptersExtension,
 } from "@checkstack/tips-common";
 import { TipsSynchronizer } from "./components/TipsSynchronizer";
 import { HelpMenuItems } from "./components/HelpMenuItems";
@@ -19,8 +17,10 @@ import { TourController } from "./tour/TourController";
 import { TourWelcomeCard } from "./tour/TourWelcomeCard";
 import { guardTour } from "./tour/TourErrorBoundary";
 
+const ext = extensionScope(pluginMetadata);
+
 const GuardedTourController = guardTour<unknown>({ Component: TourController, label: "controller" });
-const GuardedTourWelcomeCard = guardTour<undefined>({ Component: TourWelcomeCard, label: "welcome card" });
+const GuardedTourWelcomeCard = guardTour<unknown>({ Component: TourWelcomeCard, label: "welcome card" });
 
 export { Tip } from "./components/Tip";
 export type { TipProps } from "./components/Tip";
@@ -31,6 +31,7 @@ export type {
   UseTipStateOptions,
   UseTipStateResult,
 } from "./hooks/useTipState";
+
 export { tourAnchor } from "./tour/anchor";
 export { useOpenTour } from "./tour/useOpenTour";
 export type { TipGate } from "./components/TipGateResolver";
@@ -51,31 +52,26 @@ export const tipsPlugin = createFrontendPlugin({
       },
     ],
   },
+  tour: { contribution: tipsTourContribution },
   extensions: [
     // The platform-owned "First steps" chapter; feature plugins add its steps.
-    tourChaptersExtension({
-      id: "tips.tour",
-      contribution: tipsTourContribution,
-    }),
-    {
-      id: "tips.shell.synchronizer",
-      slot: ShellHeadlessSlot,
+    ext.headless({
+      id: "shell.synchronizer",
       component: TipsSynchronizer,
-    },
-    {
+    }),
+    ext.headless({
       // Access probes for every chapter gate + the "new for you" prompt.
-      id: "tips.shell.tour",
-      slot: ShellHeadlessSlot,
+      id: "shell.tour",
       component: GuardedTourController,
-    },
-    createSlotExtension(HomeTopSlot, {
-      id: "tips.home.tour-welcome",
+    }),
+    ext.slot(HomeTopSlot, {
+      id: "home.tour-welcome",
       component: GuardedTourWelcomeCard,
     }),
     // Opened from the Help menu, the Home card, the prompt or a link
     // (`?panel=tour&chapter=<id>`), so it has no top bar toggle.
-    createSlotExtension(ShellRightPanelSlot, {
-      id: "tips.shell.tour-panel",
+    ext.slot(ShellRightPanelSlot, {
+      id: "shell.tour-panel",
       metadata: {
         id: "tour",
         label: "Tour",
@@ -87,13 +83,12 @@ export const tipsPlugin = createFrontendPlugin({
           default: guardTour({ Component: m.TourPanel, label: "panel" }),
         })),
     }),
-    {
+    ext.slot(UserMenuItemsSlot, {
       // Account menu order (fixed priorities, independent of plugin load
       // order): Settings 10, Help 40, About 50, Sign out 100.
-      id: "tips.user-menu.help",
-      slot: UserMenuItemsSlot,
+      id: "user-menu.help",
       metadata: { priority: 40 },
       component: HelpMenuItems,
-    },
+    }),
   ],
 });

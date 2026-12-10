@@ -1,11 +1,14 @@
-import { createSlotExtension, usePluginClient } from "@checkstack/frontend-api";
+import { extensionScope, usePluginClient } from "@checkstack/frontend-api";
 import {
   SystemTabIds,
   SystemTabSectionsSlot,
   type SystemTabState,
   type SystemTabStateInput,
 } from "@checkstack/catalog-common";
-import { TracestreamApi, tracestreamAccess } from "@checkstack/tracestream-common";
+import { pluginMetadata, TracestreamApi, tracestreamAccess } from "@checkstack/tracestream-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /**
  * Section state for the hub's Signals tab: the traces streams linked to the
@@ -24,8 +27,8 @@ function useTracesSectionState({
 
 /** The traces section of the system hub's Signals tab. */
 export const tracestreamSystemHubExtensions = [
-  createSlotExtension(SystemTabSectionsSlot, {
-    id: "tracestream.system-tab-section.traces",
+  ext.slot(SystemTabSectionsSlot, {
+    id: "system-tab-section.traces",
     load: () =>
       import("./components/TraceSystemLinksCard").then((m) => ({
         default: m.TraceSystemLinksCard,

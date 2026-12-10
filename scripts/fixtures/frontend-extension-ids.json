@@ -38,6 +38,9 @@
     "healthcheck.config.ide.panel": [
       "anomaly.config-ide.panel"
     ],
+    "notification.subscription-sub-controls": [
+      "anomaly.subscription-sub-controls.system"
+    ],
     "plugin.catalog.browse-data-boundary": [
       "anomaly.catalog.browse-anomaly-data"
     ],
@@ -85,6 +88,10 @@
     ],
     "core.shell.topbar.scope": [
       "catalog.topbar.environment"
+    ],
+    "notification.subject-kind": [
+      "catalog.subject-kind.group",
+      "catalog.subject-kind.system"
     ],
     "plugin.catalog.browse-data-boundary": [
       "catalog.browse-subscription-status"
@@ -393,7 +400,7 @@
   },
   "statuspage": {
     "tips.tour.chapters": [
-      "status-page.tour"
+      "statuspage.tour"
     ]
   },
   "telemetry": {

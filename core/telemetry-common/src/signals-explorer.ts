@@ -430,8 +430,8 @@ export function needsFilterOptions({
  * One tab of the Signals explorer. Contributed by a stream plugin.
  *
  * @example
- * createSlotExtension(SignalsExplorerTabSlot, {
- *   id: "logstream.signals-tab",
+ * ext.slot(SignalsExplorerTabSlot, {
+ *   id: "signals-tab",
  *   metadata: {
  *     kind: "logs",
  *     label: "Logs",

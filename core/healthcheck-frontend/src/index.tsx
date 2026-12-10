@@ -4,7 +4,7 @@ import {
   IaLandingStatSlot,
   NavItemDecoratorSlot,
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
 } from "@checkstack/frontend-api";
 import { Activity } from "lucide-react";
 import { NavItemHealthDecorator } from "./components/NavItemHealthDecorator";
@@ -36,10 +36,11 @@ import {
 } from "@checkstack/healthcheck-common";
 import {
   FIRST_STEPS_CHAPTER_ID,
-  tourChaptersExtension,
 } from "@checkstack/tips-common";
 import { useHasAssignedCheck } from "./first-steps-done";
 import { healthcheckTourContribution } from "@checkstack/healthcheck-common";
+
+const ext = extensionScope(pluginMetadata);
 
 // Export slot definitions for other plugins to use
 export {
@@ -63,6 +64,7 @@ export {
   type ConfigOptionsResolverFactory,
   type ConfigOptionsResolverMetadata,
 } from "./components/editor/options-resolvers";
+
 
 // Export hooks for reusable data fetching
 export { useHealthCheckData } from "./hooks";
@@ -175,41 +177,37 @@ export default createFrontendPlugin({
       },
     },
   ],
-  // No APIs needed - components use usePluginClient() directly
-  apis: [],
+  tour: {
+    contribution: healthcheckTourContribution,
+        stepDone: {
+          [`${FIRST_STEPS_CHAPTER_ID}/attach-check`]: useHasAssignedCheck,
+        },
+  },
   extensions: [
-    tourChaptersExtension({
-      id: "healthcheck.tour",
-      contribution: healthcheckTourContribution,
-      stepDone: {
-        [`${FIRST_STEPS_CHAPTER_ID}/attach-check`]: useHasAssignedCheck,
-      },
-    }),
-    createSlotExtension(IaLandingStatSlot, {
-      id: "healthcheck.landing.failing-count",
+    ext.slot(IaLandingStatSlot, {
+      id: "landing.failing-count",
       component: HealthCheckLandingStat,
       metadata: { routeIds: [healthcheckRoutes.routes.config.id] },
     }),
     // Status glyph before a starred / recent system in the sidebar.
-    createSlotExtension(NavItemDecoratorSlot, {
-      id: "healthcheck.nav-item.system-health",
+    ext.slot(NavItemDecoratorSlot, {
+      id: "nav-item.system-health",
       component: NavItemHealthDecorator,
       metadata: { resourceType: catalogResourceTypes.system },
     }),
     // System dashboard data sources (dashboards plugin slot).
     healthMetricsDataSource,
     healthStatusDataSource,
-    createSlotExtension(AutomationOptionsResolverSlot, {
-      id: "healthcheck.automation-options-resolvers",
-      component: () => null,
+    ext.metadata(AutomationOptionsResolverSlot, {
+      id: "automation-options-resolvers",
       metadata: { buildResolvers: buildHealthCheckAutomationResolvers },
     }),
-    createSlotExtension(SystemStateBadgesSlot, {
-      id: "healthcheck.system-health-badge",
+    ext.slot(SystemStateBadgesSlot, {
+      id: "system-health-badge",
       component: SystemHealthBadge,
     }),
-    createSlotExtension(CatalogBrowseHealthSlot, {
-      id: "healthcheck.catalog.browse-health",
+    ext.slot(CatalogBrowseHealthSlot, {
+      id: "catalog.browse-health",
       // Lazy: only loads when the catalog browse/manage view mounts the slot.
       load: () =>
         import("./components/CatalogBrowseHealthFiller").then((m) => ({
@@ -218,15 +216,15 @@ export default createFrontendPlugin({
     }),
     // System hub: Checks tab, Overview card and "Add health check".
     ...healthCheckSystemHubExtensions,
-    createSlotExtension(CatalogSystemActionsSlot, {
-      id: "healthcheck.catalog.system-actions",
+    ext.slot(CatalogSystemActionsSlot, {
+      id: "catalog.system-actions",
       component: SystemHealthCheckAssignment,
     }),
     // Bulk-fills the catalog browse/manage tree so the per-row health-check
     // action reads its gate + assigned-count from context once, instead of each
     // row running two access hooks + a counts query (the Systems tab lag).
-    createSlotExtension(CatalogBrowseDataBoundarySlot, {
-      id: "healthcheck.catalog.browse-healthcheck-data",
+    ext.slot(CatalogBrowseDataBoundarySlot, {
+      id: "catalog.browse-healthcheck-data",
       component: CatalogBrowseHealthCheckDataFiller,
     }),
     // Auto-generated charts based on schema metadata
@@ -234,8 +232,8 @@ export default createFrontendPlugin({
     // Health check's own config detail slot, filled with auth's generic
     // ResourceManagedBy here so auth-frontend (platform) never imports the
     // health-check domain.
-    createSlotExtension(HealthCheckConfigDetailsSlot, {
-      id: "healthcheck.config-access-meta",
+    ext.slot(HealthCheckConfigDetailsSlot, {
+      id: "config-access-meta",
       component: HealthCheckConfigAccessMeta,
     }),
   ],

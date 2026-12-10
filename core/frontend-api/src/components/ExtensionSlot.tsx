@@ -4,12 +4,11 @@ import type { SlotDefinition } from "../slots";
 import { useSlotExtensions } from "../use-slot-extensions";
 import { getLazyContribution } from "./LazyContribution";
 import {
-  slotContextEquals,
   slotContextUnchanged,
   warnOnUnstableSlotContext,
 } from "../slot-context";
 
-export { slotContextEquals };
+export { slotContextEquals } from "../slot-context";
 
 /**
  * Render a single extension's UI, handling both contribution kinds: an eager

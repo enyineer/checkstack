@@ -7,7 +7,6 @@ import {
   statusPageAccess,
   statusPageResourceTypes,
 } from "@checkstack/status-page-common";
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { statusPageTourContribution } from "@checkstack/status-page-common";
 
 // Re-exported for the separate custom-domain public bundle (core/frontend's
@@ -29,7 +28,7 @@ export {
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  extensions: [tourChaptersExtension({ id: "status-page.tour", contribution: statusPageTourContribution })],
+  tour: { contribution: statusPageTourContribution },
   routes: [
     {
       route: statusPageRoutes.routes.list,

@@ -1,7 +1,7 @@
 import { useAllIncidents } from "./use-all-incidents";
 import {
   accessApiRef,
-  createSlotExtension,
+  extensionScope,
   useApi,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
@@ -16,7 +16,7 @@ import {
   type SystemTabState,
   type System,
 } from "@checkstack/catalog-common";
-import { incidentAccess, incidentRoutes } from "@checkstack/incident-common";
+import { pluginMetadata, incidentAccess, incidentRoutes } from "@checkstack/incident-common";
 import { IncidentApi } from "./api";
 import {
   incidentsTabState,
@@ -25,6 +25,9 @@ import {
   systemIncidentsQueryInput,
   declareIncidentHref,
 } from "./system-hub.logic";
+
+const ext = extensionScope(pluginMetadata);
+
 
 
 /** Incidents tab badge: the same query (and key) the tab body issues. */
@@ -92,8 +95,8 @@ function useDeclareIncidentMenu({
 
 /** Every system hub contribution of the incident plugin. */
 export const incidentSystemHubExtensions = [
-  createSlotExtension(SystemTabsSlot, {
-    id: "incident.system-tab.incidents",
+  ext.slot(SystemTabsSlot, {
+    id: "system-tab.incidents",
     load: () =>
       import("./components/SystemIncidentsTab").then((m) => ({
         default: m.SystemIncidentsTab,
@@ -112,8 +115,8 @@ export const incidentSystemHubExtensions = [
       }),
     },
   }),
-  createSlotExtension(SystemOverviewCardsSlot, {
-    id: "incident.system-overview.open-incidents",
+  ext.slot(SystemOverviewCardsSlot, {
+    id: "system-overview.open-incidents",
     load: () =>
       import("./components/SystemOpenIncidentsCard").then((m) => ({
         default: m.SystemOpenIncidentsCard,
@@ -125,9 +128,8 @@ export const incidentSystemHubExtensions = [
       readAccess: incidentAccess.incident.read,
     },
   }),
-  createSlotExtension(SystemActionsSlot, {
-    id: "incident.system-action.open-incident",
-    component: () => null,
+  ext.metadata(SystemActionsSlot, {
+    id: "system-action.open-incident",
     metadata: {
       placement: "primary",
       priority: 100,
@@ -135,9 +137,8 @@ export const incidentSystemHubExtensions = [
       useAction: useOpenIncidentAction,
     },
   }),
-  createSlotExtension(SystemActionsSlot, {
-    id: "incident.system-action.declare-primary",
-    component: () => null,
+  ext.metadata(SystemActionsSlot, {
+    id: "system-action.declare-primary",
     metadata: {
       placement: "primary",
       priority: 50,
@@ -145,9 +146,8 @@ export const incidentSystemHubExtensions = [
       useAction: useDeclareIncidentPrimary,
     },
   }),
-  createSlotExtension(SystemActionsSlot, {
-    id: "incident.system-action.declare",
-    component: () => null,
+  ext.metadata(SystemActionsSlot, {
+    id: "system-action.declare",
     metadata: {
       placement: "menu",
       priority: 10,
