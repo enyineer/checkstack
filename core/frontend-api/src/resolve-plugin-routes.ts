@@ -110,8 +110,11 @@ function pageRoutes({
     ...(scope === undefined ? {} : { scope }),
   });
 
+  // Sections other plugins contribute to this page are searchable
+  // sub-features of it too (command palette, settings search).
+  const pageRoute = withContributedSections({ route: set.page, contributed });
   const routes: PluginRoute[] = [
-    make({ route: set.page, load: registration.load, gate: pageGate }),
+    make({ route: pageRoute, load: registration.load, gate: pageGate }),
     ...(set.section === undefined
       ? []
       : [make({ route: set.section, load: registration.load, gate: pageGate })]),
@@ -184,4 +187,24 @@ function contributedRoute({
     gate: contribution.section.gate,
     ...(registration.scope === undefined ? {} : { scope: registration.scope }),
   };
+}
+
+function withContributedSections({
+  route,
+  contributed,
+}: {
+  route: RouteDefinition;
+  contributed: readonly { id: string; label: string; keywords?: readonly string[] }[];
+}): RouteDefinition {
+  if (contributed.length === 0 || route.ia === undefined || !("parent" in route.ia)) return route;
+  const own = route.ia.sections ?? [];
+  const known = new Set(own.map((section) => section.id));
+  const extra = contributed
+    .filter((section) => !known.has(section.id))
+    .map((section) => ({
+      id: section.id,
+      label: section.label,
+      ...(section.keywords === undefined ? {} : { keywords: section.keywords }),
+    }));
+  return { ...route, ia: { ...route.ia, sections: [...own, ...extra] } };
 }

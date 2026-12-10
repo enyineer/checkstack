@@ -50,10 +50,10 @@ You never hand-write a `RouteSpec` for a settings page. The descriptor produces 
 
 | Route | Path | Key |
 | --- | --- | --- |
-| Page | `/settings/<id>` | `routes.page`, default the page id in camelCase |
-| Section deep link | `/settings/<id>/:section` | `routes.section`, default `<page key>Section` |
+| Page | `/settings/` plus the page id, e.g. `/settings/access` | `routes.page`, default the page id in camelCase |
+| Section deep link | the page path plus `/:section`, e.g. `/settings/access/:section` | `routes.section`, default `<page key>Section` |
 | Dedicated section page | `/settings/<id>/<section id>` | `section.route.key` |
-| Sub-page | `/settings/<id><path>` | `subRoutes[].key` |
+| Sub-page | the page path plus the sub-route's `path`, e.g. `/settings/secrets/:name` | `subRoutes[].key` |
 
 Route ids are stored (starred pages, findability counters), so a page that already shipped keeps its keys through `routes`, `section.route` and `subRoutes[].key`; a new page needs none. `legacy` on `routes`, `section.route` and each sub-route lists the old absolute paths that redirect there.
 
@@ -139,7 +139,7 @@ A host-owned core feature without a backend plugin (api-docs, the plugin manager
 
 ## Render it in the frontend
 
-Register the same descriptor on the frontend plugin together with the page body. There is no `routes` entry: the routes come from the descriptor. `load` is the page body, rendered at `/settings/<id>` and `/settings/<id>/:section`. Pick a section layout: `tabs` (one section at a time, each with its own URL) or `stack` (all visible sections on one scrolling page).
+Register the same descriptor on the frontend plugin together with the page body. There is no `routes` entry: the routes come from the descriptor. `load` is the page body, rendered at the page path and its `/:section` deep link (for example `/settings/access` and `/settings/access/:section`). Pick a section layout: `tabs` (one section at a time, each with its own URL) or `stack` (all visible sections on one scrolling page).
 
 ```ts
 import { createFrontendPlugin } from "@checkstack/frontend-api";
@@ -216,7 +216,7 @@ A page may own sub-routes below its path that are not sections, such as `/settin
 A contributed section is addressed by the target page id, so the contributor never imports the page owner. Two shapes:
 
 - **With `load` and no route**: the frontend registration carries a lazy component, and the host page renders it through `<SettingsContributedSections pageId="..." />`. Example: the cache plugin's Cache section on Queue and cache, and the Tips section on Appearance.
-- **With `section.route`**: the section owns its own route at `/settings/<page>/<section>`, and its `load` is the body of that page. The route is placed under the host page's route; it is dropped when the host page is not registered. The section's page component uses `SettingsPageLayout` with the host page's title, so the tabs stay the same. Example: the stream lists on Telemetry and the kind registry on Developer tools.
+- **With `section.route`**: the section owns its own route below the page path (for example `/settings/telemetry/log-streams`), and its `load` is the body of that page. The route is placed under the host page's route; it is dropped when the host page is not registered. The section's page component uses `SettingsPageLayout` with the host page's title, so the tabs stay the same. Example: the stream lists on Telemetry and the kind registry on Developer tools.
 
 Register the contribution on the backend too (`registerSearchProvider({ settings: { sections: [...] } })`). The registry drops a section whose page is not registered.
 

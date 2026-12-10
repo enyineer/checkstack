@@ -54,6 +54,9 @@ async function loadRouteModel(): Promise<RouteModel> {
   for (const pattern of [
     "core/*-common/src/routes.ts",
     "plugins/*-common/src/routes.ts",
+    // Settings section contributions to another plugin's page.
+    "core/*-common/src/settings.ts",
+    "plugins/*-common/src/settings.ts",
   ]) {
     for await (const relative of new Glob(pattern).scan({ cwd: ROOT })) {
       modules.push({

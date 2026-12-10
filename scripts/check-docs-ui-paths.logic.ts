@@ -430,8 +430,57 @@ export function collectRouteModel({
   return {
     patterns: dedupeBy({ list: patterns, key: (pattern) => pattern.path }),
     legacy: dedupeBy({ list: legacy, key: (entry) => entry.path }),
-    breadcrumbs: buildBreadcrumbLabels({ routes }),
+    breadcrumbs: buildBreadcrumbLabels({
+      routes: withContributedSections({ routes, modules }),
+    }),
   };
+}
+
+interface SectionContribution {
+  pageId: string;
+  section: { id: string; label: string };
+}
+
+function isSectionContribution(value: unknown): value is SectionContribution {
+  return (
+    isRecord(value) &&
+    typeof value.pageId === "string" &&
+    isRecord(value.section) &&
+    typeof value.section.id === "string" &&
+    typeof value.section.label === "string"
+  );
+}
+
+/**
+ * Add the settings sections other plugins contribute to a page (exported
+ * `{ pageId, section }` contributions) to that page route's `ia.sections`,
+ * the way the shell's route resolver does, so "Settings > ... > <section>"
+ * phrases resolve.
+ */
+function withContributedSections({
+  routes,
+  modules,
+}: {
+  routes: readonly ModuleRoute[];
+  modules: ReadonlyArray<{ exports: Record<string, unknown> }>;
+}): ModuleRoute[] {
+  const byPage = new Map<string, { id: string; label: string }[]>();
+  for (const { exports } of modules) {
+    for (const value of Object.values(exports)) {
+      if (!isSectionContribution(value)) continue;
+      const list = byPage.get(value.pageId) ?? [];
+      list.push({ id: value.section.id, label: value.section.label });
+      byPage.set(value.pageId, list);
+    }
+  }
+  return routes.map((route) => {
+    const extra = byPage.get(route.fullPath.replace(/^\/settings\//, ""));
+    if (extra === undefined || route.ia === undefined || !("parent" in route.ia)) {
+      return route;
+    }
+    const own = route.ia.sections ?? [];
+    return { ...route, ia: { ...route.ia, sections: [...own, ...extra] } };
+  });
 }
 
 function dedupeBy<T>({

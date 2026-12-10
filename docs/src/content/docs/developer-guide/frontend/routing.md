@@ -133,7 +133,7 @@ Give a feature one sidebar entry. Do not add a second "Manage X" entry next to a
 
 ## Settings pages synthesize their routes
 
-A configuration page is not a route spec. You declare a settings descriptor with `defineSettingsPage` and the routes (`/settings/<id>`, `/settings/<id>/:section`, dedicated section pages and sub-pages) are derived from it, together with their IA placement, label, icon, order, keywords, legacy paths and gate. In the common package, expose them with `settingsRouteMap`:
+A configuration page is not a route spec. You declare a settings descriptor with `defineSettingsPage` and the routes (the page at `/settings/` plus its id, for example `/settings/secrets`, a section deep link such as `/settings/access/:section`, dedicated section pages and sub-pages) are derived from it, together with their IA placement, label, icon, order, keywords, legacy paths and gate. In the common package, expose them with `settingsRouteMap`:
 
 ```ts
 // your-plugin-common/src/routes.ts

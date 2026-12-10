@@ -54,7 +54,8 @@ function isBareParamPath(path: string): boolean {
 }
 
 function relativePath(...segments: string[]): string {
-  return `/${segments.map((segment) => segment.replaceAll(/^\/+|\/+$/g, "")).filter(Boolean).join("/")}`;
+  // Split rather than trim with a regex: linear on any input (CodeQL ReDoS).
+  return `/${segments.flatMap((segment) => segment.split("/")).filter(Boolean).join("/")}`;
 }
 
 /** The route set of a settings page (pure; no registry needed). */
@@ -87,6 +88,13 @@ export function settingsRoutes(page: SettingsPageDescriptor): SettingsRouteSet {
         order: page.order ?? 0,
         icon: page.icon,
         ...(page.keywords === undefined ? {} : { keywords: page.keywords }),
+        // The page's own sections are searchable sub-features (palette,
+        // settings search, docs location check), as hand-written routes had.
+        sections: page.sections.map((section) => ({
+          id: section.id,
+          label: section.label,
+          ...(section.keywords === undefined ? {} : { keywords: section.keywords }),
+        })),
       },
     },
   });
