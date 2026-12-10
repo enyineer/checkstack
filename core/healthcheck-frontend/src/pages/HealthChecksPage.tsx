@@ -35,10 +35,11 @@ import {
   useConfirm,
   ListEmptyState,
   PageLayout,
-  QueryErrorState,
   TabPanel,
   Tabs,
   useDataTableFilters,
+  QueryBoundary,
+  type QueryBoundaryQuery,
 } from "@checkstack/ui";
 import { Plus, ExternalLink, Sparkles } from "lucide-react";
 import { resolveRoute, APP_DOC_SLUGS, docsPath } from "@checkstack/common";
@@ -497,29 +498,16 @@ const HealthChecksPageContent = ({
         }
       />
 
-      {(systemFilterActive
-        ? systemConfigsQuery.isLoading
-        : configurationsQuery.isLoading) ? (
-        <HealthCheckListSkeleton />
-      ) : (
-          systemFilterActive
-            ? systemConfigsQuery.isError
-            : configurationsQuery.isError
-        ) ? (
-        <QueryErrorState
-          error={
-            systemFilterActive
-              ? systemConfigsQuery.error
-              : configurationsQuery.error
-          }
-          onRetry={() =>
-            void (systemFilterActive
-              ? systemConfigsQuery.refetch()
-              : configurationsQuery.refetch())
-          }
-          resource="health checks"
-        />
-      ) : !systemFilterActive && configurations.length === 0 ? (
+      <QueryBoundary
+        query={
+          (systemFilterActive
+            ? systemConfigsQuery
+            : configurationsQuery) as QueryBoundaryQuery<unknown>
+        }
+        resource="health checks"
+        loading={<HealthCheckListSkeleton />}
+        isEmpty={() => !systemFilterActive && configurations.length === 0}
+        empty={
         <ListEmptyState
           resource="health checks"
           description="The quickest way to start is the guided setup: name a system, paste a URL, and we create and start monitoring it for you."
@@ -531,7 +519,9 @@ const HealthChecksPageContent = ({
             ) : undefined
           }
         />
-      ) : (
+        }
+      >
+        {() => (
         <div className="flex flex-col gap-4">
           <HealthCheckList
             // The FULL set: the table owns search, strategy and status. Only the
@@ -566,7 +556,8 @@ const HealthChecksPageContent = ({
             }
           />
         </div>
-      )}
+        )}
+      </QueryBoundary>
       </TabPanel>
 
       <FirstCheckWizard

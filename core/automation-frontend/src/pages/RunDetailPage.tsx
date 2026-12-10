@@ -32,12 +32,12 @@ import {
   Button,
   CodeEditor,
   LoadingSpinner,
-  QueryErrorState,
   EmptyState,
   Alert,
   AlertTitle,
   AlertDescription,
   cn,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { formatDistanceToNow } from "date-fns";
 import { RunStatusPill } from "./run-status-pill";
@@ -198,19 +198,16 @@ const RunDetailContent: React.FC = () => {
         </div>
       }
     >
-      {query.isLoading ? (
-        <LoadingSpinner />
-      ) : query.isError ? (
-        <QueryErrorState error={query.error} onRetry={() => query.refetch()} />
-      ) : query.data ? (
+      <QueryBoundary query={query} loading={<LoadingSpinner />}>
+        {(data) => (
         <div className="flex flex-col gap-4">
-          <RunHeader run={query.data.run} />
+          <RunHeader run={data.run} />
 
-          {query.data.run.errorMessage && (
+          {data.run.errorMessage && (
             <Alert variant="error">
               <AlertTitle>Run failed</AlertTitle>
               <AlertDescription className="whitespace-pre-wrap font-mono text-xs">
-                {query.data.run.errorMessage}
+                {data.run.errorMessage}
               </AlertDescription>
             </Alert>
           )}
@@ -218,7 +215,7 @@ const RunDetailContent: React.FC = () => {
           <RunExplanationCard
             automationId={automationId}
             runId={runId}
-            runStatus={query.data.run.status}
+            runStatus={data.run.status}
           />
 
           <Card>
@@ -226,12 +223,12 @@ const RunDetailContent: React.FC = () => {
               <CardTitle className="text-base">Steps</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 p-3">
-              {query.data.steps.length === 0 ? (
+              {data.steps.length === 0 ? (
                 <p className="text-sm text-muted-foreground italic">
                   No steps recorded.
                 </p>
               ) : (
-                query.data.steps.map((step) => (
+                data.steps.map((step) => (
                   <StepRow key={step.id} step={step} actionName={names.actionName} />
                 ))
               )}
@@ -245,7 +242,7 @@ const RunDetailContent: React.FC = () => {
               </CardHeader>
               <CardContent className="p-0">
                 <CodeEditor
-                  value={JSON.stringify(query.data.run.triggerPayload, null, 2)}
+                  value={JSON.stringify(data.run.triggerPayload, null, 2)}
                   onChange={noop}
                   language="json"
                   readOnly
@@ -256,16 +253,16 @@ const RunDetailContent: React.FC = () => {
             <Card>
               <CardHeader className="border-b">
                 <CardTitle className="text-base">
-                  Artifacts ({query.data.artifacts.length})
+                  Artifacts ({data.artifacts.length})
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 p-3">
-                {query.data.artifacts.length === 0 ? (
+                {data.artifacts.length === 0 ? (
                   <p className="text-sm text-muted-foreground italic">
                     This run produced no artifacts.
                   </p>
                 ) : (
-                  query.data.artifacts.map((artifact) => (
+                  data.artifacts.map((artifact) => (
                     <details
                       key={artifact.id}
                       className="rounded border border-border bg-surface-inset"
@@ -290,7 +287,8 @@ const RunDetailContent: React.FC = () => {
             </Card>
           </div>
         </div>
-      ) : null}
+        )}
+      </QueryBoundary>
     </PageLayout>
   );
 };
