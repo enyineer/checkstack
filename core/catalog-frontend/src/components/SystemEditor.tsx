@@ -15,7 +15,7 @@ import {
   AlertIcon,
   AlertTitle,
   useToast,
-  toastError,
+  withToast,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
 import { Copy, Layers } from "lucide-react";
@@ -123,26 +123,28 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
 
     setLoading(true);
     setOwnerTeamError(null);
-    try {
-      await onSave({
-        name: name.trim(),
-        description: description.trim() || undefined,
-        metadata: rowsToMetadata(fields),
-        // A clone saves through the CREATE path, so it must carry the owning
-        // team like any other new system - not be treated as an update.
-        ...(creating ? { teamId: ownerTeamId ?? undefined } : {}),
-      });
+    const saved = await withToast(
+      toast,
+      onSave({
+          name: name.trim(),
+          description: description.trim() || undefined,
+          metadata: rowsToMetadata(fields),
+          // A clone saves through the CREATE path, so it must carry the owning
+          // team like any other new system - not be treated as an update.
+          ...(creating ? { teamId: ownerTeamId ?? undefined } : {}),
+        }),
+      {
+        fail: "Failed to save system",
+        suppress: (error) => Boolean(teamCreateErrorMessage(error)),
+      },
+    );
+    if (saved.ok) {
       onClose();
-    } catch (error) {
-      const inline = teamCreateErrorMessage(error);
-      if (inline) {
-        setOwnerTeamError(inline);
-      } else {
-        toastError(toast, "Failed to save system", error);
-      }
-    } finally {
-      setLoading(false);
+    } else {
+      const inline = teamCreateErrorMessage(saved.error);
+      if (inline) setOwnerTeamError(inline);
     }
+    setLoading(false);
   };
 
   return (

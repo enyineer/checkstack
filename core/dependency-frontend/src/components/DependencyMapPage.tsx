@@ -189,9 +189,7 @@ function DependencyMapContent() {
   // Create dependency mutation (for drag-to-connect)
   const toast = useToast();
   const createMutation = depClient.createDependency.useMutation({
-    onSuccess: () => {
-      toast.success("Dependency created");
-    },
+    toast: { ok: "Dependency created" },
     onError: (error) => {
       const message =
         extractErrorMessage(error, "Failed to create dependency");

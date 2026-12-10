@@ -12,7 +12,6 @@ import {
   Label,
   FormError,
   cn,
-  useToast,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { LogstreamApi } from "@checkstack/logstream-common";
@@ -73,7 +72,6 @@ export function PatternBuilderDialog({
   onCreated,
 }: PatternBuilderDialogProps) {
   const client = usePluginClient(LogstreamApi);
-  const toast = useToast();
 
   // Chips are the canonical state: they carry each token's original literal even
   // while it is toggled to a wildcard, so toggling back restores it (a template
@@ -112,8 +110,8 @@ export function PatternBuilderDialog({
 
   const createMutation = client.createPattern.useGatedMutation({
     gateInput: { streamId },
+    toast: { ok: "Pattern created" },
     onSuccess: (pattern) => {
-      toast.success("Pattern created");
       onCreated?.(pattern.id);
       onOpenChange(false);
     },

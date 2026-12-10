@@ -8,8 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
   useToast,
+  withToast,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
 import {
   type ReportLevel,
   type UsageReportingLevel,
@@ -40,13 +40,10 @@ export function ConsentDialog({
 
   const decide = async (next: UsageReportingLevel): Promise<void> => {
     setSaving(true);
-    try {
-      await onDecide(next);
-    } catch (error) {
-      toast.error(extractErrorMessage(error, "Could not save your choice"));
-    } finally {
-      setSaving(false);
-    }
+    await withToast(toast, onDecide(next), {
+      fail: "Could not save your choice",
+    });
+    setSaving(false);
   };
 
   return (

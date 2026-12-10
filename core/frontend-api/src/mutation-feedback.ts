@@ -23,11 +23,12 @@ export const MutationFeedbackContext = createRegisteredContext<
  * - `ok` is shown on success. A function receives the result and the variables.
  * - `fail` names the action that failed; the toast reads
  *   `"{fail}: {error message}"`, truncated to 100 characters. A function
- *   receives the variables (e.g. to name the item).
+ *   receives the variables (e.g. to name the item). Omit it when the caller
+ *   reports the failure itself (an inline field error).
  */
 export interface MutationToast<TData, TVariables> {
   ok?: string | ((data: TData, variables: TVariables) => string);
-  fail: string | ((variables: TVariables) => string);
+  fail?: string | ((variables: TVariables) => string);
 }
 
 const MAX_TOAST_MESSAGE_LENGTH = 100;
@@ -81,7 +82,7 @@ export function notifyMutationFailure<TData, TVariables>({
   error: unknown;
   variables: TVariables;
 }): void {
-  if (!feedback || !toast) return;
+  if (!feedback || !toast || toast.fail === undefined) return;
   const action =
     typeof toast.fail === "function" ? toast.fail(variables) : toast.fail;
   feedback.error(formatFailureToast({ action, error }));

@@ -17,7 +17,7 @@ import {
   SelectItem,
   useToast,
   toastSuccess,
-  toastError,
+  withToast,
   QueryErrorState,
   useConfirm,
   SystemMultiSelect,
@@ -943,20 +943,19 @@ const SubscribersSection: React.FC<{
     removeMutation.mutate({ statusPageId: pageId, id });
 
   const onToggle = async (value: boolean) => {
-    try {
-      await updateMutation.mutateAsync({
+    await withToast(
+      toast,
+      updateMutation.mutateAsync({
         id: pageId,
         emailSubscriptionsEnabled: value,
-      });
-      toastSuccess(
-        toast,
-        value
+      }),
+      {
+        ok: value
           ? "Email subscriptions enabled."
           : "Email subscriptions disabled.",
-      );
-    } catch (error) {
-      toastError(toast, "Couldn't update the setting", error);
-    }
+        fail: "Couldn't update the setting",
+      },
+    );
   };
 
   const onCommitQuota = async () => {
@@ -974,42 +973,41 @@ const SubscribersSection: React.FC<{
         parsed > EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX
       ) {
         setQuotaDraft(quota === null ? "" : String(quota));
-        toastError(
-          toast,
-          "Invalid limit",
-          `Enter a whole number between 1 and ${EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX}, or leave empty for the default.`,
+        toast.error(
+          `Invalid limit: Enter a whole number between 1 and ${EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX}, or leave empty for the default.`,
         );
         return;
       }
       next = parsed;
     }
     if (next === quota) return; // no change
-    try {
-      await updateMutation.mutateAsync({
+    await withToast(
+      toast,
+      updateMutation.mutateAsync({
         id: pageId,
         emailSubscribersHourlyQuota: next,
-      });
-      toastSuccess(toast, "Subscriber rate limit updated.");
-    } catch (error) {
-      toastError(toast, "Couldn't update the rate limit", error);
-    }
+      }),
+      {
+        ok: "Subscriber rate limit updated.",
+        fail: "Couldn't update the rate limit",
+      },
+    );
   };
 
   const onToggleVerification = async (value: boolean) => {
-    try {
-      await updateMutation.mutateAsync({
+    await withToast(
+      toast,
+      updateMutation.mutateAsync({
         id: pageId,
         emailVerificationRequired: value,
-      });
-      toastSuccess(
-        toast,
-        value
+      }),
+      {
+        ok: value
           ? "Email verification required."
           : "Email verification turned off.",
-      );
-    } catch (error) {
-      toastError(toast, "Couldn't update the setting", error);
-    }
+        fail: "Couldn't update the setting",
+      },
+    );
   };
 
   return (
@@ -1284,31 +1282,27 @@ export const StatusPageBuilderPage: React.FC = () => {
   });
 
   const save = async () => {
-    try {
-      await updateMutation.mutateAsync(buildPatch());
-      editor.markSaved();
-      toastSuccess(toast, "Saved");
-    } catch (error) {
-      toastError(toast, "Couldn't save", error);
-    }
+    const saved = await withToast(toast, updateMutation.mutateAsync(buildPatch()), {
+      ok: "Saved",
+      fail: "Couldn't save",
+    });
+    if (saved.ok) editor.markSaved();
   };
 
   const publish = async () => {
     // Publish always snapshots the current draft first, so save then publish —
     // and if only the publish leg fails, say the save DID land.
-    try {
-      await updateMutation.mutateAsync(buildPatch());
-      editor.markSaved();
-    } catch (error) {
-      toastError(toast, "Couldn't save", error);
-      return;
-    }
-    try {
-      await publishMutation.mutateAsync({ id });
-      toastSuccess(toast, "Published");
-    } catch (error) {
-      toastError(toast, "Saved, but couldn't publish", error);
-    }
+    const saved = await withToast(
+      toast,
+      updateMutation.mutateAsync(buildPatch()),
+      { fail: "Couldn't save" },
+    );
+    if (!saved.ok) return;
+    editor.markSaved();
+    await withToast(toast, publishMutation.mutateAsync({ id }), {
+      ok: "Published",
+      fail: "Saved, but couldn't publish",
+    });
   };
 
   const move = (index: number, dir: -1 | 1) => {

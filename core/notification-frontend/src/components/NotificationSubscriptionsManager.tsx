@@ -9,8 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
   useToast,
-  toastError,
-  toastSuccess,
+  withToast,
   cn,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -152,32 +151,36 @@ export function NotificationSubscriptionsManager<TResource>({
   const isPending =
     subscribeMutation.isPending || unsubscribeMutation.isPending;
 
+  // Each mutation invalidates this plugin's queries, so the status refetches
+  // on its own.
   const handleSubscribeAll = async () => {
-    try {
-      await Promise.all(
+    await withToast(
+      toast,
+      Promise.all(
         primaryGroupIds
           .filter((id) => !statusMap[id])
           .map((groupId) => subscribeMutation.mutateAsync({ groupId })),
-      );
-      toastSuccess(toast, `Subscribed to all notifications for ${resourceLabel}`);
-      void refetchStatus();
-    } catch (error) {
-      toastError(toast, "Failed to subscribe to all", error);
-    }
+      ),
+      {
+        ok: `Subscribed to all notifications for ${resourceLabel}`,
+        fail: "Failed to subscribe to all",
+      },
+    );
   };
 
   const handleUnsubscribeAll = async () => {
-    try {
-      await Promise.all(
+    await withToast(
+      toast,
+      Promise.all(
         primaryGroupIds
           .filter((id) => statusMap[id])
           .map((groupId) => unsubscribeMutation.mutateAsync({ groupId })),
-      );
-      toastSuccess(toast, `Unsubscribed from all notifications for ${resourceLabel}`);
-      void refetchStatus();
-    } catch (error) {
-      toastError(toast, "Failed to unsubscribe from all", error);
-    }
+      ),
+      {
+        ok: `Unsubscribed from all notifications for ${resourceLabel}`,
+        fail: "Failed to unsubscribe from all",
+      },
+    );
   };
 
   const TriggerIcon = anySubscribed ? BellRing : Bell;

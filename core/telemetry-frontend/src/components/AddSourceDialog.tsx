@@ -11,7 +11,6 @@ import {
   FormError,
   Stepper,
   useStepper,
-  useToast,
 } from "@checkstack/ui";
 import {
   TeamOwnershipPicker,
@@ -91,7 +90,6 @@ export function AddSourceDialog({
 }: AddSourceDialogProps) {
   const client = usePluginClient(TelemetryApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const stepper = useStepper({ count: STEPS.length });
   const { goTo, reset: resetStep } = stepper;
 
@@ -119,7 +117,6 @@ export function AddSourceDialog({
           type: "reveal",
           reveal: { kind: "webhook", info: source.webhook },
         });
-        toast.success(`Created ${source.name}`);
         return;
       }
       if (source.push) {
@@ -127,7 +124,6 @@ export function AddSourceDialog({
           type: "reveal",
           reveal: { kind: "push", info: source.push },
         });
-        toast.success(`Created ${source.name}`);
         return;
       }
       onOpenChange(false);
