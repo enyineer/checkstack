@@ -9,6 +9,7 @@ import {
 } from "@checkstack/frontend-api";
 import { ThemeProvider } from "../src/components/ThemeProvider";
 import { ToastProvider } from "../src/components/ToastProvider";
+import { ConfirmProvider } from "../src/components/ConfirmProvider";
 import { PerformanceProvider } from "../src/components/PerformanceProvider";
 import { mockAccessApi } from "./mock-access-api";
 import { porcelainTokens } from "../src/tokens/porcelain";
@@ -64,9 +65,12 @@ const preview: Preview = {
           <ThemeProvider defaultTheme="light" storageKey="checkstack-storybook-theme">
             <ToastProvider>
               <PerformanceProvider>
-                <div className="bg-background text-foreground p-4">
-                  <Story />
-                </div>
+                {/* Mounted once by the app shell; components call useConfirm(). */}
+                <ConfirmProvider>
+                  <div className="bg-background text-foreground p-4">
+                    <Story />
+                  </div>
+                </ConfirmProvider>
               </PerformanceProvider>
             </ToastProvider>
           </ThemeProvider>
