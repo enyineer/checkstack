@@ -8,7 +8,7 @@ import {
   Skeleton,
   QueryErrorState,
   EmptyState,
-  ConfirmationModal,
+  useConfirm,
   formatNumber,
   formatRelativeTime,
   formatDateTime,
@@ -89,7 +89,6 @@ export function PatternsTab({
     gateInput: { streamId },
     onSuccess: () => {
       toast.success("Pattern deleted");
-      setDeleteTarget(null);
     },
     // A pattern still referenced by a check returns a friendly 409 - surface the
     // server's message verbatim so the operator knows which checks to detach.
@@ -130,7 +129,26 @@ export function PatternsTab({
   const [muteTarget, setMuteTarget] = useState<LogPattern | null>(null);
   const [builderOpen, setBuilderOpen] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<LogPattern | null>(null);
+  const confirm = useConfirm();
+  const requestDelete = async (pattern: LogPattern) => {
+    const confirmed = await confirm({
+      title: "Delete pattern",
+      description: (
+        <>
+          This permanently deletes the user pattern{" "}
+          <code className="font-mono text-xs">{pattern.template}</code>. Lines
+          already classified into it keep their label; new lines will be
+          re-mined. A pattern still referenced by a health check cannot be
+          deleted.
+        </>
+      ),
+      confirmLabel: "Delete pattern",
+      variant: "danger",
+    });
+    if (confirmed) {
+      deleteMutation.mutate({ streamId, patternId: pattern.id });
+    }
+  };
   const [showHidden, setShowHidden] = useState(false);
 
   const hiddenCount = useMemo(
@@ -302,7 +320,7 @@ export function PatternsTab({
               aria-label="Delete pattern"
               onClick={(e) => {
                 e.stopPropagation();
-                setDeleteTarget(p);
+                void requestDelete(p);
               }}
             >
               <Trash2 className="h-4 w-4 text-destructive" />
@@ -432,29 +450,6 @@ export function PatternsTab({
             });
           }
         }}
-      />
-
-      <ConfirmationModal
-        isOpen={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget) {
-            deleteMutation.mutate({ streamId, patternId: deleteTarget.id });
-          }
-        }}
-        title="Delete pattern"
-        message={
-          <>
-            This permanently deletes the user pattern{" "}
-            <code className="font-mono text-xs">{deleteTarget?.template}</code>.
-            Lines already classified into it keep their label; new lines will be
-            re-mined. A pattern still referenced by a health check cannot be
-            deleted.
-          </>
-        }
-        confirmText="Delete pattern"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
       />
     </>
   );
