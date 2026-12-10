@@ -126,7 +126,7 @@ import {
 
 const smtpStrategy: NotificationStrategy<SmtpConfig, undefined, SmtpLayoutConfig> = {
   id: "smtp",
-  displayName: "Email (SMTP)",
+  label: "Email (SMTP)",
   description: "Send notifications via email using SMTP",
   icon: "mail",
 
@@ -597,7 +597,7 @@ interface NotificationStrategy<TConfig = unknown, TUserConfig = undefined, TLayo
   id: string;
 
   /** Display name for UI */
-  displayName: string;
+  label: string;
 
   /** Description */
   description?: string;
@@ -719,7 +719,7 @@ type TeamsConfig = z.infer<typeof teamsConfigSchema>;
 
 const teamsStrategy: NotificationStrategy<TeamsConfig> = {
   id: "teams",
-  displayName: "Microsoft Teams",
+  label: "Microsoft Teams",
   description: "Send notifications via Microsoft Teams personal chat",
   icon: "MessageSquareMore",
 

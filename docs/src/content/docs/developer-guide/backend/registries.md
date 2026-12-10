@@ -3,7 +3,24 @@ title: "Registries and extension points"
 description: "The one definition shape every registry takes, single-owner extension points, contributor-attributed errors and how to list what is registered."
 ---
 
-Every registry that plugins contribute to (queue and cache backends, integration providers, health-check strategies and collectors, notification strategies) takes the same definition shape, and every extension point reports who contributed what.
+Every registry that plugins contribute to takes the same definition shape, every extension point has one verb (`register`), and every extension point reports who contributed what.
+
+| Registry | Extension point id | Definition |
+| --- | --- | --- |
+| Queue backends | `queue.backend` | `QueuePlugin` |
+| Cache backends | `cache.backend` | `CachePlugin` |
+| Health-check strategies | `healthcheck.strategy` | `HealthCheckStrategy` |
+| Health-check collectors | `healthcheck.collector` | `CollectorStrategy` |
+| Notification strategies | `notification.strategy` | `NotificationStrategy` |
+| Automation actions | `automation.action` | `ActionDefinition` |
+| Automation triggers | `automation.trigger` | `TriggerDefinition` |
+| Telemetry sources | `telemetry.source` | `TelemetrySourceTypeDefinition` |
+| Status-page widgets | `statuspage.widgetType` | `WidgetTypeDefinition` |
+| Dashboard blocks | `dashboards.block` | a data source spec or widget spec plus an optional `snapshot` reader |
+| Integration providers | `integration.provider` | `IntegrationProvider` |
+| Auth strategies | `auth.strategy` | `AuthStrategy` |
+
+Extension point ids follow `<owner>.<noun>`. They exist only in process: no table, setting or stored row names one, so an id can change without a data migration (a registered DEFINITION id is different; see below).
 
 ## The definition shape
 
@@ -34,7 +51,9 @@ export class BullMQPlugin implements QueuePlugin<BullMQConfig> {
 - `config` is the single place for the schema, the version and the migrations. Bump the version and add a migration whenever the stored shape changes.
 - Mark secret fields with `secret()` (see [Secrets](/checkstack/developer-guide/backend/secrets/)).
 - The wire DTOs keep their field names (`displayName`, `connectionSchema`, `configSchema`) so API snapshots do not change; the DTO builders map `label` and `config` onto them.
-- Auth strategies keep a flat `configSchema`, `configVersion` and `migrations` (the helper `authStrategyConfig` bridges them to a `Versioned`).
+- Auth strategies keep a flat `configSchema`, `configVersion` and `migrations`; registration still runs the bounds audit and the migration chain check on them.
+- Every extension point takes `register(definition)`. The handle is bound to the calling plugin, so there is no `pluginMetadata` argument. A few handles register by kind (`usageMetricsExtensionPoint.register({ kind: "counter", ... })`) or carry a second operation that is not a registry entry (`entityKindExtensionPoint.registerKindExtension`, `triageScopeExtensionPoint.provideDirectory`).
+- A data source or widget's wall-screen snapshot reader travels WITH its block: `dashboardBlockExtensionPoint.register({ ...spec, snapshot: reader })` registers once.
 
 ## Bounds audit at registration
 
@@ -71,7 +90,7 @@ Two plugins offering the same extension point also fail, naming both.
 A contribution that throws (an invalid definition, a duplicate id) is reported with the contributing plugin and the extension point:
 
 ```text
-Plugin 'healthcheck-foo' failed contributing to extension point 'healthcheck.strategy' (registerStrategy): ...
+Plugin 'healthcheck-foo' failed contributing to extension point 'healthcheck.strategy' (register): ...
 ```
 
 Async contributions are attributed the same way. A broken definition is the contributor's bug, so the message points at it, not at the plugin that owns the registry.
@@ -89,7 +108,7 @@ In a backend, the same data is `pluginManager.listExtensionPoints()`.
 
 ## Testing a registry contribution
 
-Register your definition against the real registry class in a unit test: the bounds audit, secret id validation and the migration chain all run at registration, so a bad definition fails the test. Add a test with an OLD stored row (an earlier version, a secret written in the old form) and assert it still loads through `config.parse`.
+Register your definition against the real registry class in a unit test: the bounds audit, secret id validation and the migration chain all run at registration, so a bad definition fails the test. Add a test with an OLD stored row (an earlier version, a secret written in the old form) and assert it still loads through `config.parse`. `scripts/registry-stored-config-compat.test.ts` does this for every telemetry source and status-page widget, and `scripts/registry-id-stability.test.ts` pins every registered id and config version against a baseline that must never be regenerated.
 
 ## Next steps
 

@@ -756,7 +756,7 @@ import { healthCheckExtensionPoint } from "@checkstack/backend-api";
 
 env.registerExtensionPoint(healthCheckExtensionPoint, {
   id: "http-check",
-  displayName: "HTTP Health Check",
+  label: "HTTP Health Check",
   execute: async (config) => {
     // Implementation
   },

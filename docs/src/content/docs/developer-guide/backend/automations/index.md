@@ -189,7 +189,7 @@ These guarantees keep suspended runs from being re-run or resurrected:
 
 Plugins register into these in their `register()` phase:
 
-- `automationTriggerExtensionPoint.registerTrigger(...)`
+- `automationTriggerExtensionPoint.register(...)`
 - `automationActionExtensionPoint.register(...)`
 - `automationArtifactTypeExtensionPoint.registerArtifactType(...)`
 - `automationFilterExtensionPoint.registerFilter(...)` - pure template filters.

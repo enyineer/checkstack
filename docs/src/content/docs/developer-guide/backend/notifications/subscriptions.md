@@ -241,7 +241,7 @@ Inside, the dialog calls `notificationClient.listSubscriptionSpecs`,
 filters by `target.targetTypeId`, and renders one row per registered
 spec using the spec's `display` metadata (title, description,
 iconName). The spec registry - populated server-side from each
-plugin's `registerSubscriptionSpec` call on the extension point - is the **single source of
+plugin's `register` call on the extension point - is the **single source of
 truth** for which notification types exist. A plugin that registers a
 backend spec automatically gets a row in every host surface; no
 frontend extension to remember.

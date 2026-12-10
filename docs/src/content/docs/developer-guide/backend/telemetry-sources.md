@@ -36,20 +36,23 @@ import {
   defineTelemetrySourceType,
   telemetrySourceExtensionPoint,
 } from "@checkstack/telemetry-backend";
-import { configString } from "@checkstack/backend-api";
+import { Versioned, configString } from "@checkstack/backend-api";
 import { z } from "zod";
 
 const cloudwatchSource = defineTelemetrySourceType({
   id: "cloudwatch",
-  displayName: "AWS CloudWatch",
+  label: "AWS CloudWatch",
   description: "Polls CloudWatch log groups and metric namespaces",
   icon: "Cloud",
   signals: ["logs", "metrics"],
-  configSchema: z.object({
-    region: z.string(),
-    logGroup: z.string().optional(),
-    // Marked x-secret: encrypted at rest, masked in the editor, never read back.
-    secretAccessKey: configString({ "x-secret": true }),
+  config: new Versioned({
+    version: 1,
+    schema: z.object({
+      region: z.string().max(64).describe("AWS region, e.g. eu-west-1."),
+      logGroup: z.string().max(512).optional().describe("Log group to poll."),
+      // Marked x-secret: encrypted at rest, masked in the editor, never read back.
+      secretAccessKey: configString({ "x-secret": true }).describe("AWS secret access key."),
+    }),
   }),
   pull: {
     defaultIntervalSeconds: 60,
@@ -65,7 +68,7 @@ const cloudwatchSource = defineTelemetrySourceType({
 // In the plugin's register():
 env
   .getExtensionPoint(telemetrySourceExtensionPoint)
-  .registerSourceType(cloudwatchSource);
+  .register(cloudwatchSource);
 ```
 
 A source type implements at least one of five seams:
@@ -78,7 +81,7 @@ A source type implements at least one of five seams:
 
 Rules the platform enforces for you:
 
-- `ctx.config` is always validated against `configSchema` before a seam runs; secrets are resolved just-in-time from encrypted storage. A config schema whose `x-secret` fields are nested or reject the platform's storage markers fails at boot, not at run time.
+- `ctx.config` is always validated against `config` before a seam runs; secrets are resolved just-in-time from encrypted storage. A config schema whose `x-secret` fields are nested or reject the platform's storage markers fails at boot, not at run time.
 - `ctx.fetch` (pull seam) is SSRF-guarded and pins each connection to the validated IP (see [guarded outbound HTTP](/checkstack/developer-guide/security/guarded-fetch/)). Use it for every config-derived URL; the global `fetch` is not guarded.
 - An instance may bind a subset of `signals`; `sink.emit` for an unbound signal is a counted no-op (`bound: false`).
 
@@ -89,12 +92,12 @@ A `push` source type keeps its own inbound endpoint - the OWNING plugin serves O
 ```ts
 const otlpMetrics = defineTelemetrySourceType({
   id: "push",
-  displayName: "Push (OTLP / native)",
+  label: "Push (OTLP / native)",
   description: "Ship metrics over OTLP/HTTP or the native JSON endpoint",
   icon: "Upload",
   signals: ["metrics"],
   // Empty config: the platform Sources section is the only ingest surface.
-  configSchema: z.object({}),
+  config: new Versioned({ version: 1, schema: z.object({}) }),
   push: {
     // Stable per type; the only routing hint a raw token exposes. Existing
     // shippers keep their historical prefix across the platform migration.
@@ -256,7 +259,7 @@ export type TelemetryDeriveDispatch = (input: {
 }) => Promise<void>;
 ```
 
-Call `connectTap` in `register()` or `init()`, keep the dispatch function in a holder, and call it AFTER your flush commits. The logs plugin does exactly this:
+Call `register` (on `telemetryDeriveTapExtensionPoint`) in `register()` or `init()`, keep the dispatch function in a holder, and call it AFTER your flush commits. The logs plugin does exactly this:
 
 ```ts
 const deriveTap = createLogDeriveTap();

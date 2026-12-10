@@ -364,7 +364,7 @@ function registerHandAuthored({
   ] as const) {
     for (const section of sections) {
       try {
-        guidanceFactory({ plugin: metadata }).contribute(section);
+        guidanceFactory({ plugin: metadata }).register(section);
       } catch (error) {
         problems.push({
           kind: "registration",
@@ -423,7 +423,7 @@ async function main(): Promise<void> {
   });
   // ai-backend's own platform guidance (settings, secrets), as in its init.
   for (const section of PLATFORM_GUIDANCE_SECTIONS) {
-    guidance.contribute(section);
+    guidance.register(section);
   }
   registerHandAuthored({ registry, guidance, problems });
   const handAuthoredCount = registry.getTools().length;

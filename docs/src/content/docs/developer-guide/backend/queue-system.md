@@ -75,32 +75,29 @@ The `QueuePlugin` interface defines how to create queue instances:
 ```typescript
 interface QueuePlugin<Config = unknown> {
   id: string;                      // Unique plugin identifier (e.g., "memory", "redis")
-  displayName: string;             // Human-readable name
+  label: string;                   // Human-readable name (sentence case)
   description?: string;            // Optional description
-  
-  configVersion: number;           // Current config schema version
-  configSchema: z.ZodType<Config>; // Zod schema for validation
-  migrations?: MigrationChain<Config>; // Optional version migrations
-  
+  icon?: LucideIconName;           // Optional icon
+
+  config: Versioned<Config>;       // Schema, version and migrations
+
   createQueue<T>(name: string, config: Config): Queue<T>;
 }
 ```
 
 All queue plugins must implement this interface to be compatible with the system.
 
-#### QueuePluginRegistry
+#### Queue backend extension point
 
-A central registry where queue plugins are registered at startup:
+Queue plugins register on `queueBackendExtensionPoint` (id `queue.backend`) from `@checkstack/backend-api`:
 
 ```typescript
-interface QueuePluginRegistry {
+interface QueueBackendExtensionPoint {
   register(plugin: QueuePlugin<unknown>): void;
-  getPlugin(id: string): QueuePlugin<unknown> | undefined;
-  getPlugins(): QueuePlugin<unknown>[];
 }
 ```
 
-Plugins are typically registered in their backend plugin's `register` lifecycle hook.
+Register from `init`, and declare `contributes: [queueBackendExtensionPoint]` on `registerInit` so the queue manager initializes after every backend has registered.
 
 #### QueueManager
 
@@ -505,10 +502,14 @@ export class RedisQueuePlugin implements QueuePlugin<RedisQueueConfig> {
 
 ### Step 4: Register the Plugin
 
-In your backend plugin's `register` lifecycle:
+In your backend plugin:
 
 ```typescript
-import { createBackendPlugin, coreServices } from '@checkstack/backend-api';
+import {
+  createBackendPlugin,
+  coreServices,
+  queueBackendExtensionPoint,
+} from '@checkstack/backend-api';
 import { RedisQueuePlugin } from './redis-queue-plugin';
 import { pluginMetadata } from './plugin-metadata';
 
@@ -518,11 +519,14 @@ export default createBackendPlugin({
     env.registerInit({
       deps: {
         logger: coreServices.logger,
-        queueRegistry: coreServices.queuePluginRegistry,
       },
-      init: async ({ logger, queueRegistry }) => {
+      // The queue manager needs the backends registered: initialize first.
+      contributes: [queueBackendExtensionPoint],
+      init: async ({ logger }) => {
         logger.debug('🔌 Registering Redis Queue Plugin...');
-        queueRegistry.register(new RedisQueuePlugin());
+        env.getExtensionPoint(queueBackendExtensionPoint).register(
+          new RedisQueuePlugin(),
+        );
       },
     });
   },

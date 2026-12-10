@@ -1,6 +1,6 @@
 ---
 title: Tool registry
-description: The AiTool contract, the registerTool and expose extension points, effect classification, and the principal-to-allowed-tools resolver.
+description: The AiTool contract, the register and expose extension points, effect classification, and the principal-to-allowed-tools resolver.
 ---
 
 The tool registry is the spine of the AI platform. Plugins contribute tools through two extension points, the resolver decides which tools a principal may see, and one serializer turns a tool into the JSON Schema both transports consume. This page is the Phase 1 reference for those contracts.
@@ -49,7 +49,7 @@ The conversation's permission mode is stated once, by the system prompt's permis
 
 ## Path 1: hand-authored composite tools
 
-Register a purpose-built tool through `aiToolExtensionPoint.registerTool` when the model needs a coarser or curated surface than raw CRUD. The name is qualified with the registering plugin id.
+Register a purpose-built tool through `aiToolExtensionPoint.register` when the model needs a coarser or curated surface than raw CRUD. The name is qualified with the registering plugin id.
 
 ```ts
 import { aiToolExtensionPoint } from "@checkstack/ai-backend";
