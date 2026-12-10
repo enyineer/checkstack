@@ -6,6 +6,10 @@ description: "Develop a Checkstack plugin from its own repo. No monorepo checkou
 Develop a Checkstack plugin from its own repo. No monorepo checkout. No
 upload loop. No Docker bind-mount tricks.
 
+This page is the reference: scaffolder options, layouts, the dev server, its
+flags, databases and personas. To follow one path from scaffold to published
+plugin, read [Write your first plugin](/checkstack/developer-guide/getting-started/first-plugin/).
+
 ```bash
 bunx @checkstack/dev-server@latest
 ```
@@ -71,47 +75,59 @@ three-package form into `plugins/`, or add `--single` for one package. This
 section covers the standalone bootstrapper.
 
 Use `create-checkstack-plugin` to scaffold a complete standalone workspace in
-one command. The plugin is ONE package with a `common` contract part, a
-`backend` implementing it and a `frontend` consuming it:
-
-```bash
-bunx create-checkstack-plugin@latest widget
-# or with bun create:
-bun create checkstack-plugin@latest widget
-```
-
-Always pin `@latest`. Bun caches the package per `name@version` and may serve a
-stale copy otherwise - see [Keep the tooling current](#keep-the-tooling-current).
-
-You will be prompted for an npm scope (e.g. `acme` for `@acme/widget`).
-To accept defaults without prompts, pass `--yes`:
+one command:
 
 ```bash
 bunx create-checkstack-plugin@latest widget --scope acme --yes
 ```
 
-The result is one package under `packages/widget`:
+Always pin `@latest`. Bun caches the package per `name@version` and may serve a
+stale copy otherwise - see [Keep the tooling current](#keep-the-tooling-current).
 
-```text
-widget/
-  package.json               # root workspace: dev, pack, lint, typecheck
-  packages/widget/
-    package.json             # checkstack.type "plugin"; exports ./common ./backend ./frontend
-    src/common/              # contract, schemas, access rules, plugin metadata
-    src/backend/             # router, service, Drizzle schema, tests
-    src/frontend/            # list page, plugin entry, tests
-    drizzle/                 # migrations (bun run generate adds the next one)
-```
-
-From the root, `bun run dev` boots the plugin with hot reload for the backend
-and the frontend, and `bun run pack` writes ONE tarball you upload in the
-Plugin Manager. Pass `--packages` to scaffold the three-package form
-(`widget-common`, `widget-backend`, `widget-frontend`) instead.
+| Option | Effect |
+|--------|--------|
+| `<dir>` (positional) | The directory (and plugin name) to create. Prompted for when omitted. |
+| `--scope <name>` / `--no-scope` | The npm scope (`acme` for `@acme/widget`), or none. Prompted for when omitted. |
+| `--packages` | Scaffold three packages instead of one. |
+| `--no-git` | Skip `git init`. |
+| `--yes`, `-y` | Accept defaults without prompting. |
+| `--registry <url>` | Resolve `@checkstack/*` versions from another registry (env `CHECKSTACK_SCAFFOLD_REGISTRY`). |
+| `--version-tag <tag>` | The dist-tag to resolve (default `latest`). |
 
 The scaffolder resolves the concrete published `@checkstack/*` versions from
 the registry at scaffold time (each package independently - they are 0.x and
 not lockstepped) and writes them as caret ranges in the generated
 `package.json` files. It then runs `git init` in the new directory.
+
+### Layouts
+
+**One package (the default).** A single plugin package with a `common`
+contract part, a `backend` implementing it and a `frontend` consuming it,
+exposed as the `./common`, `./backend` and `./frontend` entry points of the
+package `exports`:
+
+```text
+widget/
+  package.json               # root workspace: dev, pack, doctor, compat, typecheck, lint, test
+  packages/widget/
+    package.json             # checkstack.type "plugin"; exports ./common ./backend ./frontend
+    src/common/              # contract, schemas, access rules, plugin metadata, routes
+    src/backend/             # router, service, Drizzle schema, tests
+    src/frontend/            # list page, plugin entry, tests
+    e2e/                     # Playwright persona test
+    drizzle/                 # migrations (bun run generate adds the next one)
+```
+
+`bun run dev` boots the plugin with hot reload for the backend and the
+frontend, and `bun run pack` writes ONE tarball you upload in the Plugin
+Manager or publish to npm. Prefer this form unless the parts need separate
+versions or separate publishing; see
+[Single-package plugins](/checkstack/developer-guide/architecture/plugin-distribution/#single-package-plugins).
+
+**Three packages (`--packages`).** `widget-common`, `widget-backend` and
+`widget-frontend` under `packages/`, tied together by `checkstack.bundle`. The
+core plugins use this form. See
+[Multi-package plugins](/checkstack/developer-guide/architecture/plugin-distribution/#multi-package-plugins-bundles).
 
 The generated root `eslint.config.mjs` also applies `checkstack.configs.recommended`
 from `@checkstack/eslint-plugin` (a root dev dependency) to the frontend part
@@ -159,22 +175,7 @@ rm -rf ~/.bun/install/cache/create-checkstack-plugin@*
 > script always runs the version your lockfile installed - never a cache-resolved
 > "latest". Use `@latest` only for the one-shot `bunx` commands above.
 
-The result is a Bun workspace ready to boot:
-
-```text
-widget/
-  package.json          # private root: workspaces ["packages/*"], forwarding scripts
-  tsconfig.json
-  eslint.config.js
-  .gitignore
-  README.md
-  packages/
-    widget-common/      # shared contract, Zod schemas, access rules
-    widget-backend/     # Drizzle schema, oRPC router, example CRUD procedures
-    widget-frontend/    # React page consuming the typed client
-```
-
-Then:
+Then boot it:
 
 ```bash
 cd widget
@@ -186,18 +187,10 @@ bun run dev
 
 The backend serves the example `listItems` / `createItem` / ... procedures
 immediately - a `drizzle/0000_init` migration runs automatically on boot to
-create the `items` table. No Redis, no queue, no extra config.
-
-Test the API with curl (auth is synthetic in dev mode):
-
-```bash
-curl -X POST http://localhost:3000/api/widget/listItems \
-  -H 'content-type: application/json' \
-  -d '{"json": {}}'
-# → {"json": []}
-```
-
-Open `http://localhost:5173` to see the frontend list page.
+create the `items` table. No Redis, no queue, no extra config. Open
+`http://localhost:5173` to see the frontend list page, and follow
+[Write your first plugin](/checkstack/developer-guide/getting-started/first-plugin/)
+to change it.
 
 > [!NOTE]
 > **Frontend HMR works from a published install.** The Vite dev server
@@ -493,8 +486,16 @@ metadata schema, compatibility check, install scripts handling - is
 happy with what you've built:
 
 ```bash
-bunx @checkstack/scripts@latest plugin-pack --validate-only
+bun run doctor
+bun run compat
+bun run pack
 ```
+
+`doctor` audits the plugin, `compat` checks that every `@checkstack/*` name you
+import still exists in the installed host packages, and `pack` runs doctor,
+typecheck and lint before it writes the tarball. See
+[Plugin doctor](/checkstack/developer-guide/tooling/plugin-doctor/) and
+[Plugin distribution](/checkstack/developer-guide/architecture/plugin-distribution/).
 
 For a final smoke test, pack and install via the plugins page of a
 real Checkstack deployment (or the same dev server's UI). The dev server
@@ -558,6 +559,10 @@ contributing a core change *alongside* a plugin change.
 
 ## See also
 
+- [Write your first plugin](/checkstack/developer-guide/getting-started/first-plugin/) - the
+  tutorial from scaffold to published
+- [How to contribute X](/checkstack/developer-guide/reference/how-to-contribute/) - which
+  extension point to use for what
 - [Plugin Distribution & Packing](/checkstack/developer-guide/architecture/plugin-distribution/) - 
   how to ship your plugin once it's working
 - [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/) - writing the
