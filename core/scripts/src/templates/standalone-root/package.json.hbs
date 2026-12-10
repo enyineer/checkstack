@@ -9,8 +9,13 @@
     "packages/*"
   ],
   "scripts": {
+{{#if singlePackage}}
+    "dev": "bun run --filter '{{scoped pluginBaseName}}' dev",
+    "pack": "bun run --filter '{{scoped pluginBaseName}}' pack",
+{{else}}
     "dev": "bun run --filter '{{scoped pluginBaseName}}-backend' dev",
     "pack": "bun run --filter '{{scoped pluginBaseName}}-backend' pack -- --bundle",
+{{/if}}
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "bun run --filter '*' lint",
     "test": "bun run --filter '*' test",

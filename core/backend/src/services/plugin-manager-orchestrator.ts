@@ -6,7 +6,10 @@ import {
   type SafeDatabase,
   type PluginSource,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  type PluginPackageType,
+} from "@checkstack/common";
 import {
   installPreviewSchema,
   uninstallPreviewSchema,
@@ -515,11 +518,12 @@ export async function uninstallOriginator({
   return { uninstalledPackages: ids };
 }
 
-function orderForType(t: "backend" | "frontend" | "common"): number {
+function orderForType(t: PluginPackageType): number {
   switch (t) {
     case "common": { return 0;
     }
-    case "backend": { return 1;
+    case "backend":
+    case "plugin": { return 1;
     }
     case "frontend": { return 2;
     }

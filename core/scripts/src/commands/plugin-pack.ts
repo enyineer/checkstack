@@ -5,13 +5,14 @@ import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { create as tarCreate } from "tar";
 import {
+  hasFrontendPart,
   pluginBundleManifestSchema,
   type InstallPackageMetadata,
   type PluginBundleManifest,
 } from "@checkstack/common";
 import { runDoctor } from "../doctor/doctor";
 import { readPluginIdFromCode } from "../doctor/plugin-id-from-code";
-import { formatReport } from "../doctor/report";
+import { describePackages, formatReport } from "../doctor/report";
 import { buildWorkspaceMap, readJson } from "../utils/workspace";
 import {
   rewriteWorkspaceVersions,
@@ -25,7 +26,10 @@ import { createWorkspaceMapResolver } from "../scaffold/resolve-versions";
  * Two modes:
  *   - default (per-package): packs the cwd into a single `.tgz` matching what
  *     `bun pm pack` would produce, with extra metadata validation. This is
- *     what gets uploaded to npm.
+ *     what gets uploaded to npm. A single-package plugin
+ *     (`checkstack.type: "plugin"`) is always packed this way: one tarball
+ *     carries its common, backend and frontend parts (the frontend remote is
+ *     built into `dist/` first), and the installer splits it again.
  *   - `--bundle`: packs the cwd's primary package + every sibling listed in
  *     `package.json#checkstack.bundle`, then wraps them into an outer tarball
  *     containing `bundle.json` + `packages/<name>-<version>.tgz`. This is the
@@ -47,7 +51,8 @@ import { createWorkspaceMapResolver } from "../scaffold/resolve-versions";
 
 interface Args {
   bundle: boolean;
-  outDir: string;
+  /** Where tarballs go. Unset: `./dist`, or `.checkstack/pack` for a single-package plugin. */
+  outDir: string | undefined;
   cwd: string;
   validateOnly: boolean;
   /** Skip the typecheck and lint of each package (CI already ran them). */
@@ -71,11 +76,31 @@ export async function runPluginPack(rawArgs: string[]): Promise<number> {
     console.error("\nplugin-pack refuses to pack a plugin with findings.");
     return 1;
   }
-  console.log(`doctor: ${report.packages.length} package(s) clean.`);
+  console.log(
+    `doctor: ${describePackages({ packages: report.packages }).length} package(s) clean.`,
+  );
 
   const pkg = readJson<InstallPackageMetadata>(
     path.join(args.cwd, "package.json"),
   );
+  const isSinglePackage = pkg.checkstack.type === "plugin";
+  if (isSinglePackage && args.bundle) {
+    console.error(
+      "❌ --bundle is for the three-package form. A single-package plugin is already one tarball: run plugin-pack without --bundle.",
+    );
+    return 1;
+  }
+  const outDir =
+    args.outDir ??
+    (isSinglePackage
+      ? path.join(args.cwd, SINGLE_PACKAGE_PACK_DIR)
+      : path.resolve("dist"));
+  if (isSinglePackage && outDirIsShipped({ cwd: args.cwd, outDir })) {
+    console.error(
+      `❌ --out-dir ${outDir} is inside a directory the packed plugin ships (src, dist, drizzle). Pick another directory (default: .checkstack/pack).`,
+    );
+    return 1;
+  }
 
   if (args.validateOnly) {
     console.log("✅ Plugin valid.");
@@ -105,7 +130,7 @@ export async function runPluginPack(rawArgs: string[]): Promise<number> {
     }
   }
 
-  fs.mkdirSync(args.outDir, { recursive: true });
+  fs.mkdirSync(outDir, { recursive: true });
 
   if (args.bundle) {
     const bundleNames = pkg.checkstack.bundle ?? [];
@@ -120,7 +145,7 @@ export async function runPluginPack(rawArgs: string[]): Promise<number> {
 
     const primaryTarball = await packPackage({
       pkgDir: args.cwd,
-      outDir: args.outDir,
+      outDir: outDir,
       workspaceMap,
     });
 
@@ -144,7 +169,7 @@ export async function runPluginPack(rawArgs: string[]): Promise<number> {
       }
       const sibTarball = await packPackage({
         pkgDir: sibDir,
-        outDir: args.outDir,
+        outDir: outDir,
         workspaceMap,
       });
       const sibPkg = readJson<InstallPackageMetadata>(
@@ -164,7 +189,7 @@ export async function runPluginPack(rawArgs: string[]): Promise<number> {
     });
 
     const outerTarball = path.join(
-      args.outDir,
+      outDir,
       `${safeFileName(pkg.name)}-${pkg.version}-bundle.tgz`,
     );
 
@@ -174,7 +199,7 @@ export async function runPluginPack(rawArgs: string[]): Promise<number> {
       fs.mkdirSync(path.join(stage, "packages"), { recursive: true });
       for (const sib of siblings) {
         fs.copyFileSync(
-          path.join(args.outDir, path.basename(sib.tarball)),
+          path.join(outDir, path.basename(sib.tarball)),
           path.join(stage, sib.tarball),
         );
       }
@@ -202,17 +227,40 @@ export async function runPluginPack(rawArgs: string[]): Promise<number> {
   const workspaceMap = buildWorkspaceMap({ cwd: args.cwd });
   const tarball = await packPackage({
     pkgDir: args.cwd,
-    outDir: args.outDir,
+    outDir: outDir,
     workspaceMap,
   });
   console.log(`✅ Tarball: ${tarball}`);
   return 0;
 }
 
+/** Where a single-package plugin's tarball goes by default (not shipped in the tarball). */
+export const SINGLE_PACKAGE_PACK_DIR = ".checkstack/pack";
+
+/**
+ * Whether `outDir` is inside a directory the packed single-package plugin
+ * ships: the tarball would then contain itself.
+ */
+export function outDirIsShipped({
+  cwd,
+  outDir,
+}: {
+  cwd: string;
+  outDir: string;
+}): boolean {
+  return ["src", "dist", "drizzle"].some((shipped) => {
+    const relative = path.relative(path.join(cwd, shipped), outDir);
+    return (
+      relative === "" ||
+      (!relative.startsWith("..") && !path.isAbsolute(relative))
+    );
+  });
+}
+
 function parseArgs(raw: string[]): Args {
   const args: Args = {
     bundle: false,
-    outDir: path.resolve("dist"),
+    outDir: undefined,
     cwd: process.cwd(),
     validateOnly: false,
     skipChecks: false,
@@ -259,13 +307,16 @@ function printHelp(): void {
 Packs a Checkstack plugin into a .tgz. Runs doctor first (manifest, plugin
 id, AI exposure, IA placement, API docs, gates, bounds) and refuses to pack
 while it reports findings, then typechecks and lints every packed package.
-Run from the directory containing the plugin's package.json.
+Run from the directory containing the plugin's package.json. A single-package
+plugin (checkstack.type "plugin") builds its frontend remote and packs into
+ONE tarball; --bundle is only for the three-package form.
 
 Options:
   --bundle           Pack the primary plus every sibling declared in
                      package.json#checkstack.bundle into a single outer
                      tarball with a bundle.json manifest.
-  --out-dir <dir>    Output directory (default: ./dist)
+  --out-dir <dir>    Output directory (default: ./dist; a single-package
+                     plugin defaults to ./.checkstack/pack)
   --validate-only    Only run doctor; do not typecheck, lint or pack.
   --skip-checks      Skip the typecheck and lint (use when CI already ran
                      them). Doctor always runs.
@@ -329,7 +380,7 @@ async function packPackage({
   // the host can load them at runtime. Built with the ORIGINAL package.json
   // (deps resolve from the installed node_modules); `bun pm pack` then includes
   // the produced dist/. Other package types have no build step.
-  if (pkg.checkstack?.type === "frontend") {
+  if (pkg.checkstack && hasFrontendPart({ type: pkg.checkstack.type })) {
     // Force NODE_ENV=production: the Module Federation Vite plugin skips
     // emitting the remote (no mf-manifest.json) when NODE_ENV is "test" — e.g.
     // when pack runs inside a test runner that sets it. A pack is always a

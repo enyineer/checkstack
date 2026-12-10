@@ -29,7 +29,7 @@ describe("standalone root template", () => {
   const root = readTemplate({
     file: path.join(STANDALONE_ROOT_TEMPLATE_DIR, "package.json.hbs"),
   });
-  const packageTemplates = ["common", "backend", "frontend"].map((type) =>
+  const packageTemplates = ["common", "backend", "frontend", "plugin"].map((type) =>
     path.join(TEMPLATES_DIR, type, "package.json.hbs"),
   );
 
@@ -42,5 +42,32 @@ describe("standalone root template", () => {
       );
       if (used) expect(root).toContain(`"${pkg}":`);
     }
+  });
+});
+
+describe("single-package template", () => {
+  const pkg = readTemplate({
+    file: path.join(TEMPLATES_DIR, "plugin", "package.json.hbs"),
+  });
+
+  it("declares the package-level tools its scripts call, and the root the monorepo-wide ones", () => {
+    const root = readTemplate({
+      file: path.join(STANDALONE_ROOT_TEMPLATE_DIR, "package.json.hbs"),
+    });
+    // `vite build` (the frontend remote) and `drizzle-kit` (migrations) are
+    // package-level tools; the root carries the monorepo-wide ones.
+    expect(pkg).toContain('"vite":');
+    expect(pkg).toContain('"@vitejs/plugin-react":');
+    expect(pkg).toContain('"@module-federation/vite":');
+    expect(pkg).toContain('"drizzle-kit":');
+    expect(root).toContain('"@typescript/native-preview":');
+    expect(root).toContain('"eslint":');
+  });
+
+  it("exposes the three entry points and the plugin type", () => {
+    for (const entry of ['"./common"', '"./backend"', '"./frontend"']) {
+      expect(pkg).toContain(entry);
+    }
+    expect(pkg).toContain('"type": "plugin"');
   });
 });

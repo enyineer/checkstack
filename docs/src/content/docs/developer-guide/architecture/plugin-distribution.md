@@ -40,7 +40,7 @@ a `checkstack` block. The platform's install pipeline validates this block
 | `description`             | standard              | One-line summary shown in the install confirmation modal.                                   |
 | `author`                  | standard              | String (`"Jane <jane@example.com>"`) or object (`{ name, email?, url? }`).                  |
 | `license`                 | standard              | Any SPDX identifier (or `SEE LICENSE IN ...`).                                              |
-| `checkstack.type`         | Checkstack            | One of `"backend"`, `"frontend"`, `"common"`.                                                |
+| `checkstack.type`         | Checkstack            | One of `"backend"`, `"frontend"`, `"common"`, or `"plugin"` (one package with all three parts, see [Single-package plugins](#single-package-plugins)). |
 | `checkstack.pluginId`     | Checkstack            | Optional in your source. The code (`pluginId` in `plugin-metadata.ts`) is the source of truth: `plugin-pack` writes it into the packed `package.json`. If you do set it, `doctor` fails when it differs from the code. |
 
 ### Optional fields
@@ -81,6 +81,80 @@ from `node_modules/.bin`), so a committed script always runs the pinned version
 `plugin-pack` runs [`doctor`](/checkstack/developer-guide/tooling/plugin-doctor/) before packing, catching issues at build time
 instead of install time.
 
+## Single-package plugins
+
+A plugin does not have to be three npm packages. With `checkstack.type: "plugin"`
+it is ONE package whose `common`, `backend` and `frontend` parts live under
+`src/` and are exposed as three entry points. This is what
+`create-checkstack-plugin` scaffolds by default.
+
+```text
+widget/
+  package.json            # checkstack.type "plugin", exports ./common ./backend ./frontend
+  vite.config.ts          # builds src/frontend as a Module Federation remote
+  src/common/             # contract, schemas, access rules, plugin metadata
+  src/backend/            # router, service, Drizzle schema
+  src/frontend/           # pages and the frontend plugin
+  drizzle/                # generated migrations (append-only)
+```
+
+```json
+{
+  "name": "@my-org/widget",
+  "version": "1.2.3",
+  "description": "Widget tracker for Checkstack",
+  "author": "ACME Corp",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./common": { "import": "./src/common/index.ts" },
+    "./backend": { "import": "./src/backend/index.ts" },
+    "./frontend": { "import": "./src/frontend/index.tsx" }
+  },
+  "files": ["src", "dist", "drizzle"],
+  "checkstack": { "type": "plugin" },
+  "scripts": {
+    "build": "vite build --configLoader runner",
+    "pack": "checkstack-scripts plugin-pack"
+  }
+}
+```
+
+The install-time schema (`installPackageMetadataSchema`) requires all three
+`exports` entries for this type and rejects `checkstack.bundle`, because the
+plugin is already one package.
+
+How the platform treats it:
+
+- **Backend.** The loader imports the package's `./backend` entry point. One
+  `plugins` row (`type = "plugin"`) carries the backend and the frontend, so an
+  installed three-package plugin keeps loading unchanged and no migration is
+  needed.
+- **Frontend.** The host lists the same row as a frontend remote and serves the
+  built `dist/` from `/assets/plugins/<package>/`. The remote is built from
+  `src/frontend/index.tsx` (`defineFederationRemote({ entry })`).
+- **Common.** `./common` is imported by both parts with a relative path
+  (`../common`). Because there is no package boundary between the parts,
+  `doctor` checks the import graph instead (the `layering` check): common
+  imports neither sibling, and the frontend and the backend never import each
+  other.
+
+`plugin-pack` on a single package runs `doctor` on all three parts, typechecks,
+lints, builds the frontend remote (`bun run build`), derives the plugin id from
+the code and writes ONE tarball to `.checkstack/pack/`. It rejects `--bundle`,
+and an `--out-dir` inside `src`, `dist` or `drizzle` (those ship in the
+tarball).
+
+```bash
+cd packages/widget
+bun run pack
+# -> .checkstack/pack/my-org-widget-1.2.3.tgz   (upload it in the Plugin Manager)
+```
+
+The three-package form (`-common`, `-backend`, `-frontend` with a
+`checkstack.bundle`) stays supported; the core plugins use it. Prefer the single
+package unless the parts need separate versions or separate publishing.
+
 ## The `plugin-pack` CLI
 
 For a one-off run without installing, use `bunx` with an explicit `@latest` so
@@ -97,7 +171,8 @@ Options:
   --bundle           Pack the primary plus every sibling declared in
                      package.json#checkstack.bundle into a single outer
                      tarball with a bundle.json manifest.
-  --out-dir <dir>    Output directory (default: ./dist)
+  --out-dir <dir>    Output directory (default: ./dist, or .checkstack/pack
+                     for a single-package plugin)
   --validate-only    Run doctor only; do not pack.
   --skip-checks      Skip the typecheck and lint scripts (for CI that ran them).
   --cwd <dir>        Run as if invoked from <dir> (default: process.cwd())

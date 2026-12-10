@@ -27,11 +27,15 @@ function readPkg(file: string): Record<string, unknown> {
 }
 
 /** A resolver that pins every published @checkstack/* dep to a fixed version. */
-function fixedResolver(baseName: string, packageScope: string) {
+function fixedResolver(
+  baseName: string,
+  packageScope: string,
+  layout: "single" | "packages" = "packages",
+) {
   return createNpmViewResolver({
     runNpmView: ({ packageName }) =>
       Promise.resolve({ version: `9.9.9-${packageName.length}` }),
-    localSiblings: localSiblingNames({ baseName, packageScope }),
+    localSiblings: localSiblingNames({ baseName, packageScope, layout }),
   });
 }
 
@@ -53,6 +57,7 @@ beforeAll(async () => {
     baseName: "widget",
     description: "Widget plugin",
     packageScope: "acme",
+    layout: "packages",
     resolveVersion: fixedResolver("widget", "acme"),
   });
 
@@ -62,6 +67,7 @@ beforeAll(async () => {
     baseName: "widget",
     description: "Widget plugin",
     packageScope: "",
+    layout: "packages",
     resolveVersion: fixedResolver("widget", ""),
   });
 });
@@ -69,7 +75,11 @@ beforeAll(async () => {
 describe("localSiblingNames", () => {
   it("builds scoped sibling names", () => {
     expect(
-      localSiblingNames({ baseName: "widget", packageScope: "acme" }),
+      localSiblingNames({
+        baseName: "widget",
+        packageScope: "acme",
+        layout: "packages",
+      }),
     ).toEqual(
       new Set([
         "@acme/widget-common",
@@ -79,8 +89,24 @@ describe("localSiblingNames", () => {
     );
   });
 
+  it("a single-package plugin has no local siblings besides itself", () => {
+    expect(
+      localSiblingNames({
+        baseName: "widget",
+        packageScope: "acme",
+        layout: "single",
+      }),
+    ).toEqual(new Set(["@acme/widget"]));
+  });
+
   it("builds unscoped sibling names", () => {
-    expect(localSiblingNames({ baseName: "widget", packageScope: "" })).toEqual(
+    expect(
+      localSiblingNames({
+        baseName: "widget",
+        packageScope: "",
+        layout: "packages",
+      }),
+    ).toEqual(
       new Set(["widget-common", "widget-backend", "widget-frontend"]),
     );
   });
@@ -210,5 +236,108 @@ describe("scaffoldStandaloneWorkspace — bundle emission", () => {
     expect(backend.name).toBe("widget-backend");
     const checkstack = backend.checkstack as { bundle?: string[] };
     expect(checkstack.bundle).toEqual(["widget-common", "widget-frontend"]);
+  });
+});
+
+describe("scaffoldStandaloneWorkspace - single package (the default layout)", () => {
+  let single: string;
+
+  beforeAll(async () => {
+    single = makeTmpDir();
+    await scaffoldStandaloneWorkspace({
+      rootDir: single,
+      baseName: "widget",
+      description: "Widget plugin",
+      packageScope: "acme",
+      layout: "single",
+      resolveVersion: fixedResolver("widget", "acme", "single"),
+    });
+  });
+
+  it("emits the root workspace and ONE package under packages/<name>", () => {
+    expect(fs.readdirSync(path.join(single, "packages"))).toEqual(["widget"]);
+    const dir = path.join(single, "packages", "widget");
+    for (const file of [
+      "package.json",
+      "tsconfig.json",
+      "vite.config.ts",
+      "src/common/index.ts",
+      "src/backend/index.ts",
+      "src/backend/schema.ts",
+      "src/frontend/index.tsx",
+      "drizzle/0000_init.sql",
+    ]) {
+      expect(fs.existsSync(path.join(dir, file))).toBe(true);
+    }
+  });
+
+  it("declares a plugin package with the three entry points and no bundle", () => {
+    const pkg = readPkg(path.join(single, "packages", "widget", "package.json"));
+    expect(pkg.name).toBe("@acme/widget");
+    expect(pkg.checkstack).toEqual({ type: "plugin" });
+    expect(pkg.exports).toEqual({
+      "./common": { import: "./src/common/index.ts" },
+      "./backend": { import: "./src/backend/index.ts" },
+      "./frontend": { import: "./src/frontend/index.tsx" },
+    });
+    expect(pkg.files).toEqual(["src", "dist", "drizzle"]);
+  });
+
+  it("wires the root scripts to the one package, without --bundle", () => {
+    const root = readPkg(path.join(single, "package.json"));
+    const scripts = root.scripts as Record<string, string>;
+    expect(scripts.dev).toBe("bun run --filter '@acme/widget' dev");
+    expect(scripts.pack).toBe("bun run --filter '@acme/widget' pack");
+    const tsconfig = JSON.parse(
+      fs.readFileSync(path.join(single, "tsconfig.json"), "utf8"),
+    ) as { references: Array<{ path: string }> };
+    expect(tsconfig.references).toEqual([{ path: "./packages/widget" }]);
+  });
+
+  it("lints the frontend part with the Checkstack rules", () => {
+    const config = fs.readFileSync(path.join(single, "eslint.config.mjs"), "utf8");
+    expect(config).toContain('files: ["packages/*/src/frontend/**/*.{ts,tsx}"]');
+  });
+
+  it("imports the common part relatively and never by package name", () => {
+    const dir = path.join(single, "packages", "widget", "src");
+    const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
+    expect(read("backend/router.ts")).toContain('from "../common"');
+    expect(read("frontend/index.tsx")).toContain('from "../common"');
+    expect(read("frontend/components/WidgetListPage.tsx")).toContain(
+      'from "../../common"',
+    );
+    for (const file of [
+      "backend/index.ts",
+      "backend/service.ts",
+      "backend/index.test.ts",
+      "frontend/api.ts",
+      "frontend/components/WidgetListPage.test.tsx",
+    ]) {
+      expect(read(file)).not.toContain("widget-common");
+    }
+  });
+
+  it("keeps the plugin id in code (bare base name) and out of package.json", () => {
+    const meta = fs.readFileSync(
+      path.join(single, "packages", "widget", "src/common/plugin-metadata.ts"),
+      "utf8",
+    );
+    expect(meta).toContain('pluginId: "widget"');
+    const pkg = readPkg(path.join(single, "packages", "widget", "package.json"));
+    expect((pkg.checkstack as { pluginId?: string }).pluginId).toBeUndefined();
+  });
+
+  it("resolves every published @checkstack/* range to a concrete version", () => {
+    const pkg = readPkg(path.join(single, "packages", "widget", "package.json"));
+    for (const section of ["dependencies", "devDependencies"]) {
+      for (const [name, range] of Object.entries(
+        pkg[section] as Record<string, string>,
+      )) {
+        if (name.startsWith("@checkstack/")) {
+          expect(range.startsWith("workspace:")).toBe(false);
+        }
+      }
+    }
   });
 });

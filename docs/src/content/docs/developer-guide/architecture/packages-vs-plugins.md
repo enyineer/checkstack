@@ -114,6 +114,22 @@ export default createBackendPlugin({
 });
 ```
 
+## Package layout of one plugin
+
+Inside `core/` or `plugins/`, one plugin can take two shapes:
+
+| Shape | Packages | `checkstack.type` | Used by |
+|-------|----------|-------------------|---------|
+| Three packages | `{name}-common`, `{name}-backend`, `{name}-frontend` | `common`, `backend`, `frontend` | Every plugin in this repository |
+| Single package | `{name}` with `src/common`, `src/backend`, `src/frontend` | `plugin` | Standalone plugins from `create-checkstack-plugin` |
+
+Both load the same way at runtime and are installed through the Plugin Manager.
+The single package exposes `./common`, `./backend` and `./frontend` entry points
+and one built frontend remote. See
+[Plugin distribution](/checkstack/developer-guide/architecture/plugin-distribution/#single-package-plugins).
+Do not migrate a core plugin to the single form; its parts are published and
+versioned separately.
+
 ## CLI Scaffolding
 
 `bun run create` scaffolds a full plugin (common + backend + frontend) by default, or a single package with `--kind`. Pass flags to skip the prompts:
@@ -124,6 +140,9 @@ bun run create auth-oauth --kind full --location core --yes
 
 # A replaceable plugin
 bun run create auth-okta --kind full --location plugins --yes
+
+# The same plugin as ONE package (checkstack.type "plugin")
+bun run create auth-okta --single --location plugins --yes
 ```
 
 It writes one root changeset for the packages it created and refreshes the TypeScript references.

@@ -1,0 +1,51 @@
+# {{pluginNamePascal}}
+
+{{pluginDescription}}
+
+A single-package [Checkstack](https://enyineer.github.io/checkstack/) plugin: one
+npm package with a `common`, a `backend` and a `frontend` part.
+
+## Structure
+
+- `src/common` - the oRPC contract, Zod schemas, access rules, routes and plugin
+  metadata (`./common` export). Imported by both sides, so it imports neither.
+- `src/backend` - the backend plugin: router, service and Drizzle schema
+  (`./backend` export). Migrations live in `drizzle/` (generated, append-only).
+- `src/frontend` - the frontend plugin and its pages (`./frontend` export). It is
+  built as a Module Federation remote into `dist/` when you pack.
+
+`checkstack-scripts doctor` fails when `common` imports a sibling part or when
+the frontend imports the backend.
+
+## Development
+
+```bash
+bun run dev
+```
+
+Boots the Checkstack dev server with this plugin, hot reload for the backend and
+the frontend, and a persona switcher (`--as admin|editor|viewer|guest`).
+
+After changing `src/backend/schema.ts`, generate the next migration:
+
+```bash
+bun run generate
+```
+
+## Testing
+
+```bash
+bun run test
+```
+
+The common and backend tests run first, then the frontend tests (they need a
+DOM, so they run in their own process).
+
+## Pack
+
+```bash
+bun run pack
+```
+
+Runs `checkstack-scripts doctor`, typechecks, lints, builds the frontend remote
+and writes ONE tarball to `.checkstack/pack/`. Upload it in the Plugin Manager.

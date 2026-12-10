@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { findPackageRoot } from "./dev-plugin-paths";
+import { findPackageRoot, resolveDevPluginModule } from "./dev-plugin-paths";
 
 describe("findPackageRoot", () => {
   const has = (...files: string[]) => (candidate: string) =>
@@ -36,5 +36,43 @@ describe("findPackageRoot", () => {
     expect(
       findPackageRoot({ modulePath: "/a/b/index.ts", exists: () => false }),
     ).toBeUndefined();
+  });
+});
+
+describe("resolveDevPluginModule", () => {
+  const files = (pkg: unknown) => ({
+    exists: () => true,
+    readFile: () => JSON.stringify(pkg),
+  });
+
+  it("imports the package directory of the three-package form (via its main)", () => {
+    expect(
+      resolveDevPluginModule({
+        pluginDir: "/repo/widget-backend",
+        ...files({ main: "src/index.ts", checkstack: { type: "backend" } }),
+      }),
+    ).toBe("/repo/widget-backend");
+  });
+
+  it("imports the ./backend entry point of a single-package plugin", () => {
+    expect(
+      resolveDevPluginModule({
+        pluginDir: "/repo/widget",
+        ...files({
+          exports: { "./backend": { import: "./src/backend/index.ts" } },
+          checkstack: { type: "plugin" },
+        }),
+      }),
+    ).toBe("/repo/widget/src/backend/index.ts");
+  });
+
+  it("falls back to the directory when there is no package.json", () => {
+    expect(
+      resolveDevPluginModule({
+        pluginDir: "/repo/x",
+        exists: () => false,
+        readFile: () => "",
+      }),
+    ).toBe("/repo/x");
   });
 });

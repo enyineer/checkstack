@@ -277,13 +277,14 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       const workspaceDir = path.join(tmpRoot, BASE_NAME);
       const resolveVersion = createNpmViewResolver({
         registry: registryUrl,
-        localSiblings: localSiblingNames({ baseName: BASE_NAME, packageScope: PACKAGE_SCOPE }),
+        localSiblings: localSiblingNames({ baseName: BASE_NAME, packageScope: PACKAGE_SCOPE, layout: "packages" }),
       });
       await scaffoldStandaloneWorkspace({
         rootDir: workspaceDir,
         baseName: BASE_NAME,
         description: "Widget e2e plugin",
         packageScope: PACKAGE_SCOPE,
+        layout: "packages",
         resolveVersion,
       });
       const backendDir = path.join(workspaceDir, "packages", `${BASE_NAME}-backend`);

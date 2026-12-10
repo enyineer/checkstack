@@ -307,6 +307,12 @@ describe("shouldSpawnFrontend", () => {
     ).toBe(true);
   });
 
+  it("returns true for a single-package plugin (it has a ./frontend part)", () => {
+    expect(
+      shouldSpawnFrontend({ checkstack: { type: "plugin" } } as never),
+    ).toBe(true);
+  });
+
   it("returns false for a backend plugin with no bundle", () => {
     expect(
       shouldSpawnFrontend({ checkstack: { type: "backend" } } as never),

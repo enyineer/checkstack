@@ -23,7 +23,13 @@ export interface DoctorFinding {
 export interface DoctorPackage {
   name: string;
   dir: string;
+  /** The part of the plugin this target audits. */
   type: "common" | "backend" | "frontend";
+  /**
+   * Set when the package is a single-package plugin: its three parts are three
+   * targets of one directory, each with its own source directory and entry.
+   */
+  single?: boolean;
 }
 
 export interface DoctorReport {
@@ -36,6 +42,7 @@ export interface DoctorReport {
 /** What each check guards, for the report's legend and `--help`. */
 export const DOCTOR_CHECK_DESCRIPTIONS: Record<DoctorCheck, string> = {
   manifest: "package.json is valid, its entry points exist, bundle siblings resolve",
+  layering: "a single-package plugin's common, backend and frontend parts import in one direction",
   metadata: "the plugin declares its id and display title in code",
   "plugin-id": "package.json checkstack.pluginId matches the id in code",
   import: "the package's modules load",
@@ -49,10 +56,28 @@ export const DOCTOR_CHECK_DESCRIPTIONS: Record<DoctorCheck, string> = {
   "config-bounds": "strategy, collector and action configs are described and bounded",
 };
 
+/** One label per npm package: a single-package plugin is one package of three parts. */
+export function describePackages({
+  packages,
+}: {
+  packages: readonly DoctorPackage[];
+}): string[] {
+  const labels = new Map<string, string[]>();
+  for (const pkg of packages) {
+    const key = pkg.single ? pkg.name : `${pkg.name} (${pkg.type})`;
+    const parts = labels.get(key) ?? [];
+    if (pkg.single) parts.push(pkg.type);
+    labels.set(key, parts);
+  }
+  return [...labels].map(([key, parts]) =>
+    parts.length > 0 ? `${key} (plugin: ${parts.join(", ")})` : key,
+  );
+}
+
 /** Render a report for a terminal. */
 export function formatReport({ report }: { report: DoctorReport }): string {
   const lines: string[] = [];
-  const names = report.packages.map((pkg) => `${pkg.name} (${pkg.type})`);
+  const names = describePackages({ packages: report.packages });
   lines.push(`Checked ${names.length} package(s): ${names.join(", ")}`);
   if (report.findings.length === 0) {
     lines.push("", "No findings. The plugin passes every check.");

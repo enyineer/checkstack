@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   scaffoldPlugin,
+  scaffoldSinglePackage,
   refreshMonorepoReferences,
   resolveTargetDir,
   type ScaffoldIo,
@@ -205,5 +206,59 @@ describe("refreshMonorepoReferences — gated by mode", () => {
     });
     expect(called).toBe(0);
     expect(status).toBe(0);
+  });
+});
+
+describe("scaffoldSinglePackage", () => {
+  it("renders the package files plus the three part templates under src/<part>", async () => {
+    const { spy, calls } = recordingCopyTemplate();
+    const root = makeTmpDir();
+    const result = await scaffoldSinglePackage({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      io: { copyTemplate: spy },
+    });
+
+    const target = path.join(root, "plugins", "widget");
+    expect(result.targetDir).toBe(target);
+    expect(
+      calls.map((call) => [
+        path.relative(path.join(import.meta.dir, "..", "templates"), call.templateDir),
+        path.relative(target, call.targetDir),
+      ]),
+    ).toEqual([
+      ["plugin", ""],
+      [path.join("common", "src"), path.join("src", "common")],
+      [path.join("backend", "src"), path.join("src", "backend")],
+      [path.join("backend", "drizzle"), "drizzle"],
+      [path.join("frontend", "src"), path.join("src", "frontend")],
+    ]);
+    expect(result.templateData.layout).toBe("single");
+    expect(result.templateData.pluginName).toBe("widget");
+  });
+
+  it("monorepo mode keeps workspace:* ranges; standalone mode requires a resolver", async () => {
+    const root = makeTmpDir();
+    const { targetDir } = await scaffoldSinglePackage({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      io: { log: () => {}, warn: () => {} },
+    });
+    const pkg = JSON.parse(
+      fs.readFileSync(path.join(targetDir, "package.json"), "utf8"),
+    ) as { name: string; dependencies: Record<string, string> };
+    expect(pkg.name).toBe("@checkstack/widget");
+    expect(pkg.dependencies["@checkstack/common"]).toBe("workspace:*");
+
+    await expect(
+      scaffoldSinglePackage({
+        mode: { kind: "standalone", targetDir: makeTmpDir() },
+        baseName: "widget",
+        description: "Widget plugin",
+        io: { log: () => {}, warn: () => {} },
+      }),
+    ).rejects.toThrow("resolveVersion");
   });
 });

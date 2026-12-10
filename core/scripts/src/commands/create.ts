@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import inquirer from "inquirer";
 import path from "node:path";
+import { existsSync } from "node:fs";
 import {
   validatePluginName,
   pluginExists,
@@ -10,6 +11,7 @@ import {
 import { registerHelpers } from "../utils/template";
 import {
   scaffoldPluginSet,
+  scaffoldSinglePackage,
   refreshMonorepoReferences,
   writeMonorepoChangeset,
   type PackageType,
@@ -60,6 +62,8 @@ const LOCATION_CHOICES: { name: string; value: Location }[] = [
 interface Answers {
   baseName: string;
   kind: Kind;
+  /** Whole plugin as one `checkstack.type: "plugin"` package. */
+  single: boolean;
   location: Location;
   description: string;
 }
@@ -82,7 +86,7 @@ async function gatherAnswers({ args }: { args: CreateArgs }): Promise<Answers> {
   }
 
   let kind: Kind = args.kind ?? DEFAULT_KIND;
-  if (args.kind === undefined && !args.yes) {
+  if (args.kind === undefined && !args.yes && !args.single) {
     const answer = await inquirer.prompt<{ kind: Kind }>([
       {
         type: "list",
@@ -138,7 +142,7 @@ async function gatherAnswers({ args }: { args: CreateArgs }): Promise<Answers> {
     description = answer.description;
   }
 
-  return { baseName, kind, location, description };
+  return { baseName, kind, single: args.single, location, description };
 }
 
 function findExisting({
@@ -157,6 +161,51 @@ function findExisting({
         packageExists({ baseName, pluginType, rootDir }),
     )
     .map((pluginType) => `${baseName}-${pluginType}`);
+}
+
+/** A single-package plugin is named after the plugin: `<location>/<baseName>`. */
+function findExistingSingle({
+  baseName,
+  rootDir,
+}: {
+  baseName: string;
+  rootDir: string;
+}): string[] {
+  return ["core", "plugins"]
+    .filter((location) => existsSync(path.join(rootDir, location, baseName)))
+    .map((location) => `${location}/${baseName}`);
+}
+
+async function scaffoldOnePackage({
+  mode,
+  baseName,
+  description,
+}: {
+  mode: ScaffoldMode;
+  baseName: string;
+  description: string;
+}): Promise<{ createdFiles: string[]; packageNames: string[] }> {
+  const result = await scaffoldSinglePackage({ mode, baseName, description });
+  return {
+    createdFiles: result.createdFiles,
+    packageNames: [`@checkstack/${result.templateData.pluginName}`],
+  };
+}
+
+function printSinglePackageNextSteps({ baseName }: { baseName: string }) {
+  console.log("Next steps:");
+  console.log("  1. bun install");
+  console.log(
+    `  2. Define the contract in ${baseName}/src/common (access.ts, schemas.ts, rpc-contract.ts)`,
+  );
+  console.log(
+    `  3. Implement ${baseName}/src/backend/router.ts and schema.ts, then run`,
+  );
+  console.log(`     bun run --filter '@checkstack/${baseName}' generate`);
+  console.log(`  4. Build your pages in ${baseName}/src/frontend/components/`);
+  console.log(
+    "  5. Review the changeset in .changeset/, then run bun run typecheck && bun run lint\n",
+  );
 }
 
 function printNextSteps({ kind, baseName }: { kind: Kind; baseName: string }) {
@@ -204,10 +253,12 @@ export async function createCommand({ argv }: { argv: string[] }) {
 
   const rootDir = process.cwd();
   const answers = await gatherAnswers({ args });
-  const { baseName, kind, location, description } = answers;
+  const { baseName, kind, single, location, description } = answers;
   const types = typesForKind({ kind });
 
-  const existing = findExisting({ baseName, types, rootDir });
+  const existing = single
+    ? findExistingSingle({ baseName, rootDir })
+    : findExisting({ baseName, types, rootDir });
   if (existing.length > 0) {
     console.error(`\nError: ${existing.join(", ")} already exist.\n`);
     process.exit(1);
@@ -218,7 +269,7 @@ export async function createCommand({ argv }: { argv: string[] }) {
       {
         type: "confirm",
         name: "confirmed",
-        message: `Create ${types.map((type) => `${baseName}-${type}`).join(", ")} in ${location}/?`,
+        message: `Create ${single ? baseName : types.map((type) => `${baseName}-${type}`).join(", ")} in ${location}/?`,
         default: true,
       },
     ]);
@@ -231,12 +282,9 @@ export async function createCommand({ argv }: { argv: string[] }) {
   const mode: ScaffoldMode = { kind: "monorepo", rootDir, location };
 
   try {
-    const { createdFiles, packageNames } = await scaffoldPluginSet({
-      mode,
-      baseName,
-      description,
-      types,
-    });
+    const { createdFiles, packageNames } = single
+      ? await scaffoldOnePackage({ mode, baseName, description })
+      : await scaffoldPluginSet({ mode, baseName, description, types });
     for (const file of createdFiles) {
       console.log(`  created ${path.relative(rootDir, file)}`);
     }
@@ -258,7 +306,8 @@ export async function createCommand({ argv }: { argv: string[] }) {
     }
 
     console.log(`\nCreated ${packageNames.join(", ")}.\n`);
-    printNextSteps({ kind, baseName });
+    if (single) printSinglePackageNextSteps({ baseName });
+    else printNextSteps({ kind, baseName });
   } catch (error) {
     console.error(`\nError creating ${baseName}: ${error}\n`);
     process.exit(1);

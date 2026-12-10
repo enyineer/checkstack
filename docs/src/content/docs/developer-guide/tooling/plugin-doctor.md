@@ -30,6 +30,7 @@ Run `checkstack-scripts doctor --help` for the authoritative list. In summary:
 | Check                 | Applies to | What it verifies                                                                 |
 |-----------------------|------------|----------------------------------------------------------------------------------|
 | `manifest`            | all        | `package.json` passes the install-time schema, the entry point exists, bundle siblings are in the workspace |
+| `layering`            | plugin     | in a single-package plugin, common imports neither sibling and the frontend and backend never import each other |
 | `plugin-id`           | all        | `checkstack.pluginId`, when set, equals the `pluginId` in the code               |
 | `metadata`            | all        | `definePluginMetadata` carries a display `title`                                 |
 | `ai-exposure`         | common     | every contract procedure declares `meta.ai`                                      |
@@ -40,6 +41,20 @@ Run `checkstack-scripts doctor --help` for the authoritative list. In summary:
 | `config-bounds`       | backend    | registered config schemas are described and bounded                              |
 
 Each finding names the check, the package and what to fix.
+
+## Single-package plugins
+
+For a package with `checkstack.type: "plugin"`, doctor audits the three entry
+points (`exports` `./common`, `./backend`, `./frontend`) as one package. The
+report lists it once:
+
+```text
+Checked 1 package(s): @acme/widget (plugin: common, backend, frontend)
+```
+
+The `manifest` check also verifies that `files` ships `src`, `dist` (and
+`drizzle` when migrations exist) and that a `build` script builds the frontend
+remote.
 
 ## Limits
 

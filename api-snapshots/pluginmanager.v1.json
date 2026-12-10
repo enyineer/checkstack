@@ -216,7 +216,8 @@
                           "enum": [
                             "backend",
                             "frontend",
-                            "common"
+                            "common",
+                            "plugin"
                           ],
                           "type": "string"
                         },
@@ -368,7 +369,8 @@
                   "enum": [
                     "backend",
                     "frontend",
-                    "common"
+                    "common",
+                    "plugin"
                   ],
                   "type": "string"
                 },
@@ -934,7 +936,8 @@
                       "enum": [
                         "backend",
                         "frontend",
-                        "common"
+                        "common",
+                        "plugin"
                       ],
                       "type": "string"
                     },
@@ -988,6 +991,20 @@
                     "type": "string"
                   },
                   "type": "object"
+                },
+                "exports": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": {},
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    }
+                  ]
                 },
                 "homepage": {
                   "format": "uri",
@@ -1105,7 +1122,8 @@
                     "enum": [
                       "backend",
                       "frontend",
-                      "common"
+                      "common",
+                      "plugin"
                     ],
                     "type": "string"
                   },
@@ -1159,6 +1177,20 @@
                   "type": "string"
                 },
                 "type": "object"
+              },
+              "exports": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "additionalProperties": {},
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  }
+                ]
               },
               "homepage": {
                 "format": "uri",

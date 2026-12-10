@@ -6,8 +6,12 @@
   "files": [],
   "include": [],
   "references": [
+{{#if singlePackage}}
+    { "path": "./packages/{{pluginBaseName}}" }
+{{else}}
     { "path": "./packages/{{pluginBaseName}}-common" },
     { "path": "./packages/{{pluginBaseName}}-backend" },
     { "path": "./packages/{{pluginBaseName}}-frontend" }
+{{/if}}
   ]
 }

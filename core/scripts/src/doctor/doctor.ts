@@ -18,6 +18,7 @@ import {
   isContributedSettingsSection,
   isRoutePlacement,
   isSettingsPageDescriptor,
+  PLUGIN_PARTS,
   pluginPackageTypeSchema,
   type ContributedSettingsSection,
   type DocumentableMeta,
@@ -43,16 +44,20 @@ import {
   deriveTeamScopableTypes,
   type LoadedModule,
 } from "./contracts";
+import { auditLayering, readSourceFiles } from "./layering";
 import {
   auditManifest,
   auditPluginId,
   pluginIdsInModule,
+  pluginPartDir,
+  pluginPartEntries,
   pluginTitlesInModule,
 } from "./manifest";
 import type { DoctorFinding, DoctorPackage, DoctorReport } from "./report";
 
 interface PackageJson {
   name?: string;
+  exports?: unknown;
   checkstack?: {
     type?: string;
     pluginId?: string;
@@ -81,22 +86,32 @@ export function resolveTargets({ dir }: { dir: string }): {
   const workspace = buildWorkspaceMap({ cwd: dir });
   const known = workspace.size > 0 ? new Set(workspace.keys()) : undefined;
 
-  const toPackage = ({
+  const toPackages = ({
     packageDir,
     json,
   }: {
     packageDir: string;
     json: PackageJson;
-  }): DoctorPackage | undefined => {
+  }): DoctorPackage[] => {
     const type = pluginPackageTypeSchema.safeParse(json.checkstack?.type);
-    if (!type.success || !json.name) return undefined;
-    return { name: json.name, dir: packageDir, type: type.data };
+    if (!type.success || !json.name) return [];
+    // A single-package plugin is one package whose three parts are audited as
+    // three targets of the same directory.
+    if (type.data === "plugin") {
+      return PLUGIN_PARTS.map((part) => ({
+        name: json.name!,
+        dir: packageDir,
+        type: part,
+        single: true,
+      }));
+    }
+    return [{ name: json.name, dir: packageDir, type: type.data }];
   };
 
   const packages: DoctorPackage[] = [];
   if (pkg.checkstack) {
-    const primary = toPackage({ packageDir: dir, json: pkg });
-    if (primary) packages.push(primary);
+    const primary = toPackages({ packageDir: dir, json: pkg });
+    if (primary.length > 0) packages.push(...primary);
     else if (pkg.name) {
       // Report the invalid `checkstack` block through the manifest check.
       packages.push({ name: pkg.name, dir, type: "common" });
@@ -104,27 +119,35 @@ export function resolveTargets({ dir }: { dir: string }): {
     for (const sibling of pkg.checkstack.bundle ?? []) {
       const siblingDir = workspace.get(sibling);
       if (!siblingDir || siblingDir === dir) continue;
-      const target = toPackage({
-        packageDir: siblingDir,
-        json: readJson<PackageJson>(path.join(siblingDir, "package.json")),
-      });
-      if (target) packages.push(target);
+      packages.push(
+        ...toPackages({
+          packageDir: siblingDir,
+          json: readJson<PackageJson>(path.join(siblingDir, "package.json")),
+        }),
+      );
     }
   } else if (pkg.workspaces) {
     for (const [name, packageDir] of workspace) {
-      const target = toPackage({
-        packageDir,
-        json: readJson<PackageJson>(path.join(packageDir, "package.json")),
-      });
-      if (target && target.name === name) packages.push(target);
+      packages.push(
+        ...toPackages({
+          packageDir,
+          json: readJson<PackageJson>(path.join(packageDir, "package.json")),
+        }).filter((target) => target.name === name),
+      );
     }
   } else {
     throw new Error(
       `${pkgPath} has no \`checkstack\` block, so it is not a Checkstack plugin package. Run doctor from a plugin package or the workspace root that holds them.`,
     );
   }
+  const partOrder = (type: DoctorPackage["type"]): number =>
+    PLUGIN_PARTS.indexOf(type);
   return {
-    packages: packages.toSorted((a, b) => a.name.localeCompare(b.name)),
+    packages: packages.toSorted(
+      (a, b) =>
+        a.name.localeCompare(b.name) ||
+        (a.single && b.single ? partOrder(a.type) - partOrder(b.type) : 0),
+    ),
     workspacePackages: known,
   };
 }
@@ -238,24 +261,49 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
   const backendDirs: DoctorPackage[] = [];
   const commonEntries: LoadedModule[] = [];
 
+  // A single-package plugin is several targets of one directory: its manifest
+  // and layering are audited once.
+  const manifestsAudited = new Set<string>();
+
   for (const target of packages) {
     const pkgJson = readJson<PackageJson>(path.join(target.dir, "package.json"));
     const exists = (relative: string): boolean =>
       fs.existsSync(path.join(target.dir, relative));
 
     // 1. Manifest and plugin id.
-    const manifestFindings = auditManifest({
-      pkg: pkgJson,
-      fileExists: exists,
-      knownPackages: workspacePackages,
-    });
-    for (const finding of manifestFindings) {
-      add({ check: finding.check, pkg: target.name, messages: [finding.message] });
+    if (!manifestsAudited.has(target.dir)) {
+      manifestsAudited.add(target.dir);
+      const manifestFindings = auditManifest({
+        pkg: pkgJson,
+        fileExists: exists,
+        knownPackages: workspacePackages,
+      });
+      for (const finding of manifestFindings) {
+        add({ check: finding.check, pkg: target.name, messages: [finding.message] });
+      }
+      if (target.single) {
+        const dirs = {
+          common: pluginPartDir({ pkg: pkgJson, part: "common" }),
+          backend: pluginPartDir({ pkg: pkgJson, part: "backend" }),
+          frontend: pluginPartDir({ pkg: pkgJson, part: "frontend" }),
+        };
+        for (const finding of auditLayering({
+          files: readSourceFiles({ dir: target.dir }),
+          dirs,
+        })) {
+          add({ check: finding.check, pkg: target.name, messages: [finding.message] });
+        }
+      }
     }
-    const entryFile = path.join(
-      target.dir,
-      target.type === "frontend" ? "src/index.tsx" : "src/index.ts",
-    );
+    const entryRelative = target.single
+      ? pluginPartEntries({ pkg: pkgJson })[target.type]
+      : target.type === "frontend"
+        ? "src/index.tsx"
+        : "src/index.ts";
+    const srcRelative = target.single
+      ? pluginPartDir({ pkg: pkgJson, part: target.type })
+      : "src";
+    const entryFile = path.join(target.dir, entryRelative);
     const entry = await loadModule({ file: entryFile, into: findings, pkg: target.name });
     if (entry) {
       for (const finding of auditPluginId({
@@ -281,7 +329,7 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
 
     // 2. Per-type modules.
     if (target.type === "common") {
-      const src = path.join(target.dir, "src");
+      const src = path.join(target.dir, srcRelative);
       const contract = await loadModule({
         file: path.join(src, "rpc-contract.ts"),
         into: findings,

@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  PLUGIN_PARTS,
+  PLUGIN_PART_EXPORTS,
+  exportTarget,
+} from "./plugin-package";
 
 /**
  * Canonical charset for a `pluginId`.
@@ -77,7 +82,17 @@ export function definePluginMetadata<T extends PluginMetadata>(metadata: T): T {
 // Install-time metadata (validated when a plugin is installed at runtime)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const pluginPackageTypeSchema = z.enum(["backend", "frontend", "common"]);
+/**
+ * What a package is: `backend`, `frontend` or `common` (the three-package
+ * form, one package per part) or `plugin` (one package that carries all three
+ * parts as `./common`, `./backend` and `./frontend` entry points).
+ */
+export const pluginPackageTypeSchema = z.enum([
+  "backend",
+  "frontend",
+  "common",
+  "plugin",
+]);
 export type PluginPackageType = z.infer<typeof pluginPackageTypeSchema>;
 
 /**
@@ -103,7 +118,7 @@ export type PluginAuthor = z.infer<typeof pluginAuthorSchema>;
  *
  * Optional:
  * - `bundle`: list of sibling package names that must install/uninstall together.
- *   Set on the *primary* package only.
+ *   Set on the *primary* package only. A `plugin` package has no siblings.
  * - `usageInstructions`: markdown shown in the install UI.
  * - `allowInstallScripts`: opt in to running `postinstall` etc. for this plugin's
  *   `bun install`. Default false (we pass `--ignore-scripts`).
@@ -127,27 +142,54 @@ export type PluginCheckstackBlock = z.infer<typeof pluginCheckstackBlockSchema>;
  * install time (semver.satisfies against the platform's loaded
  * `@checkstack/*` package versions).
  */
-export const installPackageMetadataSchema = z.object({
-  name: z.string().min(1, "package.json `name` is required"),
-  version: z.string().min(1, "package.json `version` is required"),
-  description: z.string().min(1, "package.json `description` is required"),
-  author: pluginAuthorSchema,
-  contributors: z.array(pluginAuthorSchema).optional(),
-  license: z.string().min(1, "package.json `license` is required"),
-  homepage: z.string().url().optional(),
-  repository: z
-    .union([
-      z.string(),
-      z.object({
-        type: z.string().optional(),
-        url: z.string(),
-      }),
-    ])
-    .optional(),
-  dependencies: z.record(z.string(), z.string()).optional(),
-  peerDependencies: z.record(z.string(), z.string()).optional(),
-  checkstack: pluginCheckstackBlockSchema,
-});
+export const installPackageMetadataSchema = z
+  .object({
+    name: z.string().min(1, "package.json `name` is required"),
+    version: z.string().min(1, "package.json `version` is required"),
+    description: z.string().min(1, "package.json `description` is required"),
+    author: pluginAuthorSchema,
+    contributors: z.array(pluginAuthorSchema).optional(),
+    license: z.string().min(1, "package.json `license` is required"),
+    homepage: z.string().url().optional(),
+    repository: z
+      .union([
+        z.string(),
+        z.object({
+          type: z.string().optional(),
+          url: z.string(),
+        }),
+      ])
+      .optional(),
+    dependencies: z.record(z.string(), z.string()).optional(),
+    peerDependencies: z.record(z.string(), z.string()).optional(),
+    /**
+     * The package `exports` map. Only validated for a `plugin` package, whose
+     * `./common`, `./backend` and `./frontend` entry points the loader splits.
+     */
+    exports: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
+    checkstack: pluginCheckstackBlockSchema,
+  })
+  .superRefine((pkg, ctx) => {
+    if (pkg.checkstack.type !== "plugin") return;
+    for (const part of PLUGIN_PARTS) {
+      const subpath = PLUGIN_PART_EXPORTS[part];
+      if (exportTarget({ exports: pkg.exports, subpath }) === undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["exports", subpath],
+          message: `A \`plugin\` package must export its ${part} part as \`${subpath}\`.`,
+        });
+      }
+    }
+    if ((pkg.checkstack.bundle ?? []).length > 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["checkstack", "bundle"],
+        message:
+          "A `plugin` package is one package: it has no `checkstack.bundle` siblings.",
+      });
+    }
+  });
 export type InstallPackageMetadata = z.infer<typeof installPackageMetadataSchema>;
 
 /**

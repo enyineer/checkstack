@@ -37,8 +37,10 @@ import {
   DEV_PERSONAS,
   DEV_PERSONA_ENV,
   devPersonaSchema,
+  FRONTEND_PLUGIN_TYPES,
   extractErrorMessage,
   flattenAccessRules,
+  hasFrontendPart,
   isRuleGranted,
   stripApiVersionFromPath,
 } from "@checkstack/common";
@@ -80,7 +82,10 @@ import type {
   WsConnectionHandlers,
 } from "@checkstack/backend-api";
 import { createDevAuthService } from "./services/dev-auth";
-import { findPackageRoot } from "./utils/dev-plugin-paths";
+import {
+  findPackageRoot,
+  resolveDevPluginModule,
+} from "./utils/dev-plugin-paths";
 
 // =============================================================================
 // SERVER-LEVEL WEBSOCKET DATA
@@ -472,7 +477,9 @@ const getEnabledRemoteFrontendPlugins = () =>
     .where(
       and(
         eq(plugins.enabled, true),
-        eq(plugins.type, "frontend"),
+        // A single-package plugin (`type: "plugin"`) ships its frontend as
+        // the remote of its `./frontend` entry point.
+        inArray(plugins.type, [...FRONTEND_PLUGIN_TYPES]),
         eq(plugins.isUninstallable, true) // Only remote plugins
       )
     );
@@ -786,11 +793,12 @@ const init = async () => {
         .where(
           and(
             eq(plugins.enabled, true),
-            inArray(plugins.type, ["backend", "frontend"]),
+            inArray(plugins.type, ["backend", "frontend", "plugin"]),
           ),
         );
       return rows.map((row) => ({
         name: row.name,
+        // A single-package plugin counts as a backend plugin (it has one).
         type: row.type === "frontend" ? ("frontend" as const) : ("backend" as const),
         firstParty: row.name.startsWith("@checkstack/") && row.source === null,
       }));
@@ -1001,7 +1009,7 @@ const init = async () => {
       .from(plugins)
       .where(eq(plugins.name, pluginName));
     const plugin = results[0];
-    if (!plugin || plugin.type !== "frontend") {
+    if (!plugin || !hasFrontendPart({ type: plugin.type })) {
       return next();
     }
 
@@ -1164,7 +1172,9 @@ const init = async () => {
     // takes care of actual init order, but importing it last makes the
     // boot log easier to read.
     try {
-      const pluginModule = await import(devPluginPath);
+      const pluginModule = await import(
+        resolveDevPluginModule({ pluginDir: devPluginPath })
+      );
       const pluginExport = pluginModule.default as BackendPlugin | undefined;
       if (!pluginExport || typeof pluginExport.register !== "function") {
         throw new Error(

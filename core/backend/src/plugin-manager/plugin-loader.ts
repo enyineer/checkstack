@@ -2,7 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import type { Hono } from "hono";
 import { z } from "zod";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import type {
   ClientsContext,
   ClientsSpec,
@@ -24,7 +24,11 @@ import {
   coreHooks,
   RpcContext,
 } from "@checkstack/backend-api";
-import type { AccessRule, InstanceAccess } from "@checkstack/common";
+import {
+  BACKEND_PLUGIN_TYPES,
+  type AccessRule,
+  type InstanceAccess,
+} from "@checkstack/common";
 import {
   auditContractInputBounds,
   extractErrorMessage,
@@ -44,6 +48,7 @@ import {
 import { verifyAndBackfillArtifactDigest } from "../services/plugin-installers/reload-verification";
 import type { InitCallback, PendingInit } from "./types";
 import { sortPlugins } from "./dependency-sorter";
+import { importBackendModule } from "./backend-module";
 import {
   createApiRouteHandler,
   createRestRouteHandler,
@@ -410,7 +415,7 @@ export async function loadPlugins({
   }
 
   // 1. Discover local BACKEND plugins from monorepo using package.json metadata
-  let allPlugins: Array<{ name: string; path: string }> = [];
+  let allPlugins: Array<{ name: string; path: string; type: string }> = [];
 
   if (!skipDiscovery) {
     const workspaceRoot = path.join(__dirname, "..", "..", "..", "..");
@@ -423,6 +428,9 @@ export async function loadPlugins({
     // Ordinary core frontend plugins (bundled into the admin app) are NOT synced.
     const localPlugins = [
       ...discoverLocalPlugins({ workspaceRoot, type: "backend" }),
+      // Single-package plugins (`checkstack.type: "plugin"`): one row carries
+      // the backend (`./backend`) and the frontend remote (`./frontend`).
+      ...discoverLocalPlugins({ workspaceRoot, type: "plugin" }),
       ...discoverLocalPlugins({ workspaceRoot, type: "frontend" }).filter(
         (p) => p.publicRemote,
       ),
@@ -451,7 +459,12 @@ export async function loadPlugins({
     allPlugins = await deps.db
       .select()
       .from(plugins)
-      .where(and(eq(plugins.enabled, true), eq(plugins.type, "backend")));
+      .where(
+        and(
+          eq(plugins.enabled, true),
+          inArray(plugins.type, [...BACKEND_PLUGIN_TYPES]),
+        ),
+      );
 
     rootLogger.debug(
       `   -> ${allPlugins.length} enabled backend plugins in database:`,
@@ -484,15 +497,11 @@ export async function loadPlugins({
     rootLogger.debug(`🔌 Loading module ${plugin.name}...`);
 
     try {
-      let pluginModule;
-      try {
-        pluginModule = await import(plugin.name);
-      } catch {
-        rootLogger.debug(
-          `   -> Package name import failed, trying path: ${plugin.path}`,
-        );
-        pluginModule = await import(plugin.path);
-      }
+      const pluginModule = await importBackendModule({
+        name: plugin.name,
+        path: plugin.path,
+        type: plugin.type,
+      });
 
       const backendPlugin: BackendPlugin = pluginModule.default;
       registerPlugin({

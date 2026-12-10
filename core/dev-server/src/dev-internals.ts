@@ -11,6 +11,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import {
+  hasFrontendPart,
   DEFAULT_DEV_PERSONA,
   DEV_PERSONAS,
   DEV_PERSONA_ENV,
@@ -231,14 +232,15 @@ export function resolveBackendEntry({
 
 /**
  * Determine whether the dev command should also spawn a Vite frontend
- * dev server. True when the plugin under dev is itself a `-frontend`,
- * or when it's a bundle primary (e.g. `-backend`) that ships a
- * `-frontend` sibling in `checkstack.bundle`.
+ * dev server. True when the plugin under dev is itself a `-frontend` or a
+ * single-package plugin (it has a `./frontend` part), or when it's a bundle
+ * primary (e.g. `-backend`) that ships a `-frontend` sibling in
+ * `checkstack.bundle`.
  */
 export function shouldSpawnFrontend(
   metadata: Pick<InstallPackageMetadata, "checkstack">,
 ): boolean {
-  if (metadata.checkstack.type === "frontend") return true;
+  if (hasFrontendPart({ type: metadata.checkstack.type })) return true;
   for (const sibling of metadata.checkstack.bundle ?? []) {
     if (sibling.endsWith("-frontend")) return true;
   }

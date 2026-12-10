@@ -18,7 +18,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BACKEND_SCHEMA_PATH } from "./config";
+import { BACKEND_SCHEMA_PATH, resolveSchemaPath } from "./config";
 
 const configPath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -26,9 +26,12 @@ const configPath = path.join(
   "drizzle.config.ts",
 );
 
-if (!existsSync(path.resolve(BACKEND_SCHEMA_PATH))) {
+if (
+  resolveSchemaPath({ exists: (file) => existsSync(path.resolve(file)) }) ===
+  undefined
+) {
   console.error(
-    `checkstack-migrate-generate: ${BACKEND_SCHEMA_PATH} not found in ${process.cwd()}. Run it from a backend package folder.`,
+    `checkstack-migrate-generate: ${BACKEND_SCHEMA_PATH} (or src/backend/schema.ts of a single-package plugin) not found in ${process.cwd()}. Run it from a backend package folder.`,
   );
   process.exit(1);
 }

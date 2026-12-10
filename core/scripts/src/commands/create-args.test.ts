@@ -12,6 +12,7 @@ describe("parseCreateArgs", () => {
       kind: "full",
       location: "plugins",
       description: undefined,
+      single: false,
       yes: true,
       help: false,
     });
@@ -30,6 +31,22 @@ describe("parseCreateArgs", () => {
     });
     expect(args.yes).toBe(true);
     expect(args.description).toBe("My widget");
+  });
+
+  it("--single asks for the whole plugin as one package", () => {
+    const args = parseCreateArgs({ argv: ["widget", "--single", "--yes"] });
+    expect(args.single).toBe(true);
+    expect(args.kind).toBeUndefined();
+    expect(parseCreateArgs({ argv: ["widget"] }).single).toBe(false);
+  });
+
+  it("--single cannot be combined with a single-package kind", () => {
+    expect(() =>
+      parseCreateArgs({ argv: ["widget", "--single", "--kind", "backend"] }),
+    ).toThrow("--single");
+    expect(
+      parseCreateArgs({ argv: ["widget", "--single", "--kind", "full"] }).single,
+    ).toBe(true);
   });
 
   it("rejects an unknown kind", () => {

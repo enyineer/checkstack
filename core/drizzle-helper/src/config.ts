@@ -12,6 +12,8 @@
  * Migrations are append-only (`.claude/rules/migrations.md`): this config
  * never moves the folder, so existing journals keep resolving.
  */
+import fs from "node:fs";
+
 export interface BackendDrizzleConfig {
   readonly dialect: "postgresql";
   /** The schema module, relative to the package folder. */
@@ -23,13 +25,40 @@ export interface BackendDrizzleConfig {
 /** The schema module a backend package declares its tables in. */
 export const BACKEND_SCHEMA_PATH = "./src/schema.ts";
 
+/**
+ * The schema module of a single-package plugin (`checkstack.type: "plugin"`),
+ * whose backend part lives under `src/backend`. Its migrations still live in
+ * the package's `drizzle/` folder.
+ */
+export const SINGLE_PACKAGE_SCHEMA_PATH = "./src/backend/schema.ts";
+
+/**
+ * The schema module of the package in the working folder: `src/schema.ts` of a
+ * backend package, `src/backend/schema.ts` of a single-package plugin.
+ * `undefined` when neither exists.
+ */
+export function resolveSchemaPath({
+  exists,
+}: {
+  /** Whether a path relative to the package folder exists. */
+  exists: (relativePath: string) => boolean;
+}): string | undefined {
+  return [BACKEND_SCHEMA_PATH, SINGLE_PACKAGE_SCHEMA_PATH].find((candidate) =>
+    exists(candidate),
+  );
+}
+
 /** The folder the plugin loader reads migrations from. */
 export const BACKEND_MIGRATIONS_DIR = "./drizzle";
 
-export function backendDrizzleConfig(): BackendDrizzleConfig {
+export function backendDrizzleConfig({
+  exists = (relativePath) => fs.existsSync(relativePath),
+}: {
+  exists?: (relativePath: string) => boolean;
+} = {}): BackendDrizzleConfig {
   return {
     dialect: "postgresql",
-    schema: BACKEND_SCHEMA_PATH,
+    schema: resolveSchemaPath({ exists }) ?? BACKEND_SCHEMA_PATH,
     out: BACKEND_MIGRATIONS_DIR,
   };
 }

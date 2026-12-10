@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { backendEntryFile } from "@checkstack/common";
 
 /**
  * The package root (the directory holding `package.json`, and so the plugin's
@@ -23,4 +24,31 @@ export function findPackageRoot({
     if (parent === dir) return undefined;
     dir = parent;
   }
+}
+
+/**
+ * The module the dev server imports for the plugin under development.
+ *
+ * `CHECKSTACK_DEV_PLUGIN_PATH` is the plugin's package directory. A package of
+ * the three-package form is imported through its own `main`; a single-package
+ * plugin (`checkstack.type: "plugin"`) has no `main` and is imported through
+ * its `./backend` entry point.
+ */
+export function resolveDevPluginModule({
+  pluginDir,
+  readFile = (file) => fs.readFileSync(file, "utf8"),
+  exists = (candidate) => fs.existsSync(candidate),
+}: {
+  pluginDir: string;
+  readFile?: (file: string) => string;
+  exists?: (candidate: string) => boolean;
+}): string {
+  const pkgPath = path.join(pluginDir, "package.json");
+  if (!exists(pkgPath)) return pluginDir;
+  const pkg = JSON.parse(readFile(pkgPath)) as Record<string, unknown>;
+  if ((pkg.checkstack as { type?: string } | undefined)?.type !== "plugin") {
+    return pluginDir;
+  }
+  const entry = backendEntryFile({ pkg });
+  return entry ? path.join(pluginDir, entry) : pluginDir;
 }
