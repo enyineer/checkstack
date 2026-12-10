@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import type { TriageAckStore } from "./ack-store";
 import type { TriageWallCreator } from "./extension-points";
@@ -14,8 +14,8 @@ import { createTriageService, type TriageSourceCache } from "./service";
  * pin that: the same system, the same issues, a different verdict per creator.
  */
 
-const incidentRule = access("incident", "read", "i", { pluginId: "incident" });
-const checkRule = access("status", "read", "s", { pluginId: "healthcheck" });
+const incidentRule = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "i" });
+const checkRule = defineAccessRule({ pluginId: "healthcheck" }, { resource: "status", level: "read", description: "s" });
 
 const store = {
   listAcks: async () => new Map(),

@@ -5,7 +5,7 @@ import { implement } from "@orpc/server";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
-import { access, proc } from "@checkstack/common";
+import { defineAccessRule, proc } from "@checkstack/common";
 import { coreServices, autoAuthMiddleware, correlationMiddleware, type AuthService, type AuthUser, type EventBus, type RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { ServiceRegistry } from "../services/service-registry";
@@ -27,9 +27,7 @@ import { createApiRouteHandler, registerApiRoute } from "./api-router";
  * bypassed.
  */
 
-const manageRule = access("thing", "manage", "Manage things", {
-  pluginId: "target",
-});
+const manageRule = defineAccessRule({ pluginId: "target" }, { resource: "thing", level: "manage", description: "Manage things" });
 
 const targetContract = {
   // Gated by `thing.manage`. autoAuthMiddleware qualifies it to

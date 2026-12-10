@@ -1,4 +1,4 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -8,14 +8,7 @@ export const notificationAccess = {
   /**
    * Configure notification settings and send broadcasts.
    */
-  admin: access(
-    "notification",
-    "manage",
-    "Configure notification settings and send broadcasts",
-    {
-      pluginId: pluginMetadata.pluginId,
-    }
-  ),
+  admin: defineAccessRule(pluginMetadata, { resource: "notification", level: "manage", description: "Configure notification settings and send broadcasts" }),
   /**
    * Send transactional notifications and notify subscribers. Granted to
    * service-account identities (e.g. an automation's `runAs`) so they can
@@ -27,20 +20,5 @@ export const notificationAccess = {
    * `notification.send.manage`, a verb hidden in the resource name), so
    * `notification.notification.manage` implies it.
    */
-  send: access(
-    "notification",
-    "operate",
-    "Send transactional notifications and notify subscribers",
-    {
-      pluginId: pluginMetadata.pluginId,
-    }
-  ),
+  send: defineAccessRule(pluginMetadata, { resource: "notification", level: "operate", description: "Send transactional notifications and notify subscribers" }),
 };
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const notificationAccessRules = [
-  notificationAccess.admin,
-  notificationAccess.send,
-];

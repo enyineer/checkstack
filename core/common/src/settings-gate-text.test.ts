@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { access, accessPair, resourceType } from "./access-utils";
+import { defineAccessRule, defineResource } from "./access-utils";
 import type { InstanceAccessConfig } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import {
@@ -9,17 +9,12 @@ import {
 } from "./settings-gate-text";
 import type { ProcedureMetadata } from "./types";
 
-const secretAccess = accessPair(
-  "secret",
-  { read: { description: "read" }, manage: { description: "manage" } },
-  { pluginId: "secrets", label: "Secret" },
-);
-const queueAccess = accessPair(
-  "settings",
-  { read: { description: "read" }, manage: { description: "manage" } },
-  { pluginId: "queue" },
-);
-const SECRET_TYPE = resourceType({ pluginId: "secrets" }, "secret");
+const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const queueAccess = {
+  read: defineAccessRule({ pluginId: "queue" }, { resource: "settings", level: "read", description: "read" }),
+  manage: defineAccessRule({ pluginId: "queue" }, { resource: "settings", level: "manage", description: "manage" }),
+};
+const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 
 function procedure({
   access,
@@ -136,7 +131,7 @@ describe("describeAccessRuleAction", () => {
 
 describe("describeWhoCanChange wording", () => {
   const rule = (resource: string, level: "read" | "operate" | "manage") =>
-    access(resource, level, resource, { pluginId: "auth" });
+    defineAccessRule({ pluginId: "auth" }, { resource: resource, level: level, description: resource });
 
   it("groups several nouns under one verb", () => {
     expect(

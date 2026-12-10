@@ -1,9 +1,5 @@
 // Access rules + resource types
-export {
-  telemetryAccess,
-  telemetryAccessRules,
-  telemetryResourceTypes,
-} from "./access";
+export * from "./access";
 export { telemetryCapabilities } from "./capabilities";
 
 // Plugin metadata

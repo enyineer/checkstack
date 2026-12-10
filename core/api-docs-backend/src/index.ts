@@ -1,12 +1,12 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { authRoutes } from "@checkstack/auth-common";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, flattenAccessRules } from "@checkstack/common";
 import {
-  apiDocsAccessRules,
   apiDocsCapabilities,
   apiDocsContract,
   pluginMetadata,
+  apiDocsAccess,
 } from "@checkstack/api-docs-common";
 import { createApiDocsRouter, createApiDocsService } from "./router";
 import { buildApiDocsGuidance } from "./guidance";
@@ -21,7 +21,7 @@ const KEY_PAGE_PATH = resolveRoute(authRoutes.routes.accessSection, {
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules(apiDocsAccessRules);
+    env.registerAccessRules(flattenAccessRules(apiDocsAccess));
     env.registerCapabilities(Object.values(apiDocsCapabilities));
 
     const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);

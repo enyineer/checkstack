@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { ResourceInheritanceRegistry } from "@checkstack/backend-api";
+import { defineResource } from "@checkstack/common";
 import { RelationTupleStore } from "./relation-tuple-store";
 
 /**
@@ -46,7 +47,7 @@ function registry({
   const inheritance = new ResourceInheritanceRegistry();
   const calls = { parentsOf: 0, childrenOf: 0 };
   inheritance.register({
-    childType: "incident.incident",
+    childType: typeOf("incident", "incident"),
     parentType: "catalog.system",
     kind,
     parentsOf: async ({ childIds }) => {
@@ -81,6 +82,14 @@ const privateRow = (objectId: string) => ({
   subjectType: "public",
   subjectId: "*",
 });
+
+
+/** A branded resource type for a test fixture (only `defineResource` mints one). */
+const typeOf = (pluginId: string, noun: string) =>
+  defineResource({ pluginId }, noun, {
+    label: noun,
+    levels: { read: { description: "read" }, manage: { description: "manage" } },
+  }).type;
 
 describe("RelationTupleStore with an inheritance edge", () => {
   it("check: a Responder on the system operates the child it has no grant on", async () => {

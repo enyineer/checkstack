@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { eq } from "drizzle-orm";
-import { access, defineCapabilities } from "@checkstack/common";
+import { defineAccessRule, defineCapabilities } from "@checkstack/common";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import type { SafeDatabase } from "@checkstack/backend-api";
@@ -26,8 +26,8 @@ const migrationsFolder = resolve(
   "drizzle",
 );
 
-const postRead = access("post", "read", "Read", { pluginId: "blog" });
-const postManage = access("post", "manage", "Manage", { pluginId: "blog" });
+const postRead = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "read", description: "Read" });
+const postManage = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "manage", description: "Manage" });
 const blog = defineCapabilities(
   { pluginId: "blog" },
   {
@@ -38,7 +38,7 @@ const blog = defineCapabilities(
 const registry = {
   capabilities: Object.values(blog),
   accessRules: [
-    { id: "blog.post.read", isDefault: true },
+    { id: "blog.post.read" },
     { id: "blog.post.manage" },
     { id: "other.thing.read" },
   ],

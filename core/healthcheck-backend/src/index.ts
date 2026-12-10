@@ -21,10 +21,10 @@ import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend"
 import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import {
-  healthCheckAccessRules,
+  healthCheckResource,
+  healthCheckStatusRule,
   healthcheckCapabilities,
   healthCheckAccess,
-  healthCheckResourceTypes,
   pluginMetadata,
   healthCheckContract,
   healthcheckRoutes,
@@ -114,7 +114,7 @@ import {
 } from "@checkstack/satellite-backend";
 import { createSatelliteCheckBridge } from "./satellite-bridge";
 import { createAutomationHealthStateProvider } from "./automation-health-state";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
 import { GitOpsApi } from "@checkstack/gitops-common";
@@ -166,7 +166,18 @@ export default createBackendPlugin({
     dashboardSnapshots.registerSnapshotReader(healthStatusSnapshotReader, pluginMetadata);
     dashboardSnapshots.registerSnapshotReader(healthMetricsSnapshotReader, pluginMetadata);
 
-    env.registerAccessRules(healthCheckAccessRules);
+    // Team access inheritance: a configuration follows the system(s) it is
+    // assigned to. `configuration` kind: a Viewer on ANY assigned system
+    // reads it; operating (pause/resume) and managing (edit, delete) need
+    // the matching role on EVERY assigned system, so one team can never
+    // change what also runs on another team's system. An unassigned
+    // configuration inherits nothing (direct grants and global rules only);
+    // one assigned only to private systems is hidden from global readers
+    // without a team role.
+    const healthCheckRegistration = env.registerResource(healthCheckResource, {
+      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+    });
+    env.registerAccessRules([healthCheckStatusRule]);
     env.registerCapabilities(Object.values(healthcheckCapabilities));
     env.registerSubscriptionSpecs([
       healthcheckSystemSubscription,
@@ -364,7 +375,6 @@ export default createBackendPlugin({
         secretResolver: secretResolverRef,
         internalSecrets: internalSecretsRef,
         advisoryLock: coreServices.advisoryLock,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
       // Phase 2: Register router and setup worker
       init: async ({
@@ -381,7 +391,6 @@ export default createBackendPlugin({
         secretResolver,
         internalSecrets,
         advisoryLock,
-        resourceResolverRegistry,
       }) => {
         usageMetrics.registerSizeMetric(
           {
@@ -467,7 +476,8 @@ export default createBackendPlugin({
         // or grant names never resolve. Lets the auth backend render grants by
         // name and power the grant picker without depending on healthcheck
         // internals.
-        resourceResolverRegistry.register(healthCheckResourceTypes.configuration, {
+        healthCheckRegistration.provide({
+          resolver: {
           resolveNames: async (ids) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb
@@ -489,6 +499,7 @@ export default createBackendPlugin({
               .where(ilike(schema.healthCheckConfigurations.name, `%${query}%`))
               .limit(limit);
             return rows;
+          },
           },
         });
 
@@ -513,30 +524,17 @@ export default createBackendPlugin({
         );
         healthEntityService = service;
 
-        // Team access inheritance: a configuration follows the system(s) it is
-        // assigned to. `configuration` kind: a Viewer on ANY assigned system
-        // reads it; operating (pause/resume) and managing (edit, delete) need
-        // the matching role on EVERY assigned system, so one team can never
-        // change what also runs on another team's system. An unassigned
-        // configuration inherits nothing (direct grants and global rules only);
-        // one assigned only to private systems is hidden from global readers
-        // without a team role.
-        resourceResolverRegistry.inheritance.register({
-          childType: healthCheckResourceTypes.configuration,
-          parentType: "catalog.system",
-          kind: "configuration",
-          parentsOf: ({ childIds }) =>
-            service.listSystemIdsByConfiguration(childIds),
-          childrenOf: ({ parentIds }) =>
-            service.listConfigurationIdsBySystems(parentIds),
+        healthCheckRegistration.provide({
+          links: {
+            parentsOf: ({ childIds }) =>
+              service.listSystemIdsByConfiguration(childIds),
+            childrenOf: ({ parentIds }) =>
+              service.listConfigurationIdsBySystems(parentIds),
+          },
         });
         // Every service instance (router, GitOps, automation actions, system
         // deletion) announces its committed link changes through this hook.
-        setLinksChangedHook(() =>
-          resourceResolverRegistry.inheritance.linksChanged({
-            childType: healthCheckResourceTypes.configuration,
-          }),
-        );
+        setLinksChangedHook(() => healthCheckRegistration.linksChanged());
 
         // Register this plugin's AI tools (propose/update/delete) into the AI
         // registry via the extension point - owned here, not in ai-backend.

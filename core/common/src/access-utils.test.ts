@@ -1,14 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { access, accessPair, isAccessRuleSatisfied } from "./access-utils";
+import { defineAccessRule, defineResource, isAccessRuleSatisfied } from "./access-utils";
 
 describe("isAccessRuleSatisfied - qualified ids", () => {
   // Granted ids are stored fully-qualified (`{pluginId}.{ruleId}`); rules carry
   // their owning pluginId so the check qualifies before matching. This prevents
   // collisions when two plugins define the same short rule id.
-  const incidentRead = access("incident", "read", "", { pluginId: "incident" });
-  const incidentManage = access("incident", "manage", "", {
-    pluginId: "incident",
-  });
+  const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "" });
+  const incidentManage = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "manage", description: "" });
 
   test("matches a qualified granted id", () => {
     expect(
@@ -24,8 +22,8 @@ describe("isAccessRuleSatisfied - qualified ids", () => {
 
   test("does not collide across plugins with the same short id", () => {
     // Plugin A granted; plugin B's identically-named rule must NOT be satisfied.
-    const ruleA = access("thing", "read", "", { pluginId: "plugin-a" });
-    const ruleB = access("thing", "read", "", { pluginId: "plugin-b" });
+    const ruleA = defineAccessRule({ pluginId: "plugin-a" }, { resource: "thing", level: "read", description: "" });
+    const ruleB = defineAccessRule({ pluginId: "plugin-b" }, { resource: "thing", level: "read", description: "" });
     const granted = ["plugin-a.thing.read"];
     expect(isAccessRuleSatisfied(granted, ruleA)).toBe(true);
     expect(isAccessRuleSatisfied(granted, ruleB)).toBe(false);
@@ -47,12 +45,8 @@ describe("isAccessRuleSatisfied - qualified ids", () => {
     expect(isAccessRuleSatisfied(["*"], incidentManage)).toBe(true);
   });
 
-  test("accessPair stamps pluginId on both levels", () => {
-    const pair = accessPair(
-      "system",
-      { read: { description: "" }, manage: { description: "" } },
-      { pluginId: "catalog" },
-    );
+  test("defineResource stamps pluginId on both levels", () => {
+    const pair = defineResource({ pluginId: "catalog" }, "system", { label: "System", levels: { read: { description: "" }, manage: { description: "" } } }).rules;
     expect(pair.read.pluginId).toBe("catalog");
     expect(pair.manage.pluginId).toBe("catalog");
     expect(isAccessRuleSatisfied(["catalog.system.read"], pair.read)).toBe(true);
@@ -62,7 +56,7 @@ describe("isAccessRuleSatisfied - qualified ids", () => {
   });
 
   test("only the qualified form is ever matched (no unqualified fallback)", () => {
-    const rule = access("teams", "read", "", { pluginId: "auth" });
+    const rule = defineAccessRule({ pluginId: "auth" }, { resource: "teams", level: "read", description: "" });
     expect(isAccessRuleSatisfied(["auth.teams.read"], rule)).toBe(true);
     // A bare, unqualified grant must NEVER satisfy a qualified rule.
     expect(isAccessRuleSatisfied(["teams.read"], rule)).toBe(false);
@@ -118,7 +112,7 @@ describe("isRuleGranted - level implication", () => {
   });
 
   test("accepts a rule object and never matches a bare id", () => {
-    const rule = access("bar", "read", "", { pluginId: "foo" });
+    const rule = defineAccessRule({ pluginId: "foo" }, { resource: "bar", level: "read", description: "" });
     expect(isRuleGranted({ granted: ["foo.bar.manage"], rule })).toBe(true);
     expect(isRuleGranted({ granted: ["bar.read"], rule })).toBe(false);
     expect(isRuleGranted({ granted: [], rule })).toBe(false);
@@ -140,17 +134,13 @@ describe("isRuleGranted - level implication", () => {
   });
 });
 
-describe("accessPair with operate", () => {
+describe("defineResource with operate", () => {
   test("adds an operate rule between read and manage", () => {
-    const pair = accessPair(
-      "widget",
-      {
+    const pair = defineResource({ pluginId: "foo" }, "widget", { label: "Widget", levels: {
         read: { description: "See widgets" },
         operate: { description: "Run widgets" },
         manage: { description: "Edit widgets" },
-      },
-      { pluginId: "foo" },
-    );
+      } }).rules;
     expect(pair.operate.id).toBe("widget.operate");
     expect(pair.operate.level).toBe("operate");
     expect(isRuleGranted({ granted: ["foo.widget.manage"], rule: pair.operate })).toBe(true);
@@ -159,7 +149,7 @@ describe("accessPair with operate", () => {
   });
 
   test("keeps the two-level shape without operate", () => {
-    const pair = accessPair("widget", { read: { description: "a" }, manage: { description: "b" } }, { pluginId: "foo" });
+    const pair = defineResource({ pluginId: "foo" }, "widget", { label: "Widget", levels: { read: { description: "a" }, manage: { description: "b" } } }).rules;
     expect(Object.keys(pair).toSorted()).toEqual(["manage", "read"]);
   });
 });

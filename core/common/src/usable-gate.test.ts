@@ -1,14 +1,10 @@
 import { describe, expect, it, spyOn } from "bun:test";
-import { accessPair } from "./access-utils";
+import { defineResource } from "./access-utils";
 import type { InstanceAccessConfig } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import { isUsableGateSatisfied, planUsableGate } from "./usable-gate";
 
-const access = accessPair(
-  "widget",
-  { read: { description: "read" }, operate: { description: "operate" }, manage: { description: "manage" } },
-  { pluginId: "demo" },
-);
+const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", levels: { read: { description: "read" }, operate: { description: "operate" }, manage: { description: "manage" } } }).rules;
 
 function proc({
   rule,

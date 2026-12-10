@@ -4,7 +4,7 @@ import {
   ACCESS_MODE_DESCRIPTORS,
   buildAuthorizationSpec,
 } from "./access-modes";
-import { access, type AccessRule, type InstanceAccessConfig } from "./access-utils";
+import { defineAccessRule, type AccessRule, type InstanceAccessConfig } from "./access-utils";
 
 /** Build an AccessRule with an optional instanceAccess attached. */
 function rule(
@@ -14,7 +14,7 @@ function rule(
   instanceAccess?: InstanceAccessConfig,
 ): AccessRule {
   return {
-    ...access(resource, level, `${resource} ${level}`, { pluginId }),
+    ...defineAccessRule({ pluginId }, { resource, level, description: `${resource} ${level}` }),
     instanceAccess,
   };
 }

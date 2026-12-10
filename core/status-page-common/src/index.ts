@@ -1,9 +1,5 @@
 export * from "./plugin-metadata";
-export {
-  statusPageAccess,
-  statusPageAccessRules,
-  statusPageResourceTypes,
-} from "./access";
+export * from "./access";
 export { statusPageCapabilities } from "./capabilities";
 export { statusPageContract, StatusPageApi } from "./rpc-contract";
 export { statusPageRoutes, statusPublicRoutes } from "./routes";

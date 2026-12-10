@@ -10,7 +10,9 @@ import { inArray, ilike } from "drizzle-orm";
 import {
   pluginMetadata,
   statusPageContract,
-  statusPageAccessRules,
+  statusPageResource,
+  statusPagePublicationRule,
+  statusPagePublishedRule,
   statusPageCapabilities,
   statusPageAccess,
   statusPageRoutes,
@@ -37,8 +39,6 @@ import { buildPublicHostApiPaths } from "./public-api-paths";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { statusPageTourContribution } from "@checkstack/status-page-common";
 
-const STATUS_PAGE_RESOURCE_TYPE = "statuspage.page";
-
 export default createBackendPlugin({
   metadata: pluginMetadata,
 
@@ -49,7 +49,16 @@ export default createBackendPlugin({
     // usage-reporting-backend). Inert unless an admin opted in.
     const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
-    env.registerAccessRules(statusPageAccessRules);
+    // Team access inheritance: a status page follows the systems its
+    // widgets show. Configuration kind: a role on ANY shown system reads the
+    // page, changing it needs the Editor role on EVERY shown system, a page
+    // that only shows private systems is hidden from global readers without
+    // a team role. `catalog.system` is a literal: this platform package must
+    // not import the catalog (dependencies.md).
+    const pageRegistration = env.registerResource(statusPageResource, {
+      inherits: { parent: "catalog.system", kind: "configuration" },
+    });
+    env.registerAccessRules([statusPagePublicationRule, statusPagePublishedRule]);
     env.registerCapabilities(Object.values(statusPageCapabilities));
 
     // The widget-type registry is created here (register phase) and seeded with
@@ -72,14 +81,12 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         rpcClient: coreServices.rpcClient,
         cacheManager: coreServices.cacheManager,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
       init: async ({
         database,
         rpc,
         logger,
         rpcClient,
-        resourceResolverRegistry,
         cacheManager,
       }) => {
         usageMetrics.registerSizeMetric(
@@ -115,27 +122,9 @@ export default createBackendPlugin({
           systemRefsCache: createSystemReferenceCache({ cacheManager, logger }),
           // A page's linked systems come from its widget configs: drop the
           // team-access inheritance edge's derived data after every page write.
-          onLinksChanged: () =>
-            resourceResolverRegistry.inheritance.linksChanged({
-              childType: STATUS_PAGE_RESOURCE_TYPE,
-            }),
+          onLinksChanged: () => pageRegistration.linksChanged(),
         });
 
-        // Team access inheritance: a status page follows the systems its
-        // widgets show. Configuration kind: a role on ANY shown system reads the
-        // page, changing it needs the Editor role on EVERY shown system, a page
-        // that only shows private systems is hidden from global readers without
-        // a team role. `catalog.system` is a literal: this platform package must
-        // not import the catalog (dependencies.md).
-        resourceResolverRegistry.inheritance.register({
-          childType: STATUS_PAGE_RESOURCE_TYPE,
-          parentType: "catalog.system",
-          kind: "configuration",
-          parentsOf: ({ childIds }) =>
-            service.listSystemIdsByPages({ pageIds: childIds }),
-          childrenOf: ({ parentIds }) =>
-            service.listPageIdsBySystems({ systemIds: parentIds }),
-        });
         const internalUrl =
           process.env.INTERNAL_URL || "http://localhost:3000";
         const baseUrl = process.env.BASE_URL || "http://localhost:3000";
@@ -235,23 +224,32 @@ export default createBackendPlugin({
             pluginMetadata,
           );
 
-        // Let the Teams admin resolve `statuspage.page` grants by name + search.
-        resourceResolverRegistry.register(STATUS_PAGE_RESOURCE_TYPE, {
-          resolveNames: async (ids) => {
-            if (ids.length === 0) return new Map();
-            const rows = await db
-              .select({ id: statusPages.id, title: statusPages.title })
-              .from(statusPages)
-              .where(inArray(statusPages.id, ids));
-            return new Map(rows.map((r) => [r.id, r.title]));
+        // Let the Teams admin resolve `statuspage.page` grants by name + search,
+        // and expose the page -> system links for team access inheritance.
+        pageRegistration.provide({
+          resolver: {
+            resolveNames: async (ids) => {
+              if (ids.length === 0) return new Map();
+              const rows = await db
+                .select({ id: statusPages.id, title: statusPages.title })
+                .from(statusPages)
+                .where(inArray(statusPages.id, ids));
+              return new Map(rows.map((r) => [r.id, r.title]));
+            },
+            search: async (query, limit) => {
+              const rows = await db
+                .select({ id: statusPages.id, name: statusPages.title })
+                .from(statusPages)
+                .where(ilike(statusPages.title, `%${query}%`))
+                .limit(limit);
+              return rows;
+            },
           },
-          search: async (query, limit) => {
-            const rows = await db
-              .select({ id: statusPages.id, name: statusPages.title })
-              .from(statusPages)
-              .where(ilike(statusPages.title, `%${query}%`))
-              .limit(limit);
-            return rows;
+          links: {
+            parentsOf: ({ childIds }) =>
+              service.listSystemIdsByPages({ pageIds: childIds }),
+            childrenOf: ({ parentIds }) =>
+              service.listPageIdsBySystems({ systemIds: parentIds }),
           },
         });
 

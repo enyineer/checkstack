@@ -16,7 +16,7 @@ import {
 } from "@checkstack/automation-backend";
 import { connectionStoreRef } from "@checkstack/integration-backend";
 import {
-  access,
+  defineAccessRule,
   extractErrorMessage,
   qualifyAccessRuleId,
 } from "@checkstack/common";
@@ -36,14 +36,8 @@ import {
  * implied by being able to author automations.
  */
 export const teamsAccess = {
-  postMessage: access(
-    "post_message",
-    "manage",
-    "Post Microsoft Teams messages from an automation",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  postMessage: defineAccessRule(pluginMetadata, { resource: "post_message", level: "manage", description: "Post Microsoft Teams messages from an automation" }),
 };
-export const teamsAccessRules = Object.values(teamsAccess);
 
 const GRAPH_API_BASE = "https://graph.microsoft.com/v1.0";
 

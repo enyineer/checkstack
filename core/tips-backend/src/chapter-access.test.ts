@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
-  accessPair,
+  defineResource,
   definePluginMetadata,
   type ProcedureWithMeta,
 } from "@checkstack/common";
@@ -14,15 +14,11 @@ import {
 import { resolveChapterAccess, type TeamFetchers } from "./chapter-access";
 
 const plugin = definePluginMetadata({ pluginId: "demo" });
-const access = accessPair(
-  "widget",
-  {
+const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", levels: {
     read: { description: "r" },
     operate: { description: "o" },
     manage: { description: "m" },
-  },
-  { pluginId: "demo" },
-);
+  } }).rules;
 const proc = (
   rule: typeof access.read,
   instanceAccess?: ProcedureWithMeta["~orpc"]["meta"]["instanceAccess"],
@@ -117,11 +113,7 @@ describe("resolveChapterAccess (server verdict, team-aware)", () => {
 });
 
 describe("First steps: steps contributed by other plugins, gated per step", () => {
-  const other = accessPair(
-    "gadget",
-    { read: { description: "r" }, manage: { description: "m" } },
-    { pluginId: "gadgets" },
-  );
+  const other = defineResource({ pluginId: "gadgets" }, "gadget", { label: "Gadget", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
   const createWidget = proc(access.manage, {
     create: { teamIdParam: "teamId", idField: "id" },
   });

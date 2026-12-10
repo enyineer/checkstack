@@ -1,9 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-  qualifyAccessRuleId,
-  validateCapabilityRegistry,
-} from "@checkstack/common";
-import { notificationAccessRules } from "./access";
+import { qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { notificationAccess } from "./access";
 import { notificationCapabilities } from "./capabilities";
 
 const all = Object.values(notificationCapabilities);
@@ -15,7 +12,7 @@ describe("notification capabilities", () => {
 
   test("every access rule is claimed by exactly one capability", () => {
     const claimed = all.flatMap((c) => c.ruleIds);
-    const declared = notificationAccessRules.map((rule) =>
+    const declared = flattenAccessRules(notificationAccess).map((rule) =>
       qualifyAccessRuleId({ pluginId: "notification" }, rule),
     );
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());

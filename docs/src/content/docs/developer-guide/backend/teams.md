@@ -700,7 +700,7 @@ export const catalogContract = {
 };
 ```
 
-Resource types are derived from the access rule's `resource` and prefixed with the plugin id by the middleware, so `accessPair("system", ..., { pluginId })` in the catalog plugin scopes `catalog.system`. See the `rlac` rules in the repository for the keying rule and the full checklist.
+Resource types are derived from the access rule's `resource` and prefixed with the plugin id by the middleware, so `defineResource(pluginMetadata, "system", ...)` in the catalog plugin scopes `catalog.system`. See the `rlac` rules in the repository for the keying rule and the full checklist.
 
 ### Access Check Modes
 
@@ -718,8 +718,8 @@ Resource types are derived from the access rule's `resource` and prefixed with t
 > **Note:** `instanceAccess` for a procedure is a single config object naming EXACTLY ONE mode. Set the field that matches how the endpoint identifies its resource(s).
 
 > [!IMPORTANT]
-> **Access rules carry NO instance config; scoping is per-procedure.** `access()`
-> / `accessPair()` define only the rule (id, level, defaults). Every procedure
+> **Access rules carry NO instance config; scoping is per-procedure.** `defineAccessRule()`
+> / `defineResource()` define only the rule (id, level, description). Every procedure
 > declares its own `instanceAccess`. The boot validator **rejects** any procedure
 > gated on a team-scopable resource type that declares no `instanceAccess` - you
 > must pick a scoping mode or assert `instanceAccess: { global: true }`. This
@@ -862,10 +862,14 @@ For endpoints that return data keyed by resource IDs (e.g., `getBulkSystemHealth
 
 ```typescript
 // Access rule with recordKey
-const bulkStatusAccess = access("healthcheck.status", "read", "View status", {
-  recordKey: "statuses",  // Key in response containing Record<systemId, data>
+const bulkStatusAccess = defineAccessRule(pluginMetadata, {
+  resource: "healthcheck.status",
+  level: "read",
+  description: "View status",
   isPublic: true,
 });
+// The scoping lives on the procedure: instanceAccess: { recordKey: "statuses" }
+// (the key in the response containing Record<systemId, data>).
 
 // Contract definition
 getBulkSystemHealthStatus: _base
@@ -1111,14 +1115,14 @@ Name the access rule's `resource` the same noun you use for the resource type, t
 
 ```typescript
 // plugins/myplugin-common/src/access.ts
-import { accessPair, resourceType } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
 
-export const myPluginAccess = {
-  item: accessPair("item", { read: { /* ... */ }, manage: { /* ... */ } }, { pluginId }),
-};
-export const myPluginResourceTypes = {
-  item: resourceType(pluginMetadata, "item"),
-};
+export const itemResource = defineResource(pluginMetadata, "item", {
+  label: "Item",
+  levels: { read: { description: "..." }, manage: { description: "..." } },
+});
+export const myPluginAccess = { item: itemResource.rules };
+export const myPluginResourceTypes = { item: itemResource.type };
 
 // plugins/myplugin-common/src/rpc-contract.ts
 export const myPluginContract = {
@@ -1259,7 +1263,7 @@ In **backend contracts**, use simple resource names without the plugin prefix - 
 
 ```typescript
 // ✅ Backend: Use simple name (auto-prefixed to "catalog.system")
-system: accessPair("system", { read: { /* ... */ }, manage: { /* ... */ } }, { pluginId }),
+system: defineResource(pluginMetadata, "system", { label: "System", levels: { read: { /* ... */ }, manage: { /* ... */ } } }),
 ```
 
 In **frontend components**, use the fully qualified type since there's no middleware context:
@@ -1270,12 +1274,11 @@ In **frontend components**, use the fully qualified type since there's no middle
 ```
 
 **Stored values** in the database are always fully qualified. The qualified type
-is derived from the access rule's `resource`
-(`qualifyResourceType(pluginId, rule.resource)`), NOT from a separate resource
-name, so it always matches the key the RPC middleware checks:
+is `defineResource(...).type`, which equals
+`qualifyResourceType(pluginId, rule.resource)` by construction, so it always matches the key the RPC middleware checks:
 - `catalog.system`
 - `healthcheck.healthcheck` (the health-check configuration rule is
-  `accessPair("healthcheck", ...)`, so its grants key on `healthcheck.healthcheck`,
+  `defineResource(pluginMetadata, "healthcheck", ...)`, so its grants key on `healthcheck.healthcheck`,
   exposed as `healthCheckResourceTypes.configuration`)
 - `incident.incident`
 - `maintenance.maintenance`

@@ -10,10 +10,10 @@ import { entityExtensionPoint } from "@checkstack/automation-backend";
 import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { AuthApi } from "@checkstack/auth-common";
-import { extractErrorMessage, qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import { createCachedScope } from "@checkstack/cache-utils";
 import {
-  catalogResourceTypes,
+  catalogSystemResource,
   filterCatalogIdsForCaller,
 } from "@checkstack/catalog-common";
 import {
@@ -24,10 +24,11 @@ import {
 } from "@checkstack/triage-backend";
 import {
   dashboardsAccess,
-  dashboardsAccessRules,
+  dashboardsResource,
+  dashboardsHomeRule,
+  dashboardsPublishedRule,
   dashboardsCapabilities,
   dashboardsContract,
-  dashboardsResourceTypes,
   dashboardsRoutes,
   pluginMetadata,
   type DataSourceQuery,
@@ -71,7 +72,14 @@ export default createBackendPlugin({
     // usage-reporting-backend). Inert unless an admin opted in.
     const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
-    env.registerAccessRules(dashboardsAccessRules);
+    env.registerAccessRules([dashboardsHomeRule, dashboardsPublishedRule]);
+    // Team access inheritance: a dashboard follows its system. Read needs a
+    // role on the system; editing it needs the Editor role on the system; a
+    // dashboard of a private system is hidden from global readers who have
+    // no team role. A global dashboard (no system) uses direct grants only.
+    const dashboardRegistration = env.registerResource(dashboardsResource, {
+      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+    });
     env.registerCapabilities(Object.values(dashboardsCapabilities));
     const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
@@ -156,7 +164,6 @@ export default createBackendPlugin({
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
         auth: coreServices.auth,
         rpcClient: coreServices.rpcClient,
         cacheManager: coreServices.cacheManager,
@@ -165,7 +172,6 @@ export default createBackendPlugin({
         logger,
         database,
         rpc,
-        resourceResolverRegistry,
         auth,
         rpcClient,
         cacheManager,
@@ -183,25 +189,11 @@ export default createBackendPlugin({
           pluginMetadata,
         );
         const announceLinksChanged = () =>
-          resourceResolverRegistry.inheritance.linksChanged({
-            childType: dashboardsResourceTypes.dashboard,
-          });
+dashboardRegistration.linksChanged();
         const service = new DashboardService(
           database as SafeDatabase<typeof schema>,
           { onLinksChanged: announceLinksChanged },
         );
-        // Team access inheritance: a dashboard follows its system. Read needs a
-        // role on the system; editing it needs the Editor role on the system; a
-        // dashboard of a private system is hidden from global readers who have
-        // no team role. A global dashboard (no system) uses direct grants only.
-        resourceResolverRegistry.inheritance.register({
-          childType: dashboardsResourceTypes.dashboard,
-          parentType: catalogResourceTypes.system,
-          kind: "configuration",
-          parentsOf: ({ childIds }) => service.listSystemIdsByDashboard(childIds),
-          childrenOf: ({ parentIds }) =>
-            service.listDashboardIdsBySystems(parentIds),
-        });
         rpc.registerRouter(
           createRouter({
             service,
@@ -265,13 +257,17 @@ export default createBackendPlugin({
         });
 
         // Lets the Teams admin UI render/search dashboard grants by title.
-        resourceResolverRegistry.register(dashboardsResourceTypes.dashboard, {
-          readAccessRuleId: qualifyAccessRuleId(
-            pluginMetadata,
-            dashboardsAccess.dashboard.read,
-          ),
-          resolveNames: async (ids) => service.resolveNames({ ids }),
-          search: async (query, limit) => service.search({ query, limit }),
+        dashboardRegistration.provide({
+          resolver: {
+            resolveNames: async (ids) => service.resolveNames({ ids }),
+            search: async (query, limit) => service.search({ query, limit }),
+          },
+          links: {
+            parentsOf: ({ childIds }) =>
+              service.listSystemIdsByDashboard(childIds),
+            childrenOf: ({ parentIds }) =>
+              service.listDashboardIdsBySystems(parentIds),
+          },
         });
 
         registerSearchProvider({
@@ -294,15 +290,11 @@ export default createBackendPlugin({
         database,
         logger,
         rpcClient,
-        resourceResolverRegistry,
       }) => {
         const service = new DashboardService(
           database as SafeDatabase<typeof schema>,
           {
-            onLinksChanged: () =>
-              resourceResolverRegistry.inheritance.linksChanged({
-                childType: dashboardsResourceTypes.dashboard,
-              }),
+            onLinksChanged: () => dashboardRegistration.linksChanged(),
           },
         );
         // The 1.0 role conversion replaced the uncustomized "users" role by

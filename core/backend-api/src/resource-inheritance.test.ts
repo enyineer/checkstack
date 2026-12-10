@@ -1,11 +1,19 @@
 import { describe, expect, it, mock } from "bun:test";
+import { defineResource, type ResourceType } from "@checkstack/common";
 import {
   ResourceInheritanceRegistry,
   type ResourceInheritanceEdge,
 } from "./resource-inheritance";
 
-const edge = (childType: string): ResourceInheritanceEdge => ({
-  childType,
+/** A branded resource type for a test fixture (only `defineResource` mints one). */
+const typeOf = (pluginId: string, noun: string) =>
+  defineResource({ pluginId }, noun, {
+    label: noun,
+    levels: { read: { description: "read" }, manage: { description: "manage" } },
+  }).type;
+
+const edge = (qualified: string): ResourceInheritanceEdge => ({
+  childType: typeOf(qualified.split(".")[0] ?? "x", qualified.split(".")[1] ?? "x"),
   parentType: "catalog.system",
   kind: "operational",
   parentsOf: async () => new Map(),

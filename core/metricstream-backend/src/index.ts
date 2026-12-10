@@ -22,7 +22,7 @@ import {
 } from "@checkstack/secrets-backend";
 import {
   pluginMetadata,
-  metricstreamAccessRules,
+  metricstreamResource,
   metricstreamCapabilities,
   metricDataSourceSpec,
   METRICSTREAM_IMPORTANT_EVENT,
@@ -55,6 +55,7 @@ import { registerIngest } from "./ingest/setup";
 import { registerHealthIntegration } from "./health/setup";
 import { registerMaintenance } from "./health/maintenance";
 import { registerApi } from "./api/setup";
+import { catalogSystemResource } from "@checkstack/catalog-common";
 import { buildMetricstreamGuidance } from "./ai/guidance";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { metricstreamTourContribution } from "@checkstack/metricstream-common";
@@ -93,7 +94,12 @@ export default createBackendPlugin({
       aiGuidance.contribute(section, pluginMetadata);
     }
 
-    env.registerAccessRules(metricstreamAccessRules);
+    // Team access inheritance: a stream follows the system(s) it is linked to.
+    // Configuration kind: a role on ANY linked system reads it; changing it needs
+    // the Editor role on EVERY linked system.
+    const metricstreamRegistration = env.registerResource(metricstreamResource, {
+      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+    });
     env.registerCapabilities(Object.values(metricstreamCapabilities));
 
     // Bridges init() -> afterPluginsReady(): maintenance scheduling waits until
@@ -151,7 +157,6 @@ export default createBackendPlugin({
         healthCheckRegistry: coreServices.healthCheckRegistry,
         collectorRegistry: coreServices.collectorRegistry,
         instanceRuntime: coreServices.instanceRuntime,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
         advisoryLock: coreServices.advisoryLock,
         internalSecrets: internalSecretsRef,
         secretResolver: secretResolverRef,
@@ -173,7 +178,6 @@ export default createBackendPlugin({
         healthCheckRegistry,
         collectorRegistry,
         instanceRuntime,
-        resourceResolverRegistry,
         advisoryLock,
         internalSecrets,
         secretResolver,
@@ -384,7 +388,7 @@ export default createBackendPlugin({
           db,
           storage,
           logger,
-          resourceResolverRegistry,
+          registration: metricstreamRegistration,
           rpcClient,
           sourceLifecycle,
           // Caller-scoped system-links readability gate re-enters the router over

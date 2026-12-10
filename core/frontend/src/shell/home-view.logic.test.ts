@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { triageAccess } from "@checkstack/triage-common";
 import {
   allowedHomeViews,
@@ -69,9 +69,7 @@ describe("selectHomeView", () => {
 });
 
 describe("allowedHomeViews", () => {
-  const issuesRule = access("issues", "read", "View triage issues", {
-    pluginId: "triage",
-  });
+  const issuesRule = defineAccessRule({ pluginId: "triage" }, { resource: "issues", level: "read", description: "View triage issues" });
   const views = orderHomeViews({
     views: [{ ...triage, accessRule: issuesRule }, dashboard],
   });

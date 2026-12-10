@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { accessPair, resourceType } from "./access-utils";
+import { defineResource } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import {
   auditSettingsCapabilities,
@@ -10,12 +10,8 @@ import {
   type SettingsGate,
 } from "./settings";
 
-const secretAccess = accessPair(
-  "secret",
-  { read: { description: "read" }, manage: { description: "manage" } },
-  { pluginId: "secrets" },
-);
-const SECRET_TYPE = resourceType({ pluginId: "secrets" }, "secret");
+const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 const teamScopable = new Set(["secrets.secret"]);
 
 const manageProcedure: ProcedureWithMeta = {
@@ -71,7 +67,7 @@ describe("auditSettingsCapabilities", () => {
         page({
           accessRule: secretAccess.manage,
           manageCapability: {
-            objectType: resourceType({ pluginId: "other" }, "thing"),
+            objectType: defineResource({ pluginId: "other" }, "thing", { label: "Thing", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type,
           },
         }),
       ],

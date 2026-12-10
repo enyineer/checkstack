@@ -1,4 +1,4 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -21,12 +21,7 @@ export const scriptPackagesAccess = {
    * and for editor IntelliSense + runtime reconcilers the desired manifest,
    * blob download and package `.d.ts`.
    */
-  read: access(
-    "script-packages",
-    "read",
-    "Read installed script packages, manifest, and types",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  read: defineAccessRule(pluginMetadata, { resource: "script-packages", level: "read", description: "Read installed script packages, manifest, and types" }),
 
   /**
    * Management access: edit the allowlist, registry config, storage
@@ -34,12 +29,7 @@ export const scriptPackagesAccess = {
    * permission because installing packages can execute code at install
    * time.
    */
-  manage: access(
-    "script-packages",
-    "manage",
-    "Manage script packages (allowlist, registry, storage, installs)",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  manage: defineAccessRule(pluginMetadata, { resource: "script-packages", level: "manage", description: "Manage script packages (allowlist, registry, storage, installs)" }),
 };
 
 /**
@@ -64,19 +54,5 @@ export const scriptSandboxAccess = {
    * View AND edit the global script-sandbox policy. Admin-only; not granted to
    * regular authenticated users by default.
    */
-  manage: access(
-    "script-sandbox",
-    "manage",
-    "View and edit the global script-sandbox policy (resource caps, filesystem, network egress, privilege)",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  manage: defineAccessRule(pluginMetadata, { resource: "script-sandbox", level: "manage", description: "View and edit the global script-sandbox policy (resource caps, filesystem, network egress, privilege)" }),
 };
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const scriptPackagesAccessRules = [
-  scriptPackagesAccess.read,
-  scriptPackagesAccess.manage,
-  scriptSandboxAccess.manage,
-];

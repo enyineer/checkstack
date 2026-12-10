@@ -1,18 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { collectAnonymousUsableRuleIds } from "./plugin-manager";
 
 // A fake contract is just a record of procedures; each procedure carries its
 // metadata under `~orpc.meta`, exactly like a real oRPC contract procedure.
-const proc = (userType: string, access_: ReturnType<typeof access>[]) => ({
+const proc = (userType: string, access_: ReturnType<typeof defineAccessRule>[]) => ({
   ["~orpc"]: { meta: { userType, access: access_ } },
 });
 
-const incidentRead = access("incident", "read", "", { pluginId: "incident" });
-const incidentManage = access("incident", "manage", "", {
-  pluginId: "incident",
-});
-const catalogRead = access("system", "read", "", { pluginId: "catalog" });
+const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "" });
+const incidentManage = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "manage", description: "" });
+const catalogRead = defineAccessRule({ pluginId: "catalog" }, { resource: "system", level: "read", description: "" });
 
 describe("collectAnonymousUsableRuleIds", () => {
   test("includes rules required by a public procedure (qualified id)", () => {

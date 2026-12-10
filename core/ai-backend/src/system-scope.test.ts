@@ -1,15 +1,11 @@
 import { describe, it, expect } from "bun:test";
-import { accessPair } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
 import { AiSystemScopeRegistry } from "./system-scope";
 
-const scope = accessPair(
-  "system",
-  {
+const scope = defineResource({ pluginId: "catalog" }, "system", { label: "System", levels: {
     read: { description: "View systems" },
     manage: { description: "Manage systems" },
-  },
-  { pluginId: "catalog" },
-);
+  } }).rules;
 
 describe("AiSystemScopeRegistry", () => {
   it("fails with a clear message when no plugin contributed a system scope", () => {

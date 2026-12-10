@@ -1,11 +1,6 @@
 import { describe, it, expect, mock, beforeEach, afterAll } from "bun:test";
 import { AuthAccessApi } from "./lib/AuthAccessApi";
-import {
-  resourceType,
-  type AccessRule,
-  type InstanceAccessConfig,
-  type ProcedureWithMeta,
-} from "@checkstack/common";
+import { defineResource, type AccessRule, type InstanceAccessConfig, type ProcedureWithMeta } from "@checkstack/common";
 import { useAccessRules } from "./hooks/useAccessRules";
 import * as realUseAccessRules from "./hooks/useAccessRules";
 import * as realFrontendApi from "@checkstack/frontend-api";
@@ -113,8 +108,8 @@ const otherAccess: AccessRule = {
 };
 
 // Typed resource-type constants for the capability hooks (no raw strings).
-const TEST_TYPE = resourceType({ pluginId: "test" }, "test");
-const CATALOG_SYSTEM_TYPE = resourceType({ pluginId: "catalog" }, "system");
+const TEST_TYPE = defineResource({ pluginId: "test" }, "test", { label: "Test", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
+const CATALOG_SYSTEM_TYPE = defineResource({ pluginId: "catalog" }, "system", { label: "System", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 
 /**
  * Build a contract-procedure stand-in gated on `testManageAccess` with the given

@@ -1,4 +1,4 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -13,10 +13,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const triageAccess = {
   /** See the Home triage queue, issue counts and your own tasks; snooze for yourself. */
-  issues: access("issues", "read", "View triage issues and your tasks", {
-    pluginId: pluginMetadata.pluginId,
-    isDefault: true,
-  }),
+  issues: defineAccessRule(pluginMetadata, { resource: "issues", level: "read", description: "View triage issues and your tasks" }),
   /**
    * Acknowledge a system's current problems (shared, UI-only). An OPERATE rule:
    * acting on an existing problem without changing configuration. Replaces the
@@ -27,40 +24,20 @@ export const triageAccess = {
    * Snooze and unsnooze are PERSONAL (they only change the caller's own Home),
    * so they stay on `issues.read`.
    */
-  acknowledge: access(
-    "issues",
-    "operate",
-    "Acknowledge system problems on Home",
-    {
-      pluginId: pluginMetadata.pluginId,
-    },
-  ),
+  acknowledge: defineAccessRule(pluginMetadata, { resource: "issues", level: "operate", description: "Acknowledge system problems on Home" }),
   /**
    * Create, list and revoke wall links (anonymous kiosk URLs for Home). Not
    * granted by default: a link shows its frozen systems to anyone holding the
    * URL, so only trusted managers should issue them. Not team-scoped.
    */
-  wallLinks: access("wall-link", "manage", "Create and revoke wall links", {
-    pluginId: pluginMetadata.pluginId,
-  }),
+  wallLinks: defineAccessRule(pluginMetadata, { resource: "wall-link", level: "manage", description: "Create and revoke wall links" }),
   /**
    * Open a wall link without signing in. Granted to the anonymous role by
    * default; revoke it from anonymous to switch every wall link off at once.
    */
-  wallView: access("wall", "read", "View wall screens shared by link (public)", {
-    pluginId: pluginMetadata.pluginId,
-    isDefault: true,
-    isPublic: true,
-  }),
+  wallView: defineAccessRule(pluginMetadata, { resource: "wall", level: "read", description: "View wall screens shared by link (public)", isPublic: true }),
 };
 
-/** Every triage access rule, for `env.registerAccessRules`. */
-export const triageAccessRules = [
-  triageAccess.issues,
-  triageAccess.acknowledge,
-  triageAccess.wallLinks,
-  triageAccess.wallView,
-];
 
 /**
  * The qualified resource type acknowledge is authorized against. Spelled as a

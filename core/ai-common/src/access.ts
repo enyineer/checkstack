@@ -1,4 +1,4 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -19,59 +19,32 @@ export const aiAccess = {
    * signed-in user by default: the assistant can only use tools the user's OWN
    * access allows, so chatting widens nothing.
    */
-  chatUse: access("chat", "read", "Use the in-app AI chat", {
-    isDefault: true,
-    pluginId: pluginMetadata.pluginId,
-  }),
+  chatUse: defineAccessRule(pluginMetadata, { resource: "chat", level: "read", description: "Use the in-app AI chat" }),
   /** Manage AI tool projections + introspect the registered tool set. Qualified id: `ai.tools.manage`. */
-  toolsManage: access("tools", "manage", "Manage AI tool projections", {
-    pluginId: pluginMetadata.pluginId,
-  }),
+  toolsManage: defineAccessRule(pluginMetadata, { resource: "tools", level: "manage", description: "Manage AI tool projections" }),
   /**
    * Recall saved assistant memories. Qualified id: `ai.memory.read`. Gates the
    * `searchMemory` tool and the memory list RPC; entity-level gating for the
    * `system` tier rides on top via the per-system access resolver.
    */
-  memoryRead: access("memory", "read", "Recall saved AI memories", {
-    isDefault: true,
-    pluginId: pluginMetadata.pluginId,
-  }),
+  memoryRead: defineAccessRule(pluginMetadata, { resource: "memory", level: "read", description: "Recall saved AI memories" }),
   /**
    * Save / delete assistant memories. Qualified id: `ai.memory.manage`. Gates the
    * `saveMemory` (mutate) and `deleteMemory` (destructive) tools and the delete
    * RPC. System-scoped writes additionally require access to the system.
    */
-  memoryManage: access("memory", "manage", "Save and delete AI memories", {
-    pluginId: pluginMetadata.pluginId,
-  }),
+  memoryManage: defineAccessRule(pluginMetadata, { resource: "memory", level: "manage", description: "Save and delete AI memories" }),
   /**
    * Use (list + apply) AI skills - reusable prompt templates. Qualified id:
    * `ai.skill.read`. Granted to every signed-in user by default. Gates
    * `listSkills` and the skill pickers.
    */
-  skillRead: access("skill", "read", "Use AI skills (reusable prompts)", {
-    isDefault: true,
-    pluginId: pluginMetadata.pluginId,
-  }),
+  skillRead: defineAccessRule(pluginMetadata, { resource: "skill", level: "read", description: "Use AI skills (reusable prompts)" }),
   /**
    * Create, edit and delete AI skills. Qualified id: `ai.skill.manage`. Not
    * granted by default. The handler additionally restricts edit/delete to the
    * skill's author (with an admin/privileged override for moderation); builtin
    * skills are never editable.
    */
-  skillManage: access("skill", "manage", "Create, edit and delete AI skills", {
-    pluginId: pluginMetadata.pluginId,
-  }),
+  skillManage: defineAccessRule(pluginMetadata, { resource: "skill", level: "manage", description: "Create, edit and delete AI skills" }),
 };
-
-/**
- * All AI access rules for registration with the plugin system.
- */
-export const aiAccessRules = [
-  aiAccess.chatUse,
-  aiAccess.toolsManage,
-  aiAccess.memoryRead,
-  aiAccess.memoryManage,
-  aiAccess.skillRead,
-  aiAccess.skillManage,
-];

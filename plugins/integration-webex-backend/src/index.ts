@@ -1,3 +1,4 @@
+import { flattenAccessRules } from "@checkstack/common";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { providerExtensionPoint } from "@checkstack/integration-backend";
 import {
@@ -8,7 +9,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import { webexProvider } from "./provider";
 import {
   createWebexActions,
-  webexAccessRules,
+  webexAccess,
   webexMessageArtifactType,
 } from "./automations";
 
@@ -16,7 +17,7 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     // A runAs service account must hold this rule to post Webex messages.
-    env.registerAccessRules(webexAccessRules);
+    env.registerAccessRules(flattenAccessRules(webexAccess));
     env
       .getExtensionPoint(providerExtensionPoint)
       .addProvider(webexProvider, pluginMetadata);

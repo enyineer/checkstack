@@ -14,12 +14,15 @@ import {
   filterVisibleSettings,
   isContributedSettingsSection,
   isSettingsPageDescriptor,
+  presetForLevel,
+  rulesForCapabilities,
   qualifyResourceType,
   type ContributedSettingsSection,
   type ResolvedSettingsPage,
   type SettingsPageDescriptor,
   type SettingsPrincipal,
 } from "../core/common/src/index.ts";
+import { collectCapabilities } from "./check-capabilities.logic.ts";
 import { secretsContract } from "../core/secrets-common/src/rpc-contract.ts";
 import { secretsResourceTypes } from "../core/secrets-common/src/access.ts";
 import { logstreamResourceTypes } from "../core/logstream-common/src/access.ts";
@@ -30,7 +33,6 @@ interface RuleLike {
   pluginId: string;
   resource: string;
   level: string;
-  isDefault?: boolean;
 }
 
 function isRuleLike(value: unknown): value is RuleLike {
@@ -67,6 +69,8 @@ let pages: ResolvedSettingsPage[] = [];
 let descriptors: SettingsPageDescriptor[] = [];
 let contributions: ContributedSettingsSection[] = [];
 let allRules: RuleLike[] = [];
+/** What a default signed-in user holds: the Viewer preset's rules. */
+let viewerRules: string[] = [];
 
 beforeAll(async () => {
   descriptors = [];
@@ -89,6 +93,15 @@ beforeAll(async () => {
     collectRules({ value: await import(`../${file}`), into: rules });
   }
   allRules = [...rules.values()];
+  const capabilityModules: Record<string, unknown>[] = [];
+  for await (const file of new Glob("core/*-common/src/capabilities.ts").scan(".")) {
+    capabilityModules.push((await import(`../${file}`)) as Record<string, unknown>);
+  }
+  const registry = collectCapabilities({ modules: capabilityModules });
+  viewerRules = rulesForCapabilities({
+    ids: presetForLevel({ level: "view", registry }).capabilityIds,
+    registry,
+  });
 });
 
 function principal(overrides: Partial<SettingsPrincipal> = {}): SettingsPrincipal {
@@ -136,9 +149,7 @@ describe("settings show only what you can change", () => {
 
   it("a default signed-in user sees no Organization or Platform page (and no Secrets)", () => {
     const user = principal({
-      accessRules: allRules
-        .filter((rule) => rule.isDefault)
-        .map((rule) => qualified(rule)),
+      accessRules: viewerRules,
     });
     const visible = visibleAdminSettings(user);
     expect(visible).toEqual({});
@@ -147,9 +158,7 @@ describe("settings show only what you can change", () => {
 
   it("the secret picker read still works for a default user", () => {
     const user = principal({
-      accessRules: allRules
-        .filter((rule) => rule.isDefault)
-        .map((rule) => qualified(rule)),
+      accessRules: viewerRules,
     });
     // `listSecretNames` feeds every secret picker: read-level, typeScoped.
     expect(
@@ -251,9 +260,7 @@ describe("settings show only what you can change", () => {
 
   it("Developer tools stays a reference page every signed-in user can open", () => {
     const user = principal({
-      accessRules: allRules
-        .filter((rule) => rule.isDefault)
-        .map((rule) => qualified(rule)),
+      accessRules: viewerRules,
     });
     const visible = filterVisibleSettings({ pages, principal: user });
     expect(visible.some((page) => page.id === "developer")).toBe(true);

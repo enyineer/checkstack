@@ -1,4 +1,4 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -9,16 +9,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * user's browser may send them, and they are no-ops unless an admin opted in.
  */
 export const usageReportingAccess = {
-  settings: access(
-    "settings",
-    "manage",
-    "Choose what usage data this instance reports and preview what would be sent",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  settings: defineAccessRule(pluginMetadata, { resource: "settings", level: "manage", description: "Choose what usage data this instance reports and preview what would be sent" }),
 };
 
-/** Every usage reporting access rule, for `env.registerAccessRules`. */
-export const usageReportingAccessRules = [usageReportingAccess.settings];
 
 /** The qualified id of the manage rule, as it appears in `user.accessRules`. */
 export const USAGE_REPORTING_MANAGE_RULE_ID = `${pluginMetadata.pluginId}.${usageReportingAccess.settings.id}`;

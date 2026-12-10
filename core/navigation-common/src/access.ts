@@ -1,4 +1,4 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -9,13 +9,5 @@ import { pluginMetadata } from "./plugin-metadata";
  * instance-wide and belongs to no resource.
  */
 export const navigationAccess = {
-  findability: access(
-    "findability",
-    "manage",
-    "Turn findability telemetry on or off and read its report",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  findability: defineAccessRule(pluginMetadata, { resource: "findability", level: "manage", description: "Turn findability telemetry on or off and read its report" }),
 };
-
-/** Every navigation access rule, for `env.registerAccessRules`. */
-export const navigationAccessRules = [navigationAccess.findability];

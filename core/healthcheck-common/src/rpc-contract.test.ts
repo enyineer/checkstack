@@ -83,7 +83,7 @@ describe("history endpoints coerce string date params (REST compatibility)", () 
  * keyed by `resourceType="healthcheck.healthcheck"` (NOT
  * `"healthcheck.configuration"`), `resourceId={configId}`. The keying is derived
  * by the RPC middleware from the configuration access rule's `resource`
- * (`accessPair("healthcheck", ...)` => `qualifyResourceType(pluginId,
+ * (`defineResource(meta, "healthcheck", ...)` => `qualifyResourceType(pluginId,
  * "healthcheck")` => `healthcheck.healthcheck`), and MUST equal
  * `healthCheckResourceTypes.configuration` so the frontend capability gate and
  * the Teams grant-name resolver look up the same rows the middleware writes (see

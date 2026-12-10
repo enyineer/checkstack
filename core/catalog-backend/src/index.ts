@@ -43,7 +43,10 @@ import {
   type CatalogSystemState,
 } from "./catalog-entity";
 import {
-  catalogAccessRules,
+  catalogSystemResource,
+  catalogGroupResource,
+  catalogEnvironmentResource,
+  catalogViewRules,
   catalogCapabilities,
   catalogAccess,
   pluginMetadata,
@@ -78,7 +81,7 @@ import {
 } from "./triage-scope";
 import { authHooks } from "@checkstack/auth-backend";
 import {
-  qualifyAccessRuleId,
+  flattenAccessRules,
   type InferClient,
   extractErrorMessage,
 } from "@checkstack/common";
@@ -181,7 +184,12 @@ export default createBackendPlugin({
     // usage-reporting-backend). Inert unless an admin opted in.
     const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
-    env.registerAccessRules(catalogAccessRules);
+    const systemRegistration = env.registerResource(catalogSystemResource);
+    const groupRegistration = env.registerResource(catalogGroupResource);
+    const environmentRegistration = env.registerResource(
+      catalogEnvironmentResource,
+    );
+    env.registerAccessRules(flattenAccessRules(catalogViewRules));
     env.registerCapabilities(Object.values(catalogCapabilities));
 
     // Listeners (triage) told once per cluster when a system is deleted.
@@ -487,7 +495,6 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         logger: coreServices.logger,
         cacheManager: coreServices.cacheManager,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
         signalService: coreServices.signalService,
       },
       // Phase 2: Register router only - no RPC calls to other plugins
@@ -497,7 +504,6 @@ export default createBackendPlugin({
         rpcClient,
         logger,
         cacheManager,
-        resourceResolverRegistry,
         signalService,
       }) => {
         usageMetrics.registerSizeMetric(
@@ -523,11 +529,7 @@ export default createBackendPlugin({
         // are stored as opaque catalog.system:<id> rows). Lets the auth backend
         // render grants by name and power the grant picker without depending on
         // catalog.
-        resourceResolverRegistry.register("catalog.system", {
-          readAccessRuleId: qualifyAccessRuleId(
-            pluginMetadata,
-            catalogAccess.system.read,
-          ),
+        systemRegistration.provide({ resolver: {
           resolveNames: async (ids) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb
@@ -544,12 +546,12 @@ export default createBackendPlugin({
               .limit(limit);
             return rows;
           },
-        });
+        } });
 
         // Groups and environments are team-manageable too (their WRITES are
         // team-scoped), so their grants (`catalog.group:<id>` /
         // `catalog.environment:<id>`) must render by name in the Teams admin UI.
-        resourceResolverRegistry.register("catalog.group", {
+        groupRegistration.provide({ resolver: {
           resolveNames: async (ids) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb
@@ -566,9 +568,9 @@ export default createBackendPlugin({
               .limit(limit);
             return rows;
           },
-        });
+        } });
 
-        resourceResolverRegistry.register("catalog.environment", {
+        environmentRegistration.provide({ resolver: {
           resolveNames: async (ids) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb
@@ -591,7 +593,7 @@ export default createBackendPlugin({
               .limit(limit);
             return rows;
           },
-        });
+        } });
 
         // Publish the EntityService for the PLUGIN-BACKED catalog entity
         // `read` accessors (defined in register()). Mutations only run from

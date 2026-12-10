@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { accessPair, resourceType } from "./access-utils";
+import { defineResource } from "./access-utils";
 import type { InstanceAccessConfig } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import type { ProcedureMetadata } from "./types";
@@ -17,12 +17,8 @@ import {
   type SettingsPrincipal,
 } from "./settings";
 
-const secretAccess = accessPair(
-  "secret",
-  { read: { description: "read" }, manage: { description: "manage" } },
-  { pluginId: "secrets" },
-);
-const SECRET_TYPE = resourceType({ pluginId: "secrets" }, "secret");
+const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 
 function procedure({
   access,

@@ -1,4 +1,4 @@
-import { accessPair } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -10,27 +10,17 @@ export const satelliteAccess = {
    * Read allows viewing satellite list and status.
    * Manage allows creating, deleting, and managing satellites.
    */
-  satellite: accessPair(
-    "satellite",
-    {
-      read: {
-        description: "View satellite list and status",
-      },
-      manage: {
-        description:
-          "Manage satellites - create, delete, and configure satellite nodes",
-      },
-    },
-    {
-      pluginId: pluginMetadata.pluginId,
-    },
-  ),
+  satellite: {
+    read: defineAccessRule(pluginMetadata, {
+      resource: "satellite",
+      level: "read",
+      description: "View satellite list and status",
+    }),
+    manage: defineAccessRule(pluginMetadata, {
+      resource: "satellite",
+      level: "manage",
+      description:
+        "Manage satellites - create, delete, and configure satellite nodes",
+    }),
+  },
 };
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const satelliteAccessRules = [
-  satelliteAccess.satellite.read,
-  satelliteAccess.satellite.manage,
-];

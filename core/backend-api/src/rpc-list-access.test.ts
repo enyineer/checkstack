@@ -3,7 +3,7 @@ import { call, implement } from "@orpc/server";
 import { z } from "zod";
 import { autoAuthMiddleware, RpcContext } from "./rpc";
 import { createMockRpcContext } from "./test-utils";
-import { accessPair, proc } from "@checkstack/common";
+import { defineResource, proc } from "@checkstack/common";
 
 // =============================================================================
 // listKey PRE-HANDLER HOOK (context.listAccess) - optimization only
@@ -17,14 +17,10 @@ const contracts = {
     userType: "public",
     operationType: "query",
     access: [
-      accessPair(
-        "system",
-        {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
-        },
-        { pluginId: "test-plugin" },
-      ).read,
+        } }).rules.read,
     ],
     instanceAccess: { listKey: "systems" },
   }).output(

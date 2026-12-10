@@ -4,15 +4,12 @@ import type {
   RpcService,
   RpcClient,
   EventBus,
-  ResourceResolverRegistry,
+  ResourceRegistration,
 } from "@checkstack/backend-api";
 import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
 import type { SignalService } from "@checkstack/signal-common";
 import { ilike, inArray } from "drizzle-orm";
-import {
-  logstreamContract,
-  logstreamResourceTypes,
-} from "@checkstack/logstream-common";
+import { logstreamContract } from "@checkstack/logstream-common";
 import type * as schema from "../schema";
 import { logStreams } from "../schema";
 import type { Storage } from "../storage";
@@ -20,7 +17,6 @@ import { createLogstreamService, type IngestCountersReader } from "./service";
 import { createLogstreamRouter } from "./router";
 import { createSystemLinkAuthorizer } from "./system-links-auth";
 import { createSystemLinkOperations } from "./system-links";
-import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { createCatalogEnvironmentValidator } from "./environment-check";
 import { createPatternReferenceChecker } from "../health/pattern-references";
 import { createCallerPatternAlertFinder } from "../health/pattern-alerts";
@@ -39,7 +35,7 @@ export function registerApi({
   rpcClient,
   sourceLifecycle,
   eventBus,
-  resourceResolverRegistry,
+  registration,
   ingestCounters,
   internalUrl,
 }: {
@@ -66,7 +62,8 @@ export function registerApi({
    * tests can omit it; wire `coreServices.eventBus` in `index.ts`.
    */
   eventBus?: EventBus;
-  resourceResolverRegistry: ResourceResolverRegistry;
+  /** The `logstream.stream` resource registration (resolver + inheritance). */
+  registration: ResourceRegistration;
   /**
    * Optional per-pod ingest counter accessor exposed by the ingest area. When
    * absent, the overview page's `counters` field is `null` (durable rates come
@@ -83,10 +80,7 @@ export function registerApi({
   /** Drop every link to a deleted catalog system (and announce it). */
   removeSystemLinks(args: { systemId: string }): Promise<number>;
 } {
-  const onLinksChanged = () =>
-    resourceResolverRegistry.inheritance.linksChanged({
-      childType: logstreamResourceTypes.stream,
-    });
+  const onLinksChanged = () => registration.linksChanged();
   const service = createLogstreamService({
     db,
     storage,
@@ -107,15 +101,6 @@ export function registerApi({
   // its links) needs the Editor role on EVERY linked system; a stream linked
   // only to private systems is hidden from global readers without a team role.
   const links = createSystemLinkOperations({ db, onLinksChanged });
-  resourceResolverRegistry.inheritance.register({
-    childType: logstreamResourceTypes.stream,
-    parentType: catalogResourceTypes.system,
-    kind: "configuration",
-    parentsOf: ({ childIds }) =>
-      links.listSystemIdsByStreams({ streamIds: childIds }),
-    childrenOf: ({ parentIds }) =>
-      links.listStreamIdsBySystems({ systemIds: parentIds }),
-  });
 
   // Per-request gate for `setSystemLinks`: re-enters catalog AS the caller to
   // verify every newly-added system is readable (injected so tests can
@@ -134,9 +119,16 @@ export function registerApi({
   );
 
   // Resolve/search stream names for the Teams admin UI (team grants are stored
-  // as opaque `logstream.stream:<id>` rows). Registered under the SAME qualified
-  // type the access rule keys grants on (rlac.md checklist #4).
-  resourceResolverRegistry.register(logstreamResourceTypes.stream, {
+  // as opaque `logstream.stream:<id>` rows) and publish the stream -> system
+  // links for the inheritance edge declared in `index.ts`.
+  registration.provide({
+    links: {
+      parentsOf: ({ childIds }) =>
+        links.listSystemIdsByStreams({ streamIds: childIds }),
+      childrenOf: ({ parentIds }) =>
+        links.listStreamIdsBySystems({ systemIds: parentIds }),
+    },
+    resolver: {
     resolveNames: async (ids) => {
       if (ids.length === 0) return new Map();
       const rows = await db
@@ -152,6 +144,7 @@ export function registerApi({
         .where(ilike(logStreams.name, `%${query}%`))
         .limit(limit);
       return rows;
+    },
     },
   });
 

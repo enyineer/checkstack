@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
-import { access, proc } from "@checkstack/common";
+import { defineAccessRule, proc } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
 import { createAiToolRegistry, type RegisteredAiTool } from "./tool-registry";
 import { createAiToolResolver } from "./resolver";
@@ -13,9 +13,7 @@ import {
   ToolExecutionError,
 } from "./tool-executor";
 
-const incidentRead = access("incident", "read", "View incidents", {
-  pluginId: "incident",
-});
+const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
 
 const listIncidents = proc({
   operationType: "query",

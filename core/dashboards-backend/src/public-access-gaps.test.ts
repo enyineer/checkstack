@@ -1,18 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { accessPair, defineCapabilities } from "@checkstack/common";
+import { defineResource, defineCapabilities } from "@checkstack/common";
 import { computePublicAccessGaps } from "./public-access-gaps";
 import { testRegistry } from "./ai/test-fixtures";
 
-const dashboardsRules = accessPair(
-  "dashboard",
-  { read: { description: "r" }, manage: { description: "m" } },
-  { pluginId: "dashboards" },
-);
-const metricRules = accessPair(
-  "stream",
-  { read: { description: "r" }, manage: { description: "m" } },
-  { pluginId: "metricstream" },
-);
+const dashboardsRules = defineResource({ pluginId: "dashboards" }, "dashboard", { label: "Dashboard", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+const metricRules = defineResource({ pluginId: "metricstream" }, "stream", { label: "Stream", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
 
 const capabilities = [
   ...Object.values(

@@ -5,7 +5,8 @@ import {
 } from "@checkstack/backend-api";
 import {
   pluginMetadata,
-  secretsAccessRules,
+  secretsResource,
+  secretsReferenceRule,
   secretsCapabilities,
   secretsContract,
   secretsResourceTypes,
@@ -102,7 +103,8 @@ export default createBackendPlugin({
         }) => Promise<void>)
       | undefined;
 
-    env.registerAccessRules(secretsAccessRules);
+    const secretsRegistration = env.registerResource(secretsResource);
+    env.registerAccessRules([secretsReferenceRule]);
     env.registerCapabilities(Object.values(secretsCapabilities));
 
     // Owning plugins (health checks, automations, integrations, GitOps,
@@ -201,7 +203,6 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
         config: coreServices.config,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
       init: async ({
         logger,
@@ -209,7 +210,6 @@ export default createBackendPlugin({
         rpcClient,
         config,
         database,
-        resourceResolverRegistry,
       }) => {
         logger.debug("🔐 Initializing Secrets Backend...");
 
@@ -242,7 +242,8 @@ export default createBackendPlugin({
 
         // Team grants are stored as opaque secrets.secret:<name> rows; let the
         // Teams admin UI render and search them by name.
-        resourceResolverRegistry.register(secretsResourceTypes.secret, {
+        secretsRegistration.provide({
+          resolver: {
           resolveNames: async (ids) => {
             const all = await adminService.list();
             const names = new Set(all.map((m) => m.name));
@@ -255,6 +256,7 @@ export default createBackendPlugin({
               .filter((m) => m.name.toLowerCase().includes(q))
               .slice(0, limit)
               .map((m) => ({ id: m.name, name: m.name }));
+          },
           },
         });
 

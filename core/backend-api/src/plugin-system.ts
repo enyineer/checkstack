@@ -4,8 +4,13 @@ import { ExtensionPoint } from "./extension-point";
 import type {
   AccessRule,
   CapabilityDefinition,
+  InheritanceKind,
   PluginMetadata,
+  ResourceDefinition,
+  ResourceLevels,
 } from "@checkstack/common";
+import type { ResourceResolver } from "./resource-resolver";
+import type { ResourceInheritanceEdge } from "./resource-inheritance";
 import type {
   Hook,
   HookEventMeta,
@@ -103,6 +108,51 @@ export type ShutdownHook = {
   phase?: "quiesce" | "flush";
 };
 
+/** What `env.registerResource` takes besides the definition. */
+export interface RegisterResourceOptions {
+  /**
+   * The resource attaches to a parent (a system): team access follows the
+   * parent's links. Supply the two link lookups later with
+   * {@link ResourceRegistration.provide} (they need the database).
+   */
+  inherits?: {
+    /** The parent type, e.g. `catalogSystem.type`. */
+    parent: string;
+    kind: InheritanceKind;
+  };
+}
+
+/** The runtime half of a resource: what only exists once `init` has run. */
+export interface ResourceRuntime {
+  /**
+   * Resolve ids to names and search, for the Teams grant picker and grant
+   * lists. The read rule id is derived from the resource.
+   */
+  resolver?: Omit<ResourceResolver, "readAccessRuleId">;
+  /**
+   * The batch lookups over the plugin's own link table. Required when the
+   * resource was registered with `inherits`.
+   */
+  links?: Pick<ResourceInheritanceEdge, "parentsOf" | "childrenOf">;
+}
+
+/** Handle returned by `env.registerResource`; use it from `init`. */
+export interface ResourceRegistration {
+  /**
+   * Publish the resolver and the inheritance link lookups. Call it once from
+   * `init`, after the service that reads the plugin's tables exists. Ending
+   * `init` without supplying `links` for a resource registered with `inherits`
+   * fails the plugin's boot.
+   */
+  provide: (runtime: ResourceRuntime) => void;
+  /**
+   * Call after every committed change to the parent links of this resource
+   * (created with links, links edited, deleted). See
+   * `ResourceInheritanceRegistry.linksChanged`.
+   */
+  linksChanged: () => Promise<void>;
+}
+
 export type BackendPluginRegistry = {
   registerInit: <
     D extends Deps,
@@ -146,6 +196,19 @@ export type BackendPluginRegistry = {
    * Register access rules for this plugin.
    */
   registerAccessRules: (accessRules: AccessRule[]) => void;
+  /**
+   * Register a team-scopable resource (built with `defineResource` in the
+   * plugin's `*-common`): its access rules, its team-access inheritance and,
+   * from `init`, its name resolver, all keyed by the resource's own type.
+   * Rules no capability of this plugin claims get derived default capabilities
+   * (view / operate / edit), so a new plugin's rules are reachable out of the
+   * box. Declare your own `registerCapabilities` for finer titles, `requires`
+   * across plugins, or `admin`-level rules; those win.
+   */
+  registerResource: <Levels extends ResourceLevels>(
+    resource: ResourceDefinition<Levels>,
+    options?: RegisterResourceOptions,
+  ) => ResourceRegistration;
   /**
    * Register the capabilities this plugin owns (built with
    * `defineCapabilities` in its `*-common` package). Every capability's

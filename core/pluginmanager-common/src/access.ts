@@ -1,4 +1,4 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -10,15 +10,6 @@ import { pluginMetadata } from "./plugin-metadata";
  * installing and uninstalling plugins.
  */
 export const pluginManagerAccess = {
-  view: access("plugin", "read", "View installed plugins and install events", {
-    pluginId: pluginMetadata.pluginId,
-  }),
-  manage: access("plugin", "manage", "Install and uninstall plugins", {
-    pluginId: pluginMetadata.pluginId,
-  }),
+  view: defineAccessRule(pluginMetadata, { resource: "plugin", level: "read", description: "View installed plugins and install events" }),
+  manage: defineAccessRule(pluginMetadata, { resource: "plugin", level: "manage", description: "Install and uninstall plugins" }),
 };
-
-export const pluginManagerAccessRules = [
-  pluginManagerAccess.view,
-  pluginManagerAccess.manage,
-];

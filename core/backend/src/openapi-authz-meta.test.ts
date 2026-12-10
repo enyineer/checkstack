@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import type { AnyContractRouter } from "@orpc/contract";
-import { access, type AccessRule, type InstanceAccessConfig } from "@checkstack/common";
+import { defineAccessRule, type AccessRule, type InstanceAccessConfig } from "@checkstack/common";
 import { buildMetadataLookup } from "./openapi-router";
 
 /**
@@ -38,7 +38,7 @@ const rule = (
   resource: string,
   level: "read" | "manage",
   pluginId: string,
-): AccessRule => access(resource, level, `${resource} ${level}`, { pluginId });
+): AccessRule => defineAccessRule({ pluginId: pluginId }, { resource: resource, level: level, description: `${resource} ${level}` });
 
 describe("openapi authorization metadata", () => {
   it("surfaces the per-object authorization for an objectRef endpoint (not 'no restriction')", () => {

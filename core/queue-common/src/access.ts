@@ -1,4 +1,4 @@
-import { accessPair } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -8,22 +8,16 @@ export const queueAccess = {
   /**
    * Queue settings access.
    */
-  settings: accessPair(
-    "queue",
-    {
-      read: { description: "Read queue settings" },
-      manage: { description: "Update queue settings" },
-    },
-    {
-      pluginId: pluginMetadata.pluginId,
-    },
-  ),
+  settings: {
+    read: defineAccessRule(pluginMetadata, {
+      resource: "queue",
+      level: "read",
+      description: "Read queue settings",
+    }),
+    manage: defineAccessRule(pluginMetadata, {
+      resource: "queue",
+      level: "manage",
+      description: "Update queue settings",
+    }),
+  },
 };
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const queueAccessRules = [
-  queueAccess.settings.read,
-  queueAccess.settings.manage,
-];

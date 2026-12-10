@@ -1,10 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import {
-  qualifyAccessRuleId,
-  validateCapabilityRegistry,
-} from "@checkstack/common";
+import { qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 
-import { tracestreamAccessRules } from "./access";
+import { tracestreamAccess } from "./access";
 import { tracestreamCapabilities } from "./capabilities";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -23,14 +20,14 @@ describe("tracestreamCapabilities", () => {
   it("claims every access rule of the plugin exactly once", () => {
     const claimed = own.flatMap((c) => c.ruleIds);
     expect(new Set(claimed).size).toBe(claimed.length);
-    for (const rule of tracestreamAccessRules) {
+    for (const rule of flattenAccessRules(tracestreamAccess)) {
       expect(claimed).toContain(qualifyAccessRuleId(pluginMetadata, rule));
     }
   });
 
   it("claims no rule the plugin does not register", () => {
     const registered = new Set(
-      tracestreamAccessRules.map((rule) => qualifyAccessRuleId(pluginMetadata, rule)),
+      flattenAccessRules(tracestreamAccess).map((rule) => qualifyAccessRuleId(pluginMetadata, rule)),
     );
     for (const capability of own) {
       for (const ruleId of capability.ruleIds) {

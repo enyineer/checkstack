@@ -1,21 +1,9 @@
-import { accessPair, resourceType } from "@checkstack/common";
+import { defineAccessRule, defineResource } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
- * Plugin-qualified resource type ids for the catalog's team-scopable resources.
- * Reference these (never a raw `"catalog.system"` string) at capability call
- * sites - `useProcedureAccess`, `useCanAccessType`, `useResourceAccess`, and a
- * route's `manageCapability` - so a typo fails typecheck.
- */
-export const catalogResourceTypes = {
-  system: resourceType(pluginMetadata, "system"),
-  group: resourceType(pluginMetadata, "group"),
-  environment: resourceType(pluginMetadata, "environment"),
-};
-
-/**
- * Access rules for the Catalog plugin.
+ * The catalog's team-scopable resources.
  *
  * Systems, groups, and environments are team-manageable: their WRITES
  * (create/update/delete) are team-scoped, and a caller who may create systems
@@ -27,105 +15,71 @@ export const catalogResourceTypes = {
  * to it (or edit it) receive (see `decideEnvironmentFieldsScope`). Views remain
  * global.
  */
-export const catalogAccess = {
-  /**
-   * System access with team-based filtering.
-   * - Read: View systems (filtered by team grants if no global access)
-   * - Manage: Create, update, delete systems
-   */
-  system: accessPair(
-    "system",
-    {
-      read: {
-        description: "View systems in catalog",
-        isDefault: true,
-      },
-      manage: {
-        description: "Create, update, and delete systems",
-      },
-    },
-    {
-      pluginId: pluginMetadata.pluginId,
-      label: "System",
-    },
-  ),
-
-  /**
-   * Group access. Reads are not team-filtered (shared browse facet); writes are
-   * team-scoped (create-mode owner grant + per-instance manage). A system
-   * creator may also create groups (create proc's `alsoAcceptCreatorOf`).
-   */
-  group: accessPair(
-    "group",
-    {
-      read: {
-        description: "View groups",
-        isDefault: true,
-      },
-      manage: {
-        description: "Create, update, and delete groups",
-      },
-    },
-    {
-      pluginId: pluginMetadata.pluginId,
-      label: "Group",
-    },
-  ),
-
-  /**
-   * Environment access. A sibling of groups: a free-form set of custom fields
-   * that any system can belong to many-to-many. Reads are not team-filtered
-   * (shared browse facet); writes are team-scoped (create-mode owner grant + per-instance
-   * manage). A system creator may also create environments (create proc's
-   * `alsoAcceptCreatorOf`).
-   */
-  environment: accessPair(
-    "environment",
-    {
-      read: {
-        description: "View environments",
-        isDefault: true,
-      },
-      manage: {
-        description: "Create, update, and delete environments",
-      },
-    },
-    {
-      pluginId: pluginMetadata.pluginId,
-      label: "Environment",
-    },
-  ),
-
-  /**
-   * View access (global, user-only).
-   */
-  view: accessPair(
-    "view",
-    {
-      read: {
-        description: "View saved views",
-        isDefault: true,
-      },
-      manage: {
-        description: "Manage saved views",
-      },
-    },
-    {
-      pluginId: pluginMetadata.pluginId,
-    },
-  ),
-};
+export const catalogSystemResource = defineResource(pluginMetadata, "system", {
+  label: "System",
+  levels: {
+    read: { description: "View systems in catalog" },
+    manage: { description: "Create, update, and delete systems" },
+  },
+});
 
 /**
- * All access rules for registration with the plugin system.
+ * Group access. Reads are not team-filtered (shared browse facet); writes are
+ * team-scoped (create-mode owner grant + per-instance manage). A system
+ * creator may also create groups (create proc's `alsoAcceptCreatorOf`).
  */
-export const catalogAccessRules = [
-  catalogAccess.system.read,
-  catalogAccess.system.manage,
-  catalogAccess.group.read,
-  catalogAccess.group.manage,
-  catalogAccess.environment.read,
-  catalogAccess.environment.manage,
-  catalogAccess.view.read,
-  catalogAccess.view.manage,
-];
+export const catalogGroupResource = defineResource(pluginMetadata, "group", {
+  label: "Group",
+  levels: {
+    read: { description: "View groups" },
+    manage: { description: "Create, update, and delete groups" },
+  },
+});
+
+/**
+ * Environment access. A sibling of groups: a free-form set of custom fields
+ * that any system can belong to many-to-many. Reads are not team-filtered
+ * (shared browse facet); writes are team-scoped (create-mode owner grant +
+ * per-instance manage). A system creator may also create environments (create
+ * proc's `alsoAcceptCreatorOf`).
+ */
+export const catalogEnvironmentResource = defineResource(
+  pluginMetadata,
+  "environment",
+  {
+    label: "Environment",
+    levels: {
+      read: { description: "View environments" },
+      manage: { description: "Create, update, and delete environments" },
+    },
+  },
+);
+
+/** Saved views: global and user-only, not team-scopable (plain rules). */
+export const catalogViewRules = {
+  read: defineAccessRule(pluginMetadata, {
+    resource: "view",
+    level: "read",
+    description: "View saved views",
+  }),
+  manage: defineAccessRule(pluginMetadata, {
+    resource: "view",
+    level: "manage",
+    description: "Manage saved views",
+  }),
+};
+
+/** Rules by name, for `proc({ access: [...] })`. */
+export const catalogAccess = {
+  system: catalogSystemResource.rules,
+  group: catalogGroupResource.rules,
+  environment: catalogEnvironmentResource.rules,
+  view: catalogViewRules,
+};
+
+/** Resource types by name, for capability call sites (`useCanAccessType`, ...). */
+export const catalogResourceTypes = {
+  system: catalogSystemResource.type,
+  group: catalogGroupResource.type,
+  environment: catalogEnvironmentResource.type,
+};

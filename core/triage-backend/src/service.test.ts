@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import type { TriageAckStore } from "./ack-store";
 import type { StoredAck, StoredSnooze } from "./aggregate";
@@ -19,8 +19,8 @@ import {
 
 const meta = { pluginId: "test" };
 const NOW = new Date("2026-12-07T12:00:00Z");
-const hcRule = access("status", "read", "s", { pluginId: "healthcheck" });
-const incRule = access("incident", "read", "i", { pluginId: "incident" });
+const hcRule = defineAccessRule({ pluginId: "healthcheck" }, { resource: "status", level: "read", description: "s" });
+const incRule = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "i" });
 
 const admin: AuthUser = {
   type: "user",
@@ -308,7 +308,7 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
         sourceId: "dependency",
         title: "Dependency problems",
         kind: "dependency",
-        accessRule: access("dependency", "read", "d", { pluginId: "dependency" }),
+        accessRule: defineAccessRule({ pluginId: "dependency" }, { resource: "dependency", level: "read", description: "d" }),
         readAll: async () => [
           { systemId: "s1", dedupeKey: "d1", severity: "warn", title: "Upstream down" },
         ],

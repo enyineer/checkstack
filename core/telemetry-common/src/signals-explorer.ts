@@ -465,7 +465,7 @@ export function resolveSignalsTab<T extends { kind: string; order: number }>({
 
 /**
  * Access resource every stream plugin (logs, metrics, traces) names its rules
- * after: `accessPair("stream", ...)`, so its rules are `<pluginId>.stream.read`
+ * after: `defineResource(meta, "stream", ...)`, so its rules are `<pluginId>.stream.read`
  * and `<pluginId>.stream.manage`. The Signals explorer relies on it to know,
  * without importing any stream plugin, whether a visitor may read a tab.
  */

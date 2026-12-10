@@ -27,7 +27,7 @@ import {
 } from "@checkstack/ai-backend";
 import {
   pluginMetadata,
-  logstreamAccessRules,
+  logstreamResource,
   logstreamCapabilities,
   logsDataSourceSpec,
   LOGSTREAM_IMPORTANT_EVENT,
@@ -56,6 +56,7 @@ import { pushSourceType } from "./ingest/push/source-type";
 import { createLogDeriveTap } from "./ingest/derive-tap";
 import { getIngestCounters } from "./ingest";
 import { registerApi } from "./api/setup";
+import { catalogSystemResource } from "@checkstack/catalog-common";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { logstreamTourContribution } from "@checkstack/logstream-common";
 
@@ -88,7 +89,12 @@ export default createBackendPlugin({
       aiGuidanceExt.contribute(section, pluginMetadata);
     }
 
-    env.registerAccessRules(logstreamAccessRules);
+    // Team access inheritance: a stream follows the system(s) it is linked to.
+    // Configuration kind: a role on ANY linked system reads it; changing it needs
+    // the Editor role on EVERY linked system.
+    const logstreamRegistration = env.registerResource(logstreamResource, {
+      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+    });
     env.registerCapabilities(Object.values(logstreamCapabilities));
 
     // Contribute the SYSLOG listener source type to the telemetry platform
@@ -148,7 +154,6 @@ export default createBackendPlugin({
         healthCheckRegistry: coreServices.healthCheckRegistry,
         collectorRegistry: coreServices.collectorRegistry,
         instanceRuntime: coreServices.instanceRuntime,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
         // The platform push-token verifier: drives the ingest authenticator's
         // token lookup over the `logstream.push` source type.
         pushTokenVerifier: telemetryPushTokenVerifierRef,
@@ -169,7 +174,6 @@ export default createBackendPlugin({
         healthCheckRegistry,
         collectorRegistry,
         instanceRuntime,
-        resourceResolverRegistry,
         pushTokenVerifier,
         sourceLifecycle,
       }) => {
@@ -324,7 +328,7 @@ export default createBackendPlugin({
           storage,
           signalService,
           logger,
-          resourceResolverRegistry,
+          registration: logstreamRegistration,
           ingestCounters: getIngestCounters,
           rpcClient,
           sourceLifecycle,

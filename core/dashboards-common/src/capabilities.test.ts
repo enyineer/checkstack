@@ -1,11 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import {
-  defineCapabilities,
-  qualifyAccessRuleId,
-  validateCapabilityRegistry,
-} from "@checkstack/common";
+import { defineCapabilities, qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 import { catalogCapabilities } from "@checkstack/catalog-common";
-import { dashboardsAccessRules } from "./access";
+import { dashboardsAccess } from "./access";
 import { dashboardsCapabilities } from "./capabilities";
 import { dashboardsContract } from "./rpc-contract";
 
@@ -49,7 +45,7 @@ describe("dashboards capabilities", () => {
     const claimed = Object.values(dashboardsCapabilities).flatMap(
       (c) => c.ruleIds,
     );
-    const declared = dashboardsAccessRules.map((rule) =>
+    const declared = flattenAccessRules(dashboardsAccess).map((rule) =>
       qualifyAccessRuleId({ pluginId: "dashboards" }, rule),
     );
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());

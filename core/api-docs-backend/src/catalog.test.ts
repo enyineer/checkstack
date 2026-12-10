@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { access, proc } from "@checkstack/common";
+import { defineAccessRule, proc } from "@checkstack/common";
 import {
   buildDetail,
   buildOverview,
@@ -10,8 +10,8 @@ import {
 } from "./catalog";
 import { createApiDocsService } from "./router";
 
-const listRule = access("thing", "read", "Read things", { pluginId: "demo" });
-const manageRule = access("thing", "manage", "Manage things", { pluginId: "demo" });
+const listRule = defineAccessRule({ pluginId: "demo" }, { resource: "thing", level: "read", description: "Read things" });
+const manageRule = defineAccessRule({ pluginId: "demo" }, { resource: "thing", level: "manage", description: "Manage things" });
 
 const contract = {
   listThings: proc({

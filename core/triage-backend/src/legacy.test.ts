@@ -1,11 +1,11 @@
 import { describe, expect, it, mock } from "bun:test";
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import { signalToDraft } from "./legacy";
 import { withTriageNotify } from "./notify";
 import { createTriageChangeNotifier } from "./extension-points";
 
-const rule = access("incident", "read", "x", { pluginId: "incident" });
+const rule = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "x" });
 
 describe("signalToDraft", () => {
   it("maps a legacy signal and qualifies its access rule", () => {

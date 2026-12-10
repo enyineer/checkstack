@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import type { CatalogAccessAuth } from "@checkstack/catalog-common";
 import { createSystemHubService, type SystemHubPlatformClients } from "./hub-service";
 import type { SystemHubContributor } from "./extension-point";
@@ -86,9 +86,7 @@ function registered(
   return { contributor, pluginId: contributor.sourceId };
 }
 
-const featureRule = access("feature", "read", "Read the feature", {
-  pluginId: "feature",
-});
+const featureRule = defineAccessRule({ pluginId: "feature" }, { resource: "feature", level: "read", description: "Read the feature" });
 
 const healthcheck: SystemHubContributor = {
   sourceId: "healthcheck",
@@ -125,7 +123,7 @@ const gatedDependency: SystemHubContributor = {
   sourceId: "dependency",
   access: {
     kind: "rule",
-    rule: access("dependency", "read", "Read", { pluginId: "dependency" }),
+    rule: defineAccessRule({ pluginId: "dependency" }, { resource: "dependency", level: "read", description: "Read" }),
   },
   readSituation: async () => ({
     accessible: true,

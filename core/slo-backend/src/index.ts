@@ -11,11 +11,11 @@ import {
   triageIssuesExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend";
+import { catalogSystemResource } from "@checkstack/catalog-common";
 import {
-  sloAccessRules,
+  sloResource,
   sloCapabilities,
   sloAccess,
-  sloResourceTypes,
   pluginMetadata,
   sloContract,
   SloApi,
@@ -155,7 +155,13 @@ export default createBackendPlugin({
       .getExtensionPoint(dashboardSnapshotExtensionPoint)
       .registerSnapshotReader(sloObjectivesSnapshotReader, pluginMetadata);
 
-    env.registerAccessRules(sloAccessRules);
+    // Team access inheritance: an SLO follows its system. Configuration kind
+    // (an objective has exactly one system, so any/every coincide): a Viewer on
+    // the system reads it, an Editor changes it, and an objective of a private
+    // system is hidden from global readers without a team role.
+    const sloRegistration = env.registerResource(sloResource, {
+      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+    });
     env.registerCapabilities(Object.values(sloCapabilities));
 
     // Register hooks as automation triggers
@@ -292,7 +298,6 @@ export default createBackendPlugin({
         cacheManager: coreServices.cacheManager,
         eventBus: coreServices.eventBus,
         advisoryLock: coreServices.advisoryLock,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
       init: async ({
         logger,
@@ -302,7 +307,6 @@ export default createBackendPlugin({
         rpcClient,
         cacheManager,
         advisoryLock,
-        resourceResolverRegistry,
       }) => {
         logger.debug("🔧 Initializing SLO Backend...");
         const signalService = notifyingSignals(rawSignalService);
@@ -326,19 +330,15 @@ export default createBackendPlugin({
         // of a private system is hidden from global readers without a team
         // role. Every service instance (router, GitOps, system deletion)
         // announces committed link changes through the hook.
-        resourceResolverRegistry.inheritance.register({
-          childType: sloResourceTypes.slo,
-          parentType: "catalog.system",
-          kind: "configuration",
-          parentsOf: ({ childIds }) => service.listSystemIdsByObjective(childIds),
-          childrenOf: ({ parentIds }) =>
-            service.listObjectiveIdsBySystems(parentIds),
+        sloRegistration.provide({
+          links: {
+            parentsOf: ({ childIds }) =>
+              service.listSystemIdsByObjective(childIds),
+            childrenOf: ({ parentIds }) =>
+              service.listObjectiveIdsBySystems(parentIds),
+          },
         });
-        setLinksChangedHook(() =>
-          resourceResolverRegistry.inheritance.linksChanged({
-            childType: sloResourceTypes.slo,
-          }),
-        );
+        setLinksChangedHook(() => sloRegistration.linksChanged());
 
         const cache = createSloCache({ cacheManager, logger });
         const router = createRouter({
@@ -354,7 +354,8 @@ export default createBackendPlugin({
         // grants are stored as opaque slo.slo:<objectiveId> rows). The
         // objectives table has no human label column, so the owning system id
         // is used as the display name.
-        resourceResolverRegistry.register("slo.slo", {
+        sloRegistration.provide({
+          resolver: {
           resolveNames: async (ids) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb
@@ -376,6 +377,7 @@ export default createBackendPlugin({
               .where(ilike(schema.sloObjectives.systemId, `%${query}%`))
               .limit(limit);
             return rows;
+          },
           },
         });
 

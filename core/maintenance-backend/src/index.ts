@@ -11,10 +11,10 @@ import {
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
-  maintenanceAccessRules,
+  maintenanceResource,
+  maintenanceInternalRule,
   maintenanceCapabilities,
   maintenanceAccess,
-  maintenanceResourceTypes,
   pluginMetadata,
   maintenanceContract,
   maintenanceRoutes,
@@ -56,11 +56,10 @@ import {
   createMaintenanceTriageSource,
 } from "./triage-source";
 import { createRouter } from "./router";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import {
-  qualifyAccessRuleId,
   resolveRoute,
   type InferClient,
 } from "@checkstack/common";
@@ -117,7 +116,16 @@ export default createBackendPlugin({
       .getExtensionPoint(dashboardWidgetSnapshotExtensionPoint)
       .registerWidgetSnapshotReader(upcomingMaintenanceWidgetReader, pluginMetadata);
 
-    env.registerAccessRules(maintenanceAccessRules);
+    env.registerAccessRules([maintenanceInternalRule]);
+    // Team access inheritance: a maintenance follows the system(s) it is
+    // attached to. Operational: a Responder (or higher) on ANY attached
+    // system may read, post updates to, close and link it; scheduling,
+    // editing and deleting need the Editor role on any attached system; a
+    // maintenance attached only to private systems is hidden from a global
+    // reader without a team role.
+    const maintenanceRegistration = env.registerResource(maintenanceResource, {
+      inherits: { parent: catalogSystemResource.type, kind: "operational" },
+    });
     env.registerCapabilities(Object.values(maintenanceCapabilities));
     env.registerSubscriptionSpecs([
       maintenanceSystemSubscription,
@@ -208,7 +216,6 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
         queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
       init: async ({
         logger,
@@ -217,7 +224,6 @@ export default createBackendPlugin({
         rpcClient,
         signalService: rawSignalService,
         cacheManager,
-        resourceResolverRegistry,
       }) => {
         logger.debug("🔧 Initializing Maintenance Backend...");
 
@@ -245,51 +251,37 @@ export default createBackendPlugin({
 
         // Resolve/search maintenances by title for cross-plugin grant display
         // (e.g. Teams admin UI rendering maintenance.maintenance:<id> grants).
-        resourceResolverRegistry.register("maintenance.maintenance", {
-          readAccessRuleId: qualifyAccessRuleId(
-            pluginMetadata,
-            maintenanceAccess.maintenance.read,
-          ),
-          resolveNames: async (ids) => {
-            if (ids.length === 0) return new Map();
-            const rows = await typedDb
-              .select({ id: schema.maintenances.id, title: schema.maintenances.title })
-              .from(schema.maintenances)
-              .where(inArray(schema.maintenances.id, ids));
-            return new Map(rows.map((r) => [r.id, r.title]));
+        maintenanceRegistration.provide({
+          resolver: {
+            resolveNames: async (ids) => {
+              if (ids.length === 0) return new Map();
+              const rows = await typedDb
+                .select({ id: schema.maintenances.id, title: schema.maintenances.title })
+                .from(schema.maintenances)
+                .where(inArray(schema.maintenances.id, ids));
+              return new Map(rows.map((r) => [r.id, r.title]));
+            },
+            search: async (query, limit) => {
+              const rows = await typedDb
+                .select({ id: schema.maintenances.id, title: schema.maintenances.title })
+                .from(schema.maintenances)
+                .where(ilike(schema.maintenances.title, `%${query}%`))
+                .limit(limit);
+              return rows.map((r) => ({ id: r.id, name: r.title }));
+            },
           },
-          search: async (query, limit) => {
-            const rows = await typedDb
-              .select({ id: schema.maintenances.id, title: schema.maintenances.title })
-              .from(schema.maintenances)
-              .where(ilike(schema.maintenances.title, `%${query}%`))
-              .limit(limit);
-            return rows.map((r) => ({ id: r.id, name: r.title }));
+          links: {
+            parentsOf: ({ childIds }) =>
+              maintenanceService.listSystemIdsByMaintenance(childIds),
+            childrenOf: ({ parentIds }) =>
+              maintenanceService.listMaintenanceIdsBySystems(parentIds),
           },
-        });
-        // Team access inheritance: a maintenance follows the system(s) it is
-        // attached to. Operational: a Responder (or higher) on ANY attached
-        // system may read, post updates to, close and link it; scheduling,
-        // editing and deleting need the Editor role on any attached system; a
-        // maintenance attached only to private systems is hidden from a global
-        // reader without a team role.
-        resourceResolverRegistry.inheritance.register({
-          childType: maintenanceResourceTypes.maintenance,
-          parentType: "catalog.system",
-          kind: "operational",
-          parentsOf: ({ childIds }) =>
-            maintenanceService.listSystemIdsByMaintenance(childIds),
-          childrenOf: ({ parentIds }) =>
-            maintenanceService.listMaintenanceIdsBySystems(parentIds),
         });
 
         const cache = createMaintenanceCache({
           cacheManager,
           logger,
-          onLinksChanged: () =>
-            resourceResolverRegistry.inheritance.linksChanged({
-              childType: maintenanceResourceTypes.maintenance,
-            }),
+          onLinksChanged: () => maintenanceRegistration.linksChanged(),
         });
         const router = createRouter({
           service: maintenanceService,
@@ -374,7 +366,7 @@ export default createBackendPlugin({
               requiredAccessRules: [maintenanceAccess.maintenance.manage],
               // Team-scoped: a team that may create/manage maintenances sees this
               // even without the global rule (see command-common filterByAccessRules).
-              manageCapability: { objectType: maintenanceResourceTypes.maintenance },
+              manageCapability: { objectType: maintenanceResource.type },
             },
             {
               id: "manage",
@@ -386,7 +378,7 @@ export default createBackendPlugin({
               requiredAccessRules: [maintenanceAccess.maintenance.manage],
               // Team-scoped: a team that may create/manage maintenances sees this
               // even without the global rule (see command-common filterByAccessRules).
-              manageCapability: { objectType: maintenanceResourceTypes.maintenance },
+              manageCapability: { objectType: maintenanceResource.type },
             },
           ],
         });

@@ -62,11 +62,16 @@ The group heading of a capability in the role editor, the Guest access page, the
 Resource types follow the same rule: give the access rule pair a `label` (and a `labelPlural` when the plural is irregular) and `auth.getResourceKinds` returns both, so a team page reads "Health checks" instead of a raw `healthcheck` id.
 
 ```ts
-accessPair("healthcheck", { read: {...}, manage: {...} }, {
-  pluginId,
+defineResource(pluginMetadata, "healthcheck", {
   label: "Health check",
+  labelPlural: "Health checks",
+  levels: { read: { description: "..." }, manage: { description: "..." } },
 });
 ```
+
+### Default capabilities for a resource
+
+`env.registerResource(resource)` derives capabilities for a resource when the plugin declares none for its rules: `<noun>View` (level `view`), `<noun>Operate` (only when the resource has an operate level) and `<noun>Manage` (level `edit`), each requiring the one before. Titles read "View/Operate/Manage <plural label>", and `publicSafe` follows the read level's `isPublic`. Declare your own capabilities when you need other grouping or titles. Claiming every rule of a resource keeps your capabilities and derives nothing. Claiming only SOME of a resource's rules is a boot error: claim all levels, or none.
 
 A capability id is `<pluginId>.<key>` (for example `incident.respond`). The key may use letters, digits and hyphens and never contains a dot. Capability ids live in their own namespace and are never compared with rule ids (`<pluginId>.<resource>.<level>`).
 

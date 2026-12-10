@@ -1,6 +1,6 @@
 import { describe, expect, it, spyOn } from "bun:test";
 import {
-  accessPair,
+  defineResource,
   definePluginMetadata,
   type ProcedureWithMeta,
 } from "@checkstack/common";
@@ -28,11 +28,7 @@ import {
 } from "./tour-logic";
 
 const plugin = definePluginMetadata({ pluginId: "demo" });
-const access = accessPair(
-  "widget",
-  { read: { description: "r" }, manage: { description: "m" } },
-  { pluginId: "demo" },
-);
+const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
 const gate = (rule: typeof access.read): ProcedureWithMeta => ({
   "~orpc": {
     meta: { userType: "user", operationType: "query", access: [rule] },

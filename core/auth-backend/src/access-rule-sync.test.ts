@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { access, defineCapabilities } from "@checkstack/common";
+import { defineAccessRule, defineCapabilities } from "@checkstack/common";
 import { syncAccessRulesToDb } from "./access-rule-sync";
 import type { AuthCache } from "./auth-cache";
 import * as schema from "./schema";
@@ -77,7 +77,7 @@ function createSeqMockDb(selectResults: unknown[][]): SafeDatabase<typeof schema
 
 const silentLogger = { debug: () => {} };
 
-const pubRead = access("pub", "read", "Public read", { pluginId: "x" });
+const pubRead = defineAccessRule({ pluginId: "x" }, { resource: "pub", level: "read", description: "Public read" });
 const pubCapabilities = defineCapabilities(
   { pluginId: "x" },
   {

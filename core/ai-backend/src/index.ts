@@ -1,3 +1,4 @@
+import { flattenAccessRules } from "@checkstack/common";
 import {
   createBackendPlugin,
   coreServices,
@@ -6,11 +7,11 @@ import {
 } from "@checkstack/backend-api";
 import { PLATFORM_GUIDANCE_SECTIONS } from "./platform-guidance";
 import {
-  aiAccessRules,
   aiCapabilities,
   aiContract,
   pluginMetadata,
   OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
+  aiAccess,
 } from "@checkstack/ai-common";
 import {
   integrationProviderExtensionPoint,
@@ -144,7 +145,7 @@ export default createBackendPlugin({
       getTeamGrants: () => teamGrants,
     });
 
-    env.registerAccessRules(aiAccessRules);
+    env.registerAccessRules(flattenAccessRules(aiAccess));
     env.registerCapabilities(Object.values(aiCapabilities));
 
     const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });

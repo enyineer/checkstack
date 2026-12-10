@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import {
   createLinkedStreamTriageSource,
   deriveLinkedStreamDrafts,
 } from "./linked-streams";
 
-const rule = access("stream", "read", "x", { pluginId: "logstream" });
+const rule = defineAccessRule({ pluginId: "logstream" }, { resource: "stream", level: "read", description: "x" });
 const events = {
   spike: { severity: "warn" as const, title: "Log error spike" },
 };

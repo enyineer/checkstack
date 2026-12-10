@@ -114,7 +114,6 @@ export async function syncAccessRulesToDb({
   accessRules: {
     id: string;
     description?: string;
-    isDefault?: boolean;
     isPublic?: boolean;
   }[];
   fullSync?: boolean;

@@ -187,33 +187,71 @@ Creates a backend plugin with the specified configuration.
 
 The `register` function receives an environment object with these methods:
 
-#### `env.registerAccessRules(accessRules: AccessRule[])`
+#### `env.registerResource(resource, options?)`
 
-Register access rules that this plugin provides.
+Register a team-scopable resource declared with `defineResource` in the `*-common` package. One call registers its rules, its resolver and its inheritance edge.
+
+##### Declaring a resource
 
 ```typescript
-env.registerAccessRules([
-  { id: "item.read", description: "Read items", isDefault: true },
-  { id: "item.manage", description: "Manage items" },
-]);
+// incident-common/src/access.ts
+import { defineResource } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
+
+// defineResource(pluginMetadata, noun, { label, labelPlural?, levels: { read, operate?, manage } })
+// returns { type, rules, allRules }. `type` is "<pluginId>.<noun>" (a branded ResourceType).
+export const incidentResource = defineResource(pluginMetadata, "incident", {
+  label: "Incident",
+  levels: {
+    read: { description: "View incidents" },
+    operate: { description: "Respond to incidents" },
+    manage: { description: "Manage incidents" },
+  },
+});
+export const incidentAccess = { incident: incidentResource.rules };
 ```
 
-> **Note**: The core automatically prefixes access rule IDs with the plugin ID.
-> `item.read` becomes `myplugin.item.read`
+```typescript
+// incident-backend/src/index.ts
+import { catalogSystemResource } from "@checkstack/catalog-common";
 
-##### Access Rule Options
+register(env) {
+  const registration = env.registerResource(incidentResource, {
+    // The resource inherits team grants from its parent (kind: "operational" | "configuration").
+    inherits: { parent: catalogSystemResource.type, kind: "operational" },
+  });
+
+  env.registerInit({
+    deps: { logger: coreServices.logger },
+    init: async ({ database }) => {
+      const service = new IncidentService(database);
+      // Resolver and link lookups need the database, so they are supplied in init.
+      registration.provide({
+        resolver: { resolveNames, search },
+        links: { parentsOf: service.listSystemIdsByIncident, childrenOf: service.listIncidentIdsBySystems },
+      });
+      // When links change, tell the platform: registration.linksChanged();
+    },
+  });
+}
+```
+
+`provide` may be called more than once (the parts merge). Declaring `inherits` without ever providing `links` fails the boot. The resolver's `readAccessRuleId` is derived from the read rule. Rules that belong to no resource are declared with `defineAccessRule(pluginMetadata, { resource, level, description })` and registered with `env.registerAccessRules([...])`; `flattenAccessRules(record)` collects every rule of a record of rules.
+
+##### Access rule options
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | `string` | Unique access rule identifier (auto-prefixed with plugin ID) |
-| `description` | `string?` | Human-readable description |
-| `isDefault` | `boolean?` | Inert since 1.0 (deprecated). Declare a `view` capability instead. |
+| `resource` | `string` | Noun of the rule; the id is `<resource>.<level>`, auto-prefixed with the plugin id |
+| `level` | `"read" \| "operate" \| "manage"` | Access level |
+| `description` | `string` | Human-readable description |
+| `isPublic` | `boolean?` | Safe for the anonymous role (published surfaces only) |
 
 ##### Roles get access through capabilities
 
 Plugins do not assign access rules to roles. A plugin declares **capabilities** (see [Capabilities](/checkstack/developer-guide/backend/capabilities/)) that claim its access rules, and registers them with `env.registerCapabilities(...)`. The built-in preset roles are computed from the capability registry, so a new `view` capability appears in Viewer without anyone editing a role.
 
-The `isDefault` flag on an access rule is **inert** since 1.0: nothing reads it and no "users" role exists any more. It is kept only so existing declarations compile. To make something visible to every new user, declare a `view` capability for it.
+There is no per-rule default flag. To make something visible to every new user, declare a `view` capability for it.
 
 ```typescript
 // In your capabilities definition (the *-common package)
@@ -742,7 +780,7 @@ The backend router implements the contract using the **contract-based approach**
 ```typescript
 import { implement } from "@orpc/server";
 import { autoAuthMiddleware, type RpcContext } from "@checkstack/backend-api";
-import { myPluginContract, accessRuleList } from "@checkstack/myplugin-common";
+import { myPluginContract } from "@checkstack/myplugin-common";
 
 /**
  * Creates the router using contract-based implementation.
@@ -834,29 +872,21 @@ When you have both single-resource and bulk endpoints that share the same permis
 **Example:**
 
 ```typescript
-import { proc, accessPair } from "@checkstack/common";
+import { proc, defineResource } from "@checkstack/common";
 
-// Define access rule with idParam (for single resource endpoints)
-export const incidentAccess = {
-  incident: accessPair(
-    "incident",
-    {
-      read: {
-        description: "View incidents",
-        isDefault: true,
-        // No `isPublic`: guests get it only when an admin adds it to the
-        // Anonymous role. `isPublic` is reserved for published or
-        // link-shared surfaces (see scripts/anonymous-defaults.test.ts).
-      },
-      manage: {
-        description: "Manage incidents",
-      },
-    },
-    {
-      idParam: "systemId",  // Single resource check
-    }
-  ),
-};
+// Declare the resource once; scoping (`idParam` for single resources,
+// `recordKey` for bulk) is declared per procedure in `instanceAccess`.
+const incidentResource = defineResource(pluginMetadata, "incident", {
+  label: "Incident",
+  levels: {
+    // No `isPublic`: guests get it only when an admin adds it to the
+    // Anonymous role. `isPublic` is reserved for published or
+    // link-shared surfaces (see scripts/anonymous-defaults.test.ts).
+    read: { description: "View incidents" },
+    manage: { description: "Manage incidents" },
+  },
+});
+export const incidentAccess = { incident: incidentResource.rules };
 
 export const incidentContract = {
   // Single endpoint - uses access rule's idParam

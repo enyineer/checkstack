@@ -1,9 +1,5 @@
 // Access rules + resource types
-export {
-  metricstreamAccess,
-  metricstreamAccessRules,
-  metricstreamResourceTypes,
-} from "./access";
+export * from "./access";
 export { metricstreamCapabilities } from "./capabilities";
 
 // Routes
