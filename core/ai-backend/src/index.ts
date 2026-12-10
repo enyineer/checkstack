@@ -643,6 +643,7 @@ export {
   type PrincipalRpcClients,
 } from "./tool-executor";
 export { validateToolInput, type ToolInputValidation } from "./tool-input";
+export { MAX_TOOL_RESULT_CHARS } from "./chat/result-clamp.logic";
 export {
   createGuidanceRegistry,
   renderGuidanceSections,

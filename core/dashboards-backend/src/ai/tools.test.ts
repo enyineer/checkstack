@@ -1,9 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
-import type { Dashboard } from "@checkstack/dashboards-common";
-import { ToolValidationError } from "@checkstack/ai-backend";
+import { BUILTIN_VISUALIZATION_SPECS, type Dashboard } from "@checkstack/dashboards-common";
+import { MAX_TOOL_RESULT_CHARS, ToolValidationError } from "@checkstack/ai-backend";
 import { createBuildingBlocksRegistry } from "../building-blocks";
-import { describeBuildingBlocks } from "./building-blocks-tool";
+import {
+  describeBuildingBlockDetails,
+  describeBuildingBlocks,
+} from "./building-blocks-tool";
 import {
   createDashboardsProposeTool,
   publicAccessWarnings,
@@ -131,18 +134,23 @@ describe("describeBuildingBlocks", () => {
     expect(types).toContain("dashboards.section");
     const [source] = blocks.dataSources;
     expect(source.dataSourceId).toBe("metricstream.metric");
-    expect(source.querySchema).toMatchObject({ type: "object" });
+    // The query schema and how to fill it come from the detail call.
+    const [detail] =
+      describeBuildingBlockDetails({ registry: testRegistry(), dataSourceId: "metricstream.metric" })
+        .dataSources ?? [];
+    expect(detail.querySchema).toMatchObject({ type: "object" });
     // Placeholders render to the names chat and MCP clients call.
-    expect(source.howToFill).toContain("metricstream_listStreamsForSystem");
-    expect(source.howToFill).not.toContain("{{tool:");
+    expect(detail.howToFill).toContain("metricstream_listStreamsForSystem");
+    expect(detail.howToFill).not.toContain("{{tool:");
     expect(blocks.widgets?.available.map((w) => w.widgetId)).toContain(
       "dashboard.system-health",
     );
   });
 
   it("narrows to one data source", () => {
-    const blocks = describeBuildingBlocks({ registry: testRegistry(), dataSourceId: "metricstream.metric" });
+    const blocks = describeBuildingBlockDetails({ registry: testRegistry(), dataSourceId: "metricstream.metric" });
     expect(Object.keys(blocks)).toEqual(["dataSources"]);
+    expect(blocks.dataSources?.[0]?.querySchema).toMatchObject({ type: "object" });
   });
 });
 
@@ -309,10 +317,76 @@ describe("building blocks colour vocabulary", () => {
       (v) => v.type === "dashboards.bargauge",
     );
     expect(bargauge?.description).toContain("segmented");
-    const schema = JSON.stringify(bargauge?.optionsSchema);
+    const detail = describeBuildingBlockDetails({
+      registry: testRegistry(),
+      visualization: "dashboards.bargauge",
+    });
+    const schema = JSON.stringify(detail.visualizations?.[0]?.optionsSchema);
     expect(schema).toContain("segmented bars");
     for (const viz of blocks.visualizations ?? []) {
       expect(viz.description).not.toMatch(/gradient/i);
+    }
+  });
+});
+
+describe("describeBuildingBlocks: fits a model's result budget", () => {
+  /** The test registry with `count` copies of its data source. */
+  function registryWithSources({ count }: { count: number }) {
+    const registry = createBuildingBlocksRegistry();
+    const [source] = testRegistry().dataSources();
+    for (let i = 0; i < count; i++) {
+      registry.registerDataSource({ ...source, dataSourceId: `plugin${i}.source` });
+    }
+    for (const widget of testRegistry().widgets()) registry.registerWidget(widget);
+    return registry;
+  }
+
+  it("keeps the overview under the default budget with a dozen data sources", () => {
+    // Over MCP the client's context window is unknown, so results are clamped
+    // to MAX_TOOL_RESULT_CHARS. A clamped overview silently dropped panel
+    // types and data sources, and agents then drafted without them.
+    const blocks = describeBuildingBlocks({ registry: registryWithSources({ count: 12 }) });
+    expect(JSON.stringify(blocks).length).toBeLessThan(MAX_TOOL_RESULT_CHARS);
+    expect(blocks.visualizations?.map((v) => v.type)).toContain("dashboards.bargauge");
+  });
+
+  it("lists every panel type with its option names and allowed values", () => {
+    const blocks = describeBuildingBlocks({ registry: testRegistry() });
+    const types = blocks.visualizations?.map((v) => v.type) ?? [];
+    expect(types).toEqual(
+      Object.values(BUILTIN_VISUALIZATION_SPECS).map((s) => s.visualizationId),
+    );
+    const timeseries = blocks.visualizations?.find((v) => v.type === "dashboards.timeseries");
+    expect(timeseries?.options).toContain("style: line|area|bars");
+    expect(timeseries).not.toHaveProperty("optionsSchema");
+  });
+
+  it("describes one panel type in full on request", () => {
+    const blocks = describeBuildingBlockDetails({
+      registry: testRegistry(),
+      visualization: "dashboards.bargauge",
+    });
+    expect(Object.keys(blocks)).toEqual(["visualizations"]);
+    expect(JSON.stringify(blocks.visualizations?.[0]?.optionsSchema)).toContain("displayMode");
+  });
+
+  it("says when a requested id does not exist", () => {
+    const blocks = describeBuildingBlockDetails({
+      registry: testRegistry(),
+      visualization: "dashboards.pie",
+      dataSourceId: "nope.source",
+    });
+    expect(blocks.notFound).toContain('panel type "dashboards.pie"');
+    expect(blocks.notFound).toContain('data source "nope.source"');
+  });
+
+  it("every detail answer fits the budget too", () => {
+    for (const spec of Object.values(BUILTIN_VISUALIZATION_SPECS)) {
+      const blocks = describeBuildingBlockDetails({
+        registry: testRegistry(),
+        visualization: spec.visualizationId,
+      });
+      expect(JSON.stringify(blocks).length).toBeLessThan(MAX_TOOL_RESULT_CHARS);
     }
   });
 });

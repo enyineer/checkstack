@@ -8,8 +8,11 @@ import type { AiGuidanceSection } from "@checkstack/ai-backend";
  */
 export const DASHBOARD_BUILDING_INSTRUCTION =
   "To build or change a dashboard, discover first, then draft, then propose. " +
-  "1) Discover: call {{tool:dashboards.getBuildingBlocks}} for the panel types, " +
-  "data sources (with their query fields and example queries) and widgets. " +
+  "1) Discover: call {{tool:dashboards.getBuildingBlocks}} for an overview of " +
+  "the panel types, data sources and widgets, then call it again with " +
+  "dataSourceId for each data source you use (its query schema, an example and " +
+  "how to find its ids) and with visualization for any panel type whose " +
+  "options you set. " +
   "Resolve the system with {{tool:catalog.listSystems}}, then find what it " +
   "actually has: checks via {{tool:healthcheck.listSystemChecks}}, metric " +
   "streams via {{tool:metricstream.listStreamsForSystem}} and metric names via " +
