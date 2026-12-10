@@ -10,7 +10,7 @@ import {
   validateCapabilityRegistry,
   type CapabilityDefinition,
   type CapabilityIssue,
-} from "../core/common/src/index.ts";
+} from "@checkstack/common";
 
 const capabilityShape = z.object({
   id: z.string(),

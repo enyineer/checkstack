@@ -71,7 +71,7 @@ export {
 export {
   createRecordingProxy,
   type RegistrationRecorder,
-} from "./recording-proxy";
+} from "@checkstack/backend-api/recording-proxy";
 export {
   createMockRpcClient,
   mockApi,

@@ -10,14 +10,14 @@
     ".": { "import": "./src/index.ts" }
   },
   "checkstack": {
-    "type": "common",
-    "pluginId": "{{pluginBaseName}}"
+    "type": "common"
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
-    "lint:code": "eslint . --max-warnings 0"
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",

@@ -1,10 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { BackendPlugin } from "../../core/backend-api/src/plugin-system";
+import type { BackendPlugin } from "@checkstack/backend-api";
 import {
   createRecordingProxy as deepProxy,
   type RegistrationRecorder,
-} from "../../core/test-utils-backend/src/recording-proxy";
+} from "@checkstack/backend-api/recording-proxy";
+import { extractErrorMessage } from "@checkstack/common";
 
 /**
  * Loads every backend plugin in the repo against a RECORDING environment and
@@ -43,7 +44,7 @@ export interface CapturedRegistrations {
 
 type Recorder = RegistrationRecorder;
 
-function listBackendPackages({ root }: { root: string }): string[] {
+export function listBackendPackages({ root }: { root: string }): string[] {
   const dirs: string[] = [];
   for (const group of ["core", "plugins"]) {
     const groupDir = path.join(root, group);
@@ -81,11 +82,14 @@ function versionOf({ arg }: { arg: unknown }): number | undefined {
   return typeof version === "number" ? version : undefined;
 }
 
-export async function captureRegistrations({
-  root,
-}: {
-  root: string;
-}): Promise<CapturedRegistrations> {
+/**
+ * Record what the backend plugins register. `root` scans a monorepo checkout
+ * (`core/*` and `plugins/*`); `dirs` names backend package directories
+ * directly (a plugin author's own workspace).
+ */
+export async function captureRegistrations(
+  args: { root: string } | { dirs: readonly string[] },
+): Promise<CapturedRegistrations> {
   const result: CapturedRegistrations = {
     ids: {},
     versions: {},
@@ -98,7 +102,9 @@ export async function captureRegistrations({
   process.env.BASE_URL ??= "http://localhost:3000";
   process.env.BETTER_AUTH_SECRET ??= "registry-capture-secret-not-used-0123456789";
 
-  for (const dir of listBackendPackages({ root })) {
+  const dirs =
+    "dirs" in args ? args.dirs : listBackendPackages({ root: args.root });
+  for (const dir of dirs) {
     if (process.env.CAPTURE_TRACE) console.error(`loading ${dir}`);
     const module = (await import(path.join(dir, "src", "index.ts"))) as {
       default?: BackendPlugin;
@@ -189,8 +195,7 @@ export async function captureRegistrations({
           ),
         ]);
       } catch (error) {
-        result.initFailures[pluginId] =
-          error instanceof Error ? error.message : String(error);
+        result.initFailures[pluginId] = extractErrorMessage(error);
       }
     }
 

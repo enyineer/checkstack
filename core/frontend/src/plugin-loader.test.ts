@@ -22,6 +22,7 @@ const loadRemote = mock((id: string) => {
 mock.module("@module-federation/runtime", () => ({
   registerRemotes,
   loadRemote,
+  getInstance: () => undefined,
 }));
 
 // Mock fetch for the enabled-plugins endpoint.
@@ -143,7 +144,7 @@ describe("frontend loadPlugins", () => {
     });
 
     // The inlined list is used directly — the /api/plugins round trip is gone.
-    expect(mockFetch).not.toHaveBeenCalled();
+    expect(mockFetch).not.toHaveBeenCalledWith("/api/plugins");
     expect(loadRemote).toHaveBeenCalledWith("remote_plugin/plugin");
     expect(
       pluginRegistry.getPlugins().map((p) => p.metadata.pluginId),

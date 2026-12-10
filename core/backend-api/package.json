@@ -9,6 +9,10 @@
       "import": "./src/index.ts",
       "types": "./src/index.ts"
     },
+    "./recording-proxy": {
+      "import": "./src/recording-proxy.ts",
+      "types": "./src/recording-proxy.ts"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

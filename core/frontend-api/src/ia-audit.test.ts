@@ -111,6 +111,28 @@ describe("auditIaPlacement", () => {
     ]);
   });
 
+  it("accepts a parent route registered outside the audited set only when declared external", () => {
+    const route: RouteDefinition = {
+      id: "thirdparty.child",
+      pluginId: "thirdparty",
+      path: "/child",
+      params: [],
+      fullPath: "/thirdparty/child",
+      ia: { parentRoute: "host.page", label: "Child" },
+    };
+    const audit = ({ externalRouteIds }: { externalRouteIds?: string[] }) =>
+      kinds(
+        auditIaPlacement({
+          plugins: [
+            plugin({ pluginId: "thirdparty", routes: [{ route }] }),
+          ],
+          externalRouteIds,
+        }),
+      );
+    expect(audit({})).toEqual(["unknown-parent-route"]);
+    expect(audit({ externalRouteIds: ["host.page"] })).toEqual([]);
+  });
+
   it("reports duplicate paths and legacy paths shadowing canonical ones across plugins", () => {
     const a = createRoutes("a", {
       x: {

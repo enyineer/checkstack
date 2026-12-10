@@ -1,0 +1,358 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import fs from "node:fs";
+import path from "node:path";
+import { runDoctor } from "./doctor";
+import { formatReport } from "./report";
+
+/**
+ * Fixture plugins are written under this package (not the OS temp dir) so the
+ * modules doctor imports resolve `@checkstack/*` from this package's
+ * node_modules, exactly as a plugin workspace's own would.
+ */
+const FIXTURE_ROOT = path.join(import.meta.dir, ".fixtures");
+
+const created: string[] = [];
+
+afterEach(() => {
+  for (const dir of created.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  if (fs.existsSync(FIXTURE_ROOT) && fs.readdirSync(FIXTURE_ROOT).length === 0) {
+    fs.rmdirSync(FIXTURE_ROOT);
+  }
+});
+
+function writeFiles({
+  dir,
+  files,
+}: {
+  dir: string;
+  files: Record<string, string>;
+}): void {
+  for (const [relative, content] of Object.entries(files)) {
+    const file = path.join(dir, relative);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+  }
+}
+
+function manifest({
+  name,
+  type,
+  extra = {},
+}: {
+  name: string;
+  type: "common" | "backend" | "frontend";
+  extra?: Record<string, unknown>;
+}): string {
+  return JSON.stringify({
+    name,
+    version: "0.0.1",
+    description: "Fixture plugin",
+    author: "Tests",
+    license: "MIT",
+    main: type === "frontend" ? "src/index.tsx" : "src/index.ts",
+    checkstack: { type, ...extra },
+  });
+}
+
+function newFixture({ name }: { name: string }): string {
+  fs.mkdirSync(FIXTURE_ROOT, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(FIXTURE_ROOT, `${name}-`));
+  created.push(dir);
+  return dir;
+}
+
+const GOOD_METADATA = `
+import { definePluginMetadata } from "@checkstack/common";
+export const pluginMetadata = definePluginMetadata({ pluginId: "fixture", title: "Fixture" });
+`;
+
+const GOOD_CONTRACT = `
+import { createClientDefinition, proc } from "@checkstack/common";
+import { z } from "zod";
+import { pluginMetadata } from "./plugin-metadata";
+
+export const fixtureContract = {
+  listThings: proc({
+    userType: "user",
+    access: [],
+    docs: { summary: "List the things." },
+    ai: { effect: "read", description: "List the things." },
+  })
+    .input(z.object({ query: z.string().max(100).describe("Search text.") }))
+    .output(z.array(z.string())),
+};
+export const FixtureApi = createClientDefinition(fixtureContract, pluginMetadata);
+`;
+
+function commonFiles({
+  metadata = GOOD_METADATA,
+  contract = GOOD_CONTRACT,
+}: {
+  metadata?: string;
+  contract?: string;
+} = {}): Record<string, string> {
+  return {
+    "src/plugin-metadata.ts": metadata,
+    "src/rpc-contract.ts": contract,
+    "src/index.ts":
+      'export * from "./plugin-metadata";\nexport * from "./rpc-contract";\n',
+  };
+}
+
+describe("doctor", () => {
+  it("passes a plugin whose contract, metadata and manifest are sound", async () => {
+    const dir = newFixture({ name: "good" });
+    writeFiles({
+      dir,
+      files: {
+        "package.json": manifest({ name: "fixture-common", type: "common" }),
+        ...commonFiles(),
+      },
+    });
+    const report = await runDoctor({ dir });
+    expect(report.findings).toEqual([]);
+    expect(report.packages.map((pkg) => pkg.name)).toEqual(["fixture-common"]);
+  });
+
+  it("reports every contract finding at once, naming the check", async () => {
+    const dir = newFixture({ name: "contract" });
+    writeFiles({
+      dir,
+      files: {
+        "package.json": manifest({ name: "fixture-common", type: "common" }),
+        ...commonFiles({
+          contract: `
+import { createClientDefinition, proc } from "@checkstack/common";
+import { z } from "zod";
+import { pluginMetadata } from "./plugin-metadata";
+
+export const fixtureContract = {
+  // An empty AI description, an empty docs summary and an unbounded string input.
+  listThings: proc({
+    userType: "user",
+    access: [],
+    docs: { summary: "" },
+    ai: { effect: "read", description: "" },
+  } as never)
+    .input(z.object({ query: z.string() }))
+    .output(z.array(z.string())),
+};
+export const FixtureApi = createClientDefinition(fixtureContract, pluginMetadata);
+`,
+        }),
+      },
+    });
+    const report = await runDoctor({ dir });
+    const checks = new Set(report.findings.map((finding) => finding.check));
+    expect(checks).toContain("ai-exposure");
+    expect(checks).toContain("api-docs");
+    expect(checks).toContain("input-bounds");
+    expect(formatReport({ report })).toContain("[ai-exposure]");
+  });
+
+  it("flags a package.json plugin id that disagrees with the code", async () => {
+    const dir = newFixture({ name: "id-mismatch" });
+    writeFiles({
+      dir,
+      files: {
+        "package.json": manifest({
+          name: "fixture-common",
+          type: "common",
+          extra: { pluginId: "other-id" },
+        }),
+        ...commonFiles(),
+      },
+    });
+    const report = await runDoctor({ dir });
+    expect(report.findings).toHaveLength(1);
+    expect(report.findings[0]).toMatchObject({ check: "plugin-id" });
+    expect(report.findings[0]!.message).toContain('"other-id"');
+    expect(report.findings[0]!.message).toContain('"fixture"');
+  });
+
+  it("accepts a package.json plugin id that matches the code", async () => {
+    const dir = newFixture({ name: "id-match" });
+    writeFiles({
+      dir,
+      files: {
+        "package.json": manifest({
+          name: "fixture-common",
+          type: "common",
+          extra: { pluginId: "fixture" },
+        }),
+        ...commonFiles(),
+      },
+    });
+    expect((await runDoctor({ dir })).findings).toEqual([]);
+  });
+
+  it("requires a display title on the plugin metadata", async () => {
+    const dir = newFixture({ name: "no-title" });
+    writeFiles({
+      dir,
+      files: {
+        "package.json": manifest({ name: "fixture-common", type: "common" }),
+        ...commonFiles({
+          metadata: `
+import { definePluginMetadata } from "@checkstack/common";
+export const pluginMetadata = definePluginMetadata({ pluginId: "fixture" });
+`,
+        }),
+      },
+    });
+    const report = await runDoctor({ dir });
+    expect(report.findings.map((finding) => finding.check)).toEqual(["metadata"]);
+  });
+
+  it("reports an invalid manifest and a missing entry point", async () => {
+    const dir = newFixture({ name: "bad-manifest" });
+    writeFiles({
+      dir,
+      files: {
+        "package.json": JSON.stringify({
+          name: "fixture-common",
+          version: "0.0.1",
+          checkstack: { type: "common" },
+        }),
+      },
+    });
+    const report = await runDoctor({ dir });
+    const messages = report.findings.map((finding) => finding.message).join("\n");
+    expect(messages).toContain("description");
+    expect(messages).toContain("author");
+    expect(messages).toContain("license");
+    expect(report.findings.every((finding) => finding.check === "manifest" || finding.check === "import" || finding.check === "plugin-id" || finding.check === "metadata")).toBe(true);
+  });
+
+  it("flags a route label that is not sentence case and a route without a gate target", async () => {
+    const dir = newFixture({ name: "frontend" });
+    writeFiles({
+      dir,
+      files: {
+        "package.json": manifest({ name: "fixture-frontend", type: "frontend" }),
+        "src/index.tsx": `
+import { createRoutes, definePluginMetadata, IaNodes } from "@checkstack/common";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
+
+const pluginMetadata = definePluginMetadata({ pluginId: "fixture", title: "Fixture" });
+const routes = createRoutes("fixture", {
+  home: {
+    path: "/",
+    ia: { parent: IaNodes.settingsPlatform, label: "Bad Label Here", icon: "Boxes" },
+  },
+});
+export default createFrontendPlugin({
+  metadata: pluginMetadata,
+  routes: [
+    { route: routes.routes.home, element: null as never, gate: { signedIn: true } },
+  ],
+});
+`,
+      },
+    });
+    const report = await runDoctor({ dir });
+    expect(report.findings.map((finding) => finding.check)).toEqual([
+      "ia-placement",
+    ]);
+    expect(report.findings[0]!.message).toContain("not-sentence-case");
+  });
+
+  it("flags a backend registration whose config schema is undescribed and unbounded", async () => {
+    const dir = newFixture({ name: "backend" });
+    writeFiles({
+      dir,
+      files: {
+        "package.json": manifest({ name: "fixture-backend", type: "backend" }),
+        "src/index.ts": `
+import { createBackendPlugin } from "@checkstack/backend-api";
+import { definePluginMetadata } from "@checkstack/common";
+import { z } from "zod";
+
+export default createBackendPlugin({
+  metadata: definePluginMetadata({ pluginId: "fixture", title: "Fixture" }),
+  register(env) {
+    env.registerInit({
+      deps: { strategies: "strategies" as never },
+      init: async ({ strategies }) => {
+        (strategies as never as { register: (def: unknown) => void }).register({
+          id: "fixture-strategy",
+          config: { version: 1, schema: z.object({ host: z.string() }) },
+        });
+      },
+    });
+  },
+});
+`,
+      },
+    });
+    const report = await runDoctor({ dir });
+    const bounds = report.findings.filter((finding) => finding.check === "config-bounds");
+    expect(bounds.map((finding) => finding.message)).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("host: missing .describe()"),
+        expect.stringContaining("host: string without .max()"),
+      ]),
+    );
+  });
+
+  it("audits every plugin package of a workspace root", async () => {
+    const root = newFixture({ name: "workspace" });
+    writeFiles({
+      dir: root,
+      files: {
+        "package.json": JSON.stringify({ name: "ws", private: true, workspaces: ["packages/*"] }),
+        "packages/fixture-common/package.json": manifest({ name: "fixture-common", type: "common" }),
+        ...Object.fromEntries(
+          Object.entries(commonFiles()).map(([file, content]) => [
+            `packages/fixture-common/${file}`,
+            content,
+          ]),
+        ),
+      },
+    });
+    const report = await runDoctor({ dir: root });
+    expect(report.packages.map((pkg) => pkg.name)).toEqual(["fixture-common"]);
+    expect(report.findings).toEqual([]);
+  });
+
+  it("fails clearly outside a plugin directory", async () => {
+    const dir = newFixture({ name: "not-a-plugin" });
+    writeFiles({ dir, files: { "package.json": JSON.stringify({ name: "x" }) } });
+    await expect(runDoctor({ dir })).rejects.toThrow(/no `checkstack` block/);
+    const empty = newFixture({ name: "empty" });
+    await expect(runDoctor({ dir: empty })).rejects.toThrow(/No package.json/);
+  });
+
+  it("names the plugin-pack bundle sibling that is missing from the workspace", async () => {
+    const root = newFixture({ name: "bundle" });
+    writeFiles({
+      dir: root,
+      files: {
+        "package.json": JSON.stringify({ name: "ws", private: true, workspaces: ["packages/*"] }),
+        "packages/fixture-backend/package.json": manifest({
+          name: "fixture-backend",
+          type: "backend",
+          extra: { bundle: ["fixture-common"] },
+        }),
+        "packages/fixture-backend/src/index.ts": `
+import { createBackendPlugin } from "@checkstack/backend-api";
+import { definePluginMetadata } from "@checkstack/common";
+export default createBackendPlugin({
+  metadata: definePluginMetadata({ pluginId: "fixture", title: "Fixture" }),
+  register() {},
+});
+`,
+      },
+    });
+    const report = await runDoctor({ dir: path.join(root, "packages", "fixture-backend") });
+    expect(
+      report.findings.some(
+        (finding) =>
+          finding.check === "manifest" &&
+          finding.message.includes("fixture-common"),
+      ),
+    ).toBe(true);
+  });
+});

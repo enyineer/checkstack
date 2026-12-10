@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { z } from "zod";
-import { captureRegistrations } from "./lib/capture-registrations.ts";
+import { captureRegistrations } from "../core/scripts/src/doctor/capture-registrations.ts";
 
 /**
  * Telemetry sources and status-page widgets gained a Versioned config (v1)

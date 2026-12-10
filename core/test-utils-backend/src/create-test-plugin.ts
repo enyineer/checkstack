@@ -42,7 +42,7 @@ import { createMockLogger } from "./mock-logger";
 import { createMockQueueManager } from "./mock-queue-factory";
 import { createMockRpcClient, type MockApi } from "./mock-rpc-client";
 import { createMockSignalService } from "./mock-signal-service";
-import { createRecordingProxy } from "./recording-proxy";
+import { createRecordingProxy } from "@checkstack/backend-api/recording-proxy";
 
 /** A service a test supplies in place of the default fake. */
 export interface ServiceProvision {

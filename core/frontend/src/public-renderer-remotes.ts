@@ -1,7 +1,11 @@
-import { pluginRegistry, type FrontendPlugin } from "@checkstack/frontend-api";
+import {
+  mfRemoteName,
+  pluginRegistry,
+  remoteEntryFor,
+  type FrontendPlugin,
+} from "@checkstack/frontend-api";
 import type { RendererRemote } from "@checkstack/status-page-common";
 import { loadRemote, registerRemotes } from "@module-federation/runtime";
-import { mfRemoteName, remoteEntryFor } from "./mf-remote";
 
 // Deliberately a separate, lighter narrower than plugin-loader's
 // `isFrontendPlugin`: importing plugin-loader here would pull its eager
@@ -48,8 +52,8 @@ export async function loadRendererRemotes(
       if (loaded.has(packageName)) return;
       loaded.add(packageName);
       try {
-        const name = mfRemoteName(packageName);
-        registerRemotes([{ name, entry: remoteEntryFor(packageName) }]);
+        const name = mfRemoteName({ packageName });
+        registerRemotes([{ name, entry: remoteEntryFor({ packageName }) }]);
         const mod = await loadRemote(`${name}/plugin`);
         const plugin = asFrontendPlugin(mod);
         if (plugin) pluginRegistry.register(plugin);

@@ -37,7 +37,7 @@ Every package declares the same standard scripts. `bun run create` writes them f
 - `lint`: Runs our standard code linting suite.
 - `lint:code`: Runs ESLint with predefined rules and strict error reporting.
 
-The published `checkstack-scripts` bin only carries `plugin-pack`, which works from any installed plugin workspace. Monorepo tooling such as `create` runs through root `package.json` scripts and is not part of the published bin.
+The published `checkstack-scripts` bin carries `plugin-pack` and `doctor`, which work from any installed plugin workspace. Monorepo tooling such as `create` runs through root `package.json` scripts and is not part of the published bin.
 
 ## 3. Creating a New Package
 

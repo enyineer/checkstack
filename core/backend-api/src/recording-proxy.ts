@@ -6,8 +6,9 @@
  * real implementation. Calls whose method name looks like a registration
  * (`register*`, `add*`, `contribute`, `defineEntity`) are reported to `record`.
  *
- * Used by `captureRegistrations` (the registry-id baseline loads EVERY backend
- * plugin against it) and by `createTestPlugin({ unprovidedServices: "record" })`.
+ * Used by `captureRegistrations` in `@checkstack/scripts` (doctor and the
+ * registry-id baseline load EVERY backend plugin against it) and by
+ * `createTestPlugin({ unprovidedServices: "record" })` in test-utils-backend.
  * Prefer the typed fakes of `createTestPlugin` when a test asserts behaviour.
  */
 

@@ -12,6 +12,10 @@
       "import": "./src/index.ts",
       "types": "./src/index.ts"
     },
+    "./federation": {
+      "import": "./src/federation.ts",
+      "types": "./src/federation.ts"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -20,7 +24,10 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "peerDependencies": {
-    "react": "19.2.7"
+    "react": "19.2.7",
+    "@module-federation/vite": "1.16.15",
+    "@vitejs/plugin-react": "^6.0.2",
+    "vite": "^8.0.16"
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
@@ -41,5 +48,16 @@
   },
   "checkstack": {
     "type": "tooling"
+  },
+  "peerDependenciesMeta": {
+    "@module-federation/vite": {
+      "optional": true
+    },
+    "@vitejs/plugin-react": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
   }
 }

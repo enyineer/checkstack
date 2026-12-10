@@ -70,6 +70,42 @@ describe("CLI Template Scaffolding", () => {
     });
   }, 120_000);
 
+  describe("doctor on a fresh scaffold", () => {
+    it("reports zero findings for the full plugin (common, backend, frontend)", async () => {
+      const { runDoctor } = await import("./doctor/doctor");
+      const report = await runDoctor({
+        dir: path.join(scaffoldsDir, `${TEST_BASE_NAME}-backend`),
+      });
+      // The backend's checkstack.bundle pulls in its common and frontend siblings.
+      expect(report.packages.map((pkg) => pkg.type).toSorted()).toEqual([
+        "backend",
+        "common",
+        "frontend",
+      ]);
+      expect(report.findings).toEqual([]);
+    }, 120_000);
+
+    it("the scaffold's package.json leaves the plugin id to the code", () => {
+      for (const type of PLUGIN_TYPES) {
+        const pkg = JSON.parse(
+          readFileSync(
+            path.join(scaffoldsDir, `${TEST_BASE_NAME}-${type}`, "package.json"),
+            "utf8",
+          ),
+        ) as { checkstack: { pluginId?: string } };
+        expect(pkg.checkstack.pluginId).toBeUndefined();
+      }
+    });
+
+    it("plugin-pack validate-only passes on the scaffold (doctor runs inside it)", () => {
+      const output = execSync(
+        `bun run core/scripts/src/commands/plugin-pack.ts --validate-only --cwd ${TEST_SCAFFOLDS_DIR}/${TEST_BASE_NAME}-backend`,
+        { cwd: rootDir, stdio: "pipe", timeout: 120_000 },
+      ).toString();
+      expect(output).toContain("Plugin valid");
+    }, 150_000);
+  });
+
   for (const pluginType of PLUGIN_TYPES) {
     const pluginName = `${TEST_BASE_NAME}-${pluginType}`;
     const targetDir = path.join(scaffoldsDir, pluginName);
@@ -160,7 +196,8 @@ describe("CLI Template Scaffolding", () => {
         // surfaces here too.
         expect(result.data.name).toBe(`@checkstack/${pluginName}`);
         expect(result.data.checkstack.type).toBe(pluginType);
-        expect(result.data.checkstack.pluginId).toBe(TEST_BASE_NAME);
+        // The id lives in code (plugin-metadata.ts); plugin-pack writes it.
+        expect(result.data.checkstack.pluginId).toBeUndefined();
         expect(result.data.author).toBeDefined();
         expect(result.data.license).toBe("Elastic-2.0");
       });

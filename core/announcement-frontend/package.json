@@ -12,7 +12,7 @@
     "publicRemote": true
   },
   "scripts": {
-    "build": "vite build",
+    "build": "vite build --configLoader runner",
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0"

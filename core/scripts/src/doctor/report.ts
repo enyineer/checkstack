@@ -1,0 +1,78 @@
+import type { ManifestCheck } from "./manifest";
+
+/** Every check `doctor` runs. A finding names the one that raised it. */
+export type DoctorCheck =
+  | ManifestCheck
+  | "import"
+  | "ai-exposure"
+  | "api-docs"
+  | "input-bounds"
+  | "ia-placement"
+  | "manage-capabilities"
+  | "settings"
+  | "capabilities"
+  | "config-bounds";
+
+export interface DoctorFinding {
+  check: DoctorCheck;
+  /** The npm package the finding is about. */
+  package: string;
+  message: string;
+}
+
+export interface DoctorPackage {
+  name: string;
+  dir: string;
+  type: "common" | "backend" | "frontend";
+}
+
+export interface DoctorReport {
+  /** The directory doctor was pointed at. */
+  dir: string;
+  packages: DoctorPackage[];
+  findings: DoctorFinding[];
+}
+
+/** What each check guards, for the report's legend and `--help`. */
+export const DOCTOR_CHECK_DESCRIPTIONS: Record<DoctorCheck, string> = {
+  manifest: "package.json is valid, its entry points exist, bundle siblings resolve",
+  metadata: "the plugin declares its id and display title in code",
+  "plugin-id": "package.json checkstack.pluginId matches the id in code",
+  import: "the package's modules load",
+  "ai-exposure": "every user-facing procedure declares meta.ai",
+  "api-docs": "every procedure has valid meta.docs",
+  "input-bounds": "every string and array in a procedure input is bounded",
+  "ia-placement": "every route has an information-architecture placement",
+  "manage-capabilities": "route gates cover the team capability of the types they manage",
+  settings: "settings sections are gated on a change-level rule",
+  capabilities: "the capability registry is consistent",
+  "config-bounds": "strategy, collector and action configs are described and bounded",
+};
+
+/** Render a report for a terminal. */
+export function formatReport({ report }: { report: DoctorReport }): string {
+  const lines: string[] = [];
+  const names = report.packages.map((pkg) => `${pkg.name} (${pkg.type})`);
+  lines.push(`Checked ${names.length} package(s): ${names.join(", ")}`);
+  if (report.findings.length === 0) {
+    lines.push("", "No findings. The plugin passes every check.");
+    return lines.join("\n");
+  }
+  const byPackage = new Map<string, DoctorFinding[]>();
+  for (const finding of report.findings) {
+    const list = byPackage.get(finding.package) ?? [];
+    list.push(finding);
+    byPackage.set(finding.package, list);
+  }
+  for (const [name, findings] of byPackage) {
+    lines.push("", `${name} (${findings.length})`);
+    for (const finding of findings) {
+      lines.push(`  - [${finding.check}] ${finding.message}`);
+    }
+  }
+  lines.push(
+    "",
+    `${report.findings.length} finding(s). Fix them, then run doctor again.`,
+  );
+  return lines.join("\n");
+}

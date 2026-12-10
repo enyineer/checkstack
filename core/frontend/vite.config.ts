@@ -1,7 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
-import { federation } from "@module-federation/vite";
 import { visualizer } from "rollup-plugin-visualizer";
 import { emitPublicHtml } from "./src/build/emit-public-html";
 import { fontPreloadPlugin } from "./src/build/font-preload";
@@ -10,24 +9,12 @@ import { fontPreloadPlugin } from "./src/build/font-preload";
 // un-transpiled at config-load time (ERR_UNKNOWN_FILE_EXTENSION). A relative
 // path is bundled into the config instead.
 import { monacoViteConfig } from "../ui/src/vite-monaco";
+// Relative for the same reason: the host and every remote derive their shared
+// dependency set from this one module.
+import { defineFederationHost } from "../frontend-api/src/federation";
 
 // Monorepo root is 2 levels up from core/frontend
 const monorepoRoot = path.resolve(__dirname, "../..");
-
-// The Module Federation share options we actually use. `@module-federation/vite`
-// publishes a `shared` type that is NARROWER than the MF runtime it drives: it
-// omits `eager` and types `requiredVersion` as `string` only. The runtime (and
-// `@module-federation/sdk`'s own `SharedConfig`) supports both `eager: true` and
-// `requiredVersion: false`, which we rely on. We author against this accurate
-// shape and bridge the plugin's outdated param type with a single cast below.
-interface HostShare {
-  singleton?: boolean;
-  eager?: boolean;
-  requiredVersion?: string | false;
-}
-type FederationSharedOption = NonNullable<
-  Parameters<typeof federation>[0]["shared"]
->;
 
 // The Monaco / VS Code editor stack (`@checkstack/ui`'s CodeEditor) needs
 // `worker.format: "es"` and a `vscode` resolve alias. Both are produced by this
@@ -75,66 +62,6 @@ export default defineConfig(({ command }) => {
     "/checkstack": backendUrl,
   };
 
-  // The shared editor singleton is ONLY wired up for production builds. In dev
-  // (`vite serve`) runtime plugins are compiled straight into the host by
-  // @checkstack/dev-server, so nothing consumes the share - and worse, an
-  // `eager` share forces vite's dep optimizer to crawl the editor's dynamic
-  // `?worker&url` Monaco subtree, whose `@codingame/*` worker files are not
-  // resolvable as bare specifiers from this app root (see the optimizeDeps note
-  // below), which fails dep optimization with UNLOADABLE_DEPENDENCY. In dev the
-  // host just bundles @checkstack/ui's editor normally (worker config + vscode
-  // alias are applied unconditionally below), exactly as before this change.
-  const editorShare: Record<string, HostShare> =
-    command === "build"
-      ? {
-          // The Monaco / VS Code editor (the only shared piece of
-          // @checkstack/ui). MUST be `eager`: runtime plugins consume it with
-          // `import: false` (no local fallback), and @module-federation/vite's
-          // consume-only shim READS `__mf_module_cache__.share[...]` after
-          // bootstrap rather than lazily invoking the provider - so the host
-          // has to have populated the share scope eagerly or the plugin throws
-          // "imported before federation bootstrap finished". Eager is safe: the
-          // editor's module scope is light (Monaco lives behind a dynamic import
-          // inside CodeEditor.tsx), so this loads the wrapper, NOT Monaco, at
-          // startup. `requiredVersion: false` skips negotiation (workspace:*,
-          // not a semver range). The deep specifier matches the re-export in
-          // core/ui/src/index.ts and the value imports inside @checkstack/ui, so
-          // every editor reference dedupes to one singleton.
-          "@checkstack/ui/code-editor": {
-            singleton: true,
-            eager: true,
-            requiredVersion: false,
-          },
-        }
-      : {};
-
-  // Authored against the accurate `HostShare` shape (eager + requiredVersion:
-  // false). Extracted to a const so it is passed as a VARIABLE (not a fresh
-  // object literal), letting the single cast below bridge the plugin's narrower
-  // published `shared` type without tripping excess-property checks.
-  const shared: Record<string, HostShare> = {
-    react: { singleton: true, eager: true, requiredVersion: "^19.0.0" },
-    "react-dom": { singleton: true, eager: true, requiredVersion: "^19.0.0" },
-    "react-router": {
-      singleton: true,
-      eager: true,
-      requiredVersion: "^8.0.0",
-    },
-    "@tanstack/react-query": {
-      singleton: true,
-      eager: true,
-      requiredVersion: "^5.0.0",
-    },
-    // First-party, version-locked to the host: skip version negotiation
-    // (its dep range is `workspace:*`, not a semver range).
-    "@checkstack/frontend-api": {
-      singleton: true,
-      eager: true,
-      requiredVersion: false,
-    },
-    ...editorShare,
-  };
-
   return {
     // Tell Vite to look for .env files in monorepo root
     envDir: monorepoRoot,
@@ -157,13 +84,8 @@ export default defineConfig(({ command }) => {
       // CodeEditor (Monaco / VS Code) stack: on a production build it is shared
       // as a singleton so the host owns the single editor instance (and builds
       // its `?worker&url` workers) while runtime plugins reuse it instead of
-      // bundling Monaco. See `editorShare` above for why this is build-only.
-      federation({
-        name: "checkstack_host",
-        remotes: {},
-        // Cast bridges the plugin's outdated `shared` type (see HostShare).
-        shared: shared as FederationSharedOption,
-      }),
+      // bundling Monaco. See `hostShared` in frontend-api/src/federation.ts for why this is build-only.
+      defineFederationHost({ command }),
       // Bundle analysis, opt-in via `VITE_VISUALIZE=true bun run build`. Emits a
       // gzip/brotli-sized treemap to dist/stats.html so chunk composition can be
       // inspected reliably (instead of guessing from chunk names). Off by
