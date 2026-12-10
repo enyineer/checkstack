@@ -7,6 +7,7 @@ import type {
 import {
   assertNoSecretTemplatableConflict,
   validateSecretIds,
+  enforceConfigBounds,
 } from "@checkstack/backend-api";
 import { rootLogger } from "../logger";
 
@@ -37,6 +38,7 @@ export class CoreCollectorRegistry {
       schema: collector.config.schema,
       label: `collector:${qualifiedId}`,
     });
+    enforceConfigBounds({ label: `collector:${qualifiedId}`, schema: collector.config.schema });
     if (this.collectors.has(qualifiedId)) {
       rootLogger.warn(
         `CollectorStrategy '${qualifiedId}' is already registered. Overwriting.`

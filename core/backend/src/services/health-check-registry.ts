@@ -4,6 +4,7 @@ import {
   HealthCheckStrategy,
   assertNoSecretTemplatableConflict,
   validateSecretIds,
+  enforceConfigBounds,
 } from "@checkstack/backend-api";
 import { rootLogger } from "../logger";
 
@@ -44,6 +45,7 @@ export class CoreHealthCheckRegistry {
       schema: strategy.config.schema,
       label: `strategy:${qualifiedId}`,
     });
+    enforceConfigBounds({ label: `strategy:${qualifiedId}`, schema: strategy.config.schema });
     if (this.strategies.has(qualifiedId)) {
       rootLogger.warn(
         `HealthCheckStrategy '${qualifiedId}' is already registered. Overwriting.`,

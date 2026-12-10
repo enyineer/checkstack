@@ -16,6 +16,13 @@ import type { ServiceRegistry } from "../services/service-registry";
  */
 const fragments = new Map<string, Map<string, Record<string, unknown>>>();
 const definitions = new Map<string, Map<string, SettingsDefinition>>();
+/** Plugins whose router the host already assembled (settings can no longer join it). */
+const routed = new Set<string>();
+
+/** Called when the host merges a plugin's router; later `registerSettings` calls fail loudly. */
+export function markPluginRouted({ pluginId }: { pluginId: string }): void {
+  routed.add(pluginId);
+}
 
 /** Implement a definition for one plugin (replaces an earlier registration of the same id). */
 export function registerPluginSettings<
@@ -33,6 +40,12 @@ export function registerPluginSettings<
   definition: SettingsDefinition<T, TGet, TUpdate>;
   options?: RegisterSettingsOptions<T>;
 }): void {
+  if (routed.has(pluginId)) {
+    throw new Error(
+      `Plugin '${pluginId}' called env.registerSettings('${definition.id}') after registering its router. ` +
+        "Register settings BEFORE rpc.registerRouter so the host can serve their procedures.",
+    );
+  }
   const fragment = createSettingsRouter({
     definition,
     getSettings: () => registry.get(coreServices.settings, { pluginId }),
@@ -81,4 +94,5 @@ export function listRegisteredSettings(): Array<{
 export function clearPluginSettings({ pluginId }: { pluginId: string }): void {
   fragments.delete(pluginId);
   definitions.delete(pluginId);
+  routed.delete(pluginId);
 }

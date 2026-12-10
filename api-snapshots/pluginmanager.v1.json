@@ -601,6 +601,83 @@
         "type": "object"
       }
     },
+    "listExtensionPoints": {
+      "input": {},
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "extensionPoints": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "contributors": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "contributions": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "maxLength": 500,
+                              "type": "string"
+                            },
+                            "method": {
+                              "maxLength": 200,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "method"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 5000,
+                        "type": "array"
+                      },
+                      "pluginId": {
+                        "maxLength": 200,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pluginId",
+                      "contributions"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 1000,
+                  "type": "array"
+                },
+                "id": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "owner": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "singleContributor": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "singleContributor",
+                "contributors"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "extensionPoints"
+        ],
+        "type": "object"
+      }
+    },
     "previewInstall": {
       "input": {
         "properties": {

@@ -187,7 +187,7 @@ describe("QueueManagerImpl — setActiveBackend (provider selection + lifecycle)
 
   test("rejects a config that fails the plugin's schema", async () => {
     const strict = fakePlugin("redis", {
-      configSchema: z.object({ host: z.string() }),
+      configSchema: z.object({ host: z.string().max(200).describe("Host") }),
     });
     const { manager } = makeManager([fakePlugin("memory"), strict]);
     await expect(

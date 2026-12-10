@@ -4,9 +4,6 @@ import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
 import { traceStreamStrategyConfigSchema } from "./strategy";
 
 describe("tracestream health strategy config bounds", () => {
-  test("every field is described and bounded", () => {
-    expect(auditConfigBounds({ schema: traceStreamStrategyConfigSchema })).toEqual([]);
-  });
 
   test("rejects a stream id above the resource id maximum", () => {
     expect(

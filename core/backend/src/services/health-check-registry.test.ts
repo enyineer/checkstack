@@ -41,7 +41,9 @@ describe("CoreHealthCheckRegistry", () => {
     description: "A test strategy",
     config: new Versioned({
       version: 1,
-      schema: z.object({ timeout: z.number().default(30_000) }),
+      schema: z.object({
+        timeout: z.number().min(1).max(600_000).default(30_000).describe("Timeout in ms"),
+      }),
     }),
     result: new Versioned({
       version: 1,
@@ -63,7 +65,9 @@ describe("CoreHealthCheckRegistry", () => {
     description: "Another test strategy",
     config: new Versioned({
       version: 1,
-      schema: z.object({ timeout: z.number().default(30_000) }),
+      schema: z.object({
+        timeout: z.number().min(1).max(600_000).default(30_000).describe("Timeout in ms"),
+      }),
     }),
     result: new Versioned({
       version: 1,
@@ -99,7 +103,7 @@ describe("CoreHealthCheckRegistry", () => {
         config: new Versioned({
           version: 1,
           schema: z.object({
-            timeout: z.number().default(30_000),
+            timeout: z.number().min(1).max(600_000).default(30_000).describe("Timeout in ms"),
             token: secret({ "x-templatable": true }),
           }),
         }),

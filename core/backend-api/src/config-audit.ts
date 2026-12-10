@@ -103,3 +103,29 @@ export function auditConfigBounds({
   auditNode({ node: json, path: "", issues });
   return issues;
 }
+
+/**
+ * Registration-time guard for a definition's config schema: in development and
+ * test (`NODE_ENV !== "production"`) a schema with an undescribed field or an
+ * unbounded string / number / array fails the CONTRIBUTING plugin's boot with
+ * every issue at once. Production skips the audit (the check is static, so it
+ * has already passed in CI). Replaces the per-package copied
+ * `config-bounds` audit tests.
+ */
+export function enforceConfigBounds({
+  label,
+  schema,
+}: {
+  /** What is being registered, e.g. `strategy:healthcheck-http.http`. */
+  label: string;
+  schema: z.ZodType;
+}): void {
+  if (process.env.NODE_ENV === "production") return;
+  const issues = auditConfigBounds({ schema });
+  if (issues.length > 0) {
+    throw new Error(
+      `Config schema of ${label} breaks the 1.0 bounds contract:\n` +
+        issues.map((issue) => `  - ${issue}`).join("\n"),
+    );
+  }
+}

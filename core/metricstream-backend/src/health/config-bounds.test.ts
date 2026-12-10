@@ -4,9 +4,6 @@ import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
 import { metricStreamStrategyConfigSchema } from "./strategy";
 
 describe("metricstream health strategy config bounds", () => {
-  test("every field is described and bounded", () => {
-    expect(auditConfigBounds({ schema: metricStreamStrategyConfigSchema })).toEqual([]);
-  });
 
   test("rejects a stream id above the resource id maximum", () => {
     expect(

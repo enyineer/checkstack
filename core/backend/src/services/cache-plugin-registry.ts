@@ -1,3 +1,4 @@
+import { enforceConfigBounds } from "@checkstack/backend-api";
 import type {
   CachePlugin,
   CachePluginRegistry,
@@ -7,6 +8,10 @@ export class CachePluginRegistryImpl implements CachePluginRegistry {
   private plugins = new Map<string, CachePlugin<unknown>>();
 
   register(plugin: CachePlugin<unknown>): void {
+    enforceConfigBounds({
+      label: `cache plugin:${plugin.id}`,
+      schema: plugin.config.schema,
+    });
     this.plugins.set(plugin.id, plugin);
   }
 

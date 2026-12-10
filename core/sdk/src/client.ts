@@ -1630,7 +1630,7 @@ export interface CheckstackClient {
      */
     upsertNotificationResources: InferClient<typeof NotificationApi>["upsertNotificationResources"];
   };
-  pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "install" | "list" | "listEvents" | "previewInstall" | "previewUninstall" | "uninstall"> & {
+  pluginmanager: Omit<InferClient<typeof PluginManagerApi>, "install" | "list" | "listEvents" | "listExtensionPoints" | "previewInstall" | "previewUninstall" | "uninstall"> & {
     /**
      * Install a plugin or bundle from a source and load it on all instances.
      * Side effects: Writes data.
@@ -1644,6 +1644,10 @@ export interface CheckstackClient {
      * List the plugin install and uninstall audit events, including partial failures, optionally for one plugin name.
      */
     listEvents: InferClient<typeof PluginManagerApi>["listEvents"];
+    /**
+     * List the extension points of this instance (health check strategies, automation actions, status page widgets, integration providers, and so on) with the plugin that offers each and every definition….
+     */
+    listExtensionPoints: InferClient<typeof PluginManagerApi>["listExtensionPoints"];
     /**
      * Resolve a plugin source to its bundle metadata and compatibility issues without installing anything.
      */

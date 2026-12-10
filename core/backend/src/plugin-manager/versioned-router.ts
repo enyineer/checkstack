@@ -6,7 +6,11 @@ import {
   type PluginMetadata,
 } from "@checkstack/common";
 import { ObservableContractMap } from "../services/contract-registry";
-import { clearPluginSettings, settingsRouterFor } from "./settings-registry";
+import {
+  clearPluginSettings,
+  markPluginRouted,
+  settingsRouterFor,
+} from "./settings-registry";
 
 /**
  * Register a plugin's router + contract for one contract version.
@@ -42,6 +46,7 @@ export function registerVersionedRouter({
   // The procedures `defineSettings` emitted are implemented by the host
   // (`env.registerSettings`); merge them into the plugin's own router.
   const settingsFragment = settingsRouterFor({ pluginId: metadata.pluginId });
+  markPluginRouted({ pluginId: metadata.pluginId });
   const merged =
     Object.keys(settingsFragment).length > 0
       ? { ...(router as Record<string, unknown>), ...settingsFragment }

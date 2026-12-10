@@ -4,9 +4,6 @@ import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
 import { logStreamStrategyConfigSchema } from "./strategy";
 
 describe("logstream health strategy config bounds", () => {
-  test("every field is described and bounded", () => {
-    expect(auditConfigBounds({ schema: logStreamStrategyConfigSchema })).toEqual([]);
-  });
 
   test("rejects a stream id above the resource id maximum", () => {
     expect(

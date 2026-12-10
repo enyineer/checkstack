@@ -1,5 +1,9 @@
 import type { PluginMetadata } from "@checkstack/common";
-import { toJsonSchema, validateSecretIds } from "@checkstack/backend-api";
+import {
+  enforceConfigBounds,
+  toJsonSchema,
+  validateSecretIds,
+} from "@checkstack/backend-api";
 import type {
   IntegrationProvider,
   RegisteredIntegrationProvider,
@@ -65,6 +69,10 @@ export function createIntegrationProviderRegistry(): IntegrationProviderRegistry
         // Load-time guard: every x-secret credential field must carry a stable,
         // unique x-secret-id (secret({ id })), or its extracted secret would
         // mis-key/orphan on the connection scope.
+        enforceConfigBounds({
+          label: `integration provider:${qualifiedId}`,
+          schema: provider.config.schema,
+        });
         validateSecretIds({
           schema: provider.config.schema,
           label: `connection:${qualifiedId}`,

@@ -16,7 +16,7 @@ import type { IntegrationProvider } from "./provider-types";
 const testPlugin = { pluginId: "test-plugin" } as const;
 
 const sampleConnectionSchema = z.object({
-  apiKey: secret({ id: "apiKey" }).describe("API key"),
+  apiKey: secret({ id: "apiKey" }).max(200).describe("API key"),
 });
 
 type SampleConnection = z.infer<typeof sampleConnectionSchema>;
