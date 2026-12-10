@@ -153,7 +153,7 @@ export default defineConfig(({ command }) => {
       // @checkstack/ui is intentionally NOT shared wholesale: it is bundled per
       // consumer (tree-shaken) and its few React contexts are unified via a
       // registered (globalThis-keyed) context — see
-      // core/ui/src/utils/registered-context.ts. The ONE exception is the
+      // core/frontend-api/src/registered-context.ts. The ONE exception is the
       // CodeEditor (Monaco / VS Code) stack: on a production build it is shared
       // as a singleton so the host owns the single editor instance (and builds
       // its `?worker&url` workers) while runtime plugins reuse it instead of

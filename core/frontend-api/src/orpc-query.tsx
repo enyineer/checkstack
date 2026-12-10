@@ -18,6 +18,12 @@ export { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./api-context";
 import { rpcApiRef, accessApiRef } from "./core-apis";
+import {
+  MutationFeedbackContext,
+  notifyMutationFailure,
+  notifyMutationSuccess,
+  type MutationToast,
+} from "./mutation-feedback";
 import type {
   ClientDefinition,
   InferClient,
@@ -157,12 +163,22 @@ interface QueryProcedure<TInput, TOutput> {
  * without resorting to `unknown` casts. See
  * `docs/frontend/optimistic-updates.md` for the canonical pattern.
  */
+/**
+ * Options of a wrapped mutation: TanStack's mutation options plus the
+ * declarative `toast` feedback (`{ ok?, fail }`), shown by the wrapper so no
+ * call site hand-writes `onSuccess` / `onError` toasts.
+ */
+export type MutationProcedureOptions<TInput, TOutput, TContext> = Omit<
+  UseMutationOptions<TOutput, Error, TInput, TContext>,
+  "mutationFn" | "mutationKey"
+> & {
+  /** Success / failure toasts of the mutation. See {@link MutationToast}. */
+  toast?: MutationToast<TOutput, TInput>;
+};
+
 interface MutationProcedure<TInput, TOutput> {
   useMutation: <TContext = unknown>(
-    options?: Omit<
-      UseMutationOptions<TOutput, Error, TInput, TContext>,
-      "mutationFn" | "mutationKey"
-    >,
+    options?: MutationProcedureOptions<TInput, TOutput, TContext>,
   ) => UseMutationResult<TOutput, Error, TInput, TContext>;
   /**
    * Gate-fused mutation: derives the authorization gate from this procedure's
@@ -175,10 +191,7 @@ interface MutationProcedure<TInput, TOutput> {
    * the verdict, so the gate can never be forgotten or drift from the call.
    */
   useGatedMutation: <TContext = unknown>(
-    options?: Omit<
-      UseMutationOptions<TOutput, Error, TInput, TContext>,
-      "mutationFn" | "mutationKey"
-    > & {
+    options?: MutationProcedureOptions<TInput, TOutput, TContext> & {
       /** Id-bearing input for per-instance gates; omit for create/global. */
       gateInput?: Partial<TInput>;
     },
@@ -467,6 +480,44 @@ function getOperationType(
 }
 
 /**
+ * Build the TanStack mutation options of a wrapped procedure: the oRPC
+ * `mutationFn`, the automatic invalidation of the owning plugin's queries, and
+ * the declarative `toast` feedback, followed by the caller's own `onSuccess` /
+ * `onError` (which run after the wrapper's work).
+ */
+function useWrappedMutationOptions<TInput, TOutput, TContext>({
+  proc,
+  pluginId,
+  options,
+}: {
+  proc: ProcedureUtils<ClientContext, TInput, TOutput, Error>;
+  pluginId: string;
+  options: MutationProcedureOptions<TInput, TOutput, TContext> | undefined;
+}): UseMutationOptions<TOutput, Error, TInput, TContext> {
+  const queryClient = useQueryClient();
+  const feedback = useContext(MutationFeedbackContext);
+  const { toast, onSuccess, onError, ...rest } = options ?? {};
+  const base = proc.mutationOptions(rest);
+  return {
+    ...base,
+    ...rest,
+    onSuccess: (data, variables, ...tail) => {
+      // Automatically invalidate all queries for this plugin so every view
+      // showing its data stays fresh. oRPC query keys are [pathArray, options]
+      // where pathArray starts with the pluginId, e.g.
+      // ["healthcheck", "getConfigurations"].
+      void queryClient.invalidateQueries({ queryKey: [[pluginId]] });
+      notifyMutationSuccess({ feedback, toast, data, variables });
+      return onSuccess?.(data, variables, ...tail);
+    },
+    onError: (error, variables, ...tail) => {
+      notifyMutationFailure({ feedback, toast, error, variables });
+      return onError?.(error, variables, ...tail);
+    },
+  };
+}
+
+/**
  * Creates the appropriate hook wrapper based on operationType.
  */
 function createProcedureHook<TInput, TOutput>(
@@ -477,27 +528,8 @@ function createProcedureHook<TInput, TOutput>(
 ): QueryProcedure<TInput, TOutput> | MutationProcedure<TInput, TOutput> {
   if (operationType === "mutation") {
     return {
-      useMutation: (options) => {
-        const queryClient = useQueryClient();
-        const mutationOpts = proc.mutationOptions({
-          ...options,
-          onSuccess: (...args) => {
-            // Automatically invalidate all queries for this plugin
-            // so every view showing this plugin's data stays fresh.
-            // oRPC query keys are [pathArray, options] where pathArray
-            // starts with the pluginId, e.g. ["healthcheck", "getConfigurations"].
-            void queryClient.invalidateQueries({
-              queryKey: [[pluginId]],
-            });
-            // Call the user-provided onSuccess handler if present
-            options?.onSuccess?.(...args);
-          },
-        });
-        // Remove the duplicate onSuccess from the outer options to avoid
-        // double-invocation — it's already integrated above.
-        const { onSuccess: _, ...restOptions } = options ?? {};
-        return useMutation({ ...mutationOpts, ...restOptions });
-      },
+      useMutation: (options) =>
+        useMutation(useWrappedMutationOptions({ proc, pluginId, options })),
       useGatedMutation: (options) => {
         // Strip the gate-only field before building the mutation.
         const { gateInput, ...mutationOptions } = options ?? {};
@@ -506,16 +538,13 @@ function createProcedureHook<TInput, TOutput>(
         // control cannot obtain `mutate` without also holding the verdict.
         const accessApi = useApi(accessApiRef);
         const gate = accessApi.useProcedureAccess(contractProcedure, gateInput);
-        const queryClient = useQueryClient();
-        const mutationOpts = proc.mutationOptions({
-          ...mutationOptions,
-          onSuccess: (...args) => {
-            void queryClient.invalidateQueries({ queryKey: [[pluginId]] });
-            mutationOptions.onSuccess?.(...args);
-          },
-        });
-        const { onSuccess: _, ...restOptions } = mutationOptions;
-        const mutation = useMutation({ ...mutationOpts, ...restOptions });
+        const mutation = useMutation(
+          useWrappedMutationOptions({
+            proc,
+            pluginId,
+            options: mutationOptions,
+          }),
+        );
         return {
           ...mutation,
           allowed: gate.allowed,
