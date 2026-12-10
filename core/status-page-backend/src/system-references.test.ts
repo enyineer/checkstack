@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import type { Logger, RpcClient, SafeDatabase } from "@checkstack/backend-api";
@@ -31,11 +32,11 @@ function widget(
     id: over.id,
     qualifiedId: `test.${over.id}`,
     ownerPluginId: "test",
-    displayName: over.displayName ?? over.id,
+    label: over.label ?? over.id,
     description: "",
     category: "Test",
     binding: "none",
-    configSchema: z.unknown(),
+    config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: z.unknown(),
     boundResources: () => [],
     resolvePublic: async () => ({}),
@@ -77,7 +78,7 @@ const registry = registryOf([
   // Only ids (no public names): labelled by the widget's display name.
   widget({
     id: "ids",
-    displayName: "Incident feed",
+    label: "Incident feed",
     resolveScopedSystems: async ({ config }) =>
       new Set((config as { ids: string[] }).ids),
   }),

@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
@@ -15,12 +16,12 @@ function def(
 ): WidgetTypeDefinition {
   return {
     id: over.id,
-    displayName: over.displayName ?? over.id,
+    label: over.label ?? over.id,
     description: over.description ?? "",
     category: over.category ?? "Content",
     binding: over.binding ?? "none",
     rendererRemote: over.rendererRemote,
-    configSchema: over.configSchema ?? z.object({}),
+    config: over.config ?? new Versioned({ version: 1, schema: z.object({}) }),
     dtoSchema: over.dtoSchema ?? z.object({}),
     boundResources: over.boundResources ?? (() => []),
     resolvePublic: over.resolvePublic ?? (async () => ({})),
@@ -65,10 +66,10 @@ describe("createWidgetTypeRegistry", () => {
 
   test("re-registering the same qualified id overwrites the prior definition", () => {
     const registry = createWidgetTypeRegistry();
-    registry.register(def({ id: "text", displayName: "Old" }), meta("statuspage"));
-    registry.register(def({ id: "text", displayName: "New" }), meta("statuspage"));
+    registry.register(def({ id: "text", label: "Old" }), meta("statuspage"));
+    registry.register(def({ id: "text", label: "New" }), meta("statuspage"));
 
-    expect(registry.get("statuspage.text")?.displayName).toBe("New");
+    expect(registry.get("statuspage.text")?.label).toBe("New");
     expect(registry.list()).toHaveLength(1);
   });
 

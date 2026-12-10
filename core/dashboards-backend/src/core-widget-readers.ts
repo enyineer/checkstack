@@ -96,7 +96,6 @@ async function readIssueGroups({
 
 /** `dashboard.system-health`: the systems the creator can read that need attention. */
 export const systemHealthWidgetReader: DashboardWidgetSnapshotReader = {
-  widgetId: SYSTEM_HEALTH_WIDGET_ID,
   async read({ readableSystemIds, readIssues, rpcClient }) {
     const catalog = rpcClient.forPlugin(CatalogApi);
     const { systems } = await catalog.getEntities({});

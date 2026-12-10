@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";
 import type { Logger, RpcClient, SafeDatabase } from "@checkstack/backend-api";
@@ -99,12 +100,12 @@ function scopedWidget(
     id: category,
     qualifiedId: widgetTypeFor(category),
     ownerPluginId: "statuspage",
-    displayName: category,
+    label: category,
     description: "",
     category: "Status",
     binding: "systems",
     subscriptionCategory: category,
-    configSchema: z.unknown(),
+    config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: z.object({}),
     boundResources: () => [],
     resolvePublic: async () => ({}),

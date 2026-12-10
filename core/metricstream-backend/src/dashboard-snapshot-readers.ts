@@ -4,7 +4,6 @@ import {
   MAX_GROUP_BY_VALUES,
   MetricstreamApi,
   buildMetricFrames,
-  metricDataSourceSpec,
   metricstreamAccess,
   metricstreamResourceTypes,
   pinnedGroupValue,
@@ -24,7 +23,6 @@ import {
  * read; the reads then use the trusted service client.
  */
 export const metricSnapshotReader: DashboardSnapshotReader<MetricQuery> = {
-  dataSourceId: metricDataSourceSpec.dataSourceId,
   async read({ query, timeRange, gate, rpcClient }) {
     if (!query.streamId || !query.metricName) {
       return { status: "ok", frames: [] };

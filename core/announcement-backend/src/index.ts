@@ -1,6 +1,5 @@
 import {
-  dashboardBuildingBlocksExtensionPoint,
-  dashboardWidgetSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
 import { announcementsWidgetReader } from "./dashboard-snapshot-readers";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
@@ -40,20 +39,15 @@ export default createBackendPlugin({
       },
       init: async ({ database, rpc, signalService, logger, cacheManager }) => {
         // Describe this plugin's dashboard building blocks to AI agents.
-        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-        dashboardBlocks.registerWidget(
-          {
-            widgetId: "announcement.dashboard.cards",
-            title: "Announcements",
-            description:
-              "Active announcements for the organization. Renders nothing when there are none, so it suits the top of a home dashboard.",
-            defaultSize: { w: 24, h: 4 },
-          },
-        );
-        // ... and let a dashboard wall link show it (server-side snapshots).
-        env
-          .getExtensionPoint(dashboardWidgetSnapshotExtensionPoint)
-          .registerWidgetSnapshotReader(announcementsWidgetReader);
+        env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          widgetId: "announcement.dashboard.cards",
+          title: "Announcements",
+          description:
+            "Active announcements for the organization. Renders nothing when there are none, so it suits the top of a home dashboard.",
+          defaultSize: { w: 24, h: 4 },
+          // ... and let a dashboard wall link show it (server-side snapshots).
+          snapshot: announcementsWidgetReader,
+        });
 
         // Status-page "Announcements" widget, owned by announcement-backend (it
         // owns announcements + their public-safe projection). Buffered behind the

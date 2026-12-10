@@ -1,6 +1,5 @@
 import {
-  dashboardBuildingBlocksExtensionPoint,
-  dashboardSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
 import {
   catalogHooks,
@@ -120,13 +119,12 @@ export default createBackendPlugin({
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(logstreamTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.
-        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-        dashboardBlocks.registerDataSource(logsDataSourceSpec);
-        // ... and let a dashboard wall link show it. SUMMARY ONLY (counts by
+        // ... with its wall-screen snapshot reader. SUMMARY ONLY (counts by
         // severity / pattern rank): no log line or attribute reaches a wall screen.
-        env
-          .getExtensionPoint(dashboardSnapshotExtensionPoint)
-          .registerSnapshotReader(logsSnapshotReader);
+        env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          ...logsDataSourceSpec,
+          snapshot: logsSnapshotReader,
+        });
 
         // How to alert on a log message - including one that has not occurred
         // yet (author the pattern up front, then watch it). Buffered, so load

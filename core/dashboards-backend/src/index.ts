@@ -36,7 +36,7 @@ import { DashboardService } from "./service";
 import {
   CORE_HOME_WIDGETS,
   createBuildingBlocksRegistry,
-  dashboardBuildingBlocksExtensionPoint,
+  dashboardBlockExtensionPoint,
 } from "./building-blocks";
 import { createGetBuildingBlocksTool } from "./ai/building-blocks-tool";
 import { createDashboardsProposeTool } from "./ai/propose-tool";
@@ -48,12 +48,11 @@ import { filterDashboardsForCaller } from "./read-access";
 import {
   createSnapshotReaderRegistry,
   createWidgetSnapshotReaderRegistry,
-  dashboardSnapshotExtensionPoint,
-  dashboardWidgetSnapshotExtensionPoint,
   type DashboardSnapshotReader,
 } from "./snapshots";
 import {
   CORE_WIDGET_WALL_NOTES,
+  SYSTEM_HEALTH_WIDGET_ID,
   systemHealthWidgetReader,
 } from "./core-widget-readers";
 import { createDashboardWallView } from "./wall-view";
@@ -75,34 +74,41 @@ export default createBackendPlugin({
     // agents can discover them and drafted dashboards are validated.
     const buildingBlocks = createBuildingBlocksRegistry();
     for (const widget of CORE_HOME_WIDGETS) buildingBlocks.registerWidget(widget);
-    env.registerExtensionPoint(dashboardBuildingBlocksExtensionPoint, () => ({
-      registerDataSource: (spec) =>
-        buildingBlocks.registerDataSource({
-          ...spec,
-          // Erase the query type: the registry validates any stored query.
-          querySchema: spec.querySchema as z.ZodType<DataSourceQuery>,
-          requiredFields: [...spec.requiredFields],
-        }),
-      registerWidget: (spec) => buildingBlocks.registerWidget(spec),
-    }));
-
-    // Server-side widget snapshot readers, contributed by the data source
-    // plugins, so a wall link to a dashboard can serve their panels.
+    // Server-side snapshot readers, contributed WITH the block they serve, so a
+    // wall link to a dashboard can serve their panels. The core system-health
+    // widget is read here; plugins that own a block contribute theirs.
     const snapshotReaders = createSnapshotReaderRegistry();
-    env.registerExtensionPoint(dashboardSnapshotExtensionPoint, () => ({
-      registerSnapshotReader: (reader) =>
-        // Erase the query type: the wall view parses each query with the
-        // data source spec's own schema before calling the reader.
-        snapshotReaders.register(reader as unknown as DashboardSnapshotReader),
-    }));
-
-    // Server-side snapshot readers of WIDGET panels (home sections placed on a
-    // dashboard). The core system-health widget is read here; plugins that own
-    // a widget contribute theirs.
     const widgetReaders = createWidgetSnapshotReaderRegistry();
-    widgetReaders.register(systemHealthWidgetReader);
-    env.registerExtensionPoint(dashboardWidgetSnapshotExtensionPoint, () => ({
-      registerWidgetSnapshotReader: (reader) => widgetReaders.register(reader),
+    widgetReaders.register({
+      widgetId: SYSTEM_HEALTH_WIDGET_ID,
+      reader: systemHealthWidgetReader,
+    });
+    env.registerExtensionPoint(dashboardBlockExtensionPoint, () => ({
+      register: (block) => {
+        if ("dataSourceId" in block) {
+          const { snapshot, ...spec } = block;
+          buildingBlocks.registerDataSource({
+            ...spec,
+            // Erase the query type: the registry validates any stored query.
+            querySchema: spec.querySchema as z.ZodType<DataSourceQuery>,
+            requiredFields: [...spec.requiredFields],
+          });
+          // Erase the query type: the wall view parses each query with the
+          // data source spec's own schema before calling the reader.
+          if (snapshot) {
+            snapshotReaders.register({
+              dataSourceId: spec.dataSourceId,
+              reader: snapshot as unknown as DashboardSnapshotReader,
+            });
+          }
+          return;
+        }
+        const { snapshot, ...spec } = block;
+        buildingBlocks.registerWidget(spec);
+        if (snapshot) {
+          widgetReaders.register({ widgetId: spec.widgetId, reader: snapshot });
+        }
+      },
     }));
 
     env.registerInit({
@@ -321,19 +327,18 @@ dashboardRegistration.linksChanged();
 });
 
 export {
-  dashboardBuildingBlocksExtensionPoint,
-  type DashboardBuildingBlocksExtensionPoint,
+  dashboardBlockExtensionPoint,
+  type DashboardBlockExtensionPoint,
+  type DashboardBlockDefinition,
+  type DashboardDataSourceBlock,
+  type DashboardWidgetBlock,
 } from "./building-blocks";
 export {
-  dashboardWidgetSnapshotExtensionPoint,
-  type DashboardWidgetSnapshotExtensionPoint,
   type DashboardWidgetSnapshotReadArgs,
   type DashboardWidgetSnapshotReader,
   type DashboardWidgetSnapshotResult,
 } from "./snapshots";
 export {
-  dashboardSnapshotExtensionPoint,
-  type DashboardSnapshotExtensionPoint,
   type DashboardSnapshotReadArgs,
   type DashboardSnapshotReader,
   type DashboardSnapshotResult,

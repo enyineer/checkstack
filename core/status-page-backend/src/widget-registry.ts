@@ -1,6 +1,10 @@
 import { z } from "zod";
-import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
+import {
+  createExtensionPoint,
+  type RpcClient,
+  type Versioned,
+} from "@checkstack/backend-api";
+import type { PluginMetadata, RegistryDefinition } from "@checkstack/common";
 import type {
   WidgetBindingKind,
   SubscriptionCategory,
@@ -49,10 +53,9 @@ export interface BoundResource {
   resourceId: string;
 }
 
-export interface WidgetTypeDefinition {
+export interface WidgetTypeDefinition extends RegistryDefinition<unknown> {
   /** Local id (qualified with the registering plugin id, e.g. "banner"). */
   id: string;
-  displayName: string;
   description: string;
   category: string;
   binding: WidgetBindingKind;
@@ -65,11 +68,12 @@ export interface WidgetTypeDefinition {
    */
   rendererRemote?: string;
   /**
-   * Validates + defaults the stored config. The service parses with this BEFORE
-   * `resolvePublic`/`boundResources`, but each implementation also re-parses
-   * (`config: unknown`) so it is independently type-safe and cast-free.
+   * Validates + defaults the stored config (`RegistryDefinition.config`). Page
+   * layouts store a block's config without a version, so it is read as version 1
+   * and migrated forward; each implementation also re-parses (`config: unknown`)
+   * so it is independently type-safe and cast-free.
    */
-  configSchema: z.ZodType;
+  config: Versioned<unknown>;
   /** The public output shape (the allow-list). */
   dtoSchema: z.ZodType;
   /** Resources this config references (drives edit-time authz + audit). */
@@ -206,10 +210,10 @@ export function createWidgetTypeRegistry(): WidgetTypeRegistry {
 
 /** Extension point so any plugin can contribute a widget type. */
 export interface StatusWidgetTypeExtensionPoint {
-  registerWidgetType(definition: WidgetTypeDefinition): void;
+  register(definition: WidgetTypeDefinition): void;
 }
 
 export const statusWidgetTypeExtensionPoint =
   createExtensionPoint<StatusWidgetTypeExtensionPoint>(
-    "statuspage.widgetTypeExtensionPoint",
+    "statuspage.widgetType",
   );

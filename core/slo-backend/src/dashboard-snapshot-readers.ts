@@ -6,7 +6,6 @@ import {
   filterObjectives,
   objectiveLabel,
   sloAccess,
-  sloObjectivesDataSourceSpec,
   snapshotRangeStart,
   type SloObjectivesQuery,
 } from "@checkstack/slo-common";
@@ -23,7 +22,6 @@ import {
  */
 export const sloObjectivesSnapshotReader: DashboardSnapshotReader<SloObjectivesQuery> =
   {
-    dataSourceId: sloObjectivesDataSourceSpec.dataSourceId,
     async read({ query, systemId, timeRange, gate, rpcClient }) {
       const client = rpcClient.forPlugin(SloApi);
       const items = filterObjectives({

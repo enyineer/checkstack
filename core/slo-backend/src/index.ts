@@ -1,6 +1,5 @@
 import {
-  dashboardBuildingBlocksExtensionPoint,
-  dashboardSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
 import { sloObjectivesSnapshotReader } from "./dashboard-snapshot-readers";
 import * as schema from "./schema";
@@ -187,12 +186,11 @@ export default createBackendPlugin({
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(sloTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.
-        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-        dashboardBlocks.registerDataSource(sloObjectivesDataSourceSpec);
-        // ... and let a dashboard wall link show it (server-side snapshots).
-        env
-          .getExtensionPoint(dashboardSnapshotExtensionPoint)
-          .registerSnapshotReader(sloObjectivesSnapshotReader);
+        // ... with its wall-screen snapshot reader, so a dashboard wall link can show it.
+        env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          ...sloObjectivesDataSourceSpec,
+          snapshot: sloObjectivesSnapshotReader,
+        });
 
         const automationTriggers = env.getExtensionPoint(
           automationTriggerExtensionPoint,

@@ -1,6 +1,5 @@
 import {
-  dashboardBuildingBlocksExtensionPoint,
-  dashboardSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
 import {
   catalogHooks,
@@ -108,14 +107,13 @@ export default createBackendPlugin({
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(tracestreamTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.
-        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-        dashboardBlocks.registerDataSource(tracesDataSourceSpec);
-        // ... and let a dashboard wall link show it. SUMMARY ONLY (rates, error
+        // ... with its wall-screen snapshot reader. SUMMARY ONLY (rates, error
         // ratios, latency, top operations): no trace id or span attribute reaches
         // a wall screen.
-        env
-          .getExtensionPoint(dashboardSnapshotExtensionPoint)
-          .registerSnapshotReader(tracesSnapshotReader);
+        env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          ...tracesDataSourceSpec,
+          snapshot: tracesSnapshotReader,
+        });
 
         // The traces SINK for the telemetry platform (registration is buffered
         // behind the extension point, so load order does not matter).

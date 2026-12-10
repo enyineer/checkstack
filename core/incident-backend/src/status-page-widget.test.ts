@@ -10,7 +10,7 @@ import { registerIncidentStatusWidgets } from "./status-page-widget";
 function capture(): WidgetTypeDefinition {
   let captured: WidgetTypeDefinition | undefined;
   registerIncidentStatusWidgets({
-    registerWidgetType: (def) => {
+    register: (def) => {
       captured = def;
     },
   });

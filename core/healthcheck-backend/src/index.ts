@@ -3,8 +3,7 @@ import {
 } from "@checkstack/notification-backend";
 import { setLinksChangedHook } from "./links-changed";
 import {
-  dashboardBuildingBlocksExtensionPoint,
-  dashboardSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
 import {
   healthMetricsSnapshotReader,
@@ -187,13 +186,16 @@ export default createBackendPlugin({
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
         // Describe this plugin's dashboard building blocks to AI agents.
-        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-        dashboardBlocks.registerDataSource(healthMetricsDataSourceSpec);
-        dashboardBlocks.registerDataSource(healthStatusDataSourceSpec);
-        // ... and let a dashboard wall link show them (server-side snapshots).
-        const dashboardSnapshots = env.getExtensionPoint(dashboardSnapshotExtensionPoint);
-        dashboardSnapshots.registerSnapshotReader(healthStatusSnapshotReader);
-        dashboardSnapshots.registerSnapshotReader(healthMetricsSnapshotReader);
+        // ... each with its wall-screen snapshot reader (server-side snapshots).
+        const dashboardBlocks = env.getExtensionPoint(dashboardBlockExtensionPoint);
+        dashboardBlocks.register({
+          ...healthMetricsDataSourceSpec,
+          snapshot: healthMetricsSnapshotReader,
+        });
+        dashboardBlocks.register({
+          ...healthStatusDataSourceSpec,
+          snapshot: healthStatusSnapshotReader,
+        });
 
         // Status-page widgets owned by healthcheck (system health, uptime, banner,
         // group status). Buffered behind the extension point until status-page-backend

@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { collectAllPages } from "@checkstack/common";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import {
@@ -131,7 +132,7 @@ async function labelsFor(
 
 const incidents: WidgetTypeDefinition = {
   id: "incidents",
-  displayName: "Incidents",
+  label: "Incidents",
   // Lets a public page turn a `#` reference to an incident into a link to its
   // public detail page - but only for an incident THIS page surfaces, which is
   // the same gate `resolveDetail` below enforces.
@@ -139,7 +140,7 @@ const incidents: WidgetTypeDefinition = {
   description: "Recent unresolved incidents with their update timeline.",
   category: "Events",
   binding: "systems",
-  configSchema: IncidentsConfigSchema,
+  config: new Versioned({ version: 1, schema: IncidentsConfigSchema }),
   dtoSchema: IncidentsDtoSchema,
   boundResources: (config) => {
     const c = IncidentsConfigSchema.parse(config);
@@ -285,7 +286,7 @@ export function registerIncidentStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
   // Persisted page configs reference `statuspage.incidents`.
-  ext.registerWidgetType({
+  ext.register({
     ...incidents,
     idNamespace: statusPagePluginMetadata.pluginId,
   });

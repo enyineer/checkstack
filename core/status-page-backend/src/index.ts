@@ -57,7 +57,7 @@ export default createBackendPlugin({
     const registry = createWidgetTypeRegistry();
     registerContentWidgets(registry);
     env.registerExtensionPoint(statusWidgetTypeExtensionPoint, ({ plugin }) => ({
-      registerWidgetType: (definition) => registry.register(definition, plugin),
+      register: (definition) => registry.register(definition, plugin),
     }));
 
     // Wired in afterPluginsReady (pod-local setup handle, not state).

@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
 import {
   pluginMetadata,
   TextConfigSchema,
@@ -25,28 +27,29 @@ import type {
  */
 function staticWidget({
   id,
-  displayName,
+  label,
   description,
   configSchema,
   dtoSchema,
 }: {
   id: string;
-  displayName: string;
+  label: string;
   description: string;
-  configSchema: WidgetTypeDefinition["configSchema"];
+  configSchema: z.ZodType;
   dtoSchema: WidgetTypeDefinition["dtoSchema"];
 }): WidgetTypeDefinition {
+  const versioned = new Versioned({ version: 1, schema: configSchema });
   return {
     id,
-    displayName,
+    label,
     description,
     category: "Content",
     binding: "none",
-    configSchema,
+    config: versioned,
     dtoSchema,
     boundResources: () => [],
     async resolvePublic({ config }) {
-      return dtoSchema.parse(configSchema.parse(config));
+      return dtoSchema.parse(await versioned.parseAssumingV1(config));
     },
   };
 }
@@ -56,35 +59,35 @@ export function registerContentWidgets(registry: WidgetTypeRegistry): void {
   const widgets: WidgetTypeDefinition[] = [
     staticWidget({
       id: "text",
-      displayName: "Text",
+      label: "Text",
       description: "A Markdown text block (rendered sanitized).",
       configSchema: TextConfigSchema,
       dtoSchema: TextDtoSchema,
     }),
     staticWidget({
       id: "heading",
-      displayName: "Heading",
+      label: "Heading",
       description: "A section heading.",
       configSchema: HeadingConfigSchema,
       dtoSchema: HeadingDtoSchema,
     }),
     staticWidget({
       id: "links",
-      displayName: "Links",
+      label: "Links",
       description: "A list of labelled links.",
       configSchema: LinksConfigSchema,
       dtoSchema: LinksDtoSchema,
     }),
     staticWidget({
       id: "image",
-      displayName: "Image / logo",
+      label: "Image / logo",
       description: "An image (e.g. your logo).",
       configSchema: ImageConfigSchema,
       dtoSchema: ImageDtoSchema,
     }),
     staticWidget({
       id: "divider",
-      displayName: "Divider",
+      label: "Divider",
       description: "A horizontal divider.",
       configSchema: DividerConfigSchema,
       dtoSchema: DividerDtoSchema,

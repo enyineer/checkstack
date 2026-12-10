@@ -5,7 +5,6 @@ import {
   TRACE_WALL_SUMMARY_LABEL,
   TracestreamApi,
   opBucketsToFrame,
-  tracesDataSourceSpec,
   tracesToWallSummaryFrame,
   tracestreamAccess,
   tracestreamResourceTypes,
@@ -30,7 +29,6 @@ import {
  * read; the reads then use the trusted service client.
  */
 export const tracesSnapshotReader: DashboardSnapshotReader<TracesQuery> = {
-  dataSourceId: tracesDataSourceSpec.dataSourceId,
   async read({ query, timeRange, gate, rpcClient }) {
     if (!query.streamId) return { status: "ok", frames: [] };
     const allowed = await gate({

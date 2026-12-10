@@ -9,7 +9,7 @@ import { registerAnnouncementStatusWidgets } from "./status-page-widget";
 function capture(): WidgetTypeDefinition {
   let captured: WidgetTypeDefinition | undefined;
   registerAnnouncementStatusWidgets({
-    registerWidgetType: (def) => {
+    register: (def) => {
       captured = def;
     },
   });

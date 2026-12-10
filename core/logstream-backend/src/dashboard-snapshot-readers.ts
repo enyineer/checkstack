@@ -3,7 +3,6 @@ import { pickGrain } from "@checkstack/common";
 import {
   LogstreamApi,
   buildLogsWallSummary,
-  logsDataSourceSpec,
   logstreamAccess,
   logstreamResourceTypes,
   type LogsQuery,
@@ -28,7 +27,6 @@ import {
  * the reads then use the trusted service client.
  */
 export const logsSnapshotReader: DashboardSnapshotReader<LogsQuery> = {
-  dataSourceId: logsDataSourceSpec.dataSourceId,
   async read({ query, timeRange, gate, rpcClient }) {
     if (!query.streamId) return { status: "ok", frames: [] };
     const allowed = await gate({

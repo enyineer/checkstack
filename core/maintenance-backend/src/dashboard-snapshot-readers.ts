@@ -69,7 +69,6 @@ export function buildUpcomingMaintenanceFrame({
 }
 
 export const upcomingMaintenanceWidgetReader: DashboardWidgetSnapshotReader = {
-  widgetId: UPCOMING_MAINTENANCE_WIDGET_ID,
   async read({ gate, readableSystemIds, rpcClient }) {
     const maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
     const { items: maintenances } = await collectAllPages({

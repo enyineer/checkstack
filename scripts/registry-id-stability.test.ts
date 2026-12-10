@@ -78,6 +78,10 @@ describe("registry and settings id stability", () => {
     for (const { pluginId, id, definition } of captured.definitions) {
       const config = (definition as { config?: { schema?: unknown } }).config;
       if (!config?.schema) continue;
+      // Status-page widget configs are authored through the page builder and
+      // are not part of the 1.0 bounds contract (strategies, collectors,
+      // notification and auth strategies, actions, triggers, telemetry sources).
+      if ("dtoSchema" in (definition as object)) continue;
       const issues = auditConfigBounds({ schema: config.schema as never });
       for (const issue of issues) {
         boundsViolations.push(`${pluginId}.${id}: ${issue}`);

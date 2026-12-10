@@ -1,7 +1,6 @@
 import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
 import {
-  dashboardBuildingBlocksExtensionPoint,
-  dashboardWidgetSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
 import { upcomingMaintenanceWidgetReader } from "./dashboard-snapshot-readers";
 import { systemHubExtensionPoint } from "@checkstack/catalog-backend";
@@ -125,20 +124,15 @@ export default createBackendPlugin({
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(maintenanceTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.
-        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-        dashboardBlocks.registerWidget(
-          {
-            widgetId: "maintenance.dashboard.upcoming",
-            title: "Upcoming maintenance",
-            description:
-              "Scheduled maintenance windows coming up. Renders nothing when none are scheduled.",
-            defaultSize: { w: 24, h: 6 },
-          },
-        );
-        // ... and let a dashboard wall link show it (server-side snapshots).
-        env
-          .getExtensionPoint(dashboardWidgetSnapshotExtensionPoint)
-          .registerWidgetSnapshotReader(upcomingMaintenanceWidgetReader);
+        env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          widgetId: "maintenance.dashboard.upcoming",
+          title: "Upcoming maintenance",
+          description:
+            "Scheduled maintenance windows coming up. Renders nothing when none are scheduled.",
+          defaultSize: { w: 24, h: 6 },
+          // ... and let a dashboard wall link show it (server-side snapshots).
+          snapshot: upcomingMaintenanceWidgetReader,
+        });
 
         // Status-page "Scheduled maintenance" widget, owned by maintenance-backend.
         // Buffered behind the status-page extension point — status-page never
