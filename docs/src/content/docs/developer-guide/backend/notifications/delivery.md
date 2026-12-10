@@ -158,7 +158,7 @@ export const DeliveryAttemptSchema = z.object({
 
 `getDeliveryAttempts` is gated by `notificationAccess.admin`
 (`notification:manage`). Callers without that rule receive
-`FORBIDDEN` from `autoAuthMiddleware` before the handler runs - there
+`FORBIDDEN` from the router auth middleware before the handler runs - there
 is no client-side `isAdmin` check anywhere. The frontend renders the
 resulting error via its standard error-state branch.
 

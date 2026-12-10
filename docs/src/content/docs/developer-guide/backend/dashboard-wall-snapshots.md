@@ -57,7 +57,7 @@ export const mySnapshotReader: DashboardSnapshotReader<MyQuery> = {
 // In the plugin's register():
 env
   .getExtensionPoint(dashboardSnapshotExtensionPoint)
-  .registerSnapshotReader(mySnapshotReader, pluginMetadata);
+  .registerSnapshotReader(mySnapshotReader);
 ```
 
 The read arguments:
@@ -125,7 +125,7 @@ export const myWidgetReader: DashboardWidgetSnapshotReader = {
 
 env
   .getExtensionPoint(dashboardWidgetSnapshotExtensionPoint)
-  .registerWidgetSnapshotReader(myWidgetReader, pluginMetadata);
+  .registerWidgetSnapshotReader(myWidgetReader);
 ```
 
 The widget runs under the same rules as a query: resolved as the creator, 8 second timeout, shared cache (30 s), bounded frames, and `restricted` is never cached. Narrow every system with `readableSystemIds` and every other resource with `gate` before reading with the trusted client; a trusted read can return things the creator may not see. For issue verdicts use `readIssues` (the creator-bound triage read), never `rpcClient`.

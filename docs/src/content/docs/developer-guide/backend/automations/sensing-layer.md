@@ -47,7 +47,7 @@ Live state comes from whichever plugin supplies `automationHealthStateExtensionP
 ```ts
 env
   .getExtensionPoint(automationHealthStateExtensionPoint)
-  .registerHealthStateProvider(provider, pluginMetadata);
+  .registerHealthStateProvider(provider);
 ```
 
 ## Trigger `for:` dwell

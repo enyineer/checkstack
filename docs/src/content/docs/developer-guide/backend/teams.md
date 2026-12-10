@@ -533,7 +533,7 @@ over calling these procedures directly.
 
 #### S2S procedures (`userType: "service"`)
 
-Called by `autoAuthMiddleware` (and create handlers) to enforce access. They
+Called by the auth middleware `implementContract` applies (and create handlers) to enforce access. They
 take the caller's role-based verdict as `hasGlobalAccess` / `hasGlobalManage`
 and resolve it against the object's tuples.
 

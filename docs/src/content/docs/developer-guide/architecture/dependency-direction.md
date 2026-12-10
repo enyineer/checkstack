@@ -27,7 +27,7 @@ export const fooExtensionPoint =
   createExtensionPoint<FooRegistry>("platform.foo");
 
 // domain-backend: import the PLATFORM and contribute
-env.getExtensionPoint(fooExtensionPoint).registerFoo(impl, pluginMetadata);
+env.getExtensionPoint(fooExtensionPoint).registerFoo(impl);
 ```
 
 For the frontend the same shape is a slot: the platform owns the slot, the domain plugin fills it. Domain data a platform surface needs is supplied by the domain plugin into a platform-owned slot, never fetched by the platform from the domain.

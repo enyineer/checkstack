@@ -77,28 +77,34 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Register kinds from init, on the handle bound to this plugin.
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
 
-    kindRegistry.registerKind({
-      apiVersion: CHECKSTACK_API_VERSION,
-      kind: "System",
-      specSchema: z.object({
-        // Define the fields that appear under `spec:` in the YAML
-      }),
+        kindRegistry.registerKind({
+          apiVersion: CHECKSTACK_API_VERSION,
+          kind: "System",
+          specSchema: z.object({
+            // Define the fields that appear under `spec:` in the YAML
+          }),
 
-      reconcile: async ({ entity, existingEntityId, context }) => {
-        // Create or update the resource in your plugin's database.
-        // `entity.spec` is fully validated and typed.
-        // `existingEntityId` is set when updating an existing resource.
-        //
-        // Must return { entityId: string } — the plugin-specific ID.
-        const id = existingEntityId ?? await createResource(entity);
-        return { entityId: id };
-      },
+          reconcile: async ({ entity, existingEntityId, context }) => {
+            // Create or update the resource in your plugin's database.
+            // `entity.spec` is fully validated and typed.
+            // `existingEntityId` is set when updating an existing resource.
+            //
+            // Must return { entityId: string } — the plugin-specific ID.
+            const id = existingEntityId ?? await createResource(entity);
+            return { entityId: id };
+          },
 
-      delete: async ({ entityName, entityId, context }) => {
-        // Optional. Called when the entity is removed from Git.
-        if (entityId) await deleteResource(entityId);
+          delete: async ({ entityName, entityId, context }) => {
+            // Optional. Called when the entity is removed from Git.
+            if (entityId) await deleteResource(entityId);
+          },
+        });
       },
     });
   },
@@ -117,7 +123,7 @@ export default createBackendPlugin({
 | `docs` | `KindDocs` | Self-documentation shown in the Kind registry, the docs and to AI agents (see [Documenting a kind](#documenting-a-kind)) |
 | `validate` | `(params) => KindSpecIssue[]` | Optional semantic checks that need live data; shared by sync and the validator |
 
-`registerKind(definition, pluginMetadata)` takes your plugin metadata as the second argument. The registry groups kinds by the plugin's `title` and links each kind to its owner.
+`registerKind(definition)` takes only the definition. The handle from `env.getExtensionPoint(entityKindExtensionPoint)` is bound to your plugin, so the registry groups kinds by the plugin's `title` and links each kind to its owner without you passing metadata.
 
 ### Reconcile Parameters
 
@@ -186,7 +192,7 @@ kindRegistry.registerKindExtension({
 | `docs` | `KindExtensionDocs` | Summary, description and an example of the namespace |
 | `validate` | `(params) => KindSpecIssue[]` | Optional semantic checks of the namespace |
 
-`registerKindExtension(definition, pluginMetadata)` also takes the plugin metadata.
+`registerKindExtension(definition)` is bound to your plugin the same way, so the extension is credited to it on the kind's page.
 
 ### Extension Registration Order
 
@@ -395,10 +401,14 @@ export const widgetDocs: KindDocs = {
   notes: ["Gotchas worth knowing."],
 };
 
-kindRegistry.registerKind(
-  { apiVersion: CHECKSTACK_API_VERSION, kind: "Widget", specSchema, docs: widgetDocs, reconcile, delete },
-  pluginMetadata,
-);
+kindRegistry.registerKind({
+  apiVersion: CHECKSTACK_API_VERSION,
+  kind: "Widget",
+  specSchema,
+  docs: widgetDocs,
+  reconcile,
+  delete,
+});
 ```
 
 Keep the schema and docs as exported constants apart from the `reconcile` code, so a test can register them without services. Every example must validate: the repository test `scripts/gitops-kind-docs.test.ts` assembles the real registry and runs `validateKindDocs` over every kind and extension, so an example that drifts from its schema fails CI.
@@ -628,7 +638,7 @@ ready-to-copy YAML examples, see
 
 1. Verify your plugin is loaded (check Admin → Plugins)
 2. Ensure `entityKindExtensionPoint` is imported from `@checkstack/gitops-backend`
-3. Check that `registerKind()` is called in the `register()` phase (not `init()`)
+3. Check that `registerKind()` is called in `init()` (calling `getExtensionPoint` in `register()` throws)
 
 ### Extension Not Merging
 

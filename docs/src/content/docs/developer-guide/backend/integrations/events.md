@@ -313,7 +313,7 @@ export default createBackendPlugin({
       description: "Fires when a new incident is created",
       category: "Incidents",
       payloadSchema: incidentCreatedPayload,
-    }, pluginMetadata);
+    });
 
     integrationEvents.registerEvent({
       hook: incidentHooks.incidentUpdated,
@@ -321,7 +321,7 @@ export default createBackendPlugin({
       description: "Fires when an incident is updated",
       category: "Incidents",
       payloadSchema: incidentUpdatedPayload,
-    }, pluginMetadata);
+    });
 
     integrationEvents.registerEvent({
       hook: incidentHooks.incidentResolved,
@@ -329,7 +329,7 @@ export default createBackendPlugin({
       description: "Fires when an incident is resolved",
       category: "Incidents",
       payloadSchema: incidentResolvedPayload,
-    }, pluginMetadata);
+    });
 
     // Continue with normal plugin initialization
     env.registerInit({
