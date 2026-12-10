@@ -353,7 +353,7 @@ export default createBackendPlugin({
         const integrationExt = env.getExtensionPoint(
           integrationProviderExtensionPoint,
         );
-        integrationExt.addProvider(
+        integrationExt.register(
           createOpenAiCompatibleProvider({
             skillResolver,
           }) as IntegrationProvider<unknown>,

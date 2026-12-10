@@ -8,7 +8,7 @@ import {
 } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
-  betterAuthExtensionPoint,
+  authStrategyExtensionPoint,
   redirectToAuthError,
   resolveClientIp,
   trustedProxyHopsFromEnv,
@@ -331,8 +331,8 @@ export default createBackendPlugin({
       },
       init: async ({ rpc, logger, rpcClient, cacheManager }) => {
         // Register the SAML strategy
-        const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
-        extensionPoint.addStrategy(samlStrategy);
+        const extensionPoint = env.getExtensionPoint(authStrategyExtensionPoint);
+        extensionPoint.register(samlStrategy);
 
         logger.debug("[auth-saml-backend] Initializing SAML authentication...");
 

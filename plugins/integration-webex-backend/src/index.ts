@@ -1,5 +1,5 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import { providerExtensionPoint } from "@checkstack/integration-backend";
+import { integrationProviderExtensionPoint } from "@checkstack/integration-backend";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
@@ -20,8 +20,8 @@ export default createBackendPlugin({
       init: async ({ logger }) => {
         // A runAs service account must hold this rule to post Webex messages.
         env
-          .getExtensionPoint(providerExtensionPoint)
-          .addProvider(webexProvider);
+          .getExtensionPoint(integrationProviderExtensionPoint)
+          .register(webexProvider);
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
           .register(webexMessageArtifactType);

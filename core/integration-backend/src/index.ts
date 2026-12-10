@@ -53,14 +53,14 @@ export const connectionStoreRef = createServiceRef<ConnectionStore>(
  * per-event delivery work moved onto automation actions.
  */
 export interface IntegrationProviderExtensionPoint {
-  addProvider<TConnection = undefined>(
+  register<TConnection = undefined>(
     provider: IntegrationProvider<TConnection>,
   ): void;
 }
 
 export const integrationProviderExtensionPoint =
   createExtensionPoint<IntegrationProviderExtensionPoint>(
-    "integration.providerExtensionPoint",
+    "integration.provider",
   );
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -76,7 +76,7 @@ export default createBackendPlugin({
     env.registerCapabilities(Object.values(integrationCapabilities));
 
     env.registerExtensionPoint(integrationProviderExtensionPoint, ({ plugin }) => ({
-      addProvider: (provider) => {
+      register: (provider) => {
         providerRegistry.register(
           provider as IntegrationProvider<unknown>,
           plugin,
@@ -171,7 +171,6 @@ export default createBackendPlugin({
 
 // ─── Re-exports ─────────────────────────────────────────────────────────
 
-export { integrationProviderExtensionPoint as providerExtensionPoint };
 
 export type {
   TestConnectionResult,

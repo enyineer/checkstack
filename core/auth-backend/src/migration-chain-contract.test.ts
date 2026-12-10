@@ -1,13 +1,13 @@
 /**
  * Contract test: every auth strategy registered via the
- * `betterAuthExtensionPoint.addStrategy` chokepoint MUST have a COMPLETE,
+ * `authStrategyExtensionPoint.register` chokepoint MUST have a COMPLETE,
  * contiguous migration chain from version 1 to its current `configVersion`.
  *
  * Auth strategies do NOT use `Versioned`; they expose a bespoke shape
  * `{ configVersion, configSchema, migrations }` and the read path migrates-
  * then-validates via `configService.get(id, schema, configVersion, migrations)`.
  * A missing covering migration would therefore only surface LAZILY on the
- * first stale read. The boot guard wired into `addStrategy` (see
+ * first stale read. The boot guard wired into `register` (see
  * `index.ts`, `assertMigrationChainFromV1`) turns that into a registration-
  * time (boot) failure, and this test pins the contract:
  *
@@ -19,7 +19,7 @@
  * The concrete core strategies live in their own plugin packages
  * (`auth-github-backend`, `auth-ldap-backend`, `auth-saml-backend`,
  * `auth-credential-backend`) — auth-backend does not depend on them, so they
- * are guarded at THEIR registration via the same shared `addStrategy` boot
+ * are guarded at THEIR registration via the same shared `register` boot
  * guard rather than re-enumerated here. This test owns the guard's contract;
  * a pure STRUCTURAL check (no `migrate()` runs), so it carries zero per-
  * strategy upkeep.

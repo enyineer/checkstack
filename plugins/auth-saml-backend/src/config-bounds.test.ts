@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { isSecretSchema } from "@checkstack/backend-api";
+import { enforceConfigBounds, isSecretSchema } from "@checkstack/backend-api";
 import { samlConfigV3 } from "./index";
 
 describe("saml config bounds", () => {
@@ -37,5 +37,11 @@ describe("saml config bounds", () => {
         },
       }).success,
     ).toBe(false);
+  });
+
+  it("passes the registration-time bounds audit", () => {
+    expect(() =>
+      enforceConfigBounds({ label: "auth strategy saml", schema: samlConfigV3 }),
+    ).not.toThrow();
   });
 });

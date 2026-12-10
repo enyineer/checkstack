@@ -257,7 +257,7 @@ export default createBackendPlugin({
         );
 
         // Register the provider
-        extensionPoint.addProvider(myServiceProvider);
+        extensionPoint.register(myServiceProvider);
 
         logger.debug("My Service Integration Provider registered.");
       },

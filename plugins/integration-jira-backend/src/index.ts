@@ -117,7 +117,7 @@ export const jiraPlugin = createBackendPlugin({
         const integrationExt = env.getExtensionPoint(
           integrationProviderExtensionPoint,
         );
-        integrationExt.addProvider(jiraProvider);
+        integrationExt.register(jiraProvider);
 
         // Actions fetch the connection store lazily inside `execute`
         // via `getService(connectionStoreRef)`. Doing it at execute

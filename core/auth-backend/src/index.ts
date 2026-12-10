@@ -41,7 +41,7 @@ import { eq } from "drizzle-orm";
 import { SafeDatabase, withScopedTransaction } from "@checkstack/backend-api";
 import { BetterAuthOptions, User } from "better-auth/types";
 import { verifyPassword } from "better-auth/crypto";
-import { createExtensionPoint } from "@checkstack/backend-api";
+import { createExtensionPoint, enforceConfigBounds } from "@checkstack/backend-api";
 import {
   enrichUser,
   enrichApplicationPrincipal,
@@ -157,13 +157,13 @@ function clientIpOf(req: Request): string {
   );
 }
 
-export interface BetterAuthExtensionPoint {
-  addStrategy(strategy: AuthStrategy<unknown>): void;
+export interface AuthStrategyExtensionPoint {
+  register(strategy: AuthStrategy<unknown>): void;
 }
 
-export const betterAuthExtensionPoint =
-  createExtensionPoint<BetterAuthExtensionPoint>(
-    "auth.betterAuthExtensionPoint",
+export const authStrategyExtensionPoint =
+  createExtensionPoint<AuthStrategyExtensionPoint>(
+    "auth.strategy",
   );
 
 export default createBackendPlugin({
@@ -223,18 +223,24 @@ export default createBackendPlugin({
     env.registerAccessRules(flattenAccessRules(authAccess));
     env.registerCapabilities(Object.values(authCapabilities));
 
-    env.registerExtensionPoint(betterAuthExtensionPoint, () => ({
-      addStrategy: (s) => {
+    env.registerExtensionPoint(authStrategyExtensionPoint, () => ({
+      register: (s) => {
         // Validate that the strategy schema doesn't have required fields without defaults
         try {
           validateStrategySchema(s.configSchema, s.id);
+          // Every config field is described and bounded (no unbounded
+          // string / number / array reaches an admin form or a stored config).
+          enforceConfigBounds({
+            label: `auth strategy "${s.id}"`,
+            schema: s.configSchema,
+          });
           // Fail fast at registration (boot) if the strategy's
           // v1->configVersion migration chain is incomplete or broken.
           // Auth's read path migrates-then-validates via
           // `configService.get(id, schema, configVersion, migrations)`, so a
           // missing covering migration would otherwise only surface LAZILY
           // on the first stale read. This guard surfaces it at boot for
-          // every registered strategy exactly once — `addStrategy` is the
+          // every registered strategy exactly once — `register` is the
           // single canonical registration chokepoint (all read sites in
           // index.ts/router.ts only consume the already-registered list).
           assertMigrationChainFromV1({

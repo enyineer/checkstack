@@ -9,7 +9,7 @@ import {
 } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
-  betterAuthExtensionPoint,
+  authStrategyExtensionPoint,
   redirectToAuthError,
   resolveClientIp,
   trustedProxyHopsFromEnv,
@@ -399,8 +399,8 @@ export default createBackendPlugin({
       },
       init: async ({ rpc, logger, rpcClient }) => {
         // Register the LDAP strategy
-        const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
-        extensionPoint.addStrategy(ldapStrategy);
+        const extensionPoint = env.getExtensionPoint(authStrategyExtensionPoint);
+        extensionPoint.register(ldapStrategy);
 
         logger.debug("[auth-ldap-backend] Initializing LDAP authentication...");
 
