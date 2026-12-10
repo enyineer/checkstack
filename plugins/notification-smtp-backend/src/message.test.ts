@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import {
   buildEmailMessage,
   buildFromHeader,
-  generateMessageId,
   sanitizeSubject,
 } from "./message";
 
