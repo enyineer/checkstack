@@ -59,9 +59,10 @@ const SettingsContent: React.FC = () => {
 
   const secretsQuery = client.listSecrets.useQuery();
   const usageQuery = client.getSecretUsage.useQuery({});
-  // gcTime:0: this config seeds the Change storage drawer's editable form once
-  // via useInitOnceForKey; drop the cache on unmount so a warm cache cannot
-  // race the one-shot seed on reopen (see query-invalidation docs).
+  // gcTime:0: this config seeds the Change storage drawer's editable form
+  // (`useEditorForm` in BackendConfigCard) once; drop the cache on unmount so a
+  // warm cache cannot race the one-shot seed on reopen (see query-invalidation
+  // docs).
   const backendQuery = client.getBackendConfig.useQuery(undefined, {
     gcTime: 0,
   });

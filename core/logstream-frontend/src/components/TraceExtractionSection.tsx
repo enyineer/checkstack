@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   Input,
   Label,
   Button,
-  useInitOnceForKey,
+  useEditorForm,
   SettingsSection,
 } from "@checkstack/ui";
 import {
@@ -160,16 +160,16 @@ export function TraceExtractionSection({
   canManage,
 }: TraceExtractionSectionProps) {
   const client = usePluginClient(LogstreamApi);
-  const [form, setForm] = useState<TraceExtractionFormState>(() =>
-    traceExtractionToForm(stream.config.traceExtraction),
-  );
+  // Seeded once per stream id: a background refetch never clobbers edits.
+  const { form, setForm } = useEditorForm<LogStream, TraceExtractionFormState>({
+    data: stream,
+    key: (s) => s.id,
+    toForm: (s) => traceExtractionToForm(s.config.traceExtraction),
+    initial: traceExtractionToForm(stream.config.traceExtraction),
+  });
   // Fresh ids for rows added after the initial seed (which uses index ids).
   const nextId = useRef(0);
   const mintId = () => `path-new-${nextId.current++}`;
-
-  useInitOnceForKey(stream, stream.id, (s) =>
-    setForm(traceExtractionToForm(s.config.traceExtraction)),
-  );
 
   const updateMutation = client.updateStream.useGatedMutation({
     toast: { ok: "Trace extraction rules saved", fail: "Failed to save trace extraction rules" },

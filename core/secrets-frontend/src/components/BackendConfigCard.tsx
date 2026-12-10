@@ -17,7 +17,7 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-  useInitOnceForKey,
+  useEditorForm,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -66,26 +66,31 @@ export const BackendConfigCard: React.FC<{
   const setConfig = client.setBackendConfig.useMutation();
   const test = client.testBackend.useMutation();
 
-  const [active, setActive] = React.useState(config?.activeBackend ?? "local");
-  const [vault, setVault] = React.useState<VaultForm>(() =>
-    seedVaultForm(config),
-  );
+  // Seed once per load - `config` is a singleton settings object (no id), so
+  // the default key seeds on first load but not on background refetches while
+  // the admin is mid-edit.
+  const editor = useEditorForm({
+    data: config,
+    toForm: (c) => ({
+      active: c.activeBackend,
+      vault: seedVaultForm(c),
+    }),
+    initial: {
+      active: config?.activeBackend ?? "local",
+      vault: seedVaultForm(config),
+    },
+  });
+  const { active, vault } = editor.form;
+  const setActive = (value: string) => editor.patch({ active: value });
+  const setVault = (next: VaultForm | ((prev: VaultForm) => VaultForm)) =>
+    editor.setForm((previous) => ({
+      ...previous,
+      vault: typeof next === "function" ? next(previous.vault) : next,
+    }));
   const [testResult, setTestResult] = React.useState<{
     ok: boolean;
     message: string;
   } | null>(null);
-
-  // Seed once per load - `config` is a singleton settings object (no id), so
-  // key on presence: this fires on first load but not on background
-  // refetches while the admin is mid-edit.
-  useInitOnceForKey(
-    config,
-    config ? "secrets-backend-config-loaded" : null,
-    (c) => {
-      setActive(c.activeBackend);
-      setVault(seedVaultForm(c));
-    },
-  );
 
   const available = config?.availableBackends ?? [];
   const vaultAvailable = available.includes("vault");

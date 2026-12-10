@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   Alert,
   AlertContent,
@@ -21,7 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
   Toggle,
-  useInitOnceForKey,
+  useEditorForm,
 } from "@checkstack/ui";
 import { AlertTriangle, Bot } from "lucide-react";
 import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
@@ -124,15 +124,22 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
   const authClient = usePluginClient(AuthApi);
   const { baseUrl } = useRuntimeConfig();
 
-  // gcTime 0: the editable draft is seeded once from this query, so a cached
-  // pre-save snapshot must never be served to a re-opened tab.
-  const { data: saved, isLoading } = authClient.getMcpOAuthSettings.useQuery(
-    {},
-    { enabled: canManage, gcTime: 0 },
-  );
-
-  const [draft, setDraft] = useState<McpOAuthSettings>(DEFAULT_MCP_OAUTH_SETTINGS);
-  useInitOnceForKey(saved, saved ? "mcp-settings-loaded" : null, setDraft);
+  // The editable draft is seeded once from the loader, which never serves a
+  // cached pre-save snapshot to a re-opened tab (`gcTime: 0`).
+  const {
+    data: saved,
+    isLoading,
+    form: draft,
+    setForm: setDraft,
+  } = useEditorForm<McpOAuthSettings, McpOAuthSettings>({
+    useLoader: (options) =>
+      authClient.getMcpOAuthSettings.useQuery(
+        {},
+        { ...options, enabled: canManage },
+      ),
+    toForm: (loaded) => loaded,
+    initial: DEFAULT_MCP_OAUTH_SETTINGS,
+  });
 
   // The mutation invalidates the auth plugin's queries on success, so `saved`
   // (and the status badge derived from it) refreshes without a page reload.

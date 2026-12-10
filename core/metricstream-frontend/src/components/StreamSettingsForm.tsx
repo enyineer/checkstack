@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { StreamEnvironmentField } from "@checkstack/catalog-frontend";
 import {
@@ -6,7 +5,7 @@ import {
   Label,
   Textarea,
   Button,
-  useInitOnceForKey,
+  useEditorForm,
   formatNumber,
   SettingsSection,
 } from "@checkstack/ui";
@@ -56,9 +55,13 @@ export function StreamSettingsForm({
   canManage,
 }: StreamSettingsFormProps) {
   const client = usePluginClient(MetricstreamApi);
-  const [form, setForm] = useState<FormState>(() => fromStream(stream));
-
-  useInitOnceForKey(stream, stream.id, (s) => setForm(fromStream(s)));
+  // Seeded once per stream id: a background refetch never clobbers edits.
+  const { form, setForm } = useEditorForm({
+    data: stream,
+    key: (s) => s.id,
+    toForm: fromStream,
+    initial: fromStream(stream),
+  });
 
   const updateMutation = client.updateStream.useGatedMutation({
     toast: { ok: "Settings saved", fail: "Failed to save settings" },

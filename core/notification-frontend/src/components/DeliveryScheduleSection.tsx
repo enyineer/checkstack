@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   Alert,
   Button,
@@ -13,13 +13,14 @@ import {
   SettingsSection,
   TimeOfDayInput,
   Toggle,
-  useInitOnceForKey,
+  useEditorForm,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   NotificationApi,
   type ChannelSchedule,
   type DeliveryMode,
+  type DeliverySchedule,
 } from "@checkstack/notification-common";
 import {
   browserTimeZone,
@@ -33,6 +34,15 @@ import {
   type ScheduleDraft,
 } from "./deliverySchedule.logic";
 
+/** Placeholder until the saved schedule seeds the draft (`isSeeded` gates it). */
+const EMPTY_QUIET_HOURS: ScheduleDraft["quietHours"] = {
+  enabled: false,
+  timeZone: "UTC",
+  start: "22:00",
+  end: "07:00",
+  criticalBypass: true,
+};
+
 const MODES: DeliveryMode[] = ["instant", "hourly", "daily"];
 
 /**
@@ -42,17 +52,16 @@ const MODES: DeliveryMode[] = ["instant", "hourly", "daily"];
  */
 export function DeliveryScheduleSection() {
   const client = usePluginClient(NotificationApi);
-  const { data: saved, isLoading } = client.getMyDeliverySchedule.useQuery(
-    {},
-    { gcTime: 0 },
-  );
-  const [draft, setDraft] = useState<ScheduleDraft | undefined>();
-
-  // Seed the draft once (gcTime 0: never a stale cache); background refetches
+  // Seeded once (the loader never serves a stale cache); background refetches
   // do not reset what the user is editing.
-  useInitOnceForKey(saved, "schedule", (schedule) => {
-    setDraft(toDraft({ schedule }));
+  const editor = useEditorForm<DeliverySchedule, ScheduleDraft>({
+    useLoader: (options) =>
+      client.getMyDeliverySchedule.useQuery({}, options),
+    toForm: (schedule) => toDraft({ schedule }),
+    initial: { quietHours: EMPTY_QUIET_HOURS, channels: {} },
   });
+  const { data: saved, isLoading, setForm: setDraft } = editor;
+  const draft = editor.isSeeded ? editor.form : undefined;
 
   const save = client.setMyDeliverySchedule.useMutation({
     toast: { ok: "Delivery schedule saved", fail: "Could not save the delivery schedule" },

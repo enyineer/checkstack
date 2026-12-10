@@ -18,6 +18,14 @@ export interface EditorLoaderResult<TData> {
   isError: boolean;
   error: unknown;
   refetch: () => unknown;
+  /** TanStack's `dataUpdatedAt`; lets `key` re-seed after a save refetch. */
+  dataUpdatedAt?: number;
+}
+
+/** What `key` may read besides the record. */
+export interface EditorKeyMeta {
+  /** When the loader last received data (0 when it has none). */
+  dataUpdatedAt: number;
 }
 
 type EditorKey = string | number | null | undefined;
@@ -43,7 +51,7 @@ export interface UseEditorFormOptions<TData, TForm> {
    * refetch of the same record never wipes in-progress edits, while opening
    * another record re-seeds. Default: one constant key (a singleton config).
    */
-  key?: (data: TData) => EditorKey;
+  key?: (data: TData, meta: EditorKeyMeta) => EditorKey;
   /** Maps the loaded record to the editable form value. */
   toForm: (data: TData) => TForm;
   /** The form value before the record arrives (and for create mode). */
@@ -69,10 +77,17 @@ export interface EditorForm<TData, TForm> {
   refetch: () => void;
   /** The form has been seeded from a loaded record (false for a create-only editor). */
   isSeeded: boolean;
+  /** What was last loaded or saved (the value `dirty` compares against). */
+  baseline: TForm;
   /** The form differs from what was last loaded or saved. */
   dirty: boolean;
   /** Throw away edits: back to the last loaded or saved value. */
   reset: () => void;
+  /**
+   * Treat the current form as saved (re-baseline) without running a `submit`.
+   * For editors that save through a plain `mutate({ onSuccess })`.
+   */
+  markSaved: () => void;
   /** A `submit` run is in flight. */
   isSubmitting: boolean;
   /**
@@ -169,7 +184,10 @@ export function useEditorForm<TData, TForm>({
 
   useInitOnceForKey(
     record,
-    record === undefined ? undefined : (key?.(record) ?? SINGLETON_KEY),
+    record === undefined
+      ? undefined
+      : (key?.(record, { dataUpdatedAt: loader.dataUpdatedAt ?? 0 }) ??
+        SINGLETON_KEY),
     (loaded) => {
       const seeded = toForm(loaded);
       setForm(seeded);
@@ -185,6 +203,7 @@ export function useEditorForm<TData, TForm>({
   );
 
   const reset = useCallback(() => setForm(baseline), [baseline]);
+  const markSaved = useCallback(() => setBaseline(form), [form]);
 
   const submit = useCallback(
     async (run: (value: TForm) => Promise<unknown>): Promise<boolean> => {
@@ -216,8 +235,10 @@ export function useEditorForm<TData, TForm>({
       void loader.refetch();
     },
     isSeeded,
+    baseline,
     dirty: !isEqual(form, baseline),
     reset,
+    markSaved,
     isSubmitting,
     submit,
   };

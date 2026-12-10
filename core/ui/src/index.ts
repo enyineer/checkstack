@@ -118,6 +118,7 @@ export * from "./components/CopyableValue";
 export { SchemaViewer } from "./components/SchemaViewer/SchemaViewer";
 export { SchemaTree } from "./components/SchemaViewer/SchemaTree";
 export * from "./hooks/useUnsavedChanges";
+export * from "./hooks/useUnsavedChangesGuard";
 export * from "./hooks/useKeptPrevious";
 export * from "./hooks/useDebouncedValue";
 export * from "./hooks/useDataTableFilters";

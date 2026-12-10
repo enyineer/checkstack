@@ -4,7 +4,7 @@ import { render } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
 import { automationAccess } from "@checkstack/automation-common";
 
 // Snapshot the real module before mocking so it can be restored.
@@ -32,6 +32,7 @@ const MANAGE = ruleId(automationAccess.manage);
 function renderPage() {
   return render(
     <ToastProvider>
+      <ConfirmProvider>
       <MemoryRouter initialEntries={["/automations/a1/edit"]}>
         <Routes>
           <Route
@@ -40,6 +41,7 @@ function renderPage() {
           />
         </Routes>
       </MemoryRouter>
+      </ConfirmProvider>
     </ToastProvider>,
   );
 }

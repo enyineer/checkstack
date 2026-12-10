@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import {
   Card,
   CardHeader,
@@ -7,7 +7,7 @@ import {
   CardContent,
   CardFooter,
   Button,
-  useInitOnceForKey,
+  useEditorForm,
 } from "@checkstack/ui";
 import {
   MissingAccessNotice,
@@ -24,7 +24,7 @@ export interface StreamSystemLinksSettingsCardProps {
   /**
    * Seed-once discriminator (the stream id). The draft is seeded from
    * `savedSystemIds` exactly once per key and is NOT reset by background
-   * refetches of the same stream - see {@link useInitOnceForKey}. Load the
+   * refetches of the same stream - see {@link useEditorForm}. Load the
    * links query with `gcTime: 0` so a stale-while-revalidate entry cannot race
    * the one-shot seed.
    */
@@ -86,8 +86,12 @@ export function StreamSystemLinksSettingsCard({
   title = "Linked systems",
   description,
 }: StreamSystemLinksSettingsCardProps) {
-  const [draft, setDraft] = useState<string[]>([]);
-  useInitOnceForKey(savedSystemIds, streamKey, (ids) => setDraft(ids));
+  const { form: draft, setForm: setDraft } = useEditorForm<string[], string[]>({
+    data: savedSystemIds,
+    key: () => streamKey,
+    toForm: (ids) => ids,
+    initial: [],
+  });
 
   const dirty = isLinksDraftDirty({ draft, saved: savedSystemIds });
   const disabled = !canManage || saving;

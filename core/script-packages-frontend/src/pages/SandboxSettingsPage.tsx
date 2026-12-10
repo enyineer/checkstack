@@ -27,7 +27,7 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-  useInitOnceForKey,
+  useEditorForm,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -51,25 +51,22 @@ const SettingsContent: React.FC = () => {
     scriptSandboxAccess.manage,
   );
 
-  // gcTime: 0 so stale-while-revalidate never races the one-shot init below.
-  const policyQuery = client.getSandboxPolicy.useQuery(undefined, {
-    gcTime: 0,
-  });
   const setMutation = client.setSandboxPolicy.useMutation();
 
-  const [form, setForm] = React.useState<SandboxFormState>(SEED_FORM);
+  // Seeded once per persisted version. The mutation invalidates the query on
+  // success, so a fresh `dataUpdatedAt` re-seeds the form.
+  const {
+    form,
+    setForm,
+    isLoading: policyLoading,
+  } = useEditorForm({
+    useLoader: (options) => client.getSandboxPolicy.useQuery(undefined, options),
+    key: (_policy, { dataUpdatedAt }) => dataUpdatedAt,
+    toForm: policyToForm,
+    initial: SEED_FORM,
+  });
   const [error, setError] = React.useState<string | null>(null);
   const [saved, setSaved] = React.useState(false);
-
-  // Seed the editable form once per persisted version. The mutation invalidates
-  // the query on success → a fresh object identity re-seeds the form.
-  useInitOnceForKey(
-    policyQuery.data,
-    policyQuery.dataUpdatedAt,
-    (policy) => {
-      setForm(policyToForm(policy));
-    },
-  );
 
   if (accessLoading) return <LoadingSpinner />;
   if (!allowed) {
@@ -83,7 +80,7 @@ const SettingsContent: React.FC = () => {
   // Wait for the durable policy before showing the editor so a stored custom
   // policy never flashes the fail-closed SEED_FORM. `form` itself is never null
   // (it opens on the secure SEED_FORM and is re-seeded once the query resolves).
-  if (policyQuery.isLoading) return <LoadingSpinner />;
+  if (policyLoading) return <LoadingSpinner />;
 
   const patch = (next: Partial<SandboxFormState>) => {
     setSaved(false);

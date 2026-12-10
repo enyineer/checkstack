@@ -27,9 +27,8 @@ import {
   useToast,
   toastSuccess,
   IDELayout,
-  useInitOnceForKey,
-  useUnsavedChanges,
-  ConfirmationModal,
+  useEditorForm,
+  useUnsavedChangesGuard,
   createReferenceCompletionProvider,
   Alert,
   AlertIcon,
@@ -147,20 +146,37 @@ const HealthCheckIDEPageContent = () => {
       { enabled: configPlaneReader },
     );
 
-  // Fetch single configuration for edit mode.
-  //
-  // `gcTime: 0` is load-bearing: the form is seeded from this query
-  // exactly once via `useInitOnceForKey` below. Without it, reopening
-  // the editor after a save would synchronously serve the pre-save
-  // cached value (stale-while-revalidate) and the one-shot init would
-  // race the background refetch — deleted collectors would reappear
-  // until a hard refresh. See
-  // `docs/src/content/docs/frontend/query-invalidation.md` (Pillar 3).
-  const { data: existingConfig, isLoading: configLoading } =
-    healthCheckClient.getConfiguration.useQuery(
-      { id: configId ?? "" },
-      { enabled: isEditMode, gcTime: 0 },
-    );
+  // Load the configuration (edit mode) and own the form state. The editor
+  // seeds the form ONCE per healthcheck id: the configuration query is
+  // invalidated on every realtime `HEALTH_CHECK_RUN_COMPLETED` signal, and a
+  // background refetch must never wipe the user's in-progress edits. Its
+  // loader never serves a stale cache entry on reopen (`gcTime: 0`).
+  const editor = useEditorForm({
+    useLoader: (options) =>
+      healthCheckClient.getConfiguration.useQuery(
+        { id: configId ?? "" },
+        { ...options, enabled: isEditMode },
+      ),
+    key: (config) => config.id,
+    toForm: (config): EditorFormState => ({
+      name: config.name,
+      intervalSeconds: config.intervalSeconds,
+      strategyConfig: config.config,
+      collectors: config.collectors ?? [],
+    }),
+    initial: {
+      name: "",
+      intervalSeconds: 60,
+      strategyConfig: {},
+      collectors: [],
+    },
+  });
+  const {
+    data: existingConfig,
+    isLoading: configLoading,
+    form: formState,
+    setForm: setFormState,
+  } = editor;
 
   // Determine the active strategy ID
   const activeStrategyId = isEditMode
@@ -217,13 +233,6 @@ const HealthCheckIDEPageContent = () => {
 
   // --- Form State ---
 
-  const [formState, setFormState] = useState<EditorFormState>({
-    name: "",
-    intervalSeconds: 60,
-    strategyConfig: {},
-    collectors: [],
-  });
-
   // `?node=` opens the editor on a tree node (e.g. the Anomalies page's
   // "Edit settings" link lands on `anomaly-template:<configId>`).
   const [selectedNode, setSelectedNode] = useState<TreeNodeId>(
@@ -233,7 +242,9 @@ const HealthCheckIDEPageContent = () => {
   const [collectorsValidity, setCollectorsValidity] = useState<
     Record<string, boolean>
   >({});
-  const [isDirty, setIsDirty] = useState(false);
+  // The "create for these systems" selection is part of the unsaved surface
+  // too, but lives outside the form value.
+  const [systemsTouched, setSystemsTouched] = useState(false);
   const [selectedSystemIds, setSelectedSystemIds] = useState<string[]>(
     systemIdFromUrl ? [systemIdFromUrl] : [],
   );
@@ -303,29 +314,16 @@ const HealthCheckIDEPageContent = () => {
     assignmentEditor.assignments,
   ]);
 
-  // Initialize form from existing configuration (edit mode).
-  //
-  // CRITICAL: only ever runs once per healthcheck id. The configuration
-  // query is invalidated on every realtime `HEALTH_CHECK_RUN_COMPLETED`
-  // signal (see `SignalAutoInvalidator`), which would otherwise refetch
-  // and wipe the user's in-progress edits via a naive `[existingConfig]`
-  // dependency. Keying by `existingConfig.id` means the form only
-  // re-initialises when the user actually navigates to a different
-  // healthcheck — not on a background refetch of the same one.
-  useInitOnceForKey(existingConfig, existingConfig?.id, (config) => {
-    setFormState({
-      name: config.name,
-      intervalSeconds: config.intervalSeconds,
-      strategyConfig: config.config,
-      collectors: config.collectors ?? [],
-    });
-  });
-
-  // Unsaved-changes guard: native prompt on tab close / refresh (migrated from
-  // a hand-rolled `beforeunload` effect) plus an in-app navigation block, both
-  // from the shared hook so every editor behaves consistently.
-  const { isBlocked, confirmDiscard, cancelDiscard } = useUnsavedChanges({
-    isDirty,
+  // Unsaved-changes guard: native prompt on tab close / refresh plus an in-app
+  // navigation block, resolved through the shared confirm.
+  useUnsavedChangesGuard({
+    dirty: editor.dirty || systemsTouched,
+    prompt: {
+      title: "Discard unsaved changes?",
+      description:
+        "You have unsaved changes to this health check. Leaving now will discard them.",
+      confirmLabel: "Discard changes",
+    },
   });
 
   // --- Update Handlers ---
@@ -333,9 +331,8 @@ const HealthCheckIDEPageContent = () => {
   const updateField = useCallback(
     <K extends keyof EditorFormState>(field: K, value: EditorFormState[K]) => {
       setFormState((prev) => ({ ...prev, [field]: value }));
-      setIsDirty(true);
     },
-    [],
+    [setFormState],
   );
 
   const handleCollectorAdd = useCallback(
@@ -354,12 +351,11 @@ const HealthCheckIDEPageContent = () => {
         ...prev,
         collectors: [...prev.collectors, newEntry],
       }));
-      setIsDirty(true);
 
       // Select the new collector in the tree
       setSelectedNode(`collector:${newEntry.id}`);
     },
-    [availableCollectors],
+    [availableCollectors, setFormState],
   );
 
   const handleCollectorRemove = useCallback(
@@ -368,14 +364,13 @@ const HealthCheckIDEPageContent = () => {
         ...prev,
         collectors: prev.collectors.filter((c) => c.id !== collectorEntryId),
       }));
-      setIsDirty(true);
 
       // Navigate back to general if removing the selected collector
       if (selectedNode === `collector:${collectorEntryId}`) {
         setSelectedNode("general");
       }
     },
-    [selectedNode],
+    [selectedNode, setFormState],
   );
 
   const handleCollectorConfigChange = useCallback(
@@ -386,9 +381,8 @@ const HealthCheckIDEPageContent = () => {
           c.id === collectorEntryId ? { ...c, config } : c,
         ),
       }));
-      setIsDirty(true);
     },
-    [],
+    [setFormState],
   );
 
   const handleCollectorAssertionsChange = useCallback(
@@ -399,9 +393,8 @@ const HealthCheckIDEPageContent = () => {
           c.id === collectorEntryId ? { ...c, assertions } : c,
         ),
       }));
-      setIsDirty(true);
     },
-    [],
+    [setFormState],
   );
 
   const handleCollectorValidChange = useCallback(
@@ -598,7 +591,8 @@ const HealthCheckIDEPageContent = () => {
   const createMutation = healthCheckClient.createConfiguration.useMutation({
     toast: { fail: "Failed to create" },
     onSuccess: async (created) => {
-      setIsDirty(false);
+      editor.markSaved();
+      setSystemsTouched(false);
 
       // Fan-out: assign the new config to each selected system.
       if (selectedSystemIds.length > 0 && created?.id) {
@@ -657,7 +651,8 @@ const HealthCheckIDEPageContent = () => {
     onSuccess: () => {
       // Clear dirty first, then navigate next tick so the unsaved-changes guard
       // (now a router blocker) doesn't intercept the post-save redirect.
-      setIsDirty(false);
+      editor.markSaved();
+      setSystemsTouched(false);
       setTimeout(() => navigate(resolveRoute(healthcheckRoutes.routes.config)), 0);
     },
   });
@@ -888,7 +883,7 @@ const HealthCheckIDEPageContent = () => {
               selectedSystemIds={selectedSystemIds}
               onSystemsChange={(ids) => {
                 setSelectedSystemIds(ids);
-                setIsDirty(true);
+                setSystemsTouched(true);
               }}
               previewEnvironments={previewEnvironments}
               previewEnvironmentId={previewEnvironmentId}
@@ -922,16 +917,6 @@ const HealthCheckIDEPageContent = () => {
         }
         issues={validationIssues}
         onIssueClick={(nodeId) => setSelectedNode(nodeId as TreeNodeId)}
-      />
-      <ConfirmationModal
-        isOpen={isBlocked}
-        onClose={cancelDiscard}
-        onConfirm={confirmDiscard}
-        title="Discard unsaved changes?"
-        message="You have unsaved changes to this health check. Leaving now will discard them."
-        confirmText="Discard changes"
-        cancelText="Keep editing"
-        variant="warning"
       />
     </PageLayout>
   );

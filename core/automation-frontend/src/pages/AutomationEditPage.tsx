@@ -16,7 +16,9 @@ import {
   AutomationApi,
   automationAccess,
   automationRoutes,
+  type Automation,
   type AutomationDefinition,
+  type AutomationTemplate,
   type Trigger,
 } from "@checkstack/automation-common";
 import {
@@ -41,9 +43,8 @@ import {
   AlertDescription,
   Toggle,
   useToast,
-  useInitOnceForKey,
-  useUnsavedChanges,
-  ConfirmationModal,
+  useEditorForm,
+  useUnsavedChangesGuard,
   Tabs,
   TabPanel,
   toastError,
@@ -94,6 +95,66 @@ const STARTER_DEFINITION: AutomationDefinition = {
 };
 
 type EditTab = "visual" | "yaml";
+
+/** What seeds the editor: a stored automation or a curated template. */
+type AutomationSeed =
+  | { kind: "automation"; automation: Automation }
+  | { kind: "template"; template: AutomationTemplate };
+
+interface AutomationFormState {
+  name: string;
+  description: string;
+  group: string;
+  runAsApplicationId: string;
+  statusEnabled: boolean;
+  definition: AutomationDefinition;
+}
+
+const DEFAULT_FORM: AutomationFormState = {
+  name: "",
+  description: "",
+  group: "",
+  runAsApplicationId: "",
+  statusEnabled: true,
+  definition: STARTER_DEFINITION,
+};
+
+/**
+ * Stored definitions (seeded defaults, GitOps, hand-written YAML) may carry
+ * triggers/actions without an `id`. The runtime derives those ids on the fly,
+ * but the editor must materialize them eagerly so they show immediately rather
+ * than appearing blank until the field is focused. Both helpers preserve
+ * existing ids and only fill blanks, so this is idempotent and matches how
+ * STARTER_DEFINITION is seeded.
+ */
+function normalizeDefinition(definition: AutomationDefinition): AutomationDefinition {
+  return {
+    ...definition,
+    triggers: assignDefaultTriggerIds(definition.triggers),
+    actions: assignDefaultIds(definition.actions, new Set()),
+  };
+}
+
+function seedToForm(seed: AutomationSeed): AutomationFormState {
+  if (seed.kind === "automation") {
+    const a = seed.automation;
+    return {
+      name: a.name,
+      description: a.description ?? "",
+      group: a.group ?? "",
+      runAsApplicationId: a.runAs ?? "",
+      statusEnabled: a.status === "enabled",
+      definition: normalizeDefinition(a.definition),
+    };
+  }
+  const { definition } = seed.template;
+  return {
+    ...DEFAULT_FORM,
+    name: definition.name,
+    description: definition.description ?? "",
+    definition: normalizeDefinition(definition),
+  };
+}
 
 /**
  * Full editor for an automation. Visual ↔ YAML tab switcher; both tabs
@@ -161,79 +222,6 @@ const AutomationEditContent: React.FC = () => {
   // `canManage` is derived from the fused mutation gates below (create for new,
   // update-idParam for existing) AND the GitOps lock - see after the mutations.
 
-  const loadQuery = client.getAutomation.useQuery(
-    { id: automationId ?? "" },
-    { enabled: !isNew, gcTime: 0 },
-  );
-
-  // Top-level form state.
-  const [name, setName] = React.useState("");
-  const [description, setDescription] = React.useState("");
-  // Empty string means "Ungrouped" — sent as `null` on save to clear it.
-  const [group, setGroup] = React.useState("");
-  // Service account (Application id) the automation runs as. Empty means
-  // "not chosen yet" — save is blocked until one is selected.
-  const [runAsApplicationId, setRunAsApplicationId] = React.useState("");
-  const [statusEnabled, setStatusEnabled] = React.useState(true);
-  // Owning team — create mode only. null means global (no team owner).
-  const [ownerTeamId, setOwnerTeamId] = React.useState<string | null>(null);
-  // Inline error for team-create failures (e.g. OWNER_TEAM_REQUIRED).
-  const [ownerTeamError, setOwnerTeamError] = React.useState<string | null>(
-    null,
-  );
-
-  // Existing group values for the picker's "pick existing" suggestions.
-  const groupsQuery = client.listAutomationGroups.useQuery();
-  const groupSuggestions = groupsQuery.data?.groups ?? [];
-  const [definition, setDefinition] =
-    React.useState<AutomationDefinition>(STARTER_DEFINITION);
-  const [yamlText, setYamlText] = React.useState<string>(() =>
-    stringifyYaml(STARTER_DEFINITION),
-  );
-  const [tab, setTab] = React.useState<EditTab>("visual");
-  const [validationErrors, setValidationErrors] = React.useState<
-    Array<{ path: Array<string | number>; message: string }>
-  >([]);
-
-  // Unsaved-changes tracking. Flipped true by any user edit (see `markDirty`),
-  // reset when the form is (re)seeded from a record/template and after a save.
-  // Drives the shared `useUnsavedChanges` guard below.
-  const [isDirty, setIsDirty] = React.useState(false);
-  const markDirty = React.useCallback(() => setIsDirty(true), []);
-
-  // Seed local form state from the loaded automation, once per record.
-  // `useInitOnceForKey` seeds during render (not in an effect), so it survives
-  // StrictMode's double-mount even when the query resolves from a warm cache on
-  // reopen, and ignores background refetches of the same record so in-progress
-  // edits are not clobbered. `isFetchedAfterMount` keeps it to genuinely fresh
-  // data rather than a stale cache entry served instantly on mount.
-  useInitOnceForKey(
-    loadQuery.isFetchedAfterMount ? loadQuery.data : undefined,
-    loadQuery.data?.id,
-    (a) => {
-      // Stored definitions (seeded defaults, GitOps, hand-written YAML) may
-      // carry triggers/actions without an `id`. The runtime derives those ids
-      // on the fly, but the editor must materialize them eagerly so they show
-      // immediately rather than appearing blank until the field is focused.
-      // Both helpers preserve existing ids and only fill blanks, so this is
-      // idempotent and matches how STARTER_DEFINITION is seeded.
-      const normalized: AutomationDefinition = {
-        ...a.definition,
-        triggers: assignDefaultTriggerIds(a.definition.triggers),
-        actions: assignDefaultIds(a.definition.actions, new Set()),
-      };
-      setName(a.name);
-      setDescription(a.description ?? "");
-      setGroup(a.group ?? "");
-      setRunAsApplicationId(a.runAs ?? "");
-      setStatusEnabled(a.status === "enabled");
-      setDefinition(normalized);
-      setYamlText(stringifyYaml(normalized));
-      // Seeding from the stored record is not a user edit.
-      setIsDirty(false);
-    },
-  );
-
   // Template seeding (new automations only): `/automations/new/blank?template=<id>`
   // pre-fills the editor from a curated example template. The template's
   // `definition` seeds the canonical state once; the operator still picks a
@@ -247,21 +235,82 @@ const AutomationEditContent: React.FC = () => {
   const selectedTemplate = templateId
     ? templatesQuery.data?.items.find((t) => t.id === templateId)
     : undefined;
-  useInitOnceForKey(
-    templatesQuery.isFetchedAfterMount ? selectedTemplate : undefined,
-    selectedTemplate?.id,
-    (template) => {
-      const normalized: AutomationDefinition = {
-        ...template.definition,
-        triggers: assignDefaultTriggerIds(template.definition.triggers),
-        actions: assignDefaultIds(template.definition.actions, new Set()),
+
+  // The editor form: seeded ONCE per record (or per template), so a background
+  // refetch never clobbers in-progress edits. `isFetchedAfterMount` keeps it to
+  // genuinely fresh data rather than a stale cache entry served on mount.
+  const editor = useEditorForm<AutomationSeed, AutomationFormState>({
+    useLoader: (options) => {
+      const query = client.getAutomation.useQuery(
+        { id: automationId ?? "" },
+        { ...options, enabled: !isNew },
+      );
+      return {
+        data:
+          query.isFetchedAfterMount && query.data
+            ? { kind: "automation", automation: query.data }
+            : undefined,
+        isLoading: query.isLoading,
+        isError: query.isError,
+        error: query.error,
+        refetch: query.refetch,
       };
-      setName(template.definition.name);
-      setDescription(template.definition.description ?? "");
-      setDefinition(normalized);
-      setYamlText(stringifyYaml(normalized));
     },
+    data:
+      templatesQuery.isFetchedAfterMount && selectedTemplate
+        ? { kind: "template", template: selectedTemplate }
+        : undefined,
+    key: (seed) =>
+      seed.kind === "automation"
+        ? seed.automation.id
+        : `template:${seed.template.id}`,
+    toForm: seedToForm,
+    initial: DEFAULT_FORM,
+  });
+  const loadQuery = {
+    data: editor.data?.kind === "automation" ? editor.data.automation : undefined,
+    isLoading: editor.isLoading,
+    isError: editor.isError,
+    error: editor.error,
+    refetch: editor.refetch,
+  };
+
+  // Top-level form state.
+  const { name, description, group, runAsApplicationId, statusEnabled, definition } =
+    editor.form;
+  const setName = (value: string) => editor.patch({ name: value });
+  const setDescription = (value: string) => editor.patch({ description: value });
+  // Empty string means "Ungrouped" — sent as `null` on save to clear it.
+  const setGroup = (value: string) => editor.patch({ group: value });
+  // Service account (Application id) the automation runs as. Empty means
+  // "not chosen yet" — save is blocked until one is selected.
+  const setRunAsApplicationId = (value: string) =>
+    editor.patch({ runAsApplicationId: value });
+  const setStatusEnabled = (value: boolean) =>
+    editor.patch({ statusEnabled: value });
+  const setDefinition = (value: AutomationDefinition) =>
+    editor.patch({ definition: value });
+  // Owning team — create mode only. null means global (no team owner).
+  const [ownerTeamId, setOwnerTeamId] = React.useState<string | null>(null);
+  // Inline error for team-create failures (e.g. OWNER_TEAM_REQUIRED).
+  const [ownerTeamError, setOwnerTeamError] = React.useState<string | null>(
+    null,
   );
+
+  // Existing group values for the picker's "pick existing" suggestions.
+  const groupsQuery = client.listAutomationGroups.useQuery();
+  const groupSuggestions = groupsQuery.data?.groups ?? [];
+  const [yamlText, setYamlText] = React.useState<string>(() =>
+    stringifyYaml(STARTER_DEFINITION),
+  );
+  const [tab, setTab] = React.useState<EditTab>("visual");
+  const [validationErrors, setValidationErrors] = React.useState<
+    Array<{ path: Array<string | number>; message: string }>
+  >([]);
+
+  // Edits outside the form value (the owning team on create, raw YAML text)
+  // count as unsaved too; they are tracked as a touched flag.
+  const [sideDirty, setSideDirty] = React.useState(false);
 
   // Keep the YAML mirror in sync with definition while the visual editor
   // is active — the YAML tab needs a non-stale starting point when the
@@ -352,7 +401,8 @@ const AutomationEditContent: React.FC = () => {
       // Saved: clear the dirty flag, then redirect on the next tick so the
       // unsaved-changes guard has committed `isDirty = false` and doesn't
       // block the post-create navigation.
-      setIsDirty(false);
+      editor.markSaved();
+      setSideDirty(false);
       setTimeout(() => {
         navigate(
           resolveRoute(automationRoutes.routes.edit, { automationId: data.id }),
@@ -375,7 +425,8 @@ const AutomationEditContent: React.FC = () => {
     toast: { ok: (data) => `Saved ${data.name}`, fail: "Failed to save automation" },
     gateInput: !isNew && automationId ? { id: automationId } : undefined,
     onSuccess: () => {
-      setIsDirty(false);
+      editor.markSaved();
+      setSideDirty(false);
     },
   });
 
@@ -587,8 +638,14 @@ const AutomationEditContent: React.FC = () => {
 
   // Unsaved-changes guard: native prompt on tab close / refresh and an in-app
   // confirm on navigation while there are pending edits.
-  const { isBlocked, confirmDiscard, cancelDiscard } = useUnsavedChanges({
-    isDirty,
+  useUnsavedChangesGuard({
+    dirty: editor.dirty || sideDirty,
+    prompt: {
+      title: "Discard unsaved changes?",
+      description:
+        "You have unsaved changes to this automation. Leaving now will discard them.",
+      confirmLabel: "Discard changes",
+    },
   });
 
   return (
@@ -690,7 +747,6 @@ const AutomationEditContent: React.FC = () => {
                   value={name}
                   onChange={(next) => {
                     setName(next);
-                    markDirty();
                   }}
                   error={nameError}
                   showError={visibility.isVisible(FIELD_KEYS.name)}
@@ -705,7 +761,6 @@ const AutomationEditContent: React.FC = () => {
                     value={description}
                     onChange={(e) => {
                       setDescription(e.target.value);
-                      markDirty();
                     }}
                     disabled={!canManage}
                     placeholder="Optional"
@@ -718,7 +773,6 @@ const AutomationEditContent: React.FC = () => {
                     value={group}
                     onValueChange={(next) => {
                       setGroup(next);
-                      markDirty();
                     }}
                     suggestions={groupSuggestions}
                     disabled={!canManage}
@@ -731,7 +785,6 @@ const AutomationEditContent: React.FC = () => {
                   value={runAsApplicationId}
                   onValueChange={(next) => {
                     setRunAsApplicationId(next);
-                    markDirty();
                   }}
                   disabled={!canManage}
                   showError={showRunAsError}
@@ -744,7 +797,7 @@ const AutomationEditContent: React.FC = () => {
                     onChange={(id) => {
                       setOwnerTeamId(id);
                       setOwnerTeamError(null);
-                      markDirty();
+                      setSideDirty(true);
                     }}
                     allowGlobal={allowGlobal}
                     disabled={!canManage}
@@ -757,7 +810,6 @@ const AutomationEditContent: React.FC = () => {
                     checked={statusEnabled}
                     onCheckedChange={(next) => {
                       setStatusEnabled(next);
-                      markDirty();
                     }}
                     disabled={!canManage}
                     aria-label="Enable automation"
@@ -772,7 +824,6 @@ const AutomationEditContent: React.FC = () => {
                         ...definition,
                         mode: value as AutomationDefinition["mode"],
                       });
-                      markDirty();
                     }}
                     disabled={!canManage}
                   >
@@ -803,7 +854,6 @@ const AutomationEditContent: React.FC = () => {
                         concurrency_scope:
                           value === "context_key" ? "context_key" : "automation",
                       });
-                      markDirty();
                     }}
                     disabled={!canManage}
                   >
@@ -829,7 +879,6 @@ const AutomationEditContent: React.FC = () => {
                         ...definition,
                         max_runs: Math.max(1, Number(e.target.value)),
                       });
-                      markDirty();
                     }}
                     disabled={!canManage}
                   />
@@ -866,7 +915,6 @@ const AutomationEditContent: React.FC = () => {
                   value={definition}
                   onChange={(next) => {
                     setDefinition(next);
-                    markDirty();
                   }}
                   disabled={!canManage}
                   automationId={isNew ? undefined : automationId}
@@ -880,7 +928,7 @@ const AutomationEditContent: React.FC = () => {
                       value={yamlText}
                       onChange={(next) => {
                         setYamlText(next);
-                        markDirty();
+                        setSideDirty(true);
                       }}
                       language="yaml"
                       minHeight="520px"
@@ -894,16 +942,6 @@ const AutomationEditContent: React.FC = () => {
           </div>
         </div>
       )}
-      <ConfirmationModal
-        isOpen={isBlocked}
-        onClose={cancelDiscard}
-        onConfirm={confirmDiscard}
-        title="Discard unsaved changes?"
-        message="You have unsaved changes to this automation. Leaving now will discard them."
-        confirmText="Discard changes"
-        cancelText="Keep editing"
-        variant="warning"
-      />
       {automationId && !isNew && (
         <EventCheckDialog
           open={eventCheckOpen}
