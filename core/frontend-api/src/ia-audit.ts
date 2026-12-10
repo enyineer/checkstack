@@ -4,9 +4,6 @@
  * `.claude/rules/ia-placement.md` for the contract it enforces.
  */
 import {
-  SETTINGS_GROUP_META,
-  SETTINGS_ROOT_PATH,
-  type SettingsGroup,
   isExemptPlacement,
   isIaNodeId,
   isNodePlacement,
@@ -19,9 +16,16 @@ import {
   resolveAppRoute,
   type AppRoute,
 } from "./plugin-registry";
+import { resolvePluginRoutes } from "./resolve-plugin-routes";
 
+/**
+ * What the compiler now enforces and this audit therefore no longer checks:
+ * every route declares `ia` (required on `RouteSpec`), only a listed placement
+ * has an `icon`, a mount is one of the reserved nouns (typed), a local
+ * `parentRoute` names a route of the same call, and a settings page's route is
+ * synthesized from its descriptor (so its section cannot disagree).
+ */
 export type IaGapKind =
-  | "missing-ia"
   | "unknown-parent-node"
   | "unknown-parent-route"
   | "parent-cycle"
@@ -31,9 +35,7 @@ export type IaGapKind =
   | "invalid-mount"
   | "orphan-config-path"
   | "not-sentence-case"
-  | "empty-label"
-  | "nav-without-listed"
-  | "settings-group-mismatch";
+  | "empty-label";
 
 export interface IaGap {
   kind: IaGapKind;
@@ -92,27 +94,16 @@ function auditRoutePlacement({
   knownRouteIds,
   sentenceCaseAllowlist,
   configPathAllowlist,
-  declaredIa,
-  navIcon,
 }: {
   route: AppRoute;
   knownRouteIds: ReadonlySet<string>;
   sentenceCaseAllowlist: readonly string[];
   configPathAllowlist: ReadonlySet<string>;
-  declaredIa: boolean;
-  navIcon: boolean;
 }): IaGap[] {
   const gaps: IaGap[] = [];
   const base = { pluginId: route.pluginId, routeId: route.id };
   const ia = route.ia;
 
-  if (!declaredIa || ia === undefined) {
-    gaps.push({
-      ...base,
-      kind: "missing-ia",
-      message: `route "${route.id}" (${route.fullPath}) declares no ia placement in its *-common routes`,
-    });
-  }
   if (isNodePlacement(ia) && !isIaNodeId(ia.parent)) {
     gaps.push({
       ...base,
@@ -143,14 +134,6 @@ function auditRoutePlacement({
         message: `route "${route.id}" label "${ia.label}" is not sentence case`,
       });
     }
-  }
-  const listed = isNodePlacement(ia) && ia.listed !== false;
-  if (navIcon && !listed) {
-    gaps.push({
-      ...base,
-      kind: "nav-without-listed",
-      message: `route "${route.id}" sets nav.icon but is not a listed child (ia.parent with listed !== false)`,
-    });
   }
   const violation = mountViolation({
     pluginId: route.pluginId,
@@ -209,24 +192,18 @@ export function auditIaPlacement({
   plugins,
   sentenceCaseAllowlist = DEFAULT_SENTENCE_CASE_ALLOWLIST,
   configPathAllowlist = [],
-  settingsPages = [],
 }: {
   plugins: readonly FrontendPlugin[];
   sentenceCaseAllowlist?: readonly string[];
   configPathAllowlist?: readonly string[];
-  /** Settings page descriptors; each one's group must match its route's IA section. */
-  settingsPages?: readonly SettingsPagePlacement[];
 }): IaGap[] {
   const gaps: IaGap[] = [];
   const registered: AppRoute[] = [];
-  const entries: { route: AppRoute; declaredIa: boolean; navIcon: boolean }[] =
-    [];
+  const entries: { route: AppRoute }[] = [];
 
   for (const plugin of plugins) {
-    const incoming = (plugin.routes ?? []).map((route) => ({
+    const incoming = resolvePluginRoutes({ plugin, plugins }).map((route) => ({
       route: resolveAppRoute(route),
-      declaredIa: route.route.ia !== undefined,
-      navIcon: route.nav?.icon !== undefined,
     }));
     for (const conflict of findRouteConflicts({
       existing: registered,
@@ -250,47 +227,6 @@ export function auditIaPlacement({
       }),
     );
   }
-  gaps.push(
-    ...findCycles({ routes: registered }),
-    ...auditSettingsGroups({ pages: settingsPages, routes: registered }),
-  );
-  return gaps;
-}
-
-/** The parts of a settings page descriptor the group check reads. */
-export interface SettingsPagePlacement {
-  pluginId: string;
-  id: string;
-  label: string;
-  group: SettingsGroup;
-}
-
-/**
- * The settings menu groups pages by the descriptor's `group`, while
- * breadcrumbs and the sidebar follow the route's `ia.parent`. Both say where
- * the page lives, so they must agree, or the menu and the breadcrumb name
- * different sections.
- */
-export function auditSettingsGroups({
-  pages,
-  routes,
-}: {
-  pages: readonly SettingsPagePlacement[];
-  routes: readonly AppRoute[];
-}): IaGap[] {
-  const gaps: IaGap[] = [];
-  for (const page of pages) {
-    const path = `${SETTINGS_ROOT_PATH}/${page.id}`;
-    const route = routes.find((candidate) => candidate.path === path);
-    if (!route?.ia || !isNodePlacement(route.ia)) continue;
-    const expected = SETTINGS_GROUP_META[page.group].iaNode;
-    if (route.ia.parent === expected) continue;
-    gaps.push({
-      kind: "settings-group-mismatch",
-      pluginId: page.pluginId,
-      routeId: route.id,
-      message: `Settings page "${page.label}" is in the "${page.group}" menu group, but its route ${path} is placed under ${route.ia.parent}. Set the same section in both.`,
-    });
-  }
+  gaps.push(...findCycles({ routes: registered }));
   return gaps;
 }

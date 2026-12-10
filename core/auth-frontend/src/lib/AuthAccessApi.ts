@@ -1,12 +1,16 @@
 import { AccessApi, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { useAccessRules } from "../hooks/useAccessRules";
+import { useGatePrincipal as useGatePrincipalHook } from "../hooks/useGatePrincipal";
 import {
+  evaluateGate,
   isAccessRuleSatisfied,
   isUsableGateSatisfied,
   planUsableGate,
   resolveProcedureGate,
   type AccessRule,
+  type Gate,
+  type GatePrincipal,
   type ProcedureWithMeta,
   type ResourceType,
 } from "@checkstack/common";
@@ -120,56 +124,21 @@ export class AuthAccessApi implements AccessApi {
     return this.useTypeSurface(gate.accessRule, gate.objectType, gate.parentType);
   }
 
-  useRouteAccess({
-    accessRule,
-    manageCapability,
-  }: {
-    accessRule?: AccessRule;
-    manageCapability?: { objectType: ResourceType; parentType?: ResourceType };
-  }): { loading: boolean; allowed: boolean } {
-    // Every hook below is called UNCONDITIONALLY so the hook count is identical
-    // on every render, whatever `accessRule`/`manageCapability` are. This guard
-    // is reused as the URL changes (React reconciles it in place rather than
-    // remounting), so branching the hook calls would trip "Rendered fewer/more
-    // hooks than expected".
+  useGatePrincipal(): { loading: boolean; principal: GatePrincipal } {
     // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
-    const rulesState = useAccessRules();
-    const { accessRules, loading: rulesLoading, isAuthenticated } = rulesState;
+    return useGatePrincipalHook();
+  }
+
+  useGateAccess(gate: Gate): { loading: boolean; allowed: boolean } {
+    // One shared principal, so the hook count is the same whatever the gate
+    // is (the route guard is reused as the URL changes). Gates only add ways
+    // in, so a gate satisfied by the facts loaded so far is final.
     // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
-    const authClient = usePluginClient(AuthApi);
-
-    const globalAllowed =
-      accessRule === undefined
-        ? true
-        : isAccessRuleSatisfied(accessRules, accessRule);
-
-    // Anonymous callers never fetch: the procedure is authenticated-only (a
-    // guest holds no team grants), so calling it would just 401.
-    const { data, isLoading } = authClient.myManageableTypes.useQuery(
-      {},
-      {
-        enabled:
-          manageCapability !== undefined &&
-          !rulesLoading &&
-          !globalAllowed &&
-          isAuthenticated,
-      },
-    );
-
-    // A route with a rule still resolving: wait. (No rule => nothing to load.)
-    if (accessRule !== undefined && rulesLoading) {
-      return { loading: true, allowed: false };
+    const { loading, principal } = useGatePrincipalHook();
+    if (evaluateGate({ gate, principal })) {
+      return { loading: false, allowed: true };
     }
-    if (globalAllowed) return { loading: false, allowed: true };
-    if (manageCapability === undefined) {
-      return { loading: false, allowed: false };
-    }
-    const types = new Set(data?.types);
-    const allowed =
-      types.has(manageCapability.objectType) ||
-      (manageCapability.parentType !== undefined &&
-        types.has(manageCapability.parentType));
-    return { loading: isLoading, allowed };
+    return { loading, allowed: false };
   }
 
   useResourceAccess({
@@ -255,8 +224,7 @@ export class AuthAccessApi implements AccessApi {
     // affects the hook count below.
     const gate = resolveProcedureGate({ procedure, input });
 
-    // Every hook is called UNCONDITIONALLY (stable hook count across renders,
-    // like `useRouteAccess`); each team-derived query is gated to its own mode
+    // Every hook is called UNCONDITIONALLY (stable hook count across renders); each team-derived query is gated to its own mode
     // via `enabled`, so exactly the relevant one fetches - and only when the
     // global RBAC path hasn't already granted access. Anonymous callers never
     // fetch: these procedures are authenticated-only.

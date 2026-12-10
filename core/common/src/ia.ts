@@ -1,3 +1,5 @@
+import type { LucideIconName } from "./icons";
+
 /**
  * Information architecture (IA) of the Checkstack app, as data.
  *
@@ -83,43 +85,76 @@ export interface IaSection {
   keywords?: readonly string[];
 }
 
+/** Fields every non-exempt placement carries. */
+interface IaPlacementCommon {
+  /** Glossary name, sentence case. Used by breadcrumbs, nav and palette. */
+  label: string;
+  /** Palette and settings-search synonyms. */
+  keywords?: readonly string[];
+  /** Searchable sub-features (tabs) of this page. */
+  sections?: readonly IaSection[];
+}
+
 /**
- * Where a route sits in the IA. Exactly one of three shapes:
- *  - `parent`: the route is a page under an IA node (a level-1 node or a
- *    settings section). `listed` (default true) shows it as a child entry in
- *    the sidebar / settings nav.
+ * Where a route sits in the IA. Exactly one of four shapes:
+ *  - `parent`, listed (the default): the route is a page under an IA node (a
+ *    level-1 node or a settings section) and appears as a child entry in the
+ *    sidebar / settings nav. `icon` is its Lucide icon there.
+ *  - `parent` with `listed: false`: a page under the node that is not an entry
+ *    of its own (a section URL of a listed page). It has no icon: only listed
+ *    entries are drawn.
  *  - `parentRoute`: the route is a child page of another route (a detail or
  *    create page). Its breadcrumb runs through that route. Never listed.
  *  - `exempt`: the route is outside the app IA (public pages, sign-in flows).
+ *
+ * `TParentRoute` is what a route may name as its parent: a resolved
+ * placement (what a `RouteDefinition` carries) names the parent's route id;
+ * the spec you write in `createRoutes` names a local route key or another
+ * route (see {@link IaPlacementSpec}).
  */
-export type IaPlacement =
-  | {
+export type IaPlacement<TParentRoute = string> =
+  | (IaPlacementCommon & {
       /** A level-1 node or a settings section. */
       parent: IaNodeId;
-      /** Glossary name, sentence case. Used by breadcrumbs, nav and palette. */
-      label: string;
       /** Order among siblings (lower first, default 0). */
       order?: number;
       /** Shown as a child entry (sidebar or settings nav). Default true. */
-      listed?: boolean;
-      /** Palette and settings-search synonyms. */
-      keywords?: readonly string[];
-      /** Searchable sub-features (tabs) of this page. */
-      sections?: readonly IaSection[];
-    }
-  | {
-      /** Qualified route id of the parent page, e.g. `"catalog.home"`. */
-      parentRoute: string;
-      /** Static label; a page may override it at runtime. */
-      label: string;
-      keywords?: readonly string[];
-      sections?: readonly IaSection[];
-    }
+      listed?: true;
+      /** Lucide icon of the entry (sidebar rail, landing cards). */
+      icon: LucideIconName;
+    })
+  | (IaPlacementCommon & {
+      parent: IaNodeId;
+      order?: number;
+      listed: false;
+      icon?: never;
+    })
+  | (IaPlacementCommon & {
+      /**
+       * The parent page: a local route key (a key of the same `createRoutes`
+       * call, checked by the compiler) or the route itself when it lives in
+       * another call or plugin (`catalogRoutes.routes.systemDetail`).
+       */
+      parentRoute: TParentRoute;
+    })
   | {
       exempt: "public" | "auth-flow";
       /** Why the route is outside the app IA. */
       reason: string;
     };
+
+/** A route named by object (its id is what is stored). */
+export interface IaRouteRef {
+  readonly id: string;
+}
+
+/**
+ * The placement you write in a route spec: `parentRoute` is a local key of
+ * the same `createRoutes` call (`TKey`) or a {@link IaRouteRef}.
+ */
+export type IaPlacementSpec<TKey extends string = string> = IaPlacement<
+  TKey | IaRouteRef
+>;
 
 /** The node-parent shape of {@link IaPlacement}. */
 export type IaNodePlacement = Extract<IaPlacement, { parent: IaNodeId }>;
@@ -187,7 +222,7 @@ export function iaNodeLanding(id: IaNodeId): string | undefined {
  * co-mounted plugins are caught by the frontend registry (duplicate path) and
  * by `check:ia`.
  */
-export const RESERVED_MOUNTS: Readonly<Record<string, readonly string[]>> = {
+export const RESERVED_MOUNTS = {
   "/systems": ["catalog", "dependency", "healthcheck", "incident", "maintenance"],
   "/monitors": [],
   "/health-checks": ["healthcheck"],
@@ -224,7 +259,26 @@ export const RESERVED_MOUNTS: Readonly<Record<string, readonly string[]>> = {
     "triage",
     "usage-reporting",
   ],
-};
+} as const satisfies Readonly<Record<string, readonly string[]>>;
+
+/** The flat nouns of {@link RESERVED_MOUNTS} that list plugin `P`. */
+type ReservedMountOf<P extends string> = {
+  [M in keyof typeof RESERVED_MOUNTS]: P extends (typeof RESERVED_MOUNTS)[M][number]
+    ? M
+    : never;
+}[keyof typeof RESERVED_MOUNTS];
+
+/**
+ * Where plugin `P` may mount its routes: its default `/<P>` (or a path under
+ * it) or a flat noun reserved for it in {@link RESERVED_MOUNTS} (or a path
+ * under that). Anything else is a type error in `createRoutes`; the runtime
+ * check ({@link mountViolation}) stays for callers that build mounts as data.
+ */
+export type MountOf<P extends string> =
+  | `/${P}`
+  | `/${P}/${string}`
+  | ReservedMountOf<P>
+  | `${ReservedMountOf<P>}/${string}`;
 
 /** First path segment of an absolute path, with its leading slash (`/a/b` -> `/a`). */
 function firstSegment(path: string): string {
@@ -251,7 +305,9 @@ export function mountViolation({
     return `mount "${mount}" must not end with "/"`;
   }
   const head = firstSegment(mount);
-  const owners = RESERVED_MOUNTS[head];
+  const owners = (
+    RESERVED_MOUNTS as Readonly<Record<string, readonly string[]>>
+  )[head];
   if (owners !== undefined) {
     // A reserved noun wins even over a plugin whose id happens to equal it.
     return owners.includes(pluginId)
@@ -260,4 +316,22 @@ export function mountViolation({
   }
   if (head === `/${pluginId}`) return undefined;
   return `plugin "${pluginId}" may not mount at "${mount}": only its default "/${pluginId}" or a reserved noun listed for it in RESERVED_MOUNTS (core/common/src/ia.ts)`;
+}
+
+/** What {@link navAnchor} accepts besides an IA node id: a route or a settings page. */
+export type NavAnchorTarget =
+  | { readonly id: string; readonly sections?: undefined }
+  | { readonly id: string; readonly sections: readonly unknown[] };
+
+/**
+ * The `data-tour` anchor of a sidebar entry, for tour steps
+ * (`anchor: navAnchor(IaNodes.systems)`). Pass an IA node id for the node's
+ * rail entry, a route for a listed child entry, or a settings page descriptor
+ * for its entry in the settings nav. The shell stamps the same strings on the
+ * elements, so a step cannot point at a name that does not exist.
+ */
+export function navAnchor(target: IaNodeId | NavAnchorTarget): string {
+  if (typeof target === "string") return `nav:node:${target}`;
+  if (target.sections !== undefined) return `nav:settings:${target.id}`;
+  return `nav:route:${target.id}`;
 }

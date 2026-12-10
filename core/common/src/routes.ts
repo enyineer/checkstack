@@ -1,4 +1,9 @@
-import { mountViolation, type IaPlacement } from "./ia";
+import {
+  mountViolation,
+  type IaPlacement,
+  type IaPlacementSpec,
+  type MountOf,
+} from "./ia";
 
 /**
  * Route definition with path and extracted parameters.
@@ -18,7 +23,12 @@ export interface RouteDefinition<TParams extends string = string> {
    * routes moves every link that resolves them.
    */
   fullPath: string;
-  /** Where the route sits in the app IA (see `./ia.ts`). */
+  /**
+   * Where the route sits in the app IA (see `./ia.ts`). Always set for routes
+   * declared with `createRoutes` (the spec requires it); a route synthesized
+   * from a settings section that another plugin contributes is placed by the
+   * registry, once the page it is contributed to is known.
+   */
   ia?: IaPlacement;
   /**
    * Absolute OLD paths (using the same param names) that permanently redirect
@@ -29,13 +39,14 @@ export interface RouteDefinition<TParams extends string = string> {
 }
 
 /**
- * A route declared as an object: its path plus IA placement and the old paths
- * that redirect to it. A bare string is shorthand for `{ path }` (kept for
- * compatibility; `check:ia` fails until `ia` is provided).
+ * A route declared as an object: its path, its place in the IA (required) and
+ * the old paths that redirect to it. `TKey` is the set of route keys of the
+ * same `createRoutes` call, so a `parentRoute` that names a sibling is
+ * checked by the compiler.
  */
-export interface RouteSpec {
+export interface RouteSpec<TKey extends string = string> {
   path: string;
-  ia?: IaPlacement;
+  ia: IaPlacementSpec<TKey>;
   legacy?: readonly string[];
 }
 
@@ -63,12 +74,8 @@ type ExtractParams<T extends string> =
       ? Param
       : never;
 
-/** The path literal of a route entry (string shorthand or `RouteSpec`). */
-type PathOf<T> = T extends string
-  ? T
-  : T extends { path: infer P extends string }
-    ? P
-    : string;
+/** The path literal of a route spec. */
+type PathOf<T> = T extends { path: infer P extends string } ? P : string;
 
 /** Extract `:param` names from a path at runtime. */
 export function extractRouteParams(path: string): string[] {
@@ -101,14 +108,95 @@ export function joinRoutePath({
     : joined;
 }
 
+/** Resolve the `parentRoute` of a spec to a route id (a local key gets the plugin prefix). */
+function resolveIaSpec({
+  pluginId,
+  routeId,
+  localKeys,
+  ia,
+}: {
+  pluginId: string;
+  routeId: string;
+  localKeys: ReadonlySet<string>;
+  ia: IaPlacementSpec;
+}): IaPlacement {
+  if (!("parentRoute" in ia)) return ia;
+  const { parentRoute, ...rest } = ia;
+  if (typeof parentRoute !== "string") return { ...rest, parentRoute: parentRoute.id };
+  if (!localKeys.has(parentRoute)) {
+    throw new Error(
+      `createRoutes("${pluginId}"): route "${routeId}" names the parent route "${parentRoute}", which is not a route of this call. Pass the route itself to point at another plugin or call.`,
+    );
+  }
+  return { ...rest, parentRoute: `${pluginId}.${parentRoute}` };
+}
+
+/**
+ * Build one {@link RouteDefinition}: the shared core of {@link createRoutes}
+ * and of the routes synthesized from settings descriptors. Validates the
+ * legacy paths against the canonical one.
+ */
+export function buildRouteDefinition({
+  pluginId,
+  key,
+  mount,
+  spec,
+  localKeys,
+}: {
+  pluginId: string;
+  key: string;
+  mount: string;
+  spec: Pick<RouteSpec, "path" | "legacy"> & { ia?: IaPlacementSpec };
+  localKeys?: ReadonlySet<string>;
+}): RouteDefinition {
+  const params = extractRouteParams(spec.path);
+  const id = `${pluginId}.${key}`;
+
+  for (const legacyPath of spec.legacy ?? []) {
+    if (!legacyPath.startsWith("/")) {
+      throw new Error(
+        `createRoutes: legacy path "${legacyPath}" of route "${id}" must be absolute`,
+      );
+    }
+    const legacyParams = new Set(extractRouteParams(legacyPath));
+    const missing = params.filter((p) => !legacyParams.has(p));
+    if (missing.length > 0) {
+      throw new Error(
+        `createRoutes: legacy path "${legacyPath}" of route "${id}" lacks the param(s) ${missing.map((p) => `:${p}`).join(", ")} the canonical path needs`,
+      );
+    }
+  }
+
+  const ia =
+    spec.ia === undefined
+      ? undefined
+      : resolveIaSpec({
+          pluginId,
+          routeId: id,
+          localKeys: localKeys ?? new Set(),
+          ia: spec.ia,
+        });
+  return {
+    id,
+    pluginId,
+    path: spec.path,
+    params,
+    fullPath: joinRoutePath({ mount, path: spec.path }),
+    ...(ia === undefined ? {} : { ia }),
+    ...(spec.legacy === undefined ? {} : { legacy: spec.legacy }),
+  };
+}
+
 /**
  * Creates a typed plugin routes configuration.
  *
  * Routes are relative to the plugin's mount: `/${pluginId}` by default, or the
  * `mount` option. Only core plugins listed in `RESERVED_MOUNTS`
  * (`core/common/src/ia.ts`) may mount at a flat noun such as `/systems`; any
- * other mount throws. Each entry is either a path string or a {@link RouteSpec}
- * carrying its IA placement and legacy paths.
+ * other mount is a type error (and throws for mounts built as data). Every
+ * entry is a {@link RouteSpec}: its path, its IA placement and its legacy
+ * paths. A `parentRoute` is a local route key (a key of this call) or another
+ * route object.
  *
  * @example
  * ```typescript
@@ -117,12 +205,12 @@ export function joinRoutePath({
  *   {
  *     overview: {
  *       path: "/",
- *       ia: { parent: IaNodes.incidents, label: "Incidents" },
+ *       ia: { parent: IaNodes.incidents, label: "Incidents", icon: "CircleAlert" },
  *       legacy: ["/incident"],
  *     },
  *     detail: {
  *       path: "/:incidentId",
- *       ia: { parentRoute: "incident.overview", label: "Incident" },
+ *       ia: { parentRoute: "overview", label: "Incident" },
  *       legacy: ["/incident/:incidentId"],
  *     },
  *   },
@@ -134,57 +222,38 @@ export function joinRoutePath({
  * ```
  */
 export function createRoutes<
-  const T extends Record<string, string | RouteSpec>,
+  const P extends string,
+  const T extends { [K in keyof T]: RouteSpec<Extract<keyof T, string>> },
 >(
-  pluginId: string,
+  pluginId: P,
   routes: T,
-  options?: { mount?: string },
+  options?: { mount?: MountOf<NoInfer<P>> },
 ): PluginRoutes<{
   [K in keyof T]: RouteDefinition<ExtractParams<PathOf<T[K]>>>;
 }> {
-  const mount = options?.mount ?? `/${pluginId}`;
+  const mount: string = options?.mount ?? `/${pluginId}`;
   const violation = mountViolation({ pluginId, mount });
   if (violation !== undefined) {
     throw new Error(`createRoutes("${pluginId}"): ${violation}`);
   }
 
+  const localKeys: ReadonlySet<string> = new Set(Object.keys(routes));
   const routeDefinitions: Record<string, RouteDefinition<string>> = {};
 
-  for (const [name, entry] of Object.entries(routes)) {
-    const spec: RouteSpec = typeof entry === "string" ? { path: entry } : entry;
-    const params = extractRouteParams(spec.path);
-    const id = `${pluginId}.${name}`;
-
-    for (const legacyPath of spec.legacy ?? []) {
-      if (!legacyPath.startsWith("/")) {
-        throw new Error(
-          `createRoutes: legacy path "${legacyPath}" of route "${id}" must be absolute`,
-        );
-      }
-      const legacyParams = new Set(extractRouteParams(legacyPath));
-      const missing = params.filter((p) => !legacyParams.has(p));
-      if (missing.length > 0) {
-        throw new Error(
-          `createRoutes: legacy path "${legacyPath}" of route "${id}" lacks the param(s) ${missing.map((p) => `:${p}`).join(", ")} the canonical path needs`,
-        );
-      }
-    }
-
-    routeDefinitions[name] = {
-      id,
+  for (const [name, spec] of Object.entries<RouteSpec>(routes)) {
+    routeDefinitions[name] = buildRouteDefinition({
       pluginId,
-      path: spec.path,
-      params,
-      fullPath: joinRoutePath({ mount, path: spec.path }),
-      ...(spec.ia === undefined ? {} : { ia: spec.ia }),
-      ...(spec.legacy === undefined ? {} : { legacy: spec.legacy }),
-    };
+      key: name,
+      mount,
+      spec,
+      localKeys,
+    });
   }
 
   return {
     pluginId,
     routes: routeDefinitions,
-  } as PluginRoutes<{
+  } as unknown as PluginRoutes<{
     [K in keyof T]: RouteDefinition<ExtractParams<PathOf<T[K]>>>;
   }>;
 }

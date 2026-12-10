@@ -7,34 +7,43 @@ import {
   resolveRoute,
   routeFullPath,
 } from "./routes";
-import { IaNodes, mountViolation } from "./ia";
+import { IaNodes, mountViolation, type IaPlacementSpec } from "./ia";
+
+const OPEN = { exempt: "public", reason: "test" } as const;
+const TOP = {
+  parent: IaNodes.systems,
+  label: "Things",
+  icon: "Boxes",
+} as const;
 
 describe("createRoutes", () => {
-  it("keeps the string shorthand and the default /<pluginId> mount", () => {
+  it("mounts at /<pluginId> by default and extracts params", () => {
     const routes = createRoutes("myplugin", {
-      list: "/",
-      detail: "/items/:itemId",
+      list: { path: "/", ia: TOP },
+      detail: {
+        path: "/items/:itemId",
+        ia: { parentRoute: "list", label: "Item" },
+      },
     });
     expect(routes.routes.list.id).toBe("myplugin.list");
     expect(routes.routes.list.path).toBe("/");
     expect(routes.routes.list.fullPath).toBe("/myplugin");
     expect(routes.routes.detail.params).toEqual(["itemId"]);
     expect(routes.routes.detail.fullPath).toBe("/myplugin/items/:itemId");
-    expect(routes.routes.list.ia).toBeUndefined();
   });
 
-  it("accepts object specs with ia and legacy, kept verbatim", () => {
+  it("resolves a local parentRoute key to the route id and keeps legacy paths", () => {
     const routes = createRoutes(
       "incident",
       {
         overview: {
           path: "/",
-          ia: { parent: IaNodes.incidents, label: "Incidents" },
+          ia: { parent: IaNodes.incidents, label: "Incidents", icon: "CircleAlert" },
           legacy: ["/incident"],
         },
         detail: {
           path: "/:incidentId",
-          ia: { parentRoute: "incident.overview", label: "Incident" },
+          ia: { parentRoute: "overview", label: "Incident" },
           legacy: ["/incident/:incidentId"],
         },
       },
@@ -44,24 +53,70 @@ describe("createRoutes", () => {
     expect(routes.routes.overview.ia).toEqual({
       parent: "incidents",
       label: "Incidents",
+      icon: "CircleAlert",
+    });
+    expect(routes.routes.detail.ia).toEqual({
+      parentRoute: "incident.overview",
+      label: "Incident",
     });
     expect(routes.routes.detail.legacy).toEqual(["/incident/:incidentId"]);
     expect(routes.routes.detail.id).toBe("incident.detail");
   });
 
+  it("takes another route object as parentRoute (another call or plugin)", () => {
+    const catalog = createRoutes(
+      "catalog",
+      { systemDetail: { path: "/:systemId", ia: TOP } },
+      { mount: "/systems" },
+    );
+    const health = createRoutes(
+      "healthcheck",
+      {
+        run: {
+          path: "/:systemId/health-checks/:configurationId",
+          ia: { parentRoute: catalog.routes.systemDetail, label: "Health check" },
+        },
+      },
+      { mount: "/systems" },
+    );
+    expect(health.routes.run.ia).toEqual({
+      parentRoute: "catalog.systemDetail",
+      label: "Health check",
+    });
+  });
+
+  it("rejects, at run time too, a local parentRoute that is not a route of the call", () => {
+    const spec = {
+      detail: {
+        path: "/:id",
+        ia: { parentRoute: "missing", label: "X" },
+      },
+    } as unknown as Record<string, { path: string; ia: IaPlacementSpec }>;
+    expect(() => createRoutes("myplugin", spec as never)).toThrow(
+      /parent route "missing"/,
+    );
+  });
+
   it("rejects a mount outside RESERVED_MOUNTS", () => {
     expect(() =>
-      createRoutes("thirdparty", { list: "/" }, { mount: "/systems" }),
+      // @ts-expect-error a third-party plugin has no reserved noun
+      createRoutes("thirdparty", { list: { path: "/", ia: OPEN } }, { mount: "/systems" }),
     ).toThrow(/reserved noun "\/systems"/);
     expect(() =>
-      createRoutes("thirdparty", { list: "/" }, { mount: "/elsewhere" }),
+      // @ts-expect-error only /<pluginId> is allowed
+      createRoutes("thirdparty", { list: { path: "/", ia: OPEN } }, { mount: "/elsewhere" }),
     ).toThrow(/may not mount/);
   });
 
   it("allows a core plugin listed for a reserved noun to co-mount under it", () => {
     const routes = createRoutes(
       "healthcheck",
-      { check: "/:systemId/health-checks/:configurationId" },
+      {
+        check: {
+          path: "/:systemId/health-checks/:configurationId",
+          ia: OPEN,
+        },
+      },
       { mount: "/systems" },
     );
     expect(routes.routes.check.fullPath).toBe(
@@ -72,14 +127,16 @@ describe("createRoutes", () => {
   it("rejects a legacy path missing a canonical param", () => {
     expect(() =>
       createRoutes("myplugin", {
-        detail: { path: "/:itemId", legacy: ["/old"] },
+        detail: { path: "/:itemId", ia: OPEN, legacy: ["/old"] },
       }),
     ).toThrow(/lacks the param/);
   });
 
   it("rejects a relative legacy path", () => {
     expect(() =>
-      createRoutes("myplugin", { list: { path: "/", legacy: ["old"] } }),
+      createRoutes("myplugin", {
+        list: { path: "/", ia: OPEN, legacy: ["old"] },
+      }),
     ).toThrow(/must be absolute/);
   });
 });
@@ -88,9 +145,9 @@ describe("resolveRoute", () => {
   const routes = createRoutes(
     "catalog",
     {
-      home: "/",
-      systemDetail: "/:systemId",
-      nested: "/:system/:systemId",
+      home: { path: "/", ia: OPEN },
+      systemDetail: { path: "/:systemId", ia: OPEN },
+      nested: { path: "/:system/:systemId", ia: OPEN },
     },
     { mount: "/systems" },
   );
@@ -129,14 +186,22 @@ describe("helpers", () => {
   });
 
   it("mergeRoutes combines two mounts of one plugin", () => {
-    const a = createRoutes("ai", { chat: "/" }, { mount: "/assistant" });
-    const b = createRoutes("ai", { skills: "/skills" }, { mount: "/automations" });
+    const a = createRoutes(
+      "ai",
+      { chat: { path: "/", ia: OPEN } },
+      { mount: "/assistant" },
+    );
+    const b = createRoutes(
+      "ai",
+      { skills: { path: "/skills", ia: OPEN } },
+      { mount: "/automations" },
+    );
     const merged = mergeRoutes(a, b);
     expect(resolveRoute(merged.routes.chat)).toBe("/assistant");
     expect(resolveRoute(merged.routes.skills)).toBe("/automations/skills");
     expect(() => mergeRoutes(a, a)).toThrow(/defined twice/);
     expect(() =>
-      mergeRoutes(a, createRoutes("other", { x: "/x" })),
+      mergeRoutes(a, createRoutes("other", { x: { path: "/x", ia: OPEN } })),
     ).toThrow(/cannot merge/);
   });
 });

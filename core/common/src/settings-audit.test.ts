@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { defineResource } from "./access-utils";
+import type { Gate } from "./gate";
+import { auditGateCapabilities } from "./gate-audit";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import {
   auditSettingsCapabilities,
@@ -7,96 +9,124 @@ import {
   defineSettingsSection,
   defineSettingsPage,
   isSettingsPageDescriptor,
-  type SettingsGate,
 } from "./settings";
 
 const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
-const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 const teamScopable = new Set(["secrets.secret"]);
 
-const manageProcedure: ProcedureWithMeta = {
+/** A write procedure the backend scopes by team (a `type` mode). */
+const teamManageProcedure: ProcedureWithMeta = {
   "~orpc": {
     meta: {
       userType: "authenticated",
-      operationType: "query",
+      operationType: "mutation",
+      access: [secretAccess.manage],
+      instanceAccess: { by: "type" },
+    },
+  },
+};
+
+/** A write procedure with no instance scoping: global rule holders only. */
+const globalManageProcedure: ProcedureWithMeta = {
+  "~orpc": {
+    meta: {
+      userType: "authenticated",
+      operationType: "mutation",
       access: [secretAccess.manage],
     },
   },
 };
 
-function page(gate: SettingsGate) {
+function page(gate: Gate) {
   return defineSettingsPage({
     pluginId: "secrets",
     id: "secrets",
     group: "organization",
     label: "Secrets",
     description: "d",
-    iconName: "KeyRound",
+    icon: "KeyRound",
     sections: [{ id: "list", label: "List", gate }],
   });
 }
 
 describe("auditSettingsCapabilities", () => {
-  it("flags a manage gate on a team-scopable type without a team capability", () => {
+  it("flags a manage rule gate on a team-scopable type without a team capability", () => {
     const gaps = auditSettingsCapabilities({
-      pages: [page({ accessRule: secretAccess.manage })],
+      pages: [page({ anyRule: [secretAccess.manage] })],
       teamScopableTypes: teamScopable,
     });
     expect(gaps).toHaveLength(1);
     expect(gaps[0]).toMatchObject({ kind: "missing", sectionId: "list" });
   });
 
-  it("accepts a matching manageCapability or a procedure gate", () => {
+  it("accepts a team-scoped procedure gate, alone or beside the rule", () => {
     expect(
       auditSettingsCapabilities({
         pages: [
+          page({ procedure: teamManageProcedure }),
           page({
-            accessRule: secretAccess.manage,
-            manageCapability: { objectType: SECRET_TYPE },
+            any: [
+              { anyRule: [secretAccess.manage] },
+              { procedure: teamManageProcedure },
+            ],
           }),
-          page({ accessRule: secretAccess.manage, procedure: manageProcedure }),
         ],
         teamScopableTypes: teamScopable,
       }),
     ).toEqual([]);
   });
 
-  it("flags a manageCapability naming another type", () => {
+  it("does not count a global-mode procedure as a team capability", () => {
     const gaps = auditSettingsCapabilities({
       pages: [
         page({
-          accessRule: secretAccess.manage,
-          manageCapability: {
-            objectType: defineResource({ pluginId: "other" }, "thing", { label: "Thing", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type,
-          },
+          any: [
+            { anyRule: [secretAccess.manage] },
+            { procedure: globalManageProcedure },
+          ],
         }),
       ],
       teamScopableTypes: teamScopable,
     });
-    expect(gaps.map((g) => g.kind)).toEqual(["mismatch"]);
+    expect(gaps.map((g) => g.kind)).toEqual(["missing"]);
   });
 
   it("ignores read rules and types the backend does not team-scope", () => {
     expect(
       auditSettingsCapabilities({
-        pages: [page({ accessRule: secretAccess.read })],
+        pages: [page({ anyRule: [secretAccess.read] })],
         teamScopableTypes: teamScopable,
       }),
     ).toEqual([]);
     expect(
       auditSettingsCapabilities({
-        pages: [page({ accessRule: secretAccess.manage })],
+        pages: [page({ anyRule: [secretAccess.manage] })],
         teamScopableTypes: new Set(),
       }),
     ).toEqual([]);
   });
 
   it("recognises descriptor exports", () => {
-    expect(isSettingsPageDescriptor(page({ requiresAuth: true }))).toBe(true);
+    expect(isSettingsPageDescriptor(page({ signedIn: true }))).toBe(true);
     expect(isSettingsPageDescriptor({ id: "x" })).toBe(false);
   });
 });
 
+describe("auditGateCapabilities", () => {
+  it("reports the rule and its type for a route gate too", () => {
+    const gaps = auditGateCapabilities({
+      gate: { anyRule: [secretAccess.manage] },
+      teamScopableTypes: teamScopable,
+      where: 'route "secrets.home"',
+    });
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0]).toMatchObject({
+      rule: "secrets.secret.manage",
+      type: "secrets.secret",
+    });
+    expect(gaps[0].message).toContain('route "secrets.home"');
+  });
+});
 
 describe("auditSettingsChangeGates", () => {
   const readProcedure: ProcedureWithMeta = {
@@ -114,28 +144,28 @@ describe("auditSettingsChangeGates", () => {
     },
   };
 
-  function pageIn(group: "personal" | "organization" | "platform", gate: SettingsGate) {
+  function pageIn(group: "personal" | "organization" | "platform", gate: Gate) {
     return defineSettingsPage({
       pluginId: "secrets",
       id: "secrets",
       group,
       label: "Secrets",
       description: "d",
-      iconName: "KeyRound",
+      icon: "KeyRound",
       sections: [{ id: "list", label: "List", gate }],
     });
   }
 
   it("flags read-level, member-level and open gates on Organization and Platform pages", () => {
     for (const gate of [
-      { accessRule: secretAccess.read },
-      { anyAccessRule: [secretAccess.read, secretAccess.manage] },
+      { anyRule: [secretAccess.read] },
+      { anyRule: [secretAccess.read, secretAccess.manage] },
       { procedure: readProcedure },
       { procedure: openProcedure },
       { inAnyTeam: true },
-      { requiresAuth: true },
-      { anonymous: true },
-    ] satisfies SettingsGate[]) {
+      { signedIn: true },
+      { public: true },
+    ] satisfies Gate[]) {
       expect(
         auditSettingsChangeGates({ pages: [pageIn("organization", gate)] }),
       ).not.toHaveLength(0);
@@ -145,13 +175,12 @@ describe("auditSettingsChangeGates", () => {
     }
   });
 
-  it("accepts manage-level rules, write procedures and team capabilities", () => {
+  it("accepts manage-level rules, write procedures and team managers", () => {
     for (const gate of [
-      { accessRule: secretAccess.manage },
-      { accessRule: secretAccess.manage, manageCapability: { objectType: SECRET_TYPE } },
-      { procedure: manageProcedure },
+      { anyRule: [secretAccess.manage] },
+      { procedure: teamManageProcedure },
       { managesAnyTeam: true },
-    ] satisfies SettingsGate[]) {
+    ] satisfies Gate[]) {
       expect(
         auditSettingsChangeGates({ pages: [pageIn("organization", gate)] }),
       ).toEqual([]);
@@ -161,7 +190,7 @@ describe("auditSettingsChangeGates", () => {
   it("leaves Personal pages alone (they are reference or self-service)", () => {
     expect(
       auditSettingsChangeGates({
-        pages: [pageIn("personal", { requiresAuth: true })],
+        pages: [pageIn("personal", { signedIn: true })],
       }),
     ).toEqual([]);
   });
@@ -170,17 +199,21 @@ describe("auditSettingsChangeGates", () => {
     const contribution = defineSettingsSection({
       pageId: "secrets",
       pluginId: "cache",
-      section: { id: "cache", label: "Cache", gate: { accessRule: secretAccess.read } },
+      section: {
+        id: "cache",
+        label: "Cache",
+        gate: { anyRule: [secretAccess.read] },
+      },
     });
     expect(
       auditSettingsChangeGates({
-        pages: [pageIn("platform", { accessRule: secretAccess.manage })],
+        pages: [pageIn("platform", { anyRule: [secretAccess.manage] })],
         contributions: [contribution],
       }),
     ).toHaveLength(1);
     expect(
       auditSettingsChangeGates({
-        pages: [pageIn("personal", { requiresAuth: true })],
+        pages: [pageIn("personal", { signedIn: true })],
         contributions: [contribution],
       }),
     ).toEqual([]);

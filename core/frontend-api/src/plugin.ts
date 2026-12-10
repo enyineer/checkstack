@@ -8,9 +8,9 @@ import {
 } from "./slots";
 import type { FrontendSettingsRegistrations } from "./settings";
 import type {
+  Gate,
   RouteDefinition,
   PluginMetadata,
-  AccessRule,
   ResourceType,
 } from "@checkstack/common";
 import type { Signal } from "@checkstack/signal-common";
@@ -249,89 +249,6 @@ export function extensionScope({
 }
 
 /**
- * Route configuration for a frontend plugin.
- * Uses RouteDefinition from the plugin's common package.
- */
-/**
- * Team-capability gate for a management route/nav entry. When present, the route
- * guard and the sidebar treat the surface as accessible if the user holds the
- * route's global `accessRule` OR a team of theirs can create/manage the
- * `objectType` (or, via `parentType`, manage the parent - e.g. managing a
- * `catalog.system` unlocks the incidents surface). Lets team-scoped users reach
- * management pages they hold no global rule for. Resolved via
- * `accessApi.useCanAccessType`.
- */
-export interface ManageCapability {
-  /**
-   * The resource type this surface manages, e.g. `incidentResourceTypes.incident`
-   * (`"incident.incident"`). Use an exported `*ResourceTypes` constant, not a raw
-   * string.
-   */
-  objectType: ResourceType;
-  /**
-   * Optional parent type the resource is created "for" (mirrors the backend
-   * contract's `instanceAccess.create.parent.resourceType`), e.g.
-   * `catalogResourceTypes.system`. Managing a parent unlocks the child's surface.
-   */
-  parentType?: ResourceType;
-}
-
-/** Context passed to a nav entry's {@link NavPresentation.isVisible} predicate. */
-export interface NavVisibilityContext {
-  /** The current user's granted access-rule IDs (as `isAccessRuleSatisfied` expects). */
-  accessRules: string[];
-  isAuthenticated: boolean;
-  /**
-   * True when the user is a member or manager of at least one team. Use for
-   * entries a team-scoped user should reach without a global rule (e.g. the
-   * Teams page shown to any team member/manager).
-   */
-  isInAnyTeam: boolean;
-  /**
-   * True when the user manages at least one team (not just a member). Use for
-   * entries that exist to CHANGE a team (settings show only what you can
-   * change), e.g. Teams and access for a team manager without a global rule.
-   */
-  managesAnyTeam: boolean;
-}
-
-/**
- * How a LISTED route is presented as a child entry in the sidebar. Where the
- * entry sits, its label and its order come from the route's IA placement
- * (`route.ia`, declared in the plugin's `*-common` routes); this object only
- * carries presentation and visibility. A route is listed when its
- * `ia.parent` is set and `ia.listed !== false`, with or without `nav`.
- */
-export interface NavPresentation {
-  /** Icon for the entry (lucide-react icons satisfy this shape). Optional. */
-  icon?: React.ComponentType<{ className?: string }>;
-  /**
-   * Access rule gating sidebar VISIBILITY. Defaults to the route's `accessRule`.
-   * Override to surface the entry on a broader rule than the page requires
-   * (e.g. show on `read` while the page itself needs `manage`).
-   */
-  accessRule?: AccessRule;
-  /**
-   * Team-capability gate for sidebar visibility. Defaults to the route's
-   * `manageCapability`. When present, the entry is shown if `accessRule` is
-   * satisfied OR the user can create/manage the type (or its parent) via a team.
-   */
-  manageCapability?: ManageCapability;
-  /**
-   * Dynamic visibility predicate, evaluated with the current user's access
-   * rules and auth state. Use for entries whose visibility cannot be expressed
-   * as a single static `accessRule`:
-   *  - the Queue and cache entry, visible only if the user can read at least
-   *    one of the tabs contributed by other plugins at runtime;
-   *  - per-user entries (e.g. notification settings) that require an
-   *    authenticated user rather than a specific rule.
-   * Evaluated IN ADDITION to `accessRule` (both must pass). Returning `false`
-   * hides the entry.
-   */
-  isVisible?: (context: NavVisibilityContext) => boolean;
-}
-
-/**
  * A query-aware redirect for an old URL that a plain `RouteSpec.legacy` path
  * cannot express (the target depends on the query string).
  */
@@ -352,21 +269,16 @@ export interface LegacyRedirect {
 interface PluginRouteBase {
   /** Route definition from common package */
   route: RouteDefinition;
-  /** Access rule required to access this route (use access object from common package) */
-  accessRule?: AccessRule;
   /**
-   * Team-capability gate. When set, the route guard and sidebar allow the route
-   * if the user holds `accessRule` (global RBAC) OR can create/manage the
-   * declared type via a team grant (ReBAC). Use on management routes so
-   * team-scoped users can reach the surfaces they can actually use. The sidebar
-   * inherits this for the nav entry unless `nav.manageCapability` overrides it.
+   * Who may reach the route, and see its sidebar entry and palette result:
+   * ONE serializable {@link Gate} (`{ procedure }`, `{ anyRule }`,
+   * `{ signedIn }`, `{ public }`, ...), evaluated by the shell's single
+   * evaluator. A route that calls a procedure of a team-scopable type gates on
+   * that procedure (`{ procedure: FooApi.contract.listFoos }`), so team-scoped
+   * users reach it exactly when the backend will let them in. Required: there
+   * is no implicit "open" route.
    */
-  manageCapability?: ManageCapability;
-  /**
-   * Sidebar presentation of a listed route (icon, visibility overrides). The
-   * entry's place, label and order come from `route.ia`.
-   */
-  nav?: NavPresentation;
+  gate: Gate;
   /**
    * Which chrome the route renders in:
    *  - `"app"` (default): the authenticated app shell;
@@ -496,8 +408,9 @@ export interface FrontendPlugin {
   /**
    * Settings pages this plugin owns and sections it contributes to other
    * plugins' settings pages (descriptors from the plugin's `*-common`). The
-   * page itself is still a route under `/settings/<page>`; this registration
-   * feeds the settings shell's nav, search, section tabs and page gate.
+   * page's routes are SYNTHESIZED from its descriptor (`/settings/<id>`, its
+   * IA node, label, order, keywords, icon, gate and legacy paths), so a
+   * settings page never declares a route of its own.
    */
   settings?: FrontendSettingsRegistrations;
 

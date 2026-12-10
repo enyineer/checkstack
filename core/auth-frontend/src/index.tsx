@@ -226,6 +226,7 @@ export { SessionProvider } from "./lib/SessionProvider";
 export { useAccessRules } from "./hooks/useAccessRules";
 // The team-derived manageable-types set powers capability-aware sidebar gating.
 export { useManageableTypes } from "./hooks/useManageableTypes";
+export { useGatePrincipal } from "./hooks/useGatePrincipal";
 
 // Re-export the auth API ref + its safe default so the host can register the
 // default in the core registry (the shell reads `authApiRef` before the auth

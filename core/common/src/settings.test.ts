@@ -9,13 +9,12 @@ import {
   buildSettingsSearchIndex,
   defineSettingsPage,
   defineSettingsSection,
-  evaluateSettingsGate,
   filterVisibleSettings,
   resolveSettingsPath,
   searchSettings,
   settingsFieldsFromSchema,
-  type SettingsPrincipal,
 } from "./settings";
+import { evaluateGate, type Gate, type GatePrincipal } from "./gate";
 
 const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
 const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
@@ -39,9 +38,7 @@ function procedure({
   };
 }
 
-function principal(
-  overrides: Partial<SettingsPrincipal> = {},
-): SettingsPrincipal {
+function principal(overrides: Partial<GatePrincipal> = {}): GatePrincipal {
   return {
     isAuthenticated: true,
     accessRules: [],
@@ -54,10 +51,12 @@ function principal(
 
 const ANONYMOUS = principal({ isAuthenticated: false });
 
+const SIGNED_IN: Gate = { signedIn: true };
+
 const listSection = {
   id: "list",
   label: "Secrets",
-  gate: { requiresAuth: true },
+  gate: SIGNED_IN,
 };
 
 describe("defineSettingsPage", () => {
@@ -67,7 +66,7 @@ describe("defineSettingsPage", () => {
     group: "personal" as const,
     label: "x",
     description: "x",
-    iconName: "Cog" as const,
+    icon: "Cog" as const,
   };
 
   it("accepts a valid page", () => {
@@ -89,14 +88,14 @@ describe("defineSettingsPage", () => {
     expect(() =>
       defineSettingsPage({
         ...base,
-        sections: [{ id: "a", label: "a", gate: {} }],
+        sections: [{ id: "a", label: "a", gate: { any: [] } }],
       }),
-    ).toThrow(/empty gate/);
+    ).toThrow(/empty/);
     expect(() =>
       defineSettingsPage({
         ...base,
         sections: [listSection],
-        subRoutes: [{ path: "list/:id", label: "x" }],
+        subRoutes: [{ path: "list/:id", label: "x", key: "listItem" }],
       }),
     ).toThrow(/collides/);
   });
@@ -138,75 +137,75 @@ describe("resolveSettingsPath", () => {
   });
 });
 
-describe("evaluateSettingsGate", () => {
-  it("global rule holder passes an accessRule gate; others do not", () => {
-    const gate = { accessRule: secretAccess.manage };
+describe("evaluateGate", () => {
+  it("global rule holder passes an anyRule gate; others do not", () => {
+    const gate: Gate = { anyRule: [secretAccess.manage] };
     expect(
-      evaluateSettingsGate({
+      evaluateGate({
         gate,
         principal: principal({ accessRules: ["secrets.secret.manage"] }),
       }),
     ).toBe(true);
     expect(
-      evaluateSettingsGate({ gate, principal: principal({ accessRules: ["*"] }) }),
+      evaluateGate({ gate, principal: principal({ accessRules: ["*"] }) }),
     ).toBe(true);
-    expect(evaluateSettingsGate({ gate, principal: principal() })).toBe(false);
+    expect(evaluateGate({ gate, principal: principal() })).toBe(false);
   });
 
-  it("team manager passes via manageCapability, never while anonymous", () => {
-    const gate = {
-      accessRule: secretAccess.manage,
-      manageCapability: { objectType: SECRET_TYPE },
+  it("team manager passes via a team-scoped procedure, never while anonymous", () => {
+    const gate: Gate = {
+      procedure: procedure({
+        access: [secretAccess.manage],
+        instanceAccess: { by: "type" },
+      }),
     };
     expect(
-      evaluateSettingsGate({
+      evaluateGate({
         gate,
         principal: principal({ manageableTypes: new Set([SECRET_TYPE]) }),
       }),
     ).toBe(true);
     expect(
-      evaluateSettingsGate({
+      evaluateGate({
         gate,
         principal: { ...ANONYMOUS, manageableTypes: new Set([SECRET_TYPE]) },
       }),
     ).toBe(false);
   });
 
-  it("team member passes inAnyTeam; anonymous only passes anonymous gates", () => {
+  it("team member passes inAnyTeam; anonymous only passes public gates", () => {
     expect(
-      evaluateSettingsGate({
+      evaluateGate({
         gate: { inAnyTeam: true },
         principal: principal({ isInAnyTeam: true }),
       }),
     ).toBe(true);
     expect(
-      evaluateSettingsGate({ gate: { inAnyTeam: true }, principal: principal() }),
+      evaluateGate({ gate: { inAnyTeam: true }, principal: principal() }),
     ).toBe(false);
-    expect(
-      evaluateSettingsGate({ gate: { requiresAuth: true }, principal: ANONYMOUS }),
-    ).toBe(false);
-    expect(
-      evaluateSettingsGate({ gate: { anonymous: true }, principal: ANONYMOUS }),
-    ).toBe(true);
+    expect(evaluateGate({ gate: SIGNED_IN, principal: ANONYMOUS })).toBe(false);
+    expect(evaluateGate({ gate: { public: true }, principal: ANONYMOUS })).toBe(
+      true,
+    );
   });
 
   it("managesAnyTeam passes a team manager, not a plain member or a guest", () => {
-    const gate = { managesAnyTeam: true };
+    const gate: Gate = { managesAnyTeam: true };
     expect(
-      evaluateSettingsGate({
+      evaluateGate({
         gate,
         principal: principal({ isInAnyTeam: true, managesAnyTeam: true }),
       }),
     ).toBe(true);
     // A plain member is in a team but cannot change it.
     expect(
-      evaluateSettingsGate({
+      evaluateGate({
         gate,
         principal: principal({ isInAnyTeam: true }),
       }),
     ).toBe(false);
     expect(
-      evaluateSettingsGate({
+      evaluateGate({
         gate,
         principal: { ...ANONYMOUS, managesAnyTeam: true },
       }),
@@ -231,34 +230,54 @@ describe("evaluateSettingsGate", () => {
     const ruleHolder = principal({ accessRules: ["secrets.secret.manage"] });
 
     expect(
-      evaluateSettingsGate({ gate: { procedure: global }, principal: ruleHolder }),
+      evaluateGate({ gate: { procedure: global }, principal: ruleHolder }),
     ).toBe(true);
     expect(
-      evaluateSettingsGate({ gate: { procedure: global }, principal: teamManager }),
+      evaluateGate({ gate: { procedure: global }, principal: teamManager }),
     ).toBe(false);
     for (const proc of [typeScoped, create, open]) {
       expect(
-        evaluateSettingsGate({ gate: { procedure: proc }, principal: teamManager }),
+        evaluateGate({ gate: { procedure: proc }, principal: teamManager }),
       ).toBe(true);
       expect(
-        evaluateSettingsGate({ gate: { procedure: proc }, principal: principal() }),
+        evaluateGate({ gate: { procedure: proc }, principal: principal() }),
       ).toBe(false);
     }
     // manage implies read
     expect(
-      evaluateSettingsGate({ gate: { procedure: open }, principal: ruleHolder }),
+      evaluateGate({ gate: { procedure: open }, principal: ruleHolder }),
     ).toBe(true);
     // a rule-less authenticated procedure is open to any signed-in caller
     const selfService = procedure({ access: [] });
     expect(
-      evaluateSettingsGate({
+      evaluateGate({
         gate: { procedure: selfService },
         principal: principal(),
       }),
     ).toBe(true);
     expect(
-      evaluateSettingsGate({ gate: { procedure: selfService }, principal: ANONYMOUS }),
+      evaluateGate({ gate: { procedure: selfService }, principal: ANONYMOUS }),
     ).toBe(false);
+  });
+
+  it("combines gates with all (AND) and any (OR)", () => {
+    const rule: Gate = { anyRule: [secretAccess.manage] };
+    const holder = principal({ accessRules: ["secrets.secret.manage"] });
+    expect(
+      evaluateGate({ gate: { all: [rule, SIGNED_IN] }, principal: holder }),
+    ).toBe(true);
+    expect(
+      evaluateGate({
+        gate: { all: [rule, SIGNED_IN] },
+        principal: { ...holder, isAuthenticated: false },
+      }),
+    ).toBe(false);
+    expect(
+      evaluateGate({
+        gate: { any: [rule, { managesAnyTeam: true }] },
+        principal: principal({ managesAnyTeam: true }),
+      }),
+    ).toBe(true);
   });
 });
 
@@ -268,20 +287,20 @@ const secretsPage = defineSettingsPage({
   group: "organization",
   label: "Secrets",
   description: "One list for every credential",
-  iconName: "KeyRound",
+  icon: "KeyRound",
   keywords: ["vault", "credentials"],
   sections: [
     {
       id: "list",
       label: "Secrets",
-      gate: { accessRule: secretAccess.read },
+      gate: { anyRule: [secretAccess.read] },
       fields: [{ id: "rotate-every-days", label: "Rotation interval" }],
     },
     {
       id: "storage",
       label: "Storage",
       description: "Where secret values are kept",
-      gate: { accessRule: secretAccess.manage },
+      gate: { anyRule: [secretAccess.manage] },
       order: 1,
     },
   ],
@@ -293,8 +312,8 @@ const profilePage = defineSettingsPage({
   group: "personal",
   label: "Profile",
   description: "Your name and email",
-  iconName: "User",
-  sections: [{ id: "account", label: "Account", gate: { requiresAuth: true } }],
+  icon: "User",
+  sections: [{ id: "account", label: "Account", gate: SIGNED_IN }],
 });
 
 describe("buildSettingsRegistry", () => {
@@ -308,14 +327,14 @@ describe("buildSettingsRegistry", () => {
           section: {
             id: "gitops",
             label: "GitOps",
-            gate: { requiresAuth: true },
+            gate: SIGNED_IN,
             order: 5,
           },
         }),
         defineSettingsSection({
           pageId: "missing",
           pluginId: "x",
-          section: { id: "y", label: "y", gate: { requiresAuth: true } },
+          section: { id: "y", label: "y", gate: SIGNED_IN },
         }),
       ],
     });
