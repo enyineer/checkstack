@@ -340,6 +340,101 @@ has 2.0.0."`
 pack-time-only construct. The `plugin-pack` CLI resolves them
 automatically.
 
+## Compatibility check in CI (`compat`)
+
+A semver range says which versions you *claim* to support. The `compat`
+command checks what your code actually *uses*: it scans every source file of
+your plugin for imports from `@checkstack/*` (named, type, default,
+namespace, subpath, `export ... from` and dynamic `import()`) and verifies each
+imported name against the installed Checkstack packages. It is the Checkstack
+counterpart of Grafana's `is-compatible`.
+
+```bash
+bunx checkstack-scripts compat
+```
+
+Every published `@checkstack/*` package ships an `exports-snapshot.json` at its
+root: each entry point of its `exports` map (or `main`) mapped to the names it
+exports and their kind (`function`, `class`, `const`, `variable`, `enum`,
+`namespace`, `interface`, `type`; `const+type` when a value and a type share a
+name). The snapshots are generated from the sources with the TypeScript
+compiler API, so `export *` re-exports are resolved. The command reads the
+snapshots of the versions installed in your `node_modules`, so it always
+compares against the host version you actually resolved.
+
+```text
+Checking against installed @checkstack/* packages
+
+@acme/widget-backend (packages/widget-backend): 14 files
+  ERROR packages/widget-backend/src/index.ts:3:10  @checkstack/backend-api does not export "createFooRouter"
+
+@acme/widget-frontend (packages/widget-frontend): 9 files
+  ok: 31 imported names present
+
+1 error(s), 0 warning(s) across 2 package(s)
+```
+
+| Finding | Severity | Meaning |
+| ------- | -------- | ------- |
+| `missing-export` | error | A named, default or `ns.member` import that the host no longer exports. |
+| `missing-entry-point` | error | A subpath (`@checkstack/ui/code-editor`) the host no longer exposes. |
+| `kind-mismatch` | warning | `ns.Name` is used as a value but the host exports only a type. |
+| `no-snapshot` | warning (error with `--strict`) | The host package is not installed or predates snapshots; its imports were not checked. |
+
+The command exits `1` on any error. It scans all packages of a single- or
+three-package plugin (`workspaces`), skips your own sibling packages, ignores
+`node_modules` and build output, and does not check deep imports that resolve
+to plain files (wildcard subpaths, or packages without an `exports` map).
+
+Options:
+
+| Option | Effect |
+| ------ | ------ |
+| `--dir <path>` | Plugin root. Defaults to the current directory. |
+| `--against <dir>` | Check against the snapshots found under a directory (a Checkstack checkout, another `node_modules` folder, or a folder of `<package>.json` snapshot files) instead of the installed ones. Use it to test your plugin against a newer or older host before upgrading. |
+| `--strict` | Treat a host package without a snapshot as an error. |
+| `--json` | Print the report as JSON. |
+
+`compat` checks names, not signatures: a symbol that still exists but changed
+its parameters is caught by `bun run typecheck`, which is why the CI workflow
+runs both.
+
+### CI workflow
+
+`create-checkstack-plugin` scaffolds `.github/workflows/ci.yml` into every new
+standalone plugin repo. It runs install, `doctor`, `compat`, typecheck, lint and
+test on every push and pull request, plus a weekly schedule so a new Checkstack
+release that breaks an unchanged plugin is noticed. Actions are pinned by commit
+SHA.
+
+```yaml
+- name: Compatibility with the Checkstack host
+  run: bunx checkstack-scripts compat
+```
+
+To check your plugin against an upcoming host release before bumping the
+dependency ranges, install that release's packages in a scratch checkout and
+point `--against` at its `node_modules`:
+
+```bash
+bunx checkstack-scripts compat --against ../checkstack-next/node_modules
+```
+
+### Maintainers: regenerating the snapshots
+
+In the Checkstack monorepo the snapshots are generated and committed:
+
+```bash
+bun run generate:export-snapshots          # write
+bun run generate:export-snapshots:check    # CI: fail on drift
+```
+
+Run the generator whenever you add, remove or rename an export of a published
+package (`pr-checks` fails with the list of stale files otherwise). A package
+that sets `files` in its `package.json` must list `exports-snapshot.json`.
+Snapshots describe TypeScript exports; RPC contracts are covered separately by
+`api-snapshots/` (see the API versioning guide).
+
 ## Distribution channels
 
 | Channel              | Best for                                    | Pack mode      |

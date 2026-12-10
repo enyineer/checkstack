@@ -1,0 +1,61 @@
+{
+  "package": "@checkstack/sdk",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "AnnouncementApi": "const",
+      "AnomalyApi": "const",
+      "ApiDocsApi": "const",
+      "AuthApi": "const",
+      "AutomationApi": "const",
+      "CacheApi": "const",
+      "CatalogApi": "const",
+      "CheckstackClient": "interface",
+      "ClientDefinition": "interface",
+      "CommandApi": "const",
+      "CreateCheckstackClientOptions": "interface",
+      "DependencyApi": "const",
+      "GitOpsApi": "const",
+      "HealthCheckApi": "const",
+      "HealthCheckScriptContext": "interface",
+      "HealthCheckScriptResult": "interface",
+      "IncidentApi": "const",
+      "InferClient": "type",
+      "IntegrationApi": "const",
+      "IntegrationScriptContext": "interface",
+      "IntegrationScriptResult": "interface",
+      "MaintenanceApi": "const",
+      "NotificationApi": "const",
+      "PluginManagerApi": "const",
+      "QueueApi": "const",
+      "SatelliteApi": "const",
+      "ScriptPackagesApi": "const",
+      "SecretsApi": "const",
+      "SloApi": "const",
+      "ThemeApi": "const",
+      "TipsApi": "const",
+      "TriageApi": "const",
+      "createCheckstackClient": "function",
+      "defineHealthCheck": "function",
+      "defineIntegration": "function"
+    },
+    "./editor-bundle": {
+      "SDK_EDITOR_BUNDLE_DTS": "const",
+      "SDK_RELEASE_VERSION": "const"
+    },
+    "./healthcheck": {
+      "HealthCheckScriptContext": "interface",
+      "HealthCheckScriptResult": "interface",
+      "defineHealthCheck": "function"
+    },
+    "./integration": {
+      "IntegrationScriptContext": "interface",
+      "IntegrationScriptResult": "interface",
+      "defineIntegration": "function"
+    },
+    "./version": {
+      "SDK_RELEASE_VERSION": "const"
+    }
+  },
+  "patterns": []
+}

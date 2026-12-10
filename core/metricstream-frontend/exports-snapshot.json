@@ -1,0 +1,18 @@
+{
+  "package": "@checkstack/metricstream-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "CreateMetricStream": "type",
+      "ImportantEvent": "type",
+      "MetricNameInfo": "type",
+      "MetricSeriesInfo": "type",
+      "MetricStream": "type",
+      "MetricstreamApi": "const",
+      "StreamOverview": "type",
+      "UpdateMetricStream": "type",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,18 @@
+{
+  "package": "@checkstack/logstream-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "CreateLogStream": "type",
+      "ImportantEvent": "type",
+      "LogEvent": "type",
+      "LogPattern": "type",
+      "LogStream": "type",
+      "LogstreamApi": "const",
+      "SeverityBand": "type",
+      "UpdateLogStream": "type",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

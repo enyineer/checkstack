@@ -1,0 +1,24 @@
+{
+  "package": "@checkstack/telemetry-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "CreateTelemetrySource": "type",
+      "SignalsScopeNotice": "function",
+      "SourceBinding": "type",
+      "SourceMode": "type",
+      "SourceTypeDescriptor": "type",
+      "StreamSourcesSection": "function",
+      "StreamSourcesSectionProps": "interface",
+      "TelemetryApi": "const",
+      "TelemetrySignal": "type",
+      "TelemetrySource": "type",
+      "TestSourceConfig": "type",
+      "TestSourceConfigResult": "type",
+      "UpdateTelemetrySource": "type",
+      "WebhookInfo": "type",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

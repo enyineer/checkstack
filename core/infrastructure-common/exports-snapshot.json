@@ -1,0 +1,14 @@
+{
+  "package": "@checkstack/infrastructure-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "InfrastructureTabContext": "interface",
+      "InfrastructureTabMetadata": "interface",
+      "InfrastructureTabsSlot": "const",
+      "infrastructureRoutes": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

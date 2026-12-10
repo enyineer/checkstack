@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/healthcheck-redis-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

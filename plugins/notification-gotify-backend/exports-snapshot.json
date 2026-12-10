@@ -1,0 +1,20 @@
+{
+  "package": "@checkstack/notification-gotify-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "GotifyConfig": "type",
+      "GotifyUserConfig": "type",
+      "createGotifyStrategy": "function",
+      "default": "const",
+      "gotifyConfigSchemaV1": "const",
+      "gotifyStrategy": "const",
+      "gotifyUserConfigSchema": "const",
+      "mapImportanceToPriority": "function"
+    },
+    "./plugin-metadata": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

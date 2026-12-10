@@ -1,0 +1,40 @@
+{
+  "package": "@checkstack/pluginmanager-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "CatalogPluginSource": "type",
+      "CompatibilityIssue": "type",
+      "GithubPluginSource": "type",
+      "InstallEvent": "type",
+      "InstallEventAction": "type",
+      "InstallEventPhase": "type",
+      "InstallEventStatus": "type",
+      "InstallPreview": "type",
+      "InstalledPlugin": "type",
+      "NpmPluginSource": "type",
+      "PluginManagerApi": "const",
+      "PluginManagerContract": "type",
+      "PluginSource": "type",
+      "TarballPluginSource": "type",
+      "UninstallPreview": "type",
+      "compatibilityIssueSchema": "const",
+      "installEventActionEnum": "const",
+      "installEventPhaseEnum": "const",
+      "installEventSchema": "const",
+      "installEventStatusEnum": "const",
+      "installEventStatusToKind": "function",
+      "installPreviewSchema": "const",
+      "installedPluginSchema": "const",
+      "pluginManagerAccess": "const",
+      "pluginManagerContract": "const",
+      "pluginManagerRoutes": "const",
+      "pluginManagerSettingsPage": "const",
+      "pluginMetadata": "const",
+      "pluginSourceSchema": "const",
+      "pluginmanagerCapabilities": "const",
+      "uninstallPreviewSchema": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,14 @@
+{
+  "package": "@checkstack/script-packages-store-s3",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "S3StoreConfig": "type",
+      "S3_BLOB_STORE_ID": "const",
+      "createS3BlobStore": "function",
+      "default": "const",
+      "loadS3ConfigFromEnv": "function"
+    }
+  },
+  "patterns": []
+}

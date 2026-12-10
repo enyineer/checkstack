@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/script-packages-store-postgres",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "POSTGRES_BLOB_STORE_ID": "const",
+      "createPostgresBlobStore": "function",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

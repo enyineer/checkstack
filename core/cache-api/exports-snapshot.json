@@ -1,0 +1,17 @@
+{
+  "package": "@checkstack/cache-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "CacheEntrySummary": "interface",
+      "CacheManager": "interface",
+      "CachePlugin": "interface",
+      "CacheProvider": "interface",
+      "CacheStats": "interface",
+      "ListEntriesOptions": "interface",
+      "ListEntriesResult": "interface",
+      "createScopedCache": "function"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,8 @@
+{
+  "package": "@checkstack/test-dom-setup",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {}
+  },
+  "patterns": []
+}

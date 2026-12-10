@@ -170,6 +170,13 @@ jobs:
         if: success() || failure()
         run: bun run generate:release-version:check 2>&1 | tee -a "$OUT"
 
+      # Every published @checkstack/* package ships an exports-snapshot.json
+      # (entry points and exported names) for `checkstack-scripts compat`.
+      # Run `bun run generate:export-snapshots`.
+      - name: Package export snapshots are up to date
+        if: success() || failure()
+        run: bun run generate:export-snapshots:check 2>&1 | tee -a "$OUT"
+
       # RLAC drift guard (.claude/rules/rlac.md): a management route gated on a
       # team-scopable `manage` rule declares a matching `manageCapability`.
       - name: Manage-capability gating matches the backend contract

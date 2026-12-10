@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/auth-credential-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

@@ -27,6 +27,8 @@
     "generate:sdk:check": "bun run scripts/generate-sdk.ts --check",
     "generate:docs-index": "bun run scripts/generate-docs-index.ts",
     "generate:docs-index:check": "bun run scripts/generate-docs-index.ts --check",
+    "generate:export-snapshots": "bun run scripts/generate-export-snapshots.ts",
+    "generate:export-snapshots:check": "bun run scripts/generate-export-snapshots.ts --check",
     "generate:release-version": "bun run scripts/generate-release-version.ts",
     "generate:release-version:check": "bun run scripts/generate-release-version.ts --check",
     "check:manage-capabilities": "bun run scripts/check-manage-capabilities.ts",

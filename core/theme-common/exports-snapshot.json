@@ -1,0 +1,29 @@
+{
+  "package": "@checkstack/theme-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "DEFAULT_UI_PREFERENCES": "const",
+      "GetUiPreferencesOutput": "type",
+      "GetUiPreferencesOutputSchema": "const",
+      "Theme": "type",
+      "ThemeApi": "const",
+      "ThemeContract": "type",
+      "ThemeSchema": "const",
+      "TimeZonePreference": "type",
+      "TimeZonePreferenceSchema": "const",
+      "UiDensity": "type",
+      "UiDensitySchema": "const",
+      "UiPreferences": "type",
+      "UiPreferencesSchema": "const",
+      "UiPreferencesUpdate": "type",
+      "UiPreferencesUpdateSchema": "const",
+      "appearanceSettingsPage": "const",
+      "pluginMetadata": "const",
+      "resolveStoredUiPreferences": "const",
+      "themeContract": "const",
+      "themeRoutes": "const"
+    }
+  },
+  "patterns": []
+}

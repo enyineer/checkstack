@@ -1,0 +1,15 @@
+{
+  "package": "@checkstack/settings-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "SettingsShell": "function",
+      "firstSettingsPath": "function",
+      "groupSettingsPages": "function",
+      "pluginMetadata": "const",
+      "resolveSettingsLocation": "function",
+      "settingsPlugin": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/auth-ldap-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "ldapConfigV4": "const"
+    }
+  },
+  "patterns": []
+}

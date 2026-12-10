@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/cache-memory-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "cacheMemoryPluginId": "const"
+    }
+  },
+  "patterns": []
+}

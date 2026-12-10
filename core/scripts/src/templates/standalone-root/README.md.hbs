@@ -75,6 +75,17 @@ curl -X POST http://localhost:3000/api/{{pluginBaseName}}/listItems \
 > state machine to keep first boot minimal. See the Checkstack docs on
 > reactive entities when you are ready to add one.
 
+## Check compatibility with Checkstack
+
+```bash
+bunx checkstack-scripts compat
+```
+
+Verifies that every `@checkstack/*` symbol your plugin imports still exists in
+the installed Checkstack packages. The generated `.github/workflows/ci.yml`
+runs it together with `doctor`, typecheck, lint and test on every push and
+pull request, and weekly.
+
 ## Pack for distribution
 
 ```bash

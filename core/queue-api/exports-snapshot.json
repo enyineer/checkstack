@@ -1,0 +1,27 @@
+{
+  "package": "@checkstack/queue-api",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "ConsumeOptions": "interface",
+      "JobState": "type",
+      "JobSummary": "interface",
+      "ListJobsOptions": "interface",
+      "ListJobsResult": "interface",
+      "Queue": "interface",
+      "QueueConsumer": "interface",
+      "QueueJob": "interface",
+      "QueueManager": "interface",
+      "QueuePlugin": "interface",
+      "QueueStats": "interface",
+      "ReconcileRecurringJobsResult": "interface",
+      "RecurringJobDetails": "type",
+      "RecurringJobInfo": "type",
+      "RecurringJobSpec": "interface",
+      "RecurringSchedule": "type",
+      "SwitchResult": "interface",
+      "reconcileRecurringJobs": "function"
+    }
+  },
+  "patterns": []
+}

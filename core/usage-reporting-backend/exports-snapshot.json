@@ -1,0 +1,16 @@
+{
+  "package": "@checkstack/usage-reporting-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "FeatureCounterDefinition": "interface",
+      "FeatureGaugeDefinition": "interface",
+      "SizeMetricDefinition": "interface",
+      "UsageCounter": "interface",
+      "UsageMetricsExtensionPoint": "interface",
+      "default": "const",
+      "usageMetricsExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,26 @@
+{
+  "package": "@checkstack/notification-discord-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "DISCORD_LIMITS": "const",
+      "DiscordConfig": "type",
+      "DiscordEmbed": "interface",
+      "DiscordUserConfig": "type",
+      "DiscordWebhookMessage": "interface",
+      "buildDiscordDigestMessage": "function",
+      "buildDiscordEmbed": "function",
+      "buildDiscordMessage": "function",
+      "createDiscordStrategy": "function",
+      "default": "const",
+      "discordConfigSchemaV1": "const",
+      "discordInteractionHandler": "const",
+      "discordStrategy": "const",
+      "discordUserConfigSchema": "const"
+    },
+    "./plugin-metadata": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}
