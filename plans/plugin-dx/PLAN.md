@@ -146,7 +146,7 @@ Added after a gap audit of the code and research into Backstage, Grafana, VS Cod
 
 **D6. Generated catalogs.** A "slots and extension points" reference page generated from `createSlot` / `createExtensionPoint` definitions (id, context type, example), also readable by `ai.getGuidance`.
 
-**D7. `checkstack-plugin migrate`.** A codemod for third-party plugins across the pre-1.0 breaks. No compatibility bridge: 1.0.0 ships only the new forms.
+**D7. Codemods only as internal tooling.** There are no third-party plugins yet, so there is nothing external to migrate and no published `migrate` command. Where a break touches many in-repo call sites (toasts, `register*` argument removal, `Text` labels), a throwaway codemod is fine for migrating the monorepo, but it is not shipped. No compatibility bridge: 1.0.0 ships only the new forms.
 
 ## Decisions (settled 2026-12-10)
 
@@ -158,12 +158,12 @@ Added after a gap audit of the code and research into Backstage, Grafana, VS Cod
 
 ## Rejected from the research
 
-- Compatibility bridges / legacy adapters (Backstage `legacyPlugin`): contradicts "no deprecated interfaces in 1.0.0". Third parties get the D7 codemod and the upgrade guide instead.
+- Compatibility bridges / legacy adapters (Backstage `legacyPlugin`) and a published migrate codemod: there are no third-party plugins to migrate, and bridges contradict "no deprecated interfaces in 1.0.0".
 - Sandboxed UI extensions in a Web Worker (Shopify): strong isolation, but a different product model; out of scope.
 
 ## Phase 4: docs
 
-In the same changes as the code (architecture rule): rewrite `developer-guide/backend/plugins.md` and `frontend/plugins.md` registration sections, `contributing.md` (Hono, manual mkdir, `bun test`), `packages-vs-plugins.md`, `plugin-distribution.md`; add a "write your first plugin" tutorial from scaffold to published; an index page "how to contribute X" across extension points. Every break gets a **Plugin** bullet in `user-guide/installation/upgrading-to-1-0.md`. Regenerate the docs index.
+In the same changes as the code (architecture rule): rewrite `developer-guide/backend/plugins.md` and `frontend/plugins.md` registration sections, `contributing.md` (Hono, manual mkdir, `bun test`), `packages-vs-plugins.md`, `plugin-distribution.md`; add a "write your first plugin" tutorial from scaffold to published; an index page "how to contribute X" across extension points. The plugin-author part of `user-guide/installation/upgrading-to-1-0.md` describes the 1.0 API as it is (no third-party plugins exist to migrate), rather than listing every intermediate break. Regenerate the docs index.
 
 ## Order
 
