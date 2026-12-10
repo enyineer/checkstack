@@ -7,7 +7,7 @@ import {
   type RealUser,
   type RpcContext,
 } from "@checkstack/backend-api";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import {
   DEV_PERSONA_COOKIE,
   DEV_PERSONA_TEAM,
