@@ -393,7 +393,7 @@ export default createBackendPlugin({
         // System hub: breaching / at-risk SLOs of one system, served by the
         // SAME cached per-system read as `slo.getObjectivesForSystem` (a
         // trusted self-call; the hub already enforced system readability,
-        // which is exactly that endpoint's parentScope gate).
+        // which is exactly that endpoint's parent gate).
         const sloSelfClient = rpcClient.forPlugin(SloApi);
         env.getExtensionPoint(systemHubExtensionPoint).contribute(
           createSloHubContributor({

@@ -223,7 +223,7 @@ The `@checkstack/common` package is a special core package located in `core/comm
 
 **What it contains:**
 - Core type definitions (e.g., `AccessRule`, `PluginMetadata`)
-- Access rule utilities (`defineResource`, `defineAccessRule`, `qualifyAccessRuleId`)
+- Access rule utilities (`defineResource`, `defineAccessRule`, `foreignResourceType`)
 - Fundamental interfaces used across plugins
 - Zero runtime dependencies
 
@@ -278,20 +278,18 @@ catalogResource.allRules;  // [read, manage], for registration
 
 `defineAccessRule(pluginMetadata, { resource, level, description })` declares ONE rule that guards no team-scopable resource (a settings page, an admin surface). `flattenAccessRules(record)` returns every rule found in a record.
 
-### qualifyAccessRuleId
+### rule.qualifiedId
 
-Creates a fully-qualified access rule ID by prefixing with the plugin ID. This is used internally by the RPC middleware and SignalService for authorization checks:
+Every access rule carries its fully-qualified id, `plugin.resource.level`, as `rule.qualifiedId` (the plain `rule.id` stays `resource.level`). The RPC middleware, `SignalService` and AI tool gates use it, so there is no helper to call:
 
 ```typescript
-import { qualifyAccessRuleId } from "@checkstack/common";
-import { pluginMetadata } from "./plugin-metadata";
 import { catalogAccess } from "./access";
 
-const qualifiedId = qualifyAccessRuleId(pluginMetadata, catalogAccess.read);
-// Result: "catalog.catalog.read" (format: ${pluginId}.${accessRule.id})
+const qualifiedId = catalogAccess.system.read.qualifiedId;
+// "catalog.system.read"
 ```
 
-> **Note:** You typically don't need to call `qualifyAccessRuleId` directly. The platform handles access rule namespacing automatically during registration and authorization checks.
+> **Note:** `qualifyAccessRuleId(pluginMetadata, rule)` was removed. Read `rule.qualifiedId` instead. The qualified ids are the persisted ids, so existing roles and grants are unaffected.
 
 This ensures that all packages can reference core types without creating circular dependencies or violating the architecture rules.
 

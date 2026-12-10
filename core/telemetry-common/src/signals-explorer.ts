@@ -314,7 +314,7 @@ export interface SignalsExplorerTabMetadata {
   /**
    * Read gate of the tab. The tab shows when the user holds `accessRule`
    * globally OR any team grant on `objectType` (the multi-stream reads are
-   * `listKey` scoped, so a team grant on one stream is enough).
+   * `listFilter` scoped, so a team grant on one stream is enough).
    */
   access: { accessRule: AccessRule; objectType: ResourceType };
   /**

@@ -96,7 +96,7 @@ describe("run procs are parentScoped on the owning automation", () => {
   /**
    * Runs are sub-resources: grants are keyed per-automation id, not per-run id.
    * Each of these carries the owning `automationId` in its input, so the correct
-   * gate is `parentScope` on `automation.automation` - a team-scoped caller may
+   * gate is `parent` on `automation.automation` - a team-scoped caller may
    * touch a run iff they hold the matching grant on its automation. `read` for
    * the read paths; `manage` for the cancel mutation. (A bare `global` here would
    * wrongly exclude team-scoped managers who lack a global rule.)
@@ -128,13 +128,13 @@ describe("run procs are parentScoped on the owning automation", () => {
   });
 });
 
-// ─── No-instance utilities / catalogues — typeScoped ──────────────────────────
+// ─── No-instance utilities / catalogues — type-scoped ──────────────────────────
 
 describe("no-instance utility & catalogue procs are typeScoped", () => {
   /**
    * These have no reliable automation id to scope on but ARE reached by a
    * team-scoped manager (registry reads for the editor, the stateless
-   * validate/render tools, template/group catalogues). `typeScoped` authorizes a
+   * validate/render tools, template/group catalogues). `type-scoped` authorizes a
    * caller holding the global rule OR ANY automation grant, so a team member can
    * open the authoring UI before owning an instance - the correct fix over the
    * old `global: true`, which excluded team-scoped callers.

@@ -133,7 +133,7 @@ const RunDetailContent: React.FC = () => {
     query.data?.run.status === "running" ||
     query.data?.run.status === "waiting";
 
-  // Fuse the cancel gate onto the mutation: `cancelRun` is `parentScope`d on the
+  // Fuse the cancel gate onto the mutation: `cancelRun` is `parent`d on the
   // owning automation (MANAGE), so the verdict derives from THIS page's
   // `automationId` - a team-scoped manager (grant on this automation, no global
   // rule) can cancel their own run, which a bare `useAccess(manage)` on the

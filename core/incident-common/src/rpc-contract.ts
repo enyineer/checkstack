@@ -118,7 +118,7 @@ export const incidentContract = {
    * existed. That is why the response carries no titles: the label already
    * lives in the authored markdown.
    *
-   * `listKey: "incidents"` applies the same per-id read post-filter as
+   * `listFilter: "incidents"` applies the same per-id read post-filter as
    * `listIncidents`, so this can never be more permissive than the list.
    */
   resolveIncidentRefs: proc({
@@ -235,10 +235,10 @@ export const incidentContract = {
    * caller who is not a manager of that incident; the public widget re-filters
    * to `public` on top.
    *
-   * `recordKey: "updates"` mirrors `getIncident`'s own-incident read gate
+   * `record: "updates"` mirrors `getIncident`'s own-incident read gate
    * (`idParam: "id"`) as a record post-filter: each incident-id key is checked
    * against the caller's `incident.incident` read grant, exactly like
-   * `listIncidents`' `listKey`. Incidents with no updates are omitted.
+   * `listIncidents`' `listFilter`. Incidents with no updates are omitted.
    */
   getBulkIncidentUpdates: proc({
     ai: {
@@ -572,7 +572,7 @@ export const incidentContract = {
 
   /**
    * Mass-delete incidents, authorizing EACH id against the caller's manage
-   * grant. The `bulkManage` instance-access mode pre-partitions `input.ids`
+   * grant. The `bulk` instance-access mode pre-partitions `input.ids`
    * into the caller's manageable subset (global rule OR per-incident team
    * grant) and the denied remainder BEFORE the handler runs, so an
    * unauthorized id is never deleted. Returns a per-id result so the frontend
@@ -609,7 +609,7 @@ export const incidentContract = {
   /**
    * Mass-resolve incidents (mirrors the single-item `resolveIncident`: status →
    * resolved). Authorizes EACH id against the caller's manage grant via the
-   * `bulkManage` mode; only authorized ids are resolved and a per-id result is
+   * `bulk` mode; only authorized ids are resolved and a per-id result is
    * returned. Already-resolved or missing ids are reported, never fatal.
    */
   bulkResolveIncidents: proc({

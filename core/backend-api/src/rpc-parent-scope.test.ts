@@ -7,7 +7,7 @@ import { createMockRpcContext } from "./test-utils";
 import { defineResource, proc } from "@checkstack/common";
 
 // =============================================================================
-// parentScope enforces the procedure's OWN rule
+// parent enforces the procedure's OWN rule
 // =============================================================================
 //
 // "Incidents for system S" needs the incident rule AND access to S. A team's

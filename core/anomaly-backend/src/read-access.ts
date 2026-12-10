@@ -15,7 +15,7 @@ import {
  *
  * The anomaly feed has no grants of its own, so no declarative
  * `instanceAccess` mode can express this (the list outputs carry no top-level
- * id for `listKey`); the contracts carry an `accessNote` for it.
+ * id for `listFilter`); the contracts carry an `accessNote` for it.
  */
 
 /**

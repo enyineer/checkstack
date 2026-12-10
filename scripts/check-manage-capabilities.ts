@@ -12,7 +12,7 @@
  *      rule.resource)` the RPC middleware (core/backend-api/src/rpc.ts) uses to
  *      key grants - so a type is "team-scopable" here iff the middleware writes
  *      grants for it. `{ global: true }` is excluded (the deliberate
- *      "not team-scoped" marker); `parentScope.resourceType` names the parent.
+ *      "not team-scoped" marker); `parent.resourceType` names the parent.
  *   2. Import every `*-frontend` plugin descriptor and run the pure
  *      `auditManageCapabilities` (core/frontend-api) against that set.
  *
@@ -72,12 +72,9 @@ async function loadSettingsPages(): Promise<{
 
 /** Minimal shape of a proc's oRPC metadata we read (access + instanceAccess). */
 interface InstanceAccess {
-  global?: boolean;
-  idParam?: string;
-  listKey?: string;
-  recordKey?: string;
-  create?: unknown;
-  parentScope?: { resourceType?: string };
+  by: string;
+  /** `parent` / `parentRecord`: the parent resource type. */
+  type?: string;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -127,12 +124,12 @@ async function deriveTeamScopableTypes(): Promise<{
       for (const proc of contractProcs(exported)) {
         const meta = procMeta(proc);
         const ia = meta?.instanceAccess;
-        if (!ia || ia.global === true) continue;
-        if (ia.parentScope?.resourceType) {
-          types.add(ia.parentScope.resourceType);
+        if (!ia || ia.by === "global") continue;
+        if ((ia.by === "parent" || ia.by === "parentRecord") && ia.type) {
+          types.add(ia.type);
           continue;
         }
-        // idParam / listKey / recordKey / create: the OWN type of each rule.
+        // id / listFilter / record / create / bulk / type: the OWN type of each rule.
         for (const rule of meta?.access ?? []) {
           types.add(qualifyResourceType(rule.pluginId, rule.resource));
         }

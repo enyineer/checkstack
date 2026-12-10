@@ -18,10 +18,10 @@ import type { SystemHubSourceAccess } from "./extension-point";
  *
  * - `{ kind: "delegated" }`: the contributor reads nothing through the hub
  *   (change feed only), so there is nothing to gate.
- * - `{ kind: "system", rule }` (the domain endpoint is `parentScope` on
+ * - `{ kind: "system", rule }` (the domain endpoint is `parent` on
  *   `catalog.system`): system read is already enforced by the procedure; the
  *   caller must ALSO hold the feature's read `rule` globally, or hold a team
- *   grant on the system itself (what the parentScope endpoint accepts). System
+ *   grant on the system itself (what the parent endpoint accepts). System
  *   read alone is NOT enough: a role with `catalog.system.read` but without
  *   e.g. `incident.incident.read` must not see incidents through the hub.
  *   - service: trusted;
@@ -96,7 +96,7 @@ export async function resolveSourceAccess({
 
 /**
  * `{ kind: "system" }` verdict: feature rule held globally, or a team grant on
- * the system (the `parentScope` semantics of the domain's per-system endpoint).
+ * the system (the `parent` semantics of the domain's per-system endpoint).
  * Fails closed.
  */
 async function resolveSystemScopedAccess({

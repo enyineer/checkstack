@@ -161,7 +161,7 @@ export function createRouter({
 
     createDependency: os.createDependency.handler(
       async ({ input, context }) => {
-        // The source is authorized by the contract (parentScope manage). The
+        // The source is authorized by the contract (parent manage). The
         // edge inherits access through BOTH systems, so the target must be
         // manageable too, or the creator could not edit the edge afterwards.
         const targetVerdict = await authorizeTargetSystem({

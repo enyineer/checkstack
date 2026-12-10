@@ -33,7 +33,7 @@ import type {
  *   maintenance, SLOs, anomalies): the caller must be able to read the system
  *   (the hub procedure already enforces `catalog.system` read) AND hold the
  *   feature's read `rule` globally, OR hold a team grant on the system itself
- *   (the `parentScope` semantics of the domain's per-system endpoint). A
+ *   (the `parent` semantics of the domain's per-system endpoint). A
  *   contributor therefore NAMES its rule: a role with system read but without
  *   the feature rule no longer sees the feature's data through the hub.
  * - `delegated`: the contributor reads nothing through the hub itself (only a

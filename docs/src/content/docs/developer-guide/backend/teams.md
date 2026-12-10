@@ -507,7 +507,7 @@ widen that without weakening it:
 
 - `create.parent: { resourceType, idParam }` - MANAGE on a parent INSTANCE named
   in the payload authorizes the create (e.g. an incident "for" a system).
-- `create.alsoAcceptCreatorOf: [type, ...]` - a `creator` grant on a SIBLING TYPE
+- `alsoAcceptCreatorOf: [type, ...]` (on `by: "create"`) - a `creator` grant on a SIBLING TYPE
   authorizes the create, no instance needed. This is "sibling self-service": a
   caller who may create `catalog.system` may also create `catalog.group` /
   `catalog.environment`. It is strictly the type-level `creator` grant (an
@@ -518,11 +518,10 @@ widen that without weakening it:
 ```typescript
 // catalog-common: createGroup / createEnvironment declare the sibling gate.
 instanceAccess: {
-  create: {
-    teamIdParam: "teamId",
-    idField: "id",
-    alsoAcceptCreatorOf: ["catalog.system"],
-  },
+  by: "create",
+  teamIdParam: "teamId",
+  idField: "id",
+  alsoAcceptCreatorOf: [catalogResourceTypes.system],
 }
 ```
 
@@ -640,7 +639,7 @@ for every caller (users, applications and other plugins) and for bulk deletes:
 deleteIncident: proc({
   userType: "user",
   access: [incidentAccess.incident.manage],
-  instanceAccess: { idParam: "id" },
+  instanceAccess: { by: "id", param: "id" },
   deletes: { resourceType: incidentResourceTypes.incident, idParam: "id" },
 });
 
@@ -683,7 +682,7 @@ export const catalogContract = {
     .meta({
       userType: "public",
       access: [catalogAccess.system.read],
-      instanceAccess: { idParam: "systemId" },
+      instanceAccess: { by: "id", param: "systemId" },
     })
     .input(z.object({ systemId: z.string() }))
     .output(SystemSchema.nullable()),
@@ -694,7 +693,7 @@ export const catalogContract = {
     .meta({
       userType: "public",
       access: [catalogAccess.system.read],
-      instanceAccess: { listKey: "systems" },
+      instanceAccess: { by: "listFilter" },
     })
     .output(z.object({ systems: z.array(SystemSchema) })),
 };
@@ -702,116 +701,135 @@ export const catalogContract = {
 
 Resource types are derived from the access rule's `resource` and prefixed with the plugin id by the middleware, so `defineResource(pluginMetadata, "system", ...)` in the catalog plugin scopes `catalog.system`. See the `rlac` rules in the repository for the keying rule and the full checklist.
 
-### Access Check Modes
+### Access check modes
 
-| Mode | Property | Description | Implementation |
-|------|----------|-------------|----------------|
-| `single` | `idParam` | Pre-handler check for individual resource | Validates access before handler runs, throws 403 if denied |
-| `list` | `listKey` | Post-handler filter for collections | Filters response array to only accessible resources |
-| `record` | `recordKey` | Post-handler filter for bulk records | Filters Record<resourceId, data> to only accessible keys |
-| `create` | `create` | Pre-handler authorize + post-handler ownership write | Lets a team member with a create-capability grant create a resource owned by their team; writes the owning-team grant for the created id |
-| `parent` | `parentScope` | Scope by access to a PARENT resource type (cross-plugin, single-hop) | Pre-check (idParam) or record-filter (recordKey) against the parent type's grants - "see X for system S iff you can see S" |
-| `bulkManage` | `bulkManage` | Pre-handler partition of an id ARRAY for a bulk WRITE (mass delete / mass resolve) | Splits `input[idsParam]` into the caller's authorized subset and the denied remainder, exposed on `context.bulkAccess`; the handler mutates only authorized ids |
-| `typeScoped` | `typeScoped` | A no-instance utility or catalog endpoint a team-scoped manager still needs (strategy lists, editor helpers) | Allows the global rule OR any team grant of the rule's resource type |
-| `global` | `global` | Explicit opt-out of team scoping | Enforced purely at the global-rule level; no per-resource check. Do not use it for an endpoint a team-scoped manager needs; use `typeScoped` |
+`instanceAccess` is a discriminated union on `by`: one variant per mode, so a
+procedure names EXACTLY ONE mode and the compiler rejects stray fields. Resource
+types are the branded `ResourceType` from `defineResource` (`resource.type`);
+a platform package that cannot import the owning `*-common` uses
+`foreignResourceType({ qualified })`.
 
-> **Note:** `instanceAccess` for a procedure is a single config object naming EXACTLY ONE mode. Set the field that matches how the endpoint identifies its resource(s).
+| `by` | Fields | Description | Implementation |
+|------|--------|-------------|----------------|
+| `id` | `param` | Pre-handler check for one resource | Validates the caller's grant on `input[param]` before the handler runs, 403 if denied |
+| `listFilter` | none | The owner turns the caller's grants into a DB filter | The middleware resolves a `ReadScope`; the handler applies it in SQL (`readScopeOf` + `readScopeSql`), so filtering happens BEFORE limit/offset and totals are exact |
+| `record` | `key` | Post-handler filter for a record keyed by the rule's OWN resource ids | Filters `Record<resourceId, data>` to the keys the caller may read |
+| `create` | `teamIdParam?`, `idField?`, `parent?`, `alsoAcceptCreatorOf?` | Pre-handler authorize + post-handler ownership write | Lets a team member with a create-capability grant create a resource owned by their team; writes the owning-team grant for the created id |
+| `parent` | `type`, `action?`, `idParam` | Scope by access to a PARENT resource type (cross-plugin, single-hop) | Pre-check against the parent type's grants - "see X for system S iff you can see S" |
+| `parentRecord` | `type`, `action?`, `key` | Same, for a record keyed by PARENT ids | Post-filters the record's keys against the parent type's grants |
+| `bulk` | `idsParam` | Pre-handler partition of an id ARRAY for a bulk WRITE (mass delete / mass resolve) | Splits `input[idsParam]` into the caller's authorized subset and the denied remainder, exposed on `context.bulkAccess`; the handler mutates only authorized ids |
+| `type` | `action?` | A no-instance utility or catalog endpoint a team-scoped manager still needs (strategy lists, editor helpers) | Allows the global rule OR any team grant of the rule's resource type |
+| `object` | `typeParam`, `idParam`, `action?` | The resource type is itself an input (generic relation/grant endpoints) | Checks the caller's grant on the named type and id |
+| `global` | none | Explicit opt-out of team scoping | Enforced purely at the global-rule level; no per-resource check. Do not use it for an endpoint a team-scoped manager needs; use `type` |
 
 > [!IMPORTANT]
 > **Access rules carry NO instance config; scoping is per-procedure.** `defineAccessRule()`
 > / `defineResource()` define only the rule (id, level, description). Every procedure
-> declares its own `instanceAccess`. The boot validator **rejects** any procedure
-> gated on a team-scopable resource type that declares no `instanceAccess` - you
-> must pick a scoping mode or assert `instanceAccess: { global: true }`. This
-> turns the old "forgot to scope it" fail-open into a boot error.
+> declares its own `instanceAccess`, and it is required by TYPE for any procedure
+> gated on a rule that `defineResource` produced: the code does not compile
+> without a mode. A deliberately global-only procedure says so with
+> `instanceAccess: { by: "global" }`. The boot validator additionally checks that
+> every input path a mode names exists.
 
-#### Parent scoping (`parentScope`) - "for-system" reads
+#### Parent scoping (`parent`, `parentRecord`) - "for-system" reads
 
 When an endpoint reads or acts on data *belonging to* another resource (an
 incident/maintenance/SLO/health-status "for a system"), scope it by access to
 that PARENT rather than by grants on its own type. The endpoint's own `access`
-rule remains the feature-level global gate; `parentScope` adds the per-resource
+rule remains the feature-level global gate; the parent mode adds the per-resource
 decision against the parent (consulting the parent's global rule AND the caller's
 team grants on the parent).
 
 ```ts
-// Single parent id in the input → pre-check (403 if the caller can't see it):
+// Single parent id in the input: pre-check (403 if the caller can't see it).
 getIncidentsForSystem: proc({
   userType: "public",
   access: [incidentAccess.incident.read],
   instanceAccess: {
-    parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" },
+    by: "parent",
+    type: catalogResourceTypes.system,
+    action: "read",
+    idParam: "systemId",
   },
 }).input(z.object({ systemId: z.string() })) /* ... */,
 
-// Output keyed by parent id → post-filter the record's keys:
+// Output keyed by parent id: post-filter the record's keys.
 getBulkIncidentsForSystems: proc({
   userType: "public",
   access: [incidentAccess.incident.read],
   instanceAccess: {
-    parentScope: { resourceType: "catalog.system", action: "read", recordKey: "incidents" },
+    by: "parentRecord",
+    type: catalogResourceTypes.system,
+    action: "read",
+    key: "incidents",
   },
 }) /* output: { incidents: Record<systemId, Incident[]> } */,
 ```
 
 `action` defaults to `"read"`; use `"manage"` for mutations that require managing
-the parent (e.g. associating a health check to a system). Set EXACTLY ONE of
-`idParam` (pre-check) or `recordKey` (post-filter). This is a single-hop, fixed
-delegation - there is no recursive resource hierarchy (yet).
+the parent (e.g. associating a health check to a system). This is a single-hop,
+fixed delegation - there is no recursive resource hierarchy.
 
-#### Paginated lists and the `listAccess` pre-handler hook
+> [!WARNING]
+> The ids a mode checks must be of the type its grants are keyed on. A record
+> keyed by SYSTEM ids (`getBulkSystemHealthStatus`, `getBulkRunStats`,
+> `getBulkSystemHeartbeat`, `getBulkSystemHealthMatrix`, dependency
+> `getBulkWarnings`) is `parentRecord` on `catalog.system`; `record` would check
+> system ids against the rule's own type, which nobody can hold a grant on.
+> This is enforced by the conformance test in
+> `core/backend/src/plugin-manager/instance-access-contract-conformance.test.ts`.
 
-`listKey` filters AFTER the handler, so a handler that applies a SQL
-`LIMIT` / `OFFSET` returns short pages and a wrong `total` to a team-scoped
-caller even though more readable rows exist further down. For each `listKey`
-rule the middleware therefore also exposes
-`context.listAccess[listKey].filterReadableIds({ ids })`, which runs the exact
-same per-id read decision as the post-filter (global rule, team grant, private
-objects, anonymous visibility, fail-closed on auth errors).
+#### Paginated lists (`listFilter`)
 
-A paginated list (`PaginationInput` in, `PaginatedResult` out) uses
-`readableIdPage` from `@checkstack/backend-api`: the service lists the ORDERED
-ids of every match (an id-only query), the helper keeps the readable ones
-(chunked through the hook), reports their count as `total`, and loads only the
-rows of the requested page. The ordered id list is what the plugin's shared
-cache stores, so paging does not re-run the query. The hook is an optimization
-only: it narrows, and the post-filter still runs on the final output, so a
-handler that ignores the hook can never return an unreadable item.
+A list the caller may only partly read must filter BEFORE `LIMIT` / `OFFSET`,
+or a team-scoped caller gets short pages and a wrong `total`. `by: "listFilter"`
+makes that structural. The middleware asks auth for the caller's `ReadScope`
+(`resolveReadScope`) and puts it on the context:
 
 ```ts
-// contract: instanceAccess: { listKey: "items" }, output PaginatedResult(Item)
-const readable = context.listAccess?.items;
-const { items, total } = await readableIdPage({
-  limit,
-  offset,
-  listOrderedIds: () => cache.wrapList(filters, () => service.listIncidentIds(filters)),
-  filterReadableIds: readable?.filterReadableIds ?? (({ ids }) => Promise.resolve(ids)),
-  loadRows: ({ ids }) => service.listIncidents({ ids }),
-});
-return { items, total, limit, offset };
+type ReadScope =
+  | { kind: "all"; except: string[] } // global rule: everything but private objects without a grant
+  | { kind: "ids"; ids: string[] }; // team grants: exactly these ids
 ```
 
-Order on a deterministic key (for example `createdAt desc, id desc`) so pages
-never overlap or skip rows. A list that is NOT paginated and only wants "the
-first N readable rows" can still use `fillReadablePage` (batches of
-`max(limit, 50)`, at most 2000 rows scanned).
+Services receive the scope and apply it in the query. A service caller gets an
+unrestricted scope, a caller with neither the global rule nor any grant gets a
+categorical 403 (not a silent empty page), and an auth error fails closed.
 
-A server-side consumer that needs the whole set (a status-page widget, a
-dashboard snapshot) reads every page with `collectAllPages` from
-`@checkstack/common`; a frontend uses `useAllPagesQuery` from
-`@checkstack/frontend-api`. Both report `truncated` instead of dropping rows
+```ts
+// contract: instanceAccess: { by: "listFilter" }
+listIncidents: os.listIncidents.handler(async ({ input, context }) => {
+  const { items, total } = await service.listIncidentPage({
+    filters: input,
+    scope: readScopeOf({ context }), // the handler MUST read it; the middleware 500s otherwise
+    limit: input.limit,
+    offset: input.offset,
+  });
+  return { items, total, limit: input.limit, offset: input.offset };
+});
+
+// service: readScopeSql({ scope, column }) adds the predicate to the SQL;
+// filterIdsByReadScope({ scope, ids }) (from @checkstack/common) does the same in memory.
+```
+
+A listFilter procedure names exactly ONE access rule (the type the scope is
+resolved for). Order on a deterministic key (for example `createdAt desc, id desc`)
+so pages never overlap or skip rows. A server-side consumer that needs the whole
+set (a status-page widget, a dashboard snapshot) reads every page with
+`collectAllPages` from `@checkstack/common`; a frontend uses `useAllPagesQuery`
+from `@checkstack/frontend-api`. Both report `truncated` instead of dropping rows
 silently.
 
-#### Bulk WRITE authorization (`bulkManage`) - mass delete / mass resolve
+#### Bulk WRITE authorization (`bulk`) - mass delete / mass resolve
 
 A bulk WRITE that acts on an ARRAY of ids (mass delete, mass resolve/complete)
-cannot use the other modes: `idParam` is a single pre-check that THROWS on the
-first unauthorized id (no partial success); `listKey` / `recordKey` are
-post-filters that run AFTER the handler already mutated everything (fail-open for
-a write); `global: true` would exclude team-scoped users. `bulkManage` is the
-correct mode: BEFORE the handler runs, the middleware resolves `input[idsParam]`,
-splits it into the caller's manageable subset (global rule OR per-id team grant)
-and the denied remainder, and exposes both on `context.bulkAccess[idsParam]` as
+cannot use the other modes: `id` is a single pre-check that THROWS on the
+first unauthorized id (no partial success); `record` is a post-filter that runs
+AFTER the handler already mutated everything (fail-open for a write); `global`
+would exclude team-scoped users. `bulk` is the correct mode: BEFORE the handler
+runs, the middleware resolves `input[idsParam]`, splits it into the caller's
+manageable subset (global rule OR per-id team grant) and the denied remainder,
+and exposes both on `context.bulkAccess[idsParam]` as
 `{ authorizedIds, deniedIds }`. It fails CLOSED - an S2S error yields an empty
 authorized subset - and a team-scoped caller is never rejected up front; they
 simply receive only their granted ids.
@@ -822,7 +840,7 @@ bulkDeleteIncidents: proc({
   operationType: "mutation",
   userType: "authenticated",
   access: [incidentAccess.incident.manage],
-  instanceAccess: { bulkManage: { idsParam: "ids" } },
+  instanceAccess: { by: "bulk", idsParam: "ids" },
 })
   .route({ method: "POST" })
   .input(z.object({ ids: z.array(z.string()).min(1) }))
@@ -851,32 +869,30 @@ consistent. Return a per-id result so the frontend can report partial success
 
 A grant row is `(resourceType, resourceId, teamId, ...)` where `resourceType` is the qualified
 `{pluginId}.{resource}` and `resourceId` is the value the frontend `TeamAccessEditor` writes (the
-resource's own id). Your `idParam` (single), each list item's `.id` (list), and each record key
-(record) MUST resolve to that same id, or scoping silently never matches. A common mistake (fixed
+resource's own id). Your `param` (`id`), each scoped row's id (`listFilter`), and each record key
+(`record`) MUST resolve to that same id, or scoping silently never matches. A common mistake (fixed
 across the core plugins) is keying a mutation on `systemId` when grants are stored per-object-id:
-give such mutations a per-proc `instanceAccess: { idParam: "id" }` override.
+give such mutations `instanceAccess: { by: "id", param: "id" }`.
 
-#### Bulk Record Endpoints (recordKey)
+#### Bulk record endpoints (`record`, `parentRecord`)
 
-For endpoints that return data keyed by resource IDs (e.g., `getBulkSystemHealthStatus`), use `recordKey` to filter the output record:
+For endpoints that return data keyed by resource IDs, use `record` when the keys
+are the rule's own resource ids (incident updates keyed by incident id) and
+`parentRecord` when they are parent ids (statuses keyed by system id):
 
 ```typescript
-// Access rule with recordKey
-const bulkStatusAccess = defineAccessRule(pluginMetadata, {
-  resource: "healthcheck.status",
-  level: "read",
-  description: "View status",
-  isPublic: true,
-});
-// The scoping lives on the procedure: instanceAccess: { recordKey: "statuses" }
-// (the key in the response containing Record<systemId, data>).
-
-// Contract definition
-getBulkSystemHealthStatus: _base
-  .meta({
-    userType: "public",
-    access: [bulkStatusAccess],
-  })
+getBulkSystemHealthStatus: proc({
+  operationType: "query",
+  userType: "public",
+  access: [healthCheckAccess.status],
+  // Keys are SYSTEM ids, so the filter checks read on catalog.system.
+  instanceAccess: {
+    by: "parentRecord",
+    type: catalogResourceTypes.system,
+    action: "read",
+    key: "statuses",
+  },
+})
   .input(z.object({ systemIds: z.array(z.string()) }))
   .output(z.object({
     statuses: z.record(z.string(), HealthStatusSchema),
@@ -898,7 +914,7 @@ createConfiguration: proc({
   access: [healthCheckAccess.configuration.manage],
   // teamIdParam: optional input field naming the requested owning team (default "teamId")
   // idField: response field carrying the created resource id (default "id")
-  instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+  instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
 })
   .input(CreateHealthCheckConfigurationSchema.extend({ teamId: z.string().optional() }))
   .output(HealthCheckConfigurationSchema),
@@ -948,12 +964,11 @@ createIncident: proc({
   userType: "authenticated",
   access: [incidentAccess.incident.manage],
   instanceAccess: {
-    create: {
-      teamIdParam: "teamId",
-      idField: "id",
-      // Anyone who can MANAGE the referenced system(s) may create one for them.
-      parent: { resourceType: "catalog.system", idParam: "systemIds" },
-    },
+    by: "create",
+    teamIdParam: "teamId",
+    idField: "id",
+    // Anyone who can MANAGE the referenced system(s) may create one for them.
+    parent: { type: catalogResourceTypes.system, idParam: "systemIds" },
   },
 })
   .input(CreateIncidentInputSchema) // includes systemIds + optional teamId
@@ -972,7 +987,7 @@ BOTH a parent-gated and a parent-less create procedure is still enumerated (the 
 the grant).
 
 The same rule applies on **update**: `updateIncident` / `updateMaintenance` are scoped by the record's
-own grant (`idParam: "id"`), so the handler additionally requires **manage** on every system that the
+own grant (`by: "id"`), so the handler additionally requires **manage** on every system that the
 update newly ADDS to `systemIds` (`findUnattachableSystems` from `@checkstack/catalog-common`).
 Systems that were already attached need no check, and a caller with the plugin's global manage rule
 may still reference any system. Without this, a team manager of one incident could attach systems
@@ -1047,7 +1062,7 @@ object (the decision is the pure `evaluateAccess` in
 Anonymous callers hold no team grants, so the same rules reduce to: an object is
 visible to an anonymous caller when the anonymous role holds the global rule
 **and** the object is not private. The middleware applies this on every
-anonymous `idParam`, `listKey`, `recordKey`, and `parentScope` check through
+anonymous `id`, `listFilter`, `record`, `parent` and `parentRecord` check through
 `AuthService.filterPublicObjectIds`:
 
 ```typescript
@@ -1090,12 +1105,12 @@ function check(userTeamIds, tuples, action, hasGlobalAccess) {
 > **`teamOnly` is enforced per `(resourceType, resourceId)`, on its OWN
 > endpoints only.** `teamOnly` privacy applies wherever the middleware checks a
 > resource against *its own* grants - i.e. an `instanceAccess` keyed to that
-> resource type (`idParam`/`listKey`/`recordKey` resolving to the resource's own
+> resource type (`id`/`listFilter`/`record` resolving to the resource's own
 > id). It does **not** propagate to endpoints that gate a resource through a
 > *different* parent type.
 >
 > Concretely: a system's sub-resources (health-check history, contacts, links)
-> are read-gated on `catalog.system` (`idParam: "systemId"`), so they inherit
+> are read-gated on `catalog.system` (`by: "id"`, `param: "systemId"`), so they inherit
 > the *system's* `teamOnly`, not their own. Marking the sub-resource's own type
 > `teamOnly` has no effect on those parent-scoped reads. To make a sub-resource
 > private, either (a) mark its **parent system** `teamOnly` (the parent-scoped
@@ -1130,7 +1145,7 @@ export const myPluginContract = {
     .meta({
       userType: "user",
       access: [myPluginAccess.item.read],
-      instanceAccess: { idParam: "id" },
+      instanceAccess: { by: "id", param: "id" },
     })
     .input(z.object({ id: z.string() }))
     .output(ItemSchema),
@@ -1139,7 +1154,7 @@ export const myPluginContract = {
     .meta({
       userType: "user",
       access: [myPluginAccess.item.read],
-      instanceAccess: { listKey: "items" },
+      instanceAccess: { by: "listFilter" },
     })
     .output(z.object({ items: z.array(ItemSchema) })),
 };
@@ -1322,7 +1337,7 @@ Check that:
 
 Verify:
 1. Response format is `{ keyName: [...] }`, not an array directly
-2. `listKey` in the procedure's `instanceAccess` matches the response key
+2. `by: "listFilter"` on the procedure and the handler applies `readScopeOf({ context })` in its query
 3. Items in the array have an `id` field
 
 ### Team not appearing in grants

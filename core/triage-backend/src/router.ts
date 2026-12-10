@@ -64,7 +64,7 @@ async function asBadRequest<T>(run: () => Promise<T>): Promise<T> {
 /**
  * Triage router. Global rules are enforced by `autoAuthMiddleware` from the
  * contract; acknowledge's per-system READ check is the contract's
- * `parentScope` (the own operate rule is enforced by the middleware too);
+ * `parent` (the own operate rule is enforced by the middleware too);
  * `getIssues` / `getIssueCount` are public and serve an anonymous visitor the
  * guest view; the per-source issue gate is applied inside the service
  * (`gateSources`, pinned by `gate.test.ts`).

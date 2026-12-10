@@ -148,7 +148,7 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
     expect(schema.safeParse("l1").success).toBe(false);
   });
 
-  // setSystemEnvironments is scoped via parentScope (not a plain idParam) so
+  // setSystemEnvironments is scoped via parent (not a plain idParam) so
   // catalog.environment stays non-scopable. Manage access on the parent system.
   test("setSystemEnvironments carries parentScope { resourceType: 'catalog.system', action: 'manage', idParam: 'systemId' }", () => {
     expect(metaFor("setSystemEnvironments").instanceAccess).toEqual({
@@ -156,7 +156,7 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
     });
   });
 
-  // listSystemEnvironments is scoped via parentScope (read action on parent system).
+  // listSystemEnvironments is scoped via parent (read action on parent system).
   test("listSystemEnvironments carries parentScope { resourceType: 'catalog.system', action: 'read', idParam: 'systemId' }", () => {
     expect(metaFor("listSystemEnvironments").instanceAccess).toEqual({
       by: "parent", type: "catalog.system", action: "read", idParam: "systemId",
@@ -178,7 +178,7 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
   }
 
   // List reads filter the `systems` output array (each item has `.id` = the
-  // system id used in grants). Both procs carry a proc-level `listKey` override
+  // system id used in grants). Both procs carry a proc-level `listFilter` override
   // so the middleware knows which array to filter without re-reading the rule.
   test("listSystems carries instanceAccess { listKey: 'systems' }", () => {
     expect(metaFor("listSystems").instanceAccess).toEqual({ by: "listFilter" });

@@ -15,7 +15,7 @@ const QUALIFIED_MANAGE_RULE = healthCheckAccess.configuration.manage.qualifiedId
 
 /**
  * The parent (catalog.system) global manage rule. Follows the middleware's
- * parentScope convention: authorizing via a parent consults the parent's own
+ * parent convention: authorizing via a parent consults the parent's own
  * grants AND its global `{resourceType}.{action}` rule.
  */
 const QUALIFIED_SYSTEM_MANAGE_RULE = `${catalogResourceTypes.system}.manage`;
@@ -114,7 +114,7 @@ export async function listTeamManageableConfigurationIds({
 
 /**
  * Resolve which of `allSystemIds` the caller may MANAGE - via a team grant on
- * the system, or via the global `catalog.system.manage` rule (the parentScope
+ * the system, or via the global `catalog.system.manage` rule (the parent
  * convention). A system's owning team sees every run of that system, even for
  * configurations owned elsewhere. FAILS CLOSED on S2S errors.
  */

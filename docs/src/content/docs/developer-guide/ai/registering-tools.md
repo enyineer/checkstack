@@ -20,8 +20,7 @@ Both extension points come from `@checkstack/ai-backend`. Because `ai-backend` r
 
 ```ts
 import { aiToolExtensionPoint, type RegisteredAiTool } from "@checkstack/ai-backend";
-import { pluginMetadata, MyApi, myAccess } from "@checkstack/my-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { MyApi, myAccess } from "@checkstack/my-common";
 
 function buildMyAiTools(): RegisteredAiTool[] {
   return [
@@ -30,7 +29,7 @@ function buildMyAiTools(): RegisteredAiTool[] {
       description: "Do the thing. Requires confirmation before it takes effect.",
       effect: "mutate", // "read" | "mutate" | "destructive"
       input: MyDoThingInputSchema,
-      requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, myAccess.manage)],
+      requiredAccessRules: [myAccess.manage.qualifiedId],
       // `rpcClient` is the USER-SCOPED client: it re-enters the router as the
       // originating user, so the procedure's own handler authz (access rules +
       // per-resource/team scope) applies. Resolve the plugin client INSIDE the
@@ -117,8 +116,8 @@ attribution the model cannot answer "which of these belongs to system X" - it
 can only guess. Project the per-system read too, keyed by `systemId`, so the
 model can resolve the question instead of inferring it. The assistant resolves a
 system NAME to its id with `catalog.listSystems`, then calls your system-scoped
-tool with that id; a `parentScope` instance-access rule
-(`{ resourceType: "catalog.system", action: "read", idParam: "systemId" }`) on
+tool with that id; a `parent` instance-access mode
+(`{ by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" }`) on
 the source procedure keeps it team-scoped for free.
 
 `healthcheck.listSystemChecks` (projecting `getSystemConfigurations`) is the

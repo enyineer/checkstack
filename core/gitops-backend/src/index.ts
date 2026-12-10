@@ -13,7 +13,7 @@ import {
   gitopsSettingsPage,
   gitopsKindRegistrySection,
 } from "@checkstack/gitops-common";
-import { resolveRoute, flattenAccessRules } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import type {
@@ -86,7 +86,6 @@ export default createBackendPlugin({
     }
 
     // Register access rules
-    env.registerAccessRules(flattenAccessRules(gitopsAccess));
     env.registerCapabilities(Object.values(gitopsCapabilities));
 
     // Register the Entity Kind Extension Point

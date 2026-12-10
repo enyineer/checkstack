@@ -13,7 +13,7 @@ import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
  * CREATE capability (or a per-automation MANAGE grant) - but no global rule -
  * was locked out of the whole flow, even though the backend authorizes them
  * (`createAutomation` = create-capability, `updateAutomation`/`getAutomation` =
- * idParam, `listAutomations` = listKey). The pages now gate on
+ * idParam, `listAutomations` = listFilter). The pages now gate on
  * `useCanAccessType` and the routes declare `manageCapability`, so the full
  * flow is available to team creators/managers.
  *

@@ -82,7 +82,7 @@ export function useAssignmentEditor({
 
   // Platform notification defaults - the fallback for any assignment that
   // hasn't overridden them. A pure system manager cannot read them
-  // (typeScoped on the healthcheck type); the view then falls back to
+  // (type-scoped on the healthcheck type); the view then falls back to
   // DEFAULT_NOTIFICATION_POLICY, exactly like the old page.
   const { data: platformDefaults } =
     healthCheckClient.getPlatformNotificationDefaults.useQuery(

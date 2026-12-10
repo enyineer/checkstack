@@ -21,7 +21,7 @@ type Props = SlotContext<typeof SystemTabsSlot>;
  * The system hub's Automations tab: the automations that acted on this system
  * (runs whose context is the system), most recently active first, each with
  * its newest runs linking to the run page. The server returns only
- * automations the caller may read (`listKey` post-filter), so a team-scoped
+ * automations the caller may read (`listFilter` post-filter), so a team-scoped
  * reader of the system sees exactly the automations they can open.
  */
 export const SystemAutomationsTab: React.FC<Props> = ({ system }) => {

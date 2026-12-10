@@ -24,7 +24,7 @@ export function decideGlobalRead({
 
 /**
  * The readable-id check behind Starred / Recent label refresh: the same
- * verdict `listKey` post-filters give (global read rule, else a team grant on
+ * verdict `listFilter` post-filters give (global read rule, else a team grant on
  * the instance), asked of the auth service in ONE batch per resource type.
  * Fails CLOSED: a type whose resolver names no read rule, a caller that is not
  * a user or application, or an auth-service error all yield nothing readable.

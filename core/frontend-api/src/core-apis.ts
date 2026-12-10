@@ -153,8 +153,8 @@ export interface AccessApi {
    * and, for per-instance modes, the input about to be sent. The hook reads the
    * declared mode and dispatches: `global` → `useAccess`, `idParam` →
    * per-instance grant on the resolved id, `create` → create capability,
-   * `typeScoped` → global-or-any-team-grant, `listKey`/`recordKey`/`bulkManage`
-   * → open (server post-filters). `parentScope` (a for-parent read/write) is
+   * `type-scoped` → global-or-any-team-grant, `listFilter`/`record`/`bulk`
+   * → open (server post-filters). `parent` (a for-parent read/write) is
    * normalized to an `idParam`/`open` gate on the parent type + a reconstructed
    * parent rule. Because the mode is derived, a call site can no longer gate on
    * the wrong thing - the drift class the "global-only team-grant" audit

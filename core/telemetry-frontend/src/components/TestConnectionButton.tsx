@@ -31,7 +31,7 @@ function summarizeRecordCounts(
 /**
  * Dry-run a pull source's config without persisting anything (the editor's
  * "Test connection"). Only meaningful for pull-capable types; the result is
- * shown inline. `testSourceConfig` is `typeScoped` at operate level, so a source
+ * shown inline. `testSourceConfig` is `type-scoped` at operate level, so a source
  * operator or manager can run it before an instance exists.
  */
 export function TestConnectionButton({
@@ -42,7 +42,7 @@ export function TestConnectionButton({
 }: TestConnectionButtonProps) {
   const client = usePluginClient(TelemetryApi);
   // Two contract procedures back the one button: a fresh-editor dry run
-  // (no id → typeScoped) and a secret-reuse dry run of an existing source
+  // (no id → type-scoped) and a secret-reuse dry run of an existing source
   // (idParam-gated operate on `sourceId`). Pick by whether we have a sourceId.
   const inlineMutation = client.testSourceConfig.useMutation();
   const existingMutation = client.testExistingSource.useMutation();

@@ -289,7 +289,7 @@ export type DeleteIncidentUpdateInput = z.infer<
  * - `deleted` / `resolved`: the action succeeded for this incident.
  * - `notFound`: no incident with this id exists (or it vanished mid-batch).
  * - `forbidden`: the caller cannot MANAGE this incident (filtered out by the
- *   `bulkManage` instance-access mode before the handler ran).
+ *   `bulk` instance-access mode before the handler ran).
  * - `error`: the per-id operation threw; the batch continued past it.
  */
 export const BulkIncidentActionStatusEnum = z.enum([

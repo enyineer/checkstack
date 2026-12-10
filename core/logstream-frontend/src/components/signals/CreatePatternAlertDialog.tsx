@@ -118,7 +118,7 @@ function PatternAlertForm({
     patternId: pattern.id,
   });
   // Offer only systems the caller may attach a check to (RLAC lock-step with
-  // createAndAssign's parentScope on catalog.system manage).
+  // createAndAssign's parent on catalog.system manage).
   const { systems: manageable, loading: systemsLoading } =
     useManageableSystems();
   const linkedIds = useMemo(() => links.data?.systemIds ?? [], [links.data]);

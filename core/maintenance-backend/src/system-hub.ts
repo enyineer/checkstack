@@ -108,7 +108,7 @@ export function buildMaintenanceActivity({
 
 /**
  * The maintenance plugin's system hub contributor. Access follows the system's
- * own readability, like `maintenance.getMaintenancesForSystem` (parentScope on
+ * own readability, like `maintenance.getMaintenancesForSystem` (parent on
  * `catalog.system`). Reads are indexed per-system queries on the shared
  * maintenance tables (`maintenance_systems_system_idx`,
  * `maintenance_updates` (maintenance_id, created_at)).

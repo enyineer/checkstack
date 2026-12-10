@@ -159,12 +159,6 @@ describe("auditProcedureDocs", () => {
       }),
     ).toEqual([]);
   });
-  it("flags a procedure with no summary", () => {
-    expect(auditProcedureDocs({ meta: base })[0]).toContain("no summary");
-    expect(
-      auditProcedureDocs({ meta: { ...base, ai: { exclude: "internal" } } })[0],
-    ).toContain("no summary");
-  });
   it("accepts docs.summary on an excluded procedure", () => {
     expect(
       auditProcedureDocs({
@@ -202,11 +196,11 @@ describe("auditProcedureDocs", () => {
 });
 
 describe("auditContractDocs", () => {
-  it("returns one gap per undocumented procedure", () => {
+  it("returns one gap per malformed procedure", () => {
     const gaps = auditContractDocs({
       procedures: new Map([
         ["ok", { ...base, docs: { summary: "Fine" } }],
-        ["bad", base],
+        ["bad", { ...base, docs: { summary: "" } }],
       ]),
     });
     expect(gaps.map((g) => g.procedure)).toEqual(["bad"]);

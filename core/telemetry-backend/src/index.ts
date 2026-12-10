@@ -15,11 +15,9 @@ import { createTelemetrySecretReferenceContributor } from "./secret-usage-contri
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 import {
   telemetrySourceResource,
-  telemetryCredentialManageRule,
   telemetryCapabilities,
   pluginMetadata,
-  telemetrySettingsPage,
-} from "@checkstack/telemetry-common";
+  telemetrySettingsPage } from "@checkstack/telemetry-common";
 import { ilike, inArray } from "drizzle-orm";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import * as schema from "./schema";
@@ -92,7 +90,6 @@ export default createBackendPlugin({
     // Welcome-tour chapters (shown in the UI and listed by the assistant).
     env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(telemetryTourContribution);
     const sourceRegistration = env.registerResource(telemetrySourceResource);
-    env.registerAccessRules([telemetryCredentialManageRule]);
     env.registerCapabilities(Object.values(telemetryCapabilities));
 
     // The plugin owns both registries; contributions are buffered behind the

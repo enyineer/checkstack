@@ -123,7 +123,7 @@ export interface TeamGrantLookup {
 /**
  * Pure decision for a team-scopable tool: allowed when the only rule the caller
  * lacks globally is the tool's gate rule AND they hold the gating team grant (or
- * the gate's own rule globally, for a `parentScope` gate).
+ * the gate's own rule globally, for a `parent` gate).
  */
 export async function isAllowedByTeamGrant({
   principal,

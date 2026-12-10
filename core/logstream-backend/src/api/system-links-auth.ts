@@ -15,7 +15,7 @@
  * needs no readability at all - only genuinely NEW exposures are gated.
  *
  * MEMBERSHIP PASS: one `listSystems` call returns exactly the systems the caller
- * may read (RLAC `listKey` on `system.read`); every added id must be in that set.
+ * may read (RLAC `listFilter` on `system.read`); every added id must be in that set.
  * A single set read replaces N per-id `getSystem` round-trips.
  *
  * Injected into the router (like metricstream/tracestream) so tests can

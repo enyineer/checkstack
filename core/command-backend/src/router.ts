@@ -87,7 +87,7 @@ function getUserAccessRules(context: RpcContext): string[] {
  * Without this the palette filters on global rules only, so a team-scoped user
  * (a create-capability grant, no global `*.manage`) loses the very commands they
  * are allowed to run. Only the DISTINCT declared types are probed - a handful per
- * request - and `includeCreator` matches the `typeScoped` middleware, so a team
+ * request - and `includeCreator` matches the `type-scoped` middleware, so a team
  * member who may CREATE the type qualifies before owning an instance.
  * Fails CLOSED: an auth error yields no team types, leaving global-rule gating.
  */

@@ -4,7 +4,7 @@ import {
   incidentAccess,
   incidentContract,
   INCIDENT_UPDATED,
-  pluginMetadata as parseIncidentReference,
+  parseIncidentReference,
   ListIncidentsInputSchema } from "@checkstack/incident-common";
 import {
   autoAuthMiddleware,
@@ -750,7 +750,7 @@ export function createRouter({
 
     bulkDeleteIncidents: os.bulkDeleteIncidents.handler(
       async ({ input, context }) => {
-        // The `bulkManage` instance-access mode pre-partitioned `input.ids`
+        // The `bulk` instance-access mode pre-partitioned `input.ids`
         // into the caller's manageable subset and the denied remainder. A
         // missing partition means we cannot prove authorization, so treat the
         // whole batch as denied (fail closed) rather than acting on any id.

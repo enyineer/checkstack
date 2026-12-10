@@ -1189,7 +1189,7 @@ export class HealthCheckService {
    * getSystemAssociations} - each of those held a pooled connection and
    * contended with the run executor. Every requested system appears in the
    * result (`0` when it has no `system_health_checks` rows, since the grouped
-   * query only returns systems that have at least one); the RPC's `recordKey`
+   * query only returns systems that have at least one); the RPC's `record`
    * gating then drops any keys the caller may not read.
    */
   async getBulkAssignedHealthCheckCounts(

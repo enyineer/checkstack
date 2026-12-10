@@ -24,7 +24,7 @@ listLinkedStreamStatuses({ systemIds })  // -> { matches: [...] } (bulk)
 ```
 
 - `listSystemLinks` / `setSystemLinks` are scoped by the STREAM
-  (`instanceAccess: { idParam: "streamId" }`, read/manage).
+  (`instanceAccess: { by: "id", param: "streamId" }`, read/manage).
 - The write additionally verifies the caller can READ every NEWLY ADDED
   system (the diff against the persisted set), using a USER-scoped catalog
   client (the handler re-enters the router as the caller, one `listSystems`
@@ -32,8 +32,8 @@ listLinkedStreamStatuses({ systemIds })  // -> { matches: [...] } (bulk)
   expose a system they cannot see. Retained and removed links need no
   readability, so a manager is never dead-locked by a link a
   broader-privileged user authorized earlier.
-- The two reverse lookups are post-filtered to the caller's readable
-  streams (`listKey`), so the system page and dashboard only ever reveal
+- The two reverse lookups are filtered to the caller's readable
+  streams in the query (`listFilter`), so the system page and dashboard only ever reveal
   streams the viewer may read.
 
 Storage is a per-plugin junction table with a bare-text `systemId` (no

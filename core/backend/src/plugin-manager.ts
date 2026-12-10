@@ -124,14 +124,15 @@ export function collectResourceKinds(
       )?.["~orpc"]?.meta;
       if (!meta?.instanceAccess) continue;
       // Only modes that key grants on the rule's OWN resource make it a
-      // team-scopable kind. `parentScope` authorizes through the parent type's
-      // grants and `global` is the deliberate not-team-scoped marker, so a
-      // procedure declaring only those never makes its rule grantable (the
-      // health-check status rule is gated by `parentScope` on catalog.system
-      // and is no resource of its own).
-      const { parentScope: _parentScope, global: _global, ...ownModes } =
-        meta.instanceAccess;
-      if (Object.values(ownModes).every((v) => v === undefined)) continue;
+      // team-scopable kind. `parent`/`parentRecord` authorize through the
+      // parent type's grants and `global` is the deliberate not-team-scoped
+      // marker, so a procedure declaring only those never makes its rule
+      // grantable (the health-check status rule is gated by a parent mode on
+      // catalog.system and is no resource of its own).
+      const mode = meta.instanceAccess.by;
+      if (mode === "global" || mode === "parent" || mode === "parentRecord") {
+        continue;
+      }
       // A PARENT-gated create is authorized by MANAGE on the parent (e.g. a
       // system manager creating an incident/maintenance "for" their system), so
       // it needs no per-type create-capability grant - offering one in the Teams

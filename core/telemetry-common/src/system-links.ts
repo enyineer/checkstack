@@ -19,7 +19,7 @@
  *   probes) BEFORE anything persists.
  * - `listStreamsForSystem` / `listLinkedStreamStatuses`: the system page /
  *   dashboard direction; post-filtered to the caller's readable streams
- *   (`listKey`), so a caller only learns about streams they can read.
+ *   (`listFilter`), so a caller only learns about streams they can read.
  */
 
 import { z } from "zod";
@@ -56,7 +56,7 @@ export const ListStreamsForSystemSchema = z.object({
 export type ListStreamsForSystem = z.infer<typeof ListStreamsForSystemSchema>;
 
 /** One linked stream on the system page. `id` is the STREAM id - the field
- * the listKey RLAC filter keys on. */
+ * the listFilter RLAC filter keys on. */
 export const LinkedStreamSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -84,7 +84,7 @@ export type ListLinkedStreamStatuses = z.infer<
  * dashboard deriver surfaces (e.g. logstream: spike) - the newest event of
  * ANY type would let a benign event (new_pattern, silence_recovered) mask
  * an active spike recorded minutes earlier. `id` is the STREAM id
- * (listKey); `systemIds` restates which of the requested systems the stream
+ * (listFilter); `systemIds` restates which of the requested systems the stream
  * is linked to so the filler can regroup per system.
  */
 export const LinkedStreamStatusSchema = z.object({

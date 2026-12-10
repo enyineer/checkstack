@@ -11,10 +11,8 @@ import {
   pluginMetadata,
   notificationContract,
   notificationRoutingSettingsPage,
-  notificationsSettingsPage,
-  notificationAccess,
-} from "@checkstack/notification-common";
-import { resolveRoute, type PluginMetadata, type AccessRule, flattenAccessRules } from "@checkstack/common";
+  notificationsSettingsPage } from "@checkstack/notification-common";
+import { resolveRoute, type PluginMetadata, type AccessRule } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -174,7 +172,6 @@ export default createBackendPlugin({
     );
 
     // Register static access rules
-    env.registerAccessRules(flattenAccessRules(notificationAccess));
     env.registerCapabilities(Object.values(notificationCapabilities));
 
     // Register the extension point

@@ -78,7 +78,7 @@ describe("history endpoints coerce string date params (REST compatibility)", () 
  * the Teams grant-name resolver look up the same rows the middleware writes (see
  * the pinned assertion below). The autoAuthMiddleware reads each proc's
  * `instanceAccess` (a per-proc `meta.instanceAccess` override wins over the
- * access rule's). For per-config enforcement to fire, `idParam`/`listKey`(item.id)
+ * access rule's). For per-config enforcement to fire, `idParam`/`listFilter`(item.id)
  * MUST resolve to the configuration id used in grants. These tests pin both the
  * keying and the resource type so the "mutating a config skips the per-config
  * check" and "frontend gate checks a type the backend never writes" classes of
@@ -263,8 +263,8 @@ describe("detailed run history is handler-authorized (manage or system-owner)", 
 describe("getBulkAssignedHealthCheckCounts gating (bulk badge, no N+1)", () => {
   test("read-authenticated, parentScope catalog.system / read / recordKey=counts", () => {
     // Mirrors the per-system getSystemAssociations authorization it replaces:
-    // configuration.read + parentScope on catalog.system read, but as a bulk
-    // record keyed by systemId so recordKey filters each entry by the caller's
+    // configuration.read + parent on catalog.system read, but as a bulk
+    // record keyed by systemId so record filters each entry by the caller's
     // read grant. Must NOT weaken to `public` or drop the parent scope.
     const meta = metaFor("getBulkAssignedHealthCheckCounts");
     expect(meta.userType).toBe("authenticated");

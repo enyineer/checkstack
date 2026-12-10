@@ -83,8 +83,8 @@ export interface RpcContext {
   responseHeaders?: Headers;
 
   /**
-   * Per-request result of the `bulkManage` instance-access mode. For each
-   * `bulkManage` rule the middleware pre-partitions `input[idsParam]` into the
+   * Per-request result of the `bulk` instance-access mode. For each
+   * `bulk` rule the middleware pre-partitions `input[idsParam]` into the
    * caller's manageable subset and the denied remainder, keyed by that
    * `idsParam`. A bulk WRITE handler MUST read this and mutate ONLY
    * `authorizedIds` (reporting `deniedIds` as forbidden), so an unauthorized id
@@ -427,7 +427,7 @@ export const autoAuthMiddleware = os.middleware(
         isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
       if (hasGlobalAccess) continue;
       // A team grant requires a real (user/application) principal. Anonymous
-      // callers on a (mis)configured public typeScoped endpoint have none.
+      // callers on a (mis)configured public type-scoped endpoint have none.
       if (!userId || !userType) {
         throw new ORPCError("FORBIDDEN", {
           message: `Missing access: ${rule.qualifiedId}`,
@@ -1271,7 +1271,7 @@ function getNestedValues(obj: unknown, path: string): string[] {
  */
 /**
  * True iff the caller holds a TEAM grant (no global rule) at `action` on EVERY
- * id in `parentIds`. Used for a parentScope procedure whose own rule the caller
+ * id in `parentIds`. Used for a parent procedure whose own rule the caller
  * lacks globally: a team's role on a system extends to what is attached to it.
  */
 async function hasTeamGrantOnEveryParent({

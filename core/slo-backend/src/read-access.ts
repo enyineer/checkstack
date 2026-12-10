@@ -11,7 +11,7 @@ import {
 /**
  * Handler-enforced read visibility for the cross-system SLO lists
  * (`listObjectives`, `getStreaks`, `getRecentMilestones`). Their outputs carry
- * no top-level id the `listKey` post-filter could use, so the contracts are
+ * no top-level id the `listFilter` post-filter could use, so the contracts are
  * `global: true` and the handler narrows the rows here. Pinned by
  * `read-access.test.ts`.
  *

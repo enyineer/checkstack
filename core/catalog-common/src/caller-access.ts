@@ -40,7 +40,7 @@ const RULES = {
  * edges, SLO lists, incident / maintenance system additions) delegate here
  * instead of re-deriving the rule.
  *
- * Semantics mirror the `instanceAccess.listKey` post-filter:
+ * Semantics mirror the `instanceAccess.listFilter` post-filter:
  * - service: every id (trusted backend-to-backend call).
  * - anonymous: every NON-private id when the anonymous role holds the rule,
  *   else none (anonymous callers hold no team grants, so a team-private object

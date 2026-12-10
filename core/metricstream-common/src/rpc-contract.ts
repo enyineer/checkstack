@@ -124,7 +124,7 @@ export const metricstreamContract = {
   /**
    * Batch row data for the streams-list page in ONE set-based batch (avoids a
    * per-row N+1). Post-filtered by grant on each summary's `id` (the stream id)
-   * via `listKey` - the item field MUST be `id`.
+   * via `listFilter` - the item field MUST be `id`.
    */
   listStreamSummaries: proc({
     ai: {
@@ -155,7 +155,7 @@ export const metricstreamContract = {
 
   /**
    * Compact id+name list for the healthcheck strategy config dropdown and future
-   * pickers. `typeScoped` so a team-scoped stream manager (a grant on ANY
+   * pickers. `type-scoped` so a team-scoped stream manager (a grant on ANY
    * stream, or create-capability) can populate the picker without the global
    * rule - the exact fix rlac.md prescribes over `global: true` for an editor
    * helper reached by team-scoped managers.
@@ -195,7 +195,7 @@ export const metricstreamContract = {
   /**
    * Metric names across several streams (the Signals explorer). Handler-
    * enforced authorization: the handler narrows the scope to the caller's
-   * readable streams with the `listKey` read-visibility hook BEFORE it queries
+   * readable streams with the `listFilter` read-visibility hook BEFORE it queries
    * (pure decision + behavioural test in telemetry-common `multi-stream.ts`).
    */
   listMetricNamesAcrossStreams: proc({
@@ -295,7 +295,7 @@ export const metricstreamContract = {
 
   /**
    * Streams linked to one system (the catalog system page direction),
-   * post-filtered to the caller's readable streams (`listKey` - each
+   * post-filtered to the caller's readable streams (`listFilter` - each
    * stream's `id` is the key).
    */
   listStreamsForSystem: proc({
@@ -315,7 +315,7 @@ export const metricstreamContract = {
   /**
    * Bulk signal-state lookup for the dashboard's system signals: the newest
    * recent important event per linked stream, for all requested systems in
-   * one call. Post-filtered to readable streams (`listKey`).
+   * one call. Post-filtered to readable streams (`listFilter`).
    */
   listLinkedStreamStatuses: proc({
     ai: {

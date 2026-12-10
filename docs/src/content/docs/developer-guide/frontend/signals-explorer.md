@@ -97,7 +97,7 @@ export const StreamScopeInputSchema = z.object({
 ```
 
 - `streamIds` keeps only those streams and `systemIds` only the streams linked to those systems; with both set, a stream must match both. With neither, every stream is a candidate.
-- The handler resolves the candidates, then `decideStreamReadScope` keeps only the readable ones (through the `listKey` hook `filterReadableIds`), caps them at `MAX_SCOPED_STREAMS` (20) and reports explicitly requested ids that were denied. A service caller reads every candidate; a caller without the hook gets nothing (fail closed).
+- The handler resolves the candidates, then `decideStreamReadScope` keeps only the readable ones (against the caller's `ReadScope`, resolved by the `listFilter` mode), caps them at `MAX_SCOPED_STREAMS` (20) and reports explicitly requested ids that were denied. A service caller reads every candidate; a caller whose scope cannot be resolved gets nothing (fail closed).
 - This is handler-enforced authorization. It is pinned by behavioral tests (global rule holder, team grant holder, neither, service) in `multi-stream.test.ts` and each plugin's `router.rlac.test.ts`, and documented on each procedure with `accessNote: MULTI_STREAM_ACCESS_NOTE`.
 
 | Plugin | Procedure | AI tool |
@@ -179,7 +179,7 @@ client.searchEventsAcrossStreams.useQuery({ ...scope, from, to, limit: 100 });
 
 ## Count reads
 
-Each stream plugin has one count procedure that backs its tab count. Like the other multi-stream reads it declares `listKey: "streams"`, authorizes in the handler with `authorizeStreamScope`, and carries `accessNote: MULTI_STREAM_COUNT_ACCESS_NOTE`. Unlike them it counts up to `MAX_COUNTED_STREAMS` (500) readable streams, because the work is one grouped query, not a row read per stream. Input is the shared scope plus `from` / `to` (`CountAcrossStreamsSchema`); the result carries the covered scope, `total`, optional `problems` and `byStream` (`CountAcrossStreamsResultSchema`).
+Each stream plugin has one count procedure that backs its tab count. Like the other multi-stream reads it declares `{ by: "listFilter" }`, authorizes in the handler with `authorizeStreamScope`, and carries `accessNote: MULTI_STREAM_COUNT_ACCESS_NOTE`. Unlike them it counts up to `MAX_COUNTED_STREAMS` (500) readable streams, because the work is one grouped query, not a row read per stream. Input is the shared scope plus `from` / `to` (`CountAcrossStreamsSchema`); the result carries the covered scope, `total`, optional `problems` and `byStream` (`CountAcrossStreamsResultSchema`).
 
 | Plugin | Procedure | AI tool | `total` | `problems` | Query |
 | --- | --- | --- | --- | --- | --- |

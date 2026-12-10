@@ -127,7 +127,7 @@ export function buildIncidentActivity({
 
 /**
  * The incident plugin's system hub contributor. Access follows the system's
- * own readability, like `incident.getIncidentsForSystem` (parentScope on
+ * own readability, like `incident.getIncidentsForSystem` (parent on
  * `catalog.system`). Every read is an indexed per-system query on the shared
  * incident tables (`incident_systems_system_idx`,
  * `incident_updates_incident_created_idx`).

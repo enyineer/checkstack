@@ -4,7 +4,7 @@ import {
   AutomationApi,
   AutomationDefinitionSchema,
   AutomationGroupSchema,
-  pluginMetadata as automationAccess,
+  automationAccess,
   type Automation } from "@checkstack/automation-common";
 import { z } from "zod";
 import type { AiProposalPreview } from "@checkstack/ai-common";

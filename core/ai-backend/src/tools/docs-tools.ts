@@ -1,6 +1,6 @@
 import {
   aiAccess,
-  pluginMetadata as SearchDocsInputSchema,
+  SearchDocsInputSchema,
   SearchDocsOutputSchema,
   GetDocInputSchema,
   GetDocOutputSchema,

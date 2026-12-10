@@ -22,7 +22,6 @@ import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import {
   healthCheckResource,
-  healthCheckStatusRule,
   healthcheckCapabilities,
   healthCheckAccess,
   pluginMetadata,
@@ -33,8 +32,7 @@ import {
   healthMetricsDataSourceSpec,
   healthStatusDataSourceSpec,
   SYSTEM_STATUS_CHANGED,
-  HEALTHCHECK_CONFIG_CHANGED,
-} from "@checkstack/healthcheck-common";
+  HEALTHCHECK_CONFIG_CHANGED } from "@checkstack/healthcheck-common";
 import {
   NotificationApi,
   specToRegistration,
@@ -177,7 +175,6 @@ export default createBackendPlugin({
     const healthCheckRegistration = env.registerResource(healthCheckResource, {
       inherits: { parent: catalogSystemResource.type, kind: "configuration" },
     });
-    env.registerAccessRules([healthCheckStatusRule]);
     env.registerCapabilities(Object.values(healthcheckCapabilities));
     env.registerSubscriptionSpecs([
       healthcheckSystemSubscription,

@@ -56,8 +56,8 @@ compiling is treated as absent rather than failing the flush.
 ## Cross-stream lookups
 
 Two mirrored contract procedures power every correlation surface; both
-return per-stream match groups post-filtered by the caller's read
-grants (`instanceAccess: { listKey: "matches" }`), so a caller only
+return per-stream match groups limited to the caller's read
+scope (`instanceAccess: { by: "listFilter" }`), so a caller only
 ever learns about streams they can read:
 
 - `tracestream.findTraceById({ traceId })` - which readable trace

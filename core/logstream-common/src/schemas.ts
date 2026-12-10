@@ -364,7 +364,7 @@ export const MAX_TRACE_CORRELATION_STREAMS = 50;
  * Cross-stream lookup of the log events correlated with one trace. Mirrors
  * tracestream's `findTraceById`: the result is grouped per stream and the
  * handler post-filters `matches` by the caller's per-stream read grants
- * (`listKey`), so the input carries no stream id. The time window is
+ * (`listFilter`), so the input carries no stream id. The time window is
  * REQUIRED (pass the trace's span window, padded) so the scan is always
  * ts-bounded - a degenerate id shared by millions of rows must not turn one
  * cheap RPC into a full ranking scan.
@@ -379,7 +379,7 @@ export const FindEventsByTraceIdSchema = z.object({
 export type FindEventsByTraceId = z.infer<typeof FindEventsByTraceIdSchema>;
 
 export const FindEventsByTraceIdMatchSchema = z.object({
-  /** Stream id - the field the listKey RLAC filter keys on. */
+  /** Stream id - the field the listFilter RLAC filter keys on. */
   id: z.string(),
   streamName: z.string(),
   /** Newest-first events of this stream carrying the trace id. */
@@ -793,12 +793,12 @@ export type StreamForPicker = z.infer<typeof StreamForPickerSchema>;
  * counts + pattern count for a single stream.
  *
  * IMPORTANT: the identifier field MUST be `id` (the stream id). The RLAC
- * `listKey` post-filter keys every list item on `item.id` (see
+ * `listFilter` post-filter keys every list item on `item.id` (see
  * `.claude/rules/rlac.md`); a `streamId`-named field would leave `id` undefined
  * and the filter would drop every row for a team-scoped caller.
  */
 export const LogStreamSummarySchema = z.object({
-  /** The stream id (drives the `listKey` RLAC filter). */
+  /** The stream id (drives the `listFilter` RLAC filter). */
   id: z.string(),
   lastReceivedAt: z.date().nullable(),
   /** Sum of `error`-band lines over the last 24h (cross-tier: minute + hourly). */

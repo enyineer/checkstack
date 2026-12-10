@@ -37,7 +37,7 @@ export default createFrontendPlugin({
           default: m.StatusPagesListPage,
         })),
       accessRule: statusPageAccess.page.read,
-      // `listStatusPages` post-filters by the caller's grants (`listKey`), so a
+      // `listStatusPages` post-filters by the caller's grants (`listFilter`), so a
       // team grant on a page opens the list without the global read rule.
       manageCapability: { objectType: statusPageResourceTypes.page },
       nav: { icon: MonitorCheck },

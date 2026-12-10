@@ -23,7 +23,7 @@ import { qualifyResourceType } from "./types";
  * (`accessApi.useProcedureAccess`) dispatches on `kind`. Because the mapping is
  * derived, a call site can no longer pick the wrong check.
  *
- * `parentScope` (a for-parent read/write, e.g. "incidents for system X") needs
+ * `parent` (a for-parent read/write, e.g. "incidents for system X") needs
  * BOTH the procedure's own rule AND access to the parent. The own rule is held
  * globally, OR (real users) by a TEAM grant on the parent at the action the
  * rule's level maps to (a team that can read system S may read S's incidents).
@@ -36,12 +36,12 @@ import { qualifyResourceType } from "./types";
  * `autoAuthMiddleware` branches one-to-one.
  */
 export type ProcedureGateKind =
-  /** `listKey` / `recordKey` / `bulkManage`: results are post-filtered by the
+  /** `listFilter` / `record` / `bulk`: results are post-filtered by the
    *  server, so there is no pre-gate - the surface is reachable and shows the
    *  caller's authorized subset. */
   | "open"
   /**
-   * `parentScope` + `recordKey` (a bulk read keyed by parent id). The server
+   * `parent` + `record` (a bulk read keyed by parent id). The server
    * post-filters the records, but throws FORBIDDEN when the caller holds neither
    * the procedure's own rule globally NOR any team grant on a requested parent
    * at the action the own rule maps to. So the surface is reachable only with
@@ -56,10 +56,10 @@ export type ProcedureGateKind =
   | "idParam"
   /** `create`: create-capability (global manage OR a team creator/parent grant). */
   | "create"
-  /** `typeScoped`: the GLOBAL rule OR ANY team grant of the resource type. */
+  /** `type-scoped`: the GLOBAL rule OR ANY team grant of the resource type. */
   | "typeScoped"
   /**
-   * `parentScope` + `idParam`: the procedure's own rule (global, or a team grant
+   * `parent` + `idParam`: the procedure's own rule (global, or a team grant
    * on the parent at `action`) AND access to the parent (`parent`).
    */
   | "parentScope";
@@ -69,17 +69,17 @@ export interface ProcedureGate {
   kind: ProcedureGateKind;
   /**
    * The access rule the global-RBAC check runs against: the procedure's own
-   * rule (for a `parentScope` gate too; the parent's rule is in `parent`).
+   * rule (for a `parent` gate too; the parent's rule is in `parent`).
    */
   accessRule: AccessRule;
   /**
    * Qualified resource type the team-grant check keys on (`pluginId.resource`) -
-   * the SAME value the backend uses. For a `parentScope` gate this is the PARENT
+   * the SAME value the backend uses. For a `parent` gate this is the PARENT
    * type the check is delegated to.
    */
   objectType: string;
   /**
-   * `parentScope` only: the parent-access requirement. The caller needs
+   * `parent` only: the parent-access requirement. The caller needs
    * `parent.action` access to the parent `resourceId`, via the parent's global
    * rule (`parent.accessRule`, a SYNTHETIC rule reconstructed from the parent
    * type + action) or a team grant on it. `action` on the gate itself is the
@@ -116,7 +116,7 @@ export interface ProcedureGate {
   /** The access level the check runs at (`read` / `operate` / `manage`). */
   action: TeamAccessAction;
   /**
-   * Resolved resource id for `idParam` (or the parent id, for a `parentScope`
+   * Resolved resource id for `idParam` (or the parent id, for a `parent`
    * gate normalized to `idParam`), pulled from the call input via the contract's
    * declared path. `undefined` when the input did not carry it (e.g. gating a
    * control before an id exists).
@@ -152,7 +152,7 @@ function resolvedId(input: unknown, path: string): string | undefined {
  * Reconstruct the AccessRule for a qualified resource type + level. The global
  * RBAC check reads only `id`/`resource`/`level`/`pluginId`, and the granted rule
  * string it matches is exactly `${qualifiedType}.${level}` - so a synthetic rule
- * split from `pluginId.resource` is faithful (used for `parentScope` and
+ * split from `pluginId.resource` is faithful (used for `parent` and
  * `create.parent`, which reference the parent by qualified type string).
  */
 function syntheticRule(
@@ -176,8 +176,8 @@ function syntheticRule(
  * Derive the frontend gate for a procedure call from its contract metadata.
  *
  * @param procedure - a contract procedure, e.g. `AutomationApi.contract.updateAutomation`
- * @param input - the input about to be sent (needed for `idParam`/`parentScope`
- *   to resolve the resource id); omit for id-less modes (`create`, `typeScoped`).
+ * @param input - the input about to be sent (needed for `idParam`/`parent`
+ *   to resolve the resource id); omit for id-less modes (`create`, `type-scoped`).
  */
 export function resolveProcedureGate({
   procedure,

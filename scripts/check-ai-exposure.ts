@@ -141,7 +141,7 @@ async function main(): Promise<void> {
   }
 
   console.error(
-    `Found ${gapCount} procedure(s) with missing or invalid \`ai\` exposure ` +
+    `Found ${gapCount} procedure(s) with invalid \`ai\` exposure ` +
       `(see core/common AiProcedureExposure):`,
   );
   for (const [plugin, gaps] of [...gapsByPlugin].toSorted(([a], [b]) =>

@@ -2714,7 +2714,7 @@ export const authContract = {
           .describe("Resource type, from auth.getResourceKinds."),
         action: TeamActionSchema,
         /**
-         * Also count a type-level `creator` grant (for the `typeScoped` gate, so
+         * Also count a type-level `creator` grant (for the `type-scoped` gate, so
          * a team member who may create the type is authorized before owning any
          * instance). Optional; defaults to false to preserve the list/record
          * post-filter semantics.

@@ -116,7 +116,7 @@ export const automationContract = {
     access: [automationAccess.read],
     // Utility list — returns distinct group name strings, no automation instance
     // to scope on. Reachable by any team-scoped automation manager editing their
-    // automation, so gate by ANY automation grant (typeScoped), not the global rule.
+    // automation, so gate by ANY automation grant (type-scoped), not the global rule.
     instanceAccess: { by: "type" },
   }).output(z.object({ groups: z.array(z.string()) })),
 
@@ -290,7 +290,7 @@ export const automationContract = {
     access: [automationAccess.read],
     // Stateless validation utility — input is definition content, no automation
     // id. A team-scoped automation manager validates a draft in the editor, so
-    // gate by ANY automation grant (typeScoped), not the global rule.
+    // gate by ANY automation grant (type-scoped), not the global rule.
     instanceAccess: { by: "type" },
   })
     .input(ValidateDefinitionInputSchema)
@@ -345,7 +345,7 @@ export const automationContract = {
     access: [automationAccess.read],
     // Scope by the PARENT automation: a team-scoped user may list a given
     // automation's runs iff they can read that automation. When `automationId`
-    // is omitted (cross-automation "all runs" view) parentScope fails closed for
+    // is omitted (cross-automation "all runs" view) parent fails closed for
     // team-scoped callers, so only a global-read holder sees every automation's runs.
     instanceAccess: { by: "parent", type: automationResourceTypes.automation, action: "read", idParam: "automationId" },
   })
@@ -448,7 +448,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.read],
     // Registry catalogue — no automation instance to scope on. Shown in the
-    // editor, so gate by ANY automation grant (typeScoped), not the global rule.
+    // editor, so gate by ANY automation grant (type-scoped), not the global rule.
     instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(TriggerInfoSchema) })),
 
@@ -462,7 +462,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.read],
     // Registry catalogue — no automation instance to scope on. Shown in the
-    // editor, so gate by ANY automation grant (typeScoped), not the global rule.
+    // editor, so gate by ANY automation grant (type-scoped), not the global rule.
     instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(ActionInfoSchema) })),
 
@@ -476,7 +476,7 @@ export const automationContract = {
     userType: "authenticated",
     access: [automationAccess.read],
     // Registry catalogue — no automation instance to scope on. Shown in the
-    // editor, so gate by ANY automation grant (typeScoped), not the global rule.
+    // editor, so gate by ANY automation grant (type-scoped), not the global rule.
     instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(ArtifactTypeInfoSchema) })),
 
@@ -565,7 +565,7 @@ export const automationContract = {
     // Stateless sandboxed code execution — not tied to a specific automation id.
     // A team-scoped automation manager tests a script in the editor; authoring +
     // running a script is the same privilege, so gate by MANAGE capability on the
-    // automation type (typeScoped manage), not the global rule.
+    // automation type (type-scoped manage), not the global rule.
     instanceAccess: { by: "type", action: "manage" },
   })
     .input(ScriptTestInputSchema)
@@ -673,7 +673,7 @@ export const automationContract = {
     access: [automationAccess.read],
     // Stateless template rendering utility — no automation id in input. Used by
     // the editor's inline preview + playground, so gate by ANY automation grant
-    // (typeScoped), not the global rule.
+    // (type-scoped), not the global rule.
     instanceAccess: { by: "type" },
   })
     .input(

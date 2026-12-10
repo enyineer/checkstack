@@ -4,7 +4,7 @@ import {
   notificationAcknowledgeActionExtensionPoint,
   type SafeDatabase,
 } from "@checkstack/backend-api";
-import { extractErrorMessage, flattenAccessRules } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
 import { createCachedScope } from "@checkstack/cache-utils";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { authHooks } from "@checkstack/auth-backend";
@@ -15,9 +15,7 @@ import {
   TRIAGE_ISSUES_CHANGED,
   triageCapabilities,
   triageContract,
-  wallLinksSettingsPage,
-  triageAccess,
-} from "@checkstack/triage-common";
+  wallLinksSettingsPage } from "@checkstack/triage-common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import * as schema from "./schema";
 import {
@@ -88,7 +86,6 @@ export default createBackendPlugin({
   register(env) {
     // Welcome-tour chapters (shown in the UI and listed by the assistant).
     env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(triageTourContribution);
-    env.registerAccessRules(flattenAccessRules(triageAccess));
     env.registerCapabilities(Object.values(triageCapabilities));
 
     const registry = createTriageRegistry();

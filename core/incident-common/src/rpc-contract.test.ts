@@ -63,7 +63,7 @@ describe("incident contract listIncidents post-filters by incident id", () => {
 });
 
 describe("incident contract system-scoped / unresolvable procs", () => {
-  // SYSTEM-scoped reads now gate on catalog.system via parentScope (cross-plugin,
+  // SYSTEM-scoped reads now gate on catalog.system via parent (cross-plugin,
   // single-hop): "you may see incidents for system S iff you may see S".
   test("getIncidentsForSystem parent-scopes on catalog.system (read, idParam)", () => {
     const ps = instanceAccessFor("getIncidentsForSystem");
@@ -110,7 +110,7 @@ describe("incident contract createIncident carries create-mode team ownership", 
 
 describe("incident contract bulk actions gate per-id via bulkManage", () => {
   // Both bulk mutations authorize EACH id against the caller's manage grant
-  // through the platform `bulkManage` instance-access mode, keyed on the `ids`
+  // through the platform `bulk` instance-access mode, keyed on the `ids`
   // input array (RLAC: never fail open on a bulk WRITE).
   const bulkProcs: Array<keyof typeof incidentContract> = [
     "bulkDeleteIncidents",

@@ -46,15 +46,13 @@ import {
   catalogSystemResource,
   catalogGroupResource,
   catalogEnvironmentResource,
-  catalogViewRules,
   catalogCapabilities,
   catalogAccess,
   pluginMetadata,
   catalogContract,
   catalogConfigureHref,
   catalogSystemTarget,
-  catalogGroupTarget,
-} from "@checkstack/catalog-common";
+  catalogGroupTarget } from "@checkstack/catalog-common";
 import {
   environmentKindStatic,
   groupKindStatic,
@@ -81,10 +79,8 @@ import {
 } from "./triage-scope";
 import { authHooks } from "@checkstack/auth-backend";
 import {
-  flattenAccessRules,
   type InferClient,
-  extractErrorMessage,
-} from "@checkstack/common";
+  extractErrorMessage } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { searchCatalogSystems } from "./system-search";
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
@@ -189,7 +185,6 @@ export default createBackendPlugin({
     const environmentRegistration = env.registerResource(
       catalogEnvironmentResource,
     );
-    env.registerAccessRules(flattenAccessRules(catalogViewRules));
     env.registerCapabilities(Object.values(catalogCapabilities));
 
     // Listeners (triage) told once per cluster when a system is deleted.

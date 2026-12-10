@@ -296,12 +296,9 @@ export function auditProcedureDocs({
       problems.push("docs text must not contain em dashes (use a hyphen or rewrite)");
     }
   }
-  if (problems.length > 0) return problems;
-  if (resolveProcedureDocs({ meta }).source === "none") {
-    problems.push(
-      "no summary: add `docs: { summary }` (or an `ai.description` to derive it from)",
-    );
-  }
+  // Presence is enforced by the type: `docs` is required on every user, public
+  // and authenticated procedure, so only the content of what IS declared is
+  // audited here.
   return problems;
 }
 

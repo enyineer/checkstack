@@ -25,7 +25,7 @@ const QUALIFIED_READ_RULE = healthCheckAccess.configuration.read.qualifiedId;
 
 /**
  * The parent (catalog.system) global rules. Follows the middleware's
- * parentScope convention: authorizing via a parent consults the parent's own
+ * parent convention: authorizing via a parent consults the parent's own
  * grants AND its global `{resourceType}.{action}` rule. Manage implies read.
  */
 const QUALIFIED_SYSTEM_READ_RULE = `${catalogResourceTypes.system}.read`;
@@ -190,7 +190,7 @@ export function canManageConfigurationByTeam({
 /**
  * Resolve which of `allSystemIds` the caller may READ - via a team role on the
  * system, or via the global `catalog.system.read`/`.manage` rule (the
- * parentScope convention). The global flag is passed to the platform decision
+ * parent convention). The global flag is passed to the platform decision
  * (never short-circuited here), so a team-private system stays hidden from a
  * global reader without a team role. FAILS CLOSED on S2S errors.
  */
@@ -270,7 +270,7 @@ export async function canReadConfigurationScope({
 /**
  * PURE decision for `associateSystem`: may the caller ATTACH `configurationId`
  * to a system they manage (the system-manage half is the contract's
- * `parentScope`)? Without this, a system manager could attach ANY
+ * `parent`)? Without this, a system manager could attach ANY
  * configuration - including another team's private one carrying secrets - to
  * their own system and read its runs as that system's owning team.
  *

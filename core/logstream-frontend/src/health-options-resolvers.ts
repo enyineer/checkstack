@@ -141,7 +141,7 @@ export function variableToOption({
  * `logstream-common`'s resolver-name constants for the annotation contract.
  *
  * - `logstreamStreamId` lists every stream the caller can pick (the
- *   `listStreamsForPicker` procedure is `typeScoped`, so a team-scoped stream
+ *   `listStreamsForPicker` procedure is `type-scoped`, so a team-scoped stream
  *   manager gets options without the global rule - no extra client gating).
  * - `logstreamPatternId` lists the Drain patterns of the stream chosen in the
  *   strategy form; it returns `[]` until a stream is selected. It resolves

@@ -395,8 +395,8 @@ export const healthCheckContract = {
     // Editor utility: validates a proposed config without persisting; no existing
     // instance id to scope on (`existingConfigurationId` is optional for create
     // drafts). A team-scoped healthcheck manager validates in the editor, so gate
-    // by MANAGE capability on the healthcheck type (typeScoped manage), not the
-    // global rule. Mirror of the already-typeScoped testCollectorScript.
+    // by MANAGE capability on the healthcheck type (type-scoped manage), not the
+    // global rule. Mirror of the already-type-scoped testCollectorScript.
     instanceAccess: { by: "type", action: "manage" },
   })
     // `existingConfigurationId` marks this as validating an UPDATE to a stored
@@ -617,7 +617,7 @@ export const healthCheckContract = {
    * {@link getSystemAssociations} (one request per row, each holding a pooled
    * connection that contends with the run executor). A system with no
    * assignments reports `0`. The output record is keyed by systemId, so
-   * `parentScope` with `recordKey` gates EACH entry on the caller's
+   * `parent` with `record` gates EACH entry on the caller's
    * `catalog.system` read grant, matching the per-system read exactly (a
    * team-scoped user only sees counts for systems they may read).
    */
@@ -651,7 +651,7 @@ export const healthCheckContract = {
    * sees the assignments that run on their system); a caller with neither is
    * forbidden. That OR-with-row-filtering is not expressible with the
    * middleware's instanceAccess modes (`idParam` on the config would lock out
-   * pure system managers; `listKey` post-filters by each row's OWN id, but
+   * pure system managers; `listFilter` post-filters by each row's OWN id, but
    * rows are keyed by systemId while the grant anchors on the configuration),
    * so `access` is deliberately empty and the router enforces the rule via
    * `assignment-access.ts` (fail-closed).
@@ -728,7 +728,7 @@ export const healthCheckContract = {
    *
    * A no-instance utility read reached by a team-scoped healthcheck manager (and
    * by the trusted service principal the fast-path uses), so it is gated by ANY
-   * healthcheck read capability (`typeScoped` read), matching the utility reads
+   * healthcheck read capability (`type-scoped` read), matching the utility reads
    * (`getNotificationDefaults`) rather than the global rule. Fail-open: a catalog
    * resolution failure collapses to a single env-less run.
    */
@@ -862,7 +862,7 @@ export const healthCheckContract = {
     access: [healthCheckAccess.configuration.read],
     // Read-only platform default: fetched on every assignment-editor mount, which
     // team-scoped healthcheck managers reach. Not sensitive (a fallback policy
-    // value), so gate by ANY healthcheck grant (typeScoped read), not the global
+    // value), so gate by ANY healthcheck grant (type-scoped read), not the global
     // rule. NOTE: the WRITE (setPlatformNotificationDefaults) stays `global: true`
     // on purpose - it rewrites instance-wide defaults for every team, so a single
     // team grant must NOT authorize it (that would be privilege escalation).
@@ -1109,7 +1109,7 @@ export const healthCheckContract = {
    * `maxBuckets`. Systems with no runs in the window are OMITTED from `stats`
    * (matching the single endpoint's zero-run semantics: nothing to report).
    *
-   * `recordKey: "stats"` mirrors {@link getBulkSystemHealthStatus} exactly (the
+   * `record: "stats"` mirrors {@link getBulkSystemHealthStatus} exactly (the
    * established bulk-by-systemIds mode on the same public `status` rule) - only
    * the record-key name differs. Each systemId key is post-filtered against the
    * caller's health-status access, so a team-scoped caller only sees stats for
@@ -1124,7 +1124,7 @@ export const healthCheckContract = {
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
-    instanceAccess: { by: "record", key: "stats" },
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "stats" },
   })
     // POST avoids URL-length limits when many systemIds are batched.
     .route({ method: "POST" })
@@ -1184,7 +1184,7 @@ export const healthCheckContract = {
    * SYSTEM (a system's owning team sees ALL of its runs, whoever owns the
    * configuration) - the feed is then filtered to exactly those
    * configurations/systems. That OR-with-row-filtering on a PAGINATED list is
-   * not expressible with the middleware's instanceAccess modes (`listKey`
+   * not expressible with the middleware's instanceAccess modes (`listFilter`
    * post-filters by each row's own id and would corrupt `total`/paging; run
    * rows are keyed by run id, grants by configuration/system id), so `access`
    * is deliberately empty and the router enforces the rule via
@@ -1380,7 +1380,7 @@ export const healthCheckContract = {
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
-    instanceAccess: { by: "record", key: "statuses" },
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "statuses" },
   })
     .route({ method: "POST" })
     .input(
@@ -1411,8 +1411,8 @@ export const healthCheckContract = {
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
-    // Post-filtered per system id like the other bulk status reads.
-    instanceAccess: { by: "record", key: "heartbeats" },
+    // Record keys are SYSTEM ids: filtered by read on catalog.system.
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "heartbeats" },
   })
     .route({ method: "POST" })
     .input(GetBulkSystemHeartbeatInputSchema)
@@ -1427,7 +1427,7 @@ export const healthCheckContract = {
     operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
-    instanceAccess: { by: "record", key: "statuses" },
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "statuses" },
   })
     .route({ method: "POST" })
     .input(z.object({ systemIds: z.array(ResourceIdSchema).max(MAX_BULK_SYSTEM_IDS) }))

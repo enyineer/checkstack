@@ -645,7 +645,7 @@ describe("AuthAccessApi", () => {
 
   describe("useSurfaceAccess (derived from the contract procedure)", () => {
     // A no-instance utility/list procedure gated on the manage rule: its
-    // `typeScoped` mode resolves the surface objectType (test.test) straight
+    // `type-scoped` mode resolves the surface objectType (test.test) straight
     // from the access rule, so the surface gate needs no hand-passed type.
     const surfaceProc = proc({ by: "type" });
 

@@ -605,7 +605,7 @@ export class RelationTupleStore {
     action: TeamAccessAction;
     /**
      * Also count a type-level `creator` (create-capability) grant, and stop
-     * excluding the type object id. Used by the `typeScoped` gate so a team
+     * excluding the type object id. Used by the `type-scoped` gate so a team
      * member who may CREATE the type is authorized for its authoring utilities
      * before they own any concrete instance. Default false preserves the
      * list/record post-filter semantics (a creator who owns nothing has nothing

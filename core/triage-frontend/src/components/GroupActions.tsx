@@ -18,7 +18,7 @@ import { SNOOZE_PRESETS, snoozeUntil } from "../logic/snooze.logic";
 /**
  * Acknowledge / un-acknowledge a system (shared, UI-only, PLAN.md M9). The
  * gate is derived from the contract (the operate rule "Acknowledge issues" plus
- * `parentScope` READ on the system), so a user who may not acknowledge never
+ * `parent` READ on the system), so a user who may not acknowledge never
  * sees the button.
  */
 export const AcknowledgeButton: React.FC<{

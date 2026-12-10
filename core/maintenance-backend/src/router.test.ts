@@ -7,7 +7,7 @@ import { createRouter } from "./router";
 /**
  * Bulk-action authorization + per-id partial-success tests for the maintenance
  * router. These drive the REAL `bulkDeleteMaintenances` / `bulkCloseMaintenances`
- * procedures through `call`, so the platform `bulkManage` middleware runs and
+ * procedures through `call`, so the platform `bulk` middleware runs and
  * pre-partitions `input.ids` before the handler. The "resolve"-equivalent for a
  * maintenance is CLOSE (status -> completed), so mass-resolve == bulk close.
  *

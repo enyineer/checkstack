@@ -12,7 +12,7 @@ import {
   announcementRoutes,
   announcementSettingsPage,
 } from "@checkstack/announcement-common";
-import { resolveRoute, flattenAccessRules } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createAnnouncementRouter } from "./router";
@@ -45,7 +45,6 @@ export default createBackendPlugin({
       .registerWidgetSnapshotReader(announcementsWidgetReader, pluginMetadata);
 
     // Register access rules
-    env.registerAccessRules(flattenAccessRules(announcementAccess));
     env.registerCapabilities(Object.values(announcementCapabilities));
 
     // Status-page "Announcements" widget, owned by announcement-backend (it

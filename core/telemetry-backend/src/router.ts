@@ -16,7 +16,7 @@ import type { TelemetryService } from "./service";
  * (see `.claude/rules/rlac.md`).
  *
  * "Test connection" is split so BOTH cases are contract-declared: the fresh
- * -editor dry run (`testSourceConfig`, `typeScoped`) and the secret-reuse dry run
+ * -editor dry run (`testSourceConfig`, `type-scoped`) and the secret-reuse dry run
  * (`testExistingSource`, `idParam: "sourceId"`). Neither re-checks a grant by
  * hand - the previous in-handler manage check on `sourceId` was removed.
  */
@@ -80,7 +80,7 @@ export function createTelemetryRouter({
       service.rotatePushToken({ id: input.id }),
     ),
 
-    // Fresh-editor dry run (no stored secrets): typeScoped, middleware-enforced.
+    // Fresh-editor dry run (no stored secrets): type-scoped, middleware-enforced.
     testSourceConfig: os.testSourceConfig.handler(async ({ input }) =>
       service.runConfigTest(input),
     ),

@@ -149,7 +149,7 @@ export const logstreamContract = {
    * Batch row data for the streams-list page: per readable stream, last
    * activity + last-24h error/warn counts + pattern count, in ONE set-based
    * batch (avoids a per-row N+1 on the list). Post-filtered by grant on each
-   * summary's `id` (the stream id) via `listKey`.
+   * summary's `id` (the stream id) via `listFilter`.
    */
   listStreamSummaries: proc({
     ai: {
@@ -180,7 +180,7 @@ export const logstreamContract = {
 
   /**
    * Compact id+name list for the healthcheck strategy config dropdown and
-   * future pickers. `typeScoped` so a team-scoped stream manager (a grant on
+   * future pickers. `type-scoped` so a team-scoped stream manager (a grant on
    * ANY stream, or create-capability) can populate the picker without the
    * global rule - the exact fix rlac.md prescribes over `global: true` for an
    * editor helper reached by team-scoped managers.
@@ -248,7 +248,7 @@ export const logstreamContract = {
 
   /**
    * Streams linked to one system (the catalog system page direction),
-   * post-filtered to the caller's readable streams (`listKey` - each
+   * post-filtered to the caller's readable streams (`listFilter` - each
    * stream's `id` is the key).
    */
   listStreamsForSystem: proc({
@@ -268,7 +268,7 @@ export const logstreamContract = {
   /**
    * Bulk signal-state lookup for the dashboard's system signals: the newest
    * recent important event per linked stream, for all requested systems in
-   * one call. Post-filtered to readable streams (`listKey`).
+   * one call. Post-filtered to readable streams (`listFilter`).
    */
   listLinkedStreamStatuses: proc({
     ai: {
@@ -326,7 +326,7 @@ export const logstreamContract = {
   /**
    * Cross-stream "which logs belong to this trace" lookup (no stream id in
    * the input): returns per-stream match groups, post-filtered to the
-   * caller's readable streams via `listKey` (each match's `id` IS the stream
+   * caller's readable streams via `listFilter` (each match's `id` IS the stream
    * id). Powers the trace-view correlations panel.
    */
   findEventsByTraceId: proc({
@@ -414,7 +414,7 @@ export const logstreamContract = {
   // ==========================================================================
   // MULTI-STREAM READS (the Signals explorer). Handler-enforced authorization:
   // the handler narrows the scope to the caller's readable streams with the
-  // `listKey` read-visibility hook BEFORE it queries (pure decision +
+  // `listFilter` read-visibility hook BEFORE it queries (pure decision +
   // behavioural test in telemetry-common `multi-stream.ts`); the middleware
   // still post-filters the returned `streams` list.
   // ==========================================================================

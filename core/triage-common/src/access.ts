@@ -7,7 +7,7 @@ import { pluginMetadata } from "./plugin-metadata";
  * None of the issue rules is team-scoped on its own: which SYSTEMS a caller sees
  * comes from each issue source's own gate (its global rule or the caller's team
  * grants), and acknowledging is additionally gated on READ access to the
- * system (`parentScope` on `catalog.system`, see the contract). Anonymous
+ * system (`parent` on `catalog.system`, see the contract). Anonymous
  * visitors may hold `issues.read` (a guest Home shows current issues) and get
  * the same per-source gate with no team grants and no private systems.
  */
@@ -18,7 +18,7 @@ export const triageAccess = {
    * Acknowledge a system's current problems (shared, UI-only). An OPERATE rule:
    * acting on an existing problem without changing configuration. Replaces the
    * former `triage.acknowledgement.manage`. The per-system decision is READ
-   * access to the system (`parentScope`), so a Responder can acknowledge what
+   * access to the system (`parent`), so a Responder can acknowledge what
    * they can see. Not granted by default: it belongs to the Responder level.
    *
    * Snooze and unsnooze are PERSONAL (they only change the caller's own Home),
@@ -42,7 +42,7 @@ export const triageAccess = {
 /**
  * The qualified resource type acknowledge is authorized against. Spelled as a
  * string on purpose: triage is a platform plugin and must not import the
- * catalog's `*-common` package (dependency direction), and `parentScope`
+ * catalog's `*-common` package (dependency direction), and `parent`
  * takes a branded type, minted here with `foreignResourceType`.
  */
 export const TRIAGE_SYSTEM_RESOURCE_TYPE = foreignResourceType({

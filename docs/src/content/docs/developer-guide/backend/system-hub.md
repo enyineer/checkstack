@@ -62,7 +62,7 @@ env.getExtensionPoint(systemHubExtensionPoint).contribute(
     // { kind: "system", rule }: the caller needs system read AND `rule` globally
     // (or a team grant on the system), e.g. incidentAccess.incident.read.
     // { kind: "rule", rule }: the caller needs `rule` for this system
-    // (idParam: systemId semantics), e.g. dependency.read.
+    // (`by: "id"` on the system semantics), e.g. dependency.read.
     // { kind: "delegated" }: the contributor reads only data every system reader
     // may see (platform changes such as renames), so no feature rule applies.
     access: { kind: "system", rule: incidentAccess.incident.read },
@@ -172,4 +172,4 @@ The contributors report a downstream system's measured check health (the `depend
 
 `automation.listAutomations` takes an optional `systemId`: it returns the automations that have a run whose context is that system (a `selectDistinct` over `context_key`, then an `id IN (...)` filter in the store). The Automations list reads it from `?system=<id>` (alias `?systemId=`) and shows a removable "Automations that ran for <system>" chip; the system page's **View in Automations** link points there.
 
-`automation.listRunsForSystem` returns the runs whose context is the system (`context_key`, served by the `automation_runs_context_started_idx` index), newest first and grouped by automation. It is `instanceAccess: { listKey: "automations" }`: a team-scoped reader sees only the automations they can read, and the handler scans in batches so the post-filter never leaves them with a short page while readable runs exist further down. The hub's activity feed and the **Automations** tab of the system page both read it.
+`automation.listRunsForSystem` returns the runs whose context is the system (`context_key`, served by the `automation_runs_context_started_idx` index), newest first and grouped by automation. It is `instanceAccess: { by: "listFilter" }`: the caller's read scope over automations is part of the SQL query, so a team-scoped reader sees only runs of automations they can read and `limit` only ever counts readable runs. The hub's activity feed and the **Automations** tab of the system page both read it.

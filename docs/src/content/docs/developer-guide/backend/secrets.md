@@ -309,10 +309,10 @@ The GitOps secret procedures (`gitops.listSecrets`, `createSecret`, `rotateSecre
 
 | Procedure | `instanceAccess` |
 | --- | --- |
-| `createSecret` | `create: { teamIdParam: "teamId", idField: "name" }` - a create-capability grant (or the global manage rule) authorizes it and the owning team is granted on the new name |
-| `setSecret`, `updateSecretPolicy`, `markSecretRotated`, `deleteSecret` | `idParam: "name"` |
-| `listSecrets`, `listSecretNames`, `getSecretUsage`, `getBackendConfig` | `typeScoped` |
-| `setBackendConfig`, `testBackend` | `global: true` (instance-wide storage, admins only) |
+| `createSecret` | `{ by: "create", teamIdParam: "teamId", idField: "name" }` - a create-capability grant (or the global manage rule) authorizes it and the owning team is granted on the new name |
+| `setSecret`, `updateSecretPolicy`, `markSecretRotated`, `deleteSecret` | `{ by: "id", param: "name" }` |
+| `listSecrets`, `listSecretNames`, `getSecretUsage`, `getBackendConfig` | `{ by: "type" }` |
+| `setBackendConfig`, `testBackend` | `{ by: "global" }` (instance-wide storage, admins only) |
 
 Deleting a secret (through the platform or a GitOps proxy) removes its relation tuples and its policy row in the admin-service write lifecycle, so no grant outlives its secret. Teams render grants by name through the `secrets.secret` resource resolver.
 

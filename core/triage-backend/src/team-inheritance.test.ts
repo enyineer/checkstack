@@ -18,7 +18,7 @@ import { gateSources, type SystemAccessResolver } from "./gate";
  * Team access for triage, driven by the SAME pure `evaluateAccess` the auth
  * backend runs.
  *
- * - Acknowledging is OPERATE on the system an issue belongs to (`parentScope`
+ * - Acknowledging is OPERATE on the system an issue belongs to (`parent`
  *   on `catalog.system`): a team Responder acknowledges what they can see, a
  *   Viewer cannot, and a private system stays closed to a global rule holder
  *   without a team role.

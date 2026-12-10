@@ -160,7 +160,7 @@ describe("settings show only what you can change", () => {
     const user = principal({
       accessRules: viewerRules,
     });
-    // `listSecretNames` feeds every secret picker: read-level, typeScoped.
+    // `listSecretNames` feeds every secret picker: read-level, type-scoped.
     expect(
       evaluateSettingsGate({
         gate: { procedure: secretsContract.listSecretNames },

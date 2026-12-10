@@ -134,7 +134,7 @@ export const triageContract = {
     userType: "user",
     // Acknowledging is acting on an existing problem, not configuring: an
     // OPERATE rule (`triage.issues.operate`, "Acknowledge issues"). The
-    // per-system decision is READ on the system (`parentScope`): a Responder
+    // per-system decision is READ on the system (`parent`): a Responder
     // acknowledges what they can see. The middleware enforces the own operate
     // rule globally or via the Responder role (or higher) of a team on the
     // system.

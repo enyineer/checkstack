@@ -129,7 +129,7 @@ describe("resolveNotificationPolicyView", () => {
   });
 
   test("falls back to the built-in default when platform defaults are unreadable", () => {
-    // A pure system manager cannot read the platform defaults (typeScoped) -
+    // A pure system manager cannot read the platform defaults (type-scoped) -
     // the view then falls back to the built-in constant, like the old page.
     expect(
       resolveNotificationPolicyView({

@@ -716,7 +716,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       const runRow = await db
         .select()
         .from(schema.automationRuns)
-        // Scope by automationId too: parentScope authorized `input.automationId`,
+        // Scope by automationId too: parent authorized `input.automationId`,
         // so a run that does not belong to it must not be readable via this call.
         .where(
           and(
@@ -756,7 +756,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       const runRow = await db
         .select()
         .from(schema.automationRuns)
-        // Scope by automationId too (parentScope authorized `input.automationId`),
+        // Scope by automationId too (parent authorized `input.automationId`),
         // so a run outside it cannot be cancelled via a foreign automation grant.
         .where(
           and(
@@ -925,7 +925,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       const runRow = await db
         .select()
         .from(schema.automationRuns)
-        // Scope by automationId too (parentScope authorized `input.automationId`),
+        // Scope by automationId too (parent authorized `input.automationId`),
         // so a foreign run's scope cannot be read via a run id it does not own.
         .where(
           and(

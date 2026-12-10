@@ -828,7 +828,7 @@ export const createHealthCheckRouter = (opts: {
     getBulkAssignedHealthCheckCounts:
       os.getBulkAssignedHealthCheckCounts.handler(async ({ input }) => {
         // ONE grouped query for the whole visible system list (replaces the
-        // per-row getSystemAssociations N+1). recordKey gating on the contract
+        // per-row getSystemAssociations N+1). record gating on the contract
         // drops counts for systems the caller may not read.
         const counts = await service.getBulkAssignedHealthCheckCounts(
           input.systemIds,
@@ -854,7 +854,7 @@ export const createHealthCheckRouter = (opts: {
     associateSystem: os.associateSystem.handler(async ({ input, context }) => {
       await enforceNotGitOpsLocked("System", input.systemId);
       // Handler-side authorization on the ATTACHED configuration (the
-      // contract's parentScope only covers the system). See
+      // contract's parent only covers the system). See
       // `resolveAssociateConfigurationAccess` in assignment-access.ts.
       const user = context.user;
       const configurationId = input.body.configurationId;

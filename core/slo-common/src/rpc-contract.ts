@@ -23,7 +23,7 @@ export const sloContract = {
   /**
    * List all SLO objectives with their computed status.
    *
-   * Items are `{ objective, status }` — no top-level `.id`, so `listKey`
+   * Items are `{ objective, status }` — no top-level `.id`, so `listFilter`
    * cannot be used. Per-objective gates are enforced by getObjective /
    * updateObjective / deleteObjective; this list endpoint is global.
    */
@@ -323,7 +323,7 @@ export const sloContract = {
   /**
    * Get streaks for all SLO objectives.
    * `SloStreak` items carry `objectiveId`/`systemId` but no top-level `.id`,
-   * so `listKey` cannot be used. Global until the item shape is updated.
+   * so `listFilter` cannot be used. Global until the item shape is updated.
    */
   getStreaks: proc({
     ai: {

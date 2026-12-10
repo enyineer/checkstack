@@ -1,19 +1,15 @@
-import { flattenAccessRules } from "@checkstack/common";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
   cacheCapabilities,
   pluginMetadata,
   cacheContract,
-  cacheSettingsSection,
-  cacheAccess,
-} from "@checkstack/cache-common";
+  cacheSettingsSection } from "@checkstack/cache-common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { createCacheRouter } from "./router";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules(flattenAccessRules(cacheAccess));
     env.registerCapabilities(Object.values(cacheCapabilities));
 
     env.registerInit({

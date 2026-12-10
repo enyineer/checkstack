@@ -14,7 +14,7 @@
  * dead-locked by that link (see telemetry-common's system-links.ts contract).
  *
  * The check runs as a USER-scoped caller with ONE `listSystems` membership pass
- * (not per-id probes): `listSystems` is `listKey`-filtered to exactly the systems
+ * (not per-id probes): `listSystems` is `listFilter`-filtered to exactly the systems
  * the caller may read, so an added id absent from it is one the caller cannot
  * see. The caller-scoped client re-enters the router forwarding the caller's own
  * auth (canonical `createUserScopedRpcClient` from backend-api), injected into

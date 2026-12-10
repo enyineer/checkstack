@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import path from "node:path";
+import { Glob } from "bun";
 
 /**
  * Repo-wide access-rule consistency guard.
@@ -14,9 +15,10 @@ import path from "node:path";
  *
  * These tests fail when:
  * 1. an exported `defineResource(...)` has no `registerResource(<it>)`,
- * 2. an exported `defineAccessRule(...)` rule is never passed to
- *    `registerAccessRules`, or a record of plain rules is never flattened
- *    into it (`flattenAccessRules(<record>)`), or
+ * 2. an exported `defineAccessRule(...)` rule is used by NO contract
+ *    procedure (a router registers the rules its contract uses) and is never
+ *    passed to `registerAccessRules`, or a record of plain rules is never
+ *    flattened into it (`flattenAccessRules(<record>)`), or
  * 3. two distinct rules share one qualified id, which collapses them into one
  *    grantable rule.
  */
@@ -102,6 +104,41 @@ function recordBody({ content, name }: { content: string; name: string }): strin
   return "";
 }
 
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
+/** Qualified ids of every rule some contract procedure carries. */
+async function contractUsedRuleIds(): Promise<Set<string>> {
+  const used = new Set<string>();
+  for (const pattern of ["core/*-common/src/rpc-contract.ts", "plugins/*-common/src/rpc-contract.ts"]) {
+    for await (const file of new Glob(pattern).scan({ cwd: REPO_ROOT })) {
+      const mod = (await import(path.resolve(REPO_ROOT, file))) as Record<string, unknown>;
+      for (const exported of Object.values(mod)) {
+        if (!isObject(exported)) continue;
+        for (const proc of Object.values(exported)) {
+          const meta = isObject(proc) && isObject(proc["~orpc"]) ? proc["~orpc"].meta : undefined;
+          const access = isObject(meta) ? meta.access : undefined;
+          if (!Array.isArray(access)) continue;
+          for (const rule of access) {
+            if (isObject(rule) && typeof rule.qualifiedId === "string") used.add(rule.qualifiedId);
+          }
+        }
+      }
+    }
+  }
+  return used;
+}
+
+/** Every rule qualified id inside an exported value (a rule or a record of rules). */
+function ruleIdsOf(value: unknown): string[] {
+  if (!isObject(value)) return [];
+  if (typeof value.qualifiedId === "string" && typeof value.level === "string") {
+    return [value.qualifiedId];
+  }
+  return Object.values(value).flatMap((child) => ruleIdsOf(child));
+}
+
 describe("access rule definitions", () => {
   it("discovers the repo's access.ts files (layout guard)", () => {
     expect(accessDefFiles.length).toBeGreaterThanOrEqual(25);
@@ -124,7 +161,14 @@ describe("access rule definitions", () => {
     expect(unregistered).toEqual([]);
   });
 
-  it("every exported standalone rule or plain rule record is registered", () => {
+  it("every exported standalone rule or plain rule record is registered", async () => {
+    const used = await contractUsedRuleIds();
+    // A rule a contract procedure carries is registered by `rpc.registerRouter`.
+    const usedByContract = async ({ file, name }: { file: string; name: string }) => {
+      const mod = (await import(file)) as Record<string, unknown>;
+      const ids = ruleIdsOf(mod[name]);
+      return ids.length > 0 && ids.every((id) => used.has(id));
+    };
     const unregistered: string[] = [];
     for (const defFile of accessDefFiles) {
       const content = contentsByFile.get(defFile) ?? "";
@@ -147,7 +191,9 @@ describe("access rule definitions", () => {
               recordBody({ content, name: record }).includes(name) &&
               registers(record, (n) => new RegExp(`flattenAccessRules\\(\\s*${n}\\s*\\)`)),
           );
-          if (!viaRecord) unregistered.push(`${path.relative(REPO_ROOT, defFile)}: ${name}`);
+          if (!viaRecord && !(await usedByContract({ file: defFile, name }))) {
+            unregistered.push(`${path.relative(REPO_ROOT, defFile)}: ${name}`);
+          }
         }
       }
       for (const match of content.matchAll(EXPORT_RECORD_RE)) {
@@ -157,7 +203,9 @@ describe("access rule definitions", () => {
           name,
           (n) => new RegExp(`flattenAccessRules\\(\\s*${n}\\s*\\)`),
         );
-        if (!flattened) unregistered.push(`${path.relative(REPO_ROOT, defFile)}: ${name}`);
+        if (!flattened && !(await usedByContract({ file: defFile, name }))) {
+          unregistered.push(`${path.relative(REPO_ROOT, defFile)}: ${name}`);
+        }
       }
     }
     expect(unregistered).toEqual([]);

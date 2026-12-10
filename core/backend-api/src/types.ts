@@ -142,7 +142,7 @@ export interface AuthService {
     action: TeamAccessAction;
     /**
      * Also count a type-level `creator` (create-capability) grant. Used by the
-     * `typeScoped` instanceAccess gate so a team member who may CREATE the type
+     * `type-scoped` instanceAccess gate so a team member who may CREATE the type
      * is authorized for its authoring utilities before owning any instance.
      */
     includeCreator?: boolean;

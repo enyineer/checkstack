@@ -7,7 +7,7 @@ import { createRouter } from "./router";
 /**
  * Bulk-action authorization + per-id partial-success tests for the incident
  * router. These drive the REAL `bulkDeleteIncidents` / `bulkResolveIncidents`
- * procedures through `call`, so the platform `bulkManage` middleware runs and
+ * procedures through `call`, so the platform `bulk` middleware runs and
  * pre-partitions `input.ids` into the caller's authorized subset BEFORE the
  * handler. We assert:
  *   - only authorized ids are ever passed to the service (denied ids are never

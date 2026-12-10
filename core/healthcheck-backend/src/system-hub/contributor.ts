@@ -22,7 +22,7 @@ import { HEALTHCHECK_HUB_SOURCE_ID } from "./source-id";
  * log).
  *
  * Access follows the system's own readability, like
- * `healthcheck.getSystemHealthOverview` (parentScope on `catalog.system`).
+ * `healthcheck.getSystemHealthOverview` (parent on `catalog.system`).
  * Everything reads the shared Postgres tables: the overview is the same
  * single-transaction read the system page uses; the extra reads are indexed
  * per-system queries (`health_check_state_transitions_system_recent_idx`,

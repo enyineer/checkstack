@@ -14,7 +14,7 @@ import type { OptionsResolver } from "@checkstack/ui";
 export interface ConfigOptionsResolverContext {
   /**
    * The generic RPC api. A contributor scopes it to its own plugin with
-   * `rpcApi.forPlugin(MyApi)` and calls its `typeScoped`/read procedures - no
+   * `rpcApi.forPlugin(MyApi)` and calls its `type-scoped`/read procedures - no
    * hook needed, so the factory is a plain function the host can invoke while
    * building the resolver map.
    */

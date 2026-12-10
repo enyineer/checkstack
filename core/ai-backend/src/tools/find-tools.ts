@@ -1,7 +1,7 @@
 import type { AuthUser } from "@checkstack/backend-api";
 import {
   aiAccess,
-  pluginMetadata as FindToolsInputSchema,
+  FindToolsInputSchema,
   FindToolsOutputSchema,
   type AiTransport,
   type FindToolsInput,

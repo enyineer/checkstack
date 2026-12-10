@@ -158,7 +158,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         ...WINDOW,
         limitPerStream: 50,
       });
-      // Two streams matched; each match's `id` IS the stream id (listKey key).
+      // Two streams matched; each match's `id` IS the stream id (listFilter key).
       expect(new Set(matches.map((m) => m.id))).toEqual(
         new Set([STREAM_A, STREAM_B]),
       );

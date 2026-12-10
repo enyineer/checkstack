@@ -17,7 +17,7 @@ interface UseCollectorsResult {
  * Hook to fetch collectors for a given strategy.
  * @param strategyId - The strategy ID to fetch collectors for
  * @param options.enabled - Extra fetch gate ANDed with the strategy-id guard.
- *   `getCollectors` is typeScoped on the healthcheck type, so callers gate it
+ *   `getCollectors` is type-scoped on the healthcheck type, so callers gate it
  *   off for users without config-plane capability (e.g. a pure system
  *   manager in the editor) instead of surfacing a guaranteed 403.
  */

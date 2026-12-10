@@ -882,7 +882,7 @@ describe("searchEventsAcrossStreams (handler-enforced scope)", () => {
   });
 
   it("a caller with neither a rule nor a grant is denied before any query", async () => {
-    // The listKey middleware already refuses a caller with no grant of the
+    // The listFilter middleware already refuses a caller with no grant of the
     // type at all; the pure decision (multi-stream.test.ts) is the second
     // line and would return an empty scope.
     const context = createMockRpcContext({

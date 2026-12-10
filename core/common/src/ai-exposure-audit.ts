@@ -29,11 +29,9 @@ export function auditProcedureAiExposure({
 }): string[] {
   if (!isAiExposureRequired({ userType: meta.userType })) return [];
   const ai: unknown = meta.ai;
-  if (ai === undefined) {
-    return [
-      `missing \`ai\` (userType "${meta.userType}" requires effect+description, exclude, or coveredBy)`,
-    ];
-  }
+  // Presence is enforced by the type (`ai` is required on every user, public
+  // and authenticated procedure); only the content of a declared `ai` is audited.
+  if (ai === undefined) return [];
   if (!isRecord(ai)) return ["`ai` must be an object"];
 
   if ("exclude" in ai) {

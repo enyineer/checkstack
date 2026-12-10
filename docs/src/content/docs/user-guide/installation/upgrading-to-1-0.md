@@ -55,6 +55,14 @@ These changes affect plugin authors regardless of which plugin they extend.
 - **Plugin** The time-range grammar (`TimeRangeSchema`, `resolveTimeRange`, presets, refresh intervals) lives in `@checkstack/common`. Import it from there (see dashboards).
 - **Plugin** Third-party plugins created with an older scaffold: the scaffold now adds `@checkstack/eslint-plugin` and `checkstack.configs.recommended`; add them to keep the Porcelain visual rules in your own lint run.
 
+- **Plugin** `instanceAccess` is a discriminated union on `by`: `id` (`param`), `listFilter`, `record` (`key`), `create`, `parent` (`type`, `idParam`), `parentRecord` (`type`, `key`), `bulk` (`idsParam`), `type` and `global`. The old object forms (`idParam`, `listKey`, `recordKey`, `parentScope`, `bulkManage`, `typeScoped`, `global: true`) are removed. A procedure on a `defineResource` rule must declare a mode (compile error otherwise); `{ by: "global" }` is the explicit opt-out. Resource types in modes are the branded `ResourceType` (`fooResource.type`); a platform package uses `foreignResourceType({ qualified })`.
+- **Plugin** `listKey` is removed with no post-filter replacement. A list or search over a team-scopable type declares `{ by: "listFilter" }`; the handler reads the caller's scope with `readScopeOf({ context })` and applies it in SQL (`readScopeSql`, or `filterIdsByReadScope` in memory), so pages and totals count only readable rows. `context.listAccess` and `readableIdPage` are removed. 34 list and search endpoints moved to this mode.
+- **Plugin** `getBulkRunStats`, `getBulkSystemHealthStatus`, `getBulkSystemHeartbeat`, `getBulkSystemHealthMatrix` and dependency `getBulkWarnings` filter their system-keyed records by read access on `catalog.system` (`parentRecord`). Before, the filter checked system ids against a type nobody holds grants on, hiding every row from team-scoped callers.
+- **Plugin** `docs` and `ai` are required by type on every `user`, `public` and `authenticated` procedure (a `service` procedure may not carry `ai`). `check:ai-exposure` and `check:api-docs` keep their other checks.
+- **Plugin** `rpc.registerRouter` registers the access rules the contract uses; call `env.registerAccessRules` only for rules no procedure carries. The boot validation that every rule a contract uses is known stays.
+- **Plugin** `qualifyAccessRuleId` is removed; read `rule.qualifiedId` (`plugin.resource.level`). Rule ids, resource types and persisted grants are unchanged, so no data migration is needed.
+
+
 ### @checkstack/ui
 
 - **Plugin** `StatusBadge` has a new API (`{ status, label?, size?, bordered? }`). Removed: `StatusCard`, `MetricTile`, `AnimatedNumber`, `useAnimatedNumber`, `HealthBadge` (use `StatusBadge` with `healthStatusToKind`), `RadialGauge` (use `KpiValue` with `GraduatedScale` or `SloScale`), `UptimeRibbon` (use `HeartbeatStrip`), `AmbientBackground` (render on `bg-background`), `pillToneStyles` and `neutralToneStyle` (read `statusKindStyles[kind]`, or render `StatusPill` / `StatusBadge`).
@@ -293,7 +301,7 @@ These changes affect plugin authors regardless of which plugin they extend.
 
 - **Access** `secrets.secret.use.manage` is renamed `secrets.secret-reference.operate` ("Use secrets in configuration"). The legacy id is still honoured until the role migration.
 - **API** `deleteSecret` takes `{ name, force? }` and rejects with `CONFLICT` a secret that is still referenced (including references the caller cannot see) unless `force: true`.
-- **API** `setSecret` and `deleteSecret` authorize against the secret's team grants (`idParam: "name"`); callers without the global `secrets.secret.manage` rule need a grant on that secret. `listSecrets` items gain `rotateEveryDays`, `rotatedAt`, `rotationStatus` and `nextRotationAt`.
+- **API** `setSecret` and `deleteSecret` authorize against the secret's team grants (`by: "id"`, `param: "name"`); callers without the global `secrets.secret.manage` rule need a grant on that secret. `listSecrets` items gain `rotateEveryDays`, `rotatedAt`, `rotationStatus` and `nextRotationAt`.
 - **API** A `${{ secrets.NAME }}` reference in a secret env mapping is limited to 256 characters.
 
 ### slo

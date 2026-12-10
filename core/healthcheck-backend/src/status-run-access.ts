@@ -10,7 +10,7 @@ import { catalogResourceTypes } from "@checkstack/catalog-common";
  * `healthcheck.status` rule (the inputs are optional, so there is no single id
  * to scope on). Without this filter a caller could read the run timeline of a
  * TEAM-PRIVATE system or configuration they cannot otherwise see. The rule,
- * mirroring the per-system status reads (`parentScope: catalog.system read`):
+ * mirroring the per-system status reads (`parent: catalog.system read`):
  *
  * - a run's SYSTEM must be readable by the caller (global `catalog.system`
  *   read/manage, which skips only private systems without a grant, or a team
@@ -20,7 +20,7 @@ import { catalogResourceTypes } from "@checkstack/catalog-common";
  *
  * Anonymous callers hold no grants: a run is visible to them when the
  * anonymous role holds global `catalog.system` read AND neither its system nor
- * its configuration is team-private - exactly the middleware's parentScope
+ * its configuration is team-private - exactly the middleware's parent
  * behavior for the other public status reads. Trusted services see everything.
  * FAILS CLOSED on S2S errors. Pinned by `status-run-access.test.ts`.
  */

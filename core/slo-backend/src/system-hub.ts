@@ -52,7 +52,7 @@ export function buildSloFailing({
 
 /**
  * The SLO plugin's system hub contributor: breaching / at-risk objectives as
- * failing items. Gated like `slo.getObjectivesForSystem` (parentScope on
+ * failing items. Gated like `slo.getObjectivesForSystem` (parent on
  * `catalog.system`) and served by that same cached read.
  */
 export function createSloHubContributor({

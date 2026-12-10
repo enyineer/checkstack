@@ -151,8 +151,8 @@ export const maintenanceContract = {
     .output(MaintenanceDetailSchema.nullable()),
 
   /** Get active or upcoming maintenances for a specific system */
-  // SYSTEM-scoped: input has `systemId`; output is a bare array so `listKey` is
-  // not applicable, but `parentScope` with `idParam` gates on the owning system
+  // SYSTEM-scoped: input has `systemId`; output is a bare array so `listFilter` is
+  // not applicable, but `parent` with `idParam` gates on the owning system
   // grant directly — no wrapper key required.
   getMaintenancesForSystem: proc({
     ai: {
@@ -172,7 +172,7 @@ export const maintenanceContract = {
    * Used for efficient dashboard rendering to avoid N+1 queries.
    */
   // SYSTEM-scoped bulk: output `maintenances` is `Record<systemId, Maintenance[]>`,
-  // so `parentScope` with `recordKey` gates on catalog.system access for each key.
+  // so `parent` with `record` gates on catalog.system access for each key.
   getBulkMaintenancesForSystems: proc({
     ai: {
       effect: "read",
@@ -205,10 +205,10 @@ export const maintenanceContract = {
    * identity never reach a caller who is not a manager of that maintenance; the
    * public widget re-filters to `public` on top.
    *
-   * `recordKey: "updates"` mirrors `getMaintenance`'s own-object read gate
+   * `record: "updates"` mirrors `getMaintenance`'s own-object read gate
    * (`idParam: "id"`) as a record post-filter: each maintenance-id key is
    * checked against the caller's `maintenance.maintenance` read grant, exactly
-   * like `listMaintenances`' `listKey`. Maintenances with no updates are omitted.
+   * like `listMaintenances`' `listFilter`. Maintenances with no updates are omitted.
    */
   getBulkMaintenanceUpdates: proc({
     ai: {
@@ -245,7 +245,7 @@ export const maintenanceContract = {
    * still be subtracted, and the subtracted amount must not jump when the
    * window transitions `scheduled -> in_progress -> completed`. Overlap test is
    * `startAt <= to AND endAt >= from`. Output is `Record<systemId, windows[]>`,
-   * so `parentScope` with `recordKey` gates on catalog.system access per key
+   * so `parent` with `record` gates on catalog.system access per key
    * (a trusted service-to-service loopback caller passes the gate).
    */
   getMaintenanceWindowsForRange: proc({
@@ -561,7 +561,7 @@ export const maintenanceContract = {
 
   /**
    * Mass-delete maintenances, authorizing EACH id against the caller's manage
-   * grant via the `bulkManage` instance-access mode. `input.ids` is
+   * grant via the `bulk` instance-access mode. `input.ids` is
    * pre-partitioned into the caller's manageable subset and the denied
    * remainder BEFORE the handler runs, so an unauthorized id is never deleted.
    * Returns a per-id result for partial-success reporting.
@@ -595,7 +595,7 @@ export const maintenanceContract = {
   /**
    * Mass-close maintenances (the "resolve"-equivalent: status → completed,
    * mirroring the single-item `closeMaintenance`). Authorizes EACH id against
-   * the caller's manage grant via the `bulkManage` mode; only authorized ids
+   * the caller's manage grant via the `bulk` mode; only authorized ids
    * are closed and a per-id result is returned. Already-completed/cancelled or
    * missing ids are reported, never fatal.
    */

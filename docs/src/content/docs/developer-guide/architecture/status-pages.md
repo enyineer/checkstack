@@ -46,7 +46,7 @@ Publishing is a one-time, deliberate decision to expose the bound resources' pub
 
 ## Team scoping (RLAC)
 
-A status page is a team-scopable resource (`statuspage.page`). It is created through the standard create-mode flow (`instanceAccess: { create }` + the owning-team picker), team-owned via the relation-tuple store, and resolvable by name in the Teams admin through the `ResourceResolverRegistry`. `page.read` / `page.manage` gate the authenticated builder (editing and saving drafts, unpublishing); publishing, custom domains and the subscriber list need the separate global `statuspage.publication.manage` rule (capability "Publish status pages"), so a team owner edits a page but cannot put it on the internet; the public read is a separate `published.read` rule, default-granted to the anonymous role (revoke it to switch public status pages off platform-wide). Per-page `visibility` (`public` or `authenticated`) is enforced in the handler on top of that.
+A status page is a team-scopable resource (`statuspage.page`). It is created through the standard create-mode flow (`instanceAccess: { by: "create" }` + the owning-team picker), team-owned via the relation-tuple store, and resolvable by name in the Teams admin through the `ResourceResolverRegistry`. `page.read` / `page.manage` gate the authenticated builder (editing and saving drafts, unpublishing); publishing, custom domains and the subscriber list need the separate global `statuspage.publication.manage` rule (capability "Publish status pages"), so a team owner edits a page but cannot put it on the internet; the public read is a separate `published.read` rule, default-granted to the anonymous role (revoke it to switch public status pages off platform-wide). Per-page `visibility` (`public` or `authenticated`) is enforced in the handler on top of that.
 
 ## Custom domains
 
@@ -155,7 +155,7 @@ A widget renders a PUBLIC page, so every RPC a resolver makes is real external D
 - Incident: `getBulkIncidentUpdates({ incidentIds })` returns `{ updates: Record<incidentId, IncidentUpdate[]> }` (the incidents widget uses it instead of one `getIncident` per incident just to read `.updates`).
 - Maintenance: `getBulkMaintenanceUpdates({ maintenanceIds })` returns `{ updates: Record<maintenanceId, MaintenanceUpdate[]> }` (the maintenance widget's symmetric endpoint).
 
-Each is `POST` (array input), keyed by the resource id, and gated with the record post-filter (`recordKey`) that matches the single endpoint's read scope - so a team-scoped caller only sees ids they may read, exactly like the sibling `getBulkSystemHealthStatus` / `getBulkIncidentsForSystems`. The update endpoints additionally apply the SAME per-item audience filter as `getIncident` / `getMaintenance`, so a logged-in/internal update (or author identity) never reaches a caller who is not a manager of that item; the public widget re-filters to `public` on top.
+Each is `POST` (array input), keyed by the resource id, and gated with the `record` filter that matches the single endpoint's read scope - so a team-scoped caller only sees ids they may read, exactly like the sibling `getBulkSystemHealthStatus` / `getBulkIncidentsForSystems`. The update endpoints additionally apply the SAME per-item audience filter as `getIncident` / `getMaintenance`, so a logged-in/internal update (or author identity) never reaches a caller who is not a manager of that item; the public widget re-filters to `public` on top.
 
 ### Per-item detail pages: `resolveDetail`
 
@@ -355,7 +355,7 @@ const { pages } = await statusPageClient.listSystemReferences({ systemId });
 
 - **Resolved by the owning widget.** Each block goes through its widget type's `resolveScopedSystemsDetailed` (or `resolveScopedSystems`), the same live scope the page renders and emails from, so catalog groups are expanded by the domain widget and status-page-backend still imports no catalog package. A widget without a scope resolver shows no system; a resolver error drops only that block.
 - **Which layout counts.** A published page reports its published snapshot (what visitors see). An unpublished page reports its draft, with `published: false`. Draft-only edits of a published page are not reported until they are published.
-- **Access.** `authenticated` with `statusPage.page.read`; the `listKey: "pages"` post-filter keeps only pages the caller can read, so a team-scoped caller never learns about another team's page.
+- **Access.** `authenticated` with `statusPage.page.read`; the `listFilter` read scope keeps only pages the caller can read, so a team-scoped caller never learns about another team's page.
 - **Caching.** The scan builds one page -> component -> systems index, cached on the shared platform cache under `statuspage:system-refs:index` (60 s TTL). Every page create, update, publish, unpublish and delete invalidates that key, and with a distributed cache backend every pod sees the delete at once. The TTL only bounds staleness from changes this plugin does not see (a group gaining a member, a system renamed).
 
 ## Phases

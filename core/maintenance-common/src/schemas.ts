@@ -247,7 +247,7 @@ export type DeleteMaintenanceUpdateInput = z.infer<
  * - `deleted` / `completed`: the action succeeded for this maintenance.
  * - `notFound`: no maintenance with this id exists (or it vanished mid-batch).
  * - `forbidden`: the caller cannot MANAGE this maintenance (filtered out by the
- *   `bulkManage` instance-access mode before the handler ran).
+ *   `bulk` instance-access mode before the handler ran).
  * - `error`: the per-id operation threw; the batch continued past it.
  */
 export const BulkMaintenanceActionStatusEnum = z.enum([

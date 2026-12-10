@@ -97,7 +97,7 @@ export type ScriptTestResultDto = z.infer<typeof ScriptTestResultSchema>;
  */
 export const ReplayScopeInputSchema = z.object({
   runId: ResourceIdSchema.describe("Id of the run to replay."),
-  // Owning automation id — used to authorize the read (parentScope) and to scope
+  // Owning automation id — used to authorize the read (parent) and to scope
   // the run fetch so a run id cannot be paired with a foreign automation.
   automationId: z
     .string()

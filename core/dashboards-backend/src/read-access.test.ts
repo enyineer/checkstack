@@ -179,7 +179,7 @@ describe("filterDashboardsForCaller", () => {
 
   it("a team viewer with NO global rule sees exactly the dashboards their grants allow", async () => {
     // No dashboards rule at all: the middleware lets them in through the team
-    // grant (typeScoped), and the handler narrows to the granted dashboards
+    // grant (type-scoped), and the handler narrows to the granted dashboards
     // plus nothing else (the signed-in/public visibility needs the read rule).
     const teamOnly = { type: "user" as const, id: "t", accessRules: [] };
     expect(await run(teamOnly, makeAuth({ granted: ["d-team"] }))).toEqual(["d-team"]);

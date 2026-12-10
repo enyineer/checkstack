@@ -1,4 +1,3 @@
-import { flattenAccessRules } from "@checkstack/common";
 import {
   createBackendPlugin,
   coreServices,
@@ -10,9 +9,7 @@ import {
   aiCapabilities,
   aiContract,
   pluginMetadata,
-  OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
-  aiAccess,
-} from "@checkstack/ai-common";
+  OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID } from "@checkstack/ai-common";
 import {
   integrationProviderExtensionPoint,
   connectionStoreRef,
@@ -145,7 +142,6 @@ export default createBackendPlugin({
       getTeamGrants: () => teamGrants,
     });
 
-    env.registerAccessRules(flattenAccessRules(aiAccess));
     env.registerCapabilities(Object.values(aiCapabilities));
 
     const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
@@ -226,7 +222,7 @@ export default createBackendPlugin({
               objectType,
               action,
               // A create-capability grant opens the authoring tools too, as
-              // the `typeScoped` gate does.
+              // the `type-scoped` gate does.
               includeCreator: true,
             });
             return hasGrant;

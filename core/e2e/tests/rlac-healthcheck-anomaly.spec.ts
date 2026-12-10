@@ -12,7 +12,7 @@ import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
  * require the GLOBAL rule, so a team-scoped manager who owns a check - but holds
  * no global health-check / anomaly rule - either could not open the editor or
  * saw an anomaly "Save Defaults" button whose Save always 403'd. The anomaly
- * writes now `parentScope` on the owning health-check configuration
+ * writes now `parent` on the owning health-check configuration
  * (`healthcheck.healthcheck`), so managing the check authorizes reading and
  * editing its anomaly settings.
  *
@@ -25,7 +25,7 @@ import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
  *  - can view the check's Collector details (the editor's `getCollectors` read
  *    succeeds under the team grant - the exact endpoint that used to 403);
  *  - and can open the "Anomaly defaults" panel and SAVE it (the anomaly
- *    read+write succeed under the team grant, via the new parentScope).
+ *    read+write succeed under the team grant, via the new parent).
  *
  * Runs in the `chromium` (admin) project: the test seeds as the admin, then
  * registers its OWN namespaced member in a fresh context so it never depends on
@@ -183,7 +183,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
     // toast auto-dismisses, so asserting it races its own display duration -
     // the flake this suite kept hitting. The response is durable and says
     // exactly what this test is about: a team-scoped member's write is
-    // AUTHORIZED (a 403 from the parentScope gate fails here loudly, where a
+    // AUTHORIZED (a 403 from the parent gate fails here loudly, where a
     // missing toast could be mistaken for a slow render).
     const saved = memberPage.waitForResponse(
       (response) =>

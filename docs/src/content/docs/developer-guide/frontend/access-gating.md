@@ -60,10 +60,10 @@ const { allowed, loading } = accessApi.useProcedureAccess(
 
 `useProcedureAccess` reads the procedure's declared `instanceAccess` and
 dispatches to the right check automatically: `global` -> the global rule;
-`idParam` -> a per-instance grant on the resolved id; `create` -> create
-capability (incl. global-or-team manage on a `create.parent`); `typeScoped` ->
-global-or-any-team-grant of the type; `parentScope` -> the parent grant;
-`listKey`/`recordKey`/`bulkManage` -> open (the server post-filters); a `parentScope` `recordKey` bulk read (e.g. incidents for many systems) -> the own rule held globally OR a team grant on at least one parent object at the own rule's team action (the `recordScoped` gate, answered by `auth.myAccessibleTypes`, a sibling of `myManageableTypes` that takes `{ action, objectGrantsOnly }`), so `useGatedQuery` stays disabled for a caller the server would answer with FORBIDDEN instead of rendering an error state. Because the
+`id` -> a per-instance grant on the resolved id; `create` -> create
+capability (incl. global-or-team manage on a `create.parent`); `type` ->
+global-or-any-team-grant of the type; `parent` -> the parent grant;
+`listFilter`/`record`/`bulk` -> open (the server filters); a `parentRecord` bulk read (e.g. incidents for many systems) -> the own rule held globally OR a team grant on at least one parent object at the own rule's team action (the `recordScoped` gate, answered by `auth.myAccessibleTypes`, a sibling of `myManageableTypes` that takes `{ action, objectGrantsOnly }`), so `useGatedQuery` stays disabled for a caller the server would answer with FORBIDDEN instead of rendering an error state. Because the
 mode is derived, a call site can no longer gate on the wrong thing.
 
 ## Coarse surface gate: `useSurfaceAccess`
@@ -232,7 +232,7 @@ const resolvableSelected = resolvableIncidentIds({ selectedIds, incidents, canAc
 
 Prune the selection whenever the selectable set changes (a refetch, a revoked
 grant, a deleted row) so a stale id can never be submitted, and submit only the
-still-eligible subset. The backend mirrors this with the `bulkManage`
+still-eligible subset. The backend mirrors this with the `bulk`
 instance-access mode, which authorizes each id server-side and reports a per-id
 result - so a mismatched frontend gate can only under-offer, never grant access.
 

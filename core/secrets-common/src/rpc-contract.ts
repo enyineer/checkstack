@@ -27,7 +27,7 @@ import {
  * resource `secrets.secret`, keyed by its NAME. Every write procedure declares
  * one instanceAccess mode: `createSecret` writes the owning-team grant,
  * per-secret writes use `idParam: "name"`, the list/usage reads are
- * `typeScoped` (the default global read rule OR any team grant), and the
+ * `type-scoped` (the default global read rule OR any team grant), and the
  * backend configuration stays deliberately global (`global: true`).
  */
 /** Upper bound of one secret value (certificates and key files fit). */

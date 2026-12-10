@@ -169,7 +169,7 @@ export const IncidentMentionRegistrar = () => {
 The search MUST only return records the caller may read. The suggestion list is
 an information channel of its own: offering a title the viewer is not allowed to
 see leaks it whether or not they pick it. Both built-in providers rely on their
-list procedure's `listKey` post-filter for this.
+list procedure's `listFilter` read scope for this.
 
 ### Ranking
 

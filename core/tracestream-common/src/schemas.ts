@@ -393,12 +393,12 @@ export type GetStreamOverview = z.infer<typeof GetStreamOverviewSchema>;
  * One row of the streams-list summary.
  *
  * IMPORTANT: the identifier field MUST be `id` (the stream id). The RLAC
- * `listKey` post-filter keys every list item on `item.id` (see
+ * `listFilter` post-filter keys every list item on `item.id` (see
  * `.claude/rules/rlac.md`); a `streamId`-named field would leave `id` undefined
  * and the filter would drop every row for a team-scoped caller.
  */
 export const TraceStreamSummarySchema = z.object({
-  /** The stream id (drives the `listKey` RLAC filter). */
+  /** The stream id (drives the `listFilter` RLAC filter). */
   id: z.string(),
   name: z.string(),
   lastReceivedAt: z.date().nullable(),
@@ -424,10 +424,10 @@ export type ListStreamSummariesResult = z.infer<
  *
  * IMPORTANT: the identifier field MUST be `id` (the STREAM id). `findTraceById`
  * is a cross-stream read post-filtered by the caller's stream grants via
- * `listKey` - the item field the filter keys on is `id`.
+ * `listFilter` - the item field the filter keys on is `id`.
  */
 export const FindTraceByIdMatchSchema = z.object({
-  /** The stream id (drives the `listKey` RLAC filter). */
+  /** The stream id (drives the `listFilter` RLAC filter). */
   id: z.string(),
   streamName: z.string(),
   summary: TraceSummarySchema,

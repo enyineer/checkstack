@@ -22,8 +22,8 @@ import type { SystemLinkAuthorizer } from "./system-links-auth";
 
 /**
  * The tracestream oRPC router. Deliberately thin: every handler passes straight
- * through to {@link TracestreamService}. Auth + RLAC (listKey / idParam /
- * create / typeScoped) are enforced by `autoAuthMiddleware` from the contract's
+ * through to {@link TracestreamService}. Auth + RLAC (listFilter / idParam /
+ * create / type-scoped) are enforced by `autoAuthMiddleware` from the contract's
  * `instanceAccess`, so handlers never re-check grants (see `.claude/rules/rlac.md`).
  *
  * The ONE thing instanceAccess cannot express is authorizing the caller-supplied

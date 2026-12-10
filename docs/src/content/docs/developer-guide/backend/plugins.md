@@ -867,15 +867,15 @@ oRPC automatically infers types from the procedure chain. **Do not** add explici
 
 When you have both single-resource and bulk endpoints that share the same permission but need different access control configurations, use the `instanceAccess` override at the contract level.
 
-**Why?** Access rules can have an `instanceAccess` config (like `idParam` for single resources or `recordKey` for bulk). Instead of creating duplicate access rules, you can override this at the contract level.
+**Why?** Every procedure picks its own `instanceAccess` mode (`by: "parent"` for a single resource, `by: "parentRecord"` for a bulk record keyed by parent ids, ...). Instead of creating duplicate access rules, the mode is declared per procedure in the contract.
 
 **Example:**
 
 ```typescript
 import { proc, defineResource } from "@checkstack/common";
 
-// Declare the resource once; scoping (`idParam` for single resources,
-// `recordKey` for bulk) is declared per procedure in `instanceAccess`.
+// Declare the resource once; scoping (`by: "parent"` for single
+// resources, `by: "parentRecord"` for bulk) is declared per procedure in `instanceAccess`.
 const incidentResource = defineResource(pluginMetadata, "incident", {
   label: "Incident",
   levels: {
@@ -889,22 +889,27 @@ const incidentResource = defineResource(pluginMetadata, "incident", {
 export const incidentAccess = { incident: incidentResource.rules };
 
 export const incidentContract = {
-  // Single endpoint - uses access rule's idParam
+  // Single endpoint - pre-check read on the system
   getIncidentsForSystem: proc({
     operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
+    docs: { summary: "List the incidents of one system." },
+    ai: { effect: "read", description: "List the incidents of one system." },
   })
     .input(z.object({ systemId: z.string() }))
     .output(z.array(IncidentSchema)),
 
-  // Bulk endpoint - overrides to use recordKey AND switches to POST so the
+  // Bulk endpoint - filters a record keyed by system id AND switches to POST so the
   // potentially-large systemIds array doesn't blow past URL-length limits.
   getBulkIncidentsForSystems: proc({
     operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],  // Same access rule
-    instanceAccess: { recordKey: "incidents" },  // Override for bulk
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "incidents" },
+    docs: { summary: "List the incidents of several systems." },
+    ai: { effect: "read", description: "List the incidents of several systems." },
   })
     .route({ method: "POST" })                   // ← override default GET
     .input(z.object({ systemIds: z.array(z.string()) }))
@@ -977,13 +982,17 @@ string.
 - ✅ Same permission governs both endpoint types
 - ✅ Clear separation between authorization (access rule) and filtering strategy (instanceAccess)
 
-**instanceAccess Options:**
+**instanceAccess modes (`by`):**
 
-| Field | Type | Use Case |
-|-------|------|----------|
-| `idParam` | `string` | Single resource: Check access to specific resource ID from input |
-| `listKey` | `string` | List filtering: Filter output array by accessible resources |
-| `recordKey` | `string` | Record filtering: Filter output record by accessible resource keys |
+| `by` | Fields | Use case |
+|------|--------|----------|
+| `id` | `param` | Single resource: check access to the resource id in the input |
+| `listFilter` | none | List/search: the handler applies the caller's `ReadScope` in SQL, before limit/offset |
+| `record` | `key` | Record keyed by the rule's own resource ids |
+| `parent` / `parentRecord` | `type`, `action?`, `idParam` / `key` | Authorize through a parent type's grants |
+| `create`, `bulk`, `type`, `object`, `global` | see the teams guide | Create, bulk write, no-instance utility, generic, explicit opt-out |
+
+See the [teams guide](/checkstack/developer-guide/backend/teams/) for every mode.
 
 ## Database Schema
 

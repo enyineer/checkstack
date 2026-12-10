@@ -28,9 +28,7 @@ import {
   anomalySystemSubscription,
   anomalyGroupSubscription,
   ANOMALY_STATE_CHANGED,
-  pluginMetadata as anomalyPluginMetadata,
-  anomalyAccess,
-} from "@checkstack/anomaly-common";
+  pluginMetadata as anomalyPluginMetadata } from "@checkstack/anomaly-common";
 import { specToRegistration } from "@checkstack/notification-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
@@ -39,7 +37,7 @@ import {
   registerAnomalyGitOpsDocumentation,
 } from "./anomaly-gitops-kinds";
 
-import { definePluginMetadata, flattenAccessRules } from "@checkstack/common";
+import { definePluginMetadata } from "@checkstack/common";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { anomalyTourContribution } from "@checkstack/anomaly-common";
 
@@ -52,7 +50,6 @@ export const plugin = createBackendPlugin({
   register(env) {
     // Welcome-tour chapters (shown in the UI and listed by the assistant).
     env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(anomalyTourContribution);
-    env.registerAccessRules(flattenAccessRules(anomalyAccess));
     env.registerCapabilities(Object.values(anomalyCapabilities));
     // How to investigate and tune anomaly detection (discover -> read -> update).
     const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);

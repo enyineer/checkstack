@@ -83,7 +83,7 @@ export const dependencyContract = {
     operationType: "query",
     userType: "public",
     access: [dependencyAccess.dependency.read],
-    instanceAccess: { by: "record", key: "warnings" },
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "warnings" },
   })
     .route({ method: "POST" })
     .input(

@@ -9,7 +9,7 @@ import { maintenanceContract } from "./rpc-contract";
  * resourceId={maintenance.id}). The shared `maintenance` access rule declares
  * `idParam: "systemId"`, which does NOT match the per-object grant keying, so
  * each single-object proc carries a per-proc `instanceAccess` override and the
- * list proc carries a `listKey` post-filter.
+ * list proc carries a `listFilter` post-filter.
  *
  * `~orpc` is the contract-procedure internals (same accessor the catalog
  * `rpc-contract.test.ts` uses); `meta.instanceAccess` is a stable field on it.
@@ -196,7 +196,7 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
     });
 
     test('getBulkMaintenancesForSystems uses parentScope gating on catalog.system / read / recordKey="maintenances"', () => {
-      // The record is keyed by systemId; parentScope with recordKey gates on
+      // The record is keyed by systemId; parent with record gates on
       // catalog.system access for each key in the output record.
       const ia = instanceAccessFor("getBulkMaintenancesForSystems");
       expect(ia).toBeDefined();
@@ -209,7 +209,7 @@ describe("maintenance contract team-scoping instanceAccess wiring", () => {
 
   describe("bulk actions gate per-id via bulkManage", () => {
     // Both bulk mutations authorize EACH id against the caller's manage grant
-    // through the platform `bulkManage` instance-access mode, keyed on the `ids`
+    // through the platform `bulk` instance-access mode, keyed on the `ids`
     // input array (RLAC: never fail open on a bulk WRITE). The "resolve"
     // equivalent for a maintenance is CLOSE (status -> completed).
     const bulkProcs: Array<keyof typeof maintenanceContract> = [

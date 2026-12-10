@@ -1,7 +1,7 @@
 /**
  * Integration test for the automation run handlers' anti-spoof scoping against
  * a REAL Postgres. `getRun`, `cancelRun`, and `getRunScopeForReplay` are
- * authorized with `parentScope` by `automationId`, so the caller proves a grant
+ * authorized with `parent` by `automationId`, so the caller proves a grant
  * on the PARENT automation. Each handler MUST additionally scope its
  * `automation_runs` query by that automationId (`WHERE id AND automationId`), or
  * a caller could pair a run id belonging to automation A with an automation B

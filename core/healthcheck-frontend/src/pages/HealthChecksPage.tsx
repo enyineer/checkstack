@@ -127,7 +127,7 @@ const HealthChecksPageContent = ({
       parentType: catalogResourceTypes.system,
     });
   // Config-PLANE capability (no parentType): may the caller read/list
-  // configurations at all? `getConfigurations` is listKey-gated on healthcheck
+  // configurations at all? `getConfigurations` is listFilter-gated on healthcheck
   // grants - for a PURE system manager it is a guaranteed 403, so the list
   // query below only runs for config-plane callers and the system-filtered
   // view renders from `getSystemConfigurations` (system-read gated) instead.
@@ -186,7 +186,7 @@ const HealthChecksPageContent = ({
   );
 
   // Fetch configurations with useQuery. Gated on config-plane capability:
-  // for a pure system manager the listKey-filtered proc is a guaranteed 403
+  // for a pure system manager the listFilter-filtered proc is a guaranteed 403
   // (they hold no healthcheck grants), and their view is the system-filtered
   // one below anyway.
   const configurationsQuery = healthCheckClient.getConfigurations.useQuery(
@@ -195,7 +195,7 @@ const HealthChecksPageContent = ({
   );
   const { data: configurationsData } = configurationsQuery;
 
-  // Fetch strategies with useQuery (typeScoped on the healthcheck type -
+  // Fetch strategies with useQuery (type-scoped on the healthcheck type -
   // same config-plane gate as the list; the strategy filter/labels degrade
   // gracefully to raw ids without it).
   const { data: strategies = [] } = healthCheckClient.getStrategies.useQuery(

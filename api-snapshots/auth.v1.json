@@ -3802,6 +3802,91 @@
       "operationType": "mutation",
       "output": {}
     },
+    "resolveReadScope": {
+      "input": {
+        "properties": {
+          "action": {
+            "enum": [
+              "read",
+              "operate",
+              "manage"
+            ],
+            "type": "string"
+          },
+          "hasGlobalAccess": {
+            "type": "boolean"
+          },
+          "objectType": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "userId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "userType": {
+            "enum": [
+              "user",
+              "application"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "objectType",
+          "action",
+          "hasGlobalAccess"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "except": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "all",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "except"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "ids": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "const": "ids",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "ids"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
     "resolveResourceNames": {
       "input": {
         "properties": {

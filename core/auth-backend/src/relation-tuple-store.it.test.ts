@@ -2,7 +2,7 @@
  * Integration tests for RelationTupleStore.hasAnyTypeGrant against a REAL
  * Postgres, exercising the actual SQL WHERE clause (which the mocked-DB unit
  * tests in teams.test.ts cannot). This is the coverage that proves a real team
- * grant authorizes the `typeScoped` utility endpoints: a viewer/editor/owner
+ * grant authorizes the `type-scoped` utility endpoints: a viewer/editor/owner
  * grant on a concrete object satisfies read; a type-level `creator` grant
  * satisfies the gate only when `includeCreator` is set (the create-first path);
  * and an unrelated team is denied.
@@ -165,7 +165,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         }),
       ).toBe(false);
 
-      // typeScoped gate: the create-first path must be authorized.
+      // type-scoped gate: the create-first path must be authorized.
       expect(
         await store.hasAnyTypeGrant({
           objectType: TYPE,

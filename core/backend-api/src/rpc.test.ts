@@ -94,7 +94,7 @@ const testContracts = {
     .input(z.object({ systemId: z.string() }))
     .output(z.object({ system: z.object({ id: z.string() }).nullable() })),
 
-  // Bulk record endpoint with recordKey (like getBulkSystemHealthStatus)
+  // Bulk record endpoint with record (like getBulkSystemHealthStatus)
   recordEndpoint: proc({
     userType: "public",
     ai: { exclude: "Test fixture." },
@@ -207,7 +207,7 @@ const testContracts = {
   }).output(z.object({ ok: z.boolean() })),
 
   // Bulk record endpoint sharing the same access rule as the single-resource
-  // endpoint, but declaring `recordKey` scoping at the procedure level. Instance
+  // endpoint, but declaring `record` scoping at the procedure level. Instance
   // config now lives ONLY on the procedure (rules never carry it), so a bulk and
   // a single endpoint can reuse one access rule with different scoping modes.
   bulkRecordWithOverride: proc({
@@ -652,7 +652,7 @@ describe("autoAuthMiddleware", () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Type-scoped utility endpoints (typeScoped)
+  // Type-scoped utility endpoints (type-scoped)
   // ---------------------------------------------------------------------------
 
   describe("type-scoped endpoints", () => {
@@ -744,7 +744,7 @@ describe("autoAuthMiddleware", () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Record Filtering (recordKey)
+  // Record Filtering (record)
   // ---------------------------------------------------------------------------
 
   describe("record endpoints with recordKey", () => {
@@ -795,7 +795,7 @@ describe("autoAuthMiddleware", () => {
           ),
         }));
 
-      // Should use recordKey filtering (from contract override),
+      // Should use record filtering (from contract override),
       // not idParam check (from access rule)
       const result = await call(
         procedure,
@@ -837,7 +837,7 @@ describe("autoAuthMiddleware", () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Parent-scoped endpoints (parentScope) — "see X for system S iff you see S"
+  // Parent-scoped endpoints (parent) — "see X for system S iff you see S"
   // ---------------------------------------------------------------------------
 
   describe("parent-scoped endpoints (parentScope)", () => {
@@ -963,11 +963,11 @@ describe("autoAuthMiddleware", () => {
 });
 
 // =============================================================================
-// BULK-MANAGE MODE (instanceAccess.bulkManage) — per-id write authorization
+// BULK-MANAGE MODE (instanceAccess.bulk) — per-id write authorization
 // =============================================================================
 //
 // A bulk WRITE (mass delete / mass resolve) must authorize EACH id against the
-// caller's manage grant and never act on an unauthorized id. The `bulkManage`
+// caller's manage grant and never act on an unauthorized id. The `bulk`
 // mode pre-partitions input[idsParam] into { authorizedIds, deniedIds } BEFORE
 // the handler runs and exposes it on context.bulkAccess. These tests prove the
 // partition is correct for a global caller, a team-scoped caller, and an S2S

@@ -12,7 +12,7 @@ import {
   integrationRoutes,
   integrationSettingsPage,
 } from "@checkstack/integration-common";
-import { resolveRoute, flattenAccessRules } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import type { IntegrationProvider } from "./provider-types";
 
@@ -81,7 +81,6 @@ export default createBackendPlugin({
   register(env) {
     const providerRegistry = createIntegrationProviderRegistry();
 
-    env.registerAccessRules(flattenAccessRules(integrationAccess));
     env.registerCapabilities(Object.values(integrationCapabilities));
 
     env.registerExtensionPoint(integrationProviderExtensionPoint, {

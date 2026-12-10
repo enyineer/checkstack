@@ -719,7 +719,7 @@ Contract rules:
   strategy-config values, which is how a collector-field resolver can depend on
   a sibling strategy-form selection (the log-stream pattern picker reads the
   chosen `streamId` this way).
-- Backend procedures called by resolvers should be `typeScoped` (or otherwise
+- Backend procedures called by resolvers should use `instanceAccess: { by: "type" }` (or otherwise
   reachable by team-scoped managers), so the dropdown populates for every user
   who can legitimately edit the check.
 - When no contribution matches, the annotated field degrades to a plain text
@@ -993,8 +993,8 @@ interface UserMenuItemsContext {
 **Access-gated menu item:**
 ```typescript
 import type { UserMenuItemsContext } from "@checkstack/frontend-api";
-import { qualifyAccessRuleId, resolveRoute } from "@checkstack/common";
-import { access, pluginMetadata, myRoutes } from "@checkstack/myplugin-common";
+import { resolveRoute } from "@checkstack/common";
+import { access, myRoutes } from "@checkstack/myplugin-common";
 import { DropdownMenuItem } from "@checkstack/ui";
 import { Link } from "react-router";
 import { Settings } from "lucide-react";
@@ -1002,7 +1002,7 @@ import { Settings } from "lucide-react";
 export const MyPluginMenuItems = ({
   accessRules: userPerms,
 }: UserMenuItemsContext) => {
-  const qualifiedId = qualifyAccessRuleId(pluginMetadata, access.myAccess);
+  const qualifiedId = access.myAccess.qualifiedId;
   const canAccess = userPerms.includes("*") || userPerms.includes(qualifiedId);
 
   if (!canAccess) return null;

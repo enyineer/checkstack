@@ -10,7 +10,7 @@ import {
   HEARTBEAT_INTERVAL_MS,
   satelliteSettingsPage,
 } from "@checkstack/satellite-common";
-import { resolveRoute, flattenAccessRules } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { ScriptPackagesApi } from "@checkstack/script-packages-common";
 import {
@@ -70,7 +70,6 @@ const HEARTBEAT_WORKER_GROUP = "satellite-heartbeat-worker";
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules(flattenAccessRules(satelliteAccess));
     env.registerCapabilities(Object.values(satelliteCapabilities));
 
     // ─── Satellite capability extension point (dependency inversion) ─────

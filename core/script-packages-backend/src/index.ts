@@ -19,7 +19,7 @@ import {
   scriptPackagesSettingsPage,
 } from "@checkstack/script-packages-common";
 import { registerSearchProvider } from "@checkstack/command-backend";
-import { resolveRoute, flattenAccessRules } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import type { SandboxPolicy } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -110,10 +110,6 @@ export default createBackendPlugin({
   register(env) {
     const blobStores = createBlobStoreRegistry();
 
-    env.registerAccessRules([
-      ...flattenAccessRules(scriptPackagesAccess),
-      ...flattenAccessRules(scriptSandboxAccess),
-    ]);
     env.registerCapabilities(Object.values(scriptPackagesCapabilities));
 
     env.registerExtensionPoint(blobStoreExtensionPoint, {

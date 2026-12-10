@@ -1,19 +1,15 @@
-import { flattenAccessRules } from "@checkstack/common";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
   queueCapabilities,
   pluginMetadata,
   queueContract,
-  queueAndCacheSettingsPage,
-  queueAccess,
-} from "@checkstack/queue-common";
+  queueAndCacheSettingsPage } from "@checkstack/queue-common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { createQueueRouter } from "./router";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules(flattenAccessRules(queueAccess));
     env.registerCapabilities(Object.values(queueCapabilities));
 
     env.registerInit({

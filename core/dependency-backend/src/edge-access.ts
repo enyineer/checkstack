@@ -8,7 +8,7 @@ import {
  * Handler-enforced dependency-edge authorization that no declarative
  * `instanceAccess` mode can express. Pinned by `edge-access.test.ts`.
  *
- * 1. update / delete are authorized (parentScope) by MANAGE on the
+ * 1. update / delete are authorized (parent) by MANAGE on the
  *    caller-supplied `systemId`, but act on the edge `id`. The edge MUST belong
  *    to that system as its SOURCE, or a manager of system A could edit any edge
  *    by pairing its id with A (IDOR).
@@ -96,7 +96,7 @@ export type TargetSystemVerdict = "ok" | "not-found" | "forbidden";
  * through BOTH of its systems (configuration kind: changing it needs the Editor
  * role on every one), so the creator must be able to MANAGE the target, not
  * just see it, or they would create an edge they cannot edit afterwards. The
- * source is already gated by the contract's `parentScope` (manage).
+ * source is already gated by the contract's `parent` (manage).
  *
  * - target not readable by the caller: `not-found` (no oracle for hidden ids)
  * - readable but not manageable: `forbidden`

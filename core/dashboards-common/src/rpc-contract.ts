@@ -27,8 +27,8 @@ export const dashboardsContract = {
    *
    * Handler-enforced: the rows are narrowed to dashboards the caller can read
    * (global rule or team grant) on catalog systems the caller can read. Items
-   * carry an `id`, but `listKey` alone cannot also require the parent system to
-   * be readable, so this is `typeScoped` (the global read rule OR a team grant
+   * carry an `id`, but `listFilter` alone cannot also require the parent system to
+   * be readable, so this is `type-scoped` (the global read rule OR a team grant
    * on any dashboard) + a pure, tested filter. A team viewer without the global
    * read rule can therefore open the list and only sees what their grants allow.
    */

@@ -290,7 +290,7 @@ const AutomationEditContent: React.FC = () => {
     setTab(next);
   };
 
-  // Not gated: a sandboxed validation dry-run (typeScoped), not a resource
+  // Not gated: a sandboxed validation dry-run (type-scoped), not a resource
   // write - nothing to fuse a per-instance verdict onto.
   // eslint-disable-next-line checkstack/prefer-gated-mutation -- validation dry-run, not a gated write
   const validateMutation = client.validateDefinition.useMutation({

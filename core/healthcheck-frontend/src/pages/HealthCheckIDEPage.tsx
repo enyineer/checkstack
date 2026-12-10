@@ -139,7 +139,7 @@ const HealthCheckIDEPageContent = () => {
 
   // --- Data Fetching ---
 
-  // Fetch all strategies (needed for both modes). typeScoped on the
+  // Fetch all strategies (needed for both modes). type-scoped on the
   // healthcheck type, so gated off for callers without config-plane
   // capability (a pure system manager) instead of a guaranteed 403.
   const { data: strategies = [], isSuccess: strategiesLoaded } =
@@ -173,7 +173,7 @@ const HealthCheckIDEPageContent = () => {
     [strategies, activeStrategyId],
   );
 
-  // Fetch collectors for the active strategy (same typeScoped gate as
+  // Fetch collectors for the active strategy (same type-scoped gate as
   // getStrategies above).
   const {
     collectors: availableCollectors,

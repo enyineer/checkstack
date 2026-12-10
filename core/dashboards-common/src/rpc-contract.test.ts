@@ -67,7 +67,7 @@ describe("dashboardsContract authorization wiring", () => {
   });
 
   test("dashboard reads are handler-enforced by visibility", () => {
-    // typeScoped: the global read rule OR a team grant opens it (a team viewer
+    // type-scoped: the global read rule OR a team grant opens it (a team viewer
     // without the global rule is not 403'd); visibility is decided per row.
     expect(metaFor("getDashboard").instanceAccess).toEqual({ by: "type" });
     expect(metaFor("listDashboards").instanceAccess).toEqual({ by: "type" });

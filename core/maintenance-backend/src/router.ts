@@ -3,7 +3,7 @@ import {
   maintenanceAccess,
   maintenanceContract,
   MAINTENANCE_UPDATED,
-  pluginMetadata as ListMaintenancesInputSchema } from "@checkstack/maintenance-common";
+  ListMaintenancesInputSchema } from "@checkstack/maintenance-common";
 import {
   autoAuthMiddleware,
   correlationMiddleware,
@@ -328,7 +328,7 @@ export function createRouter({
 
     getBulkMaintenanceUpdates: os.getBulkMaintenanceUpdates.handler(
       async ({ input, context }) => {
-        // The contract's `recordKey` post-filter drops maintenances the caller
+        // The contract's `record` post-filter drops maintenances the caller
         // may not read (private systems propagate in the platform decision).
         const raw = await service.getBulkMaintenanceUpdates(
           input.maintenanceIds,
@@ -734,7 +734,7 @@ export function createRouter({
 
     bulkDeleteMaintenances: os.bulkDeleteMaintenances.handler(
       async ({ input, context }) => {
-        // The `bulkManage` instance-access mode pre-partitioned `input.ids`
+        // The `bulk` instance-access mode pre-partitioned `input.ids`
         // into the caller's manageable subset and the denied remainder. A
         // missing partition means we cannot prove authorization, so treat the
         // whole batch as denied (fail closed).

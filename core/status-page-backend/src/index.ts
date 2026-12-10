@@ -11,12 +11,9 @@ import {
   pluginMetadata,
   statusPageContract,
   statusPageResource,
-  statusPagePublicationRule,
-  statusPagePublishedRule,
   statusPageCapabilities,
   statusPageAccess,
-  statusPageRoutes,
-} from "@checkstack/status-page-common";
+  statusPageRoutes } from "@checkstack/status-page-common";
 import { resolveRoute } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { notificationAudienceExtensionPoint } from "@checkstack/notification-backend";
@@ -58,7 +55,6 @@ export default createBackendPlugin({
     const pageRegistration = env.registerResource(statusPageResource, {
       inherits: { parent: "catalog.system", kind: "configuration" },
     });
-    env.registerAccessRules([statusPagePublicationRule, statusPagePublishedRule]);
     env.registerCapabilities(Object.values(statusPageCapabilities));
 
     // The widget-type registry is created here (register phase) and seeded with

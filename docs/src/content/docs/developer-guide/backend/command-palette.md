@@ -164,7 +164,7 @@ export interface SearchContext {
 }
 ```
 
-It applies the same semantics as an `instanceAccess.listKey` list endpoint:
+It applies the same semantics as a `listFilter` list endpoint:
 users and applications get the auth service's per-object verdict (global rule
 or team grant, with team-private objects hidden from outsiders), anonymous
 callers see every non-private entity only when the anonymous role holds the

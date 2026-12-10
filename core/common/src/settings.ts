@@ -173,7 +173,7 @@ function procedureGateSatisfied({
       isAccessRuleSatisfied(principal.accessRules, gate.parentAccessRule));
   if (ruleHeld) return true;
   if (gate.kind === "global") return false;
-  // Every team-scoped mode (idParam, create, typeScoped, open) reveals the
+  // Every team-scoped mode (idParam, create, type-scoped, open) reveals the
   // surface to a caller holding a team grant on the type (or its parent).
   if (principal.manageableTypes.has(gate.objectType)) return true;
   if (gate.parentType && principal.manageableTypes.has(gate.parentType)) {

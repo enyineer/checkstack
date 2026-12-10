@@ -96,7 +96,7 @@ export function readRowLabelKey(
  * see `metricstream-common`'s resolver-name constants for the annotation contract.
  *
  * - `metricstreamStreamId` lists every stream the caller can pick
- *   (`listStreamsForPicker` is `typeScoped`, so a team-scoped stream manager
+ *   (`listStreamsForPicker` is `type-scoped`, so a team-scoped stream manager
  *   gets options without the global rule).
  * - `metricstreamMetricName` lists the metric names of the stream chosen in the
  *   strategy form (searchable dropdown); `[]` until a stream is selected.

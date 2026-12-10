@@ -277,4 +277,35 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
     // 34 endpoints used the removed `listKey` post-filter; they all moved here.
     expect(listFilters.length).toBeGreaterThanOrEqual(34);
   });
+
+  it("a keyed-map output over SYSTEM ids is authorized on catalog.system, never on the rule's own type", () => {
+    // Bug class: `record` filters keys against grants on the access rule's own
+    // type. A bulk read keyed by system id must use `parentRecord` on
+    // catalog.system, or the filter checks system ids against a type nobody
+    // can hold a grant on (healthcheck.healthcheck.status) and hides rows.
+    const bySystem = [
+      ["healthcheck", "getBulkRunStats"],
+      ["healthcheck", "getBulkSystemHealthStatus"],
+      ["healthcheck", "getBulkSystemHeartbeat"],
+      ["healthcheck", "getBulkSystemHealthMatrix"],
+      ["healthcheck", "getBulkAssignedHealthCheckCounts"],
+      ["dependency", "getBulkWarnings"],
+    ] as const;
+    for (const [plugin, proc] of bySystem) {
+      const ia = metaOf({ plugin, proc })?.instanceAccess;
+      expect(ia).toMatchObject({ by: "parentRecord", type: "catalog.system" });
+    }
+    // And every remaining `record` proc names the rule's own, team-scopable type.
+    for (const { file, contract } of contracts) {
+      for (const [name, p] of Object.entries(contract)) {
+        const meta = procMeta(p);
+        if (meta?.instanceAccess?.by !== "record") continue;
+        const rule = meta.access?.[0];
+        expect(
+          rule && teamScopableTypes.has(`${rule.pluginId}.${rule.resource}`),
+          `${file} :: ${name}`,
+        ).toBe(true);
+      }
+    }
+  });
 });

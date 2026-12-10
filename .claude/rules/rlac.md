@@ -14,7 +14,7 @@ Two CI guards enforce most of this; the rest is convention:
   route/nav gated on a team-scopable `manage` rule must declare a matching
   `manageCapability`. See `scripts/check-manage-capabilities.ts`.
 - `core/backend/src/plugin-manager/instance-access-contract-conformance.test.ts`
-  (backend): every contract is boot-valid and every `parentScope`/`create.parent`
+  (backend): every contract is boot-valid and every `parent`/`parentRecord`/`create.parent`
   resourceType is a type some contract actually team-scopes.
 - `validateContractInstanceAccess` (boot): each proc declares exactly one
   instanceAccess mode and its input paths exist.
@@ -62,7 +62,8 @@ register(env) {
   const registration = env.registerResource(fooResource, {
     inherits: { parent: catalogSystemResource.type, kind: "operational" },
   });
-  env.registerAccessRules([fooSettingsRule]);
+  // Rules a procedure uses register with its router (`rpc.registerRouter`);
+  // `registerAccessRules` is only for rules no procedure carries.
   env.registerInit({
     deps: { /* ... */ },
     init: async ({ database }) => {
@@ -85,54 +86,79 @@ resource, and fails boot on a partial claim.
 
 ## Backend: pick the instanceAccess mode deliberately
 
-Every write proc on a team-scopable type declares exactly ONE mode. Choosing none
-fails OPEN (global-rule only); the boot validator rejects that when the type is
-scoped elsewhere.
+`instanceAccess` is a discriminated union on `by`: ONE variant per mode, so a
+procedure cannot name two. It is required by TYPE for every procedure whose rule
+comes from `defineResource` (no mode = compile error); `{ by: "global" }` is the
+explicit "not team-scoped" marker. Resource types are the branded `ResourceType`
+(`fooResource.type`, `catalogResourceTypes.system`); a platform package that
+cannot import the owning `*-common` uses `foreignResourceType({ qualified })`.
 
-- `idParam: "id"` - authorize against the caller's grant on THIS resource id.
-- `create: { teamIdParam, idField }` - a create-capability grant (or a parent
-  gate) authorizes creation; the owning-team grant is written for the new id.
-  - `create.parent: { resourceType, idParam }` - also authorize by MANAGE on a
-    parent INSTANCE named in the payload (e.g. an incident "for" a system).
-  - `create.alsoAcceptCreatorOf: [type, ...]` - also authorize by a `creator`
+- `{ by: "id", param: "id" }` - authorize against the caller's grant on THIS
+  resource id.
+- `{ by: "listFilter" }` - a list/search over the rule's own type. The middleware
+  resolves the caller's `ReadScope`; the handler MUST read it with
+  `readScopeOf({ context })` and apply it in the query (`readScopeSql`), so the
+  filter runs BEFORE limit/offset and `total` counts only readable rows. Exactly
+  one access rule. A caller with neither the global rule nor any grant gets a
+  categorical 403. There is no post-filter mode: a post-filter cannot paginate.
+- `{ by: "record", key }` - a record keyed by the rule's OWN resource ids
+  (e.g. incident updates keyed by incident id). Output cannot be paginated.
+- `{ by: "create", teamIdParam?, idField?, parent?, alsoAcceptCreatorOf? }` - a
+  create-capability grant (or a parent gate) authorizes creation; the owning-team
+  grant is written for the new id.
+  - `parent: { type, idParam }` - also authorize by MANAGE on a parent INSTANCE
+    named in the payload (e.g. an incident "for" a system).
+  - `alsoAcceptCreatorOf: [type, ...]` - also authorize by a `creator`
     (create-capability) grant on a SIBLING TYPE, no instance needed. Type-scoped,
     strictly the `creator` grant (an instance editor/owner grant does NOT count -
     that is what `parent` is for). Use for sibling self-service, e.g. a
     `catalog.system` creator may also create `catalog.group` / `catalog.environment`.
     Each listed type must itself be team-scoped (the conformance test enforces
     this). The owning team is still resolved from `teamIdParam`/membership.
-- `parentScope: { resourceType, action, idParam }` - authorize by MANAGE on a
-  PARENT (e.g. an incident "for" a `catalog.system`). The parent type must itself
-  be team-scoped.
-- `{ global: true }` - the deliberate "this endpoint is NOT team-scoped" marker.
+- `{ by: "parent", type, action?, idParam }` - authorize by access on a PARENT
+  instance (e.g. an incident "for" a `catalog.system`). The parent type must
+  itself be team-scoped.
+- `{ by: "parentRecord", type, action?, key }` - the same for a record keyed by
+  PARENT ids.
+  > [!CAUTION]
+  > The keys must be of the type the grants are checked on. A bulk read keyed by
+  > SYSTEM ids (`getBulkSystemHealthStatus`, `getBulkRunStats`, ...) is
+  > `parentRecord` on `catalog.system`; `record` there would check system ids
+  > against the rule's own type (`healthcheck.healthcheck.status`), which nobody
+  > can hold a grant on, and hide every row from team-scoped callers.
+- `{ by: "global" }` - the deliberate "this endpoint is NOT team-scoped" marker.
   **Do NOT use it for a utility/catalog endpoint that a team-scoped manager
-  needs** (see `typeScoped`): `global: true` is enforced ONLY against the
-  caller's global rules, so a team-scoped manager with no global rule gets a 403
-  even though they can manage the actual resource. This is a real, easy-to-miss
-  bug (the healthcheck editor's `getStrategies`/`getCollectors` were gated this
-  way): the boot validator accepts `global: true` as a deliberate opt-out and
-  cannot tell it is actually a dependency of a team-scopable editor flow, and the
+  needs** (see `type`): `global` is enforced ONLY against the caller's global
+  rules, so a team-scoped manager with no global rule gets a 403 even though they
+  can manage the actual resource. This is a real, easy-to-miss bug (the
+  healthcheck editor's `getStrategies`/`getCollectors` were gated this way): the
   `check:manage-capabilities` guard only covers routes/nav, not the procedures a
   page calls. So NO gate flags it - pick the mode by hand.
-- `typeScoped: { action? }` - a no-instance utility/catalog endpoint (list the
+- `{ by: "type", action? }` - a no-instance utility/catalog endpoint (list the
   strategy/collector types, an editor helper, a sandboxed script test) that has
   nothing to scope on but IS reached by a team-scoped manager. Authorizes when
   the caller holds the global rule OR ANY team grant of the rule's resource type
   - a `viewer`/`editor`/`owner` grant on any instance, OR a `creator`
   (create-capability) grant so a team member who may CREATE the type can open its
   authoring UI before owning an instance. This is the correct fix whenever you
-  are tempted to reach for `global: true` on an endpoint a team manager needs.
+  are tempted to reach for `global` on an endpoint a team manager needs.
   `action` defaults to the access rule's own level.
-- `listKey`/`recordKey` - post-filter a list / single record by the caller's
-  grants.
-- `bulkManage: { idsParam }` - a bulk WRITE (mass delete / mass resolve) over an
+- `{ by: "object", typeParam, idParam, action? }` - the resource type is itself an
+  input (generic relation endpoints).
+- `{ by: "bulk", idsParam }` - a bulk WRITE (mass delete / mass resolve) over an
   id ARRAY. PRE-handler, the middleware partitions `input[idsParam]` into the
   caller's manageable subset and the denied remainder and exposes both on
   `context.bulkAccess[idsParam]` as `{ authorizedIds, deniedIds }`. The handler
   MUST mutate only `authorizedIds` and report `deniedIds` as forbidden, returning
-  a per-id result. This is the ONLY correct mode for a bulk write: `idParam`
-  throws on the first unauthorized id, `listKey`/`recordKey` post-filter AFTER the
-  mutation (fail-open), and `global: true` excludes team-scoped users.
+  a per-id result. This is the ONLY correct mode for a bulk write: `id` throws on
+  the first unauthorized id, `record` post-filters AFTER the mutation (fail-open),
+  and `global` excludes team-scoped users.
+
+`docs` and `ai` are required by TYPE on every `user` / `public` / `authenticated`
+procedure (service procedures may not carry `ai`). Rules used by a contract are
+registered when the router is (`rpc.registerRouter`); call
+`env.registerAccessRules` only for rules no procedure uses. Use
+`rule.qualifiedId` (`plugin.resource.level`) instead of `qualifyAccessRuleId`.
 
 A parent-gated create (`create.parent`) MUST resolve an owning team, or a
 team-scoped creator makes an object they cannot later edit. `authorizeCreate`

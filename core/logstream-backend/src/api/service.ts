@@ -667,7 +667,7 @@ export function createLogstreamService({
       if (streamIds.length === 0) return { matches: [] };
 
       // Resolve stream names in one batch. `id` on each match IS the stream id -
-      // the field the `listKey` RLAC filter post-filters on.
+      // the field the `listFilter` RLAC filter post-filters on.
       const nameRows = await db
         .select({ id: logStreams.id, name: logStreams.name })
         .from(logStreams)

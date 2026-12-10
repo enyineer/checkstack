@@ -267,12 +267,12 @@ export class AuthAccessApi implements AccessApi {
     const authClient = usePluginClient(AuthApi);
 
     // The global-RBAC check runs against the gate's access rule (for a
-    // parentScope gate that is the reconstructed PARENT rule). For a
+    // parent gate that is the reconstructed PARENT rule). For a
     // `create.parent` gate we ALSO OR in global manage on the parent type, so a
     // global parent-manager is offered the create affordance (mirrors the
     // backend's parent-gated create).
     //
-    // A `parentScope` gate needs BOTH its own rule AND parent access, so each
+    // A `parent` gate needs BOTH its own rule AND parent access, so each
     // half is resolved separately (global rule, else a team grant on the parent).
     const ownGlobal = isAccessRuleSatisfied(accessRules, gate.accessRule);
     const parentGlobal = gate.parent
@@ -295,7 +295,7 @@ export class AuthAccessApi implements AccessApi {
       },
       { enabled: teamEnabled && gate.kind === "create" },
     );
-    // `typeScoped`: any team creator/manager grant of the type. `recordScoped`
+    // `type-scoped`: any team creator/manager grant of the type. `recordScoped`
     // (a bulk-by-parent read): ANY team grant on a concrete parent object at the
     // own rule's team action, so a read-only team member counts - exactly what
     // the backend post-filter requires before it stops throwing FORBIDDEN.
@@ -309,7 +309,7 @@ export class AuthAccessApi implements AccessApi {
     );
     const parentResourceId = gate.parent?.resourceId ?? gate.resourceId;
     const idResourceIds = parentResourceId ? [parentResourceId] : [];
-    // `idParam`: grant on the resource. `parentScope`: the team grant on the
+    // `idParam`: grant on the resource. `parent`: the team grant on the
     // parent that satisfies the procedure's OWN rule (only when it is not held
     // globally).
     const idQuery = authClient.listMyAccessibleResources.useQuery(
@@ -326,7 +326,7 @@ export class AuthAccessApi implements AccessApi {
             (gate.kind === "parentScope" && !ownGlobal)),
       },
     );
-    // `parentScope`: access to the parent itself (when its global rule is not
+    // `parent`: access to the parent itself (when its global rule is not
     // held). Same key as `idQuery` when the actions coincide, so it dedupes.
     const parentQuery = authClient.listMyAccessibleResources.useQuery(
       {
@@ -344,7 +344,7 @@ export class AuthAccessApi implements AccessApi {
     );
 
     // Post-filtered surfaces (list/record/bulk) have no pre-gate: the server
-    // returns the caller's authorized subset. (The parentScope recordKey variant
+    // returns the caller's authorized subset. (The parentRecord variant
     // is `recordScoped`: it throws without the own rule or a parent grant.)
     if (gate.kind === "open") return { loading: false, allowed: true };
     if (rulesLoading) return { loading: true, allowed: false };

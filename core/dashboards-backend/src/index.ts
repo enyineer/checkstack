@@ -25,14 +25,11 @@ import {
 import {
   dashboardsAccess,
   dashboardsResource,
-  dashboardsHomeRule,
-  dashboardsPublishedRule,
   dashboardsCapabilities,
   dashboardsContract,
   dashboardsRoutes,
   pluginMetadata,
-  type DataSourceQuery,
-} from "@checkstack/dashboards-common";
+  type DataSourceQuery } from "@checkstack/dashboards-common";
 import type { z } from "zod";
 import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
 import { DashboardService } from "./service";
@@ -72,7 +69,6 @@ export default createBackendPlugin({
     // usage-reporting-backend). Inert unless an admin opted in.
     const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
-    env.registerAccessRules([dashboardsHomeRule, dashboardsPublishedRule]);
     // Team access inheritance: a dashboard follows its system. Read needs a
     // role on the system; editing it needs the Editor role on the system; a
     // dashboard of a private system is hidden from global readers who have

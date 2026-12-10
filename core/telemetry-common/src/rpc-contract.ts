@@ -41,7 +41,7 @@ export const telemetryContract = {
 
   /**
    * List the contributed source types (the "Add source" catalog), optionally
-   * filtered to types that can emit a signal. `typeScoped` so a team-scoped
+   * filtered to types that can emit a signal. `type-scoped` so a team-scoped
    * source manager (a grant on ANY source, or create-capability) can open the
    * catalog without the global rule - the rlac.md fix over `global: true` for
    * an editor helper reached by team-scoped managers.
@@ -173,7 +173,7 @@ export const telemetryContract = {
    * List the streams the caller may BIND for a signal (the binding editor's
    * per-signal picker). The owning sink resolves and FILTERS the list to
    * streams the caller may manage - the platform never learns what a stream
-   * is. `typeScoped` at manage level: an editor helper reached by team-scoped
+   * is. `type-scoped` at manage level: an editor helper reached by team-scoped
    * source managers before an instance exists.
    */
   listBindableStreams: proc({
@@ -263,7 +263,7 @@ export const telemetryContract = {
 
   /**
    * Dry-run a fresh (inline) config without persisting anything (the editor's
-   * "Test connection", no stored secrets to reuse). `typeScoped` at operate
+   * "Test connection", no stored secrets to reuse). `type-scoped` at operate
    * level: reached from the editor BEFORE an instance exists, so there is no id
    * to scope on; the caller needs the global operate rule or a manage-level or
    * create-capability team grant on sources. Reusing an existing source's
@@ -291,7 +291,7 @@ export const telemetryContract = {
    * stored values. `sourceId` is required and authorized by the `idParam`
    * instanceAccess mode (operate on that source, which a team grant gives at manage level) - the middleware enforces it, so
    * the handler is a thin pass-through (no hand-rolled per-source check). This
-   * split replaced the old "typeScoped + in-handler manage on sourceId" shape so
+   * split replaced the old "type-scoped + in-handler manage on sourceId" shape so
    * the authorization is contract-declared and self-documenting.
    */
   testExistingSource: proc({

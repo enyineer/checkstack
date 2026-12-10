@@ -195,7 +195,7 @@ const tools = await resolver.resolveToolsAsync(principal, { transport: "chat" })
 const ok = await resolver.isAllowedAsync({ principal, tool });
 ```
 
-A projected tool carries a `teamGate` (`{ ruleId, objectType, action }`) derived from the procedure's `instanceAccess` with `resolveProcedureGate`; global-only procedures have none. A caller is offered a gated tool when the only rule they lack is the gate's rule and they hold a team grant of `objectType` (a creator grant counts, as for `typeScoped`). The grant lookup fails closed, and a scope-narrowed principal still sees only what its rules allow. The handler is the single enforcement point: the resolver is defense in depth, not the authorization boundary.
+A projected tool carries a `teamGate` (`{ ruleId, objectType, action }`) derived from the procedure's `instanceAccess` with `resolveProcedureGate`; global-only procedures have none. A caller is offered a gated tool when the only rule they lack is the gate's rule and they hold a team grant of `objectType` (a creator grant counts, as for the `type` mode). The grant lookup fails closed, and a scope-narrowed principal still sees only what its rules allow. The handler is the single enforcement point: the resolver is defense in depth, not the authorization boundary.
 
 ## The serializer
 

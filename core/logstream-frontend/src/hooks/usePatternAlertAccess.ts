@@ -18,7 +18,7 @@ const getSystemId = (system: System): string => system.id;
 
 /**
  * The systems the caller may attach a health check to (RLAC lock-step with
- * `createAndAssign`'s `parentScope` on `catalog.system` manage), from ONE
+ * `createAndAssign`'s `parent` on `catalog.system` manage), from ONE
  * systems read shared by the gate and the dialog's picker.
  */
 export function useManageableSystems(): {

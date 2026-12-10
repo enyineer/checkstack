@@ -172,16 +172,25 @@ describe("collectResourceKinds", () => {
           { pluginId: "healthcheck", resource: "healthcheck.status", resourceLabel: "Health check" },
         ],
         instanceAccess: {
-          parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" },
+          by: "parent",
+          type: "catalog.system",
+          action: "read",
+          idParam: "systemId",
         },
       }),
       settings: proc({
         access: [{ pluginId: "healthcheck", resource: "settings" }],
-        instanceAccess: { global: true },
+        instanceAccess: { by: "global" },
       }),
       get: proc({
         access: [{ pluginId: "healthcheck", resource: "healthcheck", resourceLabel: "Health check" }],
-        instanceAccess: { idParam: "id" },
+        instanceAccess: { by: "id", param: "id" },
+      }),
+      statuses: proc({
+        access: [
+          { pluginId: "healthcheck", resource: "healthcheck.status", resourceLabel: "Health check" },
+        ],
+        instanceAccess: { by: "parentRecord", type: "catalog.system", key: "statuses" },
       }),
     };
     expect(collectResourceKinds([contract]).map((k) => k.resourceType)).toEqual([

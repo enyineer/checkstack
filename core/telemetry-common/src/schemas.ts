@@ -345,7 +345,7 @@ export type TestSourceConfig = z.infer<typeof TestSourceConfigSchema>;
 
 /**
  * Inline "test connection" input: a fresh-editor dry run with NO stored secrets
- * to reuse. `testSourceConfig` uses this; authorized `typeScoped` (any source
+ * to reuse. `testSourceConfig` uses this; authorized `type-scoped` (any source
  * manager may run it before an instance exists).
  */
 export const TestSourceConfigInlineSchema = z.object({

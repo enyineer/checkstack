@@ -27,9 +27,14 @@ describe("dependencyContract instanceAccess wiring", () => {
   // getBulkWarnings — bulk record endpoint; keys ARE systemIds
   // -------------------------------------------------------------------------
   describe("getBulkWarnings", () => {
-    test("is a record-keyed read on 'warnings'", () => {
+    test("is a record-keyed read on warnings, authorized on catalog.system", () => {
       const meta = metaFor("getBulkWarnings");
-      expect(meta.instanceAccess).toEqual({ by: "record", key: "warnings" });
+      expect(meta.instanceAccess).toEqual({
+        by: "parentRecord",
+        type: catalogResourceTypes.system,
+        action: "read",
+        key: "warnings",
+      });
     });
   });
 

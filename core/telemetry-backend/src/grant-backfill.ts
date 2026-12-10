@@ -6,7 +6,7 @@
  * configs but wrote NO `telemetry.source` team relations. A team-scoped user
  * (a grant on the bound stream, but no global rule) is therefore locked out of
  * those migrated instances - every rotate/update/delete 403s, and the source is
- * hidden by the list `listKey` post-filter. This backfill copies each migrated
+ * hidden by the list `listFilter` post-filter. This backfill copies each migrated
  * source's access from the streams it is bound to, ONCE per installation.
  *
  * It is deliberately a ONE-SHOT, not continuous policy: it runs only for the
