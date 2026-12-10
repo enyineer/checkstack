@@ -56,6 +56,7 @@ for (const script of GROUPS[group]) {
 if (failed.length > 0) {
   console.error(`\n${failed.length} ${group} step(s) failed:`);
   for (const script of failed) console.error(`  - ${script}`);
-  process.exit(1);
+  process.exitCode = 1;
+} else {
+  console.log(`\nAll ${group} steps passed.`);
 }
-console.log(`\nAll ${group} steps passed.`);
