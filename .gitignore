@@ -28,3 +28,6 @@ backups/
 .cache/
 
 .screenshots/
+
+# checkstack-dev's embedded database and plugin-pack output (per plugin package)
+.checkstack/
