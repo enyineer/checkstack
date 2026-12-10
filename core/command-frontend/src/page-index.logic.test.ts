@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { defineMessages } from "@checkstack/common";
 import {
   buildPageIndex,
   searchPageIndex,
@@ -93,5 +94,46 @@ describe("sectionRoute", () => {
     expect(sectionRoute({ path: "/systems/config", sectionId: "a b" })).toBe(
       "/systems/config?tab=a%20b",
     );
+  });
+});
+
+describe("page index with message refs", () => {
+  const messages = defineMessages(
+    { pluginId: "demo" },
+    { page: "Findability", section: "Collection" },
+  );
+  const refIndex = buildPageIndex({
+    routes: [
+      {
+        id: "demo.page",
+        path: "/settings/findability",
+        ia: {
+          parent: "settings.platform",
+          label: messages.page,
+          keywords: ["telemetry"],
+          sections: [{ id: "collection", label: messages.section }],
+        },
+      },
+    ],
+    isVisible: () => true,
+    contextOf: () => "Settings > Platform",
+  });
+
+  it("indexes the English default, never an object", () => {
+    expect(refIndex.map((entry) => entry.title)).toEqual([
+      "Findability",
+      "Collection",
+    ]);
+    expect(refIndex.every((entry) => !entry.haystack.includes("[object"))).toBe(
+      true,
+    );
+  });
+
+  it("finds a page by the default of its message ref", () => {
+    const results = searchPageIndex({ entries: refIndex, query: "findab" });
+    expect(results[0]?.title).toBe("Findability");
+    expect(
+      searchPageIndex({ entries: refIndex, query: "collection" })[0]?.route,
+    ).toBe("/settings/findability/collection");
   });
 });

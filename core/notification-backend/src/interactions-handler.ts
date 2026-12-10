@@ -6,7 +6,11 @@ import type {
   NotificationStrategyRegistry,
   RpcClient,
 } from "@checkstack/backend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  resolveRoute,
+  resolveText,
+} from "@checkstack/common";
 import { notificationRoutes } from "@checkstack/notification-common";
 import type { AcknowledgeActionRegistry } from "./acknowledge-actions";
 import { createWebhookFetch, validateWebhookUrl } from "./egress";
@@ -235,7 +239,7 @@ export function createInteractionsHandler(
         const linkUrl = buildLinkUrl({ baseUrl: getBaseUrl(), requestId });
         return finish({
           status: "unlinked",
-          message: `Link your ${strategy.label} account to Checkstack first: open ${linkUrl} while signed in to Checkstack, confirm, then click the button again. The link works for 15 minutes.`,
+          message: `Link your ${resolveText(strategy.label)} account to Checkstack first: open ${linkUrl} while signed in to Checkstack, confirm, then click the button again. The link works for 15 minutes.`,
           linkUrl,
         });
       }

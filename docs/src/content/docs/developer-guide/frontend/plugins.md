@@ -586,6 +586,22 @@ export const ItemForm = () => {
 };
 ```
 
+## Translatable labels
+
+Labels on your plugin's definitions (`ia.label`, settings descriptors, slot metadata titles, tour chapters) are `Text`, a plain string or a `MessageRef` from `defineMessages`. Render one with the `useText()` hook, which resolves to the English default in 1.0 and lets a translation provider plug in later:
+
+```tsx
+import type { Text } from "@checkstack/common";
+import { useText } from "@checkstack/frontend-api";
+
+function PanelHeading({ panel }: { panel: { label: Text } }) {
+  const t = useText();
+  return <h2>{t(panel.label)}</h2>;
+}
+```
+
+Use `resolveText` from `@checkstack/common` in pure helpers. See [Information architecture](/checkstack/developer-guide/frontend/information-architecture/) for `defineMessages`.
+
 ## Extension Slots
 
 ### Available Slots

@@ -6,7 +6,11 @@ import {
   type AuthUser,
   type Logger,
 } from "@checkstack/backend-api";
-import type { PluginMetadata, RegistryDefinition } from "@checkstack/common";
+import {
+  resolveText,
+  type PluginMetadata,
+  type RegistryDefinition,
+} from "@checkstack/common";
 import type {
   PushEndpointDescriptor,
   SourceBinding,
@@ -658,8 +662,8 @@ export function toSourceTypeDescriptor(
   return {
     id: registered.qualifiedId,
     ownerPluginId: registered.ownerPluginId,
-    displayName: registered.label,
-    description: registered.description,
+    displayName: resolveText(registered.label),
+    description: resolveText(registered.description),
     icon: registered.icon,
     signals: registered.signals,
     modes,

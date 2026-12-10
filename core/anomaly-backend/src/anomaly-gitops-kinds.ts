@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import { z } from "zod";
 import {
   CHECKSTACK_API_VERSION,
@@ -223,7 +224,7 @@ export function registerAnomalyGitOpsDocumentation({
         fieldPath: "anomaly.fieldOverrides",
         variantId: `${registered.qualifiedId}.field.${fieldName}`,
         label: `Field: ${fieldName}`,
-        description: `Anomaly engine override for the "${fieldName}" result field of ${registered.collector.label}. The map key is "${fieldName}".`,
+        description: `Anomaly engine override for the "${fieldName}" result field of ${resolveText(registered.collector.label)}. The map key is "${fieldName}".`,
         schema: AnomalyFieldConfigSchema,
         conditions: [
           {

@@ -9,6 +9,7 @@ import {
   useApi,
   usePluginClient,
   useSlotExtensions,
+  useText,
   type Extension,
 } from "@checkstack/frontend-api";
 import { authApiRef, useAccessRules } from "@checkstack/auth-frontend";
@@ -59,6 +60,7 @@ export function HomeRoute({
   // Only the views this visitor may see: a guest without the triage rule
   // gets the dashboard instead of an "Access denied" Home.
   const { accessRules, loading: accessLoading } = useAccessRules();
+  const t = useText();
   const views = useMemo(
     () =>
       allowedHomeViews({
@@ -66,14 +68,14 @@ export function HomeRoute({
           views: viewExtensions.map((extension) => ({
             extensionId: extension.id,
             id: extension.metadata.id,
-            title: extension.metadata.title,
+            title: t(extension.metadata.title),
             order: extension.metadata.order,
             accessRule: extension.metadata.accessRule,
           })),
         }),
         grantedRules: accessRules,
       }),
-    [viewExtensions, accessRules],
+    [viewExtensions, accessRules, t],
   );
 
   const urlView = searchParams.get(HOME_VIEW_PARAM);

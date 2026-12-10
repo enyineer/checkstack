@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import { useMemo } from "react";
 import { TourHelpMenuSectionView } from "./TourHelpMenuSectionView";
 import { useTourActions } from "./useTourActions";
@@ -12,7 +13,7 @@ export function TourHelpMenuSection(): React.ReactElement | null {
     () =>
       model.usable.map(({ chapter, level }) => ({
         id: chapter.id,
-        title: chapter.title,
+        title: resolveText(chapter.title),
         promise: chapterPromise({ chapter, level }),
         level,
         state: model.completed.has(chapter.id)

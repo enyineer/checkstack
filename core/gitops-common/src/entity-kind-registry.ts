@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Text } from "@checkstack/common";
 import type { EntityEnvelope } from "./entity-envelope";
 import type { KindDocs, KindExtensionDocs } from "./kind-docs";
 
@@ -189,9 +190,9 @@ export interface SpecSchemaDocumentation {
    */
   variantId?: string;
   /** Human-readable label shown in the dropdown (e.g., "HTTP Strategy") */
-  label: string;
+  label: Text;
   /** Optional markdown description shown alongside the schema */
-  description?: string;
+  description?: Text;
   /** The Zod schema for this variant */
   schema: z.ZodTypeAny;
   /** 

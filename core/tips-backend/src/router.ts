@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import {
   type RealUser,
   type SafeDatabase,
@@ -141,14 +142,14 @@ export const createTipsRouter = (
         chapters.push({
           id: chapter.id,
           pluginId: chapter.pluginId,
-          title: chapter.title,
+          title: resolveText(chapter.title),
           promise: chapterPromise({ chapter, level }),
           version: chapter.version,
           level,
           state: record ? record.state : ("new" as const),
           steps: steps.map((step) => ({
-            title: step.title,
-            text: step.text,
+            title: resolveText(step.title),
+            text: resolveText(step.text),
           })),
           openLink: buildTourSearch({ chapterId: chapter.id }),
         });

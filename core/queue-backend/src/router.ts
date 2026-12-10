@@ -11,7 +11,11 @@ import {
   type LagSeverity,
 } from "@checkstack/queue-common";
 import { ORPCError } from "@orpc/server";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  resolveOptionalText,
+  resolveText,
+} from "@checkstack/common";
 
 const os = implementContract(queueContract);
 
@@ -42,8 +46,8 @@ export const createQueueRouter = ({
     getPlugins: os.getPlugins.handler(async ({ context }) => {
       const plugins = context.queueManager.getPlugins().map((p) => ({
         id: p.id,
-        displayName: p.label,
-        description: p.description,
+        displayName: resolveText(p.label),
+        description: resolveOptionalText(p.description),
         configVersion: p.config.version,
         configSchema: toJsonSchema(p.config.schema),
       }));

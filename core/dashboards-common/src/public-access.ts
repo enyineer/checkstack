@@ -1,6 +1,7 @@
 import {
   isRuleGranted,
   resolveCapabilityClosure,
+  resolveText,
   type CapabilityRegistry,
 } from "@checkstack/common";
 import type { DashboardDataSourceSpec } from "./building-blocks";
@@ -31,7 +32,7 @@ export function resolveDataSourceRequirement({
 }): DataSourceRequirement {
   return {
     dataSourceId: spec.dataSourceId,
-    label: spec.label,
+    label: resolveText(spec.label),
     capabilityIds: [...spec.requiredCapabilities],
   };
 }

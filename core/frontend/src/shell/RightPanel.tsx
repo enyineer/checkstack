@@ -8,6 +8,7 @@ import {
   accessApiRef,
   useApi,
   useSlotExtensions,
+  useText,
   type SlotExtensionEntry,
 } from "@checkstack/frontend-api";
 import {
@@ -200,8 +201,10 @@ function OpenPanel({
 }): React.ReactElement | null {
   const allowed = usePanelAllowed({ panel });
   const isMobile = useIsMobile();
+  const t = useText();
   if (!allowed) return null;
-  const label = panel.metadata?.label;
+  const label =
+    panel.metadata?.label === undefined ? undefined : t(panel.metadata.label);
   const body = (
     <ExtensionComponent extension={panel} context={{ onClose: close }} />
   );

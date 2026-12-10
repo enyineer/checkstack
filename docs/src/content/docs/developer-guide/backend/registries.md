@@ -29,8 +29,8 @@ import { Versioned, type RegistryDefinition } from "@checkstack/common";
 
 interface RegistryDefinition<TConfig> {
   id: string; // unique within the owning registry
-  label: string; // sentence case, shown in the UI
-  description?: string;
+  label: Text; // sentence case, shown in the UI
+  description?: Text;
   icon?: LucideIconName;
   config: Versioned<TConfig>; // schema, version, migrations
 }
@@ -54,6 +54,31 @@ export class BullMQPlugin implements QueuePlugin<BullMQConfig> {
 - Auth strategies keep a flat `configSchema`, `configVersion` and `migrations`; registration still runs the bounds audit and the migration chain check on them.
 - Every extension point takes `register(definition)`. The handle is bound to the calling plugin, so there is no `pluginMetadata` argument. A few handles register by kind (`usageMetricsExtensionPoint.register({ kind: "counter", ... })`) or carry a second operation that is not a registry entry (`entityKindExtensionPoint.registerKindExtension`, `triageScopeExtensionPoint.provideDirectory`).
 - A data source or widget's wall-screen snapshot reader travels WITH its block: `dashboardBlockExtensionPoint.register({ ...spec, snapshot: reader })` registers once.
+
+## Translatable text
+
+`label` and `description` are `Text`: a plain English string or a `MessageRef` made by `defineMessages(pluginMetadata, { ... })` in `@checkstack/common`. The registry that serves a definition to the UI, the API or an AI agent resolves it with `resolveText` (English in 1.0), so the wire DTOs keep plain strings:
+
+```ts
+import { defineMessages, resolveText } from "@checkstack/common";
+
+const messages = defineMessages(pluginMetadata, {
+  http: "HTTP",
+  httpDescription: "Check an HTTP endpoint.",
+});
+
+env.getExtensionPoint(healthCheckStrategyExtensionPoint).register({
+  id: "http",
+  label: messages.http,
+  description: messages.httpDescription,
+  /* config ... */
+});
+
+// in a router that returns the definition
+displayName: resolveText(strategy.label),
+```
+
+Resolve a `Text` wherever you render, sort, search or interpolate it. The registered `id` is never translated. The same type is used for access resources, rules and capabilities (resolved when you call `defineResource`, `defineAccessRule` and `defineCapabilities`), settings descriptors and tour chapters.
 
 ## Bounds audit at registration
 

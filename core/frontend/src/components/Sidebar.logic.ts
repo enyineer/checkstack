@@ -6,11 +6,13 @@ import {
   buildSettingsRegistry,
   filterVisibleSettings,
   evaluateGate,
+  resolveText,
   type ContributedSettingsSection,
   type Gate,
   type GatePrincipal,
   type IaNodeId,
   type SettingsPageDescriptor,
+  type Text,
   trimTrailingSlashes,
 } from "@checkstack/common";
 import {
@@ -38,7 +40,8 @@ export const IA_GROUP_ORDER: readonly string[] = [
 export interface NavLike {
   /** The IA node the entry sits under (`ia.parent`). */
   group: string;
-  label: string;
+  /** Plain string or message ref; resolve with `useText()` to render. */
+  label: Text;
   order: number;
   /** The route's gate: the same value the route guard evaluates. */
   gate: Gate;
@@ -100,7 +103,8 @@ export function selectNavGroups<R extends { nav?: NavLike }>({
     .map(([group, items]) => {
       const sorted = items.toSorted(
         (a, b) =>
-          a.nav.order - b.nav.order || a.nav.label.localeCompare(b.nav.label),
+          a.nav.order - b.nav.order ||
+          resolveText(a.nav.label).localeCompare(resolveText(b.nav.label)),
       );
       return { group, items: sorted, flat: sorted.length === 1 };
     });
@@ -224,7 +228,8 @@ export function selectSidebarRoots<R extends { path: string; nav: NavLike }>({
       .filter((route) => route.nav.group === node.id)
       .toSorted(
         (a, b) =>
-          a.nav.order - b.nav.order || a.nav.label.localeCompare(b.nav.label),
+          a.nav.order - b.nav.order ||
+          resolveText(a.nav.label).localeCompare(resolveText(b.nav.label)),
       );
     if (node.id !== IaNodes.home && all.length === 0) continue;
     roots.push({

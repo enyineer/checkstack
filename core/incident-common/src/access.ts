@@ -1,5 +1,6 @@
 import { defineAccessRule, defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
+import { incidentMessages } from "./messages";
 
 /**
  * Incidents: a team-scopable resource with read, operate and manage levels.
@@ -8,7 +9,7 @@ import { pluginMetadata } from "./plugin-metadata";
  * runs the bulk actions. Scoping is declared per procedure (`instanceAccess`).
  */
 export const incidentResource = defineResource(pluginMetadata, "incident", {
-  label: "Incident",
+  label: incidentMessages.incident,
   levels: {
     read: { description: "View incidents" },
     operate: {

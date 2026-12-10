@@ -1,10 +1,12 @@
 import {
   CAPABILITY_LEVELS,
   capabilityLevelRank,
+  resolveText,
   type CapabilityLevel,
   type PluginMetadata,
   type ProcedureWithMeta,
   type RouteDefinition,
+  type Text,
 } from "@checkstack/common";
 import { z } from "zod";
 
@@ -45,9 +47,9 @@ export const TourLevelSchema = z.enum(CAPABILITY_LEVELS);
 export interface TourStepDef {
   /** Stable key inside the chapter (also keys the done-detection hook). */
   id: string;
-  title: string;
+  title: Text;
   /** One to three short sentences. */
-  text: string;
+  text: Text;
   /**
    * A `data-tour` id on a real element (see `tourAnchor`). The panel rings the
    * element when it is on the page; the step is still readable when it is not.
@@ -67,7 +69,7 @@ export interface TourStepDef {
    * of `gate` (team-aware, via `useProcedureAccess`) allows it.
    */
   action?: {
-    label: string;
+    label: Text;
     gate: ProcedureWithMeta;
     /** Where it goes, built with `resolveRoute` (never a hard-coded path). */
     href: string;
@@ -95,7 +97,7 @@ export interface TourLevelDef {
    */
   gate: TourGate;
   /** One line for the card, in words of this audience. */
-  promise: string;
+  promise: Text;
   /**
    * The steps this level ADDS. Levels are cumulative: a person at a higher
    * level sees the steps of every lower level too (a step with the same id as a
@@ -109,9 +111,9 @@ export interface TourChapterDef {
   /** `<pluginId>.<key>` */
   id: TourChapterId;
   pluginId: string;
-  title: string;
+  title: Text;
   /** Default card line (levels may override it). */
-  promise: string;
+  promise: Text;
   /** Lower first in lists and on the welcome card. */
   order: number;
   /** Bump to re-offer a rewritten chapter as "updated". */
@@ -125,7 +127,7 @@ export interface TourChapterDef {
    * own the features (`defineTourStepContribution`). `levels` is empty until
    * {@link resolveContributedChapters} assembles it from those steps.
    */
-  contributed?: { level: CapabilityLevel; promise: string };
+  contributed?: { level: CapabilityLevel; promise: Text };
   /**
    * Routes the chapter explains. `check:tour` requires every listed IA route to
    * be covered by a chapter (here or in a step) or exempted with a reason.
@@ -181,8 +183,8 @@ export function defineTourChapter({
 }: {
   plugin: Pick<PluginMetadata, "pluginId">;
   key: string;
-  title: string;
-  promise: string;
+  title: Text;
+  promise: Text;
   order: number;
   version?: number;
   since: string;
@@ -270,12 +272,12 @@ function assertStepText({
 }: {
   chapterId: string;
   step: TourStepDef;
-  promise: string;
+  promise: Text;
 }): void {
   if (
-    step.text.includes(EM_DASH) ||
-    step.title.includes(EM_DASH) ||
-    promise.includes(EM_DASH)
+    resolveText(step.text).includes(EM_DASH) ||
+    resolveText(step.title).includes(EM_DASH) ||
+    resolveText(promise).includes(EM_DASH)
   ) {
     throw new Error(`Tour chapter ${chapterId}: do not use em dashes in text`);
   }
@@ -299,10 +301,10 @@ export function defineContributedTourChapter({
 }: {
   plugin: Pick<PluginMetadata, "pluginId">;
   key: string;
-  title: string;
-  promise: string;
+  title: Text;
+  promise: Text;
   /** The card line once the chapter is assembled (defaults to `promise`). */
-  levelPromise?: string;
+  levelPromise?: Text;
   /** The level the assembled chapter is presented at. */
   level?: CapabilityLevel;
   order: number;

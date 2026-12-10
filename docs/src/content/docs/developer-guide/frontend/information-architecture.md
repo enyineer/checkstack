@@ -79,6 +79,26 @@ defineSettingsPage({
 });
 ```
 
+## Translatable labels
+
+Every label on a definition (a route's `ia.label`, a settings page and section, a tour chapter, an access resource, a registry entry) is a `Text`: a plain English string or a `MessageRef`. A plain string needs nothing else. Declare messages once per plugin with `defineMessages`, which qualifies every key with the plugin id:
+
+```ts
+// incident-common/src/messages.ts
+import { defineMessages } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
+
+export const incidentMessages = defineMessages(pluginMetadata, {
+  incidents: "Incidents", // key: incident.incidents
+  incident: "Incident",
+});
+
+// incident-common/src/routes.ts
+ia: { parent: IaNodes.incidents, icon: "TriangleAlert", label: incidentMessages.incidents }
+```
+
+The host resolves a `Text` with the English default in 1.0, so a translation provider can be added later without changing any type. Read a label with `useText()` from `@checkstack/frontend-api` in components and with `resolveText()` from `@checkstack/common` in pure code and backends. Never print a `Text` directly or interpolate it into a template string. `bun run check:ia` checks the English default of a `MessageRef` for sentence case like any other label. Persisted values (route ids, rule ids, capability ids) never come from a label.
+
 The user-facing names are collected in the [Glossary](/checkstack/user-guide/reference/glossary/), and the old-to-new URL map users see is [Navigation changes](/checkstack/user-guide/reference/navigation-changes/). When you add a `legacy` entry, add the row to `scripts/ia-redirect-table.test.ts` and, for a user-visible page, to that map. Pages read the shared environment and time range through [Global scope](/checkstack/developer-guide/frontend/global-scope/).
 
 `bun run check:ia` audits all of this on every PR.

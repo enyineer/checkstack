@@ -1,3 +1,4 @@
+import { resolveText, type Text } from "@checkstack/common";
 import type { SearchResult } from "@checkstack/command-common";
 
 /** The route fields the page index reads (structural, for tests). */
@@ -7,16 +8,16 @@ export interface IndexableRoute {
   ia?:
     | {
         parent: string;
-        label: string;
+        label: Text;
         listed?: boolean;
         keywords?: readonly string[];
-        sections?: readonly { id: string; label: string; keywords?: readonly string[] }[];
+        sections?: readonly { id: string; label: Text; keywords?: readonly string[] }[];
       }
     | {
         parentRoute: string;
-        label: string;
+        label: Text;
         keywords?: readonly string[];
-        sections?: readonly { id: string; label: string; keywords?: readonly string[] }[];
+        sections?: readonly { id: string; label: Text; keywords?: readonly string[] }[];
       }
     | { exempt: string; reason: string };
 }
@@ -57,20 +58,22 @@ export function buildPageIndex({
     if (!isVisible(route)) continue;
     const context = contextOf(route);
     const keywords = (ia.keywords ?? []).join(" ");
+    const pageLabel = resolveText(ia.label);
     entries.push({
       id: `page:${route.id}`,
-      title: ia.label,
+      title: pageLabel,
       subtitle: context,
       route: route.path,
-      haystack: `${ia.label} ${keywords} ${context ?? ""}`.toLowerCase(),
+      haystack: `${pageLabel} ${keywords} ${context ?? ""}`.toLowerCase(),
     });
     for (const section of ia.sections ?? []) {
+      const sectionLabel = resolveText(section.label);
       entries.push({
         id: `page:${route.id}#${section.id}`,
-        title: section.label,
-        subtitle: ia.label,
+        title: sectionLabel,
+        subtitle: pageLabel,
         route: sectionRoute({ path: route.path, sectionId: section.id }),
-        haystack: `${section.label} ${(section.keywords ?? []).join(" ")} ${ia.label}`.toLowerCase(),
+        haystack: `${sectionLabel} ${(section.keywords ?? []).join(" ")} ${pageLabel}`.toLowerCase(),
       });
     }
   }

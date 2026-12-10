@@ -5,7 +5,11 @@ import {
   useApi,
   type ShellRightPanelContext,
 } from "@checkstack/frontend-api";
-import { resolveRoute, type ProcedureWithMeta } from "@checkstack/common";
+import {
+  resolveRoute,
+  resolveText,
+  type ProcedureWithMeta,
+} from "@checkstack/common";
 import {
   TOUR_CHAPTER_PARAM,
   canonicalChapterId,
@@ -39,7 +43,7 @@ function toCard({
   const record = model.progress.get(chapter.id);
   return {
     id: chapter.id,
-    title: chapter.title,
+    title: resolveText(chapter.title),
     promise: chapterPromise({ chapter, level }),
     level,
     viewOnly: isViewOnly({ chapter, level }),
@@ -93,12 +97,12 @@ function StepConnector({
   };
   const data = (allowed: boolean): StepViewData => ({
     id: step.id,
-    title: step.title,
-    text: step.text,
+    title: resolveText(step.title),
+    text: resolveText(step.text),
     // "Open it" would only repeat an action that goes to the same page.
     canOpen: hasDistinctOpenTarget({ step }),
     hasAnchor: step.anchor !== undefined,
-    action: allowed && step.action ? { label: step.action.label } : undefined,
+    action: allowed && step.action ? { label: resolveText(step.action.label) } : undefined,
     done,
   });
   const view = (allowed: boolean): React.ReactElement => (

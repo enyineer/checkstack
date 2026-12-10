@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { toJsonSchema } from "@checkstack/backend-api";
-import type { CapabilityDefinition } from "@checkstack/common";
+import { resolveText, type CapabilityDefinition } from "@checkstack/common";
 import {
   BUILTIN_VISUALIZATION_SPECS,
   DASHBOARD_GRID_COLUMNS,
@@ -45,8 +45,8 @@ export function describeBuildingBlocks({
       const requirement = resolveDataSourceRequirement({ spec });
       return {
       dataSourceId: spec.dataSourceId,
-      label: spec.label,
-      description: spec.description,
+      label: resolveText(spec.label),
+      description: resolveText(spec.description),
       produces: spec.produces,
       useFor: spec.ai.useFor,
       howToFill: renderToolNames(spec.ai.howToFill),
@@ -88,8 +88,8 @@ export function describeBuildingBlocks({
     },
     visualizations: Object.values(BUILTIN_VISUALIZATION_SPECS).map((spec) => ({
       type: spec.visualizationId,
-      label: spec.label,
-      description: spec.description,
+      label: resolveText(spec.label),
+      description: resolveText(spec.description),
       useFor: spec.useFor,
       acceptsQueries: spec.acceptsQueries,
       renders: spec.accepts,
@@ -102,7 +102,11 @@ export function describeBuildingBlocks({
       panelType: DASHBOARD_WIDGET_PANEL_TYPE,
       usage:
         'A widget panel has type "dashboards.widget", no queries and options { widgetId, height: "auto" }. Widgets show platform-wide sections and suit global/home dashboards.',
-      available: registry.widgets(),
+      available: registry.widgets().map((widget) => ({
+        ...widget,
+        title: resolveText(widget.title),
+        description: resolveText(widget.description),
+      })),
     },
     examplePanel: {
       id: "latency",

@@ -1,4 +1,5 @@
 import { createRoutes, IaNodes } from "@checkstack/common";
+import { incidentMessages } from "./messages";
 
 // The per-system history page (`/systems/:systemId/incidents`) is now the
 // system hub's Incidents tab, owned by catalog; catalog also redirects the old
@@ -11,7 +12,7 @@ const definedRoutes = createRoutes(
         ia: {
           parent: IaNodes.incidents,
           icon: "TriangleAlert",
-          label: "Incidents",
+          label: incidentMessages.incidents,
           order: 0,
         },
         // The former management page folded into the index (the query is
@@ -20,7 +21,7 @@ const definedRoutes = createRoutes(
       },
       detail: {
         path: "/:incidentId",
-        ia: { parentRoute: "overview", label: "Incident" },
+        ia: { parentRoute: "overview", label: incidentMessages.incident },
         legacy: ["/incident/:incidentId"],
       },
     },

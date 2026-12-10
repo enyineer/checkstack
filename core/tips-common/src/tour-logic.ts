@@ -1,5 +1,6 @@
 import {
   capabilityLevelRank,
+  resolveText,
   type CapabilityLevel,
 } from "@checkstack/common";
 import { FIRST_STEPS_CHAPTER_ID } from "./first-steps";
@@ -140,7 +141,9 @@ export function chapterPromise({
   chapter: TourChapterDef;
   level: CapabilityLevel;
 }): string {
-  return levelDefFor({ chapter, level })?.promise ?? chapter.promise;
+  return resolveText(
+    levelDefFor({ chapter, level })?.promise ?? chapter.promise,
+  );
 }
 
 export interface UsableChapter {

@@ -1,4 +1,5 @@
 import type { LucideIconName } from "./icons";
+import type { Text } from "./text";
 
 /**
  * Information architecture (IA) of the Checkstack app, as data.
@@ -81,14 +82,14 @@ export const IA_SETTINGS_SECTIONS: readonly IaSettingsSection[] = [
 export interface IaSection {
   /** URL segment or `?tab=` value; stable. */
   id: string;
-  label: string;
+  label: Text;
   keywords?: readonly string[];
 }
 
 /** Fields every non-exempt placement carries. */
 interface IaPlacementCommon {
   /** Glossary name, sentence case. Used by breadcrumbs, nav and palette. */
-  label: string;
+  label: Text;
   /** Palette and settings-search synonyms. */
   keywords?: readonly string[];
   /** Searchable sub-features (tabs) of this page. */

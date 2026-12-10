@@ -5,7 +5,11 @@ import {
 } from "@checkstack/backend-api";
 import { cacheContract } from "@checkstack/cache-common";
 import { ORPCError } from "@orpc/server";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  resolveOptionalText,
+  resolveText,
+} from "@checkstack/common";
 
 const os = implementContract(cacheContract);
 
@@ -14,8 +18,8 @@ export const createCacheRouter = (configService: ConfigService) => {
     getPlugins: os.getPlugins.handler(async ({ context }) => {
       const plugins = context.cacheManager.getPlugins().map((p) => ({
         id: p.id,
-        displayName: p.label,
-        description: p.description,
+        displayName: resolveText(p.label),
+        description: resolveOptionalText(p.description),
         configVersion: p.config.version,
         configSchema: toJsonSchema(p.config.schema),
       }));

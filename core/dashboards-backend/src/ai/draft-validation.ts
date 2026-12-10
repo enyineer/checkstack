@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import { z } from "zod";
 import {
   BUILTIN_VISUALIZATION_SPECS,
@@ -95,7 +96,7 @@ function validateQueries({
   if (panel.queries.length === 0) {
     warnings.push({
       path: `${path}.queries`,
-      message: `"${viz.label}" panel has no queries, so it shows no data. Add a query (see dashboards_getBuildingBlocks for data sources).`,
+      message: `"${resolveText(viz.label)}" panel has no queries, so it shows no data. Add a query (see dashboards_getBuildingBlocks for data sources).`,
     });
     return;
   }
@@ -146,7 +147,7 @@ function validateQueries({
     if (!source.produces.some((kind) => viz.accepts.includes(kind))) {
       warnings.push({
         path: qPath,
-        message: `${source.dataSourceId} produces ${source.produces.join("/")} data, which "${viz.label}" does not render well. Better: ${source.ai.visualizations.join(", ")}.`,
+        message: `${source.dataSourceId} produces ${source.produces.join("/")} data, which "${resolveText(viz.label)}" does not render well. Better: ${source.ai.visualizations.join(", ")}.`,
       });
     }
   }
@@ -202,7 +203,7 @@ function validatePanelBody({
   }
   if (!viz.acceptsQueries) {
     if (panel.queries.length > 0) {
-      errors.push({ path: `${path}.queries`, message: `"${viz.label}" panels take no queries; remove them.` });
+      errors.push({ path: `${path}.queries`, message: `"${resolveText(viz.label)}" panels take no queries; remove them.` });
     }
     if (viz.id === "section" && panel.title.trim() === "") {
       warnings.push({ path: `${path}.title`, message: "A section header shows its title; set one." });

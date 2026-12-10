@@ -7,3 +7,4 @@ export * from "./routes";
 export * from "./rpc-contract";
 export * from "./settings";
 export * from "./findability-settings";
+export { navigationMessages } from "./messages";

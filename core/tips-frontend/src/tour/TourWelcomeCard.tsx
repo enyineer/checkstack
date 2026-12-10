@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import { useMemo } from "react";
 import { chapterPromise, pickWelcomeChapters } from "@checkstack/tips-common";
 import { TourWelcomeCardView } from "./TourWelcomeCardView";
@@ -20,7 +21,7 @@ export function TourWelcomeCard(): React.ReactElement | null {
       }).map(
         ({ chapter, level }) => ({
           id: chapter.id,
-          title: chapter.title,
+          title: resolveText(chapter.title),
           promise: chapterPromise({ chapter, level }),
           level,
           state: "new" as const,

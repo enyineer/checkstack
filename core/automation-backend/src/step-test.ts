@@ -1,4 +1,9 @@
-import { SYSTEM_ACTOR, extractErrorMessage, isRuleGranted } from "@checkstack/common";
+import {
+  SYSTEM_ACTOR,
+  extractErrorMessage,
+  isRuleGranted,
+  resolveText,
+} from "@checkstack/common";
 import type { Logger } from "@checkstack/backend-api";
 import type {
   StepTestContext,
@@ -99,7 +104,7 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
     return failure(args, {
       ...base,
       renderedConfig: rendered,
-      error: `"${registered.label}" has no dry run. Preview its inputs, or execute it after confirming.`,
+      error: `"${resolveText(registered.label)}" has no dry run. Preview its inputs, or execute it after confirming.`,
     });
   }
 

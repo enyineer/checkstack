@@ -1,3 +1,4 @@
+import { resolveText } from "@checkstack/common";
 import { type ResolvedTimeRange } from "@checkstack/common";
 import React, { Suspense, useMemo, useState } from "react";
 import {
@@ -107,7 +108,7 @@ const DataSourceSelect: React.FC<{
           <SelectItem key={metadata.dataSourceId} value={metadata.dataSourceId}>
             <span className="flex items-center gap-2">
               <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-              {metadata.label}
+              {resolveText(metadata.label)}
             </span>
           </SelectItem>
         );
@@ -270,7 +271,7 @@ const VisualizationPicker: React.FC<{
       const Icon = metadata.icon;
       const active = metadata.visualizationId === value;
       return (
-        <Tooltip key={metadata.visualizationId} content={metadata.description}>
+        <Tooltip key={metadata.visualizationId} content={resolveText(metadata.description)}>
           <button
             type="button"
             onClick={() => onChange(metadata.visualizationId)}
@@ -282,7 +283,7 @@ const VisualizationPicker: React.FC<{
             )}
           >
             {Icon && <Icon className="h-4 w-4 shrink-0" />}
-            <span className="truncate">{metadata.label}</span>
+            <span className="truncate">{resolveText(metadata.label)}</span>
           </button>
         </Tooltip>
       );

@@ -9,6 +9,7 @@ import {
   ShellRightPanelSlot,
   TopBarSearchSlot,
   useSlotExtensions,
+  useText,
   type SlotExtensionEntry,
 } from "@checkstack/frontend-api";
 import { AppMark, cn, focusRing } from "@checkstack/ui";
@@ -44,7 +45,10 @@ function PanelToggle({
   toggle: (id: string) => void;
 }): React.ReactElement | null {
   const allowed = usePanelAllowed({ panel });
+  const t = useText();
   const id = panel.metadata?.id;
+  const label =
+    panel.metadata?.label === undefined ? undefined : t(panel.metadata.label);
   if (id === undefined || !allowed || panel.metadata?.hideToggle) return null;
   return (
     <button
@@ -53,10 +57,10 @@ function PanelToggle({
       onClick={() => toggle(id)}
       title={
         panel.metadata?.shortcut
-          ? `${panel.metadata.label} (${panel.metadata.shortcut.replace("mod", "\u2318")})`
-          : panel.metadata?.label
+          ? `${label} (${panel.metadata.shortcut.replace("mod", "\u2318")})`
+          : label
       }
-      aria-label={panel.metadata?.label}
+      aria-label={label}
       className={cn(
         "inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-sm text-foreground hover:bg-muted",
         open && "border-link text-link",
@@ -64,7 +68,7 @@ function PanelToggle({
       )}
     >
       <Sparkles className="h-3.5 w-3.5" aria-hidden />
-      <span className="hidden lg:inline">{panel.metadata?.label}</span>
+      <span className="hidden lg:inline">{label}</span>
     </button>
   );
 }

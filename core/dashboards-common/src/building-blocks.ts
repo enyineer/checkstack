@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { PluginMetadata } from "@checkstack/common";
+import type { PluginMetadata, Text } from "@checkstack/common";
 import type { DataFrameKind } from "./data-frames";
 import {
   BarGaugeOptionsSchema,
@@ -53,8 +53,8 @@ export interface DashboardDataSourceSpec<
 > {
   /** Qualified id, `${pluginId}.${id}` - stored in each panel query. */
   dataSourceId: string;
-  label: string;
-  description: string;
+  label: Text;
+  description: Text;
   /** Frame kinds this data source can emit (used to suggest visualizations). */
   produces: DataFrameKind[];
   /** Parses a stored query; every field should be defaulted. */
@@ -104,8 +104,8 @@ export function defineDashboardDataSourceSpec<Q extends DataSourceQuery>({
 export interface DashboardWidgetSpec {
   /** The `DashboardSlot` extension id, e.g. `dashboard.system-health`. */
   widgetId: string;
-  title: string;
-  description: string;
+  title: Text;
+  description: Text;
   /** Grid size a new widget panel gets. */
   defaultSize: { w: number; h: number };
 }
@@ -120,8 +120,8 @@ export interface DashboardVisualizationSpec {
   id: string;
   /** Qualified id stored as the panel `type`, e.g. `dashboards.timeseries`. */
   visualizationId: string;
-  label: string;
-  description: string;
+  label: Text;
+  description: Text;
   /** False for static panels (text, section, divider): no queries. */
   acceptsQueries: boolean;
   /** Frame kinds it renders well. */

@@ -27,6 +27,7 @@
  */
 
 import { isExemptPlacement, type IaPlacement } from "../core/common/src/ia.ts";
+import { isMessageRef, resolveText, type Text } from "../core/common/src/text.ts";
 import { buildIaTree, iaTrail } from "../core/frontend-api/src/ia-tree.ts";
 
 /** One route pattern, e.g. `/healthcheck/config/:configId/edit`. */
@@ -438,7 +439,7 @@ export function collectRouteModel({
 
 interface SectionContribution {
   pageId: string;
-  section: { id: string; label: string };
+  section: { id: string; label: Text };
 }
 
 function isSectionContribution(value: unknown): value is SectionContribution {
@@ -447,7 +448,8 @@ function isSectionContribution(value: unknown): value is SectionContribution {
     typeof value.pageId === "string" &&
     isRecord(value.section) &&
     typeof value.section.id === "string" &&
-    typeof value.section.label === "string"
+    (typeof value.section.label === "string" ||
+      isMessageRef(value.section.label))
   );
 }
 
@@ -464,7 +466,7 @@ function withContributedSections({
   routes: readonly ModuleRoute[];
   modules: ReadonlyArray<{ exports: Record<string, unknown> }>;
 }): ModuleRoute[] {
-  const byPage = new Map<string, { id: string; label: string }[]>();
+  const byPage = new Map<string, { id: string; label: Text }[]>();
   for (const { exports } of modules) {
     for (const value of Object.values(exports)) {
       if (!isSectionContribution(value)) continue;
@@ -528,13 +530,13 @@ export function buildBreadcrumbLabels({
   for (const route of routes) {
     if (route.ia === undefined || isExemptPlacement(route.ia)) continue;
     const trail = iaTrail({ tree, routeId: route.id }).map(
-      (item) => item.label,
+      (item) => resolveText(item.label),
     );
     for (let length = 1; length <= trail.length; length++) {
       add(trail.slice(0, length));
     }
     const sections = "sections" in route.ia ? (route.ia.sections ?? []) : [];
-    for (const section of sections) add([...trail, section.label]);
+    for (const section of sections) add([...trail, resolveText(section.label)]);
   }
   return breadcrumbs;
 }

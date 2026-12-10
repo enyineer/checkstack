@@ -1,4 +1,5 @@
 import { createRoutes, IaNodes } from "@checkstack/common";
+import { maintenanceMessages } from "./messages";
 
 /**
  * Route definitions for the maintenance plugin.
@@ -13,7 +14,7 @@ export const maintenanceRoutes = createRoutes("maintenance", {
     ia: {
       parent: IaNodes.incidents,
       icon: "Wrench",
-      label: "Maintenance",
+      label: maintenanceMessages.maintenance,
       order: 1,
     },
     // The former management page folded into the index (the query is kept,
@@ -22,6 +23,6 @@ export const maintenanceRoutes = createRoutes("maintenance", {
   },
   detail: {
     path: "/:maintenanceId",
-    ia: { parentRoute: "overview", label: "Maintenance window" },
+    ia: { parentRoute: "overview", label: maintenanceMessages.maintenanceWindow },
   },
 });

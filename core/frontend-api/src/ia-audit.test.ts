@@ -3,6 +3,7 @@ import {
   createRoutes,
   IaNodes,
   PUBLIC_GATE,
+  defineMessages,
   defineSettingsPage,
   type IaNodeId,
   type RouteDefinition,
@@ -232,5 +233,50 @@ describe("isSentenceCase", () => {
     ["Notifications (MCP)", true],
   ])("%s -> %p", (label, expected) => {
     expect(isSentenceCase({ label })).toBe(expected);
+  });
+});
+
+describe("auditIaPlacement with message refs", () => {
+  const messages = defineMessages(
+    { pluginId: "demo" },
+    { good: "Health checks", bad: "Health Checks", empty: "" },
+  );
+  const refRoutes = createRoutes(
+    "demo",
+    {
+      good: {
+        path: "/",
+        ia: { parent: IaNodes.monitors, label: messages.good, icon: "Activity" },
+      },
+      bad: {
+        path: "/bad",
+        ia: { parent: IaNodes.monitors, label: messages.bad, icon: "Activity" },
+      },
+      empty: {
+        path: "/empty",
+        ia: { parent: IaNodes.monitors, label: messages.empty, icon: "Activity" },
+      },
+    },
+    { mount: "/demo" },
+  );
+
+  it("checks the English default of a message ref for sentence case", () => {
+    const gaps = auditIaPlacement({
+      plugins: [
+        plugin({
+          pluginId: "demo",
+          routes: [
+            { route: refRoutes.routes.good },
+            { route: refRoutes.routes.bad },
+            { route: refRoutes.routes.empty },
+          ],
+        }),
+      ],
+    });
+    const byRoute = Object.fromEntries(gaps.map((gap) => [gap.routeId, gap]));
+    expect(byRoute["demo.good"]).toBeUndefined();
+    expect(byRoute["demo.bad"]?.kind).toBe("not-sentence-case");
+    expect(byRoute["demo.bad"]?.message).toContain('"Health Checks"');
+    expect(byRoute["demo.empty"]?.kind).toBe("empty-label");
   });
 });
