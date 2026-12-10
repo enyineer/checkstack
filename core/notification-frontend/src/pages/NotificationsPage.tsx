@@ -8,7 +8,6 @@ import {
   Card,
   cn,
   ListEmptyState,
-  QueryErrorState,
   Skeleton,
   formatRelativeTime,
   Popover,
@@ -20,6 +19,7 @@ import {
   KpiValue,
   StatusBadge,
   usePerformance,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { usePluginClient, useQueryClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -240,8 +240,11 @@ export const NotificationsPage = () => {
         </div>
 
         {/* Notifications list */}
-        {loading ? (
-          <div className="space-y-2">
+        <QueryBoundary
+          query={notificationsQuery}
+          resource="notifications"
+          loading={
+            <div className="space-y-2">
             {Array.from({ length: 3 }, (_, index) => (
               <Card key={index} className="p-4">
                 <div className="flex items-start justify-between gap-4">
@@ -262,13 +265,9 @@ export const NotificationsPage = () => {
               </Card>
             ))}
           </div>
-        ) : notificationsQuery.isError ? (
-          <QueryErrorState
-            error={notificationsQuery.error}
-            onRetry={() => void notificationsQuery.refetch()}
-            resource="notifications"
-          />
-        ) : threads.length === 0 ? (
+          }
+          isEmpty={() => threads.length === 0}
+          empty={
           <ListEmptyState
             resource="notifications"
             description={
@@ -278,7 +277,9 @@ export const NotificationsPage = () => {
             }
             icon={<Bell className="h-10 w-10" />}
           />
-        ) : (
+          }
+        >
+          {() => (
           <div className="space-y-2">
             {threads.map((group) => {
               const notification = group.representative;
@@ -418,7 +419,8 @@ export const NotificationsPage = () => {
               );
             })}
           </div>
-        )}
+          )}
+        </QueryBoundary>
 
         {/* Pagination */}
         {total > pageSize && (

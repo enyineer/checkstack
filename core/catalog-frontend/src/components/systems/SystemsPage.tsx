@@ -18,9 +18,9 @@ import {
   EmptyState,
   ListEmptyState,
   PageLayout,
-  QueryErrorState,
   SegmentedControl,
   Skeleton,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { Layers } from "lucide-react";
 import { useCatalogBrowseState } from "../../hooks/useCatalogBrowseState";
@@ -57,7 +57,7 @@ const SystemsBrowse: React.FC<{
 }> = ({ showCreate }) => {
   const catalogClient = usePluginClient(CatalogApi);
   const entitiesQuery = catalogClient.getEntities.useQuery({});
-  const { data, isLoading, isError } = entitiesQuery;
+  const { data } = entitiesQuery;
   const browse = useCatalogBrowseState();
   const [searchParams, setSearchParams] = useSearchParams();
   const view = parseSystemsView(searchParams.get(SYSTEMS_PARAM.view));
@@ -148,115 +148,115 @@ const SystemsBrowse: React.FC<{
     });
   const previewSystem = systems.find((system) => system.id === previewId);
 
-  if (isLoading) {
+  const renderCatalog = () => {
+    if (model.isEmptyCatalog) {
+      return (
+        <EmptyState
+          icon={<Layers className="size-10" />}
+          title="No systems yet"
+          description="Systems are the things Checkstack keeps an eye on - services, hosts, jobs, databases. Health checks, SLOs and incidents all hang off a system."
+          steps={[
+            "Add your first system.",
+            "Group related systems by team, product area or environment.",
+            "Open a system to see its checks, incidents and recent changes in one place.",
+          ]}
+          actions={
+            showCreate ? (
+              <Button asChild>
+                <Link to={catalogConfigureHref({ create: true })}>
+                  Add your first system
+                </Link>
+              </Button>
+            ) : undefined
+          }
+        />
+      );
+    }
+
+    const isEmpty =
+      view === "table" ? rows.length === 0 : model.isFilteredEmpty;
+
     return (
-      <div className="space-y-3">
-        <Skeleton className="h-9 w-full max-w-md rounded-md" />
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-10 w-full rounded-md" />
-        ))}
+      <div className="space-y-4">
+        <CatalogBrowseHealth systemIds={systemIds} onStatuses={handleStatuses} />
+        <CatalogBrowseToolbar
+          filters={browse.filters.state}
+          onFiltersChange={browse.filters.setState}
+          onClear={browse.filters.clear}
+          groups={groups}
+          tagOptions={tagOptions}
+          healthEnabled={healthEnabled}
+          density={view === "grouped" ? browse.view.density : undefined}
+          onDensityChange={view === "grouped" ? browse.setDensity : undefined}
+        />
+        <div className="flex justify-end">
+          <SegmentedControl
+            ariaLabel="Systems view"
+            size="sm"
+            options={VIEW_OPTIONS}
+            value={view}
+            onValueChange={(value) =>
+              setParam(SYSTEMS_PARAM.view, value === "grouped" ? "grouped" : null)
+            }
+          />
+        </div>
+        {isEmpty ? (
+          <ListEmptyState
+            resource="systems"
+            description="No systems match the current search and filters."
+            actions={
+              <Button variant="secondary" onClick={browse.filters.clear}>
+                Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          // Provider plugins wrap the list in their bulk-data providers, so the
+          // per-row badges read bulk data instead of fetching one by one.
+          <CatalogBrowseDataBoundary systemIds={systemIds} groupIds={groupIds}>
+            {view === "table" ? (
+              <SystemsTable
+                rows={rows}
+                showStatus={healthEnabled}
+                onPreview={(id) => setParam(SYSTEMS_PARAM.preview, id)}
+              />
+            ) : (
+              <div className="space-y-3">
+                {model.sections.map((section) => (
+                  <CatalogGroupSection
+                    key={section.id}
+                    section={section}
+                    density={model.density}
+                    onToggle={browse.setSectionOpen}
+                  />
+                ))}
+              </div>
+            )}
+          </CatalogBrowseDataBoundary>
+        )}
+        <SystemPreviewDrawer
+          system={previewSystem}
+          onClose={() => setParam(SYSTEMS_PARAM.preview, null)}
+        />
       </div>
     );
-  }
-  if (isError) {
-    return (
-      <QueryErrorState
-        error={entitiesQuery.error}
-        onRetry={() => entitiesQuery.refetch()}
-        resource="systems"
-      />
-    );
-  }
-  if (model.isEmptyCatalog) {
-    return (
-      <EmptyState
-        icon={<Layers className="size-10" />}
-        title="No systems yet"
-        description="Systems are the things Checkstack keeps an eye on - services, hosts, jobs, databases. Health checks, SLOs and incidents all hang off a system."
-        steps={[
-          "Add your first system.",
-          "Group related systems by team, product area or environment.",
-          "Open a system to see its checks, incidents and recent changes in one place.",
-        ]}
-        actions={
-          showCreate ? (
-            <Button asChild>
-              <Link to={catalogConfigureHref({ create: true })}>
-                Add your first system
-              </Link>
-            </Button>
-          ) : undefined
-        }
-      />
-    );
-  }
-
-  const isEmpty =
-    view === "table" ? rows.length === 0 : model.isFilteredEmpty;
+  };
 
   return (
-    <div className="space-y-4">
-      <CatalogBrowseHealth systemIds={systemIds} onStatuses={handleStatuses} />
-      <CatalogBrowseToolbar
-        filters={browse.filters.state}
-        onFiltersChange={browse.filters.setState}
-        onClear={browse.filters.clear}
-        groups={groups}
-        tagOptions={tagOptions}
-        healthEnabled={healthEnabled}
-        density={view === "grouped" ? browse.view.density : undefined}
-        onDensityChange={view === "grouped" ? browse.setDensity : undefined}
-      />
-      <div className="flex justify-end">
-        <SegmentedControl
-          ariaLabel="Systems view"
-          size="sm"
-          options={VIEW_OPTIONS}
-          value={view}
-          onValueChange={(value) =>
-            setParam(SYSTEMS_PARAM.view, value === "grouped" ? "grouped" : null)
-          }
-        />
-      </div>
-      {isEmpty ? (
-        <ListEmptyState
-          resource="systems"
-          description="No systems match the current search and filters."
-          actions={
-            <Button variant="secondary" onClick={browse.filters.clear}>
-              Clear filters
-            </Button>
-          }
-        />
-      ) : (
-        // Provider plugins wrap the list in their bulk-data providers, so the
-        // per-row badges read bulk data instead of fetching one by one.
-        <CatalogBrowseDataBoundary systemIds={systemIds} groupIds={groupIds}>
-          {view === "table" ? (
-            <SystemsTable
-              rows={rows}
-              showStatus={healthEnabled}
-              onPreview={(id) => setParam(SYSTEMS_PARAM.preview, id)}
-            />
-          ) : (
-            <div className="space-y-3">
-              {model.sections.map((section) => (
-                <CatalogGroupSection
-                  key={section.id}
-                  section={section}
-                  density={model.density}
-                  onToggle={browse.setSectionOpen}
-                />
-              ))}
-            </div>
-          )}
-        </CatalogBrowseDataBoundary>
-      )}
-      <SystemPreviewDrawer
-        system={previewSystem}
-        onClose={() => setParam(SYSTEMS_PARAM.preview, null)}
-      />
-    </div>
+    <QueryBoundary
+      query={entitiesQuery}
+      resource="systems"
+      loading={
+          <div className="space-y-3">
+            <Skeleton className="h-9 w-full max-w-md rounded-md" />
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-10 w-full rounded-md" />
+            ))}
+          </div>
+      }
+    >
+      {renderCatalog}
+    </QueryBoundary>
   );
 };
 

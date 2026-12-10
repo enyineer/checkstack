@@ -167,13 +167,17 @@ Notes:
   data resolves.
 - `empty` takes a node (a custom `ListEmptyState`) or a
   `{ description, actions, icon }` preset.
-- A query that is `enabled: false` has no data and is not loading, so
-  `QueryBoundary` would show the skeleton forever. Keep a hand-written
-  ladder for a disabled query, a page that merges several queries, or a
-  ladder that renders the body while the query is still loading.
-- For detail pages where `useQuery` returns a single record, keep the
-  early return and add a sibling `if (isError)` branch that renders
-  `QueryErrorState`.
+- `queries={[other]}` adds further queries the body needs: loading while
+  any loads, an error if any fails, and Retry refetches only the failed
+  ones. `query` supplies the data the body receives.
+- A query that is `enabled: false` (`fetchStatus: "idle"`, no data) renders
+  the `idle` node, or the `empty` state when none is given - never a
+  skeleton forever. Pass `fetchStatus` through from the query result.
+- Detail pages: `isMissing={(data) => !data.record}` renders `missing`
+  (default: the error state) in place of the body, so `isError || !record`
+  is one prop.
+- A ladder that renders the body while the query is still loading (an
+  error-only ladder) is not a boundary: keep `QueryErrorState` there.
 
 ## Respecting reduce motion
 

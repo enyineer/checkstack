@@ -13,6 +13,11 @@ export interface QueryBoundaryQuery<TData> {
   isError: boolean;
   error: unknown;
   refetch: () => unknown;
+  /**
+   * TanStack's `fetchStatus`. `"idle"` with no data means the query is
+   * disabled (`enabled: false`): it will not load, so no skeleton is shown.
+   */
+  fetchStatus?: string;
 }
 
 /** The shipped default: an array (or an `{ items }` page) is empty at length 0. */
@@ -30,28 +35,51 @@ export type QueryBoundaryState<TData> =
   | { kind: "loading" }
   | { kind: "error"; error: unknown }
   | { kind: "empty" }
+  | { kind: "idle" }
+  | { kind: "missing" }
   | { kind: "data"; data: TData };
 
 export function resolveQueryBoundaryState<TData>({
   query,
+  queries = [],
   isEmpty,
+  isMissing,
   checkEmpty,
 }: {
   query: QueryBoundaryQuery<TData>;
+  /** Further queries the body also needs: they gate loading and error too. */
+  queries?: QueryBoundaryQuery<unknown>[];
   isEmpty: (data: TData) => boolean;
+  /** `isError || !x` for detail pages: true renders the missing state. */
+  isMissing?: (data: TData) => boolean;
   /** Whether the caller asked for an empty state at all. */
   checkEmpty: boolean;
 }): QueryBoundaryState<TData> {
-  if (query.isLoading) return { kind: "loading" };
-  if (query.isError) return { kind: "error", error: query.error };
-  // A disabled / not-yet-started query has no data and no error: still pending.
-  if (query.data === undefined) return { kind: "loading" };
+  const all: QueryBoundaryQuery<unknown>[] = [query, ...queries];
+  if (all.some((q) => q.isLoading)) return { kind: "loading" };
+  const failed = all.find((q) => q.isError);
+  if (failed) return { kind: "error", error: failed.error };
+  if (query.data === undefined) {
+    // A disabled query will never load: idle, not a skeleton forever.
+    if (query.fetchStatus === "idle") return { kind: "idle" };
+    // Settled without data and without an error: still pending.
+    return { kind: "loading" };
+  }
+  if (all.some((q) => q.data === undefined && q.fetchStatus !== "idle")) {
+    return { kind: "loading" };
+  }
+  if (isMissing?.(query.data)) return { kind: "missing" };
   if (checkEmpty && isEmpty(query.data)) return { kind: "empty" };
   return { kind: "data", data: query.data };
 }
 
 export interface QueryBoundaryProps<TData> {
   query: QueryBoundaryQuery<TData>;
+  /**
+   * Further queries the body also needs. Loading while any loads, an error if
+   * any fails (retry refetches the failed ones). `query` supplies the data.
+   */
+  queries?: QueryBoundaryQuery<unknown>[];
   /**
    * What the query loads, plural ("health checks"): names the error headline
    * ("Could not load health checks") and the default empty state
@@ -78,6 +106,19 @@ export interface QueryBoundaryProps<TData> {
    * `{ items: [] }` pages or filtered views.
    */
   isEmpty?: (data: TData) => boolean;
+  /**
+   * Shown when the query is disabled (`fetchStatus === "idle"`, no data).
+   * Default: the `missing` state when `isMissing` is given, else the `empty`
+   * state, else nothing.
+   */
+  idle?: React.ReactNode;
+  /**
+   * Detail pages: `(data) => !data.record` renders `missing` (default: the
+   * error state) instead of the body, so `isError || !record` is one prop.
+   */
+  isMissing?: (data: TData) => boolean;
+  /** Shown when `isMissing` is true. Default: the generic error state. */
+  missing?: React.ReactNode;
   /** The body, rendered with the loaded data. */
   children: (data: TData) => React.ReactNode;
 }
@@ -95,6 +136,21 @@ function isEmptyPreset(
     empty !== null &&
     !React.isValidElement(empty) &&
     Object.getPrototypeOf(empty) === Object.prototype
+  );
+}
+
+function renderEmpty({
+  empty,
+  resource,
+}: {
+  empty: QueryBoundaryProps<unknown>["empty"];
+  resource?: string;
+}): React.ReactElement {
+  if (empty === undefined) return <></>;
+  return isEmptyPreset(empty) ? (
+    <ListEmptyState resource={resource ?? "items"} {...empty} />
+  ) : (
+    <>{empty}</>
   );
 }
 
@@ -118,14 +174,20 @@ function isEmptyPreset(
  */
 export function QueryBoundary<TData>({
   query,
+  queries,
   resource,
   loading,
   empty,
+  idle,
   isEmpty = isEmptyQueryData,
+  isMissing,
+  missing,
   children,
 }: QueryBoundaryProps<TData>): React.ReactElement {
   const state = resolveQueryBoundaryState({
     query,
+    queries,
+    isMissing,
     isEmpty,
     checkEmpty: empty !== undefined,
   });
@@ -140,18 +202,33 @@ export function QueryBoundary<TData>({
           error={state.error}
           resource={resource}
           onRetry={() => {
+            for (const q of [query, ...(queries ?? [])]) {
+              if (q.isError) void q.refetch();
+            }
+          }}
+        />
+      );
+    }
+    case "idle":
+    case "missing": {
+      if (state.kind === "idle" && idle !== undefined) return <>{idle}</>;
+      // A disabled query has no record: with `isMissing` that is "missing".
+      if (state.kind === "idle" && isMissing === undefined) {
+        return renderEmpty({ empty, resource });
+      }
+      if (missing !== undefined) return <>{missing}</>;
+      return (
+        <QueryErrorState
+          error={query.error}
+          resource={resource}
+          onRetry={() => {
             void query.refetch();
           }}
         />
       );
     }
     case "empty": {
-      if (empty === undefined) return <></>;
-      return isEmptyPreset(empty) ? (
-        <ListEmptyState resource={resource ?? "items"} {...empty} />
-      ) : (
-        <>{empty}</>
-      );
+      return renderEmpty({ empty, resource });
     }
     case "data": {
       return <>{children(state.data)}</>;

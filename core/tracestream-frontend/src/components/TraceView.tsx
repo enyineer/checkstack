@@ -4,7 +4,6 @@ import {
   BackLink,
   EmptyState,
   Skeleton,
-  QueryErrorState,
   StatusBadge,
   TraceWaterfall,
   SplitPane,
@@ -17,6 +16,7 @@ import {
   formatSpanDuration,
   formatDateTime,
   useIsMobile,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { MousePointerClick } from "lucide-react";
 import {
@@ -43,10 +43,11 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
   const isMobile = useIsMobile();
   const [selectedSpanId, setSelectedSpanId] = useState<string | null>(null);
 
-  const { data, isLoading, isError, error, refetch } = client.getTrace.useQuery(
+  const traceQuery = client.getTrace.useQuery(
     { streamId, traceId },
     { enabled: !!traceId },
   );
+  const { data } = traceQuery;
 
   const waterfallSpans = useMemo(
     () => (data ? toWaterfallSpans(data.spans) : []),
@@ -106,23 +107,24 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
         )}
       </div>
 
-      {isLoading ? (
-        <div className="space-y-3" aria-busy="true">
-          <Skeleton variant="chart" />
-        </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="trace"
-          onRetry={() => void refetch()}
-        />
-      ) : !data || data.spans.length === 0 ? (
+      <QueryBoundary
+        query={traceQuery}
+        resource="trace"
+        loading={
+          <div className="space-y-3" aria-busy="true">
+            <Skeleton variant="chart" />
+          </div>
+        }
+        isEmpty={(trace) => trace.spans.length === 0}
+        empty={
         <EmptyState
           icon={<MousePointerClick className="h-8 w-8" />}
           title="No spans"
           description="This trace kept only a summary - its raw spans were not retained by the sampling policy, or have aged out of retention."
         />
-      ) : (
+        }
+      >
+        {() => (
         <>
           <SplitPane
             masterWidth="1/2"
@@ -179,7 +181,8 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
             />
           )}
         </>
-      )}
+        )}
+      </QueryBoundary>
     </div>
   );
 }

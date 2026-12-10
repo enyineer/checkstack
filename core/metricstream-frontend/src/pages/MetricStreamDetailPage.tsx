@@ -3,8 +3,8 @@ import {
   PageLayout,
   Tabs,
   TabPanel,
-  QueryErrorState,
   Skeleton,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { useParams, useSearchParams } from "react-router";
 import {
@@ -37,16 +37,11 @@ export function MetricStreamDetailPage() {
 
   // gcTime:0 so the Settings form's one-shot seeding never races a warm cache
   // (see the query-invalidation rule for init-once editor loaders).
-  const {
-    data: stream,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = client.getStream.useQuery(
+  const streamQuery = client.getStream.useQuery(
     { id: streamId ?? "" },
     { enabled: !!streamId, gcTime: 0 },
   );
+  const { data: stream, isLoading } = streamQuery;
 
   useBreadcrumbLabel({
     routeId: metricstreamRoutes.routes.detail.id,
@@ -73,18 +68,18 @@ export function MetricStreamDetailPage() {
       loading={isLoading}
     >
       <div className="space-y-4">
-        {isLoading ? (
-          <div className="space-y-3" aria-busy="true">
-            <Skeleton variant="card" />
-            <Skeleton variant="chart" />
-          </div>
-        ) : isError || !stream ? (
-          <QueryErrorState
-            error={error}
-            resource="stream"
-            onRetry={() => void refetch()}
-          />
-        ) : (
+        <QueryBoundary
+          query={streamQuery}
+          resource="stream"
+          loading={
+            <div className="space-y-3" aria-busy="true">
+              <Skeleton variant="card" />
+              <Skeleton variant="chart" />
+            </div>
+          }
+          isMissing={(record) => !record}
+        >
+          {(record) => (
           <>
             <Tabs
               items={TAB_ITEMS}
@@ -93,22 +88,23 @@ export function MetricStreamDetailPage() {
             />
 
             <TabPanel id="overview" activeTab={activeTab}>
-              <OverviewTab streamId={stream.id} />
+              <OverviewTab streamId={record.id} />
             </TabPanel>
 
             <TabPanel id="metrics" activeTab={activeTab}>
-              <MetricsTab streamId={stream.id} />
+              <MetricsTab streamId={record.id} />
             </TabPanel>
 
             <TabPanel id="sources" activeTab={activeTab}>
-              <SourcesTab stream={stream} />
+              <SourcesTab stream={record} />
             </TabPanel>
 
             <TabPanel id="settings" activeTab={activeTab}>
-              <SettingsTab stream={stream} />
+              <SettingsTab stream={record} />
             </TabPanel>
           </>
-        )}
+          )}
+        </QueryBoundary>
       </div>
     </PageLayout>
   );

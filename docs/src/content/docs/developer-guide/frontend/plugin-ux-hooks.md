@@ -96,6 +96,8 @@ Override the copy with `prompt: { title, description, confirmLabel, cancelLabel,
 </QueryBoundary>
 ```
 
+Extra props: `queries` (more queries gating loading and error), `idle` (a disabled query), `isMissing` and `missing` (a detail page whose record may not exist).
+
 ## System tabs
 
 `defineSystemTab` (and `defineSystemTabSection` for a section inside a container tab) declares a tab on the system page from one typed query procedure. The tab's read access is derived from that procedure's access rule, so it cannot drift from the backend. See the "System hub slots" section of [Extension points](/checkstack/developer-guide/frontend/extension-points/).

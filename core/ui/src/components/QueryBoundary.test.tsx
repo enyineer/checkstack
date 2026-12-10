@@ -164,3 +164,111 @@ describe("QueryBoundary", () => {
     expect(view.getByText("a,b")).toBeDefined();
   });
 });
+
+describe("QueryBoundary: combined, idle and missing", () => {
+  it("is loading while any of several queries loads", () => {
+    const view = render(
+      <QueryBoundary
+        query={query<string[]>({ data: ["a"] })}
+        queries={[query<number>({ isLoading: true })]}
+        loading={<p>Loading both</p>}
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(view.getByText("Loading both")).toBeDefined();
+  });
+
+  it("an error in any query shows the error and retry refetches only the failed", () => {
+    const okRefetch = mock(() => {});
+    const failedRefetch = mock(() => {});
+    const view = render(
+      <QueryBoundary
+        query={query<string[]>({ data: ["a"], refetch: okRefetch })}
+        queries={[
+          query<number>({
+            isError: true,
+            error: new Error("second failed"),
+            refetch: failedRefetch,
+          }),
+        ]}
+        resource="things"
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(view.getByText("second failed")).toBeDefined();
+    fireEvent.click(view.getByRole("button", { name: "Retry" }));
+    expect(failedRefetch).toHaveBeenCalledTimes(1);
+    expect(okRefetch).toHaveBeenCalledTimes(0);
+  });
+
+  it("a disabled (idle) query renders the idle state, not a skeleton", () => {
+    expect(
+      resolveQueryBoundaryState({
+        query: query<string[]>({ fetchStatus: "idle" }),
+        isEmpty: () => false,
+        checkEmpty: false,
+      }),
+    ).toEqual({ kind: "idle" });
+    const view = render(
+      <QueryBoundary
+        query={query<string[]>({ fetchStatus: "idle" })}
+        loading={<p>skeleton</p>}
+        idle={<p>Pick a run</p>}
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(view.getByText("Pick a run")).toBeDefined();
+    expect(view.queryByText("skeleton")).toBeNull();
+  });
+
+  it("an idle query falls back to the empty state", () => {
+    const view = render(
+      <QueryBoundary
+        query={query<string[]>({ fetchStatus: "idle" })}
+        empty={<p>Nothing selected</p>}
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(view.getByText("Nothing selected")).toBeDefined();
+  });
+
+  it("isMissing renders the missing node, else the error state", () => {
+    const view = render(
+      <QueryBoundary
+        query={query<{ record?: string }>({ data: {} })}
+        isMissing={(data) => !data.record}
+        missing={<p>Not found</p>}
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(view.getByText("Not found")).toBeDefined();
+    const fallback = render(
+      <QueryBoundary
+        query={query<{ record?: string }>({ data: {} })}
+        isMissing={(data) => !data.record}
+        resource="runs"
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(fallback.getByText("Could not load runs")).toBeDefined();
+  });
+
+  it("a disabled query with isMissing renders the missing state", () => {
+    const view = render(
+      <QueryBoundary
+        query={query<{ id: string }>({ fetchStatus: "idle" })}
+        isMissing={(record) => !record}
+        missing={<p>No record</p>}
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(view.getByText("No record")).toBeDefined();
+  });
+});
