@@ -54,10 +54,16 @@ export function defineMessages<const T extends Record<string, string>>(
         `defineMessages(${metadata.pluginId}): message key "${key}" must not contain a dot`,
       );
     }
-    out[key] = Object.freeze({
-      key: `${metadata.pluginId}.${key}`,
-      default: text,
-    }) as MessageRef;
+    const ref = { key: `${metadata.pluginId}.${key}`, default: text };
+    // Safety net: a ref interpolated into a template string or concatenated
+    // renders its English default instead of "[object Object]". Not
+    // enumerable, so equality checks and JSON see only `{ key, default }`.
+    // Consumers should still call `resolveText` / `useText`.
+    Object.defineProperty(ref, "toString", {
+      value: () => text,
+      enumerable: false,
+    });
+    out[key] = Object.freeze(ref) as MessageRef;
   }
   return out as { readonly [K in keyof T]: MessageRef };
 }

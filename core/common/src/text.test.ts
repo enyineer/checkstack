@@ -35,6 +35,16 @@ describe("defineMessages", () => {
   it("rejects a key containing a dot", () => {
     expect(() => defineMessages(metadata, { "a.b": "x" })).toThrow(/dot/);
   });
+
+  it("renders the English default when interpolated, and serializes to { key, default }", () => {
+    const { incidents } = defineMessages(metadata, { incidents: "Incidents" });
+    expect(`Open ${String(incidents)}`).toBe("Open Incidents");
+    expect(JSON.parse(JSON.stringify(incidents))).toEqual({
+      key: "demo.incidents",
+      default: "Incidents",
+    });
+    expect(Object.keys(incidents)).toEqual(["key", "default"]);
+  });
 });
 
 describe("resolveText", () => {
