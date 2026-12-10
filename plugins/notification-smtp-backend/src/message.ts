@@ -188,7 +188,7 @@ export function generateMessageId({
     ? fromAddress.slice(fromAddress.lastIndexOf("@") + 1)
     : (host ?? "");
   const domain =
-    domainSource.replaceAll(/[^\w.-]/g, "").replaceAll(/^\.+|\.+$/g, "") ||
+    trimDots({ value: domainSource.replaceAll(/[^\w.-]/g, "") }) ||
     "checkstack.local";
   return `<${uuid}@${domain}>`;
 }
@@ -207,4 +207,13 @@ export function buildThreadHeaders({
     return undefined;
   }
   return { inReplyTo: rootMessageId, references: rootMessageId };
+}
+
+/** Strip leading and trailing dots in linear time (no backtracking regex). */
+function trimDots({ value }: { value: string }): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === ".") start++;
+  while (end > start && value[end - 1] === ".") end--;
+  return value.slice(start, end);
 }

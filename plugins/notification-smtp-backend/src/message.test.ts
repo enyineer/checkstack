@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   buildEmailMessage,
   buildFromHeader,
+  generateMessageId,
   sanitizeSubject,
 } from "./message";
 
@@ -172,5 +173,22 @@ describe("message ids and thread headers", () => {
     expect(buildThreadHeaders({ rootMessageId: "r@h.test" })).toBeUndefined();
     expect(buildThreadHeaders({ rootMessageId: "<a@b>\r\nX: y" })).toBeUndefined();
     expect(buildThreadHeaders({ rootMessageId: undefined })).toBeUndefined();
+  });
+});
+
+describe("generateMessageId", () => {
+  it("strips leading and trailing dots from the domain", () => {
+    expect(
+      generateMessageId({ fromAddress: "a@..mail.example.com..", uuid: "u" }),
+    ).toBe("<u@mail.example.com>");
+  });
+
+  it("falls back when only dots remain, and stays fast on long dot runs", () => {
+    expect(generateMessageId({ fromAddress: "a@....", uuid: "u" })).toBe(
+      "<u@checkstack.local>",
+    );
+    const started = performance.now();
+    generateMessageId({ fromAddress: `a@${".".repeat(100_000)}x`, uuid: "u" });
+    expect(performance.now() - started).toBeLessThan(200);
   });
 });
