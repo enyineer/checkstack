@@ -16,4 +16,9 @@ export interface D1Like {
 
 export interface Env {
   DB: D1Like;
+  /**
+   * Bearer token for the private `GET /v1/metrics` (a Worker secret, set with
+   * `wrangler secret put INSIGHTS_TOKEN`). Unset disables the endpoint.
+   */
+  INSIGHTS_TOKEN?: string;
 }

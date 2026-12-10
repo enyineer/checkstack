@@ -2,6 +2,13 @@ import type { Env } from "./d1";
 import { aggregateReports, ACTIVE_WINDOW_DAYS, type Stats } from "./aggregate";
 import { renderStatsPage } from "./render";
 import {
+  aggregateInsights,
+  INSIGHTS_ACTIVE_DAYS,
+  renderPrometheus,
+  timingSafeEqual,
+} from "./insights";
+import {
+  loadDailySeries,
   loadReportsInWindow,
   pruneOld,
   refundRateSlot,
@@ -25,6 +32,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * "yesterday" would be taken before most reports arrive.
  */
 export const SNAPSHOT_TIME_UTC = { hour: 6, minute: 0 } as const;
+
+/** How many days of the installation trend the public page shows. */
+export const TREND_DAYS = 365;
 
 /** How long the public stats are served from the edge cache. */
 export const STATS_CACHE_SECONDS = 3600;
@@ -202,6 +212,49 @@ async function handleReport({
   return json({ body: { ok: true }, status: 202 });
 }
 
+/**
+ * The private, detailed metrics for the maintainers' own Checkstack instance.
+ * The Authorization header is read here and nowhere else; without a configured
+ * token the endpoint does not exist.
+ */
+async function handleMetrics({
+  request,
+  env,
+  now,
+}: {
+  request: Request;
+  env: Env;
+  now: Date;
+}): Promise<Response> {
+  const expected = env.INSIGHTS_TOKEN?.trim();
+  if (!expected) return fail({ status: 404, error: "Not found." });
+  const header = request.headers.get("authorization") ?? "";
+  const given = header.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : "";
+  if (!given || !timingSafeEqual({ a: given, b: expected })) {
+    return new Response("Unauthorized.\n", {
+      status: 401,
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "no-store",
+        "www-authenticate": 'Bearer realm="checkstack-usage"',
+        ...SECURITY_HEADERS,
+      },
+    });
+  }
+  const rows = await loadReportsInWindow({
+    db: env.DB,
+    since: new Date(now.getTime() - INSIGHTS_ACTIVE_DAYS * DAY_MS).toISOString(),
+    until: now.toISOString(),
+  });
+  return new Response(renderPrometheus({ families: aggregateInsights({ rows, until: now }) }), {
+    headers: {
+      "content-type": "text/plain; version=0.0.4; charset=utf-8",
+      "cache-control": "no-store",
+      ...SECURITY_HEADERS,
+    },
+  });
+}
+
 /** The `fetch` handler. `now` is injectable for tests. */
 export async function handleRequest({
   request,
@@ -220,6 +273,9 @@ export async function handleRequest({
 
   if (method === "POST" && pathname === "/v1/report") {
     return handleReport({ request, env, now });
+  }
+  if (method === "GET" && pathname === "/v1/metrics") {
+    return handleMetrics({ request, env, now });
   }
   if (method === "GET" && pathname === "/v1/stats") {
     return cached({
@@ -241,7 +297,15 @@ export async function handleRequest({
       url: new URL(request.url),
       render: async () =>
         new Response(
-          renderStatsPage({ stats: await computeStats({ env, until: now }) }),
+          renderStatsPage({
+            stats: await computeStats({ env, until: now }),
+            trend: await loadDailySeries({
+              db: env.DB,
+              metric: "active_installations",
+              key: "total",
+              since: utcDay({ date: new Date(now.getTime() - TREND_DAYS * DAY_MS) }),
+            }),
+          }),
           {
             headers: {
               "content-type": "text/html; charset=utf-8",

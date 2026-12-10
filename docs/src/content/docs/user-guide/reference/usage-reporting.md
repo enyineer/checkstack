@@ -102,7 +102,7 @@ Details that are easy to miss:
 
 ## What is never sent
 
-Usage reporting never sends user ids, emails, names, free text, URLs, query strings, hostnames, IP addresses, system, check, incident or team names, configuration values, secrets, messages or stack traces. Error fingerprints contain the error class, the plugin id and a hash; never the message, the stack or any data. The Worker that receives the report does not read or store your IP address or any request header except `Content-Type`.
+Usage reporting never sends user ids, emails, names, free text, URLs, query strings, hostnames, IP addresses, system, check, incident or team names, configuration values, secrets, messages or stack traces. Error fingerprints contain the error class, the plugin id and a hash; never the message, the stack or any data. The Worker that receives the report does not read or store your IP address or any request header except `Content-Type`. Its only other endpoint that reads a header is a token-protected one the maintainers use for detailed aggregates; your instance never calls it.
 
 ## When and where it is sent
 

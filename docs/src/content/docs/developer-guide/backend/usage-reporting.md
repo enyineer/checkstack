@@ -179,6 +179,8 @@ The workflow needs two repository secrets and one environment:
 | `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account id. |
 | Environment `usage-ingest` | Where the deploy job runs. Add protection rules here to gate production deploys. |
 
+The Worker also serves `GET /v1/metrics`: detailed, unfolded aggregates (no installation ids) as Prometheus text behind a bearer token (`INSIGHTS_TOKEN`, a Worker secret), for the maintainers' private Checkstack instance to scrape. The public page at `/` renders the folded aggregates with inline SVG charts and no scripts.
+
 One-time setup (creating the D1 database, putting its id in `wrangler.toml`, the custom domain and the token) is documented step by step in `core/usage-ingest/README.md`. A daily cron at 06:00 UTC (after instances send at 03:07 UTC; a test pins the order) aggregates the previous day and deletes raw reports older than 90 days. The public stats are cached with the Workers Cache API for an hour, and a Cloudflare rate-limiting rule blocks more than 10 `POST /v1/report` requests in 10 seconds from one IP address, because the per-installation daily limit can be bypassed with random installation ids. The rule is code in `core/usage-ingest/edge/rate-limits.ts`, applied by the deploy workflow; the token also needs Zone / WAF / Edit on the zone for it.
 
 ## Testing

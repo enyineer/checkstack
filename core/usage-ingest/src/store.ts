@@ -135,6 +135,33 @@ export async function saveDailyStats({
   ]);
 }
 
+export interface DailyPoint {
+  day: string;
+  value: number;
+}
+
+/** One `daily_stats` series from `since` (YYYY-MM-DD) on, oldest first. */
+export async function loadDailySeries({
+  db,
+  metric,
+  key,
+  since,
+}: {
+  db: D1Like;
+  metric: string;
+  key: string;
+  since: string;
+}): Promise<DailyPoint[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT day, value FROM daily_stats
+       WHERE metric = ? AND key = ? AND day >= ? ORDER BY day`,
+    )
+    .bind(metric, key, since)
+    .all<DailyPoint>();
+  return results;
+}
+
 /** Retention: raw reports older than 90 days and stale rate-limit rows. */
 export async function pruneOld({
   db,

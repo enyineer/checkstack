@@ -9,11 +9,13 @@ published to npm.
 |-------|----------|
 | `POST /v1/report` | JSON only, at most 256 KB, validated with the shared schema of the report's declared `schemaVersion` (every released version stays accepted, see "Schema versions"). An unknown or future `schemaVersion` gives 400, more than 2 reports per installation per UTC day gives 429, success is `202 {"ok":true}`. Upserts by `(installation_id, period_start)`. |
 | `GET /v1/stats` | Public aggregates only (active installations in the last 30 days; breakdowns by version, deployment, level, plugin, size bucket; top features and pages). Every bucket with fewer than 5 installations is folded into `"other"`. `Cache-Control: public, max-age=3600`, CORS `*`. The computed response is also stored in the Workers Cache API (`caches.default`, one hour, keyed by URL), so repeated requests never rescan D1. |
-| `GET /` | The same aggregates as a script-free HTML page. |
+| `GET /` | The same aggregates as a script-free HTML page with inline SVG charts, plus the active-installation trend from `daily_stats` (up to a year). |
+| `GET /v1/metrics` | Private. Detailed, unfolded aggregates as Prometheus text for the maintainers' own Checkstack instance, behind `Authorization: Bearer <INSIGHTS_TOKEN>`. 404 when the secret is not set, 401 for a wrong token, never cached. Aggregates only: no installation id, no payload. Breakdowns cover installations active in the last 30 days; feature, page, navigation and error counts cover the last 7 days. |
 
-Everything else is a 404. The Worker reads the `Content-Type` header and nothing
-else: no IP address, user agent or other header is read or stored, and there is no
-column for one. A daily cron (06:00 UTC, after instances send their report at 03:07 UTC) snapshots yesterday into `daily_stats`
+Everything else is a 404. On `POST /v1/report` the Worker reads the `Content-Type`
+header and nothing else; `Authorization` is read only on `GET /v1/metrics`, which
+reporting instances never call. No IP address, user agent or other header is read
+or stored, and there is no column for one. A daily cron (06:00 UTC, after instances send their report at 03:07 UTC) snapshots yesterday into `daily_stats`
 and deletes raw reports older than 90 days. A test pins the cron to run after the send time. Cloudflare itself still sees
 requests at its edge; enable no request logging on this Worker.
 
@@ -121,6 +123,20 @@ GROUP BY plugin, error, location ORDER BY installs DESC, occurrences DESC LIMIT 
 -- Daily trend of any snapshot metric (see aggregate.ts for the metric names).
 SELECT day, key, value FROM daily_stats WHERE metric = 'active_installations' ORDER BY day DESC;
 ```
+
+## Private insights
+
+`GET /v1/metrics` feeds a private Checkstack instance through a Prometheus scrape
+telemetry source. Set the token once; it is a Worker secret, never in the repo:
+
+```bash
+cd core/usage-ingest
+TOKEN=$(openssl rand -hex 32); printf %s "$TOKEN" | pbcopy; printf %s "$TOKEN" | bunx wrangler secret put INSIGHTS_TOKEN; unset TOKEN
+```
+
+The token is now on the clipboard: store it as a Checkstack secret and reference
+it as `${{ secrets.<NAME> }}` in the scrape source's bearer token. Rotate it the
+same way (the Worker picks up a new secret without a redeploy).
 
 ## Local development
 
