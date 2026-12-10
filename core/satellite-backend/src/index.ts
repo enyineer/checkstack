@@ -17,7 +17,6 @@ import {
   scriptPackagesChangedHook,
   sandboxPolicyChangedHook,
 } from "@checkstack/script-packages-backend";
-import { secretResolverRef } from "@checkstack/secrets-backend";
 import { resolveSatelliteRunSecrets } from "./run-secret-resolver";
 import {
   SatelliteCheckBridgeRegistryImpl,
@@ -46,7 +45,9 @@ import {
   type SatelliteConnectionState,
 } from "./entity";
 import { satelliteTriggers } from "./automations";
-import { buildSatelliteConnectionNotification } from "./connection-notifications";
+import {
+  buildSatelliteConnectionNotification,
+} from "./connection-notifications";
 import {
   NotificationApi,
   targetToRegistration,
@@ -105,7 +106,7 @@ export default createBackendPlugin({
         queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
         wsRegistry: coreServices.wsRegistry,
-        secretResolver: secretResolverRef,
+        secrets: coreServices.secrets,
       },
       init: async ({ logger, database, rpc, signalService, cacheManager }) => {
         // ─── Automation Platform: reactive connection entity ─────────────
@@ -213,10 +214,11 @@ export default createBackendPlugin({
         signalService,
         wsRegistry,
         rpcClient,
-        secretResolver,
+        secrets,
         onHook,
         emitHook,
       }) => {
+        const { resolver: secretResolver } = secrets;
         const { satelliteEntityHandle } = initResult;
         const service = new SatelliteService(
           database as SafeDatabase<typeof schema>,

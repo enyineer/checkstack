@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isSecretSchema, secret } from "@checkstack/backend-api";
+import { isSecretSchema } from "@checkstack/backend-api";
 import { isSecretClearSentinel } from "@checkstack/common";
 import {
   isSecretReference,

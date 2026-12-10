@@ -196,7 +196,7 @@ export function createSecretsRouter({
 }: SecretsRouterDeps) {
   // The router shares the admin service so write semantics + change events
   // stay identical whether a secret is managed via the central UI or via a
-  // consumer plugin (e.g. gitops) delegating to secretAdminRef.
+  // consumer delegating to the admin service.
   const admin = createSecretAdminService({
     getActiveBackend: async () => backends.get(await getActiveBackendId()),
     onChanged: emitChanged,

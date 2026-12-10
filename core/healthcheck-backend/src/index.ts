@@ -1,4 +1,6 @@
-import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
+import {
+  notificationSubscriptionExtensionPoint,
+} from "@checkstack/notification-backend";
 import { setLinksChangedHook } from "./links-changed";
 import {
   dashboardBuildingBlocksExtensionPoint,
@@ -18,7 +20,9 @@ import { healthCheckHooks } from "./hooks";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import { setupRetentionJob } from "./retention-job";
-import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import {
+  usageMetricsExtensionPoint,
+} from "@checkstack/usage-reporting-backend";
 import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import {
@@ -54,7 +58,9 @@ import {
 } from "./ai/register-ai-tools";
 import { createHealthcheckTriageSource } from "./triage/issue-source";
 import { createFailingSinceReader } from "./triage/failing-since";
-import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
+import {
+  statusWidgetTypeExtensionPoint,
+} from "@checkstack/status-page-backend";
 import { registerHealthcheckStatusWidgets } from "./status-page/widgets";
 import {
   createBackendPlugin,
@@ -80,11 +86,11 @@ import {
 } from "./health-entity";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import {
-  secretResolverRef,
-  internalSecretsRef,
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend";
-import { createHealthCheckSecretReferenceContributor } from "./secret-usage-contributor";
+import {
+  createHealthCheckSecretReferenceContributor,
+} from "./secret-usage-contributor";
 import type { HealthCheckSecretsDeps } from "./config-secrets";
 import { backfillConfigSecrets } from "./config-secrets-backfill";
 import { createHealthCheckRouter } from "./router";
@@ -94,7 +100,10 @@ import {
   createHealthCheckActions,
   healthCheckTriggers,
 } from "./automations";
-import { registerHealthcheckGitOpsKinds, registerHealthcheckGitOpsDocumentation } from "./healthcheck-gitops-kinds";
+import {
+  registerHealthcheckGitOpsKinds,
+  registerHealthcheckGitOpsDocumentation,
+} from "./healthcheck-gitops-kinds";
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
   systemHubExtensionPoint,
@@ -152,8 +161,7 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
         cacheManager: coreServices.cacheManager,
         config: coreServices.config,
-        secretResolver: secretResolverRef,
-        internalSecrets: internalSecretsRef,
+        secrets: coreServices.secrets,
         advisoryLock: coreServices.advisoryLock,
       },
       // Phase 2: Register router and setup worker
@@ -168,10 +176,10 @@ export default createBackendPlugin({
         signalService: rawSignalService,
         cacheManager,
         config,
-        secretResolver,
-        internalSecrets,
         advisoryLock,
+        secrets,
       }) => {
+        const { resolver: secretResolver, internal: internalSecrets } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(healthcheckTourContribution);
         // Opt-in anonymous usage reporting: contribute bucketed sizes (see

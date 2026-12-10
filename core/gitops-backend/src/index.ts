@@ -29,11 +29,12 @@ import { setupSyncWorker } from "./sync/sync-worker";
 import { bindSyncEventListener } from "./sync/provenance-events";
 import { gitopsHooks } from "./hooks";
 import {
-  secretResolverRef,
   secretReferenceExtensionPoint,
   secretsChangedHook,
 } from "@checkstack/secrets-backend";
-import { createGitOpsSecretReferenceContributor } from "./secret-usage-contributor";
+import {
+  createGitOpsSecretReferenceContributor,
+} from "./secret-usage-contributor";
 import { invalidateProvenanceForSecret } from "./secret-invalidation";
 import * as schema from "./schema";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
@@ -103,15 +104,16 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         rpc: coreServices.rpc,
         queueManager: coreServices.queueManager,
-        secretResolver: secretResolverRef,
+        secrets: coreServices.secrets,
       },
       init: async ({
         logger,
         database,
         rpc,
         queueManager,
-        secretResolver,
+        secrets,
       }) => {
+        const { resolver: secretResolver } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(gitopsTourContribution);
 
@@ -180,10 +182,11 @@ export default createBackendPlugin({
         logger,
         database,
         queueManager,
-        secretResolver,
+        secrets,
         emitHook,
         onHook,
       }) => {
+        const { resolver: secretResolver } = secrets;
         // A rotated or deleted secret changes what entities referencing it
         // resolve to: clear their content hash so the next sync re-reconciles.
         onHook(

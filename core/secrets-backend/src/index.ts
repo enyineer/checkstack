@@ -1,8 +1,4 @@
-import {
-  createBackendPlugin,
-  coreServices,
-  createServiceRef,
-} from "@checkstack/backend-api";
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
   pluginMetadata,
   secretsResource,
@@ -30,18 +26,9 @@ import {
   type SecretBackend,
 } from "./secret-backend";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
-import {
-  createSecretResolverService,
-  type SecretResolverService,
-} from "./resolver-service";
-import {
-  createSecretAdminService,
-  type SecretAdminService,
-} from "./admin-service";
-import {
-  createInternalSecretsService,
-  type InternalSecretsService,
-} from "./internal-secrets-service";
+import { createSecretResolverService } from "./resolver-service";
+import { createSecretAdminService } from "./admin-service";
+import { createInternalSecretsService } from "./internal-secrets-service";
 import {
   createBackendConfigStore,
   type BackendConfigStore,
@@ -52,36 +39,6 @@ import { secretsChangedHook } from "./hooks";
 
 /** Built-in default backend id. The local backend plugin registers under this. */
 const DEFAULT_BACKEND_ID = "local";
-
-/**
- * Cross-plugin secret resolution service. Consumer plugins (gitops,
- * automation, healthcheck) inject this to resolve `${{ secrets.NAME }}`
- * templates and a run's least-privilege env allowlist against the active
- * backend. Service-typed and backend-only — never exposed to a browser.
- */
-export const secretResolverRef = createServiceRef<SecretResolverService>(
-  "secrets.resolver",
-);
-
-/**
- * Cross-plugin secret administration service. Consumers (e.g. gitops)
- * inject this to manage secrets through the active backend so there is a
- * single source of truth. Metadata/write only — never returns a value.
- */
-export const secretAdminRef = createServiceRef<SecretAdminService>(
-  "secrets.admin",
-);
-
-/**
- * Cross-plugin service for platform-INTERNAL secrets (registry token,
- * connection credentials, …). Always backed by the local backend (never
- * Vault, which is read-through), so internal writes never break when an
- * external backend is active. Hidden from the user-facing Secrets UI.
- * Backend-only — never exposed to a browser.
- */
-export const internalSecretsRef = createServiceRef<InternalSecretsService>(
-  "secrets.internal",
-);
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -162,7 +119,6 @@ export default createBackendPlugin({
     });
 
     const resolver = createSecretResolverService({ secretStore });
-    env.registerService(secretResolverRef, resolver);
 
     const emitChanged = async (input: {
       name: string;
@@ -181,14 +137,18 @@ export default createBackendPlugin({
       // No logger in the register() phase; the short-secret warning is
       // surfaced on the user-facing setSecret RPC (router, which has one).
     });
-    env.registerService(secretAdminRef, adminService);
 
     // Internal secrets always use the local backend (always-writable),
     // never the active external backend.
     const internalSecrets = createInternalSecretsService({
       getLocalBackend: () => backends.get(DEFAULT_BACKEND_ID),
     });
-    env.registerService(internalSecretsRef, internalSecrets);
+
+    // The one secrets facade every other plugin depends on.
+    env.registerService(coreServices.secrets, {
+      resolver,
+      internal: internalSecrets,
+    });
 
     env.registerInit({
       schema,

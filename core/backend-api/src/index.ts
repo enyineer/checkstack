@@ -73,3 +73,4 @@ export * from "./user-rpc-client";
 export * from "./instance-runtime";
 export * from "./platform-info";
 export * from "./unhandled-error-sink";
+export * from "./secrets-service";

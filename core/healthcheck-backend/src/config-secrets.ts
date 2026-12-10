@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type AdvisoryLockService, secret } from "@checkstack/backend-api";
+import { type AdvisoryLockService } from "@checkstack/backend-api";
 import {
   type InternalSecretsService,
   type SecretResolverService,

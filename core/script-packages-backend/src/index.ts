@@ -1,6 +1,5 @@
 import path from "node:path";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import { internalSecretsRef } from "@checkstack/secrets-backend";
 import {
   createRegistryTokenStore,
   migrateRegistryTokenToPlatform,
@@ -112,7 +111,7 @@ export default createBackendPlugin({
         advisoryLock: coreServices.advisoryLock,
         queueManager: coreServices.queueManager,
         config: coreServices.config,
-        internalSecrets: internalSecretsRef,
+        secrets: coreServices.secrets,
       },
       init: async ({
         logger,
@@ -123,8 +122,9 @@ export default createBackendPlugin({
         auth,
         advisoryLock,
         config,
-        internalSecrets,
+        secrets,
       }) => {
+        const { internal: internalSecrets } = secrets;
         logger.debug("📦 Initializing Script Packages Backend...");
 
         const storeRoot = resolveScriptPackagesDir();

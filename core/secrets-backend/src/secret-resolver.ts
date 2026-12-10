@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { SECRET_TEMPLATE_REGEX } from "@checkstack/secrets-common";
-import { isSecretSchema, secret } from "@checkstack/backend-api";
+import {
+  isSecretSchema,
+  type SecretResolutionResult,
+} from "@checkstack/backend-api";
+
+export type { SecretResolutionResult } from "@checkstack/backend-api";
 
 /**
  * Interface for resolving secret names to their decrypted values.
@@ -18,20 +23,6 @@ export interface SecretStore {
    * without this method fall back to looping `resolve`.
    */
   resolveMany?: (names: string[]) => Promise<Map<string, string>>;
-}
-
-/**
- * Result of schema-driven secret resolution.
- */
-export interface SecretResolutionResult<T> {
-  /** The value with x-secret fields resolved. */
-  resolved: T;
-  /**
-   * Warnings for `${{ secrets.NAME }}` templates found in non-secret
-   * fields. These templates are NOT resolved — the field must be
-   * annotated with `secret()` for resolution.
-   */
-  warnings: string[];
 }
 
 /**

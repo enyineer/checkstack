@@ -6,12 +6,14 @@ import {
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import {
-  internalSecretsRef,
-  secretResolverRef,
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend";
-import { createTelemetrySecretReferenceContributor } from "./secret-usage-contributor";
-import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
+import {
+  createTelemetrySecretReferenceContributor,
+} from "./secret-usage-contributor";
+import {
+  satelliteCapabilityExtensionPoint,
+} from "@checkstack/satellite-backend";
 import {
   telemetrySourceResource,
   telemetryCapabilities,
@@ -164,8 +166,7 @@ export default createBackendPlugin({
         instanceRuntime: coreServices.instanceRuntime,
         advisoryLock: coreServices.advisoryLock,
         resourceResolverRegistry: coreServices.resourceResolverRegistry,
-        internalSecrets: internalSecretsRef,
-        secretResolver: secretResolverRef,
+        secrets: coreServices.secrets,
       },
       init: async ({
         database,
@@ -176,10 +177,10 @@ export default createBackendPlugin({
         eventBus,
         queueManager,
         instanceRuntime,
-        internalSecrets,
-        secretResolver,
         resourceResolverRegistry,
+        secrets,
       }) => {
+        const { resolver: secretResolver, internal: internalSecrets } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(telemetryTourContribution);
 
@@ -281,10 +282,11 @@ export default createBackendPlugin({
         database,
         rpcClient,
         advisoryLock,
-        internalSecrets,
+        secrets,
         logger,
         initResult,
       }) => {
+        const { internal: internalSecrets } = secrets;
         const { telemetry, inheritance } = initResult;
         try {
           await telemetry.reconcileAll();

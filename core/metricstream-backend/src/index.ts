@@ -17,10 +17,6 @@ import {
 } from "@checkstack/backend-api";
 import { eq, inArray } from "drizzle-orm";
 import {
-  secretResolverRef,
-  internalSecretsRef,
-} from "@checkstack/secrets-backend";
-import {
   pluginMetadata,
   metricstreamResource,
   metricstreamCapabilities,
@@ -29,7 +25,9 @@ import {
   metricstreamSettingsSection,
 } from "@checkstack/metricstream-common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
-import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
+import {
+  satelliteCapabilityExtensionPoint,
+} from "@checkstack/satellite-backend";
 import {
   telemetrySinkExtensionPoint,
   telemetrySourceExtensionPoint,
@@ -47,7 +45,9 @@ import { createMetricstreamTelemetrySink } from "./telemetry-sink";
 import { registerSatelliteCapabilities } from "./satellite/setup";
 import { createStorage } from "./storage";
 import { createImportantEventRecorder } from "./events/recorder";
-import { createPrometheusScrapeSourceType } from "./sources/prometheus/source-type";
+import {
+  createPrometheusScrapeSourceType,
+} from "./sources/prometheus/source-type";
 import { createMetricstreamPushSourceType } from "./sources/push/source-type";
 import { rekeyMigratedScrapeBearers } from "./sources/prometheus/rekey";
 import { registerSources } from "./sources/setup";
@@ -101,8 +101,7 @@ export default createBackendPlugin({
         collectorRegistry: coreServices.collectorRegistry,
         instanceRuntime: coreServices.instanceRuntime,
         advisoryLock: coreServices.advisoryLock,
-        internalSecrets: internalSecretsRef,
-        secretResolver: secretResolverRef,
+        secrets: coreServices.secrets,
         pushTokenVerifier: telemetryPushTokenVerifierRef,
         // The platform source-lifecycle service: `deleteStream` calls
         // `handleStreamDeleted` so deleting a stream cascades to bound sources.
@@ -122,11 +121,11 @@ export default createBackendPlugin({
         collectorRegistry,
         instanceRuntime,
         advisoryLock,
-        internalSecrets,
-        secretResolver,
         pushTokenVerifier,
         sourceLifecycle,
+        secrets,
       }) => {
+        const { resolver: secretResolver, internal: internalSecrets } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(metricstreamTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.

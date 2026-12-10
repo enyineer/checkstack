@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isSecretSchema, getSecretId, secret } from "@checkstack/backend-api";
+import { isSecretSchema, getSecretId } from "@checkstack/backend-api";
 
 /** The information the walk hands a visitor for each `x-secret` string leaf. */
 export interface SecretFieldVisit {

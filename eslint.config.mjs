@@ -414,7 +414,7 @@ export default tseslint.config(
   // `.strict()` — it IS the migrate-then-validate primitive every other call
   // site is routed through. Disable the .schema parse ban for this one file.
   {
-    files: ["core/backend-api/src/config-versioning.ts"],
+    files: ["core/common/src/config-versioning.ts"],
     rules: {
       "no-restricted-syntax": "off",
     },

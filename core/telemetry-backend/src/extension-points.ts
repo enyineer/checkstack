@@ -4,7 +4,6 @@ import {
   toJsonSchema,
   type AuthUser,
   type Logger,
-  secret,
 } from "@checkstack/backend-api";
 import type { PluginMetadata } from "@checkstack/common";
 import type {

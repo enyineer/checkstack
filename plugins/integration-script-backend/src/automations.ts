@@ -23,6 +23,7 @@ import { z } from "zod";
 import {
   configNumber,
   configString,
+  coreServices,
   defaultEsmScriptRunner,
   defaultShellScriptRunner,
   requestTimeoutMs,
@@ -44,7 +45,6 @@ import type { ResolutionRootStatus } from "@checkstack/script-packages-backend";
 import { extractErrorMessage, SYSTEM_ACTOR } from "@checkstack/common";
 import { secretEnvMappingSchema } from "@checkstack/secrets-common";
 import {
-  secretResolverRef,
   EMPTY_MASKING_CONTEXT,
   type SecretMaskingContext,
 } from "@checkstack/secrets-backend";
@@ -77,7 +77,7 @@ async function resolveRunSecrets({
   if (!secretEnv || Object.keys(secretEnv).length === 0) {
     return { env: {}, masking: EMPTY_MASKING_CONTEXT };
   }
-  const resolver = await getService(secretResolverRef);
+  const { resolver } = await getService(coreServices.secrets);
   return resolver.resolveForRun({ secretEnv });
 }
 

@@ -8,6 +8,7 @@ import type {
   CacheManager,
 } from "@checkstack/cache-api";
 import type { ConfigService } from "./config-service";
+import type { SecretsService } from "./secrets-service";
 import type { SignalService } from "@checkstack/signal-common";
 import { SafeDatabase } from "./plugin-system";
 import { Logger, Fetch, AuthService, RpcClient } from "./types";
@@ -102,6 +103,12 @@ export const coreServices = {
   ),
   queueManager: createServiceRef<QueueManager>("core.queueManager"),
   config: createServiceRef<ConfigService>("core.config"),
+  /**
+   * The one secrets facade: resolve `${{ secrets.NAME }}` references and a
+   * run's secret env, and read or write platform-internal credentials.
+   * Provided by the secrets plugin. See {@link SecretsService}.
+   */
+  secrets: createServiceRef<SecretsService>("core.secrets"),
   eventBus: createServiceRef<EventBus>("core.eventBus"),
   signalService: createServiceRef<SignalService>("core.signalService"),
   wsRegistry: createServiceRef<WebSocketRouteRegistry>("core.wsRegistry"),

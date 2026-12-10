@@ -8,7 +8,7 @@ import type { SecretBackend } from "./secret-backend";
 
 /**
  * Cross-plugin secret administration service (exposed via
- * `secretAdminRef`). Lets a consumer plugin manage secrets through the
+ * the secrets plugin itself). Lets the secrets router manage secrets through the
  * active backend so there is a SINGLE source of truth — e.g. gitops
  * delegates its legacy secret-management RPCs here instead of writing its
  * own table.

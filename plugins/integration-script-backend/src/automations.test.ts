@@ -25,7 +25,6 @@ import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
   createSecretResolverService,
-  secretResolverRef,
   type SecretStore,
 } from "@checkstack/secrets-backend";
 import {
@@ -59,8 +58,8 @@ function makeGetService(secrets: Record<string, string>) {
   };
   const resolver = createSecretResolverService({ secretStore: store });
   return <T,>(ref: ServiceRef<T>): Promise<T> => {
-    if (ref.id === secretResolverRef.id) {
-      return Promise.resolve(resolver as unknown as T);
+    if (ref.id === coreServices.secrets.id) {
+      return Promise.resolve({ resolver } as unknown as T);
     }
     throw new Error(`Unexpected service: ${ref.id}`);
   };
@@ -700,8 +699,8 @@ function makeGetServiceWithConfig({
     list: async () => [...store.keys()],
   } as ConfigService;
   return <T,>(ref: ServiceRef<T>): Promise<T> => {
-    if (ref.id === secretResolverRef.id) {
-      return Promise.resolve(resolver as unknown as T);
+    if (ref.id === coreServices.secrets.id) {
+      return Promise.resolve({ resolver } as unknown as T);
     }
     if (ref.id === coreServices.config.id) {
       return Promise.resolve(configService as unknown as T);

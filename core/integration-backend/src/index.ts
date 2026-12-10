@@ -24,11 +24,11 @@ import {
 import { createIntegrationRouter } from "./router";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
-  secretResolverRef,
-  internalSecretsRef,
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend";
-import { createIntegrationSecretReferenceContributor } from "./secret-usage-contributor";
+import {
+  createIntegrationSecretReferenceContributor,
+} from "./secret-usage-contributor";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Service References
@@ -90,17 +90,16 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         rpc: coreServices.rpc,
         config: coreServices.config,
-        secretResolver: secretResolverRef,
-        internalSecrets: internalSecretsRef,
+        secrets: coreServices.secrets,
       },
       init: async ({
         logger,
         rpc,
         config,
         database,
-        secretResolver,
-        internalSecrets,
+        secrets,
       }) => {
+        const { resolver: secretResolver, internal: internalSecrets } = secrets;
         logger.debug("🔌 Initializing Integration Backend...");
 
         const connectionStore = createConnectionStore({

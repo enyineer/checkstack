@@ -95,13 +95,15 @@ describe("wrapGetServiceForRun", () => {
       }),
     };
     const wrapped = wrapGetServiceForRun({
-      getService: constGetService(resolver),
+      getService: constGetService({ resolver, internal: {} }),
       runId: RUN,
       registry: reg,
       resolverRefId: "secrets.resolver",
       connectionStoreRefId: "integration.connectionStore",
     });
-    const svc = await wrapped(ref("secrets.resolver") as ServiceRef<ResolverShape>);
+    const { resolver: svc } = await wrapped(
+      ref("secrets.resolver") as ServiceRef<{ resolver: ResolverShape }>,
+    );
     await svc.resolveForRun({ secretEnv: {} });
     await svc.resolveSecret({ name: "x" });
     await svc.resolveBySchema({ value: {}, schema: {} });
@@ -132,15 +134,15 @@ describe("wrapGetServiceForRun", () => {
       describeNamedSecret: (name: string) => `meta:${name}`,
     };
     const wrapped = wrapGetServiceForRun({
-      getService: constGetService(resolver),
+      getService: constGetService({ resolver, internal: {} }),
       runId: RUN,
       registry: reg,
       resolverRefId: "secrets.resolver",
       connectionStoreRefId: "integration.connectionStore",
     });
-    const svc = (await wrapped(
-      ref("secrets.resolver") as ServiceRef<typeof resolver>,
-    )) as typeof resolver;
+    const { resolver: svc } = (await wrapped(
+      ref("secrets.resolver") as ServiceRef<{ resolver: typeof resolver }>,
+    )) as { resolver: typeof resolver };
     // The non-intercepted method is forwarded via Reflect.get, not dropped.
     expect(typeof svc.describeNamedSecret).toBe("function");
     expect(svc.describeNamedSecret("API")).toBe("meta:API");

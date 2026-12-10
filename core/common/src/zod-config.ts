@@ -307,7 +307,7 @@ export function validateSecretIds({
         // No explicit id: the field path is the id (fixed object fields only).
         id = path.join(".");
         configRegistry.add(s, {
-          ...(getConfigMeta(s) ?? {}),
+          ...getConfigMeta(s),
           "x-secret": true,
           "x-secret-id": id,
         });
