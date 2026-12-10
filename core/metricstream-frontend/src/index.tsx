@@ -1,6 +1,6 @@
 import {
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
   IaLandingStatSlot,
 } from "@checkstack/frontend-api";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
@@ -20,8 +20,10 @@ import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 import { useMetricsTabCount } from "./lib/use-signals-tab-count";
 import { METRICS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { metricDashboardDataSource } from "./dashboards/metric-data-source";
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { metricstreamTourContribution } from "@checkstack/metricstream-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /**
  * Metric stream frontend plugin. Phase B2 skeleton: the two routes and the
@@ -41,20 +43,20 @@ export default createFrontendPlugin({
   // Contribute the stream / metric-name / label dropdown resolvers for the
   // `metricstream` health-check strategy's config fields. The editor reads the
   // metadata; the component is never rendered (metadata-only contribution).
+  tour: { contribution: metricstreamTourContribution },
   extensions: [
-    tourChaptersExtension({ id: "metricstream.tour", contribution: metricstreamTourContribution }),
     // The Metrics tab of Explore > Signals (multi-stream reads).
     // "N metric streams" on the Explore > Signals landing card.
-    createSlotExtension(IaLandingStatSlot, {
-      id: "metricstream.signals-landing-stat",
+    ext.slot(IaLandingStatSlot, {
+      id: "signals-landing-stat",
       metadata: { routeIds: ["telemetry.signals"] },
       load: () =>
         import("./components/signals/MetricStreamsLandingStat").then((m) => ({
           default: m.MetricStreamsLandingStat,
         })),
     }),
-    createSlotExtension(SignalsExplorerTabSlot, {
-      id: "metricstream.signals-tab",
+    ext.slot(SignalsExplorerTabSlot, {
+      id: "signals-tab",
       metadata: {
         kind: "metrics",
         label: "Metrics",
@@ -71,9 +73,8 @@ export default createFrontendPlugin({
           default: m.MetricsSignalsTab,
         })),
     }),
-    createSlotExtension(HealthCheckConfigOptionsResolverSlot, {
-      id: "metricstream.health-config-options-resolvers",
-      component: () => null,
+    ext.metadata(HealthCheckConfigOptionsResolverSlot, {
+      id: "health-config-options-resolvers",
       metadata: {
         strategyId: METRICSTREAM_STRATEGY_ID,
         buildResolvers: buildMetricstreamOptionsResolvers,

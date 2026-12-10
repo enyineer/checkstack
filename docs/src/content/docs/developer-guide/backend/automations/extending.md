@@ -77,9 +77,8 @@ When an action or trigger config field holds the id of something a plugin owns (
 
 ```ts
 // catalog-frontend/src/index.tsx
-createSlotExtension(AutomationOptionsResolverSlot, {
-  id: "catalog.automation-options-resolvers",
-  component: () => null,
+ext.metadata(AutomationOptionsResolverSlot, {
+  id: "automation-options-resolvers", // becomes "catalog.automation-options-resolvers"
   metadata: {
     buildResolvers: ({ rpcApi }) => ({
       [CATALOG_SYSTEM_OPTIONS_RESOLVER]: async () => {

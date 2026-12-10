@@ -1,7 +1,7 @@
 import {
   IaLandingStatSlot,
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
 } from "@checkstack/frontend-api";
 import { Target } from "lucide-react";
 import {
@@ -19,8 +19,10 @@ import {
   SystemStateBadgesSlot,
   CatalogBrowseDataBoundarySlot,
 } from "@checkstack/catalog-common";
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { sloTourContribution } from "@checkstack/slo-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -54,25 +56,24 @@ export default createFrontendPlugin({
       manageCapability: { objectType: sloResourceTypes.slo },
     },
   ],
-  apis: [],
+  tour: { contribution: sloTourContribution },
   extensions: [
-    tourChaptersExtension({ id: "slo.tour", contribution: sloTourContribution }),
-    createSlotExtension(IaLandingStatSlot, {
-      id: "slo.landing.breaching-count",
+    ext.slot(IaLandingStatSlot, {
+      id: "landing.breaching-count",
       component: SloLandingStat,
       metadata: { routeIds: [sloRoutes.routes.overview.id] },
     }),
     // System dashboard data source (dashboards plugin slot).
     sloObjectivesDataSource,
-    createSlotExtension(SystemStateBadgesSlot, {
-      id: "slo.system-state-badge",
+    ext.slot(SystemStateBadgesSlot, {
+      id: "system-state-badge",
       component: SystemSloBadge,
     }),
     // Bulk-fills the catalog browse tree with SLO objectives keyed on the whole
     // visible systemIds set, so the per-row SystemSloBadges read from context
     // instead of each firing getObjectivesForSystem — eliminating the N+1.
-    createSlotExtension(CatalogBrowseDataBoundarySlot, {
-      id: "slo.catalog.browse-slo-data",
+    ext.slot(CatalogBrowseDataBoundarySlot, {
+      id: "catalog.browse-slo-data",
       component: CatalogBrowseSloDataFiller,
     }),
     // System hub: SLOs tab, Overview card and "Add SLO".

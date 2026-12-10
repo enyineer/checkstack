@@ -1,6 +1,6 @@
 import {
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
 } from "@checkstack/frontend-api";
 import { Cable, Radio } from "lucide-react";
 import {
@@ -15,8 +15,10 @@ import {
   TELEMETRY_SOURCE_CHANGED,
   canSeeSignalsExplorer,
 } from "@checkstack/telemetry-common";
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { telemetryTourContribution } from "@checkstack/telemetry-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /**
  * Telemetry platform frontend plugin. It exposes the global "Sources" page (all
@@ -95,18 +97,18 @@ export default createFrontendPlugin({
   // filler matches the generic source dialog's config section by the type's
   // qualified id (single-sourced in telemetry-common), giving the derive types a
   // real input-stream picker instead of the schema-driven DynamicForm.
+  tour: { contribution: telemetryTourContribution },
   extensions: [
-    tourChaptersExtension({ id: "telemetry.tour", contribution: telemetryTourContribution }),
-    createSlotExtension(SourceConfigSlot, {
-      id: "telemetry.log-to-metric-config",
+    ext.slot(SourceConfigSlot, {
+      id: "log-to-metric-config",
       metadata: { sourceTypeId: LOG_TO_METRIC_SOURCE_TYPE_ID },
       load: () =>
         import("./components/derive/LogToMetricConfig").then((m) => ({
           default: m.LogToMetricConfig,
         })),
     }),
-    createSlotExtension(SourceConfigSlot, {
-      id: "telemetry.log-to-trace-config",
+    ext.slot(SourceConfigSlot, {
+      id: "log-to-trace-config",
       metadata: { sourceTypeId: LOG_TO_TRACE_SOURCE_TYPE_ID },
       load: () =>
         import("./components/derive/LogToTraceConfig").then((m) => ({

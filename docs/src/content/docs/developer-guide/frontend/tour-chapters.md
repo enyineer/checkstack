@@ -135,21 +135,15 @@ A step stays readable when its element is not on the page, so an anchor never bl
 
 ## Register the chapter
 
-Frontend: contribute to the tour slot from your plugin.
+Frontend: declare the contribution in the `tour` field of your plugin. `createFrontendPlugin` turns it into the extension (`<pluginId>.tour`) the tips plugin reads, so there is no wrapper and no id to write.
 
 ```tsx
 // core/incident-frontend/src/index.tsx
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { incidentTourContribution } from "@checkstack/incident-common";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  extensions: [
-    tourChaptersExtension({
-      id: "incident.tour",
-      contribution: incidentTourContribution,
-    }),
-  ],
+  tour: { contribution: incidentTourContribution },
   // routes...
 });
 ```
@@ -204,14 +198,13 @@ export const catalogTourContribution = defineTourContribution({
 });
 ```
 
-Register the contribution on the frontend and the backend exactly like a chapter (the same `tourChaptersExtension` and `registerChapters` calls). Done detection works the same way, keyed `<chapterId>/<stepId>`:
+Register the contribution on the frontend and the backend exactly like a chapter (the `tour` field and the `registerChapters` call). Done detection works the same way, keyed `<chapterId>/<stepId>`:
 
 ```tsx
-tourChaptersExtension({
-  id: "catalog.tour",
+tour: {
   contribution: catalogTourContribution,
   stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: useHasSystem },
-});
+},
 ```
 
 How the chapter is assembled, in the browser, in the assistant's backend and in `check:tour` alike:
@@ -233,7 +226,7 @@ The tour is an extra on top of the app, so it fails alone:
 
 ## Done detection
 
-Progress should be real, not clicks on Next. A step can report whether it is done through a hook keyed `<chapterId>/<stepId>`, passed to `tourChaptersExtension({ stepDone })`. Keep it on a query the page already makes, return `undefined` while unknown, and omit the hook when there is no honest signal (the person can still mark the chapter done). The "Add a system" step of First steps, contributed by the catalog plugin, is done once the catalog has a system:
+Progress should be real, not clicks on Next. A step can report whether it is done through a hook keyed `<chapterId>/<stepId>`, passed as `tour.stepDone`. Keep it on a query the page already makes, return `undefined` while unknown, and omit the hook when there is no honest signal (the person can still mark the chapter done). The "Add a system" step of First steps, contributed by the catalog plugin, is done once the catalog has a system:
 
 ```ts
 export function useHasSystem(): boolean | undefined {

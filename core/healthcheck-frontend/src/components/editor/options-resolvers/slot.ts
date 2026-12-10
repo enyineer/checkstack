@@ -62,8 +62,8 @@ export interface ConfigOptionsResolverMetadata {
  * `healthCheckRegistry`) whose config declares `x-options-resolver` fields
  * contributes a matching factory here so those fields render as real dropdowns
  * in the editor instead of plain text inputs. The metadata carries the factory;
- * the extension's `component` is never rendered (the host reads metadata via
- * `useSlotExtensions`), so contributors pass `component: () => null`.
+ * the extension has no component (the host reads metadata via
+ * `useSlotExtensions`), so contributors use `ext.metadata(...)`.
  *
  * This inverts the dependency exactly like the backend extension points: the
  * platform editor DEFINES the point and stays ignorant of any strategy; the

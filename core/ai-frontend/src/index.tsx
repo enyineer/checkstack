@@ -1,10 +1,12 @@
 import {
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
   ShellRightPanelSlot,
 } from "@checkstack/frontend-api";
 import { aiRoutes, pluginMetadata, aiAccess } from "@checkstack/ai-common";
 import { Brain, Lightbulb } from "lucide-react";
+
+const ext = extensionScope(pluginMetadata);
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -40,8 +42,8 @@ export default createFrontendPlugin({
   ],
   extensions: [
     // The top bar's Assistant toggle opens this right-hand panel (mod+J).
-    createSlotExtension(ShellRightPanelSlot, {
-      id: "ai.shell.assistant-panel",
+    ext.slot(ShellRightPanelSlot, {
+      id: "shell.assistant-panel",
       metadata: {
         id: "assistant",
         label: "Assistant",
@@ -54,7 +56,6 @@ export default createFrontendPlugin({
         })),
     }),
   ],
-  apis: [],
 });
 
 /**
@@ -78,4 +79,5 @@ export {
   type AssistantRequest,
   type AssistantContextBlock,
 } from "./open-assistant";
+
 export type { SystemMemoryButtonProps } from "./components/SystemMemoryButton";

@@ -490,18 +490,15 @@ headless components on `ShellHeadlessSlot` and top bar controls on
 A `DashboardSlot` extension is a section of the start page. The dashboards plugin also offers every such section as a **widget** that users place on any dashboard, including their home dashboard. Describe the section in its metadata so the widget picker can label it; all fields are optional:
 
 ```typescript
-{
-  id: "myplugin.dashboard.queues",
-  slot: DashboardSlot,
-  metadata: {
-    priority: 25, // position in the built-in home layout
-    title: "Queue backlog",
-    description: "Queues with messages waiting",
-    icon: ListOrdered,
-    defaultSize: { w: 24, h: 8 }, // 24-column grid, 30px rows
-  },
+ext.dashboardWidget({
+  id: "dashboard.queues", // becomes "myplugin.dashboard.queues"; also the saved widget id
+  priority: 25, // position in the built-in home layout
+  title: "Queue backlog",
+  description: "Queues with messages waiting",
+  icon: ListOrdered,
+  defaultSize: { w: 24, h: 8 }, // 24-column grid, 30px rows
   load: () => import("./QueueBacklogSection").then((m) => ({ default: m.QueueBacklogSection })),
-}
+})
 ```
 
 A widget is sized to its content on view, so render nothing (return `null`) when there is nothing to show and it takes no space.
@@ -511,10 +508,12 @@ A widget is sized to its content on view, so render nothing (return `null`) when
 Home (`/`) shows one **view** at a time, contributed through `HomeViewSlot` (`@checkstack/frontend-api`). The triage plugin contributes the triage queue (`triage`, order 0) and the dashboards plugin the configurable home dashboard (`dashboard`, order 10).
 
 ```typescript
-import { createSlotExtension, HomeViewSlot } from "@checkstack/frontend-api";
+import { extensionScope, HomeViewSlot } from "@checkstack/frontend-api";
 
-createSlotExtension(HomeViewSlot, {
-  id: "myplugin.home-view",
+const ext = extensionScope(pluginMetadata);
+
+ext.slot(HomeViewSlot, {
+  id: "home-view",
   // `id` goes into the URL (`/?view=board`); lower `order` comes first.
   // `accessRule` (optional) hides the view from visitors who lack it.
   metadata: { id: "board", title: "Board", order: 20, accessRule: myAccess.board.read },
@@ -599,11 +598,13 @@ Per-system badges continue to come from `SystemStateBadgesSlot`; this slot exist
 Example filler (the health-provider side owns all cross-plugin coupling):
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogBrowseHealthSlot } from "@checkstack/catalog-common";
 
-createSlotExtension(CatalogBrowseHealthSlot, {
-  id: "my-plugin.catalog.browse-health",
+const ext = extensionScope(pluginMetadata);
+
+ext.slot(CatalogBrowseHealthSlot, {
+  id: "catalog.browse-health",
   load: () =>
     import("./CatalogBrowseHealthFiller").then((m) => ({
       default: m.CatalogBrowseHealthFiller,
@@ -652,7 +653,7 @@ Contract rules:
 Example filler (dashboard-frontend wraps its existing bulk badge-data provider):
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
 import { SystemBadgeDataProvider } from "@checkstack/dashboard-frontend";
 
@@ -669,8 +670,10 @@ const CatalogBrowseBadgeDataFiller = ({
   </SystemBadgeDataProvider>
 );
 
-createSlotExtension(CatalogBrowseDataBoundarySlot, {
-  id: "my-plugin.catalog.browse-boundary",
+const ext = extensionScope(pluginMetadata);
+
+ext.slot(CatalogBrowseDataBoundarySlot, {
+  id: "catalog.browse-boundary",
   component: CatalogBrowseBadgeDataFiller, // eager, NOT lazy `load`
 });
 ```
@@ -686,12 +689,14 @@ direction). This slot inverts that: healthcheck-frontend defines the point and
 the strategy's owning plugin contributes the resolvers as static metadata.
 
 ```typescript
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
 
-createSlotExtension(HealthCheckConfigOptionsResolverSlot, {
-  id: "logstream.healthcheck.options-resolvers",
-  component: () => null, // metadata-only contribution, never rendered
+const ext = extensionScope(pluginMetadata);
+
+// Metadata-only contribution: no component, nothing is rendered.
+ext.metadata(HealthCheckConfigOptionsResolverSlot, {
+  id: "healthcheck.options-resolvers",
   metadata: {
     strategyId: "logstream",
     buildResolvers: ({ rpcApi, strategyConfig }) => ({
@@ -752,85 +757,80 @@ Contract rules:
   priority defaults to 0.
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { AboutSectionsSlot } from "@checkstack/about-common";
 
-createSlotExtension(AboutSectionsSlot, {
-  id: "my-plugin.about.section",
+const ext = extensionScope(pluginMetadata);
+
+ext.slot(AboutSectionsSlot, {
+  id: "about.section",
   metadata: { priority: 10 },
   load: () =>
     import("./MyAboutSection").then((m) => ({ default: m.MyAboutSection })),
 });
 ```
 
-#### Registering Extensions to Slots
+#### Registering extensions to slots
 
-Extensions use the `slot:` property with a `SlotDefinition` object:
+`FrontendPlugin.extensions` accepts only extensions built by your plugin's
+**extension scope** (or the `define*` helpers). A raw `{ id, slot, component }`
+object does not compile. The scope infers the component's props from the slot,
+requires `metadata` exactly when the slot declares it, and prefixes every `id`
+with the plugin id, so you write `"user-menu.items"` and get
+`"myplugin.user-menu.items"`.
 
-**To a core slot:**
 ```typescript
-import { UserMenuItemsSlot } from "@checkstack/frontend-api";
+import {
+  createFrontendPlugin,
+  extensionScope,
+  UserMenuItemsSlot,
+} from "@checkstack/frontend-api";
+import {
+  SystemStateBadgesSlot,
+  CatalogSystemActionsSlot,
+} from "@checkstack/catalog-common";
+import { pluginMetadata } from "@checkstack/myplugin-common";
 
-export const myPlugin = createFrontendPlugin({
-  name: "myplugin-frontend",
-  extensions: [
-    {
-      id: "myplugin.user-menu.account-item",
-      slot: UserMenuItemsSlot,
-      metadata: { priority: 50 },
-      component: MyAccountMenuItem,
-    },
-  ],
-});
-```
-
-> [!NOTE]
-> Primary **navigation** is NOT a user-menu extension. The account menu is
-> account-only (settings, help, about, sign out); to add a page to the left sidebar, give
-> its route an `ia` placement (the sidebar node and label) and `nav` presentation (icon and
-> visibility) - see
-> [Frontend routing](/checkstack/developer-guide/frontend/routing/#sidebar-navigation).
-
-**To a plugin-defined slot:**
-```typescript
-import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
-
-export const myPlugin = createFrontendPlugin({
-  name: "myplugin-frontend",
-  extensions: [
-    {
-      id: "myplugin.system-state-badge",
-      slot: SystemStateBadgesSlot,
-      component: MySystemBadge, // Receives { system: System }
-    },
-  ],
-});
-```
-
-#### Type-Safe Extension Registration (Recommended)
-
-For strict typing that infers component props directly from the slot definition, use the `createSlotExtension` helper and `SlotContext` type.
-
-**Using `createSlotExtension` for registration:**
-```typescript
-import { createFrontendPlugin, createSlotExtension } from "@checkstack/frontend-api";
-import { SystemStateBadgesSlot, CatalogSystemActionsSlot } from "@checkstack/catalog-common";
+const ext = extensionScope(pluginMetadata);
 
 export default createFrontendPlugin({
-  name: "myplugin-frontend",
+  metadata: pluginMetadata,
   extensions: [
-    // Type-safe: component props are inferred from SystemStateBadgesSlot
-    createSlotExtension(SystemStateBadgesSlot, {
-      id: "myplugin.system-state-badge",
-      component: MySystemBadge, // Must accept { system: System }
+    ext.slot(UserMenuItemsSlot, {
+      id: "user-menu.account-item",
+      metadata: { priority: 50 },
+      component: MyAccountMenuItem,
     }),
-    createSlotExtension(CatalogSystemActionsSlot, {
-      id: "myplugin.system-actions",
+    // Type-safe: component props are inferred from SystemStateBadgesSlot
+    ext.slot(SystemStateBadgesSlot, {
+      id: "system-state-badge",
+      component: MySystemBadge, // Must accept { system: System; resolvedStatus? }
+    }),
+    ext.slot(CatalogSystemActionsSlot, {
+      id: "system-actions",
       component: MySystemAction, // Must accept { systemId; systemName; visibleSystemIds }
     }),
   ],
 });
 ```
+
+| Builder | Use it for |
+| --- | --- |
+| `ext.slot(slot, { id, component \| load, metadata? })` | Any slot. |
+| `ext.metadata(slot, { id, metadata })` | A slot whose consumers only read metadata (system actions, automation option resolvers, subject kinds). No `component: () => null`. |
+| `ext.headless({ id, component })` | A component the shell mounts once and that renders nothing (`ShellHeadlessSlot`). |
+| `ext.dashboardWidget({ id, title, ..., load })` | A dashboard section / widget (`DashboardSlot`). |
+
+`createSlotExtension`, `defineMetadataExtension`, `defineHeadless` and
+`defineDashboardWidget` are the same builders with a full id and no scope. Use
+them in a `*-common` package that exports an extension factory for other
+plugins; plugin frontends use the scope.
+
+> [!IMPORTANT]
+> Extension ids can be persisted: a `DashboardSlot` id is the widget id saved in
+> dashboard layouts. A scoped id must therefore equal the id it replaces. A
+> plugin that contributes on behalf of another feature and already persists that
+> feature's prefix uses `extensionScope({ pluginId, idPrefix })`.
 
 **Using `SlotContext` for component typing:**
 ```typescript
@@ -848,7 +848,47 @@ export const MySystemAction: React.FC<Props> = ({ systemId, systemName }) => {
 ```
 
 > [!TIP]
-> Using `SlotContext` and `createSlotExtension` ensures compile-time type checking. If the slot definition changes, TypeScript will immediately flag any component prop mismatches.
+> Using `SlotContext` and the extension scope ensures compile-time type checking. If the slot definition changes, TypeScript will immediately flag any component prop mismatches.
+
+#### Keeping slot context stable (per-row slots)
+
+`ExtensionSlot` memoizes every filler: a filler re-renders only when its
+extension or the slot context changes. The context object is usually built
+inline (`context={{ systemId, systemName }}`), so `ExtensionSlot` compares the
+context **values** shallowly (`Object.is` per key). Two rules keep that cheap:
+
+- Primitives are free. Memoize every array, object and function you put in a
+  context (`useMemo` for `visibleSystemIds`). A value rebuilt on every render
+  defeats the bail-out for the whole slot.
+- In development, `ExtensionSlot` logs a warning once per slot when a context
+  value is a new object or array on consecutive renders but deeply equal to the
+  last one. That is the signature of an inline `[...]` or `{...}`: memoize it.
+
+A slot mounted **per row** of a list or table (every visible row hosts every
+registered filler, so a wasted render costs rows x fillers) can go one step
+further and declare a `contextKey`. The key names exactly the values a filler's
+output depends on; the slot then compares only those entries, so a context that
+carries a freshly fetched record object for the same row does not re-render the
+row:
+
+```typescript
+export const SystemStateBadgesSlot = createSlot<
+  { system: System; resolvedStatus?: StatusKind }
+>("plugin.catalog.system-state-badges", {
+  contextKey: ({ system, resolvedStatus }) => [
+    system.id,
+    system.name,
+    String(system.updatedAt),
+    resolvedStatus,
+  ],
+});
+```
+
+The key is an array of primitives and referentially stable values, compared
+entry by entry. Everything a filler reads from the context must be reflected in
+the key, otherwise that value goes stale. The built-in per-row slots
+(`CatalogSystemActionsSlot`, `SystemStateBadgesSlot`, `NavItemDecoratorSlot`)
+declare one; declare one on every new slot that is mounted per row.
 
 #### Eager `component` vs lazy `load`
 
@@ -864,8 +904,8 @@ Every extension provides exactly one of `component` or `load`:
   contributions (dashboards, editors, chart panels).
 
 ```typescript
-createSlotExtension(SystemSettingsSectionsSlot, {
-  id: "myplugin.system-settings",
+ext.slot(SystemSettingsSectionsSlot, {
+  id: "system-settings",
   metadata: { order: 50, title: "My settings" },
   // Heavy editor -> lazy; only loads when the system's Settings tab renders.
   load: () =>
@@ -908,11 +948,11 @@ export const InfrastructureTabsSlot = createSlot<
 ```
 
 Extensions for a slot whose metadata type is non-`undefined` must supply a
-`metadata` field; `createSlotExtension` will type-check it:
+`metadata` field; the scope's `slot` builder type-checks it:
 
 ```typescript
-createSlotExtension(InfrastructureTabsSlot, {
-  id: "queue.infrastructure.tab",
+ext.slot(InfrastructureTabsSlot, {
+  id: "infrastructure.tab",
   component: QueueInfrastructureTab,
   metadata: {
     label: "Queue",
@@ -977,15 +1017,17 @@ export const MyPluginMenuItems = ({
 };
 ```
 
-**Registration with `createSlotExtension`:**
+**Registration:**
 ```typescript
-import { createSlotExtension, UserMenuItemsSlot } from "@checkstack/frontend-api";
+import { extensionScope, UserMenuItemsSlot } from "@checkstack/frontend-api";
+
+const ext = extensionScope(pluginMetadata);
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   extensions: [
-    createSlotExtension(UserMenuItemsSlot, {
-      id: "myplugin.user-menu.items",
+    ext.slot(UserMenuItemsSlot, {
+      id: "user-menu.items",
       metadata: { priority: 50 },
       component: MyPluginMenuItems,
     }),
@@ -1047,11 +1089,13 @@ The system page is built from slots defined in `@checkstack/catalog-common` (`sy
 | `SystemRailSectionsSlot` | A section in the side rail. |
 
 ```ts
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SystemTabsSlot } from "@checkstack/catalog-common";
 
-createSlotExtension(SystemTabsSlot, {
-  id: "my-plugin.system-tab",
+const ext = extensionScope(pluginMetadata);
+
+ext.slot(SystemTabsSlot, {
+  id: "system-tab",
   metadata: {
     id: "my-data",
     label: "My data",
@@ -1064,7 +1108,7 @@ createSlotExtension(SystemTabsSlot, {
     emptyState: {
       title: "No data yet",
       description: "What this tab shows once there is something.",
-      actionId: "my-plugin.system-action.add-data",
+      actionId: "myplugin.system-action.add-data",
     },
   },
   load: () =>
@@ -1197,14 +1241,15 @@ export const MyComponent = ({ itemId }: { itemId: string }) => {
 // e.g., in @checkstack/other-plugin-frontend
 import { MyPluginCustomSlot } from "@checkstack/myplugin-common";
 
+const ext = extensionScope(pluginMetadata);
+
 export default createFrontendPlugin({
-  name: "other-plugin-frontend",
+  metadata: pluginMetadata,
   extensions: [
-    {
-      id: "other-plugin.myplugin-extension",
-      slot: MyPluginCustomSlot,
+    ext.slot(MyPluginCustomSlot, {
+      id: "myplugin-extension",
       component: ({ itemId }) => <MyExtension itemId={itemId} />,
-    },
+    }),
   ],
 });
 ```

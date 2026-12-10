@@ -1,6 +1,6 @@
 import {
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
   IaLandingStatSlot,
 } from "@checkstack/frontend-api";
 import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
@@ -22,8 +22,10 @@ import { buildLogstreamOptionsResolvers } from "./health-options-resolvers";
 import { LOGS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { CorrelatedLogs } from "./components/CorrelatedLogs";
 import { logsDashboardDataSource } from "./dashboards/logs-data-source";
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { logstreamTourContribution } from "@checkstack/logstream-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /**
  * Log stream frontend plugin. Phase-1 skeleton: the two routes and the
@@ -42,20 +44,20 @@ export default createFrontendPlugin({
   // Contribute the stream / pattern dropdown resolvers for the `logstream`
   // health-check strategy's config fields. The editor reads the metadata; the
   // component is never rendered (metadata-only contribution).
+  tour: { contribution: logstreamTourContribution },
   extensions: [
-    tourChaptersExtension({ id: "logstream.tour", contribution: logstreamTourContribution }),
     // The Logs tab of Explore > Signals (multi-stream reads).
     // "N log streams" on the Explore > Signals landing card.
-    createSlotExtension(IaLandingStatSlot, {
-      id: "logstream.signals-landing-stat",
+    ext.slot(IaLandingStatSlot, {
+      id: "signals-landing-stat",
       metadata: { routeIds: ["telemetry.signals"] },
       load: () =>
         import("./components/signals/LogStreamsLandingStat").then((m) => ({
           default: m.LogStreamsLandingStat,
         })),
     }),
-    createSlotExtension(SignalsExplorerTabSlot, {
-      id: "logstream.signals-tab",
+    ext.slot(SignalsExplorerTabSlot, {
+      id: "signals-tab",
       metadata: {
         kind: "logs",
         label: "Logs",
@@ -72,9 +74,8 @@ export default createFrontendPlugin({
           default: m.LogsSignalsTab,
         })),
     }),
-    createSlotExtension(HealthCheckConfigOptionsResolverSlot, {
-      id: "logstream.health-config-options-resolvers",
-      component: () => null,
+    ext.metadata(HealthCheckConfigOptionsResolverSlot, {
+      id: "health-config-options-resolvers",
       metadata: {
         strategyId: LOGSTREAM_STRATEGY_ID,
         buildResolvers: buildLogstreamOptionsResolvers,
@@ -83,8 +84,8 @@ export default createFrontendPlugin({
     // Contribute the "correlated logs" panel to the trace detail view: the log
     // lines sharing the open trace's id, grouped per stream. Self-hides when the
     // trace has no correlated logs.
-    createSlotExtension(TraceCorrelationsSlot, {
-      id: "logstream.trace-correlations",
+    ext.slot(TraceCorrelationsSlot, {
+      id: "trace-correlations",
       component: ({ traceId, startTs, endTs }) => (
         <CorrelatedLogs traceId={traceId} startTs={startTs} endTs={endTs} />
       ),

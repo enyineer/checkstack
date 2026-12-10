@@ -116,11 +116,13 @@ Log search is one keyset-paginated SQL query over `(stream_id, ts desc, id desc)
 ## Example filler
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 
-createSlotExtension(SignalsExplorerTabSlot, {
-  id: "myplugin.signals-tab",
+const ext = extensionScope(pluginMetadata);
+
+ext.slot(SignalsExplorerTabSlot, {
+  id: "signals-tab",
   metadata: {
     kind: "profiles",
     label: "Profiles",

@@ -50,8 +50,8 @@ export interface AutomationOptionsResolverMetadata {
  * as a picker (with a template fallback) instead of a raw id input. The
  * automation editor DEFINES the point and stays ignorant of every domain; the
  * owning plugin SUPPLIES the resolver - the same inversion as the health-check
- * editor's `HealthCheckConfigOptionsResolverSlot`. The extension's `component`
- * is never rendered; contributors pass `component: () => null`.
+ * editor's `HealthCheckConfigOptionsResolverSlot`. The extension has no
+ * component; contributors use `ext.metadata(...)`.
  */
 export const AutomationOptionsResolverSlot = createSlot<
   undefined,

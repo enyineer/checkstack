@@ -1,9 +1,12 @@
 import {
   createFrontendPlugin,
+  extensionScope,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
 import { aboutRoutes, pluginMetadata } from "@checkstack/about-common";
 import { AboutMenuItem } from "./AboutMenuItem";
+
+const ext = extensionScope(pluginMetadata);
 
 
 export const aboutPlugin = createFrontendPlugin({
@@ -15,13 +18,12 @@ export const aboutPlugin = createFrontendPlugin({
     },
   ],
   extensions: [
-    {
-      id: "about.user-menu.link",
-      slot: UserMenuItemsSlot,
+    ext.slot(UserMenuItemsSlot, {
+      id: "user-menu.link",
       // Account menu order: Settings 10, Help 40, About 50, Sign out 100.
       metadata: { priority: 50 },
       component: AboutMenuItem,
-    },
+    }),
   ],
 });
 

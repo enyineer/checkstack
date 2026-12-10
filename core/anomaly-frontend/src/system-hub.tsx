@@ -1,4 +1,4 @@
-import { createSlotExtension, usePluginClient } from "@checkstack/frontend-api";
+import { extensionScope, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
   SystemTabIds,
@@ -10,7 +10,11 @@ import {
   AnomalyApi,
   anomalyAccess,
   anomalyRoutes,
+  pluginMetadata,
 } from "@checkstack/anomaly-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /**
  * Anomalies tab badge: confirmed anomalies, in red. Same query (and key) as
@@ -30,8 +34,8 @@ function useAnomaliesTabState({
 
 /** Every system hub contribution of the anomaly plugin. */
 export const anomalySystemHubExtensions = [
-  createSlotExtension(SystemTabsSlot, {
-    id: "anomaly.system-tab.anomalies",
+  ext.slot(SystemTabsSlot, {
+    id: "system-tab.anomalies",
     load: () =>
       import("./components/SystemAnomalyWidget").then((m) => ({
         default: m.SystemAnomalyWidget,

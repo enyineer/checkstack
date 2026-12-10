@@ -14,14 +14,16 @@ import { createSlot } from "@checkstack/frontend-api";
  *
  * @example
  * // In a source plugin's frontend
- * extensions: [{
- *   id: "my-plugin.cloudwatch-config",
- *   slotId: SourceConfigSlot.id,
- *   metadata: { sourceTypeId: "my-plugin.cloudwatch" },
- *   component: ({ config, onConfigChange, disabled }) => (
- *     <CloudwatchConfigEditor value={config} onChange={onConfigChange} disabled={disabled} />
- *   ),
- * }]
+ * // const ext = extensionScope(pluginMetadata);
+ * extensions: [
+ *   ext.slot(SourceConfigSlot, {
+ *     id: "cloudwatch-config",
+ *     metadata: { sourceTypeId: "my-plugin.cloudwatch" },
+ *     component: ({ config, onConfigChange, disabled }) => (
+ *       <CloudwatchConfigEditor value={config} onChange={onConfigChange} disabled={disabled} />
+ *     ),
+ *   }),
+ * ]
  */
 export const SourceConfigSlot = createSlot<
   {

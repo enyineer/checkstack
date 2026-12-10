@@ -8,11 +8,13 @@ import type { HealthCheckRun } from "./schemas";
  * Extensions receive the configuration id.
  *
  * @example
- * extensions: [{
- *   id: "my-plugin.healthcheck-config-details",
- *   slotId: HealthCheckConfigDetailsSlot.id,
- *   component: ({ configurationId }) => <MyMeta configurationId={configurationId} />,
- * }]
+ * // const ext = extensionScope(pluginMetadata);
+ * extensions: [
+ *   ext.slot(HealthCheckConfigDetailsSlot, {
+ *     id: "healthcheck-config-details",
+ *     component: ({ configurationId }) => <MyMeta configurationId={configurationId} />,
+ *   }),
+ * ]
  */
 export const HealthCheckConfigDetailsSlot = createSlot<{
   configurationId: string;
@@ -31,8 +33,8 @@ export const HealthCheckConfigDetailsSlot = createSlot<{
  *
  * @example
  * extensions: [
- *   createSlotExtension(RunDetailExtrasSlot, {
- *     id: "my-plugin.run-detail-extras",
+ *   ext.slot(RunDetailExtrasSlot, {
+ *     id: "run-detail-extras",
  *     component: ({ run }) => <MyRunAction run={run} />,
  *   }),
  * ]

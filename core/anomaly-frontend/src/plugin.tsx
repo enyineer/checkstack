@@ -1,9 +1,8 @@
 import { lazy, Suspense } from "react";
-import { definePluginMetadata } from "@checkstack/common";
 import {
-  FrontendPlugin,
+  createFrontendPlugin,
   IaLandingStatSlot,
-  createSlotExtension,
+  extensionScope,
 } from "@checkstack/frontend-api";
 import {
   AssignmentIDENodeSlot,
@@ -17,9 +16,13 @@ import {
   SystemStateBadgesSlot,
   CatalogBrowseDataBoundarySlot,
 } from "@checkstack/catalog-common";
-import { registerSubscriptionSubControls } from "@checkstack/notification-frontend";
+import {
+  SubscriptionSubControlsSlot,
+  subscriptionSubControls,
+} from "@checkstack/notification-frontend";
 import {
   anomalyAccess,
+  pluginMetadata,
   anomalyRoutes,
   anomalySystemSubscription,
 } from "@checkstack/anomaly-common";
@@ -30,8 +33,10 @@ import { AnomalyFieldMuteList } from "./components/AnomalyFieldMuteList";
 import { IDETreeNode } from "@checkstack/ui";
 import { Activity, ScanSearch } from "lucide-react";
 import { AnomalyLandingStat } from "./components/AnomalyLandingStat";
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { anomalyTourContribution } from "@checkstack/anomaly-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 // Heavy IDE panels — lazy-loaded so they stay out of the initial bundle and
 // load only when their IDE node is actually selected (the eager guards below
@@ -47,11 +52,7 @@ const AnomalyConfigPanel = lazy(() =>
   })),
 );
 
-const pluginMetadata = definePluginMetadata({
-  pluginId: "anomaly",
-});
-
-export const plugin: FrontendPlugin = {
+export const plugin = createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
     {
@@ -66,28 +67,28 @@ export const plugin: FrontendPlugin = {
       nav: { icon: ScanSearch },
     },
   ],
+  tour: { contribution: anomalyTourContribution },
   extensions: [
-    tourChaptersExtension({ id: "anomaly.tour", contribution: anomalyTourContribution }),
-    createSlotExtension(IaLandingStatSlot, {
-      id: "anomaly.landing.open-count",
+    ext.slot(IaLandingStatSlot, {
+      id: "landing.open-count",
       component: AnomalyLandingStat,
       metadata: { routeIds: [anomalyRoutes.routes.index.id] },
     }),
-    createSlotExtension(SystemStateBadgesSlot, {
-      id: "anomaly.system-badge",
+    ext.slot(SystemStateBadgesSlot, {
+      id: "system-badge",
       component: SystemAnomalyBadge,
     }),
     // Bulk-fills the catalog browse/manage tree so the per-row anomaly badges
     // read an O(1) lookup from context instead of each instantiating two live
     // query observers + scanning the anomaly arrays (the SystemsTab mount cost).
-    createSlotExtension(CatalogBrowseDataBoundarySlot, {
-      id: "anomaly.catalog.browse-anomaly-data",
+    ext.slot(CatalogBrowseDataBoundarySlot, {
+      id: "catalog.browse-anomaly-data",
       component: CatalogBrowseAnomalyDataFiller,
     }),
     // System hub: Anomalies tab.
     ...anomalySystemHubExtensions,
-    createSlotExtension(HealthCheckConfigIDENodeSlot, {
-      id: "anomaly.config-ide.node",
+    ext.slot(HealthCheckConfigIDENodeSlot, {
+      id: "config-ide.node",
       component: (context: HealthCheckConfigIDEContext) => (
         <IDETreeNode
           nodeId={`anomaly-template:${context.configurationId}`}
@@ -98,8 +99,8 @@ export const plugin: FrontendPlugin = {
         />
       ),
     }),
-    createSlotExtension(HealthCheckConfigIDEPanelSlot, {
-      id: "anomaly.config-ide.panel",
+    ext.slot(HealthCheckConfigIDEPanelSlot, {
+      id: "config-ide.panel",
       component: (context: HealthCheckConfigIDEContext) => {
         if (!context.selectedNode?.startsWith("anomaly-template:")) {
           return <></>;
@@ -111,8 +112,8 @@ export const plugin: FrontendPlugin = {
         );
       },
     }),
-    createSlotExtension(AssignmentIDENodeSlot, {
-      id: "anomaly.assignment-ide.node",
+    ext.slot(AssignmentIDENodeSlot, {
+      id: "assignment-ide.node",
       component: (context: AssignmentIDEContext) => (
         <IDETreeNode
           nodeId={`anomaly:${context.configurationId}`}
@@ -124,8 +125,8 @@ export const plugin: FrontendPlugin = {
         />
       ),
     }),
-    createSlotExtension(AssignmentIDEPanelSlot, {
-      id: "anomaly.assignment-ide.panel",
+    ext.slot(AssignmentIDEPanelSlot, {
+      id: "assignment-ide.panel",
       component: (context: AssignmentIDEContext) => {
         if (!context.selectedNode?.startsWith("anomaly:")) {
           return <></>;
@@ -137,15 +138,17 @@ export const plugin: FrontendPlugin = {
         );
       },
     }),
+    // Sub-control panel for the per-system anomaly subscription: the
+    // notification dialog renders the per-field mute list inline below the row
+    // when the user expands it. The dialog itself is driven by the backend
+    // spec registry.
+    ext.metadata(SubscriptionSubControlsSlot, {
+      id: "subscription-sub-controls.system",
+      metadata: subscriptionSubControls({
+        spec: anomalySystemSubscription,
+        component: AnomalyFieldMuteList,
+      }),
+    }),
   ],
-};
+});
 
-// Sub-control panel for the per-system anomaly subscription — registered
-// once at module load so the notification dialog renders the per-field
-// mute list inline below the row when the user expands it. The dialog
-// itself is driven by the backend spec registry; no slot extension to
-// declare here.
-registerSubscriptionSubControls(
-  anomalySystemSubscription,
-  AnomalyFieldMuteList,
-);

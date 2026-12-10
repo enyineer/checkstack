@@ -12,7 +12,7 @@ import {
   subjectStatusToKind,
   type NotificationSubject,
 } from "@checkstack/notification-common";
-import { getSubjectKindRenderer } from "./SubjectKindRegistry";
+import { useSubjectKindRenderer } from "./SubjectKinds";
 
 interface NotificationSubjectsProps {
   subjects: NotificationSubject[];
@@ -105,7 +105,7 @@ function SubjectChip({
   onClick,
   fullWidth,
 }: SubjectChipProps) {
-  const renderer = getSubjectKindRenderer(subject.kind);
+  const renderer = useSubjectKindRenderer(subject.kind);
   const Icon = renderer.icon;
   const statusKind = subject.status
     ? subjectStatusToKind({ status: subject.status })

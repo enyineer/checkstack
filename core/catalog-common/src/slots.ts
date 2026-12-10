@@ -18,13 +18,15 @@ import type { System } from "./types";
  * // In your plugin
  * import { CatalogSystemActionsSlot } from "@checkstack/catalog-common";
  *
- * extensions: [{
- *   id: "my-plugin.system-actions",
- *   slotId: CatalogSystemActionsSlot.id,
- *   component: ({ systemId, visibleSystemIds }) => (
- *     <MyAction systemId={systemId} visibleSystemIds={visibleSystemIds} />
- *   ),
- * }]
+ * // const ext = extensionScope(pluginMetadata);
+ * extensions: [
+ *   ext.slot(CatalogSystemActionsSlot, {
+ *     id: "system-actions",
+ *     component: ({ systemId, visibleSystemIds }) => (
+ *       <MyAction systemId={systemId} visibleSystemIds={visibleSystemIds} />
+ *     ),
+ *   }),
+ * ]
  */
 export const CatalogSystemActionsSlot = createSlot<{
   systemId: string;
@@ -35,7 +37,15 @@ export const CatalogSystemActionsSlot = createSlot<{
    * rather than an N+1 fan-out. On a single-system surface this is `[systemId]`.
    */
   visibleSystemIds: string[];
-}>("plugin.catalog.system-actions");
+}>("plugin.catalog.system-actions", {
+  // Mounted once per table row: re-render the fillers only when the row's
+  // identity or the (memoized) visible list changes.
+  contextKey: ({ systemId, systemName, visibleSystemIds }) => [
+    systemId,
+    systemName,
+    visibleSystemIds,
+  ],
+});
 
 /**
  * Slot for adding BULK actions to the catalog systems management list, rendered
@@ -46,13 +56,15 @@ export const CatalogSystemActionsSlot = createSlot<{
  * dependency on the filler.
  *
  * @example
- * extensions: [{
- *   id: "my-plugin.system-bulk-actions",
- *   slotId: CatalogSystemBulkActionsSlot.id,
- *   component: ({ systems, onDone }) => (
- *     <MyBulkAction systems={systems} onDone={onDone} />
- *   ),
- * }]
+ * // const ext = extensionScope(pluginMetadata);
+ * extensions: [
+ *   ext.slot(CatalogSystemBulkActionsSlot, {
+ *     id: "system-bulk-actions",
+ *     component: ({ systems, onDone }) => (
+ *       <MyBulkAction systems={systems} onDone={onDone} />
+ *     ),
+ *   }),
+ * ]
  */
 export const CatalogSystemBulkActionsSlot = createSlot<{
   systems: Array<{ id: string; name: string }>;
@@ -68,11 +80,13 @@ export const CatalogSystemBulkActionsSlot = createSlot<{
  * // In your plugin
  * import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
  *
- * extensions: [{
- *   id: "my-plugin.system-state-badge",
- *   slotId: SystemStateBadgesSlot.id,
- *   component: ({ system }) => <MyStatusBadge systemId={system.id} />,
- * }]
+ * // const ext = extensionScope(pluginMetadata);
+ * extensions: [
+ *   ext.slot(SystemStateBadgesSlot, {
+ *     id: "system-state-badge",
+ *     component: ({ system }) => <MyStatusBadge systemId={system.id} />,
+ *   }),
+ * ]
  */
 export const SystemStateBadgesSlot = createSlot<{
   system: System;
@@ -82,11 +96,21 @@ export const SystemStateBadgesSlot = createSlot<{
    * filler that reports a status (the health badge) shows this instead of its
    * own single input, so the badge never contradicts the Status column.
    * Omitted on surfaces that do not resolve a status; a filler then falls
-   * back to its own data. Keep it a primitive: slot contexts are compared
-   * shallowly so rows can bail out of re-rendering.
+   * back to its own data. Keep it a primitive: the slot's `contextKey` lets
+   * rows bail out of re-rendering.
    */
   resolvedStatus?: StatusKind;
-}>("plugin.catalog.system-state-badges");
+}>("plugin.catalog.system-state-badges", {
+  // Mounted once per system row, and `system` is a fresh object whenever the
+  // list refetches: key on what identifies and versions the record, not on the
+  // object, so an unchanged row does not re-render its badges.
+  contextKey: ({ system, resolvedStatus }) => [
+    system.id,
+    system.name,
+    String(system.updatedAt),
+    resolvedStatus,
+  ],
+});
 
 /**
  * Catalog-owned health status vocabulary for the browse-view rollup. These are
@@ -151,13 +175,15 @@ export interface CatalogBrowseHealthSlotContext {
  * // In a health provider plugin
  * import { CatalogBrowseHealthSlot } from "@checkstack/catalog-common";
  *
- * extensions: [{
- *   id: "my-plugin.catalog-browse-health",
- *   slotId: CatalogBrowseHealthSlot.id,
- *   component: ({ systemIds, onStatuses }) => (
- *     <MyBulkHealthReporter systemIds={systemIds} onStatuses={onStatuses} />
- *   ),
- * }]
+ * // const ext = extensionScope(pluginMetadata);
+ * extensions: [
+ *   ext.slot(CatalogBrowseHealthSlot, {
+ *     id: "catalog-browse-health",
+ *     component: ({ systemIds, onStatuses }) => (
+ *       <MyBulkHealthReporter systemIds={systemIds} onStatuses={onStatuses} />
+ *     ),
+ *   }),
+ * ]
  */
 export const CatalogBrowseHealthSlot =
   createSlot<CatalogBrowseHealthSlotContext>(
@@ -217,13 +243,15 @@ export interface CatalogBrowseDataBoundarySlotContext {
  * // In a data-provider plugin (e.g. dashboard-frontend)
  * import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
  *
- * extensions: [{
- *   id: "my-plugin.catalog-browse-boundary",
- *   slotId: CatalogBrowseDataBoundarySlot.id,
- *   component: ({ systemIds, children }) => (
- *     <MyBulkDataProvider systemIds={systemIds}>{children}</MyBulkDataProvider>
- *   ),
- * }]
+ * // const ext = extensionScope(pluginMetadata);
+ * extensions: [
+ *   ext.slot(CatalogBrowseDataBoundarySlot, {
+ *     id: "catalog-browse-boundary",
+ *     component: ({ systemIds, children }) => (
+ *       <MyBulkDataProvider systemIds={systemIds}>{children}</MyBulkDataProvider>
+ *     ),
+ *   }),
+ * ]
  */
 export const CatalogBrowseDataBoundarySlot =
   createSlot<CatalogBrowseDataBoundarySlotContext>(

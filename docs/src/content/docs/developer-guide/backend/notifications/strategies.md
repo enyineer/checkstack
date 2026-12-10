@@ -365,21 +365,22 @@ keep their own framing and read `SUBJECT_STATUS_EMOJI` directly.
 
 ### Frontend kind registry
 
-The notification frontend renders subjects as compact chips (`<NotificationSubjects>`). Each chip shows a kind-appropriate icon, name, and optional status dot. To bind icons + labels, plugins call `registerSubjectKind` at module load (typically from each `*-frontend` package's plugin entry point):
+The notification frontend renders subjects as compact chips (`<NotificationSubjects>`). Each chip shows a kind-appropriate icon, name, and optional status dot. To bind icons + labels, plugins contribute a metadata-only extension to `SubjectKindSlot` from the `extensions` of their `createFrontendPlugin` call (no module-scope registration):
 
 ```typescript
 import { Server, FolderTree } from "lucide-react";
-import { registerSubjectKind } from "@checkstack/notification-frontend";
-import { pluginMetadata } from "@checkstack/catalog-common";
+import { SubjectKindSlot } from "@checkstack/notification-frontend";
 
-registerSubjectKind(`${pluginMetadata.pluginId}.system`, {
-  label: "System",
-  icon: Server,
-});
-registerSubjectKind(`${pluginMetadata.pluginId}.group`, {
-  label: "Group",
-  icon: FolderTree,
-});
+extensions: [
+  ext.metadata(SubjectKindSlot, {
+    id: "subject-kind.system",
+    metadata: { kind: `${pluginMetadata.pluginId}.system`, label: "System", icon: Server },
+  }),
+  ext.metadata(SubjectKindSlot, {
+    id: "subject-kind.group",
+    metadata: { kind: `${pluginMetadata.pluginId}.group`, label: "Group", icon: FolderTree },
+  }),
+],
 ```
 
 Unknown kinds (e.g., emitted by a plugin not loaded in the current bundle) fall back to a generic chip with the subject's `name` - they never break rendering.

@@ -13,6 +13,12 @@ import type { AccessRule, IaNodeId, StatusKind } from "@checkstack/common";
 export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
   /** Unique slot identifier, recommended format: "plugin-name.area.purpose" */
   readonly id: string;
+  /**
+   * Per-row slots only: the values that decide whether a filler must re-render
+   * (see {@link CreateSlotOptions.contextKey}). Declared as a method so slots
+   * of different context types stay assignable to `SlotDefinition<unknown>`.
+   */
+  contextKey?(context: TContext): readonly unknown[];
   /** Phantom type for context type inference - do not use directly */
   readonly _contextType?: TContext;
   /** Phantom type for metadata type inference - do not use directly */
@@ -43,9 +49,39 @@ export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
  * >("infrastructure.tabs");
  */
 export function createSlot<TContext = undefined, TMetadata = undefined>(
-  id: string
+  id: string,
+  options: CreateSlotOptions<TContext> = {},
 ): SlotDefinition<TContext, TMetadata> {
-  return { id } as SlotDefinition<TContext, TMetadata>;
+  return {
+    id,
+    ...(options.contextKey ? { contextKey: options.contextKey } : {}),
+  } as SlotDefinition<TContext, TMetadata>;
+}
+
+/** Options of {@link createSlot}. */
+export interface CreateSlotOptions<TContext> {
+  /**
+   * Declare this on a slot mounted PER ROW of a list or table (every visible
+   * row hosts every registered filler, so a wasted render is multiplied by rows
+   * x fillers). Return the values a filler's output depends on: an array of
+   * primitives and referentially stable values (the row's id, the version of
+   * its record, a memoized list). `ExtensionSlot` re-renders the fillers only
+   * when an entry changes (`Object.is`), instead of comparing every context
+   * value, so a context that carries a fresh object for the same row (a
+   * refetched record) no longer re-renders the row.
+   *
+   * Everything a filler reads from the context must be reflected in the key;
+   * a value missing from it goes stale. Slots without a key compare their
+   * context values shallowly, and in development `ExtensionSlot` warns once per
+   * slot when a context value is rebuilt on every render.
+   *
+   * @example
+   * createSlot<{ system: System; resolvedStatus?: StatusKind }>(
+   *   "plugin.catalog.system-state-badges",
+   *   { contextKey: ({ system, resolvedStatus }) => [system.id, String(system.updatedAt), resolvedStatus] },
+   * );
+   */
+  contextKey?: (context: TContext) => readonly unknown[];
 }
 
 /**
@@ -293,7 +329,15 @@ export interface NavItemDecoratorMetadata {
 export const NavItemDecoratorSlot = createSlot<
   NavItemDecoratorContext,
   NavItemDecoratorMetadata
->("core.shell.nav-item.decorator");
+>("core.shell.nav-item.decorator", {
+  // Mounted once per Starred / Recent row: re-render only when the row or the
+  // (referentially stable) sibling list changes.
+  contextKey: ({ resourceType, resourceId, siblingIds }) => [
+    resourceType,
+    resourceId,
+    siblingIds,
+  ],
+});
 
 /**
  * One row a plugin adds to the command palette. Structurally a subset of

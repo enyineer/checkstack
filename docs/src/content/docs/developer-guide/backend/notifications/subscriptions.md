@@ -294,15 +294,18 @@ unchanged.
 ### Sub-controls (optional)
 
 Specs that want sub-granularity (anomaly's per-field mute list, future
-severity/channel filters) register a React component once at module
-load:
+severity/channel filters) contribute a React component as a metadata-only
+extension of `SubscriptionSubControlsSlot` in the plugin's `extensions`:
 
 ```ts
 // anomaly-frontend
-registerSubscriptionSubControls(
-  anomalySystemSubscription,
-  AnomalyFieldMuteList,
-);
+ext.metadata(SubscriptionSubControlsSlot, {
+  id: "subscription-sub-controls.system",
+  metadata: subscriptionSubControls({
+    spec: anomalySystemSubscription,
+    component: AnomalyFieldMuteList,
+  }),
+}),
 ```
 
 The manager looks up the component by `specId` and renders it inline

@@ -1,4 +1,4 @@
-import { createSlotExtension, usePluginClient } from "@checkstack/frontend-api";
+import { extensionScope, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
   SystemTabIds,
@@ -13,6 +13,9 @@ import {
 } from "@checkstack/automation-common";
 import { automationsForSystemHref } from "@checkstack/automation-frontend";
 import { automationsTabState, systemRunsQueryInput } from "./system-hub.logic";
+
+const ext = extensionScope({ pluginId: "catalog", idPrefix: "automation" });
+
 
 /** Automations tab badge: the same query (and key) the tab body issues. */
 function useAutomationsTabState({
@@ -35,8 +38,8 @@ function useAutomationsTabState({
  * automations are not authored per system).
  */
 export const automationSystemHubExtensions = [
-  createSlotExtension(SystemTabsSlot, {
-    id: "automation.system-tab.automations",
+  ext.slot(SystemTabsSlot, {
+    id: "system-tab.automations",
     load: () =>
       import("./SystemAutomationsTab").then((m) => ({
         default: m.SystemAutomationsTab,
