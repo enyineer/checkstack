@@ -1,9 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
-import {
-  copyTemplate,
-  prepareTemplateData,
-  registerHelpers,
-} from "./utils/template";
+import { registerHelpers } from "./utils/template";
+import { scaffoldPluginSet } from "./scaffold/scaffold-plugin";
 import { installPackageMetadataSchema } from "@checkstack/common";
 import { execSync } from "node:child_process";
 import { rmSync, existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -29,7 +26,7 @@ describe("CLI Template Scaffolding", () => {
   // execSync ceiling. Without this the hook is aborted while the
   // subprocess is still running and every `it` in the suite shows up as
   // `(unnamed) [5006.01ms]` — the source of past CI flakes.
-  beforeAll(() => {
+  beforeAll(async () => {
     registerHelpers();
 
     // Clean up any previous test scaffolds
@@ -40,23 +37,15 @@ describe("CLI Template Scaffolding", () => {
     // Ensure the test scaffolds directory exists
     mkdirSync(scaffoldsDir, { recursive: true });
 
-    // Scaffold ALL plugins first (order matters for dependencies)
-    for (const pluginType of PLUGIN_TYPES) {
-      const templateData = prepareTemplateData({
-        baseName: TEST_BASE_NAME,
-        pluginType,
-        description: `Test ${pluginType} plugin for template validation`,
-      });
-
-      const templateDir = path.join(__dirname, "templates", pluginType);
-      const targetDir = path.join(scaffoldsDir, templateData.pluginName);
-
-      copyTemplate({
-        templateDir,
-        targetDir,
-        data: templateData,
-      });
-    }
+    // Scaffold the full plugin through the same composition `bun run create`
+    // uses (common -> backend -> frontend, bundle lists only real siblings).
+    await scaffoldPluginSet({
+      mode: { kind: "monorepo", rootDir, location: TEST_SCAFFOLDS_DIR },
+      baseName: TEST_BASE_NAME,
+      description: "Test plugin for template validation",
+      types: PLUGIN_TYPES,
+      io: { log: () => {}, warn: () => {} },
+    });
 
     // Run bun install ONCE after all plugins are scaffolded
     // This ensures workspace dependencies are resolved correctly
@@ -228,7 +217,7 @@ describe("CLI Template Scaffolding", () => {
             path.join(targetDir, "src", "plugin-metadata.ts"),
             "utf8",
           );
-          expect(metaSrc).toContain(`pluginId:\n"${TEST_BASE_NAME}"`);
+          expect(metaSrc).toContain(`pluginId: "${TEST_BASE_NAME}",`);
           expect(metaSrc).not.toContain(`"${TEST_BASE_NAME}-common"`);
         });
       }

@@ -1,0 +1,3 @@
+# Handlebars scaffold templates are not valid for any formatter: reflowing
+# them collapses frontmatter and source into one line.
+*.hbs

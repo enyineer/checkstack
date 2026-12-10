@@ -85,14 +85,14 @@ Create a common plugin when you need to:
 The fastest way to create a common plugin is using the CLI:
 
 ```bash
-bun run create
+# Whole plugin (common + backend + frontend), no prompts
+bun run create myfeature --kind full --location plugins --yes
+
+# Only the common package
+bun run create myfeature --kind common --location plugins --yes
 ```
 
-**Interactive prompts:**
-1. Select `common` as the plugin type
-2. Enter your plugin name (e.g., `myfeature`)
-3. Provide a description (optional)
-4. Confirm to generate
+Run `bun run create` without flags to be prompted for the kind, location, name and description. The command also writes one root changeset and refreshes the TypeScript references.
 
 This will create a complete common package with:
 - ✅ Package configuration with required dependencies (`@orpc/contract`, `zod`)

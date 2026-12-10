@@ -16,14 +16,14 @@ The backend implements contracts defined in `-common` packages, ensuring end-to-
 The fastest way to create a backend plugin is using the CLI scaffolding tool:
 
 ```bash
-bun run create
+# Whole plugin (common + backend + frontend), no prompts
+bun run create myfeature --kind full --location plugins --yes
+
+# Only the backend package
+bun run create myfeature --kind backend --location plugins --yes
 ```
 
-**Interactive prompts:**
-1. Select `backend` as the plugin type
-2. Enter your plugin name (e.g., `myfeature`)
-3. Provide a description (optional)
-4. Confirm to generate
+Run `bun run create` without flags to be prompted for the kind, location, name and description. The command also writes one root changeset and refreshes the TypeScript references.
 
 This will create a complete plugin structure with:
 - ✅ Package configuration with all required dependencies

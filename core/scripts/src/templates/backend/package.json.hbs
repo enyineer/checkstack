@@ -11,11 +11,8 @@
   },
   "checkstack": {
     "type": "backend",
-    "pluginId": "{{pluginBaseName}}",
-    "bundle": [
-      "{{scoped pluginBaseName}}-common",
-      "{{scoped pluginBaseName}}-frontend"
-    ]
+    "pluginId": "{{pluginBaseName}}"{{#if bundledPackages.length}},
+    "bundle": {{{json bundledPackages}}}{{/if}}
   },
   "scripts": {
     "dev": "checkstack-dev",

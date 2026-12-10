@@ -39,16 +39,6 @@ cd checkstack
 bun install
 ```
 
-### Synchronize Configurations
-
-Ensure your project follows the shared standards for TypeScript and package scripts:
-
-```bash
-bun run core/scripts/src/sync.ts
-```
-
-See [Monorepo tooling](/checkstack/developer-guide/getting-started/monorepo-tooling/) for what it changes.
-
 ### Set Up Database
 
 ```bash
@@ -113,8 +103,7 @@ bun run test                      # Run the unit suite
 bun run test path/to/file.test.ts # A single file or name pattern
 
 # Scaffolding and tooling (core/scripts)
-bun run create           # Scaffold a new package or plugin
-bun run core/scripts/src/sync.ts   # Synchronize project configurations
+bun run create           # Scaffold a plugin (common + backend + frontend) or a single package
 bun run lint             # ESLint, including the architecture and Porcelain rules
 bun run deps:check       # Verify unified external deps share one range
                          # (syncpack; CI runs this as the "Deps" check)
@@ -152,22 +141,22 @@ Decide what type of plugin you're creating:
 
 Most plugins will have all three.
 
-### 2. Create Plugin Structure
+### 2. Scaffold the plugin
+
+`bun run create` scaffolds all three packages, writes one root changeset and refreshes the TypeScript references:
 
 ```bash
-# Create directories
-mkdir -p plugins/myplugin-backend/src
-mkdir -p plugins/myplugin-frontend/src
-mkdir -p plugins/myplugin-common/src
+bun run create myplugin --kind full --location plugins --yes
+bun install
 ```
 
-### 3. Initialize Packages
+Omit the flags to be prompted, or pass `--kind backend|frontend|common|node|react` for a single package.
 
-Prefer `bun run create`, which scaffolds the packages and refreshes the TypeScript references. If you create `package.json` files by hand, run the sync tool and the references generator:
+### 3. Check the result
 
 ```bash
-bun run core/scripts/src/sync.ts
-bun run typecheck:references:generate
+bun run typecheck
+bun run lint
 ```
 
 See:
@@ -188,7 +177,8 @@ Write tests for your plugin:
 # Unit tests
 bun run test plugins/myplugin-backend
 
-# Integration lane (needs Postgres and Redis; files named *.it.test.ts)
+# Integration lane (needs Postgres and Redis; files named *.it.test.ts).
+# Run it only on purpose; it is not part of `bun run test`.
 CHECKSTACK_IT=1 bun test plugins/myplugin-backend/src/foo.it.test.ts
 ```
 
@@ -384,10 +374,8 @@ Use prefixes:
 - Write tests
 - Update documentation
 - Run standardized linters
-- Ensure configurations are synchronized
 
 ```bash
-bun run core/scripts/src/sync.ts
 bun run lint
 bun run typecheck
 bun run test
@@ -462,7 +450,7 @@ None
 
 ### Backend Plugins
 
-- ✅ Use Hono for routing
+- ✅ Use oRPC for the API (a contract in the `-common` package, a router in the backend)
 - ✅ Use Drizzle for database
 - ✅ Use Zod for validation
 - ✅ Implement access checks

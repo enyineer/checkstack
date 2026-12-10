@@ -116,14 +116,14 @@ export default createBackendPlugin({
 
 ## CLI Scaffolding
 
-When using the CLI to create new code (it prompts for each choice):
+`bun run create` scaffolds a full plugin (common + backend + frontend) by default, or a single package with `--kind`. Pass flags to skip the prompts:
 
 ```bash
-# Create a core package
-bun run create   # then choose core/, package type and name (e.g. auth-oauth)
+# A core package set
+bun run create auth-oauth --kind full --location core --yes
 
-# Create a replaceable plugin
-bun run create   # then choose plugins/, package type and name (e.g. auth-okta-backend)
+# A replaceable plugin
+bun run create auth-okta --kind full --location plugins --yes
 ```
 
-The CLI will prompt for confirmation if creating in the "wrong" directory based on naming patterns.
+It writes one root changeset for the packages it created and refreshes the TypeScript references.

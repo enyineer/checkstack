@@ -2,8 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   rewriteWorkspaceVersions,
-  scaffoldPlugin,
+  scaffoldPluginSet,
   scaffoldStandaloneRoot,
+  FULL_PLUGIN_TYPES,
   type VersionResolver,
   type ScaffoldIo,
 } from "@checkstack/scripts/scaffold";
@@ -19,11 +20,7 @@ import {
  */
 
 /** The three package types the standalone default emits, in dependency order. */
-export const STANDALONE_PLUGIN_TYPES = [
-  "common",
-  "backend",
-  "frontend",
-] as const;
+export const STANDALONE_PLUGIN_TYPES = FULL_PLUGIN_TYPES;
 
 export type StandalonePluginType = (typeof STANDALONE_PLUGIN_TYPES)[number];
 
@@ -123,18 +120,16 @@ export async function scaffoldStandaloneWorkspace({
 
   const packagesDir = path.join(rootDir, "packages");
 
-  for (const pluginType of STANDALONE_PLUGIN_TYPES) {
-    const result = await scaffoldPlugin({
-      mode: { kind: "standalone", targetDir: packagesDir },
-      baseName,
-      description,
-      pluginType,
-      packageScope,
-      resolveVersion,
-      io,
-    });
-    createdFiles.push(...result.createdFiles);
-  }
+  const set = await scaffoldPluginSet({
+    mode: { kind: "standalone", targetDir: packagesDir },
+    baseName,
+    description,
+    types: STANDALONE_PLUGIN_TYPES,
+    packageScope,
+    resolveVersion,
+    io,
+  });
+  createdFiles.push(...set.createdFiles);
 
   return { rootDir, packagesDir, createdFiles };
 }

@@ -29,50 +29,37 @@ In your package's `tsconfig.json`, simply extend the appropriate configuration:
 }
 ```
 
-## 2. Shared Scripts and Synchronization
+## 2. Shared scripts
 
-To avoid redundant script definitions in `package.json`, we use the `@checkstack/scripts` package along with a synchronization tool.
-
-### Standard Scripts
-
-The following scripts should be consistent across all plugins:
+Every package declares the same standard scripts. `bun run create` writes them for you, and the root `bun run typecheck` and `bun run lint` run them across the whole workspace:
 
 - `typecheck`: Runs `tsgo -b` using the shared configuration (the root `bun run typecheck` builds the whole project-reference graph).
 - `lint`: Runs our standard code linting suite.
 - `lint:code`: Runs ESLint with predefined rules and strict error reporting.
 
-### Synchronization Tool
-
-We provide a tool to automatically keep all `package.json` and `tsconfig.json` files in sync with the project's standards.
-
-**How to run synchronization:**
-
-```bash
-# From the root of the monorepo
-bun run core/scripts/src/sync.ts
-```
-
-This tool will:
-1. Add `@checkstack/scripts` to `devDependencies` if missing.
-2. Standardize `typecheck` and `lint` scripts.
-3. Ensure the correct `tsconfig.extends` is used based on the package type.
-4. Auto-repair common configuration issues.
+The published `checkstack-scripts` bin only carries `plugin-pack`, which works from any installed plugin workspace. Monorepo tooling such as `create` runs through root `package.json` scripts and is not part of the published bin.
 
 ## 3. Creating a New Package
 
-Use the interactive CLI to create new packages or plugins:
+Scaffold a whole plugin (common + backend + frontend) or a single package:
 
 ```bash
-# From the root of the monorepo
+# Interactive
 bun run create
+
+# Non-interactive
+bun run create widget --kind full --location plugins --yes
 ```
 
-The CLI will guide you through:
+Flags: `--kind full|backend|frontend|common|node|react` (default `full`), `--location plugins|core` (default `plugins`), `--description <text>`, `--yes` (never prompt; a name is required).
 
-1. **Location choice**: `core/` (core components) or `plugins/` (replaceable providers)
-2. **Package type**: backend, frontend, common, node, or react
-3. **Package name**: Base name for your package (e.g., "auth" for "auth-backend")
-4. **Description**: Optional description for your package
+The command:
+
+1. Writes the packages into `plugins/` or `core/`. The backend lists only the sibling packages that exist in `checkstack.bundle`.
+2. Writes ONE root changeset in `.changeset/` for the packages it created.
+3. Refreshes the TypeScript project references.
+
+Then run `bun install`, `bun run typecheck` and `bun run lint`.
 
 ### Package Location Guidelines
 
@@ -83,17 +70,12 @@ The CLI will guide you through:
 
 See [Packages vs Plugins Architecture](/checkstack/developer-guide/architecture/packages-vs-plugins/) for detailed decision criteria.
 
-### Manual Setup Alternative
+### Manual setup
 
-If the CLI doesn't work in your environment:
+If you create a package by hand:
 
-1. Create a minimal `package.json` with a `name` and `version`.
-2. Create a minimal `tsconfig.json`.
-3. Run the synchronization tool:
-   ```bash
-   bun run core/scripts/src/sync.ts
-   ```
-4. Run `bun run typecheck:references:generate` so the new package joins the typecheck graph.
-5. Run `bun install` to link the new dependencies.
+1. Create a `package.json` and `tsconfig.json` that extend `@checkstack/tsconfig`.
+2. Run `bun run typecheck:references:generate` so the new package joins the typecheck graph.
+3. Run `bun install` to link the new dependencies.
 
 This ensures your new package immediately follows all Checkstack architecture and code style rules.
