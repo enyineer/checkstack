@@ -24,9 +24,9 @@
  * change deriver therefore emits NO legacy trigger events — operators author
  * thresholds as reactive conditions, not pre-baked event triggers.
  */
+import { entityKind } from "@checkstack/common";
 import { z } from "zod";
 import type {
-  EntityChangeDeriver,
   EntityHandle,
   EntityMutationOpts,
   EntityRead,
@@ -36,7 +36,7 @@ import { withEntityWrite } from "@checkstack/automation-backend";
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 
-export const SLO_ENTITY_KIND = "slo";
+export const SLO_ENTITY_KIND = entityKind("slo");
 
 export const SloEntityStateSchema = z.object({
   objectiveId: z.string(),
@@ -49,15 +49,6 @@ export const SloEntityStateSchema = z.object({
 
 export type SloEntityState = z.infer<typeof SloEntityStateSchema>;
 
-/**
- * SLO change → trigger events. Intentionally empty: the threshold/streak
- * hooks were removed (§9.2) and replaced by `numeric_state` / `state`
- * conditions over the entity state, so a change fires no legacy event. The
- * deriver is still registered so the kind is a known reactive kind (its
- * state is resolvable into automation scope for those conditions + wakes
- * suspended `wait_until`s whose condition reads `state.slo.*`).
- */
-export const deriveSloTriggerEvents: EntityChangeDeriver = () => [];
 
 /**
  * Compute the reactive `slo` view for a single objective: read the objective

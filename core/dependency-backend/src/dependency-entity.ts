@@ -18,9 +18,9 @@
  * impact propagation is a fan-out signal, not a single mutable field.
  */
 import { z } from "zod";
+import { entityKind } from "@checkstack/common";
 import { ImpactTypeSchema } from "@checkstack/dependency-common";
 import type {
-  EntityChangeDeriver,
   EntityChangePayloadMapper,
   EntityHandle,
   EntityRead,
@@ -32,7 +32,7 @@ import {
 
 import type { DependencyService } from "./services/dependency-service";
 
-export const DEPENDENCY_EDGE_ENTITY_KIND = "dependency-edge";
+export const DEPENDENCY_EDGE_ENTITY_KIND = entityKind("dependency-edge");
 
 export const DependencyEdgeStateSchema = z.object({
   sourceSystemId: z.string(),
@@ -42,28 +42,6 @@ export const DependencyEdgeStateSchema = z.object({
 });
 
 export type DependencyEdgeState = z.infer<typeof DependencyEdgeStateSchema>;
-
-export const DEPENDENCY_TRIGGER_EVENTS = {
-  created: "dependency.created",
-  updated: "dependency.updated",
-  deleted: "dependency.deleted",
-} as const;
-
-/**
- * `dependency-edge` change → trigger events. Create (`prev === null`),
- * tombstone (`next === null`), or a field update map to the matching
- * lifecycle event (the handle suppresses no-op diffs, so an update always
- * carries a real change).
- */
-export const deriveDependencyTriggerEvents: EntityChangeDeriver = (changed) => {
-  if (changed.prev === null && changed.next !== null) {
-    return [DEPENDENCY_TRIGGER_EVENTS.created];
-  }
-  if (changed.next === null) {
-    return [DEPENDENCY_TRIGGER_EVENTS.deleted];
-  }
-  return [DEPENDENCY_TRIGGER_EVENTS.updated];
-};
 
 /**
  * Map a `dependency-edge` change to the domain-named `trigger.payload` the

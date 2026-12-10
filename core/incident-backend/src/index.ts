@@ -30,7 +30,6 @@ import { registerIncidentStatusWidgets } from "./status-page-widget";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
-  automationTriggerExtensionPoint,
   entityExtensionPoint,
   type EntityHandle,
 } from "@checkstack/automation-backend";
@@ -50,7 +49,6 @@ import {
   INCIDENT_ENTITY_KIND,
   IncidentEntityStateSchema,
   createIncidentEntityRead,
-  deriveIncidentTriggerEvents,
   incidentChangeToPayload,
   type IncidentEntityState,
 } from "./incident-entity";
@@ -128,16 +126,10 @@ export default createBackendPlugin({
           env.getExtensionPoint(statusWidgetTypeExtensionPoint),
         );
 
-        // Register triggers — buffered until the automation plugin's
-        // `register()` runs and the extension point resolves. Triggers expose
-        // `contextKey` so wait_for_trigger can match resume events back to the
-        // originating incident.
-        const automationTriggers = env.getExtensionPoint(
-          automationTriggerExtensionPoint,
-        );
-        for (const trigger of incidentTriggers) {
-          automationTriggers.register(trigger);
-        }
+        // The incident triggers (`incident.created` / `.updated` / `.resolved`)
+        // are declared on the `incident` entity below (they fire on its
+        // changes); their `contextKey` lets wait_for_trigger match resume events
+        // back to the originating incident.
 
         // Register the `incident` artifact type so `incident.create` can
         // `produces` it and the close/update actions can `consumes` it.
@@ -181,10 +173,7 @@ export default createBackendPlugin({
           kind: INCIDENT_ENTITY_KIND,
           state: IncidentEntityStateSchema,
           read: (ids) => createIncidentEntityRead(service)(ids),
-        });
-        entityPoint.registerChangeDeriver({
-          kind: INCIDENT_ENTITY_KIND,
-          derive: deriveIncidentTriggerEvents,
+          triggers: incidentTriggers,
           toPayload: incidentChangeToPayload,
         });
 

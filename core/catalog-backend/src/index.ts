@@ -24,7 +24,6 @@ import { createPlatformChangeContributors } from "./system-hub/platform-changes"
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
-  automationTriggerExtensionPoint,
   entityExtensionPoint,
   type EntityHandle,
 } from "@checkstack/automation-backend";
@@ -37,8 +36,6 @@ import {
   catalogSystemChangeToPayload,
   createCatalogGroupEntityRead,
   createCatalogSystemEntityRead,
-  deriveCatalogGroupTriggerEvents,
-  deriveCatalogSystemTriggerEvents,
   type CatalogGroupState,
   type CatalogSystemState,
 } from "./catalog-entity";
@@ -194,12 +191,6 @@ export default createBackendPlugin({
         // register() runs. The action factory is wired in afterPluginsReady
         // below — that's where `emitHook` becomes available, which the
         // `update_metadata` action needs in order to fire `systemUpdated`.
-        const automationTriggers = env.getExtensionPoint(
-          automationTriggerExtensionPoint,
-        );
-        for (const trigger of catalogTriggers) {
-          automationTriggers.register(trigger);
-        }
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
           .register(systemRecordArtifactType);
@@ -230,6 +221,8 @@ export default createBackendPlugin({
           state: CatalogSystemStateSchema,
           read: (ids) =>
             createCatalogSystemEntityRead(catalogEntityService)(ids),
+          triggers: catalogTriggers,
+          toPayload: catalogSystemChangeToPayload,
         });
         const groupEntity: EntityHandle<CatalogGroupState> =
           entityPoint.defineEntity<CatalogGroupState>({
@@ -237,15 +230,6 @@ export default createBackendPlugin({
           state: CatalogGroupStateSchema,
           read: (ids) =>
             createCatalogGroupEntityRead(catalogEntityService)(ids),
-        });
-        entityPoint.registerChangeDeriver({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          derive: deriveCatalogSystemTriggerEvents,
-          toPayload: catalogSystemChangeToPayload,
-        });
-        entityPoint.registerChangeDeriver({
-          kind: CATALOG_GROUP_ENTITY_KIND,
-          derive: deriveCatalogGroupTriggerEvents,
           toPayload: catalogGroupChangeToPayload,
         });
 

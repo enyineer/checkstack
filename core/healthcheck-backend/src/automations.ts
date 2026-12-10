@@ -33,12 +33,13 @@ import {
 } from "@checkstack/catalog-common";
 import type {
   ActionDefinition,
+  EntityChanged,
   TriggerDefinition,
 } from "@checkstack/automation-backend";
 import {
   dryRunPlan,
   dryRunProblems,
-  makeEntityDrivenTriggerSetup,
+  defineEntityTrigger,
 } from "@checkstack/automation-backend";
 import {
   HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER,
@@ -120,9 +121,45 @@ function systemHealthPartitionKey<
   return p.environmentId ? `${p.systemId}::${p.environmentId}` : p.systemId;
 }
 
-export const systemDegradedTrigger: TriggerDefinition<
-  z.infer<typeof systemDegradedPayloadSchema>
-> = {
+const readHealthStatus = (
+  state: Record<string, unknown> | null,
+): string | null => {
+  const status = state?.["status"];
+  return typeof status === "string" ? status : null;
+};
+
+/**
+ * The aggregate health transition of an already-tracked system: both statuses
+ * known and different. A create (`prev === null`) or tombstone fires nothing -
+ * there is no prior aggregate transition to react to.
+ */
+const healthTransition = (
+  changed: EntityChanged,
+): { prev: string; next: string } | null => {
+  const prev = readHealthStatus(changed.prev);
+  const next = readHealthStatus(changed.next);
+  return prev === null || next === null || prev === next
+    ? null
+    : { prev, next };
+};
+
+/** Recovery: the status moved to `healthy`. */
+function healthBecameHealthy(changed: EntityChanged): boolean {
+  return healthTransition(changed)?.next === "healthy";
+}
+
+/** Degradation: the status moved away from `healthy`. */
+function healthBecameDegraded(changed: EntityChanged): boolean {
+  const transition = healthTransition(changed);
+  return transition !== null && transition.prev === "healthy";
+}
+
+/** Umbrella: any aggregate status transition. */
+function healthStatusChanged(changed: EntityChanged): boolean {
+  return healthTransition(changed) !== null;
+}
+
+export const systemDegradedTrigger = defineEntityTrigger({
   id: "system_degraded",
   label: "System health degraded",
   description:
@@ -130,36 +167,24 @@ export const systemDegradedTrigger: TriggerDefinition<
   category: "Health",
   icon: "HeartPulse",
   payloadSchema: systemDegradedPayloadSchema,
-  // Entity-driven (§10.3): fired by the `health` entity change deriver via
-  // Stage-1 routing, not a hook. No-op setup keeps it in the editor catalog.
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof systemDegradedPayloadSchema>
-  >(),
-  // Per-(system, env); bare systemId for the rollup change (env-less).
   contextKey: (p) => systemHealthPartitionKey(p),
   contextKeyLabel: "system",
-};
+  when: healthBecameDegraded,
+});
 
-export const systemHealthyTrigger: TriggerDefinition<
-  z.infer<typeof systemHealthyPayloadSchema>
-> = {
+export const systemHealthyTrigger = defineEntityTrigger({
   id: "system_healthy",
   label: "System health restored",
   description: "Fires when a system's health recovers to healthy",
   category: "Health",
   icon: "HeartPulse",
   payloadSchema: systemHealthyPayloadSchema,
-  // Entity-driven (§10.3): fired by the `health` entity change deriver.
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof systemHealthyPayloadSchema>
-  >(),
   contextKey: (p) => systemHealthPartitionKey(p),
   contextKeyLabel: "system",
-};
+  when: healthBecameHealthy,
+});
 
-export const systemHealthChangedTrigger: TriggerDefinition<
-  z.infer<typeof systemHealthChangedPayloadSchema>
-> = {
+export const systemHealthChangedTrigger = defineEntityTrigger({
   id: "system_health_changed",
   label: "System health changed",
   description:
@@ -167,13 +192,10 @@ export const systemHealthChangedTrigger: TriggerDefinition<
   category: "Health",
   icon: "HeartPulse",
   payloadSchema: systemHealthChangedPayloadSchema,
-  // Entity-driven (§10.3): fired by the `health` entity change deriver.
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof systemHealthChangedPayloadSchema>
-  >(),
   contextKey: (p) => systemHealthPartitionKey(p),
   contextKeyLabel: "system",
-};
+  when: healthStatusChanged,
+});
 
 export const checkFailedTrigger: TriggerDefinition<
   z.infer<typeof checkFailedPayloadSchema>
@@ -195,15 +217,16 @@ export const checkFailedTrigger: TriggerDefinition<
 // `system_health_changed` trigger (raw change event + `filter` +
 // `window: { count, minutes, refire: "once" }`) — no per-derived event.
 
-// Triggers carry heterogeneous config types (all healthcheck triggers are
-// currently config-less). The registry accepts the `<unknown, unknown>` shape
-// and re-validates config against each trigger's own versioned `config` at load,
-// so the registration array is widened here — mirroring
-// `registerBuiltinTriggers` in automation-backend.
+/** The triggers the `health` entity fires, in declaration order. */
+export const healthEntityTriggers = [
+  systemDegradedTrigger,
+  systemHealthyTrigger,
+  systemHealthChangedTrigger,
+];
+
+// The hook-backed health trigger (a raw per-check sample is not an entity
+// change). Widened to the registry's `<unknown, unknown>` shape.
 export const healthCheckTriggers: TriggerDefinition<unknown, unknown>[] = [
-  systemDegradedTrigger as unknown as TriggerDefinition<unknown, unknown>,
-  systemHealthyTrigger as unknown as TriggerDefinition<unknown, unknown>,
-  systemHealthChangedTrigger as unknown as TriggerDefinition<unknown, unknown>,
   checkFailedTrigger as unknown as TriggerDefinition<unknown, unknown>,
 ];
 

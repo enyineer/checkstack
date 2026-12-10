@@ -33,6 +33,7 @@ import { createRouter } from "./router";
 import {
   createDependencyActions,
   dependencyArtifactType,
+  dependencyEntityTriggers,
   dependencyTriggers,
 } from "./automations";
 import { dependencyHooks } from "./hooks";
@@ -56,7 +57,6 @@ import {
   DependencyEdgeStateSchema,
   createDependencyEntityRead,
   dependencyChangeToPayload,
-  deriveDependencyTriggerEvents,
   type DependencyEdgeState,
 } from "./dependency-entity";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
@@ -107,6 +107,8 @@ export default createBackendPlugin({
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(dependencyTourContribution);
         // ─── Automation Platform: triggers + artifact type ─────────────────
+        // The three entity-driven triggers are declared on the `dependency-edge`
+        // entity below; only the hook-backed one is registered directly.
         const automationTriggers = env.getExtensionPoint(
           automationTriggerExtensionPoint,
         );
@@ -149,10 +151,7 @@ export default createBackendPlugin({
           kind: DEPENDENCY_EDGE_ENTITY_KIND,
           state: DependencyEdgeStateSchema,
           read: (ids) => createDependencyEntityRead(service)(ids),
-        });
-        entityPoint.registerChangeDeriver({
-          kind: DEPENDENCY_EDGE_ENTITY_KIND,
-          derive: deriveDependencyTriggerEvents,
+          triggers: dependencyEntityTriggers,
           toPayload: dependencyChangeToPayload,
         });
         // The propagation cursor is internal bookkeeping (§5): derived

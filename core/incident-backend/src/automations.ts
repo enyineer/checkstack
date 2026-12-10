@@ -1,8 +1,8 @@
 /**
  * Incident triggers + actions registered with the Automation platform.
  *
- * Triggers re-expose the existing incident hooks as automation entry
- * points; actions wrap the existing `IncidentService` methods so
+ * Triggers are declared here and attached to the `incident` entity (they fire
+ * on its changes); actions wrap the existing `IncidentService` methods so
  * operators can compose them into automation flows (e.g. "when an
  * incident is created, file a Jira ticket and post an update").
  *
@@ -19,13 +19,13 @@ import {
 import type {
   ActionDefinition,
   ArtifactTypeDefinition,
+  EntityChanged,
   EntityHandle,
-  TriggerDefinition,
 } from "@checkstack/automation-backend";
 import {
+  defineEntityTrigger,
   dryRunPlan,
   dryRunProblems,
-  makeEntityDrivenTriggerSetup,
 } from "@checkstack/automation-backend";
 import {
   IncidentSeverityEnum,
@@ -81,28 +81,30 @@ const incidentResolvedPayloadSchema = z.object({
 
 // ─── Triggers ──────────────────────────────────────────────────────────
 
-// These triggers are ENTITY-DRIVEN (§10.1): the `incident` entity's change
-// deriver fires `incident.created/.updated/.resolved` via Stage-1 routing,
-// so they no longer subscribe to a hook. A no-op `setup` keeps them in the
-// editor's trigger catalog without re-introducing a hook.
-export const incidentCreatedTrigger: TriggerDefinition<
-  z.infer<typeof incidentCreatedPayloadSchema>
-> = {
+// These triggers are ENTITY-DRIVEN: the `incident` entity (see
+// `incident-entity.ts`) declares them, and `when` decides which changes fire
+// each one. Their qualified ids (`incident.created` / `.updated` /
+// `.resolved`) are what stored automations reference.
+
+/** Does this change flip the incident INTO `resolved`? */
+const becameResolved = (changed: EntityChanged): boolean =>
+  changed.next?.["status"] === "resolved" &&
+  changed.prev?.["status"] !== "resolved";
+
+export const incidentCreatedTrigger = defineEntityTrigger({
   id: "created",
   label: "Incident created",
   description: "Fires when a new incident is created",
   category: "Incidents",
   icon: "CircleAlert",
   payloadSchema: incidentCreatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof incidentCreatedPayloadSchema>
-  >(),
   contextKey: (p) => p.incidentId,
-};
+  when: (changed) => changed.prev === null && changed.next !== null,
+});
 
-export const incidentUpdatedTrigger: TriggerDefinition<
-  z.infer<typeof incidentUpdatedPayloadSchema>
-> = {
+// NOTE: a resolution fires only `incident.resolved`, never also the generic
+// `incident.updated`; a tombstone (delete) fires nothing.
+export const incidentUpdatedTrigger = defineEntityTrigger({
   id: "updated",
   label: "Incident updated",
   description:
@@ -110,37 +112,28 @@ export const incidentUpdatedTrigger: TriggerDefinition<
   category: "Incidents",
   icon: "CircleAlert",
   payloadSchema: incidentUpdatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof incidentUpdatedPayloadSchema>
-  >(),
   contextKey: (p) => p.incidentId,
-};
+  when: (changed) =>
+    changed.prev !== null && changed.next !== null && !becameResolved(changed),
+});
 
-export const incidentResolvedTrigger: TriggerDefinition<
-  z.infer<typeof incidentResolvedPayloadSchema>
-> = {
+export const incidentResolvedTrigger = defineEntityTrigger({
   id: "resolved",
   label: "Incident resolved",
   description: "Fires when an incident is marked as resolved",
   category: "Incidents",
   icon: "CircleCheck",
   payloadSchema: incidentResolvedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof incidentResolvedPayloadSchema>
-  >(),
   contextKey: (p) => p.incidentId,
-};
+  when: (changed) =>
+    changed.prev !== null && changed.next !== null && becameResolved(changed),
+});
 
-/**
- * All incident triggers as a heterogeneous list. Typed as
- * `TriggerDefinition<unknown>[]` so the array can be iterated in the
- * plugin entry without TypeScript collapsing the union to a single
- * payload shape.
- */
-export const incidentTriggers: TriggerDefinition<unknown>[] = [
-  incidentCreatedTrigger as TriggerDefinition<unknown>,
-  incidentUpdatedTrigger as TriggerDefinition<unknown>,
-  incidentResolvedTrigger as TriggerDefinition<unknown>,
+/** All incident triggers, in the order they are declared on the entity. */
+export const incidentTriggers = [
+  incidentCreatedTrigger,
+  incidentUpdatedTrigger,
+  incidentResolvedTrigger,
 ];
 
 // ─── incident artifact type ────────────────────────────────────────────

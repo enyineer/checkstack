@@ -78,7 +78,6 @@ import {
   HEALTH_ENTITY_KIND,
   HealthEntityStateSchema,
   createHealthEntityRead,
-  deriveHealthTriggerEvents,
   healthChangeToPayload,
   type HealthEntityState,
 } from "./health-entity";
@@ -97,6 +96,7 @@ import {
   assignmentArtifactType,
   createHealthCheckActions,
   healthCheckTriggers,
+  healthEntityTriggers,
 } from "./automations";
 import {
   registerHealthcheckGitOpsKinds,
@@ -354,10 +354,7 @@ export default createBackendPlugin({
           kind: HEALTH_ENTITY_KIND,
           state: HealthEntityStateSchema,
           read: (ids) => createHealthEntityRead({ service })(ids),
-        });
-        entityPoint.registerChangeDeriver({
-          kind: HEALTH_ENTITY_KIND,
-          derive: deriveHealthTriggerEvents,
+          triggers: healthEntityTriggers,
           toPayload: healthChangeToPayload,
         });
         // Raw per-check samples + cursors are intentionally NON-reactive (§5):

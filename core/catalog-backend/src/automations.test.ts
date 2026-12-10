@@ -57,10 +57,9 @@ describe("catalog triggers", () => {
     const parsed = systemCreatedTrigger.payloadSchema.safeParse(payload);
     expect(parsed.success).toBe(true);
     expect(systemCreatedTrigger.contextKey?.(payload)).toBe("sys-1");
-    // Entity-driven now (§10.4): no hook, a no-op setup keeps it in the
-    // editor catalog; the `catalog-system` deriver fires `catalog.created`.
-    expect(systemCreatedTrigger.hook).toBeUndefined();
-    expect(typeof systemCreatedTrigger.setup).toBe("function");
+    // Entity-driven: fired by the `catalog-system` entity's changes (its
+    // `when`), so a trigger spec carries no hook or setup of its own.
+    expect(systemCreatedTrigger.id).toBe("created");
   });
 
   it("requires changedFields on the systemUpdated payload", () => {

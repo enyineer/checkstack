@@ -9,16 +9,16 @@
  * via the incident service (the plugin's own db/tx) and returns the resulting
  * `{ status, severity, systemIds }`. The framework snapshots `prev` via `read`,
  * appends the transition log (its own db), and emits `ENTITY_CHANGED`. The
- * change → trigger-event deriver reproduces `incident.created` / `.updated` /
- * `.resolved` so automations keep firing.
+ * entity declares the `incident.created` / `.updated` / `.resolved` triggers
+ * (see `automations.ts`), fired by its changes.
  */
 import { z } from "zod";
 import {
   IncidentSeverityEnum,
   IncidentStatusEnum,
 } from "@checkstack/incident-common";
+import { entityKind } from "@checkstack/common";
 import type {
-  EntityChangeDeriver,
   EntityChangePayloadMapper,
   EntityHandle,
   EntityMutationOpts,
@@ -31,7 +31,7 @@ import {
 
 import type { IncidentService } from "./service";
 
-export const INCIDENT_ENTITY_KIND = "incident";
+export const INCIDENT_ENTITY_KIND = entityKind("incident");
 
 export const IncidentEntityStateSchema = z.object({
   status: IncidentStatusEnum,
@@ -40,50 +40,6 @@ export const IncidentEntityStateSchema = z.object({
 });
 
 export type IncidentEntityState = z.infer<typeof IncidentEntityStateSchema>;
-
-export const INCIDENT_TRIGGER_EVENTS = {
-  created: "incident.created",
-  updated: "incident.updated",
-  resolved: "incident.resolved",
-} as const;
-
-function readStatus(state: Record<string, unknown> | null): string | null {
-  if (state === null) return null;
-  const status = state["status"];
-  return typeof status === "string" ? status : null;
-}
-
-/**
- * `incident` change → trigger events.
- *
- * - create (`prev === null`) → `incident.created`
- * - transition TO `resolved` (and not already resolved) → `incident.resolved`
- * - any other field change → `incident.updated`
- * - tombstone (`next === null`, from `deleteIncident`) → no event (there is
- *   no `incident.deleted` trigger event)
- *
- * NOTE (deviation): the old `addUpdate`-with-status=resolved path emitted
- * BOTH `incident.updated` and `incident.resolved`; the deriver fires only
- * `incident.resolved` on a resolution (matching the dedicated
- * `resolveIncident` / `resolveAutoIncident` paths, which only emitted
- * `incident.resolved`). A resolution is no longer also surfaced as a generic
- * `incident.updated` — automations meant to react to resolution should use
- * the `incident.resolved` trigger.
- */
-export const deriveIncidentTriggerEvents: EntityChangeDeriver = (changed) => {
-  if (changed.prev === null && changed.next !== null) {
-    return [INCIDENT_TRIGGER_EVENTS.created];
-  }
-  if (changed.next === null) {
-    return [];
-  }
-  const prevStatus = readStatus(changed.prev);
-  const nextStatus = readStatus(changed.next);
-  if (nextStatus === "resolved" && prevStatus !== "resolved") {
-    return [INCIDENT_TRIGGER_EVENTS.resolved];
-  }
-  return [INCIDENT_TRIGGER_EVENTS.updated];
-};
 
 function readField(
   state: Record<string, unknown> | null,

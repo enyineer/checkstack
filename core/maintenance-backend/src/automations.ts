@@ -31,12 +31,11 @@ import {
 import type {
   ActionDefinition,
   EntityHandle,
-  TriggerDefinition,
 } from "@checkstack/automation-backend";
 import {
   dryRunPlan,
   dryRunProblems,
-  makeEntityDrivenTriggerSetup,
+  defineEntityTrigger,
 } from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import {
@@ -59,15 +58,11 @@ import {
 
 // ─── Triggers ──────────────────────────────────────────────────────────
 //
-// These two triggers are ENTITY-DRIVEN (reactive automation engine §10.2): the
-// `maintenance` entity's change deriver fires `maintenance.created` /
-// `maintenance.updated` via Stage-1 routing, so they no longer subscribe to a
-// hook. A no-op `setup` (`makeEntityDrivenTriggerSetup`) keeps them in the
-// editor's trigger catalog (and payload-introspectable) without re-introducing
-// a hook — mirroring how the incident / catalog / dependency / healthcheck
-// domains kept their registrations after migrating. The runtime
-// `trigger.payload` matches these schemas via the `maintenanceChangeToPayload`
-// mapper registered alongside the deriver.
+// These two triggers are ENTITY-DRIVEN: declared on the `maintenance` entity
+// and fired by its changes (`maintenance.created` on a create,
+// `maintenance.updated` on any other change; a delete fires nothing). The
+// runtime `trigger.payload` matches these schemas via the
+// `maintenanceChangeToPayload` mapper the entity declares.
 //
 // The reactive `maintenance` entity state is `{ status, systemIds, startAt,
 // endAt }`. The descriptive fields the old hook carried (`title`,
@@ -90,24 +85,18 @@ const maintenanceUpdatedPayloadSchema = z.object({
   endAt: z.string(),
 });
 
-export const maintenanceCreatedTrigger: TriggerDefinition<
-  z.infer<typeof maintenanceCreatedPayloadSchema>
-> = {
+export const maintenanceCreatedTrigger = defineEntityTrigger({
   id: "created",
   label: "Maintenance created",
   description: "Fires when a new maintenance window is scheduled",
   category: "Maintenance",
   icon: "Wrench",
   payloadSchema: maintenanceCreatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof maintenanceCreatedPayloadSchema>
-  >(),
   contextKey: (p) => p.maintenanceId,
-};
+  when: (changed) => changed.prev === null && changed.next !== null,
+});
 
-export const maintenanceUpdatedTrigger: TriggerDefinition<
-  z.infer<typeof maintenanceUpdatedPayloadSchema>
-> = {
+export const maintenanceUpdatedTrigger = defineEntityTrigger({
   id: "updated",
   label: "Maintenance updated",
   description:
@@ -115,20 +104,14 @@ export const maintenanceUpdatedTrigger: TriggerDefinition<
   category: "Maintenance",
   icon: "Wrench",
   payloadSchema: maintenanceUpdatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof maintenanceUpdatedPayloadSchema>
-  >(),
   contextKey: (p) => p.maintenanceId,
-};
+  when: (changed) => changed.prev !== null && changed.next !== null,
+});
 
-/**
- * All maintenance triggers as a heterogeneous list. Typed as
- * `TriggerDefinition<unknown>[]` so the array can be iterated in the plugin
- * entry without TypeScript collapsing the union to a single payload shape.
- */
-export const maintenanceTriggers: TriggerDefinition<unknown>[] = [
-  maintenanceCreatedTrigger as TriggerDefinition<unknown>,
-  maintenanceUpdatedTrigger as TriggerDefinition<unknown>,
+/** The triggers the `maintenance` entity fires, in declaration order. */
+export const maintenanceTriggers = [
+  maintenanceCreatedTrigger,
+  maintenanceUpdatedTrigger,
 ];
 
 /**

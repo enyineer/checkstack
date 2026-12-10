@@ -13,8 +13,7 @@
  * deriver.
  */
 import { z } from "zod";
-import type { TriggerDefinition } from "@checkstack/automation-backend";
-import { makeEntityDrivenTriggerSetup } from "@checkstack/automation-backend";
+import { defineEntityTrigger } from "@checkstack/automation-backend";
 
 // ─── Payload schemas ───────────────────────────────────────────────────
 //
@@ -49,39 +48,29 @@ const satelliteHeartbeatLostPayloadSchema = z.object({
 
 // ─── Triggers ──────────────────────────────────────────────────────────
 
-export const satelliteConnectedTrigger: TriggerDefinition<
-  z.infer<typeof satelliteConnectedPayloadSchema>
-> = {
+export const satelliteConnectedTrigger = defineEntityTrigger({
   id: "connected",
   label: "Satellite connected",
   description: "Fires when a satellite establishes a connection",
   category: "Satellites",
   icon: "SatelliteDish",
   payloadSchema: satelliteConnectedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof satelliteConnectedPayloadSchema>
-  >(),
   contextKey: (p) => p.satelliteId,
-};
+  when: (changed) => changed.next?.["lastEvent"] === "connected",
+});
 
-export const satelliteDisconnectedTrigger: TriggerDefinition<
-  z.infer<typeof satelliteDisconnectedPayloadSchema>
-> = {
+export const satelliteDisconnectedTrigger = defineEntityTrigger({
   id: "disconnected",
   label: "Satellite disconnected",
   description: "Fires when a satellite's connection is closed",
   category: "Satellites",
   icon: "SatelliteDish",
   payloadSchema: satelliteDisconnectedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof satelliteDisconnectedPayloadSchema>
-  >(),
   contextKey: (p) => p.satelliteId,
-};
+  when: (changed) => changed.next?.["lastEvent"] === "disconnected",
+});
 
-export const satelliteHeartbeatLostTrigger: TriggerDefinition<
-  z.infer<typeof satelliteHeartbeatLostPayloadSchema>
-> = {
+export const satelliteHeartbeatLostTrigger = defineEntityTrigger({
   id: "heartbeat_lost",
   label: "Satellite heartbeat lost",
   description:
@@ -89,19 +78,19 @@ export const satelliteHeartbeatLostTrigger: TriggerDefinition<
   category: "Satellites",
   icon: "SatelliteDish",
   payloadSchema: satelliteHeartbeatLostPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof satelliteHeartbeatLostPayloadSchema>
-  >(),
   contextKey: (p) => p.satelliteId,
-};
+  when: (changed) => changed.next?.["lastEvent"] === "heartbeat_lost",
+});
 
 /**
- * All satellite connection triggers as a heterogeneous list. Typed as
- * `TriggerDefinition<unknown>[]` so the array can be iterated in the plugin
- * entry without TypeScript collapsing the union to a single payload shape.
+ * The triggers the `satellite-connection` entity fires, in declaration order.
+ * The new state's `lastEvent` names the lifecycle edge that produced the change,
+ * so each trigger matches exactly one edge (a socket drop stays distinct from
+ * the heartbeat-lost offline edge). A tombstone fires none: satellite deletion
+ * has its own `satellite.removed` hook.
  */
-export const satelliteTriggers: TriggerDefinition<unknown>[] = [
-  satelliteConnectedTrigger as TriggerDefinition<unknown>,
-  satelliteDisconnectedTrigger as TriggerDefinition<unknown>,
-  satelliteHeartbeatLostTrigger as TriggerDefinition<unknown>,
+export const satelliteTriggers = [
+  satelliteConnectedTrigger,
+  satelliteDisconnectedTrigger,
+  satelliteHeartbeatLostTrigger,
 ];

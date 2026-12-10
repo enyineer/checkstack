@@ -63,7 +63,6 @@ import {
   SLO_ENTITY_KIND,
   SloEntityStateSchema,
   createSloEntityRead,
-  deriveSloTriggerEvents,
   type SloEntityState,
 } from "./slo-entity";
 import { runDailySnapshotJob } from "./streak-calculator";
@@ -253,10 +252,6 @@ export default createBackendPlugin({
           kind: SLO_ENTITY_KIND,
           state: SloEntityStateSchema,
           read: (ids) => createSloEntityRead({ service, engine })(ids),
-        });
-        entityPoint.registerChangeDeriver({
-          kind: SLO_ENTITY_KIND,
-          derive: deriveSloTriggerEvents,
         });
         // Event-sourced history is NOT the live entity (§5): downtime events +
         // daily snapshots are append-only records, the budget/streak is the

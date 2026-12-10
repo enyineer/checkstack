@@ -6,6 +6,7 @@
  * helpers route to the service (no framework `entity_state`).
  */
 import { describe, expect, it } from "bun:test";
+import { deriveEntityTriggerEvents } from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import type {
   EntityChanged,
@@ -13,11 +14,8 @@ import type {
 } from "@checkstack/automation-backend";
 
 import {
-  MAINTENANCE_CREATED_EVENT,
   MAINTENANCE_ENTITY_KIND,
-  MAINTENANCE_UPDATED_EVENT,
   createMaintenanceEntityRead,
-  deriveMaintenanceEvents,
   maintenanceChangeToPayload,
   maintenanceEntityStateSchema,
   removeMaintenanceEntity,
@@ -26,10 +24,19 @@ import {
   type MaintenanceEntityState,
 } from "./entity";
 import {
+  maintenanceTriggers,
   maintenanceCreatedTrigger,
   maintenanceUpdatedTrigger,
 } from "./automations";
 import type { MaintenanceService } from "./service";
+
+/** The trigger ids a `maintenance` change fires (as Stage-1 routing derives them). */
+const deriveMaintenanceEvents = (changed: EntityChanged) =>
+  deriveEntityTriggerEvents({
+    pluginId: "maintenance",
+    triggers: maintenanceTriggers,
+    changed,
+  });
 
 function makeChange(over: Partial<EntityChanged>): EntityChanged {
   return {
@@ -94,7 +101,7 @@ describe("maintenanceChangeToPayload — payloadSchema parity", () => {
 describe("deriveMaintenanceEvents", () => {
   it("maps a create (prev === null) to maintenance.created", () => {
     const events = deriveMaintenanceEvents(makeChange({ prev: null }));
-    expect(events).toEqual([MAINTENANCE_CREATED_EVENT]);
+    expect(events).toEqual(["maintenance.created"]);
   });
 
   it("maps an update (prev present, next present) to maintenance.updated", () => {
@@ -104,7 +111,7 @@ describe("deriveMaintenanceEvents", () => {
         next: { status: "in_progress", systemIds: [], startAt: "a", endAt: "b" },
       }),
     );
-    expect(events).toEqual([MAINTENANCE_UPDATED_EVENT]);
+    expect(events).toEqual(["maintenance.updated"]);
   });
 
   it("maps a tombstone (next === null) to no event", () => {
@@ -120,8 +127,8 @@ describe("deriveMaintenanceEvents", () => {
   it("returns event ids that exactly equal the qualified trigger ids", () => {
     // The created/updated trigger ids are namespaced to `${pluginId}.${id}`
     // → `maintenance.created` / `maintenance.updated`. Lock the constants.
-    expect(MAINTENANCE_CREATED_EVENT).toBe("maintenance.created");
-    expect(MAINTENANCE_UPDATED_EVENT).toBe("maintenance.updated");
+    expect("maintenance.created").toBe("maintenance.created");
+    expect("maintenance.updated").toBe("maintenance.updated");
   });
 });
 

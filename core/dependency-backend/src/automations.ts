@@ -31,7 +31,7 @@ import type {
 import {
   dryRunPlan,
   dryRunProblems,
-  makeEntityDrivenTriggerSetup,
+  defineEntityTrigger,
 } from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -86,28 +86,21 @@ const dependencyImpactPropagatedPayloadSchema = z.object({
 
 // ─── Triggers ──────────────────────────────────────────────────────────
 
-// These three triggers are ENTITY-DRIVEN (§10.5): the `dependency-edge`
-// entity's change deriver fires `dependency.created/.updated/.deleted` via
-// Stage-1 routing, so they no longer subscribe to a hook. A no-op `setup`
-// keeps them in the editor's trigger catalog without re-introducing a hook.
-export const dependencyCreatedTrigger: TriggerDefinition<
-  z.infer<typeof dependencyCreatedPayloadSchema>
-> = {
+// These three triggers are ENTITY-DRIVEN: declared on the `dependency-edge`
+// entity (see `dependency-entity.ts`) and fired by its changes
+// (`dependency.created/.updated/.deleted`).
+export const dependencyCreatedTrigger = defineEntityTrigger({
   id: "created",
   label: "Dependency created",
   description: "Fires when a new dependency edge is added between two systems",
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyCreatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof dependencyCreatedPayloadSchema>
-  >(),
   contextKey: (p) => p.dependencyId,
-};
+  when: (changed) => changed.prev === null && changed.next !== null,
+});
 
-export const dependencyUpdatedTrigger: TriggerDefinition<
-  z.infer<typeof dependencyUpdatedPayloadSchema>
-> = {
+export const dependencyUpdatedTrigger = defineEntityTrigger({
   id: "updated",
   label: "Dependency updated",
   description:
@@ -115,26 +108,20 @@ export const dependencyUpdatedTrigger: TriggerDefinition<
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyUpdatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof dependencyUpdatedPayloadSchema>
-  >(),
   contextKey: (p) => p.dependencyId,
-};
+  when: (changed) => changed.prev !== null && changed.next !== null,
+});
 
-export const dependencyDeletedTrigger: TriggerDefinition<
-  z.infer<typeof dependencyDeletedPayloadSchema>
-> = {
+export const dependencyDeletedTrigger = defineEntityTrigger({
   id: "deleted",
   label: "Dependency deleted",
   description: "Fires when a dependency edge is removed",
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyDeletedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof dependencyDeletedPayloadSchema>
-  >(),
   contextKey: (p) => p.dependencyId,
-};
+  when: (changed) => changed.next === null,
+});
 
 export const dependencyImpactPropagatedTrigger: TriggerDefinition<
   z.infer<typeof dependencyImpactPropagatedPayloadSchema>
@@ -150,10 +137,15 @@ export const dependencyImpactPropagatedTrigger: TriggerDefinition<
   contextKey: (p) => p.sourceSystemId,
 };
 
+/** The triggers the `dependency-edge` entity fires, in declaration order. */
+export const dependencyEntityTriggers = [
+  dependencyCreatedTrigger,
+  dependencyUpdatedTrigger,
+  dependencyDeletedTrigger,
+];
+
+/** The hook-backed dependency triggers (registered directly, not entity-driven). */
 export const dependencyTriggers: TriggerDefinition<unknown>[] = [
-  dependencyCreatedTrigger as TriggerDefinition<unknown>,
-  dependencyUpdatedTrigger as TriggerDefinition<unknown>,
-  dependencyDeletedTrigger as TriggerDefinition<unknown>,
   dependencyImpactPropagatedTrigger as TriggerDefinition<unknown>,
 ];
 
