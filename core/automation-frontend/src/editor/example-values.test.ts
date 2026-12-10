@@ -3,6 +3,7 @@ import type { TriggerInfo } from "@checkstack/automation-common";
 import type { VariableNode } from "@checkstack/ui";
 import {
   attachExamples,
+  exampleShortLabel,
   formatExample,
   lookupExample,
   resolveExampleValues,
@@ -81,6 +82,23 @@ describe("resolveExampleValues", () => {
     });
     expect(result?.label).toContain("from last run at");
     expect(result?.trigger.payload).toEqual({ severity: "low" });
+  });
+
+  it("labels a picked run as such", () => {
+    const result = resolveExampleValues({
+      result: {
+        source: "run",
+        runAt: new Date("2026-01-01T10:00:00Z"),
+        runId: "run-1",
+        trigger: { event: "e", payload: { severity: "high" } },
+        artifacts: {},
+      },
+      events: ["incident.created"],
+      triggers,
+    });
+    expect(result?.kind).toBe("run");
+    expect(result?.label).toContain("from run at");
+    expect(result && exampleShortLabel({ values: result })).toBe("picked run");
   });
 
   it("falls back to the schema and says so", () => {

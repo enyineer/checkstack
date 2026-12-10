@@ -30,6 +30,7 @@ import type { z } from "zod";
 import * as schema from "../schema";
 import { AnomalyService, anomalyAssignmentKey } from "../service";
 import { evaluateDrift, loadExistingDriftRows } from "../drift-evaluator";
+import type { AnomalyEntityWriter } from "../anomaly-entity";
 import type { AnomalyCacheInvalidator } from "../router-cache";
 
 /** Minimum data points required before any baseline is persisted (cold start). */
@@ -46,6 +47,7 @@ export function createBaselineAnalyzerJob({
   notificationClient,
   collectorRegistry,
   routerCache,
+  entityWriter,
 }: {
   db: SafeDatabase<typeof schema>;
   cache: CacheProvider;
@@ -57,6 +59,8 @@ export function createBaselineAnalyzerJob({
   collectorRegistry: CollectorRegistry;
   /** Dropped by the drift evaluator after every anomaly-row write. */
   routerCache?: AnomalyCacheInvalidator;
+  /** Routes drift writes that change the `anomaly` entity through it. */
+  entityWriter?: AnomalyEntityWriter;
 }): JobDefinition {
   const anomalyService = new AnomalyService(db);
 
@@ -357,6 +361,7 @@ export function createBaselineAnalyzerJob({
               templateConfig,
               assignmentConfig,
               existingDriftRows,
+              entityWriter,
             });
           }
         }

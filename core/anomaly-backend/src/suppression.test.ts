@@ -125,6 +125,24 @@ describe("AnomalyService.suppressAnomaly", () => {
     expect(db._updateCalls[0].suppressedAt).toBeInstanceOf(Date);
   });
 
+  test("routes the suppression through the entity writer", async () => {
+    const db = createMockDb({ storedRow: confirmedRow });
+    const writes: string[] = [];
+    const service = new AnomalyService(db as never, {
+      write: async ({ id, apply }) => {
+        writes.push(id);
+        await apply();
+      },
+      remove: async ({ apply }) => apply(),
+    });
+
+    await service.suppressAnomaly({ anomalyId: "a1", systemId: "sys-A" });
+    await service.unsuppressAnomaly({ anomalyId: "a1", systemId: "sys-A" });
+
+    expect(writes).toEqual(["a1", "a1"]);
+    expect(db._updateCalls.length).toBe(2);
+  });
+
   test("stores null suppressedValue for a non-numeric observed value", async () => {
     const db = createMockDb({
       storedRow: {

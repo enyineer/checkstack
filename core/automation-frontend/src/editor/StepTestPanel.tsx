@@ -14,7 +14,7 @@ import {
   Label,
   Textarea,
 } from "@checkstack/ui";
-import { useAutomationRegistry } from "./registry-context";
+import { useAutomationRegistry, useExampleScope } from "./registry-context";
 import {
   describeStepTestResult,
   initialStepTestContextText,
@@ -31,8 +31,13 @@ export const StepTestPanel: React.FC<{
   supportsDryRun: boolean;
 }> = ({ action, supportsDryRun }) => {
   const client = usePluginClient(AutomationApi);
-  const { automationId, exampleScope } = useAutomationRegistry();
-  const [contextText, setContextText] = React.useState<string | undefined>();
+  const { automationId } = useAutomationRegistry();
+  // Seeded from the editor's shared example data (latest run, a picked run or
+  // the schema example); an edit is kept only while that choice stays.
+  const { scope: exampleScope, seedKey } = useExampleScope();
+  const [edited, setEdited] = React.useState<
+    { key: string; text: string } | undefined
+  >();
   const [result, setResult] = React.useState<StepTestResult | undefined>();
   const [confirming, setConfirming] = React.useState(false);
 
@@ -51,8 +56,9 @@ export const StepTestPanel: React.FC<{
   }
 
   const text =
-    contextText ??
-    initialStepTestContextText({ exampleScope, event: "" });
+    edited?.key === seedKey
+      ? edited.text
+      : initialStepTestContextText({ exampleScope, event: "" });
   const parsed = parseStepTestContext({ text });
 
   const run = ({ mode, confirm }: { mode: "preview" | "dryRun" | "execute"; confirm: boolean }) => {
@@ -79,7 +85,7 @@ export const StepTestPanel: React.FC<{
       <Textarea
         id="step-test-context"
         value={text}
-        onChange={(event) => setContextText(event.target.value)}
+        onChange={(event) => setEdited({ key: seedKey, text: event.target.value })}
         className="min-h-28 font-mono text-xs"
         spellCheck={false}
       />

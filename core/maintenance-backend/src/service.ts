@@ -187,6 +187,33 @@ export class MaintenanceService {
   }
 
   /**
+   * Ids of the IN-PROGRESS maintenances covering any of these systems, in one
+   * set-based query. Powers the automation outcome condition "System is in
+   * maintenance".
+   */
+  async listInProgressMaintenanceIdsForSystems(
+    systemIds: ReadonlyArray<string>,
+  ): Promise<string[]> {
+    if (systemIds.length === 0) return [];
+    const rows = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .selectDistinct({ id: maintenances.id })
+        .from(maintenances)
+        .innerJoin(
+          maintenanceSystems,
+          eq(maintenanceSystems.maintenanceId, maintenances.id),
+        )
+        .where(
+          and(
+            inArray(maintenanceSystems.systemId, [...new Set(systemIds)]),
+            eq(maintenances.status, "in_progress"),
+          ),
+        ),
+    );
+    return rows.map((row) => row.id);
+  }
+
+  /**
    * List maintenances with optional filters
    */
   async listMaintenances(filters?: MaintenanceListFilters & {

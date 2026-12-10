@@ -147,7 +147,7 @@ Actions run in order. If one fails, the run stops there, unless the step's **On 
 
 ## Control flow
 
-Steps are composed with blocks (the **Blocks** tab of **Add step**):
+Steps are composed with blocks (the **Building blocks** tab of **Add step**):
 
 - **Choose (if / else)**: branch; only the first matching branch runs.
 - **Parallel**: run several steps at once and wait for all of them.
@@ -166,6 +166,39 @@ A condition is a side-effect-free gate. It never performs I/O or changes state; 
 > [!IMPORTANT]
 > Model a decision (such as "only if there is no open ticket") as a condition over a prior query action's result, not as an action that performs I/O. Keeping decisions side-effect-free is what makes a run safe to re-evaluate.
 
+## Outcome triggers and conditions
+
+An outcome is a purpose-built trigger over a target of systems, such as "System becomes unhealthy" for every system in the payments group. A state outcome is also a condition ("System is unhealthy"), so the same block answers "did it just happen?" and "is it true now?". This list is the reference for the outcomes the built-in plugins contribute; the id is what a stored or GitOps automation names.
+
+| Id | Trigger | Condition | Parameters | Targets |
+| --- | --- | --- | --- | --- |
+| `healthcheck.system_becomes_unhealthy` | System becomes unhealthy | System is unhealthy | `includeDegraded` (default `false`) | systems, groups, environments, teams |
+| `healthcheck.system_becomes_degraded` | System becomes degraded | System is degraded | - | systems, groups, environments, teams |
+| `healthcheck.system_recovers` | System recovers | System is healthy | - | systems, groups, environments, teams |
+| `incident.incident_opened` | Incident opened | - (event only) | `minSeverity` (default `minor`) | systems, groups, teams |
+| `incident.incident_open` | - (condition only) | System has an open incident | `minSeverity` (default `minor`) | systems, groups, teams |
+| `incident.incident_resolved` | Incident resolved | - | - | systems, groups, teams |
+| `maintenance.maintenance_starts` | Maintenance starts | System is in maintenance | - | systems, groups, teams |
+| `maintenance.maintenance_ends` | Maintenance ends | - | - | systems, groups, teams |
+| `slo.error_budget_below` | Error budget drops below X% | Error budget is below X% | `percent` 0-100 (default `25`) | systems, groups, teams |
+| `anomaly.anomaly_detected` | Anomaly detected | System has an active anomaly | `minSeverity`: `suspicious` or `confirmed` (default `confirmed`) | systems, groups, environments, teams |
+
+```yaml
+triggers:
+  - event: healthcheck.system_becomes_unhealthy
+    target:
+      groups: [grp_payments]
+      environments: [env_prod]
+    config: { includeDegraded: true }
+    for: { minutes: 5 }
+```
+
+- With an environment in the target, health and anomaly outcomes match only that environment's slice of a system, not the system as a whole.
+- A condition `for:` (held for at least a duration) works for every condition above except "Error budget is below X%", which changes continuously and has no "held since" time.
+- The SLO outcome is evaluated whenever the budget is recalculated: when downtime starts, ends or is reattributed, at the daily snapshot, and every 5 minutes for every objective with ongoing downtime. During a long outage the crossing is therefore reported within 5 minutes of the budget falling below the threshold. The first evaluation of a new objective only records its starting budget.
+- `incident.incident_open` is a condition only. To react when an incident is opened, use the `incident.incident_opened` trigger.
+- A suppressed anomaly does not count as active.
+
 ## Who an automation runs as
 
 Every automation runs as a **service account**: an application identity with its own permissions, not your account. This is the platform's main safety boundary for automations.
@@ -174,6 +207,7 @@ Every automation runs as a **service account**: an application identity with its
 - You can only choose a service account whose permissions are a **subset of your own**. You can never grant an automation more authority than you hold.
 - The same check applies when you change the **actions or triggers** of an automation that already runs as a service account: you can only rewrite what it does if you could have chosen that account yourself. Renaming, regrouping, or enabling and disabling it does not need this.
 - Referencing a secret (`${{ secrets.NAME }}`, or a script action's secret-to-env mapping) that the automation did not already use requires the global automation manage permission or the **Reference secrets in configurations you author** (`secrets.secret-reference.operate`) permission.
+- Credential fields of a step (such as the bearer token, Basic password or auth header value of **Send webhook**) accept either a typed value or a `${{ secrets.NAME }}` reference. A typed value is moved into encrypted storage when you save and is never shown again: the editor, the API and the assistant only see an opaque placeholder, and saving without touching the field keeps it. A reference is resolved right before the step runs. Neither appears in run output, dry runs or **Test this step** results, and a reference that cannot be resolved fails the step instead of sending the reference text.
 - Individual actions require specific permissions. An integration action like "create a Jira issue" needs that capability granted to the service account's role, and the platform checks this before the action runs (and again when the assistant proposes the automation), so a missing permission shows up as a clear error rather than a first-run failure.
 
 If more than one service account qualifies, you choose which to use. See [API keys and service accounts](/checkstack/user-guide/reference/api-keys/) for creating and granting them.
@@ -199,7 +233,7 @@ With `concurrency_scope: context_key` the mode applies per context (per system, 
 
 ## Build, test, and debug
 
-**Start from a template.** **New automation** on the Automations page opens the **Templates** tab (`/automations/templates`), a gallery of ready-made automations (for example *Mirror Jira issues as incidents* or *Page on-call on sustained degradation*). Picking one opens it in the editor with placeholders to fill in. Nothing is saved until you click **Save**. **Start blank** opens an empty editor.
+**Start from a template.** **New automation** on the Automations page opens the **Templates** tab (`/automations/templates`), a gallery of ready-made automations (for example *Mirror Jira issues as incidents* or *Open an incident when a system stays down*). Picking one opens it in the editor with placeholders to fill in, including the systems an outcome trigger watches (its target). Nothing is saved until you click **Save**. Templates cover what Checkstack does not do on its own; to be told about health changes, incidents or maintenance, subscribe to [notifications](/checkstack/user-guide/concepts/notifications/) instead. **Start blank** opens an empty editor.
 
 **Start from the empty state.** With no automations yet, the list offers three ways in: **Start from a template**, **Describe it to the assistant** (for example *When a critical incident is created, open a Jira issue and notify the on-call channel*), or **Start blank**. The editor reads top to bottom as the sentence it builds: **Triggers (when)**, **Conditions (if)**, **Actions (then)**.
 
@@ -207,15 +241,27 @@ With `concurrency_scope: context_key` the mode applies per context (per system, 
 
 **Pick fields instead of typing paths.** In a trigger filter, press the field box to open the list of fields the event really carries. Each field shows its type and an **Example** value, so `trigger.payload.status` reads as `"open"` rather than a bare path. In a free-form condition, the **fx** button opens the same variables as a tree.
 
-**Check a filter before you save.** Under a trigger filter, **Test with a sample event** shows an example payload built from the event's fields. Edit it and the editor tells you at once whether the trigger would fire. Nothing runs and nothing is sent. Conditions are bare expressions, so if you paste `{{ }}` into one the field says so and offers **Remove them for me**.
+**Choose the example data.** Above the triggers of a saved automation, **Example data** sets the data every test tool in the editor starts from: the filter test, **Test this step**, the script test panel, and the example values in the **fx** picker and `{{` completion. Pick **Latest run** (the default), one of the automation's recent runs (listed by time and status), or **Schema example** for values built from the trigger's fields. A sentence next to the picker says where the values come from. Only this automation's own runs are offered, and fields that look like secrets are shown as `[redacted]`. If the run you picked is no longer stored, the editor says so and the tools use the schema example instead.
+
+**Check a filter before you save.** Under a trigger filter, **Test with a sample event** shows an example payload: the payload of the example run when that run was started by this trigger, otherwise one built from the event's fields. A line above the payload says which. Edit it and the editor tells you at once whether the trigger would fire. Nothing runs and nothing is sent. Conditions are bare expressions, so if you paste `{{ }}` into one the field says so and offers **Remove them for me**.
+
+**Add triggers, conditions and steps.** Every **Add** button opens the same dialog, on the tab that fits where you clicked. Under Triggers and Conditions it opens on **Outcomes**: the [outcomes](#outcome-triggers-and-conditions) of this instance grouped by domain and worded as what happens ("System becomes unhealthy") or, for a condition, as what is true ("System is in maintenance"). Every raw event is under **Advanced: events** next to it, and the generic checks under **Conditions**. Under Actions it offers **Actions**, **Building blocks**, **Conditions** and **Outcomes** (a condition added there becomes a condition step that stops the run unless it holds). On the Outcomes tab you can pick systems, groups, environments or teams first in **About (optional)**: the list then shows only the outcomes that can target them, and the one you add starts with that target. The list on the left is grouped and searchable; the right side describes the highlighted item, what it asks you to set, and has an **Add** button. Start typing anywhere in the dialog to search, use the Up and Down arrow keys to move through the list, and press Enter to add. The new item opens in the editor panel straight away.
+
+**Set up an outcome.** An outcome trigger reads as a sentence: **When** [the systems you pick] → *System becomes unhealthy*, **Trigger when** **Each** (every system that changes starts its own run), **First** (once, when the first targeted system starts to hold) or **All** (once, when every targeted system holds). First and All are offered only for outcomes that hold over time. Below come the outcome's own settings, and **More options** holds the id, filter, dwell and rate. An outcome condition has the same target, its settings, **Passes if** **Any** or **All** of the targeted systems, and an optional minimum time the outcome must have held.
+
+**Pick a target.** The target picker shows what you picked as chips, grouped by kind. Switch between **Systems**, **Groups**, **Environments** and **Teams** (only the kinds the outcome supports), search, and click a result or press Enter to add or remove it; Up and Down move through the results. Environments are a scope, shown as **Limit to environments**: alone they select every system linked to them, with another kind they narrow it. **Exclude...** opens a second set of chips for what to leave out. A chip next to the picker updates as you edit, for example *Matches 14 systems · 2 hidden*: hidden systems exist but you cannot see them, and they never count for a run. Problems that would block saving are listed under the chips. The picker only offers what you can see.
+
+**Edit an item in the panel.** Click a trigger, condition or step to open its settings in a panel on the right, while the automation stays visible and scrollable on the left and the open row is highlighted. Drag the panel's left edge to make it wider or narrower, or focus the edge and use the Left and Right arrow keys; the editor remembers the width in this browser. A step inside a block (for example a step in a **Choose** branch) opens in the same panel with a breadcrumb such as *Choose > Branch 2 > Notify user*; use **Back** or a breadcrumb to go up. Press Escape or the close button to close the panel, and focus returns to the row. On a small screen the panel is a sheet at the bottom of the screen: drag its handle (or focus it and use the Up and Down arrow keys) to make it taller or shorter.
+
+**Undo and redo.** Use the arrow buttons next to **Visual** and **YAML**, or press Ctrl+Z (Cmd+Z on a Mac) to undo and Ctrl+Y or Ctrl+Shift+Z (Cmd+Shift+Z) to redo. The editor keeps the last 75 steps. A burst of typing in one field counts as one step, and switching between **Visual** and **YAML** is a step too. While you type in a text field or the YAML editor, the shortcuts undo your typing in that field instead, as usual; the buttons always undo the whole editor. Saving or reloading the automation starts a fresh history.
 
 **Edit visually or as YAML.** The editor has a **Visual** builder and a **YAML** tab that edit the same definition. A new draft starts calm: next to **Save** a neutral "things to finish before saving" list shows what is still missing, and fields only turn red after you edit and leave them. Press **Save** to reveal every problem at once (the list switches to "issues to fix", the affected cards get a red badge, and focus jumps to the first one).
 
 **Ask the assistant.** The chat [assistant](/checkstack/user-guide/) can propose an automation for you. It looks up real service accounts, connections, and integration fields before drafting, and validates the result, so you review a working automation on a confirm card. **Describe it to the assistant** on the empty state, and **Ask the assistant to change this** in the editor, open the Assistant panel with the prompt already typed (and, in the editor, your current draft attached as YAML). Nothing is sent until you press send.
 
-**See example values.** The **fx** picker and `{{` completion show an example next to each variable, and the picker names where they come from: *from last run at ...* for an automation that already ran (secret-looking values are shown as `[redacted]`), or *built from the trigger's schema (not real data)* for a new one.
+**See example values.** The **fx** picker and `{{` completion show an example next to each variable, and the picker names where they come from: *from last run at ...* for the latest run, *from run at ...* for a run you picked as example data (secret-looking values are shown as `[redacted]`), or *built from the trigger's schema (not real data)* for a new automation or the **Schema example** choice.
 
-**Test one step.** Open a step and use **Test this step** below its settings. It runs as the automation's service account against fake data you can edit (the trigger payload and earlier step outputs, pre-filled from the last run). **Preview inputs** shows exactly what the step would receive and runs nothing. **Dry run** simulates the step: it checks the target exists and that the service account may act on it, then shows a summary and the exact request, payload or before/after change the step would use. Nothing is written or sent, no external service is contacted, and secrets are hidden. Every step supports it except the script steps (**Run shell command** and **Run script**), which have their own test panel; the button is disabled for a step that cannot be simulated. **Run for real...** first shows the rendered inputs and asks you to confirm, because the step has real side effects. Save the automation first: the test needs its service account.
+**Test one step.** Open a step and use **Test this step** below its settings. It runs as the automation's service account against fake data you can edit (the trigger payload and earlier step outputs, pre-filled from the example data). Picking other example data replaces your edits with the new values. **Preview inputs** shows exactly what the step would receive and runs nothing. **Dry run** simulates the step: it checks the target exists and that the service account may act on it, then shows a summary and the exact request, payload or before/after change the step would use. Nothing is written or sent, no external service is contacted, and secrets are hidden. Every step supports it except the script steps (**Run shell command** and **Run script**), which have their own test panel; the button is disabled for a step that cannot be simulated. **Run for real...** first shows the rendered inputs and asks you to confirm, because the step has real side effects. Save the automation first: the test needs its service account.
 
 Steps with a dry run: Log message, Notify user, AI analysis (the model is not called), Update system metadata, Create / Resolve / Update status / Add update on an incident, Schedule / Update / Add update / Set system / Clear system maintenance, Send notification, Add / Remove dependency, Run now / Enable / Disable a health-check assignment, Send webhook, Post to Teams or Webex, and the Jira steps (create issue, transition, comment, search). Jira dry runs cannot check what only Jira knows (for example whether a transition is available on an issue), and the dry run says so.
 
@@ -226,12 +272,29 @@ Steps with a dry run: Log message, Notify user, AI analysis (the model is not ca
 
 **Debug.** The **Automations** list shows each automation's **Last run** (status and when), so a failing one stands out. **Runs** on an automation lists its runs, each labelled with its trigger and what it was about (*Jira issue lifecycle · OPS-42 · closed*). The **Runs** tab of the Automations page (`/automations/runs`) lists every automation's runs in one place, filterable by outcome, so you can find all failed runs at once. It needs the global automation read permission; team members use each automation's own **Runs**. A run's page shows:
 
-- a **What happened** panel: the run in plain words, with the trigger that fired, whether its filter matched (with the actual values), which condition stopped the run, and for each failed step the reason and a suggested fix. **Explain with the assistant** opens the assistant with the run as context, and **Check this event** re-checks the run's event against the automation's triggers,
+- a **What happened** panel: the run in plain words, with the trigger that fired, whether its filter matched (with the actual values), which condition stopped the run (part by part for structured conditions), and for each failed step the reason and a suggested fix. **Explain with the assistant** opens the assistant with the run as context, and **Check this event** re-checks the run's event against the automation's triggers,
 - the trigger payload it started with,
 - every step by name and position (*Resolve incident · Step 1 › branch 3 › step 1*) with its status, attempts, and error message,
 - the artifacts it produced.
 
-**It did not fire.** On an automation, **Check an event** tests an event against its triggers and conditions without running anything. It uses the automation's most recent real event (or an example built from the trigger's schema if it never ran), and you can paste another payload. It says which trigger accepts or rejects the event, and for a filter that does not match, which part fails and the value the event actually had. Dwell (`for`) and count windows depend on history, so they are named but not simulated.
+**Debug from a past run.** On a run's page, **Debug in editor** opens the automation's editor with that run selected as **Example data**, so the filter test, **Test this step**, the script test panel and the example values all use the data that run saw. Change a step, test it against the run, and save when it works. The button is shown only if you may edit the automation. The address carries the example data (`/automations/<automationId>?exampleRun=<runId>`, or `?exampleRun=schema` for the schema example, and nothing for the latest run). It follows the picker as you change it, so you can share or reload the editor and keep the same example data.
+
+**It did not fire.** On an automation, **Check an event** tests an event against its triggers and conditions without running anything. It uses the automation's most recent real event (or an example built from the trigger's schema if it never ran), and you can paste another payload. It says which trigger accepts or rejects the event, and for a filter or condition that does not match, which part fails and the value the event actually had. Dwell (`for`) and count windows depend on history, so they are named but not simulated. For an outcome trigger it lists the outcome steps first: whether the system is in the target and why, whether the outcome started to hold with the event, and for **First** / **All** how many targeted systems hold, with a row per system. **Check as a member** picks one system the trigger's target matches and checks the event the outcome would see for it, built from that system's current state and its last change.
+
+Structured conditions are explained part by part, in both **Check an event** and a run's **What happened** panel. An **all** / **any** / **not** group shows how many of its parts hold, with the parts indented beneath it, and every part shows its actual and expected value:
+
+- a **numeric** part shows the number it read and the range it needed (*above 500 and below 800*),
+- a **time** part shows the weekday and local time it used, the timezone, and which clock: the time the event happened for a recorded event, the current time for a pasted or example payload, and the time the step ran for a condition step,
+- a **system state** part shows the system's status and how long it has held it, against the status and duration it needed, and says where that health came from. A condition step that stops a run records exactly the values it read (the health of the systems it checks and the variables and step outputs it reads, skipping parts it never reached) and the moment it checked, so its explanation shows them as the step saw them, even after the run finished. Values under secret-looking names (token, password, API key, ...) are recorded as `[redacted]`; if that makes the condition hold on re-check, the explanation says so. For older runs without recorded values, a run that is still running or waiting is explained from its saved state, and a finished one from live health, read the same way a run reads it at start (the trigger's system plus `uses_state`); the part then says the run may have seen a different value. **Check an event** reads live health at the time of the check.
+
+```yaml
+conditions:
+  - or:
+      - numeric_state: { value: "trigger.payload.count", above: 10 }
+      - time: { after: "22:00", before: "06:00", timezone: "Europe/Berlin" }
+```
+
+For this condition, an event with `count: 4` at 15:30 Berlin time shows *At least one of these must hold* failing with *0 of 2 hold*, the numeric part with actual `4` and expected *above 10*, and the time part with actual *Tue 15:30 (Europe/Berlin)*.
 
 A template's placeholders (`REPLACE_...`) and other problems are listed next to **Save** as plain sentences, for example *Trigger 1: Project key: Replace the template placeholder REPLACE_PROJECT with a real value.*
 

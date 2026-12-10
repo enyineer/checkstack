@@ -297,6 +297,11 @@ export {
   type ConfigSecretChannel,
 } from "./config-secret-channel";
 export {
+  scanDestinationSecretScope,
+  dedupeDestinationSecretConflicts,
+  type DestinationSecretConflicts,
+} from "./destination-secret-conflicts";
+export {
   createSecretResolverService,
   type SecretResolverService,
 } from "./resolver-service";

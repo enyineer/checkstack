@@ -206,7 +206,29 @@ const schema = z.object({
 });
 ```
 
-Keep `summary` to one sentence and `example` to a value an author could paste. `docsPath` is relative to the docs root. The automation editor's own fields (triggers, conditions, templating, run as, concurrency) take their help from `AUTOMATION_FIELD_HELP` in `@checkstack/automation-common`, which is also rendered into the automation AI guidance section "Automation field reference".
+Keep `summary` to one sentence and `example` to a value an author could paste. `docsPath` is relative to the docs root. Help adds detail; it does not repeat the label or the `.describe()` text.
+
+Every field kind renders the button: text, textarea, secret, multi-type editor, picker (`x-options-resolver`, with or without the template toggle), enum, number, boolean, array and JSON record. Attach help to a non-string field with `configNumber` / `configBoolean`, or with `withConfigMeta` for an enum, array or record. Metadata set on an `.optional()` / `.default()` wrapper is merged over the inner schema's, so wrapping a helper that already returns a default (such as `requestTimeoutMs()`) keeps the help:
+
+```typescript
+import { configBoolean, requestTimeoutMs, withConfigMeta } from "@checkstack/backend-api";
+
+const schema = z.object({
+  method: withConfigMeta(z.enum(["POST", "PUT"]), {
+    "x-help": { summary: "The HTTP method the receiver expects." },
+  }).default("POST"),
+  dryRun: configBoolean({
+    "x-help": { summary: "Validate without sending anything." },
+  }).optional(),
+  timeout: withConfigMeta(requestTimeoutMs(), {
+    "x-help": { summary: "How long to wait for a response, in milliseconds." },
+  }),
+});
+```
+
+Apply `withConfigMeta` to a schema you own (a local one, or a `.describe()` copy of a shared enum), never to a shared schema instance: the metadata would then appear everywhere that instance is used.
+
+Automation actions use the same mechanism for their config fields, so the action form in the automation editor and the `automation.getCapabilitySchema` AI tool show the same help. The automation editor's own fields (triggers, conditions, templating, run as, concurrency) take their help from `AUTOMATION_FIELD_HELP` in `@checkstack/automation-common`, which is also rendered into the automation AI guidance section "Automation field reference".
 
 ### `{ "x-destination": true }` - Destination fields
 
@@ -479,10 +501,15 @@ The collector test context is `{ config, check?, system? }`, auto-seeded
 from the live collector config plus placeholder check / system metadata.
 
 **Load from run (replay).** The `ContextSampleEditor` accepts an optional
-`runPicker` slot. The automation editor fills it with a "Load from run"
-dropdown that calls `getRunScopeForReplay` to seed the sample context from
-a real run (trigger + persisted artifacts, plus variables / loop state
-when the run's durable scope snapshot is still present). Health-check
+`runPicker` slot. The automation editor fills it with its shared "Example
+data" picker (the same choice every editor test tool uses, kept in the
+registry context and preselected by `?exampleRun=<runId>`). For a picked
+run the panel calls `getRunScopeForReplay` to seed the sample context
+(trigger + persisted artifacts, plus variables / loop state when the run's
+durable scope snapshot is still present); otherwise it seeds from
+`getExampleScope` (latest run, or the schema example). Both procedures
+apply the same key redaction (`redactSensitive`), so every tool shows
+identical values for one run. Health-check
 executions do **not** persist the script / config / check / system that
 produced a result, so there is no health-check replay - auto-seed is the
 only context source for collector tests.

@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "ConfigSecretChannel": "interface",
+      "DestinationSecretConflicts": "interface",
       "EMPTY_MASKING_CONTEXT": "const",
       "InternalSecretsService": "interface",
       "MissingSecretIdError": "class",
@@ -27,6 +28,7 @@
       "createSecretAdminService": "function",
       "createSecretBackendRegistry": "function",
       "createSecretResolverService": "function",
+      "dedupeDestinationSecretConflicts": "function",
       "default": "const",
       "deleteScopeSecrets": "function",
       "extractScopeSecrets": "function",
@@ -36,6 +38,7 @@
       "pruneScopeSecrets": "function",
       "redactSecretFields": "function",
       "resolveSecretsBySchema": "function",
+      "scanDestinationSecretScope": "function",
       "secretBackendExtensionPoint": "const",
       "secretReferenceExtensionPoint": "const",
       "walkSecretFields": "function"

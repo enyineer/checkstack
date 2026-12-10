@@ -2,7 +2,8 @@ import type { JobSpec } from "@checkstack/backend-api";
 
 /**
  * Weekly SLO digest: every Monday 09:00 UTC, summarizes the previous week and
- * emits a hook integration channels (Slack, Teams, ...) deliver.
+ * emits the `slo.weekly.digest` hook (automations) and sends it to the "SLO
+ * digest" notification subscribers.
  *
  * Persisted strings are pinned: they predate the naming convention. Pinned by
  * `scripts/persisted-ids.test.ts`.
@@ -31,4 +32,18 @@ export const dailySnapshotJob = {
     group: "slo-snapshot-worker",
     jobId: "slo-daily-snapshot-run",
   },
+} satisfies JobSpec;
+
+/** How often objectives with an open downtime are re-evaluated, in seconds. */
+export const OPEN_DOWNTIME_BUDGET_INTERVAL_SECONDS = 5 * 60;
+
+/**
+ * Re-evaluates the error budget of every objective with an OPEN downtime
+ * event every 5 minutes and publishes it through the `slo` entity, so
+ * "Error budget drops below X%" fires within that interval of the crossing
+ * instead of when the outage ends. Runs once per tick cluster-wide.
+ */
+export const openDowntimeBudgetJob = {
+  id: "open-downtime-budget",
+  intervalSeconds: OPEN_DOWNTIME_BUDGET_INTERVAL_SECONDS,
 } satisfies JobSpec;

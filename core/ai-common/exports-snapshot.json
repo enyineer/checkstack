@@ -47,6 +47,8 @@
       "CapabilityEntrySchema": "const",
       "CapabilityFieldSummary": "type",
       "CapabilityFieldSummarySchema": "const",
+      "CapabilityOutcome": "type",
+      "CapabilityOutcomeSchema": "const",
       "CapabilityRole": "type",
       "CapabilityRoleSchema": "const",
       "ChatPageContext": "type",

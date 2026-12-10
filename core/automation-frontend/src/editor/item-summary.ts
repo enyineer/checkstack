@@ -26,6 +26,12 @@ import type {
 import { appendTemplateSegment } from "@checkstack/automation-common";
 import { actionKindOf } from "./action-helpers";
 import { kindOf } from "./condition-kind";
+import {
+  summarizeOutcomeCondition,
+  summarizeOutcomeTrigger,
+  type TargetNameLookup,
+} from "./outcomes.logic";
+import type { OutcomeCondition } from "@checkstack/automation-common";
 
 /** Collapse internal whitespace and clip to `max` chars with an ellipsis. */
 function clip(text: string, max = 80): string {
@@ -45,8 +51,28 @@ function localName(qualified: string): string {
  * One-line summary for a trigger's collapsed card: the event id, plus a hint
  * of the gating filter / dwell window when set. Returns `undefined` when there
  * is nothing meaningful to show beyond the title (no event picked yet).
+ *
+ * An outcome trigger (its registry entry is an outcome, or it carries a
+ * target) reads as a sentence: "When group payments -> System becomes
+ * unhealthy · trigger when: each".
  */
-export function summarizeTrigger(trigger: Trigger): string | undefined {
+export function summarizeTrigger(
+  trigger: Trigger,
+  {
+    outcomeLabel,
+    names,
+  }: {
+    outcomeLabel?: string;
+    /** Display names of target ids (shared lookup), for "group Payments". */
+    names?: TargetNameLookup;
+  } = {},
+): string | undefined {
+  if (outcomeLabel !== undefined || trigger.target !== undefined) {
+    return clip(
+      summarizeOutcomeTrigger({ trigger, label: outcomeLabel ?? trigger.event, names }),
+      120,
+    );
+  }
   const parts: string[] = [];
   // The id is what `choose` branches test (`trigger.id == 'opened'`), so show
   // it up front - otherwise that string has no visible anchor in the editor.
@@ -173,7 +199,18 @@ export function summarizeAction(action: ActionInput): string | undefined {
  * a child count. Always returns a non-empty string (a bare empty expression
  * reads as "empty expression").
  */
-export function summarizeCondition(condition: ConditionInput): string {
+export function summarizeCondition(
+  condition: ConditionInput,
+  {
+    outcomeLabel,
+    names,
+  }: {
+    /** Condition label of an outcome id ("System is in maintenance"). */
+    outcomeLabel?: (outcomeId: string) => string | undefined;
+    /** Display names of target ids (shared lookup). */
+    names?: TargetNameLookup;
+  } = {},
+): string {
   const kind = kindOf(condition);
   switch (kind) {
     case "expr": {
@@ -209,6 +246,17 @@ export function summarizeCondition(condition: ConditionInput): string {
       const s = (condition as { state: { entity: string; status: string } })
         .state;
       return clip(`${s.entity || "system"} is ${s.status}`);
+    }
+    case "outcome": {
+      const outcome = condition as OutcomeCondition;
+      return clip(
+        summarizeOutcomeCondition({
+          condition: outcome,
+          label: outcomeLabel?.(outcome.outcome.id),
+          names,
+        }),
+        120,
+      );
     }
   }
 }

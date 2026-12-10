@@ -12,9 +12,15 @@ export function explanationToText({
     lines.push(`- [${item.tone}] ${item.title}`);
     if (item.detail) lines.push(`  ${item.detail}`);
     for (const clause of item.clauses ?? []) {
+      const indent = "  ".repeat((clause.depth ?? 0) + 1);
+      const values = [
+        clause.actual === undefined ? undefined : `actual ${clause.actual}`,
+        clause.expected === undefined ? undefined : `expected ${clause.expected}`,
+      ].filter((v) => v !== undefined);
       lines.push(
-        `  ${clause.passed === false ? "fails" : clause.passed ? "holds" : "?"}: ${clause.expression}${clause.actual === undefined ? "" : ` (actual ${clause.actual})`}`,
+        `${indent}${clause.passed === false ? "fails" : clause.passed ? "holds" : "?"}: ${clause.expression}${values.length === 0 ? "" : ` (${values.join(", ")})`}`,
       );
+      if (clause.detail) lines.push(`${indent}  ${clause.detail}`);
     }
     if (item.suggestion) lines.push(`  try: ${item.suggestion}`);
   }

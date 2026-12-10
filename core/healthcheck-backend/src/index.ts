@@ -70,10 +70,14 @@ import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
   automationHealthStateExtensionPoint,
+  automationOutcomeExtensionPoint,
+  automationTemplateExtensionPoint,
   automationTriggerExtensionPoint,
   entityExtensionPoint,
   type EntityHandle,
 } from "@checkstack/automation-backend";
+import { healthCheckAutomationTemplates } from "./automation-templates";
+import { registerHealthOutcomes } from "./automation-outcomes";
 import {
   HEALTH_ENTITY_KIND,
   HealthEntityStateSchema,
@@ -210,6 +214,13 @@ export default createBackendPlugin({
         );
         for (const trigger of healthCheckTriggers) {
           automationTriggers.register(trigger);
+        }
+        // Ready-made automations for the template gallery.
+        const automationTemplates = env.getExtensionPoint(
+          automationTemplateExtensionPoint,
+        );
+        for (const template of healthCheckAutomationTemplates) {
+          automationTemplates.register(template);
         }
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
@@ -359,6 +370,22 @@ export default createBackendPlugin({
         // Raw per-check samples + cursors are intentionally NON-reactive (§5):
         // a firehose of individual runs would melt the wake-index; the
         // aggregate is the entity.
+        // Outcome triggers / conditions over the `health` entity ("System
+        // becomes unhealthy", "System is degraded", ...).
+        registerHealthOutcomes({
+          outcomes: env.getExtensionPoint(automationOutcomeExtensionPoint),
+          deps: {
+            listEnabledAssignmentEnvironments: (systemIds) =>
+              service.listEnabledAssignmentEnvironments(systemIds),
+            resolveSystemEnvironmentIds: async ({ systemId }) => {
+              const environments =
+                await catalogClient.resolveSystemEnvironments({ systemId });
+              return environments.map((environment) => environment.id);
+            },
+            statusSince: ({ entityId }) =>
+              healthEntity.inStateSince(entityId, "status"),
+          },
+        });
         entityPoint.declareNonReactiveState({
           table: "health_check_runs",
           reason: "raw-sample",

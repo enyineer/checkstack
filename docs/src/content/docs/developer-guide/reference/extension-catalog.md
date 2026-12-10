@@ -129,6 +129,8 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - `automation.entity` (`@checkstack/automation-backend`): Define reactive entity kinds and subscribe to entity changes, the typed path to the automation engine's reactive state.
 - `automation.filter` (`@checkstack/automation-backend`): Register a pure template filter usable in automation templates and conditions.
 - `automation.healthState` (`@checkstack/automation-backend`): Supply the live health state that the automation sensing layer reads, so automation-backend needs no health-check import.
+- `automation.outcome` (`@checkstack/automation-backend`): Register an outcome trigger / condition over a target of systems.
+- `automation.targetProvider` (`@checkstack/automation-backend`): Register the provider of one automation target dimension.
 - `automation.template` (`@checkstack/automation-backend`): Register a curated example-automation template operators can start from.
 - `automation.trigger` (`@checkstack/automation-backend`): Register an automation trigger, an entry point that fires automations when its underlying event arrives.
 

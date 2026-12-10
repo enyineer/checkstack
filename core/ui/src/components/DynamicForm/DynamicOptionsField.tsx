@@ -10,7 +10,7 @@ import {
   DialogTitle,
   DialogDescription,
   Input,
-  Label,
+  LabelWithHelp,
   Select,
   SelectContent,
   SelectItem,
@@ -32,6 +32,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   id,
   label,
   description,
+  help,
   value,
   isRequired,
   resolverName,
@@ -157,9 +158,9 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   const cleanDesc = getCleanDescription(description);
   const header = hideHeader ? undefined : (
     <div>
-      <Label htmlFor={id}>
+      <LabelWithHelp htmlFor={id} help={help} subject={label}>
         {label} {isRequired && "*"}
-      </Label>
+      </LabelWithHelp>
       {cleanDesc && (
         <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
       )}

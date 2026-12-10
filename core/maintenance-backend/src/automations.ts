@@ -24,7 +24,14 @@
  */
 import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
-import { configString, Versioned } from "@checkstack/backend-api";
+import {
+  configBoolean,
+  configNumber,
+  configString,
+  Versioned,
+  withConfigMeta,
+  type PlainConfigMeta,
+} from "@checkstack/backend-api";
 import {
   CATALOG_SYSTEM_OPTIONS_RESOLVER,
   CatalogApi,
@@ -133,16 +140,44 @@ function mutationOpts(args: {
 
 // ─── Action configs ────────────────────────────────────────────────────
 
+type FieldHelp = NonNullable<PlainConfigMeta["x-help"]>;
+
 /** A system picker (with template fallback) for maintenance targets. */
-const systemIdField = () =>
+const systemIdField = ({ help }: { help?: FieldHelp } = {}) =>
   configString({
     "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
     "x-searchable": true,
+    ...(help ? { "x-help": help } : {}),
   }).max(200);
+
+const SYSTEMS_HELP: FieldHelp = {
+  summary: "The systems under maintenance. Add at least one.",
+  details:
+    "Each row is one system: pick it or use a template such as {{ trigger.payload.systemId }}. A single row cannot hold a list of ids.",
+};
+
+const TIMESTAMP_HELP: FieldHelp = {
+  summary: "A date and time in ISO 8601 format with a timezone.",
+  details:
+    "Write the offset or Z for UTC; a time without one is read in the server's timezone. A template can take the time from the event.",
+  example: "2026-07-01T22:00:00Z",
+};
+
+const SUPPRESS_HELP: FieldHelp = {
+  summary: "Stop health-change alerts for these systems during the window.",
+  details:
+    "Planned work makes checks fail on purpose, so this avoids alerting people about it. Alerts resume when the window ends.",
+};
 
 const maintenanceIdField = configString({
   "x-options-resolver": MAINTENANCE_OPTIONS_RESOLVER,
   "x-searchable": true,
+  "x-help": {
+    summary: "The maintenance window to change.",
+    details:
+      "Pick one, or use a template to change the window an earlier step created or the event is about.",
+    example: "{{ artifacts.plan.window.maintenanceId }}",
+  },
 })
   .min(1)
   .max(200)
@@ -152,19 +187,27 @@ const maintenanceIdField = configString({
 const createConfigSchema = z.object({
   title: z.string().min(1).max(200).describe("Maintenance title shown on the status page"),
   description: z.string().max(10_000).optional().describe("What is being done and what is affected"),
-  systemIds: z
-    .array(systemIdField().describe("A system in maintenance"))
-    .min(1)
-    .max(500)
+  systemIds: withConfigMeta(
+    z
+      .array(systemIdField().describe("A system in maintenance"))
+      .min(1)
+      .max(500),
+    { "x-help": SYSTEMS_HELP },
+  )
     .describe("The systems under maintenance")
     .meta({ title: "Systems" }),
-  startAt: z
-    .string()
+  startAt: configString({ "x-help": TIMESTAMP_HELP })
     .max(64)
     .describe("ISO timestamp when the window starts"),
-  endAt: z.string().max(64).describe("ISO timestamp when the window ends"),
-  suppressNotifications: z
-    .boolean()
+  endAt: configString({
+    "x-help": {
+      ...TIMESTAMP_HELP,
+      details: `${TIMESTAMP_HELP.details} It must be after the start.`,
+    },
+  })
+    .max(64)
+    .describe("ISO timestamp when the window ends"),
+  suppressNotifications: configBoolean({ "x-help": SUPPRESS_HELP })
     .optional()
     .default(false)
     .describe("Silence health-change notifications for these systems during the window"),
@@ -174,50 +217,98 @@ const updateConfigSchema = z.object({
   maintenanceId: maintenanceIdField,
   title: z.string().max(200).optional().describe("New title (leave empty to keep)"),
   description: z.string().max(10_000).optional().describe("New description (leave empty to keep)"),
-  systemIds: z
-    .array(systemIdField().describe("A system in maintenance"))
-    .max(500)
+  systemIds: withConfigMeta(
+    z.array(systemIdField().describe("A system in maintenance")).max(500),
+    {
+      "x-help": {
+        summary: "Replaces the whole list of systems. Leave empty to keep it.",
+        details:
+          "The list you enter is the new full list, so include the systems that should stay in maintenance too.",
+      },
+    },
+  )
     .optional()
     .describe("Replace the affected systems (leave empty to keep)")
     .meta({ title: "Systems" }),
-  startAt: z.string().max(64).optional().describe("New start, ISO timestamp (leave empty to keep)"),
-  endAt: z.string().max(64).optional().describe("New end, ISO timestamp (leave empty to keep)"),
-  suppressNotifications: z
-    .boolean()
+  startAt: configString({ "x-help": TIMESTAMP_HELP })
+    .max(64)
+    .optional()
+    .describe("New start, ISO timestamp (leave empty to keep)"),
+  endAt: configString({ "x-help": TIMESTAMP_HELP })
+    .max(64)
+    .optional()
+    .describe("New end, ISO timestamp (leave empty to keep)"),
+  suppressNotifications: configBoolean({ "x-help": SUPPRESS_HELP })
     .optional()
     .describe("Silence health-change notifications for these systems during the window"),
 });
 
 const addUpdateConfigSchema = z.object({
   maintenanceId: maintenanceIdField,
-  message: z.string().min(1).max(10_000).describe("The update to post on the maintenance timeline"),
-  statusChange: MaintenanceStatusEnum.optional().describe(
-    "Optionally move the maintenance to this status with the update",
-  ),
+  message: configString({
+    "x-help": {
+      summary: "The text of the timeline update readers see on the status page.",
+      example: "Database migration is 50% done; still on schedule.",
+    },
+  })
+    .min(1)
+    .max(10_000)
+    .describe("The update to post on the maintenance timeline"),
+  statusChange: withConfigMeta(
+    MaintenanceStatusEnum.describe(
+      "Optionally move the maintenance to this status with the update",
+    ),
+    {
+      "x-help": {
+        summary: "Also move the window to this status. Leave empty to keep the current one.",
+        details:
+          "in_progress starts it now, completed ends it early and cancelled calls it off.",
+        example: "completed",
+      },
+    },
+  ).optional(),
 });
 
 const setSystemConfigSchema = z.object({
-  systemId: systemIdField()
+  systemId: systemIdField({
+    help: {
+      summary: "The system to put into maintenance from now on.",
+      details: "Pick a system or use a template to park the system from the event.",
+      example: "{{ trigger.payload.systemId }}",
+    },
+  })
     .min(1)
     .describe("The system to put into maintenance")
     .meta({ title: "System" }),
   title: z.string().max(200).optional().describe("Maintenance title (a generic one is used if empty)"),
   description: z.string().max(10_000).optional().describe("What is being done"),
-  durationMinutes: z
-    .number()
+  durationMinutes: configNumber({
+    "x-help": {
+      summary: "How long the window lasts, starting now.",
+      details:
+        "Give a safe upper bound: the window ends by itself, and a clear-maintenance step can end it earlier.",
+      example: "60",
+    },
+  })
     .int()
     .min(1)
     .max(30 * 24 * 60)
     .describe("Window length in minutes (1 min – 30 days)"),
-  suppressNotifications: z
-    .boolean()
+  suppressNotifications: configBoolean({ "x-help": SUPPRESS_HELP })
     .optional()
     .default(false)
     .describe("Silence health-change notifications for the system during the window"),
 });
 
 const clearSystemConfigSchema = z.object({
-  systemId: systemIdField()
+  systemId: systemIdField({
+    help: {
+      summary: "The system to take out of maintenance.",
+      details:
+        "Every active or scheduled window that covers this system is closed, including ones people created by hand.",
+      example: "{{ trigger.payload.systemId }}",
+    },
+  })
     .min(1)
     .describe("The system whose active maintenance to end")
     .meta({ title: "System" }),

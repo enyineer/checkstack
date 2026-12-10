@@ -26,6 +26,9 @@ import {
 } from "@checkstack/automation-common";
 import type { ActionRegistry } from "./action-registry";
 import type { TriggerRegistry } from "./trigger-registry";
+import { collectOutcomeConditionIssues } from "./outcomes/outcome-condition-validation";
+import type { OutcomeConditionDeps } from "./outcomes/outcome-conditions";
+import { collectOutcomeTriggerIssues } from "./outcomes/outcome-trigger-validation";
 
 export interface DefinitionIssue {
   path: Array<string | number>;
@@ -55,6 +58,11 @@ export interface ValidateDefinitionDeps {
    * the structural-only editor dry-run), the connectionId check is skipped.
    */
   connectionLookup?: IntegrationConnectionLookup;
+  /**
+   * Outcome + target-provider registries for validating outcome conditions.
+   * Absent: every outcome condition is reported as not checkable here.
+   */
+  outcomes?: OutcomeConditionDeps;
 }
 
 /**
@@ -79,6 +87,21 @@ export async function collectDefinitionIssues(
 
   const issues: DefinitionIssue[] = [];
   await validateTriggers(parsed.data, deps, issues);
+  // Outcome conditions: outcome id, target dimensions, `for`, params
+  // (outcome-condition-validation.ts).
+  const outcomeConditionIssues = await collectOutcomeConditionIssues({
+    definition: parsed.data,
+    outcomes: deps.outcomes,
+  });
+  // Outcome triggers: target required / forbidden, behavior vs shape,
+  // dimension support (outcome-trigger-validation.ts).
+  issues.push(
+    ...collectOutcomeTriggerIssues({
+      definition: parsed.data,
+      triggerRegistry: deps.triggerRegistry,
+    }),
+    ...outcomeConditionIssues,
+  );
   await validateActionList(parsed.data.actions, ["actions"], deps, issues);
   validateActionIds(parsed.data.actions, ["actions"], deps, issues);
   validateArtifactWiring(parsed.data, deps, issues);
@@ -838,9 +861,56 @@ async function validateAction(
     return;
   }
 
-  // delay / variables / condition / stop / wait_for_trigger carry no
-  // provider config to deep-validate — their structure is already fully
-  // covered by AutomationDefinitionSchema.
+  if ("wait_for_trigger" in action) {
+    issues.push(
+      ...waitForTriggerIssues({
+        event: action.wait_for_trigger.event,
+        path: [...path, "wait_for_trigger", "event"],
+        triggerRegistry: deps.triggerRegistry,
+      }),
+    );
+    return;
+  }
+
+  // delay / variables / condition / stop carry no provider config to
+  // deep-validate — their structure is already fully covered by
+  // AutomationDefinitionSchema.
+}
+
+/**
+ * A `wait_for_trigger` can only ever resume on an event some trigger fires:
+ * an unknown event id waits until its timeout, and an OUTCOME id is not an
+ * event at all (its edge is decided per automation by the outcome gate), so
+ * neither may be saved. Wait for an outcome with `wait_until` on an outcome
+ * condition instead.
+ */
+export function waitForTriggerIssues({
+  event,
+  path,
+  triggerRegistry,
+}: {
+  event: string;
+  path: Array<string | number>;
+  triggerRegistry: Pick<TriggerRegistry, "getTrigger">;
+}): DefinitionIssue[] {
+  const registered = triggerRegistry.getTrigger(event);
+  if (!registered) {
+    return [
+      {
+        path,
+        message: `Unknown trigger "${event}": this step would only ever end by its timeout. Pick a trigger from the list.`,
+      },
+    ];
+  }
+  if (registered.outcome) {
+    return [
+      {
+        path,
+        message: `"${event}" is an outcome, which a "Wait for trigger" step cannot wait for. Use a "Wait until" step with an outcome condition instead.`,
+      },
+    ];
+  }
+  return [];
 }
 
 /**

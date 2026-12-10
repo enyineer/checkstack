@@ -1,0 +1,135 @@
+import { describe, expect, it } from "bun:test";
+import { createOutcomeRegistry } from "@checkstack/automation-backend/src/outcomes/outcome-registry";
+import type { EntityChanged } from "@checkstack/automation-backend";
+import {
+  createIncidentOpenOutcome,
+  createIncidentOpenedOutcome,
+  createIncidentResolvedOutcome,
+  registerIncidentOutcomes,
+  type IncidentOutcomeDeps,
+} from "./automation-outcomes";
+import type { IncidentEntityState } from "./incident-entity";
+
+const state = (
+  overrides: Partial<IncidentEntityState> = {},
+): IncidentEntityState => ({
+  status: "investigating",
+  severity: "major",
+  systemIds: ["sys-1", "sys-2"],
+  ...overrides,
+});
+
+const change = (
+  prev: Record<string, unknown> | null,
+  next: Record<string, unknown> | null,
+): EntityChanged => ({
+  kind: "incident",
+  id: "inc-1",
+  prev,
+  next,
+  delta: next ?? {},
+  changedFields: Object.keys(next ?? {}),
+  actor: { type: "system", id: "system" },
+  occurredAt: new Date().toISOString(),
+});
+
+function fakeDeps(since?: Date): IncidentOutcomeDeps & { asked: string[][] } {
+  const asked: string[][] = [];
+  return {
+    asked,
+    listOpenIncidentIdsForSystems: async (systemIds) => {
+      asked.push([...systemIds]);
+      return systemIds.includes("sys-1") ? ["inc-1"] : [];
+    },
+    openAtSeveritySince: async () => since,
+  };
+}
+
+describe("incident outcomes", () => {
+  it("anchors an incident to every affected system", () => {
+    const outcome = createIncidentOpenedOutcome();
+    expect(outcome.anchor({ entityId: "inc-1", state: state() })).toEqual({
+      systemIds: ["sys-1", "sys-2"],
+    });
+  });
+
+  it("incident opened matches only a create at or above the severity", () => {
+    const outcome = createIncidentOpenedOutcome();
+    const created = change(null, state({ severity: "major" }));
+    expect(outcome.matches({ changed: created, params: { minSeverity: "minor" } })).toBe(true);
+    expect(outcome.matches({ changed: created, params: { minSeverity: "major" } })).toBe(true);
+    expect(outcome.matches({ changed: created, params: { minSeverity: "critical" } })).toBe(false);
+    const update = change(state(), state({ status: "fixing" }));
+    expect(outcome.matches({ changed: update, params: { minSeverity: "minor" } })).toBe(false);
+    const createdResolved = change(null, state({ status: "resolved" }));
+    expect(
+      outcome.matches({ changed: createdResolved, params: { minSeverity: "minor" } }),
+    ).toBe(false);
+    expect(outcome.params?.schema.parse({})).toEqual({ minSeverity: "minor" });
+  });
+
+  it("incident is open holds while unresolved at the severity", () => {
+    const outcome = createIncidentOpenOutcome(fakeDeps());
+    expect(outcome.holds({ state: state(), params: { minSeverity: "major" } })).toBe(true);
+    expect(
+      outcome.holds({ state: state({ severity: "minor" }), params: { minSeverity: "major" } }),
+    ).toBe(false);
+    expect(
+      outcome.holds({ state: state({ status: "resolved" }), params: { minSeverity: "minor" } }),
+    ).toBe(false);
+    expect(outcome.conditionLabel).toBe("System has an open incident");
+    expect(outcome.conditionOnly).toBe(true);
+  });
+
+  it("incident is open lists the open incidents on the target systems", async () => {
+    const deps = fakeDeps();
+    const outcome = createIncidentOpenOutcome(deps);
+    expect(await outcome.instancesFor?.({ systemIds: ["sys-1", "sys-9"] })).toEqual([
+      "inc-1",
+    ]);
+    expect(deps.asked).toEqual([["sys-1", "sys-9"]]);
+  });
+
+  it("heldSince is the open-at-severity time only while it holds", async () => {
+    const since = new Date("2026-12-01T00:00:00Z");
+    const outcome = createIncidentOpenOutcome(fakeDeps(since));
+    expect(
+      await outcome.heldSince?.({
+        entityId: "inc-1",
+        state: state(),
+        params: { minSeverity: "minor" },
+      }),
+    ).toEqual(since);
+    expect(
+      await outcome.heldSince?.({
+        entityId: "inc-1",
+        state: state({ status: "resolved" }),
+        params: { minSeverity: "minor" },
+      }),
+    ).toBeUndefined();
+  });
+
+  it("incident resolved holds on the resolved status", () => {
+    const outcome = createIncidentResolvedOutcome();
+    expect(outcome.holds({ state: state({ status: "resolved" }), params: undefined })).toBe(true);
+    expect(outcome.holds({ state: state(), params: undefined })).toBe(false);
+  });
+
+  it("registers through the outcome extension point and survives validation", () => {
+    const registry = createOutcomeRegistry();
+    registerIncidentOutcomes({
+      outcomes: {
+        register: (spec) => registry.register(spec, { pluginId: "incident" }),
+      },
+      deps: fakeDeps(),
+    });
+    expect(registry.validate({ knownEntityKinds: ["incident"] }).dropped).toEqual([]);
+    expect(registry.getOutcomes().map((o) => o.qualifiedId).toSorted()).toEqual([
+      "incident.incident_open",
+      "incident.incident_opened",
+      "incident.incident_resolved",
+    ]);
+    const open = registry.getOutcome("incident.incident_open");
+    expect(open?.shape === "state" && open.conditionOnly).toBe(true);
+  });
+});

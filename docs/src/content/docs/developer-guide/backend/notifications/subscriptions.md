@@ -341,6 +341,8 @@ React most plugins write - and only when sub-granularity is needed.
 |-------------------|----------|--------------------------------------|------------------|
 | `catalog.system`  | catalog  | `{ systemId, systemName }`           | `catalog.group`  |
 | `catalog.group`   | catalog  | `{ groupId, groupName }`             | —                |
+| `satellite.satellite` | satellite | `{ satelliteId, satelliteName }` | -                |
+| `slo.digest`      | slo      | `{ key, label }` (one resource, `all`) | -              |
 
 ## Existing subscription specs
 
@@ -356,3 +358,7 @@ React most plugins write - and only when sub-granularity is needed.
 | `healthcheck.group`   | healthcheck  | `catalog.group`  | —                   |
 | `dependency.system`   | dependency   | `catalog.system` | —                   |
 | `dependency.group`    | dependency   | `catalog.group`  | —                   |
+| `satellite.connection` | satellite   | `satellite.satellite` | -              |
+| `slo.digest`          | slo          | `slo.digest`     | -                   |
+
+A target with a single resource works as a global subscription: `slo.digest` has one resource (`all`, "All SLOs"), because the weekly digest summarizes every objective. slo-backend contributes an access resolver for it, so only holders of the global SLO read (or manage) rule can subscribe and receive it.

@@ -20,6 +20,7 @@ import { useAutomationRegistry, useVariableScope } from "./registry-context";
 import {
   describePreviewResult,
   evaluateFilterAgainstSample,
+  filterSampleFor,
   flattenSampleValues,
   sampleEventPayload,
 } from "./filter-preview.logic";
@@ -105,13 +106,21 @@ export const TriggerFilterField: React.FC<TriggerFilterFieldProps> = ({
     definition,
     path: ROOT_PATH,
   });
-  const { triggers } = useAutomationRegistry();
+  const { triggers, exampleScope } = useAutomationRegistry();
   const payloadSchema = triggers.find((t) => t.qualifiedId === event)
     ?.payloadSchema;
-  const samplePayload = React.useMemo(
-    () => sampleEventPayload(payloadSchema),
-    [payloadSchema],
+  // The editor's shared example data: the picked (or latest) run's payload
+  // when that run came from this trigger, else the schema example.
+  const sample = React.useMemo(
+    () =>
+      filterSampleFor({
+        event,
+        scope: exampleScope,
+        schemaPayload: sampleEventPayload(payloadSchema),
+      }),
+    [event, exampleScope, payloadSchema],
   );
+  const samplePayload = sample.payload;
   // Show an example value next to each payload field in the field picker, so
   // `trigger.payload.status` reads as `... e.g. "open"` instead of a bare path.
   const fields = React.useMemo<CompletionField[]>(() => {
@@ -135,7 +144,12 @@ export const TriggerFilterField: React.FC<TriggerFilterFieldProps> = ({
       value={value}
       onChange={onChange}
       fields={fields}
-      sample={{ event, payload: samplePayload }}
+      sample={{
+        event,
+        payload: samplePayload,
+        label: sample.label,
+        key: sample.key,
+      }}
       expressionCompletion={expressionCompletion}
       disabled={disabled}
     />
@@ -154,7 +168,14 @@ export interface TriggerFilterEditorProps {
    * Example event to test the filter against. Omit to hide the "Test with a
    * sample event" panel.
    */
-  sample?: { event: string; payload: Record<string, unknown> };
+  sample?: {
+    event: string;
+    payload: Record<string, unknown>;
+    /** Where the example comes from ("From the run at ..."). */
+    label?: string;
+    /** Changes when the example data does; drops the author's edit. */
+    key?: string;
+  };
   disabled?: boolean;
 }
 
@@ -292,11 +313,12 @@ export const TriggerFilterEditor: React.FC<TriggerFilterEditorProps> = ({
       )}
       {sample && (
         <FilterSamplePreview
-          key={sample.event}
+          key={`${sample.event}|${sample.key ?? ""}`}
           id={id}
           expression={value}
           event={sample.event}
           initialPayload={sample.payload}
+          sourceLabel={sample.label}
         />
       )}
     </div>
@@ -306,15 +328,17 @@ export const TriggerFilterEditor: React.FC<TriggerFilterEditorProps> = ({
 /**
  * Collapsible "Test with a sample event": an editable example payload and a
  * live verdict (would this event fire the trigger?). Nothing runs and nothing
- * is saved. The payload is seeded from the trigger's schema and re-seeded when
- * the trigger event changes.
+ * is saved. The payload is seeded from the editor's example data (a real run
+ * of this trigger, else the trigger's schema) and re-seeded when the trigger
+ * event or the example data changes.
  */
 const FilterSamplePreview: React.FC<{
   id: string;
   expression: string | undefined;
   event: string;
   initialPayload: Record<string, unknown>;
-}> = ({ id, expression, event, initialPayload }) => {
+  sourceLabel?: string;
+}> = ({ id, expression, event, initialPayload, sourceLabel }) => {
   const [open, setOpen] = React.useState(false);
   const seeded = React.useMemo(
     () => JSON.stringify(initialPayload, undefined, 2),
@@ -356,6 +380,9 @@ const FilterSamplePreview: React.FC<{
             </Label>
             <HelpButton helpId="test.sampleEvent" subject="Sample event" />
           </div>
+          {sourceLabel && (
+            <p className="text-xs text-muted-foreground">{sourceLabel}</p>
+          )}
           <Textarea
             id={`${id}-sample-payload`}
             value={text}

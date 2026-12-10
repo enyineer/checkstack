@@ -1,6 +1,11 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import { coreServices, type Logger, type RpcClient } from "@checkstack/backend-api";
+import {
+  coreServices,
+  toJsonSchema,
+  type Logger,
+  type RpcClient,
+} from "@checkstack/backend-api";
 import { aiAgentRunnerRef, type AgentTaskInput } from "@checkstack/ai-backend";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 import {
@@ -325,5 +330,39 @@ describe("aiAnalyzeAction.dryRun", () => {
     );
     expect(result.success).toBe(false);
     expect(result.error).toContain("not an OpenAI-compatible");
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("AI analysis action config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const cases = [
+      { schema: aiAnalyzeAction.config.schema, fields: ["connectionId", "model", "skillId", "prompt", "systemPrompt", "maxSteps", "outputFields"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

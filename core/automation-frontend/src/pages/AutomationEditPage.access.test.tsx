@@ -1,6 +1,7 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 import { render } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
@@ -30,7 +31,11 @@ const OPERATE = ruleId(automationAccess.operate);
 const MANAGE = ruleId(automationAccess.manage);
 
 function renderPage() {
+  // The editor's shared target-name lookup reads React Query directly (the
+  // app always provides a client).
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
+    <QueryClientProvider client={queryClient}>
     <ToastProvider>
       <ConfirmProvider>
       <MemoryRouter initialEntries={["/automations/a1/edit"]}>
@@ -42,7 +47,8 @@ function renderPage() {
         </Routes>
       </MemoryRouter>
       </ConfirmProvider>
-    </ToastProvider>,
+    </ToastProvider>
+    </QueryClientProvider>,
   );
 }
 

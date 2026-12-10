@@ -35,7 +35,7 @@ Both cards now show their ID first, for example **id: degraded · healthcheck.sy
 
 ## 4. Branch on which trigger fired
 
-1. Under **Actions**, click **Add step**, switch to **Blocks**, and pick **Choose (if / else)**.
+1. Under **Actions**, click **Add step**, switch to **Building blocks**, and pick **Choose (if / else)**.
 2. Open the **Choose** card. In **When (branch 1)**, type the expression `trigger.id == 'degraded'`. Start typing `trigger.id` and the editor suggests it. The values it lists (`"degraded" | "recovered"`) are your trigger IDs.
 3. Click **Add branch** and enter `trigger.id == 'recovered' && artifacts.open_incident.incident.incidentId`. You add the step it refers to in the next section. The second half means "only if an incident was opened for this system".
 

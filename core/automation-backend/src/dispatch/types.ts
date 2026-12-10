@@ -21,6 +21,34 @@ import type { ArtifactStore } from "../artifact-store";
 import type { RunStateStore } from "./run-state-store";
 import type { RunSecretRegistry } from "./run-secret-registry";
 import type { EntityKindResolver } from "./state-scope";
+import type { OutcomeConditionDeps } from "../outcomes/outcome-conditions";
+import type { LatchStore } from "./latch-store";
+import type { RegisteredOutcome, TargetReader } from "../outcomes/outcome-types";
+import type { TargetProviderLookup } from "../outcomes/target-resolver";
+
+/**
+ * What the outcome-trigger gate needs at dispatch time (see
+ * `dispatch/outcome-gate.ts`). Optional on {@link DispatchDeps}: without it an
+ * outcome trigger never fires (fail closed).
+ */
+export interface OutcomeDispatchDeps {
+  /** Registered outcomes, by qualified id (the trigger's `event`). */
+  outcomes: { getOutcome(qualifiedId: string): RegisteredOutcome | undefined };
+  /** Target-dimension providers. */
+  targets: TargetProviderLookup;
+  /**
+   * A reader bound to the automation's `runAs` application: members it
+   * cannot read are excluded at run time (RLAC).
+   */
+  readerForApplication: (applicationId: string) => Promise<TargetReader>;
+  /** Durable latches for `first` / `all`. */
+  latchStore: LatchStore;
+  /**
+   * Serialize an aggregate evaluation + latch settle per (automation,
+   * trigger) with `pg_advisory_xact_lock`. Optional for tests (unserialized).
+   */
+  withLatchLock?: <T>(key: string, fn: () => Promise<T>) => Promise<T>;
+}
 
 /**
  * Persistent dependency bundle threaded through the dispatch engine.
@@ -84,6 +112,14 @@ export interface DispatchDeps {
    * `healthStateProvider`).
    */
   entityResolverFor?: (kind: string) => EntityKindResolver | undefined;
+  /**
+   * Outcome and target-provider registries for outcome CONDITIONS
+   * (`enrichScopeWithOutcomes`). Read with the automation's run-as reader
+   * (`rpcClientForApplication`) and each kind's durable `read`
+   * (`entityResolverFor`). Optional so harnesses without outcomes omit it;
+   * an outcome condition then fails closed.
+   */
+  outcomeConditions?: OutcomeConditionDeps;
   /** Persistence backend for pre-run `for:` dwell timers. */
   dwellStore: DwellStore;
   /** Persistence backend for windowed-count / rate trigger gates. */
@@ -110,6 +146,12 @@ export interface DispatchDeps {
    * unserialized check (correct under a single in-process caller).
    */
   withConcurrencyLock?: <T>(key: string, fn: () => Promise<T>) => Promise<T>;
+  /**
+   * Outcome-trigger runtime (target membership, edge, behaviour, latches).
+   * Optional so harnesses without outcomes omit it; outcome triggers then
+   * never fire.
+   */
+  outcomes?: OutcomeDispatchDeps;
 }
 
 /**

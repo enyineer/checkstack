@@ -19,6 +19,8 @@ import {
   configNumber,
   configString,
   createGuardedFetch,
+  withConfigMeta,
+  type PlainConfigMeta,
   DEFAULT_EGRESS_DENY_CIDRS,
   requestTimeoutMs,
   Versioned,
@@ -34,27 +36,67 @@ import {
 } from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
 
+type FieldHelp = NonNullable<PlainConfigMeta["x-help"]>;
+
+const SECRET_VALUE_HELP: FieldHelp = {
+  summary:
+    "The credential the receiver gave you, or a reference to a stored secret.",
+  details:
+    "Type the value as-is, or reference a secret from Settings > Organization > Secrets with ${{ secrets.NAME }} so you can rotate it in one place. A typed value is moved into encrypted storage when you save and is never shown again; a reference is resolved right before the request is sent. Neither appears in run output or dry-run previews. {{ }} templates are not filled in here.",
+  example: "${{ secrets.WEBHOOK_TOKEN }}",
+};
+
 export const webhookHeaderSchema = z.object({
   name: z.string().min(1).max(256).describe("Header name"),
   value: z.string().max(8192).describe("Header value"),
 });
 
 export const webhookSendConfigSchema = z.object({
-  url: configString({}).url().max(2048).describe("Endpoint URL"),
+  url: configString({
+    // Where the auth credential is sent: changing it while keeping a stored
+    // secret needs re-entering the secret (or the right permission).
+    "x-destination": true,
+    "x-help": {
+      summary: "The full address the request is sent to, including https://.",
+      details:
+        "Templates may fill in the path or query, but not the host. Internal addresses work; cloud metadata and link-local addresses are always blocked.",
+      example: "https://hooks.example.com/checkstack/{{ trigger.payload.systemId }}",
+    },
+  })
+    .url()
+    .max(2048)
+    .describe("Endpoint URL"),
   method: z
     .enum(["POST", "PUT", "PATCH"])
     .default("POST")
     .describe("HTTP method"),
-  contentType: z
-    .enum(["application/json", "application/x-www-form-urlencoded"])
+  contentType: withConfigMeta(
+    z.enum(["application/json", "application/x-www-form-urlencoded"]),
+    {
+      "x-help": {
+        summary: "Tells the receiver how the body is encoded.",
+        details:
+          "It must match the body you write: JSON for a JSON body, form encoding for key=value pairs. A mismatch usually gets a 400 or 415 response.",
+        example: "application/json",
+      },
+    },
+  )
     .default("application/json")
     .describe("Content-Type of the request body"),
-  authType: z
-    .enum(["none", "bearer", "basic", "header"])
+  authType: withConfigMeta(z.enum(["none", "bearer", "basic", "header"]), {
+    "x-help": {
+      summary: "How the request proves who it is. The matching fields appear below.",
+      details:
+        "bearer sends Authorization: Bearer <token>, basic sends a username and password, header sends one custom header such as X-API-Key.",
+      example: "bearer",
+    },
+  })
     .default("none")
     .describe("Authentication method"),
   bearerToken: secret({
+    id: "bearerToken",
     "x-hidden-when": { authType: ["", "none", "basic", "header"] },
+    "x-help": SECRET_VALUE_HELP,
   })
     .max(8192)
     .optional()
@@ -66,7 +108,9 @@ export const webhookSendConfigSchema = z.object({
     .optional()
     .describe("Username for HTTP Basic auth (leave empty for none)"),
   basicPassword: secret({
+    id: "basicPassword",
     "x-hidden-when": { authType: ["", "none", "bearer", "header"] },
+    "x-help": SECRET_VALUE_HELP,
   })
     .max(1024)
     .optional()
@@ -80,32 +124,58 @@ export const webhookSendConfigSchema = z.object({
       "Name of an auth header to send, e.g. Authorization or X-API-Key",
     ),
   authHeaderValue: secret({
+    id: "authHeaderValue",
     "x-hidden-when": { authType: ["", "none", "bearer", "basic"] },
+    "x-help": SECRET_VALUE_HELP,
   })
     .max(8192)
     .optional()
     .describe("Value of that auth header, e.g. Bearer <token>"),
-  customHeaders: z
-    .array(webhookHeaderSchema)
-    .max(100)
+  customHeaders: withConfigMeta(z.array(webhookHeaderSchema).max(100), {
+    "x-help": {
+      summary: "More headers the receiver expects, one per row.",
+      details:
+        "Values may use {{ }} templates. Put credentials in the authentication fields instead, which are masked in the editor.",
+      example: "X-Source: checkstack",
+    },
+  })
     .optional()
     .describe("Extra HTTP headers to send"),
   body: configString({
     "x-editor-types": ["raw", "json", "yaml", "xml", "formdata"],
+    "x-help": {
+      summary: "The request payload. {{ }} templates are filled in before sending.",
+      details:
+        "In JSON, insert text with the json filter so quotes and line breaks are escaped: {{ value | json }} adds the surrounding quotes for you. Leave the body empty to send none.",
+      example: '{ "title": {{ trigger.payload.title | json }}, "severity": "{{ trigger.payload.severity }}" }',
+    },
   })
     .max(10_485_760)
     .optional()
     .describe("Request body — already rendered when this action runs"),
-  timeout: requestTimeoutMs().describe("Request timeout in milliseconds"),
-  retryOnStatus: z
-    .array(
+  timeout: withConfigMeta(requestTimeoutMs(), {
+    "x-help": {
+      summary: "How long to wait for a response, in milliseconds, before the step fails.",
+      example: "10000",
+    },
+  }).describe("Request timeout in milliseconds"),
+  retryOnStatus: withConfigMeta(
+    z.array(
       configNumber({})
         .int()
         .min(100)
         .max(599)
         .describe("An HTTP status code"),
-    )
-    .max(20)
+    ).max(20),
+    {
+      "x-help": {
+        summary: "Response codes that mean try again later instead of fail.",
+        details:
+          "The request is retried after the receiver's Retry-After time, or 30 seconds without one. Any other non-2xx code fails the step at once.",
+        example: "429, 503",
+      },
+    },
+  )
     .optional()
     .describe("Retryable HTTP status codes (e.g., 429, 503)"),
 });

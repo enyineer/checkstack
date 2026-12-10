@@ -17,7 +17,9 @@ import { z } from "zod";
 import {
   Versioned,
   coreServices,
+  configNumber,
   configString,
+  withConfigMeta,
   type AuthUser,
 } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
@@ -44,21 +46,41 @@ const AI_CONNECTION_PROVIDER_ID = `${aiPluginMetadata.pluginId}.${OPENAI_COMPATI
 // ─── Config ──────────────────────────────────────────────────────────────
 
 const outputFieldSchema = z.object({
-  key: z
-    .string()
+  key: configString({
+    "x-help": {
+      summary: "The name later steps use to read this value.",
+      details:
+        "Use letters, digits and underscores. A later step reads it as artifacts.<actionId>.analysis.data.<key>, so give this action an id too.",
+      example: "severity",
+    },
+  })
     .min(1)
     .max(100)
     .describe("Artifact field name (a downstream action reads it by this key)"),
   type: z
     .enum(["string", "number", "boolean", "enum"])
     .describe("Field type the AI must produce"),
-  description: z
-    .string()
+  description: configString({
+    "x-help": {
+      summary: "Tells the AI what to put in this field.",
+      details:
+        "The AI only sees this text, so name the scale or rule it should use. Vague descriptions give inconsistent values that are hard to branch on.",
+      example: "Impact on customers: low, medium or high",
+    },
+  })
     .min(1)
     .max(1000)
     .describe("What this field means - guides the AI"),
-  options: z
-    .array(z.string().max(200).describe("An allowed value"))
+  options: withConfigMeta(
+    z.array(z.string().max(200).describe("An allowed value")),
+    {
+      "x-help": {
+        summary: "The only values the AI may return for an enum field.",
+        details:
+          "Only used when the type is enum. Add one row per value, for example low, medium and high, and compare against these exact strings in later conditions.",
+      },
+    },
+  )
     .max(100)
     .optional()
     .describe("Allowed values when type is 'enum'"),
@@ -70,12 +92,26 @@ const aiActionConfigSchema = z.object({
   // `connectionOptions` is the editor convention: combined with the action's
   // `connectionProviderId`, the editor renders a connection picker populated
   // from `listConnections` for that provider.
-  connectionId: configString({ "x-options-resolver": "connectionOptions" })
+  connectionId: configString({
+    "x-options-resolver": "connectionOptions",
+    "x-help": {
+      summary: "The AI provider connection that answers this step.",
+      details:
+        "Only OpenAI-compatible connections are listed. Create one under Settings first; the API key stays in the connection, not in the automation.",
+      docsPath: "/user-guide/concepts/integrations/",
+    },
+  })
     .min(1)
     .max(200)
     .describe("AI integration connection (OpenAI-compatible) to use"),
-  model: z
-    .string()
+  model: configString({
+    "x-help": {
+      summary: "Use a different model than the connection's default.",
+      details:
+        "Type the model name exactly as your provider spells it. Leave it empty to use the connection's default model.",
+      example: "gpt-4o-mini",
+    },
+  })
     .max(200)
     .optional()
     .describe("Model override; defaults to the connection's default model"),
@@ -93,32 +129,60 @@ const aiActionConfigSchema = z.object({
   skillId: configString({
     "x-options-resolver": "aiSkillOptions",
     "x-options-style": "catalog",
+    "x-help": {
+      summary: "Start from a saved AI skill instead of writing the prompt yourself.",
+      details:
+        "The skill fills the prompt, the system prompt and the output fields you leave empty. Anything you fill in here wins over the skill.",
+    },
   })
     .max(200)
     .optional()
     .describe("Optional AI skill (reusable prompt) to seed this action from"),
-  prompt: z
-    .string()
+  prompt: configString({
+    "x-help": {
+      summary: "The task for the AI, in plain words.",
+      details:
+        "The trigger payload and earlier steps' output are added for you, so describe the goal and the expected answer rather than pasting data. {{ }} templates work if you want to point at one value.",
+      example: "Find the likely cause of {{ trigger.payload.title }} and rate the customer impact.",
+    },
+  })
     .max(50_000)
     .optional()
     .describe(
       "What the AI should do. The automation's trigger payload and upstream artifacts are appended automatically. May be left blank when a skill supplies a starter prompt.",
     ),
-  systemPrompt: z
-    .string()
+  systemPrompt: configString({
+    "x-help": {
+      summary: "Replaces the agent's standing instructions.",
+      details:
+        "Most automations do not need it. Use it to set a tone or hard rules, for example never to change anything, and keep the task itself in the prompt.",
+      example: "You are a cautious on-call assistant. Only read data; never change anything.",
+    },
+  })
     .max(50_000)
     .optional()
     .describe("Optional system-prompt override for the agent"),
-  maxSteps: z
-    .number()
+  maxSteps: configNumber({
+    "x-help": {
+      summary: "How many rounds of tool calls the AI may make before it must answer.",
+      details:
+        "Each round can read or change data. Lower it to limit cost and runtime; raise it for investigations that need many lookups.",
+      example: "6",
+    },
+  })
     .int()
     .min(1)
     .max(30)
     .optional()
     .describe("Max tool-call rounds (defaults to 12)"),
-  outputFields: z
-    .array(outputFieldSchema)
-    .max(20)
+  outputFields: withConfigMeta(z.array(outputFieldSchema).max(20), {
+    "x-help": {
+      summary: "Structured values the AI must return, so later steps can branch on them.",
+      details:
+        "Without fields the step only produces a free-text summary. With them, read each value as artifacts.<actionId>.analysis.data.<key>.",
+      example: "artifacts.triage.analysis.data.severity == \"high\"",
+    },
+  })
     .default([])
     .describe(
       "Optional structured output fields. When set, the AI fills them and they become the action's artifact.",

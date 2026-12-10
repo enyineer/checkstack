@@ -5,13 +5,14 @@ import type {
 import type { ActionRegistry } from "./action-registry";
 import type { TriggerRegistry } from "./trigger-registry";
 import { collectDefinitionIssues, type DefinitionIssue } from "./validate-definition";
+import type { OutcomeConditionDeps } from "./outcomes/outcome-conditions";
 
 /**
  * Collect every provider-action id referenced anywhere in an action tree
  * (descending into choose / parallel / repeat / sequence branches). Control-
  * flow actions carry no registry id, so only `"action" in action` nodes count.
  */
-function collectActionIds(actions: ActionInput[], out: string[]): void {
+export function collectActionIds(actions: ActionInput[], out: string[]): void {
   for (const action of actions) {
     if ("action" in action) {
       out.push(action.action);
@@ -57,10 +58,13 @@ export async function validateTemplates({
   templates,
   triggerRegistry,
   actionRegistry,
+  outcomes,
 }: {
   templates: AutomationTemplate[];
   triggerRegistry: TriggerRegistry;
   actionRegistry: ActionRegistry;
+  /** Registries for validating outcome conditions (see validate-definition). */
+  outcomes?: OutcomeConditionDeps;
 }): Promise<TemplateValidationResult> {
   const result: TemplateValidationResult = {
     valid: [],
@@ -87,6 +91,7 @@ export async function validateTemplates({
     const issues = await collectDefinitionIssues(definition, {
       triggerRegistry,
       actionRegistry,
+      outcomes,
     });
     if (issues.length > 0) {
       result.invalid.push({ template, issues });

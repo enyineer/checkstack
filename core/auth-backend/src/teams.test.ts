@@ -2,6 +2,7 @@ import { describe, it, expect, mock } from "bun:test";
 import { createAuthRouter } from "./router";
 import { createNoopAuthCache, type AuthCache } from "./auth-cache";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
+import { authGrantHooks } from "@checkstack/auth-common";
 import { call } from "@orpc/server";
 import { z } from "zod";
 import * as schema from "./schema";
@@ -1590,6 +1591,11 @@ describe("Teams and Resource Access Control", () => {
       context.auth.check = mock().mockResolvedValue({ hasAccess: true });
       await call(makeRouter(mockDb).writeRelation, writeInput, { context });
       expect(mockDb.transaction).toHaveBeenCalled(); // handler ran
+      // Listeners (catalog's automation teams target) learn the grant changed.
+      expect(context.emitHook).toHaveBeenCalledWith(
+        authGrantHooks.teamGrantsChanged,
+        { teamIds: ["team-2"], objectType: "catalog.system", objectIds: ["sys-1"] },
+      );
     });
 
     it("FORBIDS a caller who cannot manage the object (viewer-only / no grant) - no elevation", async () => {

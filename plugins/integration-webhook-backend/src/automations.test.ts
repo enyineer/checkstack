@@ -8,6 +8,7 @@
  * so we don't need to set up a template runtime here.
  */
 import { describe, it, expect, beforeEach } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
@@ -410,5 +411,39 @@ describe("webhook.send SSRF guard", () => {
     expect(new Headers(fetchFixture.calls[1]!.init.headers).get("authorization")).toBeNull();
     // The 307 replays the method + body.
     expect(fetchFixture.calls[1]!.init.method).toBe("POST");
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("webhook actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const cases = [
+      { schema: webhookSendAction.config.schema, fields: ["url", "contentType", "authType", "bearerToken", "customHeaders", "body", "timeout", "retryOnStatus"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

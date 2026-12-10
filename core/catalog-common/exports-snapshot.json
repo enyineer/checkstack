@@ -134,6 +134,7 @@
       "isSystemTabVisible": "function",
       "isValidSystemTabId": "function",
       "linkUrlSchema": "const",
+      "listUnreadableCatalogResources": "function",
       "orderSystemTabs": "function",
       "pluginMetadata": "const",
       "readFromSystemParam": "function",

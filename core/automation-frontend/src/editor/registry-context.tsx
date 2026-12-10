@@ -10,6 +10,7 @@ import {
   type ArtifactTypeInfo,
   type AutomationDefinition,
   type ExampleScopeResult,
+  type OutcomeInfo,
   type TriggerInfo,
   type VariableEntry,
 } from "@checkstack/automation-common";
@@ -27,10 +28,19 @@ import {
 import { createTemplateCompletionProvider } from "./template-completion";
 import {
   attachExamples,
+  exampleShortLabel,
   formatExample,
   lookupExample,
   resolveExampleValues,
 } from "./example-values";
+import {
+  choiceFromParam,
+  effectiveExampleScope,
+  exampleScopeQueryInput,
+  exampleSeedKey,
+  type ExampleDataChoice,
+} from "./example-data.logic";
+import { useAutomationDefinitionContext } from "./AutomationDefinitionContext";
 import { generateAutomationContextTypes } from "../script-context";
 
 /**
@@ -49,17 +59,36 @@ import { generateAutomationContextTypes } from "../script-context";
  */
 interface RegistryContextValue {
   triggers: TriggerInfo[];
+  /**
+   * Registered outcomes (`listOutcomes`), condition-only ones included: the
+   * source of the Outcomes tab's condition entries and the outcome condition
+   * card.
+   */
+  outcomes: OutcomeInfo[];
   actions: ActionInfo[];
   artifactTypes: ArtifactTypeInfo[];
   /** True until all three queries have resolved. */
   loading: boolean;
   /**
    * Id of the automation being edited, if saved. Undefined for a new,
-   * unsaved automation. Used by the script-test "Load from run" picker.
+   * unsaved automation. Used by the example-data picker and the tests.
    */
   automationId?: string;
-  /** Last-run (redacted) or schema-built example values, once loaded. */
+  /**
+   * The editor-level example data every test tool shares: latest run, a
+   * picked past run, or the schema example.
+   */
+  exampleChoice: ExampleDataChoice;
+  setExampleChoice: (next: ExampleDataChoice) => void;
+  /**
+   * What `getExampleScope` returned for the choice (redacted run values, or
+   * the schema example with `missingRunId` when the picked run is gone).
+   * Undefined while loading, for an unsaved automation, and for the
+   * "Schema example" choice (built client-side, see `useExampleScope`).
+   */
   exampleScope?: ExampleScopeResult;
+  /** True while the example data for the current choice is loading. */
+  exampleLoading: boolean;
 }
 
 const RegistryContext = React.createContext<RegistryContextValue | null>(null);
@@ -67,30 +96,67 @@ const RegistryContext = React.createContext<RegistryContextValue | null>(null);
 export const AutomationRegistryProvider: React.FC<{
   children: React.ReactNode;
   automationId?: string;
-}> = ({ children, automationId }) => {
+  /** Run preselected as example data (`?exampleRun=<runId>`). */
+  initialExampleRunId?: string;
+  /** Called when the author picks other example data (URL sync). */
+  onExampleChoiceChange?: (choice: ExampleDataChoice) => void;
+}> = ({ children, automationId, initialExampleRunId, onExampleChoiceChange }) => {
   const client = usePluginClient(AutomationApi);
   const triggers = client.listTriggers.useQuery();
   const actions = client.listActions.useQuery();
   const artifactTypes = client.listArtifactTypes.useQuery();
-  // Example values for the pickers: the automation's last real run, redacted
-  // by the backend. A never-saved automation has none (schema samples are
-  // used instead, client-side).
+  const outcomes = client.listOutcomes.useQuery();
+  // ONE example-data choice for every test tool. Example values come from the
+  // chosen run (the latest by default), redacted by the backend, which only
+  // reads runs of THIS automation. A never-saved automation and the "Schema
+  // example" choice use schema samples instead, built client-side.
+  const [exampleChoice, setExampleChoiceState] =
+    React.useState<ExampleDataChoice>(() =>
+      choiceFromParam({ value: initialExampleRunId }),
+    );
+  // Keep the latest callback without re-creating the setter (context value).
+  const onChoiceChangeRef = React.useRef(onExampleChoiceChange);
+  onChoiceChangeRef.current = onExampleChoiceChange;
+  const setExampleChoice = React.useCallback((next: ExampleDataChoice) => {
+    setExampleChoiceState(next);
+    onChoiceChangeRef.current?.(next);
+  }, []);
+  // Memoized so the context value below stays referentially stable.
+  const exampleInput = React.useMemo(
+    () => exampleScopeQueryInput({ automationId, choice: exampleChoice }),
+    [automationId, exampleChoice],
+  );
   const exampleScope = client.getExampleScope.useQuery(
-    { automationId: automationId ?? "" },
-    { enabled: Boolean(automationId), gcTime: 0 },
+    exampleInput ?? { automationId: "" },
+    { enabled: exampleInput !== undefined, gcTime: 0 },
   );
 
   const value = React.useMemo<RegistryContextValue>(
     () => ({
       triggers: triggers.data?.items ?? [],
+      outcomes: outcomes.data?.items ?? [],
       actions: actions.data?.items ?? [],
       artifactTypes: artifactTypes.data?.items ?? [],
       loading:
         triggers.isLoading || actions.isLoading || artifactTypes.isLoading,
       automationId,
-      exampleScope: exampleScope.data,
+      exampleChoice,
+      setExampleChoice,
+      exampleScope: exampleInput ? exampleScope.data : undefined,
+      exampleLoading: exampleInput !== undefined && exampleScope.isLoading,
     }),
-    [triggers, actions, artifactTypes, automationId, exampleScope.data],
+    [
+      triggers,
+      outcomes,
+      actions,
+      artifactTypes,
+      automationId,
+      exampleChoice,
+      setExampleChoice,
+      exampleInput,
+      exampleScope.data,
+      exampleScope.isLoading,
+    ],
   );
 
   return (
@@ -108,6 +174,32 @@ export function useAutomationRegistry(): RegistryContextValue {
     );
   }
   return ctx;
+}
+
+/**
+ * The example scope a test tool seeds its editable input with (real run
+ * values, else a schema example over the automation's triggers), and a seed
+ * key that changes whenever the example data does, so a tool can drop an
+ * author's edit made against the previous example data.
+ */
+export function useExampleScope(): {
+  scope: ExampleScopeResult | undefined;
+  seedKey: string;
+} {
+  const { exampleScope, exampleChoice, triggers } = useAutomationRegistry();
+  const { definition } = useAutomationDefinitionContext();
+  const events = React.useMemo(
+    () => definition.triggers.map((t) => t.event),
+    [definition.triggers],
+  );
+  return React.useMemo(() => {
+    const scope = effectiveExampleScope({
+      result: exampleScope,
+      events,
+      triggers,
+    });
+    return { scope, seedKey: exampleSeedKey({ choice: exampleChoice, scope }) };
+  }, [exampleScope, exampleChoice, events, triggers]);
 }
 
 /**
@@ -183,7 +275,7 @@ export function useVariableScope(args: {
         ? field
         : {
             ...field,
-            example: `${text} (${exampleValues.kind === "last-run" ? "last run" : "schema example"})`,
+            example: `${text} (${exampleShortLabel({ values: exampleValues })})`,
           };
     });
     const { typeDefinitions } = generateAutomationContextTypes({

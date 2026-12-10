@@ -1,11 +1,10 @@
 import { z } from "zod";
 import { ORPCError } from "@orpc/server";
+import type { AuthUser } from "@checkstack/backend-api";
 import {
-  isDestinationSchema,
-  isSecretSchema,
-  type AuthUser,
-} from "@checkstack/backend-api";
-import { isSecretClearSentinel } from "@checkstack/common";
+  scanDestinationSecretScope,
+  type DestinationSecretConflicts,
+} from "@checkstack/secrets-backend";
 import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 import {
   holdsSecretUseRule,
@@ -37,170 +36,18 @@ import { hasGlobalConfigurationManage } from "./secret-reference-access";
  * `updateConfiguration`.
  */
 
-export interface DestinationSecretConflicts {
-  /** Paths of destination fields whose raw value changed. */
-  changedDestinations: string[];
-  /** Paths of secret fields whose stored value is kept by this update. */
-  keptSecrets: string[];
-}
+// The per-scope walk is the shared, domain-agnostic half in secrets-backend.
+export type { DestinationSecretConflicts } from "@checkstack/secrets-backend";
 
-function unwrap(schema: z.ZodTypeAny): z.ZodTypeAny {
-  let current = schema;
-  for (;;) {
-    if (current instanceof z.ZodOptional || current instanceof z.ZodNullable) {
-      current = current.unwrap() as z.ZodTypeAny;
-      continue;
-    }
-    if (current instanceof z.ZodDefault) {
-      current = current.def.innerType as z.ZodTypeAny;
-      continue;
-    }
-    return current;
-  }
-}
-
-/** The schema's `.default()` value, if any wrapper declares one. */
-function defaultValueOf(schema: z.ZodTypeAny): unknown {
-  let current = schema;
-  for (;;) {
-    if (current instanceof z.ZodDefault) {
-      return current.def.defaultValue;
-    }
-    if (current instanceof z.ZodOptional || current instanceof z.ZodNullable) {
-      current = current.unwrap() as z.ZodTypeAny;
-      continue;
-    }
-    return undefined;
-  }
-}
-
-/**
- * Normalize a destination value for comparison: blank/absent falls back to
- * the schema default (so an explicit default equals an omitted field), and an
- * empty string equals absent. Template strings compare RAW - a template only
- * counts as changed when its text changes.
- */
-function normalizeDestination(schema: z.ZodTypeAny, value: unknown): unknown {
-  const isBlank =
-    value === undefined ||
-    value === null ||
-    (typeof value === "string" && value.trim() === "");
-  if (!isBlank) return value;
-  const fallback = defaultValueOf(schema);
-  if (
-    fallback === undefined ||
-    (typeof fallback === "string" && fallback.trim() === "")
-  ) {
-    return undefined;
-  }
-  return fallback;
-}
-
-function sameValue(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a !== "object" || typeof b !== "object") return false;
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
-/**
- * Walk ONE scope (strategy config or a collector config) pairing the incoming
- * value with the stored value under the scope's schema.
- */
-function scanScope({
-  schema,
-  incoming,
-  stored,
-  prefix,
-  result,
-}: {
+/** Walk ONE scope (strategy config or a collector config). */
+function scanScope(input: {
   schema: z.ZodTypeAny;
   incoming: unknown;
   stored: unknown;
   prefix: string;
   result: DestinationSecretConflicts;
 }): void {
-  const walk = (
-    nodeSchema: z.ZodTypeAny,
-    incomingValue: unknown,
-    storedValue: unknown,
-    path: string,
-  ): void => {
-    if (isSecretSchema(nodeSchema)) {
-      const storedIsSet =
-        typeof storedValue === "string" && storedValue.trim() !== "";
-      if (!storedIsSet) return;
-      if (isSecretClearSentinel(incomingValue)) return;
-      const incomingIsSet =
-        typeof incomingValue === "string" && incomingValue.trim() !== "";
-      // Blank/absent = "keep existing" (mergeSecretFields); a value identical
-      // to the stored one (e.g. a `${{ secrets.* }}` reference round-tripped
-      // by the redacted read) is kept too. A newly typed value is not.
-      if (!incomingIsSet || incomingValue === storedValue) {
-        result.keptSecrets.push(path);
-      }
-      return;
-    }
-
-    if (isDestinationSchema(nodeSchema)) {
-      const before = normalizeDestination(nodeSchema, storedValue);
-      const after = normalizeDestination(nodeSchema, incomingValue);
-      if (!sameValue(before, after)) result.changedDestinations.push(path);
-      return;
-    }
-
-    const unwrapped = unwrap(nodeSchema);
-
-    if (unwrapped instanceof z.ZodObject) {
-      const incomingRecord = asRecord(incomingValue);
-      const storedRecord = asRecord(storedValue);
-      if (!incomingRecord && !storedRecord) return;
-      const shape = unwrapped.shape as Record<string, z.ZodTypeAny>;
-      for (const [key, fieldSchema] of Object.entries(shape)) {
-        walk(
-          fieldSchema,
-          incomingRecord?.[key],
-          storedRecord?.[key],
-          `${path}.${key}`,
-        );
-      }
-      return;
-    }
-
-    if (unwrapped instanceof z.ZodArray) {
-      const incomingArray = Array.isArray(incomingValue) ? incomingValue : [];
-      const storedArray = Array.isArray(storedValue) ? storedValue : [];
-      const element = unwrapped.element as z.ZodTypeAny;
-      const length = Math.max(incomingArray.length, storedArray.length);
-      for (let index = 0; index < length; index++) {
-        walk(
-          element,
-          incomingArray[index],
-          storedArray[index],
-          `${path}[${index}]`,
-        );
-      }
-      return;
-    }
-
-    if (
-      unwrapped instanceof z.ZodDiscriminatedUnion ||
-      unwrapped instanceof z.ZodUnion
-    ) {
-      // Conservative: scan every branch (fields are keyed by name, so a field
-      // shared across branches is found once per branch; deduped below).
-      for (const option of unwrapped.options as z.ZodTypeAny[]) {
-        walk(option, incomingValue, storedValue, path);
-      }
-    }
-  };
-
-  walk(schema, incoming, stored, prefix);
+  scanDestinationSecretScope(input);
 }
 
 const dedupe = (paths: string[]): string[] => [...new Set(paths)];

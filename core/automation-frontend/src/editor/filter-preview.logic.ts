@@ -1,5 +1,6 @@
 import { evaluateBoolean, parseCondition } from "@checkstack/template-engine";
 import { extractErrorMessage } from "@checkstack/common";
+import type { ExampleScopeResult } from "@checkstack/automation-common";
 import { parseRunNowPayload } from "../pages/run-now.logic";
 
 /**
@@ -39,6 +40,41 @@ export function flattenSampleValues(
   };
   walk(payload, "trigger.payload");
   return out;
+}
+
+/**
+ * The example event the filter test starts with: the payload of the run
+ * picked as the editor's example data when that run was fired by THIS
+ * trigger, else the trigger's schema example.
+ */
+export function filterSampleFor({
+  event,
+  scope,
+  schemaPayload,
+}: {
+  event: string;
+  scope: ExampleScopeResult | undefined;
+  schemaPayload: Record<string, unknown>;
+}): { payload: Record<string, unknown>; label: string; key: string } {
+  if (
+    scope &&
+    (scope.source === "run" || scope.source === "last-run") &&
+    scope.trigger.event === event
+  ) {
+    const when = scope.runAt
+      ? ` at ${new Date(scope.runAt).toLocaleString()}`
+      : "";
+    return {
+      payload: scope.trigger.payload,
+      label: `From the run${when} (secrets hidden)`,
+      key: `run:${scope.runId ?? ""}`,
+    };
+  }
+  return {
+    payload: schemaPayload,
+    label: "Built from the trigger's schema (not real data)",
+    key: "schema",
+  };
 }
 
 export type FilterPreviewResult =

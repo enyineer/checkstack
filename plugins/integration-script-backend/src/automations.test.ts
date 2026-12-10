@@ -29,6 +29,7 @@ import {
 } from "@checkstack/secrets-backend";
 import {
   coreServices,
+  toJsonSchema,
   type ConfigService,
   type ServiceRef,
 } from "@checkstack/backend-api";
@@ -896,6 +897,41 @@ describe("script-action config migration-chain contract", () => {
         problem,
         `Action "${action.id}" config (version ${action.config.version}) has a broken migration chain: ${problem}`,
       ).toBeUndefined();
+    }
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("script actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const cases = [
+      { schema: shellRunAction.config.schema, fields: ["script", "env", "secretEnv", "workingDirectory", "timeout"] },
+      { schema: scriptRunAction.config.schema, fields: ["script", "secretEnv", "timeout"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
     }
   });
 });

@@ -85,14 +85,23 @@ export const CONDITION_KIND_META: Record<ConditionKind, ConditionKindMeta> = {
   },
 };
 
+/**
+ * Every condition shape the editor can meet. `outcome` is not a
+ * {@link ConditionKind}: it needs an outcome id, so it is added from the Add
+ * dialog's Outcomes tab (one entry per registered outcome), not from the
+ * generic kind list.
+ */
+export type ConditionShape = ConditionKind | "outcome";
+
 /** Discriminate a condition into its editor kind. */
-export function kindOf(condition: ConditionInput): ConditionKind {
+export function kindOf(condition: ConditionInput): ConditionShape {
   if (typeof condition === "string") return "expr";
   if ("and" in condition) return "and";
   if ("or" in condition) return "or";
   if ("not" in condition) return "not";
   if ("numeric_state" in condition) return "numeric_state";
   if ("time" in condition) return "time";
+  if ("outcome" in condition) return "outcome";
   return "state";
 }
 

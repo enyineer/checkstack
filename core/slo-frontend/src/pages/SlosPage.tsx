@@ -7,8 +7,11 @@ import {
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import { SloApi } from "../api";
+import { NotificationSubscriptionsManager } from "@checkstack/notification-frontend";
 import {
+  SLO_DIGEST_RESOURCE,
   sloAccess,
+  sloDigestTarget,
   sloResourceTypes,
   sloRoutes,
   pluginMetadata as sloPluginMetadata,
@@ -69,6 +72,11 @@ const SlosPageContent: React.FC = () => {
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     SloApi.contract.createObjective,
   );
+  // The weekly digest names every objective, so only global SLO readers may
+  // subscribe to it (the backend enforces the same rule).
+  const { allowed: canSubscribeToDigest } = accessApi.useGateAccess({
+    anyRule: [sloAccess.slo.read, sloAccess.slo.manage],
+  });
 
   const objectivesQuery = sloClient.listObjectives.useQuery({});
   const systemsQuery = catalogClient.listSystems.useQuery({});
@@ -243,11 +251,21 @@ const SlosPageContent: React.FC = () => {
       title="SLOs"
       subtitle="Reliability targets and how much error budget each has left"
       actions={
-        canCreate ? (
-          <Button onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            Create SLO
-          </Button>
+        canCreate || canSubscribeToDigest ? (
+          <div className="flex items-center gap-2">
+            {canSubscribeToDigest && (
+              <NotificationSubscriptionsManager
+                target={sloDigestTarget}
+                resource={SLO_DIGEST_RESOURCE}
+              />
+            )}
+            {canCreate && (
+              <Button onClick={openCreate}>
+                <Plus className="mr-2 h-4 w-4" />
+                Create SLO
+              </Button>
+            )}
+          </div>
         ) : undefined
       }
     >

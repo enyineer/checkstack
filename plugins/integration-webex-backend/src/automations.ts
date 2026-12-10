@@ -52,6 +52,12 @@ export const webexMessageArtifactType = defineArtifactType({
 export const webexPostMessageConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": WEBEX_RESOLVERS.CONNECTION_OPTIONS,
+    "x-help": {
+      summary: "The saved Webex bot login this step posts with.",
+      details:
+        "Connections are set up once under Settings. The space list loads through it, so choose it first.",
+      docsPath: "/user-guide/concepts/integrations/",
+    },
   })
     .min(1)
     .max(128)
@@ -59,11 +65,22 @@ export const webexPostMessageConfigSchema = z.object({
   roomId: configString({
     "x-options-resolver": WEBEX_RESOLVERS.ROOM_OPTIONS,
     "x-depends-on": ["connectionId"],
+    "x-help": {
+      summary: "The Webex space that receives the message.",
+      details:
+        "Only group spaces the connection's bot belongs to are listed (the first 100). Add the bot to the space first, or switch to a template and paste the room id.",
+    },
   })
     .min(1)
     .max(512)
     .describe("Target Webex space"),
-  markdown: configString({ "x-editor-types": ["raw"] })
+  markdown: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "The message, in Webex markdown. {{ }} templates are allowed.",
+      example: "**{{ trigger.payload.systemName }}** is degraded: {{ trigger.payload.healthyChecks }}/{{ trigger.payload.totalChecks }} checks healthy.",
+    },
+  })
     .min(1)
     .max(7439)
     .describe("Markdown message body"),

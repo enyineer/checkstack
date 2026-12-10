@@ -40,9 +40,13 @@ import { createMaintenanceTimelineProvider } from "./triage-timeline";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
+  automationOutcomeExtensionPoint,
+  automationTemplateExtensionPoint,
   entityExtensionPoint,
   type EntityHandle,
 } from "@checkstack/automation-backend";
+import { maintenanceAutomationTemplates } from "./automation-templates";
+import { registerMaintenanceOutcomes } from "./automation-outcomes";
 import {
   NotificationApi,
 } from "@checkstack/notification-common";
@@ -115,6 +119,10 @@ export default createBackendPlugin({
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(maintenanceTourContribution);
+        // Ready-made automations for the template gallery.
+        for (const template of maintenanceAutomationTemplates) {
+          env.getExtensionPoint(automationTemplateExtensionPoint).register(template);
+        }
         // Describe this plugin's dashboard building blocks to AI agents.
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
           widgetId: "maintenance.dashboard.upcoming",
@@ -192,6 +200,18 @@ export default createBackendPlugin({
             toPayload: maintenanceChangeToPayload,
           });
 
+
+        // Outcome triggers / conditions over the `maintenance` entity
+        // ("Maintenance starts", "System is in maintenance", ...).
+        registerMaintenanceOutcomes({
+          outcomes: env.getExtensionPoint(automationOutcomeExtensionPoint),
+          deps: {
+            listInProgressMaintenanceIdsForSystems: (systemIds) =>
+              maintenanceService.listInProgressMaintenanceIdsForSystems(systemIds),
+            statusSince: ({ maintenanceId }) =>
+              maintenanceEntityHandle.inStateSince(maintenanceId, "status"),
+          },
+        });
 
         // Resolve/search maintenances by title for cross-plugin grant display
         // (e.g. Teams admin UI rendering maintenance.maintenance:<id> grants).

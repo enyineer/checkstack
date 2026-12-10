@@ -22,6 +22,7 @@ import {
   type ArtifactTypeId,
   type RegistryDefinition,
 } from "@checkstack/common";
+import type { TriggerOutcomeInfo } from "@checkstack/automation-common";
 
 // ─── Artifact types ────────────────────────────────────────────────────────
 
@@ -209,7 +210,24 @@ export interface TriggerDefinition<TPayload = unknown, TConfig = void>
    * fields there so the editor offers them). Pure + synchronous - no I/O.
    */
   projectPayload?: (payload: TPayload, config: TConfig) => TPayload;
+
+  /**
+   * Set when the trigger is a compiled OUTCOME (see
+   * `outcomes/outcome-compiler.ts`): the dispatch gate then decides firing
+   * from the trigger's `target` / `behavior` instead of `evaluateConfig`.
+   * Not set by plugins directly; register an outcome instead.
+   */
+  outcome?: TriggerOutcomeDescriptor;
 }
+
+/**
+ * The `TriggerInfo.outcome` wire shape plus what save-time validation needs
+ * to know about the outcome without the registry.
+ */
+export type TriggerOutcomeDescriptor = TriggerOutcomeInfo & {
+  /** True when the outcome supports `first` / `all` (state + `instancesFor`). */
+  supportsAggregate: boolean;
+};
 
 export interface RegisteredTrigger<TPayload = unknown, TConfig = unknown>
   extends TriggerDefinition<TPayload, TConfig> {

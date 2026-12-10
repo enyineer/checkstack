@@ -28,6 +28,7 @@ import type {
   ConditionInput,
   Duration,
   NumericStateCondition,
+  OutcomeCondition,
   StateCondition,
   TimeCondition,
 } from "@checkstack/automation-common";
@@ -37,6 +38,7 @@ import {
   type ConditionKind,
 } from "./condition-kind";
 import { SystemEntityPicker } from "./SystemEntityPicker";
+import { OutcomeConditionCard } from "./OutcomeConditionCard";
 
 export interface ConditionEditorProps {
   value: ConditionInput;
@@ -55,12 +57,14 @@ export interface ConditionEditorProps {
   /**
    * Suppress the inline kind `Select`. Used only for the top-level condition in
    * the Conditions-section sheet, where the kind is chosen up front via
-   * `AddConditionDialog` (swap kind = delete + re-add, matching actions).
+   * the Add dialog (swap kind = delete + re-add, matching actions).
    * Nested combinator children and the action `condition`-guard body do NOT
    * set this, so their inline selector stays. The `expr` "fx" picker still
    * renders when the kind is `expr`, even with the selector hidden.
    */
   hideKindSelector?: boolean;
+  /** Read-only: outcome conditions hide their edit controls. */
+  disabled?: boolean;
   depth?: number;
 }
 
@@ -85,6 +89,7 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
   completionProvider,
   bare,
   hideKindSelector,
+  disabled,
   depth = 0,
 }) => {
   const kind = kindOf(value);
@@ -99,6 +104,7 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
           {!hideKindSelector && (
             <Select
               value={kind}
+              disabled={disabled}
               onValueChange={(next) =>
                 onChange(defaultForKind(next as ConditionKind))
               }
@@ -129,6 +135,20 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
                   <SelectLabel>Advanced</SelectLabel>
                   <SelectItem value="expr">expression</SelectItem>
                 </SelectGroup>
+                {/* An outcome needs an outcome id, so it is added from the
+                    Add dialog's Outcomes tab; listed here only so a nested
+                    outcome condition shows its kind. */}
+                {kind === "outcome" && (
+                  <>
+                    <SelectSeparator />
+                    <SelectGroup>
+                      <SelectLabel>Outcomes</SelectLabel>
+                      <SelectItem value="outcome" disabled>
+                        outcome
+                      </SelectItem>
+                    </SelectGroup>
+                  </>
+                )}
               </SelectContent>
             </Select>
           )}
@@ -176,6 +196,14 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
         <StateBody value={value as StateCondition} onChange={onChange} />
       )}
 
+      {kind === "outcome" && (
+        <OutcomeConditionCard
+          value={value as OutcomeCondition}
+          onChange={onChange}
+          disabled={disabled}
+        />
+      )}
+
       {(kind === "and" || kind === "or") && (
         <CombinatorList
           kind={kind}
@@ -193,6 +221,7 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
           }
           variableNodes={variableNodes}
           completionProvider={completionProvider}
+          disabled={disabled}
           depth={depth + 1}
         />
       )}
@@ -203,6 +232,7 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
           onChange={(next) => onChange({ not: next })}
           variableNodes={variableNodes}
           completionProvider={completionProvider}
+          disabled={disabled}
           bare
           depth={depth + 1}
         />
@@ -472,8 +502,9 @@ const CombinatorList: React.FC<{
   onChange: (next: ConditionInput[]) => void;
   variableNodes: VariableNode[];
   completionProvider: TemplateCompletionProvider;
+  disabled?: boolean;
   depth: number;
-}> = ({ children: items, onChange, variableNodes, completionProvider, depth }) => (
+}> = ({ children: items, onChange, variableNodes, completionProvider, disabled, depth }) => (
   <div className="space-y-2 border-l border-border pl-3">
     {items.map((child, index) => (
       <div key={index} className="flex items-start gap-2">
@@ -487,6 +518,7 @@ const CombinatorList: React.FC<{
             }}
             variableNodes={variableNodes}
             completionProvider={completionProvider}
+            disabled={disabled}
             bare
             depth={depth}
           />

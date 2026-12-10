@@ -1,8 +1,9 @@
 import React from "react";
 import { describeRunSubject, describeStepPath } from "./run-labels";
 import { useRunNames } from "./use-run-names";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import {
+  Bug,
   CheckCircle2,
   CircleDot,
   XCircle,
@@ -43,6 +44,7 @@ import { formatDistanceToNow } from "date-fns";
 import { RunStatusPill } from "./run-status-pill";
 import { formatDuration } from "./run-duration";
 import { RunExplanationCard } from "../components/RunExplanationCard";
+import { debugInEditorHref } from "../editor/example-data.logic";
 
 const noop = (): void => {
   return;
@@ -142,6 +144,14 @@ const RunDetailContent: React.FC = () => {
     gateInput: automationId ? { automationId } : undefined,
   });
 
+  // "Debug in editor" is offered to whoever may EDIT this automation: the same
+  // per-instance gate the editor's save uses (`updateAutomation` on this id),
+  // so a team-scoped editor sees it and a read-only viewer does not.
+  const { allowed: canEdit } = accessApi.useProcedureAccess(
+    AutomationApi.contract.updateAutomation,
+    automationId ? { id: automationId } : undefined,
+  );
+
   if (!automationId || !runId) {
     return (
       <PageLayout title="Run not found" allowed={false}>
@@ -179,6 +189,17 @@ const RunDetailContent: React.FC = () => {
               <CircleDot className="h-3.5 w-3.5" />
               Live
             </span>
+          )}
+          {canEdit && (
+            <Button asChild variant="outline" size="sm">
+              <Link
+                to={debugInEditorHref({ automationId, runId })}
+                title="Open the editor with this run's data in every test tool"
+              >
+                <Bug className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                Debug in editor
+              </Link>
+            </Button>
           )}
           {cancelMutation.allowed &&
             query.data &&

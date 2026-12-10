@@ -16,6 +16,7 @@
   "dependencies": {
     "@checkstack/ai-backend": "workspace:*",
     "@checkstack/anomaly-common": "workspace:*",
+    "@checkstack/automation-backend": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",

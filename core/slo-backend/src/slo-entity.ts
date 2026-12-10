@@ -88,11 +88,42 @@ export async function computeSloEntityState(args: {
 }
 
 /**
- * Build the PLUGIN-BACKED + COMPUTED `read` accessor for the `slo` entity.
- * For each objective id, assembles the view via {@link computeSloEntityState}
- * (missing objectives omitted). This is the single source of truth that
- * `handle.mutate` snapshots `prev` from and `get`/`getMany`/scope enrichment
- * route through — no framework `entity_state` storage.
+ * Assemble the view from the PUBLISHED budget (`slo_budget_evaluations`) plus
+ * the objective and streak tables. Database reads only, no RPC, so it may run
+ * inside an advisory-lock transaction. Undefined when the objective is gone
+ * or has no published budget yet.
+ */
+export async function readPublishedSloEntityState(args: {
+  service: SloService;
+  objectiveId: string;
+}): Promise<SloEntityState | undefined> {
+  const { service, objectiveId } = args;
+  const [objective, streak, published] = await Promise.all([
+    service.getObjective({ id: objectiveId }),
+    service.getStreak({ objectiveId }),
+    service.getBudgetEvaluations([objectiveId]),
+  ]);
+  const budget = published.get(objectiveId);
+  if (!objective || !budget) return undefined;
+  return {
+    objectiveId,
+    systemId: objective.systemId,
+    target: objective.target,
+    budgetRemainingPercent: budget.budgetRemainingPercent,
+    currentStreak: streak?.currentStreak ?? 0,
+    bestStreak: streak?.bestStreak ?? 0,
+  };
+}
+
+/**
+ * Build the PLUGIN-BACKED `read` accessor for the `slo` entity.
+ *
+ * `budgetRemainingPercent` is the PUBLISHED budget (the last evaluation, see
+ * `sloBudgetEvaluations`), not the live one: the live budget moves with the
+ * clock during an open downtime, so a live read would snapshot `prev` and
+ * `next` at the same instant and never see a crossing. An objective that was
+ * never evaluated falls back to the live computation
+ * ({@link computeSloEntityState}). Missing objectives are omitted.
  */
 export function createSloEntityRead(deps: {
   service: SloService;
@@ -104,11 +135,9 @@ export function createSloEntityRead(deps: {
     const out: Record<string, SloEntityState> = {};
     await Promise.all(
       ids.map(async (objectiveId) => {
-        const state = await computeSloEntityState({
-          service,
-          engine,
-          objectiveId,
-        });
+        const state =
+          (await readPublishedSloEntityState({ service, objectiveId })) ??
+          (await computeSloEntityState({ service, engine, objectiveId }));
         if (state) out[objectiveId] = state;
       }),
     );
@@ -150,4 +179,144 @@ export async function writeSloEntity(args: {
   } catch (error) {
     onError?.(error);
   }
+}
+
+/** Per-objective critical section (an advisory xact lock in production). */
+export type SloEntitySerializer = <T>(args: {
+  objectiveId: string;
+  fn: () => Promise<T>;
+}) => Promise<T>;
+
+/** Advisory-lock key of the per-objective `slo` entity critical section. */
+export function sloEntityLockKey(objectiveId: string): string {
+  return `slo.entity:${objectiveId}`;
+}
+
+/**
+ * Re-evaluate one objective's live budget and publish it through the `slo`
+ * entity, so a threshold crossing since the last evaluation becomes a real
+ * `prev -> next` change.
+ *
+ * The live budget is computed FIRST, outside any lock (it issues RPCs: health,
+ * maintenance windows). Only the publish runs inside `serialize`: snapshot
+ * `prev` (database reads), write the evaluation, diff and emit. Two concurrent
+ * evaluations of one objective therefore emit one transition, not two. An
+ * evaluation older than the published one never overwrites it.
+ *
+ * The first evaluation of an objective only records the baseline (there is no
+ * earlier published value to cross from).
+ */
+export async function publishSloBudget(deps: {
+  handle: EntityHandle<SloEntityState>;
+  service: SloService;
+  objectiveId: string;
+  computeLiveBudget: (args: {
+    objectiveId: string;
+  }) => Promise<number | undefined>;
+  serialize: SloEntitySerializer;
+}): Promise<void> {
+  const { handle, service, objectiveId, computeLiveBudget, serialize } = deps;
+  const evaluatedAt = new Date();
+  const budgetRemainingPercent = await computeLiveBudget({ objectiveId });
+  if (budgetRemainingPercent === undefined) return;
+
+  const published = await service.getBudgetEvaluations([objectiveId]);
+  if (!published.has(objectiveId)) {
+    await service.publishBudgetEvaluation({
+      objectiveId,
+      budgetRemainingPercent,
+      evaluatedAt,
+    });
+    return;
+  }
+
+  await serialize({
+    objectiveId,
+    fn: () =>
+      handle.mutate({
+        id: objectiveId,
+        apply: async () => {
+          await service.publishBudgetEvaluation({
+            objectiveId,
+            budgetRemainingPercent,
+            evaluatedAt,
+          });
+          const next = await readPublishedSloEntityState({
+            service,
+            objectiveId,
+          });
+          if (!next) {
+            throw new Error(`SLO objective ${objectiveId} no longer exists`);
+          }
+          return next;
+        },
+      }),
+  });
+}
+
+/**
+ * Build the engine's budget writer: the downtime write runs first (its
+ * failure propagates to the caller's own error path), then the objective's
+ * budget is re-evaluated and published through {@link publishSloBudget}. A
+ * failure of the publish is routed to `onError` and swallowed: the downtime
+ * table is the source of truth and reactivity must never break downtime
+ * bookkeeping.
+ */
+export function createSloBudgetWriter(deps: {
+  getHandle: () => EntityHandle<SloEntityState> | undefined;
+  service: SloService;
+  computeLiveBudget: (args: {
+    objectiveId: string;
+  }) => Promise<number | undefined>;
+  serialize: SloEntitySerializer;
+  onError?: (error: unknown) => void;
+}): {
+  /** The engine's budget writer (`SloEngine.setBudgetWriter`). */
+  write: (args: {
+    objectiveId: string;
+    write: () => Promise<void>;
+  }) => Promise<void>;
+  /** Re-evaluate and publish without a downtime write (periodic job). */
+  publish: (args: { objectiveId: string }) => Promise<void>;
+} {
+  const { getHandle, onError } = deps;
+  const publish = async ({ objectiveId }: { objectiveId: string }) => {
+    const handle = getHandle();
+    if (!handle) return;
+    try {
+      await publishSloBudget({ ...deps, handle, objectiveId });
+    } catch (error) {
+      onError?.(error);
+    }
+  };
+  return {
+    write: async ({ objectiveId, write }) => {
+      await write();
+      await publish({ objectiveId });
+    },
+    publish,
+  };
+}
+
+/**
+ * Re-evaluate every objective with an OPEN downtime event. Its budget falls
+ * with the clock while the outage lasts, but no write happens until the
+ * downtime closes, so without this job a crossing ("Error budget drops below
+ * X%") would only be seen at the close or the daily snapshot. One objective's
+ * failure never stops the others.
+ */
+export async function reevaluateOpenDowntimeBudgets(deps: {
+  listObjectiveIds: () => Promise<string[]>;
+  publish: (args: { objectiveId: string }) => Promise<void>;
+  onError?: (args: { objectiveId: string; error: unknown }) => void;
+}): Promise<{ evaluated: number }> {
+  const objectiveIds = await deps.listObjectiveIds();
+  for (const objectiveId of objectiveIds) {
+    try {
+      await deps.publish({ objectiveId });
+    } catch (error) {
+      deps.onError?.({ objectiveId, error });
+    }
+  }
+  return { evaluated: objectiveIds.length };
 }

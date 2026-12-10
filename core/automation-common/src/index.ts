@@ -3,6 +3,7 @@ export * from "./capabilities";
 export * from "./plugin-metadata";
 export * from "./routes";
 export * from "./schemas";
+export * from "./target-schema";
 export * from "./expression-validation";
 export * from "./templates";
 export * from "./rpc-contract";

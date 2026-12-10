@@ -327,6 +327,8 @@ export interface DynamicOptionsFieldProps {
   id: string;
   label: string;
   description?: string;
+  /** Optional rich help (`x-help`) shown behind an "i" button next to the label. */
+  help?: FieldHelpContent;
   value: unknown;
   isRequired?: boolean;
   resolverName: string;

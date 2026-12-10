@@ -9,6 +9,7 @@ import {
 import { v4 as uuidv4 } from "uuid";
 import type { ReadScope } from "@checkstack/common";
 import { diffSystemEnvironments } from "./environment-membership";
+import { notifyTargetMembershipChanged } from "../target-membership";
 
 /** Reactive subset of a catalog system (the `catalog-system` entity state). */
 type CatalogSystemEntityState = {
@@ -467,6 +468,8 @@ export class EntityService {
 
   async deleteGroup(id: string) {
     await this.database.delete(schema.groups).where(eq(schema.groups.id, id));
+    // The cascade drops its memberships; re-evaluation is idempotent.
+    await notifyTargetMembershipChanged({ dimension: "groups", ids: [id] });
   }
 
   /**
@@ -510,22 +513,36 @@ export class EntityService {
 
   async addSystemToGroup(props: { groupId: string; systemId: string }) {
     const { groupId, systemId } = props;
-    await this.database
+    const inserted = await this.database
       .insert(schema.systemsGroups)
       .values({ groupId, systemId })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ groupId: schema.systemsGroups.groupId });
+    if (inserted.length > 0) {
+      await notifyTargetMembershipChanged({
+        dimension: "groups",
+        ids: [groupId],
+      });
+    }
   }
 
   async removeSystemFromGroup(props: { groupId: string; systemId: string }) {
     const { groupId, systemId } = props;
-    await this.database
+    const removed = await this.database
       .delete(schema.systemsGroups)
       .where(
         and(
           eq(schema.systemsGroups.groupId, groupId),
           eq(schema.systemsGroups.systemId, systemId),
         ),
-      );
+      )
+      .returning({ groupId: schema.systemsGroups.groupId });
+    if (removed.length > 0) {
+      await notifyTargetMembershipChanged({
+        dimension: "groups",
+        ids: [groupId],
+      });
+    }
   }
 
   // Environments — instance-wide catalog primitive (M:N with systems)
@@ -672,6 +689,8 @@ export class EntityService {
     await this.database
       .delete(schema.environments)
       .where(eq(schema.environments.id, id));
+    // The cascade drops its links; re-evaluation is idempotent.
+    await notifyTargetMembershipChanged({ dimension: "environments", ids: [id] });
   }
 
   /**
@@ -730,10 +749,17 @@ export class EntityService {
     systemId: string;
   }) {
     const { environmentId, systemId } = props;
-    await this.database
+    const inserted = await this.database
       .insert(schema.systemsEnvironments)
       .values({ environmentId, systemId })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ environmentId: schema.systemsEnvironments.environmentId });
+    if (inserted.length > 0) {
+      await notifyTargetMembershipChanged({
+        dimension: "environments",
+        ids: [environmentId],
+      });
+    }
   }
 
   async removeSystemFromEnvironment(props: {
@@ -741,14 +767,21 @@ export class EntityService {
     systemId: string;
   }) {
     const { environmentId, systemId } = props;
-    await this.database
+    const removed = await this.database
       .delete(schema.systemsEnvironments)
       .where(
         and(
           eq(schema.systemsEnvironments.environmentId, environmentId),
           eq(schema.systemsEnvironments.systemId, systemId),
         ),
-      );
+      )
+      .returning({ environmentId: schema.systemsEnvironments.environmentId });
+    if (removed.length > 0) {
+      await notifyTargetMembershipChanged({
+        dimension: "environments",
+        ids: [environmentId],
+      });
+    }
   }
 
   /**
@@ -764,7 +797,7 @@ export class EntityService {
     environmentIds: ReadonlyArray<string>;
   }) {
     const { systemId, environmentIds } = props;
-    await withScopedTransaction(this.database, async (tx) => {
+    const changed = await withScopedTransaction(this.database, async (tx) => {
       const current = await tx
         .select()
         .from(schema.systemsEnvironments)
@@ -789,7 +822,15 @@ export class EntityService {
             ),
           );
       }
+      return [...toAdd, ...toRemove];
     });
+    // After the commit, so a re-evaluation reads the new links.
+    if (changed.length > 0) {
+      await notifyTargetMembershipChanged({
+        dimension: "environments",
+        ids: changed,
+      });
+    }
   }
 
   // Views

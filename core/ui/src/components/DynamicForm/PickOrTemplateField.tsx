@@ -1,6 +1,6 @@
 import React from "react";
 import { Braces, List } from "lucide-react";
-import { Label } from "../../index";
+import { LabelWithHelp } from "../../index";
 import {
   TemplateValueInput,
   type TemplateCompletionProvider,
@@ -29,7 +29,7 @@ export interface PickOrTemplateFieldProps
 export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
   props,
 ) => {
-  const { id, label, description, isRequired, value, onChange } = props;
+  const { id, label, description, help, isRequired, value, onChange } = props;
   const valueString = value === undefined || value === null ? "" : String(value);
   const [manual, setManual] = React.useState<boolean | undefined>();
   const [loadError, setLoadError] = React.useState<string | undefined>();
@@ -49,9 +49,14 @@ export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
     <div className="space-y-2">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <Label htmlFor={id} required={isRequired}>
+          <LabelWithHelp
+            htmlFor={id}
+            required={isRequired}
+            help={help}
+            subject={label}
+          >
             {label}
-          </Label>
+          </LabelWithHelp>
           {cleanDesc && (
             <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
           )}

@@ -15,8 +15,8 @@ The framework NEVER owns a plugin's current state. There is no framework-managed
 
 A kind's `read` resolves one of two ways, both plugin-backed:
 
-- **Plugin-table-backed** - the reactive subset is projected straight off the plugin's own table(s). Incident, maintenance, catalog (system + group), and dependency all read this way.
-- **Compute-on-read** - the reactive subset has no stored status row at all; it is derived on demand from the plugin's own durable data. The per-system `health` aggregate, the `slo` budget/streak view, and `satellite-connection` (status computed from `last_heartbeat_at`) compute this way, so there is no second materialized copy to drift from the source or get stuck after a pod crash.
+- **Plugin-table-backed** - the reactive subset is projected straight off the plugin's own table(s). Incident, maintenance, catalog (system + group), dependency and anomaly all read this way.
+- **Compute-on-read** - the reactive subset has no stored status row at all; it is derived on demand from the plugin's own durable data. The per-system `health` aggregate and `satellite-connection` (status computed from `last_heartbeat_at`) compute this way, so there is no second materialized copy to drift from the source or get stuck after a pod crash. The `slo` view reads its streak tables plus a published budget (see below).
 
 ## When to use defineEntity vs the escape hatch
 
@@ -199,7 +199,27 @@ await handle.mutate({
 > [!IMPORTANT]
 > A COMPUTE-ON-READ kind whose state can be evaluated by more than one pod at once must serialize the snapshot-`prev` + `apply` + diff + emit per entity id. Without a lock, two concurrent evaluations of one id both snapshot the same `prev`, both write, and both diff the same transition - emitting two `ENTITY_CHANGED` (and two transition rows) for one logical change. The `health` kind wraps each system's `handle.mutate` in a transaction-scoped advisory lock keyed `health:<systemId>` (`withXactLock` from `@checkstack/backend-api`), so concurrent per-config jobs across pods (or at-least-once redelivery) collapse to exactly one emit.
 
-The `slo` entity computes the same way: its `budgetRemainingPercent` is a pure function of the objective's append-only downtime history, so the `read` recomputes it via the SLO engine rather than storing a second copy.
+The `slo` entity is the exception that publishes a derived value. The live budget is a function of the clock (an open downtime consumes it every minute), so a compute-on-read `read` would snapshot `prev` and `next` at the same instant and never see a crossing. Its `read` therefore reports the PUBLISHED budget from `slo_budget_evaluations` (one row per objective, falling back to the live computation for an objective never evaluated). Every evaluation computes the live budget first, outside any lock because it issues RPCs (health, maintenance windows), then publishes it through `handle.mutate` inside a per-objective `pg_advisory_xact_lock` (`slo.entity:<objectiveId>`), so two concurrent evaluations emit one transition. Evaluations run on every downtime write (open, close, upstream split, orphan close) through the engine's budget writer, in the daily snapshot, and in the `open-downtime-budget` job, which re-evaluates every objective with an open downtime event every 5 minutes (once per tick cluster-wide). A publish never replaces a newer evaluation.
+
+### A reactive subset of a busy table: `anomaly`
+
+The `anomaly` kind has one entity per row of the anomaly plugin's `anomalies` table (id = the row uuid). Its `read` projects a small subset off the row: `systemId`, `environmentId`, `configurationId`, `signal` (the result field), `kind` (`spike` / `drift`), `state` (`suspicious` / `anomaly` / `recovered`), `active` (open and not suppressed), `suppressed`, `severity` (`suspicious` until confirmed, then `confirmed`), `startedAt` and `confirmedAt`.
+
+The detectors update the row on every health-check run (observed value, deviation, suspicious run count, the rolling self-resolution window). Those fields are deliberately NOT in the reactive subset, and the writes that touch only them stay plain table writes, so the transition log is not flooded with per-run noise. Every write that changes the subset goes through an `AnomalyEntityWriter`: creating a row (the id is generated before the insert so the handle knows it), confirming, recovering, suppressing / unsuppressing (`handle.mutate`), and deleting a cleared suspicion (`handle.remove`). The writer is fail-soft after the table write commits, so a reactivity failure never breaks detection.
+
+```ts
+const handle = entity.defineEntity<AnomalyEntityState>({
+  kind: "anomaly",
+  state: AnomalyEntityStateSchema,
+  read: (ids) => readAnomalyEntityStates({ db, ids }),
+});
+
+await entityWriter.write({
+  id: anomaly.id,
+  apply: () => db.update(anomalies).set({ state: "anomaly", confirmedAt: new Date() })
+    .where(eq(anomalies.id, anomaly.id)),
+});
+```
 
 ### Compute-on-read status with a pod-local live socket
 

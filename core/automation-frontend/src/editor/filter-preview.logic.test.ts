@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   describePreviewResult,
   evaluateFilterAgainstSample,
+  filterSampleFor,
   flattenSampleValues,
   formatSampleValue,
   sampleEventPayload,
@@ -133,5 +134,46 @@ describe("evaluateFilterAgainstSample", () => {
     expect(describePreviewResult({ kind: "match" })).toContain("would fire");
     expect(describePreviewResult({ kind: "no-match" })).toContain("would not fire");
     expect(describePreviewResult({ kind: "empty" })).toContain("every event");
+  });
+});
+
+describe("filterSampleFor", () => {
+  const runScope = {
+    source: "run" as const,
+    runId: "run-1",
+    runAt: new Date("2026-12-01T10:00:00Z"),
+    trigger: { event: "incident.created", payload: { severity: "high" } },
+    artifacts: {},
+  };
+
+  it("uses the picked run's payload when it was fired by this trigger", () => {
+    const sample = filterSampleFor({
+      event: "incident.created",
+      scope: runScope,
+      schemaPayload: { severity: "low" },
+    });
+    expect(sample.payload).toEqual({ severity: "high" });
+    expect(sample.label).toContain("From the run");
+    expect(sample.key).toBe("run:run-1");
+  });
+
+  it("uses the schema example for another trigger's run", () => {
+    const sample = filterSampleFor({
+      event: "incident.resolved",
+      scope: runScope,
+      schemaPayload: { severity: "low" },
+    });
+    expect(sample.payload).toEqual({ severity: "low" });
+    expect(sample.key).toBe("schema");
+  });
+
+  it("uses the schema example without a real run", () => {
+    const sample = filterSampleFor({
+      event: "incident.created",
+      scope: { ...runScope, source: "sample" },
+      schemaPayload: { severity: "low" },
+    });
+    expect(sample.payload).toEqual({ severity: "low" });
+    expect(sample.label).toContain("schema");
   });
 });

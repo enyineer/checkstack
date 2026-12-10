@@ -29,9 +29,13 @@ import { registerIncidentStatusWidgets } from "./status-page-widget";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
+  automationOutcomeExtensionPoint,
+  automationTemplateExtensionPoint,
   entityExtensionPoint,
   type EntityHandle,
 } from "@checkstack/automation-backend";
+import { incidentAutomationTemplates } from "./automation-templates";
+import { registerIncidentOutcomes } from "./automation-outcomes";
 import {
   NotificationApi,
 } from "@checkstack/notification-common";
@@ -175,6 +179,19 @@ export default createBackendPlugin({
           toPayload: incidentChangeToPayload,
         });
 
+        // Outcome triggers / conditions over the `incident` entity
+        // ("Incident opened", "System has an open incident", ...).
+        registerIncidentOutcomes({
+          outcomes: env.getExtensionPoint(automationOutcomeExtensionPoint),
+          deps: {
+            listOpenIncidentIdsForSystems: (systemIds) =>
+              service.listOpenIncidentIdsForSystems(systemIds),
+            openAtSeveritySince: async ({ incidentId }) =>
+              (await incidentEntity.inStateSince(incidentId, "severity")) ??
+              (await service.getIncidentCreatedAt(incidentId)),
+          },
+        });
+
         // Resolve/search incidents by name for the Teams admin UI (team grants
         // are stored as opaque incident.incident:<id> rows) and expose the
         // incident -> system links for team access inheritance.
@@ -237,6 +254,13 @@ export default createBackendPlugin({
           eventBus,
         })) {
           automationActions.register(action);
+        }
+        // Ready-made automations for the template gallery.
+        const automationTemplates = env.getExtensionPoint(
+          automationTemplateExtensionPoint,
+        );
+        for (const template of incidentAutomationTemplates) {
+          automationTemplates.register(template);
         }
 
 

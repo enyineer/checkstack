@@ -4,7 +4,8 @@ import {
   isRuleGranted,
   resolveText,
 } from "@checkstack/common";
-import type { Logger } from "@checkstack/backend-api";
+import { coreServices, type Logger } from "@checkstack/backend-api";
+import { maskSecrets, maskSecretsDeep } from "@checkstack/secrets-common";
 import type {
   StepTestContext,
   StepTestResult,
@@ -12,6 +13,11 @@ import type {
 import type { DispatchDeps } from "./dispatch/types";
 import { renderConfig } from "./dispatch/render";
 import { buildInitialScope } from "./dispatch/scope";
+import {
+  inflateActionConfigSecrets,
+  redactActionConfigSecrets,
+} from "./action-config-secrets";
+import { REDACTED } from "./dry-run";
 
 export interface RunStepTestArgs {
   deps: DispatchDeps;
@@ -59,6 +65,7 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
   const supportsDryRun = typeof registered.dryRun === "function";
   const base = { mode, supportsDryRun, needsConfirmation: false };
 
+  let shown: Record<string, unknown> = {};
   const scope = {
     ...buildInitialScope({
       triggerId: "step-test",
@@ -73,12 +80,21 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
 
   let rendered: Record<string, unknown>;
   try {
-    rendered = renderConfig({
+    const renderedRaw = renderConfig({
       config: action.config,
       jsonSchema: registered.configJsonSchema,
       context: scope,
       filters: deps.filters,
     }) as Record<string, unknown>;
+    // What the step is TESTED with keeps every `secret()` value; what the
+    // result SHOWS never does (an inline value just typed is redacted, a
+    // stored marker / `${{ secrets.NAME }}` reference is not a value).
+    rendered = renderedRaw;
+    shown = await redactActionConfigSecrets({
+      schema: registered.config.schema,
+      config: renderedRaw,
+      replacement: REDACTED,
+    });
   } catch (error) {
     return failure(args, {
       ...base,
@@ -87,14 +103,14 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
   }
 
   if (mode === "preview") {
-    return { ...base, executed: false, success: true, renderedConfig: rendered };
+    return { ...base, executed: false, success: true, renderedConfig: shown };
   }
 
   if (mode === "execute" && !args.confirm) {
     return {
       ...base,
       executed: false,
-      renderedConfig: rendered,
+      renderedConfig: shown,
       needsConfirmation: true,
       message:
         "This step has real side effects. Review the inputs above and confirm to run it for real.",
@@ -103,7 +119,7 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
   if (mode === "dryRun" && !registered.dryRun) {
     return failure(args, {
       ...base,
-      renderedConfig: rendered,
+      renderedConfig: shown,
       error: `"${resolveText(registered.label)}" has no dry run. Preview its inputs, or execute it after confirming.`,
     });
   }
@@ -121,7 +137,7 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
     if (missing.length > 0) {
       return failure(args, {
         ...base,
-        renderedConfig: rendered,
+        renderedConfig: shown,
         error: `The automation's service account is not permitted to run "${registered.qualifiedId}": missing access rule(s) ${missing.join(", ")}.`,
       });
     }
@@ -133,16 +149,40 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
   } catch (error) {
     return failure(args, {
       ...base,
-      renderedConfig: rendered,
+      renderedConfig: shown,
       error: `Config validation failed: ${extractErrorMessage(error)}`,
     });
   }
+
+  // Resolve the step's `secret()` fields exactly like a real run. The values
+  // never reach the result: every returned field is masked with them below.
+  let secretValues: string[] = [];
+  try {
+    const inflated = await inflateActionConfigSecrets({
+      automationId: args.automation.id,
+      schema: registered.config.schema,
+      config: parsed as Record<string, unknown>,
+      getSecrets: () => deps.getService(coreServices.secrets),
+    });
+    secretValues = inflated.values;
+    parsed = inflated.config as typeof parsed;
+  } catch (error) {
+    return failure(args, {
+      ...base,
+      renderedConfig: shown,
+      error: `Could not resolve a secret in this step's config: ${extractErrorMessage(error)}`,
+    });
+  }
+  const maskText = (text: string | undefined): string | undefined =>
+    text === undefined ? undefined : maskSecrets({ text, values: secretValues });
+  const maskDeep = <T>(value: T): T =>
+    maskSecretsDeep({ value, values: secretValues }) as T;
 
   const runAs = args.automation.runAs;
   if (!runAs || !deps.rpcClientForApplication) {
     return failure(args, {
       ...base,
-      renderedConfig: rendered,
+      renderedConfig: shown,
       error: "The automation has no service account to run the step as. Pick one under Run as.",
     });
   }
@@ -173,22 +213,24 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
     return {
       ...base,
       executed: true,
-      renderedConfig: rendered,
+      renderedConfig: shown,
       success: result.success,
-      artifact: result.artifact,
-      dryRun: mode === "dryRun" ? result.dryRun : undefined,
-      error: result.success ? undefined : (result.error ?? "The action returned success=false."),
+      artifact: maskDeep(result.artifact),
+      dryRun: mode === "dryRun" ? maskDeep(result.dryRun) : undefined,
+      error: result.success
+        ? undefined
+        : maskText(result.error ?? "The action returned success=false."),
       message:
         mode === "dryRun"
-          ? (result.dryRun?.summary ?? "Dry run: nothing was changed.")
+          ? maskText(result.dryRun?.summary ?? "Dry run: nothing was changed.")
           : undefined,
     };
   } catch (error) {
     return failure(args, {
       ...base,
       executed: true,
-      renderedConfig: rendered,
-      error: extractErrorMessage(error),
+      renderedConfig: shown,
+      error: maskText(extractErrorMessage(error)),
     });
   }
 }

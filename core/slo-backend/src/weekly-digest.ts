@@ -1,19 +1,28 @@
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
-import type { Logger, EmitHookFn } from "@checkstack/backend-api";
+import type { Logger, EmitHookFn, Hook } from "@checkstack/backend-api";
+import { extractErrorMessage } from "@checkstack/common";
 import { sloHooks } from "./hooks";
+
+/** The weekly digest, as the `slo.weekly.digest` hook carries it. */
+export type WeeklyDigestPayload =
+  typeof sloHooks.sloWeeklyDigest extends Hook<infer T> ? T : never;
 
 /**
  * Core logic for the weekly SLO digest.
- * Computes status for all objectives, categorizes them, and emits the digest hook.
+ * Computes status for all objectives, categorizes them, emits the digest hook
+ * (automations react to it) and hands it to `deliver`, which sends it to the
+ * "SLO digest" notification subscribers. A delivery failure is logged and
+ * never fails the job: the hook has already been emitted.
  */
 export async function runWeeklyDigest(deps: {
   service: SloService;
   engine: SloEngine;
   logger: Logger;
   emitHook: EmitHookFn;
+  deliver?: (digest: WeeklyDigestPayload) => Promise<void>;
 }) {
-  const { service, engine, logger, emitHook } = deps;
+  const { service, engine, logger, emitHook, deliver } = deps;
 
   const objectives = await service.listObjectives();
   if (objectives.length === 0) {
@@ -79,14 +88,22 @@ export async function runWeeklyDigest(deps: {
       budgetRemainingPercent: s.status.errorBudgetRemainingPercent,
     }));
 
-  await emitHook(sloHooks.sloWeeklyDigest, {
+  const digest: WeeklyDigestPayload = {
     totalObjectives: objectives.length,
     breachingCount,
     atRiskCount,
     healthyCount,
     topPerformers,
     worstPerformers,
-  });
+  };
+  await emitHook(sloHooks.sloWeeklyDigest, digest);
+  if (deliver) {
+    try {
+      await deliver(digest);
+    } catch (error) {
+      logger.warn(`Failed to deliver the weekly SLO digest: ${extractErrorMessage(error)}`);
+    }
+  }
 
   logger.info(
     `Weekly digest emitted: ${objectives.length} objectives, ${breachingCount} breaching, ${atRiskCount} at risk, ${healthyCount} healthy`,

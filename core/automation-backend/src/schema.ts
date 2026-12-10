@@ -7,6 +7,7 @@ import {
   index,
   uniqueIndex,
   boolean,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -566,5 +567,45 @@ export const automationWakeIndex = pgTable(
       t.waitLockId,
       t.ref,
     ),
+  }),
+);
+
+/**
+ * Latches for outcome triggers with `behavior: first | all`.
+ *
+ * An aggregate outcome trigger fires when the condition over its target
+ * becomes met ("the first member holds" / "every member holds"), not on every
+ * member change. The latch row records that it already fired for the current
+ * "met" period: the gate fires iff the aggregate is met AND its
+ * `INSERT ... ON CONFLICT DO NOTHING` inserted the row; once the aggregate is
+ * no longer met the row is deleted, which re-arms the trigger. The evaluation
+ * and the settle run under `pg_advisory_xact_lock(automation, trigger)`, so two
+ * concurrent member changes fire exactly once.
+ *
+ * `fingerprint` hashes the trigger's event, target, behavior and config. A
+ * latch whose fingerprint no longer matches the stored definition (the
+ * trigger was edited, e.g. through GitOps) is stale and treated as absent.
+ * The FK cascade removes latches with their automation; the latch-cleanup
+ * store decorator removes them on update / disable, and the stalled sweeper
+ * is the backstop for writes that bypass the store.
+ *
+ * State-and-scale: durable Postgres, read and written only under the advisory
+ * lock, so every pod sees the same latch.
+ */
+export const automationTargetLatches = pgTable(
+  "automation_target_latches",
+  {
+    automationId: text("automation_id")
+      .notNull()
+      .references(() => automations.id, { onDelete: "cascade" }),
+    /** Operator-assigned or derived trigger id the latch belongs to. */
+    triggerId: text("trigger_id").notNull(),
+    /** Hash of the trigger's event, target, behavior and config. */
+    fingerprint: text("fingerprint").notNull(),
+    /** When the aggregate became met and the trigger fired. */
+    latchedAt: timestamp("latched_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.automationId, t.triggerId] }),
   }),
 );

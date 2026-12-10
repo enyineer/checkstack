@@ -32,11 +32,18 @@ import { dispatchTrigger, resumeRun } from "./engine";
 import { evaluateCondition } from "./condition";
 import { renderString } from "./render";
 import { buildInitialScope, seedContextArtifacts } from "./scope";
-import { enrichScopeWithState } from "./state-scope";
+import { enrichRunScopeWithOutcomes, enrichScopeWithState } from "./state-scope";
+import { outcomeConditionsIn } from "../outcomes/outcome-conditions";
 import { armDwell, type StartRunFromDwell } from "./dwell";
+import {
+  evaluateOutcomeGate,
+  OUTCOME_ARMED_STATUS,
+  type OutcomeSource,
+} from "./outcome-gate";
 import type {
   DispatchDeps,
   LoadedAutomation,
+  LoadedWaitLock,
 } from "./types";
 
 /**
@@ -258,7 +265,14 @@ async function cancelStaleDwells(
         triggerId,
         args.contextKey,
       );
-      if (!dwell || dwell.armedStatus === null) continue;
+      // Outcome dwells re-confirm through the outcome, not the health status.
+      if (
+        !dwell ||
+        dwell.armedStatus === null ||
+        dwell.armedStatus === OUTCOME_ARMED_STATUS
+      ) {
+        continue;
+      }
 
       // Resolve current status once per firing (cheap memoised lookup).
       if (currentStatus === undefined) {
@@ -287,59 +301,74 @@ async function wakeWaitingRuns(args: HandleTriggerFiringArgs): Promise<void> {
     args.qualifiedEventId,
     args.contextKey,
   );
-  if (matches.length === 0) return;
-
   for (const lock of matches) {
-    // Evaluate filter template if present.
-    if (lock.filterTemplate) {
-      try {
-        const ctx = buildInitialScope({
-          triggerId: "wait",
-          triggerEventId: args.qualifiedEventId,
-          payload: args.triggerPayload,
-          actor: args.actor,
-          startedAt: new Date(),
-        });
-        await enrichScopeWithState({
-          scope: ctx,
-          client: args.deps.healthStateProvider,
-          logger: args.deps.logger,
-          contextKey: args.contextKey,
-        });
-        const pass = evaluateCondition(
-          lock.filterTemplate,
-          ctx,
-          args.deps.filters,
-        );
-        if (!pass) continue;
-      } catch (error) {
-        args.deps.logger.warn(
-          `wait_for_trigger filter failed to evaluate; skipping resume: ${extractErrorMessage(error)}`,
-        );
-        continue;
-      }
-    }
-
-    // Load the automation so we have the definition to resume against.
-    const run = await args.deps.runStore.loadRun(lock.runId);
-    if (!run) continue;
-    const automation = await args.automationStore.getById(run.automationId);
-    if (!automation) continue;
-
-    await args.deps.runStore.deleteWaitLock(lock.id);
-    await resumeRun(args.deps, {
-      runId: lock.runId,
-      automation: {
-        id: automation.id,
-        name: automation.name,
-        status: automation.status,
-        definition: automation.definition,
-        runAs: automation.runAs ?? null,
-      },
-      waitedAtPath: lock.actionPath,
-      payload: args.triggerPayload,
-    });
+    await resumeTriggerWait({ ...args, lock });
   }
+}
+
+/**
+ * Resume ONE run suspended on `wait_for_trigger` with the event that
+ * satisfied it: evaluate the lock's filter against the event, then delete the
+ * lock and resume the run with the event as `trigger.payload`. Shared by the
+ * hook / setup path (`handleTriggerFiring`) and the entity path (Stage 2's
+ * wake job, routed by Stage 1 for entity-driven trigger events), so a wait on
+ * either kind of trigger behaves the same.
+ */
+export async function resumeTriggerWait(args: {
+  deps: DispatchDeps;
+  automationStore: AutomationStore;
+  lock: LoadedWaitLock;
+  qualifiedEventId: string;
+  triggerPayload: Record<string, unknown>;
+  actor: Actor;
+  contextKey: string | null;
+}): Promise<void> {
+  const { lock } = args;
+  // Evaluate filter template if present.
+  if (lock.filterTemplate) {
+    try {
+      const ctx = buildInitialScope({
+        triggerId: "wait",
+        triggerEventId: args.qualifiedEventId,
+        payload: args.triggerPayload,
+        actor: args.actor,
+        startedAt: new Date(),
+      });
+      await enrichScopeWithState({
+        scope: ctx,
+        client: args.deps.healthStateProvider,
+        logger: args.deps.logger,
+        contextKey: args.contextKey,
+      });
+      const pass = evaluateCondition(lock.filterTemplate, ctx, args.deps.filters);
+      if (!pass) return;
+    } catch (error) {
+      args.deps.logger.warn(
+        `wait_for_trigger filter failed to evaluate; skipping resume: ${extractErrorMessage(error)}`,
+      );
+      return;
+    }
+  }
+
+  // Load the automation so we have the definition to resume against.
+  const run = await args.deps.runStore.loadRun(lock.runId);
+  if (!run) return;
+  const automation = await args.automationStore.getById(run.automationId);
+  if (!automation) return;
+
+  await args.deps.runStore.deleteWaitLock(lock.id);
+  await resumeRun(args.deps, {
+    runId: lock.runId,
+    automation: {
+      id: automation.id,
+      name: automation.name,
+      status: automation.status,
+      definition: automation.definition,
+      runAs: automation.runAs ?? null,
+    },
+    waitedAtPath: lock.actionPath,
+    payload: args.triggerPayload,
+  });
 }
 
 /**
@@ -359,6 +388,11 @@ export async function startRunsForAutomationEvent(args: {
   triggerPayload: Record<string, unknown>;
   actor: Actor;
   contextKey: string | null;
+  /**
+   * What fired an OUTCOME trigger: the entity change (Stage 2) or a target
+   * membership change. Outcome triggers without a source never fire.
+   */
+  outcomeSource?: OutcomeSource;
 }): Promise<void> {
   for (const trigger of args.automation.definition.triggers.filter(
     (t) => t.event === args.eventId,
@@ -371,6 +405,7 @@ export async function startRunsForAutomationEvent(args: {
       actor: args.actor,
       contextKey: args.contextKey,
       eventId: args.eventId,
+      outcomeSource: args.outcomeSource,
     });
   }
 }
@@ -383,15 +418,69 @@ interface MaybeStartRunArgs {
   actor: Actor;
   contextKey: string | null;
   eventId: string;
+  outcomeSource?: OutcomeSource;
 }
 
-async function maybeStartRun(input: MaybeStartRunArgs): Promise<void> {
+/**
+ * Outcome trigger gate: target membership, edge and behaviour decide whether
+ * this change fires, and the run's payload / context key come from the gate.
+ * Returns the args to continue with, or undefined to stop.
+ */
+async function applyOutcomeGate(
+  input: MaybeStartRunArgs,
+): Promise<MaybeStartRunArgs | undefined> {
+  const triggerId = input.trigger.id ?? deriveTriggerId(input.trigger);
+  if (!input.outcomeSource) {
+    input.deps.logger.debug(
+      `Outcome trigger ${input.automation.id}/${triggerId} fired without an entity change; skipping`,
+    );
+    return;
+  }
+  const verdict = await evaluateOutcomeGate({
+    deps: input.deps,
+    automation: input.automation,
+    trigger: input.trigger,
+    triggerId,
+    source: input.outcomeSource,
+    basePayload: input.triggerPayload,
+  });
+  if (!verdict.fire) {
+    if (verdict.cancelDwellContextKey !== undefined && input.trigger.for) {
+      await input.deps.dwellStore.deleteByKey(
+        input.automation.id,
+        triggerId,
+        verdict.cancelDwellContextKey,
+      );
+    }
+    input.deps.logger.debug(
+      `Outcome trigger ${input.automation.id}/${triggerId} not firing: ${verdict.reason}`,
+    );
+    return;
+  }
+  return {
+    ...input,
+    triggerPayload: verdict.payload,
+    contextKey: verdict.contextKey,
+  };
+}
+
+async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
+  const registered = rawInput.deps.registries.triggers.getTrigger(
+    rawInput.eventId,
+  );
+  // Outcome triggers: the outcome gate replaces the structured config gate.
+  let input: MaybeStartRunArgs = rawInput;
+  if (registered?.outcome) {
+    const gated = await applyOutcomeGate(rawInput);
+    if (!gated) return;
+    input = gated;
+  }
+
   // Structured config gate (e.g. numeric_state's above/below threshold).
   // Runs before the operator's template filter. A registered trigger that
   // declares `evaluateConfig` decides per-automation whether this payload
   // fires, using the trigger's typed `config`.
-  const registered = input.deps.registries.triggers.getTrigger(input.eventId);
-  if (registered?.evaluateConfig) {
+  if (!registered?.outcome && registered?.evaluateConfig) {
     let pass: boolean;
     try {
       pass = registered.evaluateConfig(
@@ -497,6 +586,8 @@ async function maybeStartRun(input: MaybeStartRunArgs): Promise<void> {
       contextKey: args.contextKey,
       triggerPayload: args.triggerPayload,
       actor: args.actor,
+      // Outcome dwells re-confirm through the outcome at expiry.
+      armedStatus: registered?.outcome ? OUTCOME_ARMED_STATUS : undefined,
     });
     return;
   }
@@ -544,6 +635,15 @@ export const startRunRespectingMode: StartRunFromDwell = async (args) => {
       contextKey: args.contextKey,
       usesState: args.automation.definition.uses_state,
       transitionWindowMinutes: args.automation.definition.state_window_minutes,
+    });
+    // Outcome conditions among the gate conditions read their targets now.
+    await enrichRunScopeWithOutcomes({
+      scope: gateScope,
+      deps: args.deps,
+      automation: args.automation,
+      conditions: args.automation.definition.conditions.flatMap((condition) =>
+        outcomeConditionsIn(condition).map((found) => found.body),
+      ),
     });
     for (const condition of args.automation.definition.conditions) {
       try {

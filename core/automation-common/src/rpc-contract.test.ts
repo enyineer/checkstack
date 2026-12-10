@@ -142,6 +142,7 @@ describe("no-instance utility & catalogue procs are typeScoped", () => {
   const typeScoped: Array<keyof typeof automationContract> = [
     "listAutomationGroups",
     "listAutomationTemplates",
+    "getAutomationTemplate",
     "validateDefinition",
     "listTriggers",
     "listActions",

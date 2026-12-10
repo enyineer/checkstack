@@ -4,6 +4,7 @@ import { renderTemplatePreview } from "@checkstack/template-engine";
 import {
   SECRET_CLEAR_SENTINEL,
   isSecretClearSentinel,
+  isStoredSecretMarker,
 } from "@checkstack/common";
 
 import {
@@ -24,6 +25,7 @@ import {
   ConfirmationModal,
   LabelWithHelp,
   parseFieldHelp,
+  type FieldHelpContent,
 } from "../../index";
 
 import type { FormFieldProps, JsonSchemaProperty } from "./types";
@@ -107,6 +109,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           id={id}
           label={label}
           description={description}
+          help={fieldHelp}
           value={value}
           isRequired={isRequired}
           resolverName={resolverName}
@@ -126,6 +129,7 @@ export const FormField: React.FC<FormFieldProps> = ({
         id={id}
         label={label}
         description={description}
+        help={fieldHelp}
         value={value}
         isRequired={isRequired}
         resolverName={resolverName}
@@ -230,6 +234,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             id={id}
             label={label}
             description={cleanDesc}
+            help={fieldHelp}
             value={value as string | undefined}
             isRequired={isRequired}
             editorTypes={editorTypes}
@@ -275,6 +280,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           id={id}
           label={label}
           description={cleanDesc}
+          help={fieldHelp}
           value={value as string}
           isRequired={isRequired}
           storedSecret={storedSecret}
@@ -316,6 +322,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           id={id}
           label={label}
           description={cleanDesc}
+          help={fieldHelp}
           value={value as string}
           isRequired={isRequired}
           storedSecret={storedSecret}
@@ -449,7 +456,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     return (
       <div className="flex items-center justify-between gap-4">
         <div className="flex-1 space-y-1">
-          <Label htmlFor={id} className="cursor-pointer" required={isRequired}>{label}</Label>
+          <LabelWithHelp htmlFor={id} className="cursor-pointer" required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
           {cleanDesc && (
             <p className="text-sm text-muted-foreground">{cleanDesc}</p>
           )}
@@ -499,7 +506,7 @@ export const FormField: React.FC<FormFieldProps> = ({
     return (
       <div className="space-y-2">
         <div>
-          <Label htmlFor={id} required={isRequired}>{label} (JSON)</Label>
+          <LabelWithHelp htmlFor={id} required={isRequired} help={fieldHelp} subject={label}>{label} (JSON)</LabelWithHelp>
           {cleanDesc && (
             <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
           )}
@@ -617,7 +624,7 @@ export const FormField: React.FC<FormFieldProps> = ({
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <Label required={isRequired}>{label}</Label>
+            <LabelWithHelp required={isRequired} help={fieldHelp} subject={label}>{label}</LabelWithHelp>
             {cleanDesc && (
               <p className="text-sm text-muted-foreground mt-0.5">
                 {cleanDesc}
@@ -985,6 +992,73 @@ const VisibilityToggle: React.FC<{
 );
 
 /**
+ * State for a secret field whose value may be an opaque stored-secret marker
+ * (`isStoredSecretMarker`): the read path returned a handle, not the value. The
+ * marker text is NEVER displayed. Until the operator chooses Replace, the field
+ * shows "Stored secret"; while replacing, an empty input stands in for it and an
+ * emptied input falls back to the marker, so untouched means "keep".
+ */
+function useStoredSecretMarker({
+  value,
+  onChange,
+}: {
+  value: unknown;
+  onChange: (val: unknown) => void;
+}) {
+  const [storedMarker, setStoredMarker] = useState<string | undefined>(
+    isStoredSecretMarker(value) ? value : undefined,
+  );
+  const [replacing, setReplacing] = useState(false);
+  // Remember the latest marker the field was given (render-phase update, not
+  // an effect), so Undo / "Keep stored secret" can restore it.
+  if (isStoredSecretMarker(value) && value !== storedMarker) {
+    setStoredMarker(value);
+  }
+
+  return {
+    hasStoredMarker: storedMarker !== undefined,
+    showStored: isStoredSecretMarker(value) && !replacing,
+    /** The text an input may show: never the marker. */
+    inputValue: (raw: string): string => (isStoredSecretMarker(raw) ? "" : raw),
+    startReplace: () => setReplacing(true),
+    keepStored: () => {
+      setReplacing(false);
+      if (storedMarker !== undefined) onChange(storedMarker);
+    },
+    /** Typed input; an emptied input while replacing keeps the stored marker. */
+    change: (next: string) => {
+      onChange(next === "" && storedMarker !== undefined ? storedMarker : next);
+    },
+    undoClear: () => {
+      setReplacing(false);
+      onChange(storedMarker ?? "");
+    },
+  };
+}
+
+/** "Stored secret" box with Replace / Clear. Never shows the marker text. */
+const StoredSecretMarkerBox: React.FC<{
+  id: string;
+  onReplace: () => void;
+  onClear: () => void;
+}> = ({ id, onReplace, onClear }) => (
+  <div
+    id={id}
+    className="flex items-center justify-between gap-2 rounded-md border border-input bg-surface-inset px-3 py-1.5"
+  >
+    <span className="text-sm text-muted-foreground">Stored secret</span>
+    <div className="flex items-center gap-1.5">
+      <Button size="sm" variant="secondary" onClick={onReplace}>
+        Replace
+      </Button>
+      <Button size="sm" variant="ghost" onClick={onClear}>
+        Clear
+      </Button>
+    </div>
+  </div>
+);
+
+/**
  * Secret field component with password visibility toggle.
  * Extracted to keep hooks at component top level.
  */
@@ -992,6 +1066,7 @@ const SecretField: React.FC<{
   id: string;
   label: string;
   description?: string;
+  help?: FieldHelpContent;
   value: string;
   isRequired?: boolean;
   storedSecret?: boolean;
@@ -1001,6 +1076,7 @@ const SecretField: React.FC<{
   id,
   label,
   description,
+  help,
   value,
   isRequired,
   storedSecret,
@@ -1008,48 +1084,61 @@ const SecretField: React.FC<{
   onChange,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
+  const marker = useStoredSecretMarker({ value, onChange });
   const isCleared = isSecretClearSentinel(value);
   // While flagged for clearing, the sentinel is the field value - never show
-  // it in the input.
-  const currentValue = isCleared ? "" : value || "";
+  // it in the input. A stored-secret marker is never shown either.
+  const currentValue = isCleared ? "" : marker.inputValue(value || "");
   const hasExistingValue = currentValue.length > 0;
+  const isStored = storedSecret || marker.hasStoredMarker;
 
   return (
     <div className="space-y-2">
       <div>
-        <Label htmlFor={id} required={isRequired}>{label}</Label>
+        <LabelWithHelp htmlFor={id} required={isRequired} help={help} subject={label}>{label}</LabelWithHelp>
         {description && (
           <p className="text-sm text-muted-foreground mt-0.5">{description}</p>
         )}
       </div>
-      <div className="relative">
-        <Input
+      {marker.showStored ? (
+        <StoredSecretMarkerBox
           id={id}
-          type={showPassword ? "text" : "password"}
-          value={currentValue}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={
-            isCleared
-              ? "Secret will be cleared on save"
-              : storedSecret
-                ? "••••••••  (stored - leave empty to keep)"
-                : "Enter secret value"
-          }
-          className="pr-10"
+          onReplace={marker.startReplace}
+          onClear={() => onChange(SECRET_CLEAR_SENTINEL)}
         />
-        <VisibilityToggle
-          visible={showPassword}
-          onToggle={() => setShowPassword(!showPassword)}
+      ) : (
+        <div className="relative">
+          <Input
+            id={id}
+            type={showPassword ? "text" : "password"}
+            value={currentValue}
+            onChange={(e) => marker.change(e.target.value)}
+            placeholder={
+              isCleared
+                ? "Secret will be cleared on save"
+                : isStored
+                  ? "••••••••  (stored - leave empty to keep)"
+                  : "Enter secret value"
+            }
+            className="pr-10"
+          />
+          <VisibilityToggle
+            visible={showPassword}
+            onToggle={() => setShowPassword(!showPassword)}
+          />
+        </div>
+      )}
+      {!marker.showStored && (
+        <StoredSecretControls
+          storedSecret={isStored}
+          clearableSecret={clearableSecret || marker.hasStoredMarker}
+          isCleared={isCleared}
+          hasInput={hasExistingValue}
+          onClear={() => onChange(SECRET_CLEAR_SENTINEL)}
+          onUndoClear={marker.undoClear}
+          onKeepStored={marker.hasStoredMarker ? marker.keepStored : undefined}
         />
-      </div>
-      <StoredSecretControls
-        storedSecret={storedSecret}
-        clearableSecret={clearableSecret}
-        isCleared={isCleared}
-        hasInput={hasExistingValue}
-        onClear={() => onChange(SECRET_CLEAR_SENTINEL)}
-        onUndoClear={() => onChange("")}
-      />
+      )}
     </div>
   );
 };
@@ -1066,6 +1155,8 @@ const StoredSecretControls: React.FC<{
   hasInput: boolean;
   onClear: () => void;
   onUndoClear: () => void;
+  /** Offered while replacing a stored-secret marker: go back to "Stored secret". */
+  onKeepStored?: () => void;
 }> = ({
   storedSecret,
   clearableSecret,
@@ -1073,6 +1164,7 @@ const StoredSecretControls: React.FC<{
   hasInput,
   onClear,
   onUndoClear,
+  onKeepStored,
 }) => {
   if (isCleared) {
     return (
@@ -1090,6 +1182,18 @@ const StoredSecretControls: React.FC<{
       </div>
     );
   }
+  const keepButton = onKeepStored ? (
+    <button
+      type="button"
+      onClick={onKeepStored}
+      className="text-xs font-medium text-muted-foreground underline hover:text-foreground"
+    >
+      Keep stored secret
+    </button>
+  ) : null;
+  if (hasInput && keepButton) {
+    return <div className="flex items-center gap-2">{keepButton}</div>;
+  }
   // Only relevant for a stored secret the operator has not started replacing.
   if (!storedSecret || hasInput) return null;
   return (
@@ -1106,6 +1210,7 @@ const StoredSecretControls: React.FC<{
           Clear
         </button>
       )}
+      {keepButton}
     </div>
   );
 };
@@ -1118,6 +1223,7 @@ const SecretTextareaField: React.FC<{
   id: string;
   label: string;
   description?: string;
+  help?: FieldHelpContent;
   value: string;
   isRequired?: boolean;
   storedSecret?: boolean;
@@ -1127,6 +1233,7 @@ const SecretTextareaField: React.FC<{
   id,
   label,
   description,
+  help,
   value,
   isRequired,
   storedSecret,
@@ -1134,19 +1241,39 @@ const SecretTextareaField: React.FC<{
   onChange,
 }) => {
   const [showContent, setShowContent] = useState(false);
+  const marker = useStoredSecretMarker({ value, onChange });
   const isCleared = isSecretClearSentinel(value);
-  const currentValue = isCleared ? "" : value || "";
+  const currentValue = isCleared ? "" : marker.inputValue(value || "");
   const hasExistingValue = currentValue.length > 0;
+  const isStored = storedSecret || marker.hasStoredMarker;
   const placeholder = isCleared
     ? "Secret will be cleared on save"
-    : storedSecret
+    : isStored
       ? "Leave empty to keep the stored value"
       : "Paste content here";
+
+  if (marker.showStored) {
+    return (
+      <div className="space-y-2">
+        <div>
+          <LabelWithHelp htmlFor={id} required={isRequired} help={help} subject={label}>{label}</LabelWithHelp>
+          {description && (
+            <p className="text-sm text-muted-foreground mt-0.5">{description}</p>
+          )}
+        </div>
+        <StoredSecretMarkerBox
+          id={id}
+          onReplace={marker.startReplace}
+          onClear={() => onChange(SECRET_CLEAR_SENTINEL)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2">
       <div>
-        <Label htmlFor={id} required={isRequired}>{label}</Label>
+        <LabelWithHelp htmlFor={id} required={isRequired} help={help} subject={label}>{label}</LabelWithHelp>
         {description && (
           <p className="text-sm text-muted-foreground mt-0.5">{description}</p>
         )}
@@ -1156,7 +1283,7 @@ const SecretTextareaField: React.FC<{
           <Textarea
             id={id}
             value={currentValue}
-            onChange={(e) => onChange(e.target.value)}
+            onChange={(e) => marker.change(e.target.value)}
             placeholder={placeholder}
             rows={5}
             className="pr-10 font-mono text-xs"
@@ -1194,12 +1321,13 @@ const SecretTextareaField: React.FC<{
         />
       </div>
       <StoredSecretControls
-        storedSecret={storedSecret}
-        clearableSecret={clearableSecret}
+        storedSecret={isStored}
+        clearableSecret={clearableSecret || marker.hasStoredMarker}
         isCleared={isCleared}
         hasInput={hasExistingValue}
         onClear={() => onChange(SECRET_CLEAR_SENTINEL)}
-        onUndoClear={() => onChange("")}
+        onUndoClear={marker.undoClear}
+        onKeepStored={marker.hasStoredMarker ? marker.keepStored : undefined}
       />
     </div>
   );

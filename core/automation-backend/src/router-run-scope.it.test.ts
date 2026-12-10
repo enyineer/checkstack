@@ -196,6 +196,10 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         actionRegistry: createActionRegistry(),
         artifactTypeRegistry: createArtifactTypeRegistry(),
         templateRegistry: createAutomationTemplateRegistry(),
+        connectionDirectory: {
+          providerNames: async () => new Map(),
+          hasConnection: async () => false,
+        },
         dispatchDeps,
         signalService: createMockSignalService(),
         logger: dispatchDeps.logger,

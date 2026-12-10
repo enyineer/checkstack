@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { ActorSchema, ResourceIdSchema } from "@checkstack/common";
 import { collectExpressionDelimiterIssues } from "./expression-validation";
+import {
+  ConditionMatchSchema,
+  TargetDimensionSchema,
+  TargetSchema,
+  TriggerBehaviorSchema,
+} from "./target-schema";
 
 /**
  * Schemas for the Automation platform.
@@ -174,6 +180,12 @@ export const TriggerSchema = z.object({
   window: WindowSchema.optional().describe(
     "Windowed-count / rate gate: fire only after this trigger has fired N times within M minutes (scoped per context key).",
   ),
+  target: TargetSchema.optional().describe(
+    "Outcome triggers only: the systems the outcome is about (systems, groups, environments, teams, exclude). Required for an outcome trigger, not allowed on any other trigger.",
+  ),
+  behavior: TriggerBehaviorSchema.optional().describe(
+    "Outcome triggers only: each (default) fires per system, first when the first targeted system starts holding, all when every targeted system holds.",
+  ),
 });
 
 export type Trigger = z.infer<typeof TriggerSchema>;
@@ -281,10 +293,38 @@ export const StateConditionSchema = z.object({
 export type StateCondition = z.infer<typeof StateConditionSchema>;
 
 /**
+ * `outcome` - an outcome condition over a target. True when the registered
+ * outcome `id` holds for `any` (default) or `all` of the readable systems the
+ * `target` resolves to, optionally for at least `for`. `config` carries the
+ * outcome's own parameters (validated against the outcome's params schema).
+ */
+export const OutcomeConditionSchema = z.object({
+  outcome: z.object({
+    id: z
+      .string()
+      .min(1)
+      .max(REF_MAX)
+      .describe("Qualified outcome id, e.g. maintenance.system_in_maintenance."),
+    target: TargetSchema,
+    config: z
+      .record(z.string(), z.unknown())
+      .optional()
+      .describe("The outcome's parameters."),
+    match: ConditionMatchSchema.default("any"),
+    for: DurationSchema.optional().describe(
+      "Optional minimum time the outcome must have held. Only for outcomes that know since when they hold.",
+    ),
+  }),
+});
+
+/** An outcome condition as authored (`match` may be omitted, meaning `any`). */
+export type OutcomeCondition = z.input<typeof OutcomeConditionSchema>;
+
+/**
  * A condition is either:
  *   - A template string that evaluates truthy/falsy,
  *   - A `{ and | or | not }` combinator wrapping nested conditions, OR
- *   - A structured variant (`numeric_state`, `time`, `state`).
+ *   - A structured variant (`numeric_state`, `time`, `state`, `outcome`).
  *
  * Recursive — uses `z.lazy` for the combinator branches. The raw template
  * string stays the escape hatch for anything the structured variants don't
@@ -297,7 +337,8 @@ export type ConditionInput =
   | { not: ConditionInput }
   | NumericStateCondition
   | TimeCondition
-  | StateCondition;
+  | StateCondition
+  | OutcomeCondition;
 
 export const ConditionSchema: z.ZodType<ConditionInput> = z.lazy(() =>
   z.union([
@@ -320,6 +361,7 @@ export const ConditionSchema: z.ZodType<ConditionInput> = z.lazy(() =>
     NumericStateConditionSchema,
     TimeConditionSchema,
     StateConditionSchema,
+    OutcomeConditionSchema,
   ]),
 );
 
@@ -1047,14 +1089,20 @@ export const ValidateDefinitionInputSchema = z.object({
     .describe("The drafted automation definition to validate."),
 });
 
+const DefinitionIssueSchema = z.object({
+  path: z.array(z.union([z.string(), z.number()])),
+  message: z.string(),
+});
+
 export const ValidateDefinitionResultSchema = z.object({
   valid: z.boolean(),
-  errors: z.array(
-    z.object({
-      path: z.array(z.union([z.string(), z.number()])),
-      message: z.string(),
-    }),
-  ),
+  errors: z.array(DefinitionIssueSchema),
+  warnings: z
+    .array(DefinitionIssueSchema)
+    .optional()
+    .describe(
+      "Advice that does not block saving, e.g. a target that matches no systems or a first / all trigger over more instances than the runtime evaluates.",
+    ),
 });
 
 export type ValidateDefinitionResult = z.infer<typeof ValidateDefinitionResultSchema>;
@@ -1139,6 +1187,73 @@ export const ManualRunInputSchema = z.object({
 /**
  * Wire format for "what triggers does this plugin offer" listing endpoints.
  */
+/**
+ * What makes a trigger an OUTCOME: its domain, the entity kind it watches,
+ * whether it is a state or an event, the target dimensions it accepts and,
+ * for state outcomes, the label of the matching condition.
+ */
+export const TriggerOutcomeInfoSchema = z.object({
+  domain: z.string().describe("Domain the outcome is grouped under, e.g. health."),
+  entityKind: z.string().describe("Entity kind the outcome is evaluated on."),
+  shape: z
+    .enum(["state", "event"])
+    .describe("state outcomes hold over time (and can be conditions); event outcomes only fire."),
+  targetDimensions: z.array(TargetDimensionSchema),
+  conditionLabel: z
+    .string()
+    .optional()
+    .describe("Label of the matching outcome condition, for state outcomes."),
+  supportsAggregate: z
+    .boolean()
+    .optional()
+    .describe("A state outcome that lists its instances: behavior first / all are available."),
+  supportsHeldSince: z
+    .boolean()
+    .optional()
+    .describe("It knows since when it holds, so an outcome condition over it may take a for."),
+});
+
+export type TriggerOutcomeInfo = z.infer<typeof TriggerOutcomeInfoSchema>;
+
+/**
+ * One registered outcome, for catalogues (`listOutcomes`, the AI capability
+ * list): a trigger, a condition, or both. Condition-only outcomes are listed
+ * here although `listTriggers` does not have them.
+ */
+export const OutcomeInfoSchema = z.object({
+  qualifiedId: z.string().describe("Outcome id, used as the trigger event and the condition id."),
+  label: z.string().describe("Trigger label, e.g. System becomes unhealthy."),
+  description: z.string().optional(),
+  conditionLabel: z
+    .string()
+    .optional()
+    .describe("Condition label, e.g. System is unhealthy. Absent: not usable as a condition."),
+  domain: z.string().describe("Domain the outcome is grouped under, e.g. health."),
+  entityKind: z.string(),
+  shape: z.enum(["state", "event"]),
+  ownerPluginId: z.string(),
+  targetDimensions: z.array(TargetDimensionSchema),
+  conditionOnly: z
+    .boolean()
+    .describe("A condition only: no trigger is compiled for it (listTriggers does not have it)."),
+  condition: z.boolean().describe("Usable as an outcome condition."),
+  behaviors: z
+    .array(z.enum(["each", "first", "all"]))
+    .describe("Trigger behaviors it supports (first / all need a state outcome that lists its instances)."),
+  supportsAggregate: z
+    .boolean()
+    .describe("A state outcome that lists its instances: behavior first / all and outcome conditions work."),
+  supportsHeldSince: z
+    .boolean()
+    .describe("It knows since when it holds, so an outcome condition over it may take a for."),
+  paramsSchema: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe("JSON Schema of the parameters (the trigger config / condition config)."),
+});
+
+export type OutcomeInfo = z.infer<typeof OutcomeInfoSchema>;
+
 export const TriggerInfoSchema = z.object({
   qualifiedId: z.string(),
   displayName: z.string(),
@@ -1166,6 +1281,9 @@ export const TriggerInfoSchema = z.object({
     .describe(
       "Fully-qualified integration provider id whose connection store + option resolvers supply this trigger's config dropdowns",
     ),
+  outcome: TriggerOutcomeInfoSchema.optional().describe(
+    "Present when the trigger is an outcome (a purpose-specific trigger over a target of systems).",
+  ),
 });
 
 export type TriggerInfo = z.infer<typeof TriggerInfoSchema>;

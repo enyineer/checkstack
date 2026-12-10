@@ -113,6 +113,10 @@ export const CapabilityRoleSchema = z.enum([
   "trigger",
   "action",
   "artifact-type",
+  /** Automation: a purpose-specific trigger over a target of systems. */
+  "outcome_trigger",
+  /** Automation: an outcome used as a condition over a target. */
+  "outcome_condition",
 ]);
 export type CapabilityRole = z.infer<typeof CapabilityRoleSchema>;
 
@@ -132,6 +136,31 @@ export type CapabilityFieldSummary = z.infer<
   typeof CapabilityFieldSummarySchema
 >;
 
+/**
+ * Automation OUTCOME entries only: what the target may name and how the
+ * outcome behaves, so an agent can draft a target and behaviour without a
+ * second call.
+ */
+export const CapabilityOutcomeSchema = z.object({
+  domain: z.string().describe("Domain the outcome is grouped under, e.g. health."),
+  targetDimensions: z
+    .array(z.string())
+    .describe("Dimensions a target may use: systems, groups, environments, teams."),
+  conditionLabel: z
+    .string()
+    .optional()
+    .describe("Condition label, e.g. System is unhealthy (outcome_condition)."),
+  behaviors: z
+    .array(z.string())
+    .optional()
+    .describe("Trigger behaviors it supports: each, first, all (outcome_trigger)."),
+  conditionFor: z
+    .boolean()
+    .optional()
+    .describe("The condition may take a for (outcome_condition)."),
+});
+export type CapabilityOutcome = z.infer<typeof CapabilityOutcomeSchema>;
+
 /** A catalog entry, normalized across both registries. */
 export const CapabilityEntrySchema = z.object({
   /** Fully-qualified id (e.g. "healthcheck-http.http", "incident.created"). */
@@ -145,6 +174,13 @@ export const CapabilityEntrySchema = z.object({
    * required). Omitted when the entry's schema has no derivable object fields.
    */
   configSummary: z.array(CapabilityFieldSummarySchema).optional(),
+  /** Automation outcome entries only (see {@link CapabilityOutcomeSchema}). */
+  outcome: CapabilityOutcomeSchema.optional(),
+  /**
+   * A complete, valid example of using this kind (e.g. a whole trigger or
+   * condition object). Dropped with the config summary for large catalogs.
+   */
+  example: z.unknown().optional(),
 });
 export type CapabilityEntry = z.infer<typeof CapabilityEntrySchema>;
 
@@ -208,6 +244,10 @@ export const GetCapabilitySchemaOutputSchema = z.object({
    * needs no special grant.
    */
   requiredAccessRules: z.array(z.string()).optional(),
+  /** Automation OUTCOMES only: target dimensions, behaviors, condition label. */
+  outcome: CapabilityOutcomeSchema.optional(),
+  /** A complete, valid example of using this kind. */
+  example: z.unknown().optional(),
 });
 export type GetCapabilitySchemaOutput = z.infer<
   typeof GetCapabilitySchemaOutputSchema

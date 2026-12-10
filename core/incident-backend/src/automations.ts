@@ -12,7 +12,13 @@
  */
 import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
-import { configString, Versioned, type EventBus } from "@checkstack/backend-api";
+import {
+  configBoolean,
+  configString,
+  Versioned,
+  withConfigMeta,
+  type EventBus,
+} from "@checkstack/backend-api";
 import {
   CATALOG_SYSTEM_OPTIONS_RESOLVER,
   CatalogApi,
@@ -163,27 +169,64 @@ export const incidentArtifactType = defineArtifactType({
 // ─── Action configs ────────────────────────────────────────────────────
 
 const incidentCreateConfigSchema = z.object({
-  title: z.string().min(1).max(200).describe("Incident title shown on the status page and in notifications"),
-  description: z.string().max(10_000).optional().describe("Longer explanation of what is affected"),
-  severity: IncidentSeverityEnum.describe("How severe the incident is"),
-  systemIds: z
-    .array(
-      configString({
-        "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-        "x-searchable": true,
-      }).max(200).describe("An affected system"),
-    )
+  title: configString({
+    "x-help": {
+      summary: "A short headline people see on the status page and in notifications.",
+      details:
+        "Say what users notice, not the internal cause. {{ }} templates can add the system or check name from the event.",
+      example: "{{ trigger.payload.systemName }} is responding slowly",
+    },
+  })
     .min(1)
-    .max(500)
+    .max(200)
+    .describe("Incident title shown on the status page and in notifications"),
+  description: z.string().max(10_000).optional().describe("Longer explanation of what is affected"),
+  severity: withConfigMeta(IncidentSeverityEnum.describe("How severe the incident is"), {
+    "x-help": {
+      summary: "How bad the incident is: minor, major or critical.",
+      details:
+        "It labels the incident and its notifications. Map it from the event with a template if the trigger carries a severity, otherwise pick a fixed value.",
+      example: "major",
+    },
+  }),
+  systemIds: withConfigMeta(
+    z
+      .array(
+        configString({
+          "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
+          "x-searchable": true,
+        }).max(200).describe("An affected system"),
+      )
+      .min(1)
+      .max(500),
+    {
+      "x-help": {
+        summary: "The systems the incident is about. Add at least one.",
+        details:
+          "Each row is one system: pick it or use a template such as {{ trigger.payload.systemId }}. A single row cannot hold a list of ids.",
+      },
+    },
+  )
     .describe("The systems this incident affects")
     .meta({ title: "Affected systems" }),
-  initialMessage: z
-    .string()
+  initialMessage: configString({
+    "x-help": {
+      summary: "The first update on the incident's timeline.",
+      details:
+        "Tell readers what is known and what happens next. Leave it empty to start with no update.",
+      example: "We are investigating failed checks on {{ trigger.payload.systemName }}.",
+    },
+  })
     .max(10_000)
     .optional()
     .describe("First entry of the incident's update timeline"),
-  suppressNotifications: z
-    .boolean()
+  suppressNotifications: configBoolean({
+    "x-help": {
+      summary: "Stop health-change alerts for these systems while the incident is open.",
+      details:
+        "People already know about the problem from the incident, so this avoids a flood of repeated alerts. Alerts resume when the incident is resolved.",
+    },
+  })
     .optional()
     .default(false)
     .describe("Silence health-change notifications for the affected systems while the incident is open"),
@@ -195,8 +238,13 @@ const incidentCreateConfigSchema = z.object({
    * resolve/update actions still work. Default false — existing and
    * custom automations always create.
    */
-  dedupe_open_for_system: z
-    .boolean()
+  dedupe_open_for_system: configBoolean({
+    "x-help": {
+      summary: "Reuse an open incident on the first system instead of opening another one.",
+      details:
+        "Turn it on when the trigger can fire repeatedly for the same problem. The reused incident is passed on to later steps exactly like a new one.",
+    },
+  })
     .optional()
     .default(false)
     .describe("Reuse the system's already-open incident instead of opening a duplicate")
@@ -207,6 +255,12 @@ const incidentCreateConfigSchema = z.object({
 const targetIncidentId = configString({
   "x-options-resolver": INCIDENT_OPTIONS_RESOLVER,
   "x-searchable": true,
+  "x-help": {
+    summary: "Which incident to change. Usually left empty.",
+    details:
+      "Empty means the open incident this automation created earlier for the same subject (usually the system), even in an earlier run. Pick one or use a template only when the incident comes from somewhere else.",
+    example: "{{ trigger.payload.incidentId }}",
+  },
 }).max(200)
   .optional()
   .describe(
@@ -219,20 +273,57 @@ const targetIncidentId = configString({
 // (config takes priority, else artifact). Mirrors Jira's resolveIssueKey.
 const incidentResolveConfigSchema = z.object({
   incidentId: targetIncidentId,
-  message: z.string().max(10_000).optional().describe("Closing note added to the incident timeline"),
+  message: configString({
+    "x-help": {
+      summary: "The closing update readers see on the resolved incident.",
+      example: "Checks on {{ trigger.payload.systemName }} are healthy again.",
+    },
+  })
+    .max(10_000)
+    .optional()
+    .describe("Closing note added to the incident timeline"),
 });
 
 const incidentAddUpdateConfigSchema = z.object({
   incidentId: targetIncidentId,
-  message: z.string().min(1).max(10_000).describe("The update to post on the incident timeline"),
-  statusChange: IncidentStatusEnum.optional().describe(
-    "Optionally move the incident to this status with the update",
-  ),
+  message: configString({
+    "x-help": {
+      summary: "The text of the timeline update.",
+      details: "{{ }} templates can include live values from the event or earlier steps.",
+      example: "Root cause found: {{ artifacts.triage.analysis.summary }}",
+    },
+  })
+    .min(1)
+    .max(10_000)
+    .describe("The update to post on the incident timeline"),
+  statusChange: withConfigMeta(
+    IncidentStatusEnum.describe(
+      "Optionally move the incident to this status with the update",
+    ),
+    {
+      "x-help": {
+        summary: "Also move the incident to this status. Leave empty to keep the current one.",
+        details:
+          "Statuses go investigating, identified, fixing, monitoring, resolved. Choosing resolved closes the incident.",
+        example: "monitoring",
+      },
+    },
+  ).optional(),
 });
 
 const incidentUpdateStatusConfigSchema = z.object({
   incidentId: targetIncidentId,
-  status: IncidentStatusEnum.describe("The status to move the incident to"),
+  status: withConfigMeta(
+    IncidentStatusEnum.describe("The status to move the incident to"),
+    {
+      "x-help": {
+        summary: "The new status of the incident.",
+        details:
+          "Statuses go investigating, identified, fixing, monitoring, resolved. Choosing resolved closes the incident, like the resolve action.",
+        example: "identified",
+      },
+    },
+  ),
   /**
    * Optional accompanying message. Defaults to a generic transition note
    * so the audit trail is never empty.

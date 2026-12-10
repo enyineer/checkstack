@@ -11,6 +11,7 @@
  * lock down the artifact mapping.
  */
 import { describe, expect, it, mock } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
@@ -318,5 +319,39 @@ describe("notification.send dry run", () => {
     expect(result.success).toBe(false);
     expect(result.error).toContain("No recipient");
     expect(result.error).toContain("actionLabel and actionUrl");
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("notification actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const cases = [
+      { schema: notificationSendAction.config.schema, fields: ["userId", "body", "importance", "actionLabel", "actionUrl"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

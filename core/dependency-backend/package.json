@@ -28,6 +28,7 @@
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/incident-common": "workspace:*",
     "@checkstack/maintenance-common": "workspace:*",
+    "@checkstack/notification-backend": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/tips-backend": "workspace:*",

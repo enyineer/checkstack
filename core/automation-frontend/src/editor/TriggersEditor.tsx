@@ -30,8 +30,14 @@ import type {
   Window,
 } from "@checkstack/automation-common";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
-import { AddTriggerDialog } from "./AddTriggerDialog";
-import { ItemSheet } from "./ItemSheet";
+import { AddItemButton } from "./AddItemDialog";
+import {
+  ItemPanelPortal,
+  SELECTED_ROW_CLASS,
+  useItemPanelItem,
+  useOpenItemHere,
+} from "./ItemPanel";
+import { useStableKeys } from "./useStableKeys";
 import { useTriggerIssues } from "./editor-validation";
 import { triggerKey } from "./validation-visibility";
 import { useCardErrorVisibility } from "./validation-visibility-context";
@@ -42,6 +48,8 @@ import {
   makeTrigger,
 } from "./trigger-helpers";
 import { summarizeTrigger } from "./item-summary";
+import { OutcomeTriggerCard } from "./OutcomeTriggerCard";
+import { useTargetNames } from "./target/TargetNamesContext";
 import {
   TriggerFilterField,
   buildTriggerFilterDefinition,
@@ -75,6 +83,10 @@ export const TriggersEditor: React.FC<TriggersEditorProps> = ({
   onChange,
   disabled,
 }) => {
+  const openItemHere = useOpenItemHere();
+  // Client-side keys that follow each trigger (not its index), so the open
+  // editor stays on its trigger when another one is removed or on undo.
+  const { keys, claim } = useStableKeys({ items: value, prefix: "trg" });
   return (
     <Card>
       <CardHeader className="border-b">
@@ -92,7 +104,8 @@ export const TriggersEditor: React.FC<TriggersEditorProps> = ({
         )}
         {value.map((trigger, index) => (
           <TriggerCard
-            key={index}
+            key={keys[index]}
+            stableKey={keys[index]!}
             index={index}
             value={trigger}
             onChange={(next) => {
@@ -119,17 +132,28 @@ export const TriggersEditor: React.FC<TriggersEditorProps> = ({
             siblingIds={collectTriggerIds(value.filter((_, i) => i !== index))}
           />
         ))}
-        <AddTriggerDialog
+        <AddItemButton
+          label="Add trigger"
+          addPoint="triggers"
           disabled={disabled}
-          onAdd={(event) =>
+          onAdd={(payload) => {
+            if (payload.type !== "trigger" && payload.type !== "outcome-trigger") return;
             // Assign a unique default id up front (deduped against existing
             // triggers) so the new trigger is immediately referenceable as
             // `trigger.id` and the field shows a value rather than blank.
-            onChange([
-              ...value,
-              makeTrigger({ event, taken: collectTriggerIds(value) }),
-            ])
-          }
+            const base = makeTrigger({
+              event: payload.event,
+              taken: collectTriggerIds(value),
+            });
+            // An outcome picked target-first keeps the target it was picked for.
+            const trigger =
+              payload.type === "outcome-trigger" && payload.target
+                ? { ...base, target: payload.target }
+                : base;
+            const key = claim({ item: trigger, index: value.length });
+            onChange([...value, trigger]);
+            openItemHere({ itemId: `trigger:${key}`, rowId: `trigger-${key}` });
+          }}
         />
       </CardContent>
     </Card>
@@ -137,6 +161,7 @@ export const TriggersEditor: React.FC<TriggersEditorProps> = ({
 };
 
 const TriggerCard: React.FC<{
+  stableKey: string;
   index: number;
   value: Trigger;
   onChange: (next: Trigger) => void;
@@ -145,6 +170,7 @@ const TriggerCard: React.FC<{
   disabled?: boolean;
   siblingIds: Set<string>;
 }> = ({
+  stableKey,
   index,
   value,
   onChange,
@@ -162,15 +188,19 @@ const TriggerCard: React.FC<{
     selected?.connectionProviderId,
   );
   const issues = useTriggerIssues(index);
-  const [sheetOpen, setSheetOpen] = React.useState(false);
+  const panel = useItemPanelItem({
+    itemId: `trigger:${stableKey}`,
+    rowId: `trigger-${stableKey}`,
+  });
   const { visible: showErrors, touch } = useCardErrorVisibility({
     key: triggerKey({ id: value.id, index }),
   });
-  // Leaving the sheet counts as touching the card.
-  const handleSheetOpenChange = (open: boolean) => {
-    setSheetOpen(open);
-    if (!open) touch();
-  };
+  // Leaving the editor counts as touching the card.
+  const wasSelected = React.useRef(false);
+  React.useEffect(() => {
+    if (wasSelected.current && !panel.selected) touch();
+    wasSelected.current = panel.selected;
+  }, [panel.selected, touch]);
 
   // Templates inside the filter / config see only the selected
   // trigger's payload — there are no other triggers, no upstream
@@ -185,8 +215,13 @@ const TriggerCard: React.FC<{
       path: [{ slot: "root", index: 0 }],
     });
 
+  const outcome = selected?.outcome;
   const title = selected?.displayName ?? value.event ?? "Trigger";
-  const summary = summarizeTrigger(value);
+  const names = useTargetNames();
+  const summary = summarizeTrigger(value, {
+    outcomeLabel: outcome ? selected?.displayName : undefined,
+    names,
+  });
 
   const menuItems: ActionCardMenuItem[] = disabled
     ? []
@@ -195,149 +230,174 @@ const TriggerCard: React.FC<{
         {
           label: "Delete",
           icon: "Trash2",
-          onClick: onRemove,
+          onClick: () => {
+            panel.close();
+            onRemove();
+          },
           variant: "destructive",
         },
       ];
 
+  // Id, filter, dwell and rate: inline for a plain trigger, under "More
+  // options" for an outcome trigger.
+  const advancedFields = (
+    <>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="space-y-1">
+          <HelpLabel helpId="trigger.id" htmlFor={`trigger-id-${index}`}>
+            ID
+          </HelpLabel>
+          <Input
+            id={`trigger-id-${index}`}
+            value={value.id ?? ""}
+            onChange={(event) =>
+              onChange({
+                ...value,
+                id: event.target.value || undefined,
+              })
+            }
+            onBlur={() => {
+              // Never leave the id blank: re-fill a unique default
+              // so the trigger stays referenceable as `trigger.id`
+              // and is distinguishable from sibling triggers.
+              if (value.id) return;
+              onChange({
+                ...value,
+                id: defaultTriggerId(value, siblingIds),
+              });
+            }}
+            placeholder="Generated on blur"
+            disabled={disabled}
+            className="font-mono text-xs"
+          />
+        </div>
+      </div>
+      <TriggerFilterField
+        id={`trigger-filter-${index}`}
+        event={value.event}
+        value={value.filter}
+        onChange={(next) => onChange({ ...value, filter: next })}
+        disabled={disabled}
+      />
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <Toggle
+            checked={value.for !== undefined}
+            onCheckedChange={(checked) =>
+              onChange({
+                ...value,
+                for: checked ? { minutes: 30 } : undefined,
+              })
+            }
+            disabled={disabled}
+          />
+          <HelpLabel helpId="trigger.dwell" subject="Dwell">
+            Dwell: fire only if the matched state still holds after
+          </HelpLabel>
+        </div>
+        {value.for !== undefined && (
+          <DurationInput
+            value={value.for as DurationValue}
+            onChange={(next) =>
+              onChange({
+                ...value,
+                for: (next as Duration) ?? undefined,
+              })
+            }
+            disabled={disabled}
+          />
+        )}
+      </div>
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <Toggle
+            checked={value.window !== undefined}
+            onCheckedChange={(checked) =>
+              onChange({
+                ...value,
+                window: checked
+                  ? { count: 3, minutes: 60, refire: "every" }
+                  : undefined,
+              })
+            }
+            disabled={disabled}
+          />
+          <HelpLabel helpId="trigger.window" subject="Rate">
+            Rate: fire only after N occurrences within a window
+          </HelpLabel>
+        </div>
+        {value.window !== undefined && (
+          <WindowInput
+            value={value.window}
+            onChange={(next) => onChange({ ...value, window: next })}
+            completionProvider={expressionCompletion}
+            variableNodes={variableNodes}
+            contextKeyLabel={selected?.contextKeyLabel}
+            disabled={disabled}
+          />
+        )}
+      </div>
+    </>
+  );
+
   return (
     <>
       <ActionCard
-        id={`trigger-${index}`}
+        id={`trigger-${stableKey}`}
         title={title}
         summary={summary}
-        category="Trigger"
-        icon="Zap"
-        onOpenSheet={() => setSheetOpen(true)}
+        category={outcome ? "Outcome" : "Trigger"}
+        icon={outcome ? "Target" : "Zap"}
+        onOpenSheet={panel.open}
         actions={menuItems}
         errors={showErrors ? issues : undefined}
+        className={panel.selected ? SELECTED_ROW_CLASS : undefined}
       />
-      <ItemSheet
-        open={sheetOpen}
-        onOpenChange={handleSheetOpenChange}
+      <ItemPanelPortal
+        item={panel}
         title={title}
-        description="Trigger"
+        description={outcome ? "Outcome trigger" : "Trigger"}
       >
-        {selected && (
-          // Read-only context for the configured trigger — the event/kind is
-          // chosen up front in the Add dialog, so it isn't editable here.
-          <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-            <Badge variant="outline" className="text-[10px]">
-              {selected.ownerPluginId}
-            </Badge>
-            <span className="min-w-0">{selected.description}</span>
-            <HelpButton helpId="trigger.event" subject="Triggers" />
-          </div>
-        )}
-        {selected?.configSchema && (
-          <div className="space-y-1">
-            <Label className="text-xs">Trigger configuration</Label>
-            <DynamicForm
-              schema={selected.configSchema}
-              optionsResolvers={optionsResolvers}
-              value={value.config ?? {}}
-              onChange={(next) => onChange({ ...value, config: next })}
-            />
-          </div>
-        )}
-        <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-3">
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div className="space-y-1">
-              <HelpLabel helpId="trigger.id" htmlFor={`trigger-id-${index}`}>
-                ID
-              </HelpLabel>
-              <Input
-                id={`trigger-id-${index}`}
-                value={value.id ?? ""}
-                onChange={(event) =>
-                  onChange({
-                    ...value,
-                    id: event.target.value || undefined,
-                  })
-                }
-                onBlur={() => {
-                  // Never leave the id blank: re-fill a unique default
-                  // so the trigger stays referenceable as `trigger.id`
-                  // and is distinguishable from sibling triggers.
-                  if (value.id) return;
-                  onChange({
-                    ...value,
-                    id: defaultTriggerId(value, siblingIds),
-                  });
-                }}
-                placeholder="Generated on blur"
-                disabled={disabled}
-                className="font-mono text-xs"
-              />
-            </div>
-          </div>
-          <TriggerFilterField
-            id={`trigger-filter-${index}`}
-            event={value.event}
-            value={value.filter}
-            onChange={(next) => onChange({ ...value, filter: next })}
+        {selected && outcome ? (
+          <OutcomeTriggerCard
+            value={value}
+            onChange={onChange}
+            info={selected}
+            outcome={outcome}
             disabled={disabled}
+            optionsResolvers={optionsResolvers}
+            moreOptions={advancedFields}
           />
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Toggle
-                checked={value.for !== undefined}
-                onCheckedChange={(checked) =>
-                  onChange({
-                    ...value,
-                    for: checked ? { minutes: 30 } : undefined,
-                  })
-                }
-                disabled={disabled}
-              />
-              <HelpLabel helpId="trigger.dwell" subject="Dwell">
-                Dwell: fire only if the matched state still holds after
-              </HelpLabel>
-            </div>
-            {value.for !== undefined && (
-              <DurationInput
-                value={value.for as DurationValue}
-                onChange={(next) =>
-                  onChange({
-                    ...value,
-                    for: (next as Duration) ?? undefined,
-                  })
-                }
-                disabled={disabled}
-              />
+        ) : (
+          <>
+            {selected && (
+              // Read-only context for the configured trigger — the event/kind is
+              // chosen up front in the Add dialog, so it isn't editable here.
+              <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                <Badge variant="outline" className="text-[10px]">
+                  {selected.ownerPluginId}
+                </Badge>
+                <span className="min-w-0">{selected.description}</span>
+                <HelpButton helpId="trigger.event" subject="Triggers" />
+              </div>
             )}
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Toggle
-                checked={value.window !== undefined}
-                onCheckedChange={(checked) =>
-                  onChange({
-                    ...value,
-                    window: checked
-                      ? { count: 3, minutes: 60, refire: "every" }
-                      : undefined,
-                  })
-                }
-                disabled={disabled}
-              />
-              <HelpLabel helpId="trigger.window" subject="Rate">
-                Rate: fire only after N occurrences within a window
-              </HelpLabel>
-            </div>
-            {value.window !== undefined && (
-              <WindowInput
-                value={value.window}
-                onChange={(next) => onChange({ ...value, window: next })}
-                completionProvider={expressionCompletion}
-                variableNodes={variableNodes}
-                contextKeyLabel={selected?.contextKeyLabel}
-                disabled={disabled}
-              />
+            {selected?.configSchema && (
+              <div className="space-y-1">
+                <Label className="text-xs">Trigger configuration</Label>
+                <DynamicForm
+                  schema={selected.configSchema}
+                  optionsResolvers={optionsResolvers}
+                  value={value.config ?? {}}
+                  onChange={(next) => onChange({ ...value, config: next })}
+                />
+              </div>
             )}
-          </div>
-        </div>
-      </ItemSheet>
+            <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-3">
+              {advancedFields}
+            </div>
+          </>
+        )}
+      </ItemPanelPortal>
     </>
   );
 };

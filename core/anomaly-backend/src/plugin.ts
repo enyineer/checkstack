@@ -17,6 +17,19 @@ import { buildAnomalyGuidance } from "./ai/guidance";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend";
 import { createBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
 import { processCheckCompleted } from "./detector";
+import {
+  automationOutcomeExtensionPoint,
+  entityExtensionPoint,
+  type EntityHandle,
+} from "@checkstack/automation-backend";
+import {
+  ANOMALY_ENTITY_KIND,
+  AnomalyEntityStateSchema,
+  createAnomalyEntityRead,
+  createAnomalyEntityWriter,
+  type AnomalyEntityState,
+} from "./anomaly-entity";
+import { registerAnomalyOutcomes } from "./automation-outcomes";
 import * as schema from "./schema";
 import { CatalogApi, SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -112,6 +125,29 @@ export const plugin = createBackendPlugin({
         // spike detector does.
         const cacheForRouter = createAnomalyRouterCache({ cacheManager, logger });
 
+        // ─── Reactive `anomaly` entity ─────────────────────────────────────
+        // PLUGIN-BACKED (Model B): the `anomalies` table IS the current state;
+        // `read` resolves rows by id from shared Postgres. The detector, the
+        // drift evaluator and suppression route every write that changes the
+        // reactive subset through `entityWriter` (handle.mutate / remove).
+        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
+        const anomalyEntity: EntityHandle<AnomalyEntityState> =
+          entityPoint.defineEntity<AnomalyEntityState>({
+            kind: ANOMALY_ENTITY_KIND,
+            state: AnomalyEntityStateSchema,
+            read: createAnomalyEntityRead({ db: typedDb }),
+          });
+        entityPoint.declareNonReactiveState({
+          table: "anomaly_baselines",
+          reason: "bookkeeping",
+          note: "Rolling per-field statistics the detectors compare runs against. The anomaly rows are the `anomaly` entity.",
+        });
+        const entityWriter = createAnomalyEntityWriter({
+          getHandle: () => anomalyEntity,
+          db: typedDb,
+          logger,
+        });
+
         env.registerJob(
           createBaselineAnalyzerJob({
             db: typedDb,
@@ -123,10 +159,21 @@ export const plugin = createBackendPlugin({
             notificationClient,
             collectorRegistry,
             routerCache: cacheForRouter,
+            entityWriter,
           }),
         );
 
-        const service = new AnomalyService(typedDb);
+        const service = new AnomalyService(typedDb, entityWriter);
+
+        // Outcome trigger / condition over the `anomaly` entity ("Anomaly
+        // detected", "System has an active anomaly").
+        registerAnomalyOutcomes({
+          outcomes: env.getExtensionPoint(automationOutcomeExtensionPoint),
+          deps: {
+            listActiveAnomalyIdsForSystems: (input) =>
+              service.listActiveAnomalyIdsForSystems(input),
+          },
+        });
 
         // ─── GitOps Entity Kind Registration ─────────────────────────────
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
@@ -170,10 +217,10 @@ export const plugin = createBackendPlugin({
         rpc.registerRouter(router, anomalyContract);
 
         logger.debug("Anomaly Detection Backend initialized.");
-        return { routerCache: cacheForRouter };
+        return { routerCache: cacheForRouter, entityWriter };
       },
       afterPluginsReady: async ({ clients: { catalog: catalogClient, notification: notificationClient }, onHook, db, logger, cacheManager, collectorRegistry, signalService: rawSignalService, initResult }) => {
-        const { routerCache } = initResult;
+        const { routerCache, entityWriter } = initResult;
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
 
         const signalService = notifyingSignals(rawSignalService);
@@ -205,6 +252,7 @@ export const plugin = createBackendPlugin({
             notificationClient,
             signalService,
             collectorRegistry,
+            entityWriter,
           });
         });
       },

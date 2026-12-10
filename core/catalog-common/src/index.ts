@@ -15,7 +15,10 @@ export {
   catalogLegacyRedirects,
   CATALOG_CONFIGURE_PARAM,
 } from "./routes";
-export { assertCatalogResourcesReadable } from "./access-check";
+export {
+  assertCatalogResourcesReadable,
+  listUnreadableCatalogResources,
+} from "./access-check";
 export {
   filterCatalogIdsForCaller,
   addedSystemIds,

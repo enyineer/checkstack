@@ -153,6 +153,203 @@ describe("explainRun", () => {
     expect(gate?.tone).toBe("warn");
     expect(gate?.clauses?.[0]).toMatchObject({ passed: false, actual: '"high"' });
   });
+
+  it("explains a structured condition step clause by clause, at the step's time", () => {
+    const structured = {
+      ...definition,
+      actions: [
+        {
+          id: "outer",
+          sequence: [
+            {
+              id: "guard",
+              condition: {
+                and: [
+                  { numeric_state: { value: "trigger.payload.count", above: 5 } },
+                  { time: { weekday: [1, 2, 3, 4, 5] } },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    } as unknown as AutomationDefinition;
+    const result = explainRun({
+      run: { ...run, status: "success", triggerPayload: { severity: "high", count: 3 } },
+      steps: [
+        step({
+          actionPath: "actions[0].sequence[0]",
+          actionId: "guard",
+          actionKind: "condition",
+          providerActionId: null,
+          status: "failed",
+          errorMessage: "condition gate failed",
+          // A Saturday.
+          startedAt: new Date("2026-01-03T12:00:00Z"),
+        }),
+      ],
+      definition: structured,
+      artifacts: {},
+      filters,
+      displayName,
+    });
+    const gate = result.items.find((i) => i.title.includes("stopped the run"));
+    expect(gate?.clauses?.map((c) => [c.depth, c.passed, c.actual])).toEqual([
+      [0, false, "0 of 2 hold"],
+      [1, false, "3"],
+      [1, false, "Sat 12:00 (UTC)"],
+    ]);
+    expect(gate?.clauses?.[2]?.detail).toContain("the time the step started");
+  });
+});
+
+describe("explainRun with the run's state", () => {
+  const guarded = {
+    ...definition,
+    actions: [
+      {
+        id: "guard",
+        condition: {
+          and: [
+            { state: { entity: "sys-1", status: "unhealthy", for: { minutes: 5 } } },
+            'variables.ticket == "OPS-1"',
+          ],
+        },
+      },
+    ],
+  } as unknown as AutomationDefinition;
+  const gateStep = step({
+    actionId: "guard",
+    actionKind: "condition",
+    providerActionId: null,
+    status: "failed",
+    errorMessage: "condition gate failed",
+  });
+  const gateOf = (state: Parameters<typeof explainRun>[0]["state"]) =>
+    explainRun({
+      run: { ...run, status: "success" },
+      steps: [gateStep],
+      definition: guarded,
+      artifacts: {},
+      filters,
+      displayName,
+      state,
+    }).items.find((i) => i.title.includes("stopped the run"));
+
+  it("reads health and variables from the run's saved scope", () => {
+    const gate = gateOf({
+      source: "run-snapshot",
+      values: {
+        variables: { ticket: "OPS-2" },
+        health: { systems: { "sys-1": { status: "unhealthy", in_status_for_ms: 600_000 } } },
+      },
+    });
+    const [, held, ticket] = gate?.clauses ?? [];
+    expect(held).toMatchObject({ passed: true, actual: '"unhealthy" for 10m' });
+    expect(held?.detail).toContain("run's saved state");
+    expect(ticket).toMatchObject({ passed: false, actual: '"OPS-2"' });
+  });
+
+  it("says when health was read live because the saved scope is gone", () => {
+    const gate = gateOf({
+      source: "live",
+      values: { health: { systems: { "sys-1": { status: "degraded", in_status_for_ms: 0 } } } },
+    });
+    expect(gate?.clauses?.[1]).toMatchObject({ passed: false, actual: '"degraded" for 0s' });
+    expect(gate?.clauses?.[1]?.detail).toContain("read live now");
+  });
+
+  it("explains a finished run with the values the step recorded", () => {
+    const result = explainRun({
+      run: { ...run, status: "success" },
+      steps: [
+        step({
+          ...gateStep,
+          resultPayload: {
+            conditionRead: {
+              evaluatedAt: "2026-01-05T10:00:00.000Z",
+              values: {
+                variables: { ticket: "OPS-3" },
+                health: { systems: { "sys-1": { status: "unhealthy", in_status_for_ms: 900_000 } } },
+              },
+            },
+          },
+        }),
+      ],
+      definition: guarded,
+      artifacts: {},
+      filters,
+      displayName,
+      // A live read that disagrees: the recorded values must win.
+      state: {
+        source: "live",
+        values: { health: { systems: { "sys-1": { status: "healthy", in_status_for_ms: 0 } } } },
+      },
+    });
+    const gate = result.items.find((i) => i.title.includes("stopped the run"));
+    const [, held, ticket] = gate?.clauses ?? [];
+    expect(held).toMatchObject({ passed: true, actual: '"unhealthy" for 15m' });
+    expect(held?.detail).toContain("as the step saw them");
+    expect(ticket).toMatchObject({ passed: false, actual: '"OPS-3"' });
+    expect(gate?.detail).toContain("the ones the step read");
+  });
+
+  it("falls back to the run's state for an old step without recorded values", () => {
+    const gate = gateOf({
+      source: "live",
+      values: { health: { systems: { "sys-1": { status: "unhealthy", in_status_for_ms: 600_000 } } } },
+    });
+    expect(gate?.detail).not.toContain("the ones the step read");
+    expect(gate?.clauses?.[1]?.detail).toContain("read live now");
+  });
+
+  it("flags recorded values that no longer reproduce the stop (redacted)", () => {
+    const result = explainRun({
+      run: { ...run, status: "success" },
+      steps: [
+        step({
+          ...gateStep,
+          resultPayload: {
+            conditionRead: { evaluatedAt: "2026-01-05T10:00:00.000Z", values: { variables: { apiToken: "[redacted]" } } },
+          },
+        }),
+      ],
+      definition: {
+        ...definition,
+        actions: [{ id: "guard", condition: 'variables.apiToken != "s3cr3t"' }],
+      } as unknown as AutomationDefinition,
+      artifacts: {},
+      filters,
+      displayName,
+    });
+    const gate = result.items.find((i) => i.title.includes("stopped the run"));
+    expect(gate?.clauses?.[0]?.actual).toBe('"[redacted]"');
+    expect(gate?.detail).toContain("probably redacted");
+  });
+
+  it("calls out a time window edge that fell while the step ran", () => {
+    const result = explainRun({
+      run: { ...run, status: "success" },
+      steps: [
+        step({
+          ...gateStep,
+          startedAt: new Date("2026-01-05T16:59:59.900Z"),
+          finishedAt: new Date("2026-01-05T17:00:00.100Z"),
+        }),
+      ],
+      definition: {
+        ...definition,
+        actions: [{ id: "guard", condition: { time: { before: "17:00" } } }],
+      } as unknown as AutomationDefinition,
+      artifacts: {},
+      filters,
+      displayName,
+    });
+    const clause = result.items.find((i) => i.title.includes("stopped the run"))?.clauses?.[0];
+    expect(clause?.passed).toBe(true);
+    expect(clause?.detail).toContain("the time the step started");
+    expect(clause?.detail).toContain("A window edge fell while the step ran");
+  });
 });
 
 describe("checkEvent", () => {
@@ -191,6 +388,66 @@ describe("checkEvent", () => {
     expect(result.wouldFire).toBe(false);
     expect(result.conditions[0]?.title).toContain("does not hold");
     expect(result.headline).toContain("condition");
+  });
+
+  it("explains a structured pre-run condition with the actual values", () => {
+    const result = checkEvent({
+      ...base,
+      definition: {
+        ...definition,
+        conditions: [
+          {
+            or: [
+              { numeric_state: { value: "trigger.payload.count", above: 10 } },
+              { state: { entity: "sys-1", status: "unhealthy" } },
+            ],
+          },
+        ],
+      } as unknown as AutomationDefinition,
+      payload: { severity: "high", count: 4 },
+    });
+    expect(result.wouldFire).toBe(false);
+    const condition = result.conditions[0];
+    expect(condition?.title).toBe("Condition 1 does not hold");
+    expect(condition?.clauses?.map((c) => [c.depth, c.expression, c.actual])).toEqual([
+      [0, "At least one of these must hold", "0 of 2 hold"],
+      [1, "trigger.payload.count is above 10", "4"],
+      [1, 'System "sys-1" is unhealthy', "(no health data for this system)"],
+    ]);
+  });
+
+  it("evaluates a state condition against the health dispatch would read", () => {
+    const result = checkEvent({
+      ...base,
+      definition: {
+        ...definition,
+        conditions: [{ state: { entity: "sys-1", status: "unhealthy" } }],
+      } as unknown as AutomationDefinition,
+      payload: { severity: "high" },
+      state: {
+        source: "live",
+        values: { health: { systems: { "sys-1": { status: "unhealthy", in_status_for_ms: 60_000 } } } },
+      },
+    });
+    expect(result.wouldFire).toBe(true);
+    expect(result.conditions[0]?.clauses?.[0]).toMatchObject({ passed: true, actual: '"unhealthy" for 1m' });
+    expect(result.conditions[0]?.clauses?.[0]?.detail).toContain("live at the time of this check");
+  });
+
+  it("checks a time condition at the time a recorded event happened", () => {
+    const result = checkEvent({
+      ...base,
+      source: "run",
+      eventAt: new Date("2026-01-04T09:00:00Z"),
+      definition: {
+        ...definition,
+        conditions: [{ time: { weekday: [0] } }],
+      } as unknown as AutomationDefinition,
+      payload: { severity: "high" },
+    });
+    expect(result.conditions[0]?.tone).toBe("ok");
+    expect(result.conditions[0]?.clauses?.[0]).toMatchObject({ actual: "Sun 09:00 (UTC)" });
+    expect(result.conditions[0]?.clauses?.[0]?.detail).toContain("the time the event happened");
   });
 
   it("reports an unknown trigger id", () => {

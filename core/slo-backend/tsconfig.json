@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../auth-common"
+    },
+    {
       "path": "../automation-backend"
     },
     {
@@ -54,6 +57,12 @@
     },
     {
       "path": "../maintenance-common"
+    },
+    {
+      "path": "../notification-backend"
+    },
+    {
+      "path": "../notification-common"
     },
     {
       "path": "../queue-api"

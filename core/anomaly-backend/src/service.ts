@@ -15,6 +15,10 @@ import {
 import type { SafeDatabase, ScopedQueryRunner } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import {
+  directAnomalyEntityWriter,
+  type AnomalyEntityWriter,
+} from "./anomaly-entity";
+import {
   anomalySettingsConfig,
   anomalyAssignmentConfig,
   toVersionedRecord,
@@ -63,7 +67,56 @@ export function anomalyAssignmentKey(
 }
 
 export class AnomalyService {
-  constructor(private readonly db: SafeDatabase<typeof schema>) {}
+  constructor(
+    private readonly db: SafeDatabase<typeof schema>,
+    /**
+     * Routes suppression writes (which flip the `anomaly` entity's `active`)
+     * through the entity. Defaults to a plain write.
+     */
+    private readonly entityWriter: AnomalyEntityWriter = directAnomalyEntityWriter,
+  ) {}
+
+  /**
+   * Ids of the ACTIVE (open, unsuppressed) anomalies on these systems, in one
+   * set-based query. `environmentIds` keeps only those environment slices;
+   * `excludeEnvironmentIds` drops them (an env-less anomaly is never dropped
+   * by an exclusion). Powers the automation outcome condition "System has an
+   * active anomaly".
+   */
+  async listActiveAnomalyIdsForSystems({
+    systemIds,
+    environmentIds,
+    excludeEnvironmentIds,
+  }: {
+    systemIds: ReadonlyArray<string>;
+    environmentIds?: ReadonlyArray<string>;
+    excludeEnvironmentIds?: ReadonlyArray<string>;
+  }): Promise<string[]> {
+    if (systemIds.length === 0) return [];
+    if (environmentIds !== undefined && environmentIds.length === 0) return [];
+    const rows = await this.db
+      .select({
+        id: schema.anomalies.id,
+        environmentId: schema.anomalies.environmentId,
+      })
+      .from(schema.anomalies)
+      .where(
+        and(
+          inArray(schema.anomalies.systemId, [...new Set(systemIds)]),
+          ne(schema.anomalies.state, "recovered"),
+          isNull(schema.anomalies.suppressedAt),
+          environmentIds
+            ? inArray(schema.anomalies.environmentId, [...environmentIds])
+            : undefined,
+        ),
+      );
+    const exclude = new Set(excludeEnvironmentIds);
+    return rows
+      .filter(
+        (row) => row.environmentId === null || !exclude.has(row.environmentId),
+      )
+      .map((row) => row.id);
+  }
 
   /** Distinct system ids that have anomaly rows (any state). */
   async listAnomalySystemIds(): Promise<string[]> {
@@ -387,21 +440,26 @@ export class AnomalyService {
 
     const observedNumeric = Number(existing.observedValue);
 
-    await this.db
-      .update(schema.anomalies)
-      .set({
-        suppressedAt: new Date(),
-        suppressedValue: Number.isFinite(observedNumeric)
-          ? observedNumeric
-          : null,
-        suppressedBaseline: existing.baselineValue,
-      })
-      .where(
-        and(
-          eq(schema.anomalies.id, anomalyId),
-          eq(schema.anomalies.systemId, systemId),
-        ),
-      );
+    await this.entityWriter.write({
+      id: anomalyId,
+      apply: async () => {
+        await this.db
+          .update(schema.anomalies)
+          .set({
+            suppressedAt: new Date(),
+            suppressedValue: Number.isFinite(observedNumeric)
+              ? observedNumeric
+              : null,
+            suppressedBaseline: existing.baselineValue,
+          })
+          .where(
+            and(
+              eq(schema.anomalies.id, anomalyId),
+              eq(schema.anomalies.systemId, systemId),
+            ),
+          );
+      },
+    });
 
     return true;
   }
@@ -430,19 +488,24 @@ export class AnomalyService {
 
     if (!existing) return false;
 
-    await this.db
-      .update(schema.anomalies)
-      .set({
-        suppressedAt: null,
-        suppressedValue: null,
-        suppressedBaseline: null,
-      })
-      .where(
-        and(
-          eq(schema.anomalies.id, anomalyId),
-          eq(schema.anomalies.systemId, systemId),
-        ),
-      );
+    await this.entityWriter.write({
+      id: anomalyId,
+      apply: async () => {
+        await this.db
+          .update(schema.anomalies)
+          .set({
+            suppressedAt: null,
+            suppressedValue: null,
+            suppressedBaseline: null,
+          })
+          .where(
+            and(
+              eq(schema.anomalies.id, anomalyId),
+              eq(schema.anomalies.systemId, systemId),
+            ),
+          );
+      },
+    });
 
     return true;
   }

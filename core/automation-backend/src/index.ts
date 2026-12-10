@@ -66,6 +66,11 @@ import { createActionRegistry } from "./action-registry";
 import { createArtifactTypeRegistry } from "./artifact-type-registry";
 import { createArtifactStore } from "./artifact-store";
 import { createAutomationStore } from "./automation-store";
+import {
+  backfillActionConfigSecrets,
+  createActionConfigSecrets,
+  withActionConfigSecrets,
+} from "./action-config-secret-store";
 import { createAutomationRouter } from "./router";
 import { runWebhookSubscriptionMigration } from "./migration/from-webhook-subscriptions";
 import { runFlappingAutomationMigration } from "./migration/flapping-to-window";
@@ -106,12 +111,26 @@ import {
   automationRegistriesRef,
   automationTemplateExtensionPoint,
   automationTriggerExtensionPoint,
+  automationOutcomeExtensionPoint,
+  automationTargetProviderExtensionPoint,
 } from "./extension-points";
 import {
   createAutomationTemplateRegistry,
 } from "./template-registry";
+import { createOutcomeRegistry } from "./outcomes/outcome-registry";
+import { createTargetProviderRegistry } from "./outcomes/target-registry";
+import { createCallerTargetReader } from "./outcomes/target-reader";
+import { compileOutcomes } from "./outcomes/outcome-compiler";
+import { withOutcomeLatchCleanup } from "./outcomes/latch-cleanup";
+import {
+  createMembershipChangeEmitter,
+  handleTargetMembershipChanged,
+  TARGET_MEMBERSHIP_CHANGED_HOOK,
+  TARGET_MEMBERSHIP_WORKER_GROUP,
+} from "./outcomes/membership";
+import { createLatchStore } from "./dispatch/latch-store";
 import { validateTemplates } from "./validate-templates";
-import { builtinAutomationTemplates } from "./builtin-templates";
+import { createIntegrationConnectionDirectory } from "./template-connection-directory";
 import {
   runBuiltinTriggerTick,
   registerBuiltinTriggers,
@@ -159,6 +178,14 @@ export default createBackendPlugin({
     // Validated against the live registries in `afterPluginsReady` before
     // any are served (see `validate-templates.ts`).
     const templateRegistry = createAutomationTemplateRegistry();
+    // Outcomes (purpose-specific triggers / conditions over a target) and the
+    // target-dimension providers they resolve through. Outcomes are validated
+    // against the registered entity kinds in `afterPluginsReady`.
+    const outcomeRegistry = createOutcomeRegistry();
+    const targetProviderRegistry = createTargetProviderRegistry();
+    // Target membership changes reported by the target providers; buffered
+    // until `emitHook` is wired in `afterPluginsReady`.
+    const membershipChanges = createMembershipChangeEmitter();
     // Shared filter registry — seeded with the built-in defaults (incl.
     // the Wave-2 duration helpers) and extended by plugins via the
     // filter extension point in Phase 1. The dispatch engine reads from
@@ -207,6 +234,7 @@ export default createBackendPlugin({
     let triggerSubscriptions: TriggerSubscriptions | undefined;
     let stalledSweeper: StalledSweeper | undefined;
     let stage1Router: Stage1Router | undefined;
+    let membershipSubscription: (() => Promise<void>) | undefined;
 
     const automationRegistration = env.registerResource(automationResource);
     env.registerCapabilities(Object.values(automationCapabilities));
@@ -279,12 +307,25 @@ export default createBackendPlugin({
       },
     }));
 
-    // Register this plugin's own built-in example templates. They reference
-    // ids by string (incl. other plugins' actions); the startup validator
-    // skips any whose capabilities aren't installed.
-    for (const template of builtinAutomationTemplates) {
-      templateRegistry.register(template, pluginMetadata);
-    }
+    env.registerExtensionPoint(automationOutcomeExtensionPoint, ({ plugin }) => ({
+      register: (spec) => {
+        outcomeRegistry.register(spec, plugin);
+      },
+    }));
+
+    env.registerExtensionPoint(
+      automationTargetProviderExtensionPoint,
+      ({ plugin }) => ({
+        register: (provider) => {
+          targetProviderRegistry.register(provider, plugin);
+        },
+        membershipChanged: (change) => membershipChanges.notify(change),
+      }),
+    );
+
+    // automation-backend ships no templates of its own: each template is
+    // contributed by the plugin that owns its capability (see the templates
+    // developer guide), so the platform never names a domain plugin's ids.
 
     // Plugin-contributed filters. A contributor may call in before this
     // plugin's init (buffered by the extension point) or after it (during its
@@ -335,6 +376,7 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
         rpcClientAs: coreServices.rpcClientAs,
+        rpcClientAsUser: coreServices.rpcClientAsUser,
         queueManager: coreServices.queueManager,
         signalService: coreServices.signalService,
         advisoryLock: coreServices.advisoryLock,
@@ -345,6 +387,7 @@ export default createBackendPlugin({
         rpc,
         rpcClient,
         rpcClientAs,
+        rpcClientAsUser,
         queueManager,
         signalService,
         advisoryLock,
@@ -358,6 +401,17 @@ export default createBackendPlugin({
 
         const typedDb = database as SafeDatabase<typeof schema>;
 
+        // Action-config `secret()` fields: extracted into the internal secret
+        // store on every write, redacted on every API read, resolved per step.
+        const actionConfigSecrets = createActionConfigSecrets({
+          getActionSchema: (id) => actionRegistry.getAction(id)?.config.schema,
+          getInternalSecrets: async () => {
+            const secrets = await env.getService(coreServices.secrets);
+            return secrets.internal;
+          },
+          advisoryLock,
+        });
+
         // GitOps `Automation` kind.
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
         kindRegistry.register({
@@ -370,12 +424,15 @@ export default createBackendPlugin({
               entity,
               existingEntityId,
               logger: context.logger,
+              secrets: actionConfigSecrets,
+              addWarning: context.addWarning,
             });
           },
           delete: async ({ entityId, context }) => {
             await deleteAutomationEntity(typedDb, {
               entityId,
               logger: context.logger,
+              secrets: actionConfigSecrets,
             });
           },
         });
@@ -466,7 +523,17 @@ export default createBackendPlugin({
         );
         const dwellStore = createDwellStore(database);
         const windowStore = createWindowStore(database);
-        const automationStore = createAutomationStore(database);
+        // Outcome-trigger latches (behavior first / all). The store decorator
+        // drops them when an automation's trigger changes or it is disabled.
+        const latchStore = createLatchStore(database);
+        const automationStore = withOutcomeLatchCleanup({
+          store: withActionConfigSecrets({
+            store: createAutomationStore(database),
+            secrets: actionConfigSecrets,
+          }),
+          latchStore,
+          logger,
+        });
 
         // Bind the DB-backed transition store to the registry (the extension
         // point impl registered in `register()` forwards through it). Model B:
@@ -485,6 +552,8 @@ export default createBackendPlugin({
           triggers: triggerRegistry,
           actions: actionRegistry,
           artifactTypes: artifactTypeRegistry,
+          outcomes: outcomeRegistry,
+          targets: targetProviderRegistry,
         });
 
         // ─── Built-in triggers + actions ──────────────────────────────
@@ -587,6 +656,13 @@ export default createBackendPlugin({
           // This is what lets a wait on `state.<kind>.<id>` (incident, slo, …)
           // re-evaluate correctly when that kind changes (not just health).
           entityResolverFor: (kind) => entityRegistry.entityResolverFor(kind),
+          // Outcome conditions resolve their target through the providers
+          // (as the automation's runAs) and read state through the entity
+          // registry above.
+          outcomeConditions: {
+            outcomes: outcomeRegistry,
+            targets: targetProviderRegistry,
+          },
           // Registry-backed resolution of provider-action deps (connection
           // store, secret resolver, ...) at execute time. Safe here because
           // dispatch only runs from afterPluginsReady onward, by which point
@@ -608,6 +684,19 @@ export default createBackendPlugin({
           // there, work on the admin pool) so it can't starve the admin pool.
           withConcurrencyLock: <T>(key: string, fn: () => Promise<T>) =>
             advisoryLock.withXactLock({ key, fn }),
+          // Outcome triggers: target membership is read as the automation's
+          // run-as application (RLAC); first / all latches settle under a
+          // per-trigger advisory lock.
+          outcomes: {
+            outcomes: outcomeRegistry,
+            targets: targetProviderRegistry,
+            readerForApplication: async (applicationId) => ({
+              rpcClient: await rpcClientAs(applicationId),
+            }),
+            latchStore,
+            withLatchLock: <T>(key: string, fn: () => Promise<T>) =>
+              advisoryLock.withXactLock({ key, fn }),
+          },
         };
 
         const router = createAutomationRouter({
@@ -621,6 +710,21 @@ export default createBackendPlugin({
           signalService,
           logger,
           authClient: clients.auth,
+          connectionDirectory: createIntegrationConnectionDirectory({
+            rpcClient,
+          }),
+          actionConfigSecrets,
+          // Outcome targets: registries + a reader bound to the caller, so a
+          // target provider sees exactly what the caller may see.
+          targets: {
+            outcomeRegistry,
+            targetRegistry: targetProviderRegistry,
+            readerFor: createCallerTargetReader({
+              rpcClient,
+              rpcClientAs,
+              rpcClientAsUser,
+            }),
+          },
         });
         rpc.registerRouter(router, automationContract);
 
@@ -688,6 +792,7 @@ export default createBackendPlugin({
           await stalledSweeper?.stopAndWait();
           await triggerSubscriptions?.dispose();
           await stage1Router?.dispose();
+          await membershipSubscription?.();
           await entityChangedSubscriptions.disposeAll();
         });
         env.registerShutdownHook({
@@ -697,7 +802,7 @@ export default createBackendPlugin({
         env.registerCleanup(stopAutomation);
 
         logger.debug("✅ Automation Backend initialized.");
-        return { automationStore, dispatchDeps };
+        return { automationStore, dispatchDeps, actionConfigSecrets, advisoryLock };
       },
 
       afterPluginsReady: async ({
@@ -751,6 +856,31 @@ export default createBackendPlugin({
           }`,
         );
 
+        // Outcomes over an entity kind no plugin defined are dropped loudly
+        // (the plugin owning the kind is missing, or the kind was renamed).
+        const outcomeValidation = outcomeRegistry.validate({
+          knownEntityKinds: entityRegistry.getKinds(),
+        });
+        for (const dropped of outcomeValidation.dropped) {
+          logger.error(
+            `❌ Automation outcome "${dropped.qualifiedId}" (from ${dropped.ownerPluginId}) dropped: ${dropped.reason}`,
+          );
+        }
+        // Compile the surviving outcomes into entity-driven triggers + change
+        // derivers BEFORE templates validate (a template may use one) and
+        // before trigger subscriptions are set up.
+        compileOutcomes({
+          outcomes: outcomeRegistry.getOutcomes(),
+          triggerRegistry,
+          changeDerivers,
+          logger,
+        });
+        logger.debug(
+          `⚙️  ${outcomeRegistry.getOutcomes().length} automation outcome(s), ${targetProviderRegistry.getProviders().length} target provider(s)` +
+            (outcomeValidation.dropped.length > 0
+              ? ` (${outcomeValidation.dropped.length} dropped)`
+              : ""),
+        );
         // Validate every registered example-automation template against the
         // now fully-populated live registries. Templates whose capabilities
         // aren't installed are skipped silently; templates that reference a
@@ -760,6 +890,7 @@ export default createBackendPlugin({
           templates: templateRegistry.list(),
           triggerRegistry,
           actionRegistry,
+          outcomes: { outcomes: outcomeRegistry, targets: targetProviderRegistry },
         });
         // A withheld template is never silent: a missing-capability template
         // (an optional integration is not installed) WARNS so an operator can
@@ -778,6 +909,7 @@ export default createBackendPlugin({
           );
         }
         templateRegistry.setValidated(templateValidation.valid);
+
         logger.debug(
           `⚙️  ${templateValidation.valid.length} automation template(s) available` +
             ` (${templateValidation.unavailable.length} unavailable, ${templateValidation.invalid.length} invalid)`,
@@ -849,6 +981,34 @@ export default createBackendPlugin({
           logger,
         });
 
+        // Target membership changes (group members, environment links, team
+        // grants): one pod claims each and re-evaluates the first / all
+        // outcome triggers, so latches follow membership. Changes reported
+        // before now were buffered and are flushed on wiring.
+        membershipSubscription = onHook(
+          TARGET_MEMBERSHIP_CHANGED_HOOK,
+          async (change) => {
+            await handleTargetMembershipChanged({
+              deps,
+              automationStore: store,
+              change,
+              logger,
+              // Waits on outcome CONDITIONS re-evaluate too.
+              conditionEntityKinds: outcomeRegistry
+                .getOutcomes()
+                .filter((outcome) => outcome.shape === "state")
+                .map((outcome) => outcome.entityKind),
+            });
+          },
+          {
+            mode: "work-queue",
+            workerGroup: TARGET_MEMBERSHIP_WORKER_GROUP,
+          },
+        );
+        await membershipChanges.wire((change) =>
+          emitHook(TARGET_MEMBERSHIP_CHANGED_HOOK, change),
+        );
+
         // Restart safety + horizontal scaling: periodically scan for
         // runs whose heartbeat is older than the threshold and resume
         // them under an advisory lock.
@@ -889,6 +1049,22 @@ export default createBackendPlugin({
           );
         }
 
+        // Move inline action-config secrets written before the extraction
+        // channel (and by the webhook-subscription migration above) into the
+        // internal secret store. Idempotent, advisory-locked, fail-open.
+        try {
+          await backfillActionConfigSecrets({
+            db: database,
+            secrets: initResult.actionConfigSecrets,
+            advisoryLock: initResult.advisoryLock,
+            logger,
+          });
+        } catch (error) {
+          logger.error(
+            `Action-config secrets backfill failed unexpectedly: ${extractErrorMessage(error, "unknown error")}`,
+          );
+        }
+
         logger.debug("✅ Automation Backend afterPluginsReady complete.");
       },
     });
@@ -906,8 +1082,43 @@ export {
   automationTriggerConfigsRef,
   automationTemplateExtensionPoint,
   automationFilterExtensionPoint,
+  automationOutcomeExtensionPoint,
+  automationTargetProviderExtensionPoint,
   type AutomationFilterExtensionPoint,
+  type AutomationOutcomeExtensionPoint,
+  type AutomationTargetProviderExtensionPoint,
 } from "./extension-points";
+
+// Outcomes and target providers (contracts frozen; outcome conditions are
+// evaluated through outcomes/outcome-conditions.ts).
+export type {
+  AutomationTargetProvider,
+  EventOutcomeSpec,
+  OutcomeAnchor,
+  OutcomeEntityState,
+  OutcomeSpec,
+  RegisteredOutcome,
+  StateOutcomeSpec,
+  TargetDimension,
+  TargetReader,
+  TargetSystemsResolution,
+} from "./outcomes/outcome-types";
+export type {
+  CatalogOutcome,
+  DroppedOutcome,
+  OutcomeRegistry,
+} from "./outcomes/outcome-registry";
+export type {
+  RegisteredTargetProvider,
+  TargetProviderRegistry,
+} from "./outcomes/target-registry";
+export {
+  matchTargetMembership,
+  resolveTarget,
+  type ResolvedTarget,
+  type ResolvedTargetPart,
+  type TargetProviderLookup,
+} from "./outcomes/target-resolver";
 export {
   automationHealthStateExtensionPoint,
   type AutomationHealthState,
@@ -987,3 +1198,20 @@ export type {
   EnabledTriggerConfig,
 } from "./trigger-config-reader";
 export type { LoadedAutomation } from "./dispatch/types";
+
+// Automation templates: the helpers a plugin uses to contribute its own
+// templates (re-exported so a domain plugin needs only automation-backend),
+// the platform primitives' qualified ids, and the validation harness a
+// contributor runs in its own tests.
+export {
+  defineAutomationTemplate,
+  qualifiedCapabilityId,
+  type AutomationTemplateInput,
+} from "@checkstack/automation-common";
+export { automationPrimitiveIds } from "./template-ids";
+export {
+  collectOutcomeSpecs,
+  validateTemplateContributions,
+  type TemplateHarnessContribution,
+} from "./template-harness";
+export type { TemplateValidationResult } from "./validate-templates";

@@ -1,3 +1,8 @@
+import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
+import {
+  dependencyGroupSubscription,
+  dependencySystemSubscription,
+} from "@checkstack/dependency-common";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -104,6 +109,14 @@ export default createBackendPlugin({
         signalService: rawSignalService,
       }) => {
         logger.debug("🔧 Initializing Dependency Backend...");
+        // Declare the cascade subscription specs: notifyForSubscription rejects
+        // a spec no plugin registered, so without this every cascade
+        // notification was dropped.
+        const subscriptionSpecs = env.getExtensionPoint(
+          notificationSubscriptionExtensionPoint,
+        );
+        subscriptionSpecs.register(dependencySystemSubscription);
+        subscriptionSpecs.register(dependencyGroupSubscription);
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(dependencyTourContribution);
         // ─── Automation Platform: triggers + artifact type ─────────────────

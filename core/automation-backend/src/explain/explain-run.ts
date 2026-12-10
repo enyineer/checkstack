@@ -1,15 +1,22 @@
 import type { FilterRegistry } from "@checkstack/template-engine";
 import type {
-  Action,
   AutomationDefinition,
   AutomationRun,
   AutomationRunStep,
+  Condition,
   ExplanationItem,
   RunExplanation,
   Trigger,
 } from "@checkstack/automation-common";
 import { buildInitialScope } from "../dispatch/scope";
 import { explainFilter } from "./explain-filter";
+import {
+  describeHealthSource,
+  explainCondition,
+  type ConditionExplanation,
+} from "./explain-condition";
+import { readConditionRecord } from "../dispatch/condition-reads";
+import type { ExplainStateScope } from "./explain-state";
 import { suggestFix } from "./fix-hints";
 
 /** The fixed engine message for a `condition` step that stopped the run. */
@@ -22,6 +29,11 @@ export interface ExplainRunArgs {
   /** Artifacts keyed like the run scope (type and action id). */
   artifacts: Record<string, unknown>;
   filters: FilterRegistry;
+  /**
+   * Live state to evaluate against (the run's saved scope, or a live health
+   * read). Omitted: conditions see only the trigger payload and artifacts.
+   */
+  state?: ExplainStateScope;
   /** Display name of a trigger event or action (falls back to the id). */
   displayName: (args: { kind: "trigger" | "action"; id: string }) => string;
 }
@@ -43,37 +55,53 @@ function findTrigger({
   );
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The condition (text or structured) of the guard step that stopped the run:
+ * the action with the step's id at any nesting level, else the top-level
+ * action at the step's path.
+ */
 function findGuardCondition({
   definition,
   step,
 }: {
   definition: AutomationDefinition;
   step: AutomationRunStep;
-}): string | undefined {
-  const visit = (actions: readonly Action[]): string | undefined => {
-    for (const action of actions) {
-      const record = action as Record<string, unknown>;
-      if (
-        "condition" in record &&
-        typeof record.condition === "string" &&
-        action.id !== undefined &&
-        action.id === step.actionId
-      ) {
-        return record.condition;
+}): Condition | undefined {
+  const byId = (value: unknown): Condition | undefined => {
+    if (Array.isArray(value)) {
+      for (const entry of value) {
+        const found = byId(entry);
+        if (found !== undefined) return found;
       }
+      return undefined;
     }
-    const top = /^actions\[(\d+)\]$/.exec(step.actionPath);
-    if (top) {
-      const candidate = actions[Number(top[1])] as
-        | Record<string, unknown>
-        | undefined;
-      if (candidate && typeof candidate.condition === "string") {
-        return candidate.condition;
+    if (!isRecord(value)) return undefined;
+    if (value.id === step.actionId && "condition" in value) {
+      return value.condition as Condition;
+    }
+    for (const child of Object.values(value)) {
+      if (typeof child === "object" && child !== null) {
+        const found = byId(child);
+        if (found !== undefined) return found;
       }
     }
     return undefined;
   };
-  return visit(definition.actions);
+  if (step.actionId) {
+    const found = byId(definition.actions);
+    if (found !== undefined) return found;
+  }
+  const top = /^actions\[(\d+)\]$/.exec(step.actionPath);
+  const candidate = top
+    ? (definition.actions[Number(top[1])] as unknown)
+    : undefined;
+  return isRecord(candidate) && "condition" in candidate
+    ? (candidate.condition as Condition)
+    : undefined;
 }
 
 const VERDICT_BY_STATUS: Record<
@@ -115,8 +143,18 @@ export function explainRun(args: ExplainRunArgs): RunExplanation {
     startedAt: run.startedAt,
   });
 
+  if (trigger?.target) {
+    items.push(...explainOutcomeFiring({ trigger, payload: run.triggerPayload }));
+  }
+
   if (trigger?.filter) {
-    const result = explainFilter({ filter: trigger.filter, scope, filters });
+    // Dispatch evaluates the filter over the health-enriched scope.
+    const health = args.state?.values.health;
+    const result = explainFilter({
+      filter: trigger.filter,
+      scope: health === undefined ? scope : { ...scope, health },
+      filters,
+    });
     if (result.passed === false) {
       items.push({
         kind: "filter",
@@ -282,18 +320,131 @@ function conditionGateItem({
     definition: args.definition,
     step,
   });
-  const fullScope = { ...scope, artifacts: args.artifacts };
-  const clauses = condition
-    ? explainFilter({ filter: condition, scope: fullScope, filters: args.filters }).clauses
-    : undefined;
+  // Prefer what the step recorded when it checked the condition; then the
+  // run's saved scope (kept only while it runs or waits); then live health.
+  const recorded = readConditionRecord(step.resultPayload);
+  let explanation: ConditionExplanation | undefined;
+  if (condition !== undefined) {
+    explanation = recorded
+      ? explainCondition({
+          condition,
+          scope: { ...scope, artifacts: args.artifacts, ...recorded.values },
+          filters: args.filters,
+          clock: {
+            now: new Date(recorded.evaluatedAt),
+            label: "the time the step checked the condition",
+          },
+          healthNote: describeHealthSource({ source: "step-record", subject: "run" }),
+        })
+      : explainCondition({
+          condition,
+          // The saved scope replaces the rebuilt parts wholesale: its
+          // `variables`, runtime-shaped `artifacts` and `health` are what
+          // the guard read.
+          scope: { ...scope, artifacts: args.artifacts, ...args.state?.values },
+          filters: args.filters,
+          // The step row is created right before the condition is checked,
+          // so its start is the check time; its finish bounds it.
+          clock: {
+            now: step.startedAt,
+            until: step.finishedAt,
+            label: "the time the step started (recorded just before the check)",
+          },
+          healthNote: args.state
+            ? describeHealthSource({ source: args.state.source, subject: "run" })
+            : undefined,
+        });
+  }
+  const notes = [
+    "A condition step did not hold, so the rest of the steps were not run. This is not an error.",
+  ];
+  if (recorded) {
+    notes.push("The values below are the ones the step read when it checked the condition.");
+    if (recorded.traceMismatch) {
+      notes.push(
+        "Recording what the step read did not reproduce its verdict, so these values may be incomplete.",
+      );
+    }
+    if (recorded.omitted?.length) {
+      notes.push(`Too large to record: ${recorded.omitted.join(", ")}.`);
+    }
+    if (explanation?.passed === true) {
+      notes.push(
+        "Re-checked against the recorded values the condition holds, so a value it depended on was probably redacted (a secret-looking name) or left out.",
+      );
+    }
+  }
+  const clauses = explanation?.clauses;
   return {
     ...base,
     tone: "warn",
     title: `${title} stopped the run on purpose`,
-    detail:
-      "A condition step did not hold, so the rest of the steps were not run. This is not an error.",
+    detail: notes.join(" "),
     suggestion:
       "If it should have continued, compare the actual values below with what the condition expects.",
     clauses,
   };
+}
+
+/**
+ * How an outcome trigger fired, from what the outcome gate recorded in the
+ * payload: the target dimensions that matched the member, the instance, and
+ * for first / all how many targeted instances held. Target -> Outcome edge ->
+ * Behaviour, like `checkEvent`.
+ */
+export function explainOutcomeFiring({
+  trigger,
+  payload,
+}: {
+  trigger: Trigger;
+  payload: Record<string, unknown>;
+}): ExplanationItem[] {
+  const items: ExplanationItem[] = [];
+  const behavior = trigger.behavior ?? "each";
+  const target = isRecord(payload.target) ? payload.target : undefined;
+  const matchedBy = Array.isArray(target?.matchedBy)
+    ? target.matchedBy.filter((d): d is string => typeof d === "string")
+    : [];
+  const entity = isRecord(payload.entity) ? payload.entity : undefined;
+  const members = isRecord(payload.members) ? payload.members : undefined;
+  const membership = isRecord(payload.membershipChange)
+    ? payload.membershipChange
+    : undefined;
+
+  items.push({
+    kind: "trigger",
+    tone: "info",
+    title: entity
+      ? `Target: ${String(entity.id)} was in the target`
+      : membership
+        ? `Target: re-evaluated after a ${String(membership.dimension)} membership change`
+        : "Target: the whole target was evaluated",
+    detail:
+      matchedBy.length > 0
+        ? `It matched by ${matchedBy.join(", ")}. Membership is checked as the automation's run-as account.`
+        : "Membership is checked as the automation's run-as account.",
+  });
+  if (entity) {
+    items.push({
+      kind: "trigger",
+      tone: "ok",
+      title: "Outcome edge: the outcome started to hold (or the event matched)",
+    });
+  }
+  if (behavior === "each") {
+    items.push({ kind: "trigger", tone: "ok", title: "Behaviour each: fired for this member" });
+  } else {
+    const holding = typeof members?.holding === "number" ? members.holding : undefined;
+    const total = typeof members?.total === "number" ? members.total : undefined;
+    items.push({
+      kind: "trigger",
+      tone: "ok",
+      title:
+        holding !== undefined && total !== undefined
+          ? `Behaviour ${behavior}: ${holding} of ${total} targeted instances held`
+          : `Behaviour ${behavior}: met`,
+      detail: `It fires once per period; it re-arms when behaviour ${behavior} stops being met.`,
+    });
+  }
+  return items;
 }

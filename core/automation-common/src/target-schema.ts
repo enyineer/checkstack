@@ -1,0 +1,293 @@
+import { z } from "zod";
+
+/**
+ * Targets for outcome triggers and outcome conditions.
+ *
+ * A target names WHICH systems an outcome is about, by id, along four
+ * dimensions. Nothing is materialised: the backend resolves a target to a set
+ * of systems at dispatch time (and in `previewTarget`) through the target
+ * providers a plugin registers (`automationTargetProviderExtensionPoint`).
+ *
+ * Resolution semantics (see `resolveTarget` in automation-backend):
+ *
+ *   - `systems`, `groups` and `teams` are a UNION (include set).
+ *   - `environments` is a SCOPE: alone it selects the systems linked to the
+ *     environments, together with another dimension it intersects.
+ *   - `exclude` subtracts systems; `exclude.environments` drops environment
+ *     slices from instance matching.
+ */
+
+/** Most ids one dimension of a target may list. */
+export const TARGET_IDS_MAX = 200;
+
+/** Longest id a target may reference. */
+const TARGET_ID_MAX_LENGTH = 200;
+
+/** The dimensions a target selects systems by. */
+export const TargetDimensionSchema = z
+  .enum(["systems", "groups", "environments", "teams"])
+  .describe(
+    "How a target selects systems: by system, by group membership, by environment, or by owning team.",
+  );
+
+export type TargetDimension = z.infer<typeof TargetDimensionSchema>;
+
+/** Every target dimension, in display order. */
+export const TARGET_DIMENSIONS: ReadonlyArray<TargetDimension> =
+  TargetDimensionSchema.options;
+
+const TargetIdListSchema = z
+  .array(z.string().min(1).max(TARGET_ID_MAX_LENGTH))
+  .max(TARGET_IDS_MAX);
+
+/** One id list per dimension. Shared by the include part and `exclude`. */
+export const TargetSelectionSchema = z.object({
+  systems: TargetIdListSchema.optional().describe(
+    "System ids, as listed by searchTargetOptions with dimension systems.",
+  ),
+  groups: TargetIdListSchema.optional().describe(
+    "Group ids; every member system is included.",
+  ),
+  environments: TargetIdListSchema.optional().describe(
+    "Environment ids. A scope: alone it selects the systems linked to these environments, with another dimension it narrows that selection.",
+  ),
+  teams: TargetIdListSchema.optional().describe(
+    "Team ids; the systems a team owns or edits (directly or through a group) are included.",
+  ),
+});
+
+export type TargetSelection = z.infer<typeof TargetSelectionSchema>;
+
+/** True when a selection lists at least one id in any dimension. */
+export function hasAnyTargetId(selection: TargetSelection | undefined): boolean {
+  if (!selection) return false;
+  return TARGET_DIMENSIONS.some(
+    (dimension) => (selection[dimension]?.length ?? 0) > 0,
+  );
+}
+
+/**
+ * The systems an outcome trigger or condition is about. At least one include
+ * dimension must list an id; `exclude` alone selects nothing.
+ */
+export const TargetSchema = TargetSelectionSchema.extend({
+  exclude: TargetSelectionSchema.optional().describe(
+    "Ids to leave out. Excluded systems never match; excluded environments drop those environment slices.",
+  ),
+}).refine((target) => hasAnyTargetId(target), {
+  message:
+    "A target needs at least one system, group, environment or team to include",
+});
+
+export type Target = z.infer<typeof TargetSchema>;
+
+/**
+ * When an outcome trigger with a multi-system target fires:
+ *
+ *   - `each`: on every member's own edge (the run is about that member).
+ *   - `first`: when the number of holding members goes from 0 to at least 1.
+ *   - `all`: when every readable member holds.
+ */
+export const TriggerBehaviorSchema = z
+  .enum(["each", "first", "all"])
+  .describe(
+    "each fires for every member that changes; first fires when the first member starts holding; all fires when every member holds.",
+  );
+
+export type TriggerBehavior = z.infer<typeof TriggerBehaviorSchema>;
+
+/**
+ * How an outcome condition over a multi-system target passes: `any` when at
+ * least one readable member holds, `all` when every readable member holds (an
+ * empty target fails).
+ */
+export const ConditionMatchSchema = z
+  .enum(["any", "all"])
+  .describe(
+    "any passes when at least one targeted system holds; all passes only when every targeted system holds.",
+  );
+
+export type ConditionMatch = z.infer<typeof ConditionMatchSchema>;
+
+// ─── Discovery wire shapes (searchTargetOptions / previewTarget) ─────────
+
+const TARGET_QUERY_MAX = 200;
+/** Most options one `searchTargetOptions` call returns. */
+export const TARGET_OPTIONS_LIMIT_MAX = 50;
+
+/** Most ids `searchTargetOptions` looks up by id in one call. */
+export const TARGET_LOOKUP_IDS_MAX = 200;
+/** Most resolved systems one `previewTarget` call lists by name. */
+export const TARGET_PREVIEW_SYSTEMS_MAX = 200;
+
+export const TargetOptionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+});
+
+export type TargetOption = z.infer<typeof TargetOptionSchema>;
+
+export const SearchTargetOptionsInputSchema = z.object({
+  dimension: TargetDimensionSchema,
+  query: z
+    .string()
+    .max(TARGET_QUERY_MAX)
+    .default("")
+    .describe("Text to match against names; empty lists the first options."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(TARGET_OPTIONS_LIMIT_MAX)
+    .default(20)
+    .describe("Most options to return."),
+  ids: z
+    .array(z.string().min(1).max(TARGET_ID_MAX_LENGTH))
+    .max(TARGET_LOOKUP_IDS_MAX)
+    .optional()
+    .describe(
+      "Look these ids up by id instead of searching (query and limit are ignored). Ids you cannot read or that do not exist are left out.",
+    ),
+});
+
+export type SearchTargetOptionsInput = z.input<
+  typeof SearchTargetOptionsInputSchema
+>;
+
+export const SearchTargetOptionsResultSchema = z.object({
+  dimension: TargetDimensionSchema,
+  available: z
+    .boolean()
+    .describe("False when no plugin on this instance provides this dimension."),
+  message: z
+    .string()
+    .optional()
+    .describe("Why the result is empty, when it is not just a missing match."),
+  options: z.array(TargetOptionSchema),
+});
+
+export type SearchTargetOptionsResult = z.infer<
+  typeof SearchTargetOptionsResultSchema
+>;
+
+export const PreviewTargetInputSchema = z.object({
+  target: TargetSchema,
+  outcomeId: z
+    .string()
+    .min(1)
+    .max(TARGET_ID_MAX_LENGTH)
+    .optional()
+    .describe(
+      "Outcome the target is for. When set, only the dimensions the outcome supports are accepted and the matching instances are counted.",
+    ),
+});
+
+export type PreviewTargetInput = z.infer<typeof PreviewTargetInputSchema>;
+
+/** The role a dimension plays in a target. */
+export const TargetDimensionRoleSchema = z.enum(["include", "scope", "exclude"]);
+
+export type TargetDimensionRole = z.infer<typeof TargetDimensionRoleSchema>;
+
+export const TargetDimensionExplanationSchema = z.object({
+  dimension: TargetDimensionSchema,
+  role: TargetDimensionRoleSchema,
+  ids: z.array(z.string()),
+  systemCount: z
+    .number()
+    .int()
+    .describe("Systems this part selects (include / scope) or removes (exclude)."),
+  unknownIds: z
+    .array(z.string())
+    .describe("Ids no provider recognised (deleted, mistyped, or not visible)."),
+  summary: z.string().describe("One sentence describing this part."),
+  names: z
+    .array(TargetOptionSchema)
+    .optional()
+    .describe("Names of the listed ids you can see (others are left out)."),
+});
+
+export type TargetDimensionExplanation = z.infer<
+  typeof TargetDimensionExplanationSchema
+>;
+
+export const TargetIssueSchema = z.object({
+  path: z.array(z.union([z.string(), z.number()])),
+  message: z.string(),
+});
+
+export type TargetIssue = z.infer<typeof TargetIssueSchema>;
+
+export const PreviewTargetResultSchema = z.object({
+  available: z
+    .boolean()
+    .describe("False when no target provider is registered on this instance."),
+  message: z.string().optional(),
+  systems: z
+    .array(TargetOptionSchema)
+    .describe(
+      `Matching systems you can see, by name (at most ${TARGET_PREVIEW_SYSTEMS_MAX}).`,
+    ),
+  systemCount: z.number().int().describe("Matching systems you can see."),
+  truncated: z
+    .boolean()
+    .describe("True when systemCount is larger than the systems listed."),
+  hiddenCount: z
+    .number()
+    .int()
+    .describe("Matching systems you cannot see. They never count for a run."),
+  instanceCount: z
+    .number()
+    .int()
+    .optional()
+    .describe("Instances of the outcome's entity in the target, when outcomeId is set."),
+  dimensions: z.array(TargetDimensionExplanationSchema),
+  environmentScope: z
+    .object({
+      include: z.array(z.string()).optional(),
+      exclude: z.array(z.string()),
+    })
+    .describe(
+      "Environment slices instance matching is limited to (include absent = every environment).",
+    ),
+  issues: z
+    .array(TargetIssueSchema)
+    .describe("Problems that make the target invalid for saving, each with a path."),
+});
+
+export type PreviewTargetResult = z.infer<typeof PreviewTargetResultSchema>;
+
+// ─── Target membership changes ────────────────────────────────────────────
+
+/**
+ * Most ids one membership-change notification may carry. A larger change is
+ * reported in several notifications.
+ */
+export const TARGET_MEMBERSHIP_CHANGE_IDS_MAX = 500;
+
+/**
+ * "Who is in these target ids changed": emitted by the plugin that provides a
+ * target dimension whenever the systems an id selects change, e.g. a system
+ * joined or left a group (`dimension: "groups", ids: [groupId]`), a system was
+ * linked to or unlinked from an environment (`"environments"`), a team's
+ * owner/editor grants changed (`"teams"`), or a system was created or deleted
+ * (`"systems"`). Automation re-evaluates the `first` / `all` outcome triggers
+ * so their latches never stay stale until the next member change.
+ *
+ * Providers report it through the target-provider extension point's
+ * `membershipChanged`; it travels cluster-wide on a work-queue hook, so each
+ * change is evaluated once.
+ */
+export const TargetMembershipChangedSchema = z.object({
+  dimension: TargetDimensionSchema,
+  ids: z
+    .array(z.string().min(1).max(TARGET_ID_MAX_LENGTH))
+    .min(1)
+    .max(TARGET_MEMBERSHIP_CHANGE_IDS_MAX)
+    .describe("The ids of the dimension whose member systems changed."),
+  occurredAt: z.string().optional().describe("ISO timestamp of the change."),
+});
+
+export type TargetMembershipChanged = z.infer<
+  typeof TargetMembershipChangedSchema
+>;

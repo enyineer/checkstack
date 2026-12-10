@@ -28,7 +28,7 @@ import {
 import type { AutomationStore } from "../automation-store";
 import type { ChangeDeriverRegistry } from "../entity/change-derivers";
 import { ENTITY_CHANGED_HOOK } from "../entity/hook";
-import { DISPATCH_QUEUE_NAME } from "./stage2-dispatch";
+import { changedToPayload, DISPATCH_QUEUE_NAME } from "./stage2-dispatch";
 import type { DispatchDeps } from "./types";
 
 /** Worker group for the Stage-1 claim (reactive automation engine §13.1). */
@@ -90,7 +90,39 @@ export async function routeEntityChange(args: {
     enqueued.push(job);
   }
 
-  // (b) Fresh-run triggers — derive the qualified trigger event id(s).
+  const eventIds = changeDerivers.derive(changed);
+
+  // (b) Runs suspended on `wait_for_trigger` for an event this change
+  // fires. Entity-driven triggers have no hook, so `handleTriggerFiring`
+  // never sees them: without this a wait on e.g. `maintenance.updated`
+  // would only ever end by its timeout. Matched like the hook path: the
+  // event id plus the context key the trigger derives from its payload.
+  // Outcome events are excluded: their derived id only says "this kind
+  // changed", the edge is decided per automation in the outcome gate.
+  for (const eventId of eventIds) {
+    const registered = deps.registries.triggers.getTrigger(eventId);
+    if (!registered || registered.outcome) continue;
+    const payload = changedToPayload(changeDerivers, changed);
+    const contextKey = registered.contextKey?.(payload) ?? null;
+    const locks = await deps.runStore.findWaitLocksFor(eventId, contextKey);
+    for (const lock of locks) {
+      if (lock.kind !== "trigger") continue;
+      const job: DispatchJob = {
+        reason: "wake",
+        runId: lock.runId,
+        waitLockId: lock.id,
+        ref,
+        changed,
+      };
+      await queue.enqueue(job, {
+        // One resume per (lock, change).
+        jobId: `wake:${lock.id}:${ref}:${changed.changeId ?? changed.occurredAt}`,
+      });
+      enqueued.push(job);
+    }
+  }
+
+  // (c) Fresh-run triggers — derive the qualified trigger event id(s).
   //
   // Load the enabled automations ONCE (a single SELECT) and match every
   // derived event id against them in memory, instead of issuing one
@@ -100,7 +132,6 @@ export async function routeEntityChange(args: {
   // inner loop over automations in DB row order, identical to before). Skipped
   // entirely when nothing derived, so a change that routes no fresh runs still
   // issues zero automation queries (the Phase-5 production default).
-  const eventIds = changeDerivers.derive(changed);
   if (eventIds.length > 0) {
     const enabled = await automationStore.listEnabled();
     for (const eventId of eventIds) {
@@ -129,7 +160,7 @@ export async function routeEntityChange(args: {
 
   if (enqueued.length > 0) {
     deps.logger.debug(
-      `stage1: routed ${ref} → ${enqueued.length} dispatch job(s) (${waits.length} wake, ${enqueued.length - waits.length} trigger)`,
+      `stage1: routed ${ref} → ${enqueued.length} dispatch job(s) (${enqueued.filter((job) => job.reason === "wake").length} wake, ${enqueued.filter((job) => job.reason === "trigger").length} trigger)`,
     );
   }
   return enqueued;

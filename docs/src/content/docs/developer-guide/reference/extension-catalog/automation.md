@@ -157,6 +157,54 @@ import { automationHealthStateExtensionPoint } from "@checkstack/automation-back
 env.getExtensionPoint(automationHealthStateExtensionPoint).register(/* provider: AutomationHealthStateProvider */);
 ```
 
+### `automation.outcome`
+
+Register an outcome trigger / condition over a target of systems.
+
+- Export: `automationOutcomeExtensionPoint` from `@checkstack/automation-backend`
+- Defined in: `core/automation-backend/src/extension-points.ts`
+- Interface: `AutomationOutcomeExtensionPoint`
+
+Interface (`AutomationOutcomeExtensionPoint`):
+
+```ts
+register<TState extends OutcomeEntityState, TParams>(spec: OutcomeSpec<TState, TParams>): void;
+```
+
+Usage:
+
+```ts
+import { automationOutcomeExtensionPoint } from "@checkstack/automation-backend";
+
+// in createBackendPlugin({ register(env) { ... } })
+env.getExtensionPoint(automationOutcomeExtensionPoint).register(/* spec: OutcomeSpec<TState, TParams> */);
+```
+
+### `automation.targetProvider`
+
+Register the provider of one automation target dimension.
+
+- Export: `automationTargetProviderExtensionPoint` from `@checkstack/automation-backend`
+- Defined in: `core/automation-backend/src/extension-points.ts`
+- Interface: `AutomationTargetProviderExtensionPoint`
+
+Interface (`AutomationTargetProviderExtensionPoint`):
+
+```ts
+register(provider: AutomationTargetProvider): void;
+/** Report that the systems some ids of a dimension select changed (a system joined / left a group, an environment link changed, a team's grants changed, a system was created / deleted). Call it AFTER the write commits; outcome triggers with behavior `first` / `all` re-evaluate so their latches follow membership. Cluster-wide and evaluated once (work-queue hook). Safe to call before automation is ready: the change is buffered until then. */
+membershipChanged(change: TargetMembershipChanged): Promise<void>;
+```
+
+Usage:
+
+```ts
+import { automationTargetProviderExtensionPoint } from "@checkstack/automation-backend";
+
+// in createBackendPlugin({ register(env) { ... } })
+env.getExtensionPoint(automationTargetProviderExtensionPoint).register(/* provider: AutomationTargetProvider */);
+```
+
 ### `automation.template`
 
 Register a curated example-automation template operators can start from.

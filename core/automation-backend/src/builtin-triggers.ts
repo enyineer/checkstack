@@ -99,6 +99,11 @@ function buildJobId(args: {
 
 // ─── time.cron ─────────────────────────────────────────────────────────
 
+/** Local id of the cron trigger (`automation.cron`). */
+export const TIME_CRON_TRIGGER_ID = "cron";
+/** Local id of the interval trigger (`automation.interval`). */
+export const TIME_INTERVAL_TRIGGER_ID = "interval";
+
 const cronConfigSchema = z.object({
   cronPattern: z
     .string()
@@ -122,7 +127,7 @@ export function createTimeCronTrigger(
   deps: BuiltinTriggerDeps,
 ): TriggerDefinition<TimeTickPayload, TimeCronConfig> {
   return {
-    id: "cron",
+    id: TIME_CRON_TRIGGER_ID,
     label: "Cron schedule",
     description:
       "Fires on a recurring cron pattern. Use for daily reports, periodic reconciliation, etc.",
@@ -174,7 +179,7 @@ export function createTimeIntervalTrigger(
   deps: BuiltinTriggerDeps,
 ): TriggerDefinition<TimeTickPayload, TimeIntervalConfig> {
   return {
-    id: "interval",
+    id: TIME_INTERVAL_TRIGGER_ID,
     label: "Interval",
     description: "Fires on a fixed time interval (seconds).",
     category: "Time",

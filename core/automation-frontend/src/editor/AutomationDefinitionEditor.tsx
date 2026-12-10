@@ -1,3 +1,4 @@
+import { TargetNamesProvider } from "./target/TargetNamesContext";
 import React from "react";
 import { HelpButton } from "./HelpLabel";
 import { Card, CardContent, CardHeader, CardTitle } from "@checkstack/ui";
@@ -17,6 +18,8 @@ import { ValidationProvider, type DefinitionIssue } from "./editor-validation";
 import { useScriptDiagnostics } from "./useScriptDiagnostics";
 import { collectScriptActions } from "./script-actions";
 import { ScriptServicesBooter } from "./ScriptServicesBooter";
+import { ExampleDataBar } from "./RunReplayPicker";
+import type { ExampleDataChoice } from "./example-data.logic";
 
 export interface AutomationDefinitionEditorProps {
   value: AutomationDefinition;
@@ -24,10 +27,17 @@ export interface AutomationDefinitionEditorProps {
   disabled?: boolean;
   /**
    * Id of the automation being edited, if it already exists (omitted for
-   * a brand-new, unsaved automation). Enables the script-test "Load from
-   * run" picker, which lists this automation's prior runs.
+   * a brand-new, unsaved automation). Enables the "Example data" picker,
+   * which lists this automation's prior runs.
    */
   automationId?: string;
+  /**
+   * Run preselected as the example data every test tool uses ("Debug in
+   * editor" on a run page passes `?exampleRun=<runId>`).
+   */
+  initialExampleRunId?: string;
+  /** Called when the author picks other example data (keeps the URL in sync). */
+  onExampleChoiceChange?: (choice: ExampleDataChoice) => void;
   /**
    * Structural validation issues (from the backend `validateDefinition`),
    * merged here with the live, frontend-computed inline-script TYPE issues so
@@ -50,7 +60,11 @@ export interface AutomationDefinitionEditorProps {
 export const AutomationDefinitionEditor: React.FC<
   AutomationDefinitionEditorProps
 > = (props) => (
-  <AutomationRegistryProvider automationId={props.automationId}>
+  <AutomationRegistryProvider
+    automationId={props.automationId}
+    initialExampleRunId={props.initialExampleRunId}
+    onExampleChoiceChange={props.onExampleChoiceChange}
+  >
     <AutomationDefinitionProvider definition={props.value}>
       <EditorBody {...props} />
     </AutomationDefinitionProvider>
@@ -93,6 +107,7 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
 
   return (
     <ValidationProvider issues={issues}>
+    <TargetNamesProvider definition={value}>
     {hasScriptActions && <ScriptServicesBooter />}
     <div className="space-y-4">
       {loading && (
@@ -104,6 +119,8 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
           </CardContent>
         </Card>
       )}
+
+      <ExampleDataBar />
 
       <TriggersEditor
         value={value.triggers}
@@ -137,6 +154,7 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
         </CardContent>
       </Card>
     </div>
+    </TargetNamesProvider>
     </ValidationProvider>
   );
 };

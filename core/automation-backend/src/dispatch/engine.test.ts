@@ -4,6 +4,7 @@ import { Versioned } from "@checkstack/backend-api";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
+import { readConditionRecord } from "./condition-reads";
 import { dispatchTrigger, resumeRun } from "./engine";
 import {
   makeDispatchDeps,
@@ -574,6 +575,27 @@ describe("dispatch engine — condition guard primitive", () => {
     });
     expect(result.status).toBe("success"); // halt without error_flag
     expect(rec.calls).toHaveLength(0);
+  });
+
+  it("records what a failing guard read, with the evaluation time", async () => {
+    const { deps, runs } = makeDispatchDeps();
+    await dispatchTrigger(deps, {
+      automation: automation([
+        { variables: { ticket: "OPS-1", api_key: "k" } },
+        // api_key is read first (it holds), then ticket fails the gate.
+        { condition: 'variables.api_key == "k" && variables.ticket == "OPS-2"' },
+      ]),
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    const guard = runs.steps.find((s) => s.actionKind === "condition");
+    const recorded = readConditionRecord(guard?.resultPayload);
+    expect(recorded?.values).toEqual({
+      variables: { ticket: "OPS-1", api_key: "[redacted]" },
+    });
+    expect(Number.isNaN(Date.parse(recorded?.evaluatedAt ?? ""))).toBe(false);
   });
 });
 
@@ -1229,6 +1251,36 @@ describe("dispatch engine — health.* scope enrichment", () => {
       },
     } as unknown as ReturnType<typeof makeDispatchDeps>["deps"]["healthStateProvider"];
   }
+
+  it("keeps the raw guard verdict when tracing would disagree (object identity)", async () => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps, runs } = makeDispatchDeps({
+      actions: actionsReg,
+      healthStateProvider: healthClient("unhealthy", new Date("2026-05-30T11:00:00.000Z")),
+    });
+    // health.system IS health.systems["sys-9"] (one object, two paths). The
+    // raw scope compares it equal; a tracking view would hand out a wrapper
+    // per path and disagree.
+    const result = await dispatchTrigger(deps, {
+      automation: automation([
+        { condition: 'health.system == health.systems["sys-9"]' },
+        { action: "test.record", config: { value: "between" } },
+        { condition: 'health.system != health.systems["sys-9"]' },
+        { action: "test.record", config: { value: "after" } },
+      ]),
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: { id: "sys-9" },
+      contextKey: "sys-9",
+    });
+    expect(result.status).toBe("success");
+    expect(rec.calls.map((c) => c.value)).toEqual(["between"]);
+    const guards = runs.steps.filter((s) => s.actionKind === "condition");
+    expect(guards.map((g) => g.status)).toEqual(["success", "failed"]);
+    expect(readConditionRecord(guards[1]?.resultPayload)?.traceMismatch).toBe(true);
+  });
 
   it("makes health.system.* readable in an action config template", async () => {
     const actionsReg = createActionRegistry();

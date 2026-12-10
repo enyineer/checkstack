@@ -100,6 +100,9 @@ export const systemsGroups = pgTable(
   },
   (t) => ({
     pk: primaryKey(t.systemId, t.groupId),
+    // The PK leads with system_id; member lookups by group (automation
+    // targets, group expansion) need their own index.
+    groupIdx: index("systems_groups_group_idx").on(t.groupId),
   }),
 );
 

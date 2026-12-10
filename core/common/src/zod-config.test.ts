@@ -8,6 +8,7 @@ import {
   isDestinationSchema,
   getSecretId,
   validateSecretIds,
+  withConfigMeta,
 } from "./zod-config";
 
 describe("getConfigMeta / unwrapSchema — multi-level wrapper unwrapping", () => {
@@ -41,6 +42,30 @@ describe("getConfigMeta / unwrapSchema — multi-level wrapper unwrapping", () =
   test("finds meta through .default().optional() — reversed two wrapper levels", () => {
     const field = configString({ "x-templatable": true }).default("").optional();
     expect(getConfigMeta(field)?.["x-templatable"]).toBe(true);
+  });
+
+  // Regression: `withConfigMeta(requestTimeoutMs(), { "x-help": ... })` put the
+  // meta on the `.default()` wrapper, which the unwrap skipped, so the help was
+  // silently dropped from the served JSON Schema.
+  test("keeps meta registered on a wrapper, merged over the inner meta", () => {
+    const field = withConfigMeta(
+      configNumber({ "x-destination": true }).min(1).default(5),
+      { "x-help": { summary: "How long to wait." } },
+    );
+    expect(getConfigMeta(field)).toEqual({
+      "x-destination": true,
+      "x-help": { summary: "How long to wait." },
+    });
+  });
+
+  test("the outermost wrapper meta wins over inner meta for the same key", () => {
+    const field = withConfigMeta(
+      withConfigMeta(configString({ "x-help": { summary: "inner" } }).optional(), {
+        "x-help": { summary: "middle" },
+      }).default("x"),
+      { "x-help": { summary: "outer" } },
+    );
+    expect(getConfigMeta(field)?.["x-help"]?.summary).toBe("outer");
   });
 
   test("finds meta through .nullable().optional() — two wrapper levels", () => {

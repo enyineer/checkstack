@@ -2,7 +2,10 @@ import {
   createExtensionPoint,
   createServiceRef,
 } from "@checkstack/backend-api";
-import type { AutomationTemplateInput } from "@checkstack/automation-common";
+import type {
+  AutomationTemplateInput,
+  TargetMembershipChanged,
+} from "@checkstack/automation-common";
 import type { Filter } from "@checkstack/template-engine";
 import type {
   ActionDefinition,
@@ -14,6 +17,13 @@ import type { ArtifactTypeRegistry } from "./artifact-type-registry";
 import type { TriggerRegistry } from "./trigger-registry";
 import type { ArtifactStore } from "./artifact-store";
 import type { AutomationTriggerConfigReader } from "./trigger-config-reader";
+import type {
+  AutomationTargetProvider,
+  OutcomeEntityState,
+  OutcomeSpec,
+} from "./outcomes/outcome-types";
+import type { OutcomeRegistry } from "./outcomes/outcome-registry";
+import type { TargetProviderRegistry } from "./outcomes/target-registry";
 
 /**
  * Extension point for registering automation triggers — entry points that
@@ -130,6 +140,50 @@ export const automationTemplateExtensionPoint =
     "automation.template",
   );
 
+/**
+ * Extension point for registering OUTCOMES: purpose-specific triggers (and,
+ * for state outcomes, conditions) over a target of systems, e.g. "System
+ * becomes unhealthy". A plugin may contribute outcomes over an entity kind it
+ * does not own. Outcomes whose `entityKind` is not registered are dropped
+ * loudly in `afterPluginsReady`. Ids are qualified with the registering
+ * plugin's id and are persisted (rename = alias, never delete).
+ */
+export interface AutomationOutcomeExtensionPoint {
+  register<TState extends OutcomeEntityState, TParams>(
+    spec: OutcomeSpec<TState, TParams>,
+  ): void;
+}
+
+/** Register an outcome trigger / condition over a target of systems. */
+export const automationOutcomeExtensionPoint =
+  createExtensionPoint<AutomationOutcomeExtensionPoint>("automation.outcome");
+
+/**
+ * Extension point for registering a TARGET DIMENSION provider (`systems`,
+ * `groups`, `environments`, `teams`): search, names, resolution to systems and
+ * visibility checks. At most one provider per dimension. The plugin that owns
+ * those resources implements them; automation-backend imports none of them.
+ */
+export interface AutomationTargetProviderExtensionPoint {
+  register(provider: AutomationTargetProvider): void;
+  /**
+   * Report that the systems some ids of a dimension select changed (a system
+   * joined / left a group, an environment link changed, a team's grants
+   * changed, a system was created / deleted). Call it AFTER the write
+   * commits; outcome triggers with behavior `first` / `all` re-evaluate so
+   * their latches follow membership. Cluster-wide and evaluated once
+   * (work-queue hook). Safe to call before automation is ready: the change is
+   * buffered until then.
+   */
+  membershipChanged(change: TargetMembershipChanged): Promise<void>;
+}
+
+/** Register the provider of one automation target dimension. */
+export const automationTargetProviderExtensionPoint =
+  createExtensionPoint<AutomationTargetProviderExtensionPoint>(
+    "automation.targetProvider",
+  );
+
 // ─── Service refs ─────────────────────────────────────────────────────────
 
 /**
@@ -141,6 +195,10 @@ export interface AutomationRegistries {
   readonly triggers: TriggerRegistry;
   readonly actions: ActionRegistry;
   readonly artifactTypes: ArtifactTypeRegistry;
+  /** Registered outcomes (validated against entity kinds after startup). */
+  readonly outcomes: OutcomeRegistry;
+  /** Registered target-dimension providers. */
+  readonly targets: TargetProviderRegistry;
 }
 
 export const automationRegistriesRef = createServiceRef<AutomationRegistries>(

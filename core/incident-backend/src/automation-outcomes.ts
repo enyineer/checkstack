@@ -1,0 +1,201 @@
+/**
+ * Automation outcomes over the `incident` entity: "Incident opened" (event
+ * trigger), "Incident resolved" (trigger), and the condition-only "System has
+ * an open incident" (no trigger: "Incident opened" covers that edge).
+ *
+ * An incident is anchored to every system it affects (`state.systemIds`), so
+ * a target matches an incident when any of its systems is in the target.
+ * Incidents are not per environment, so the outcomes accept no environment
+ * dimension.
+ *
+ * Outcome ids are persisted (stored automations name them): never rename or
+ * remove one.
+ */
+import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
+import type {
+  AutomationOutcomeExtensionPoint,
+  EntityChanged,
+  EventOutcomeSpec,
+  OutcomeAnchor,
+  StateOutcomeSpec,
+  TargetDimension,
+} from "@checkstack/automation-backend";
+import {
+  IncidentSeverityEnum,
+  type IncidentSeverity,
+} from "@checkstack/incident-common";
+import { INCIDENT_ENTITY_KIND, type IncidentEntityState } from "./incident-entity";
+
+/** Local outcome ids (qualified to `incident.<id>` on registration). */
+export const INCIDENT_OUTCOME_IDS = {
+  opened: "incident_opened",
+  open: "incident_open",
+  resolved: "incident_resolved",
+} as const;
+
+const INCIDENT_TARGET_DIMENSIONS: ReadonlyArray<TargetDimension> = [
+  "systems",
+  "groups",
+  "teams",
+];
+
+const SEVERITY_RANK: Record<IncidentSeverity, number> = {
+  minor: 0,
+  major: 1,
+  critical: 2,
+};
+
+/** Params shared by the incident outcomes that filter on severity. */
+export const incidentSeverityParamsSchema = z.object({
+  minSeverity: IncidentSeverityEnum.default("minor").describe(
+    "Only incidents at or above this severity count.",
+  ),
+});
+export type IncidentSeverityParams = z.infer<
+  typeof incidentSeverityParamsSchema
+>;
+
+/** What the incident outcomes read beyond the entity state. */
+export interface IncidentOutcomeDeps {
+  /** Open (unresolved) incident ids affecting any of the systems. */
+  listOpenIncidentIdsForSystems(
+    systemIds: ReadonlyArray<string>,
+  ): Promise<string[]>;
+  /**
+   * Since when the incident has been open at its current severity: the last
+   * `severity` transition, else its creation time.
+   */
+  openAtSeveritySince(input: { incidentId: string }): Promise<Date | undefined>;
+}
+
+/** Whether `severity` is at least `minSeverity`. */
+export function meetsSeverity({
+  severity,
+  minSeverity,
+}: {
+  severity: unknown;
+  minSeverity: IncidentSeverity;
+}): boolean {
+  const parsed = IncidentSeverityEnum.safeParse(severity);
+  if (!parsed.success) return false;
+  return SEVERITY_RANK[parsed.data] >= SEVERITY_RANK[minSeverity];
+}
+
+export function anchorIncident({
+  state,
+}: {
+  state: IncidentEntityState;
+}): OutcomeAnchor {
+  return { systemIds: state.systemIds };
+}
+
+/** Whether "Incident is open" holds for this state and params. */
+export function isOpenIncident({
+  state,
+  params,
+}: {
+  state: IncidentEntityState;
+  params: IncidentSeverityParams;
+}): boolean {
+  return (
+    state.status !== "resolved" &&
+    meetsSeverity({ severity: state.severity, minSeverity: params.minSeverity })
+  );
+}
+
+/** Whether a change is the creation of an open incident at the severity. */
+export function isIncidentOpened({
+  changed,
+  params,
+}: {
+  changed: EntityChanged;
+  params: IncidentSeverityParams;
+}): boolean {
+  if (changed.prev !== null || changed.next === null) return false;
+  return (
+    changed.next["status"] !== "resolved" &&
+    meetsSeverity({
+      severity: changed.next["severity"],
+      minSeverity: params.minSeverity,
+    })
+  );
+}
+
+const base = {
+  domain: "incidents",
+  entityKind: INCIDENT_ENTITY_KIND,
+  targetDimensions: INCIDENT_TARGET_DIMENSIONS,
+  anchor: ({ state }: { state: IncidentEntityState }) =>
+    anchorIncident({ state }),
+};
+
+export function createIncidentOpenedOutcome(): EventOutcomeSpec<
+  IncidentEntityState,
+  IncidentSeverityParams
+> {
+  return {
+    ...base,
+    shape: "event",
+    id: INCIDENT_OUTCOME_IDS.opened,
+    label: "Incident opened",
+    description:
+      "Fires when a new incident is created (declared, opened, reported) for a system, optionally only at or above a severity.",
+    icon: "Siren",
+    params: new Versioned({ version: 1, schema: incidentSeverityParamsSchema }),
+    matches: ({ changed, params }) => isIncidentOpened({ changed, params }),
+  };
+}
+
+export function createIncidentOpenOutcome(
+  deps: IncidentOutcomeDeps,
+): StateOutcomeSpec<IncidentEntityState, IncidentSeverityParams> {
+  return {
+    ...base,
+    shape: "state",
+    id: INCIDENT_OUTCOME_IDS.open,
+    label: "System has an open incident",
+    conditionLabel: "System has an open incident",
+    conditionOnly: true,
+    description:
+      "Condition: an unresolved (ongoing, active) incident affects the system, at or above a severity.",
+    icon: "CircleAlert",
+    params: new Versioned({ version: 1, schema: incidentSeverityParamsSchema }),
+    holds: ({ state, params }) => isOpenIncident({ state, params }),
+    instancesFor: ({ systemIds }) =>
+      deps.listOpenIncidentIdsForSystems(systemIds),
+    heldSince: async ({ entityId, state, params }) =>
+      isOpenIncident({ state, params })
+        ? deps.openAtSeveritySince({ incidentId: entityId })
+        : undefined,
+  };
+}
+
+export function createIncidentResolvedOutcome(): StateOutcomeSpec<
+  IncidentEntityState,
+  undefined
+> {
+  return {
+    ...base,
+    shape: "state",
+    id: INCIDENT_OUTCOME_IDS.resolved,
+    label: "Incident resolved",
+    description:
+      "Fires when an incident affecting the system is resolved (closed, fixed, over).",
+    icon: "CircleCheck",
+    holds: ({ state }) => state.status === "resolved",
+  };
+}
+
+/** Register every incident outcome through the automation outcome point. */
+export function registerIncidentOutcomes({
+  outcomes,
+  deps,
+}: {
+  outcomes: AutomationOutcomeExtensionPoint;
+  deps: IncidentOutcomeDeps;
+}): void {
+  outcomes.register(createIncidentOpenedOutcome());
+  outcomes.register(createIncidentOpenOutcome(deps));
+  outcomes.register(createIncidentResolvedOutcome());
+}

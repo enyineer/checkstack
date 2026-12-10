@@ -6,6 +6,7 @@
  * resolution + the success/error mapping.
  */
 import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/backend-api";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
@@ -427,5 +428,43 @@ describe("jiraIssueSearchArtifactType", () => {
       issues: [],
     });
     expect(ok.success).toBe(true);
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("Jira actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [createIssue, transition, comment, search] = createJiraActions();
+    const cases = [
+      { schema: createIssue!.config.schema, fields: ["connectionId", "summary", "description", "fieldMappings"] },
+      { schema: transition!.config.schema, fields: ["connectionId", "issueKey", "transitionId", "comment"] },
+      { schema: comment!.config.schema, fields: ["connectionId", "issueKey", "body"] },
+      { schema: search!.config.schema, fields: ["connectionId", "status", "statusCategory", "labels", "jql"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

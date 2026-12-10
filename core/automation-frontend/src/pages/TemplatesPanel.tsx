@@ -1,11 +1,11 @@
 import React from "react";
-import { useNavigate } from "react-router";
-import { FilePlus2, ArrowRight } from "lucide-react";
+import { Link, useNavigate } from "react-router";
+import { FilePlus2, ArrowRight, CircleAlert, CircleCheck } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   AutomationApi,
   automationRoutes,
-  type AutomationTemplate,
+  type AutomationTemplateInfo,
 } from "@checkstack/automation-common";
 import {
   Button,
@@ -17,6 +17,7 @@ import {
   QueryBoundary,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
+import { groupTemplatesByCategory, needsLabel } from "./templates.logic";
 
 /**
  * The Templates tab of the Automations page: "create a new automation".
@@ -25,6 +26,11 @@ import { resolveRoute } from "@checkstack/common";
  * contributed by core + plugins. Picking a template opens the blank editor
  * pre-seeded from it (`/automations/new/blank?template=<id>`); the operator
  * still chooses a service account and saves.
+ *
+ * Each card shows what the template needs on this instance ("Needs: Jira
+ * connection"), derived by the backend from its actions. Ready-to-use
+ * templates come first; one with an unmet requirement stays openable but says
+ * what is missing and links to where to set it up.
  */
 export const TemplatesPanel: React.FC = () => {
   const client = usePluginClient(AutomationApi);
@@ -37,23 +43,17 @@ export const TemplatesPanel: React.FC = () => {
   const startBlank = () =>
     navigate(resolveRoute(automationRoutes.routes.createBlank));
 
-  const openTemplate = (template: AutomationTemplate) =>
+  const openTemplate = (template: AutomationTemplateInfo) =>
     navigate(
       `${resolveRoute(automationRoutes.routes.createBlank)}?template=${encodeURIComponent(
         template.id,
       )}`,
     );
 
-  // Group templates by category, preserving first-seen category order.
-  const grouped = React.useMemo(() => {
-    const byCategory = new Map<string, AutomationTemplate[]>();
-    for (const template of query.data?.items ?? []) {
-      const list = byCategory.get(template.category) ?? [];
-      list.push(template);
-      byCategory.set(template.category, list);
-    }
-    return [...byCategory.entries()];
-  }, [query.data]);
+  const grouped = React.useMemo(
+    () => groupTemplatesByCategory({ templates: query.data?.items ?? [] }),
+    [query.data],
+  );
 
   return (
     <div className="space-y-6">
@@ -88,43 +88,95 @@ export const TemplatesPanel: React.FC = () => {
             </h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((template) => (
-                <button
-                  type="button"
+                <TemplateCard
                   key={template.id}
-                  className={cn(
-                    "group flex h-full flex-col rounded-md border border-border bg-surface p-4 text-left hover:border-border-strong",
-                    focusRing,
-                  )}
-                  onClick={() => openTemplate(template)}
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-border bg-surface-inset text-foreground">
-                      <DynamicIcon name={template.icon} className="h-5 w-5" />
-                    </div>
-                    <h3 className="text-base font-semibold leading-snug text-foreground">
-                      {template.name}
-                    </h3>
-                  </div>
-                  <div className="mt-3 flex flex-1 flex-col justify-between gap-3">
-                    <p className="text-sm text-muted-foreground">
-                      {template.description}
-                    </p>
-                    <div className="flex items-center justify-between">
-                      <Badge variant="secondary" className="font-normal">
-                        {template.ownerPluginId}
-                      </Badge>
-                      <span className="flex items-center text-sm font-medium text-link group-hover:underline">
-                        Use template
-                        <ArrowRight className="ml-1 h-4 w-4" />
-                      </span>
-                    </div>
-                  </div>
-                </button>
+                  template={template}
+                  onOpen={() => openTemplate(template)}
+                />
               ))}
             </div>
           </section>
         )))}
       </QueryBoundary>
+    </div>
+  );
+};
+
+/**
+ * One gallery card. The open action is a button over the card's header and
+ * description; the setup links of unmet requirements sit outside it (a link
+ * inside a button is not valid HTML).
+ */
+const TemplateCard: React.FC<{
+  template: AutomationTemplateInfo;
+  onOpen: () => void;
+}> = ({ template, onOpen }) => {
+  const needs = needsLabel({ template });
+  const unmet = template.requirements.filter((r) => !r.satisfied);
+  return (
+    <div className="flex h-full flex-col rounded-md border border-border bg-surface hover:border-border-strong">
+      <button
+        type="button"
+        className={cn(
+          "group flex flex-1 flex-col rounded-t-md p-4 text-left",
+          focusRing,
+        )}
+        onClick={onOpen}
+      >
+        <div className="flex items-start gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-border bg-surface-inset text-foreground">
+            <DynamicIcon name={template.icon} className="h-5 w-5" />
+          </div>
+          <h3 className="text-base font-semibold leading-snug text-foreground">
+            {template.name}
+          </h3>
+        </div>
+        <p className="mt-3 flex-1 text-sm text-muted-foreground">
+          {template.description}
+        </p>
+        {needs && (
+          <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+            {template.ready ? (
+              <CircleCheck className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden />
+            ) : (
+              <CircleAlert className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
+            )}
+            <span>{needs}</span>
+          </p>
+        )}
+        <div className="mt-3 flex items-center justify-between">
+          <Badge variant="secondary" className="font-normal">
+            {template.ownerPluginId}
+          </Badge>
+          <span className="flex items-center text-sm font-medium text-link group-hover:underline">
+            Use template
+            <ArrowRight className="ml-1 h-4 w-4" />
+          </span>
+        </div>
+      </button>
+      {unmet.length > 0 && (
+        <div className="space-y-1 border-t border-border px-4 py-3 text-xs text-muted-foreground">
+          <p>
+            You can open it now, but it only runs once this is set up:
+          </p>
+          <ul className="space-y-1">
+            {unmet.map((requirement) => (
+              <li key={`${requirement.kind}:${requirement.id}`}>
+                {requirement.setupPath ? (
+                  <Link
+                    to={requirement.setupPath}
+                    className={cn("font-medium text-link hover:underline", focusRing)}
+                  >
+                    Set up {requirement.label}
+                  </Link>
+                ) : (
+                  <span>Set up {requirement.label}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 };

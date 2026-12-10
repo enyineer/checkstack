@@ -73,7 +73,7 @@ you can tell them apart in the downtime history.
 ## Notifications and history
 
 - A breaching or recovering objective broadcasts a signal that surfaces on [Home](/checkstack/user-guide/concepts/home/) and feeds the assistant's "what is wrong?" view.
-- A periodic **digest** summarises objectives across all systems (how many are breaching, at risk, and healthy, plus the best and worst performers) through your configured [notification](/checkstack/user-guide/concepts/notifications/) channels.
+- A weekly **digest** (Mondays, 09:00 UTC) summarises objectives across all systems: how many are breaching, at risk and healthy, plus the best and worst performers. To receive it, open **SLOs**, click the bell next to **Create SLO** and subscribe to **SLO digest**. It arrives on your [notification](/checkstack/user-guide/concepts/notifications/) channels and follows your quiet hours and digest schedule. Only users who can read every SLO (the global SLO read rule) can subscribe, because the digest names systems across all objectives. Automations can also react to it through the `slo.weekly.digest` trigger.
 - Each objective's page keeps a trend chart from daily snapshots, a downtime timeline, the attribution breakdown, and streaks, so you can see reliability over time, not just right now.
 
 ## Managing SLOs

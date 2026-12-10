@@ -75,7 +75,13 @@ import type { ActionRunScope, RegisteredAction } from "../action-types";
 import { detectActionKind, type ActionKind } from "./action-kind";
 import { wrapGetServiceForRun } from "./run-secret-registry";
 import { reseedRunSecretRegistry } from "./reseed-run-secrets";
+import { coreServices } from "@checkstack/backend-api";
+import {
+  collectDefinitionSecretValues,
+  inflateActionConfigSecrets,
+} from "../action-config-secrets";
 import { evaluateCondition } from "./condition";
+import { CONDITION_READ_KEY, traceFailedCondition } from "./condition-reads";
 import { parseActionPath } from "./path-nav";
 import {
   renderConfig,
@@ -91,6 +97,7 @@ import {
   seedContextArtifacts,
 } from "./scope";
 import {
+  enrichRunScopeWithOutcomes,
   enrichScopeWithEntities,
   enrichScopeWithState,
   type EntityRef,
@@ -100,6 +107,7 @@ import {
   refToString,
   HEALTH_ENTITY_KIND,
 } from "./wake-refs";
+import { outcomeConditionsIn } from "../outcomes/outcome-conditions";
 import {
   formatActionPath,
   type ActionPath,
@@ -241,6 +249,16 @@ async function reseedRunMaskSet(
     connectionStoreRefId: deps.connectionStoreRefId,
     logger: deps.logger,
   });
+  // Action-config `secret()` fields (inline values extracted on save, or
+  // `${{ secrets.NAME }}` references) are resolved per step, not through the
+  // declared `secretEnv` / connection refs above, so re-resolve them too.
+  const values = await collectDefinitionSecretValues({
+    automationId: automation.id,
+    definition: automation.definition,
+    getActionSchema: (id) => deps.registries.actions.getAction(id)?.config.schema,
+    getSecrets: () => wrappedDeps.getService(coreServices.secrets),
+  });
+  if (values.length > 0) deps.secretRegistry.register(runId, values);
 }
 
 /** Name of the durable queue we use for crash-safe delays. */
@@ -357,6 +375,13 @@ export async function dispatchTrigger(
     usesState: args.automation.definition.uses_state,
     transitionWindowMinutes: args.automation.definition.state_window_minutes,
   });
+  // Outcome conditions anywhere in the definition read their targets' state
+  // here, for the same reason (see `enrichScopeWithOutcomes`).
+  await enrichRunScopeWithOutcomes({
+    scope: ctx.scope,
+    deps,
+    automation: args.automation,
+  });
 
   // Initial scope snapshot — gives the stalled sweeper something to
   // work with even if we crash before the first step finishes.
@@ -462,6 +487,11 @@ export async function resumeRun(
       contextKey: run.contextKey,
       usesState: args.automation.definition.uses_state,
       transitionWindowMinutes: args.automation.definition.state_window_minutes,
+    });
+    await enrichRunScopeWithOutcomes({
+      scope,
+      deps,
+      automation: args.automation,
     });
 
     await deps.runStore.updateRunStatus(args.runId, "running");
@@ -633,14 +663,19 @@ export type WaitUntilCheckOutcome =
 
 /**
  * Re-enrich a suspended `wait_until`'s scope before re-evaluation so the
- * condition sees CURRENT state, not the value at suspension time. Two
+ * condition sees CURRENT state, not the value at suspension time. Three
  * sources, kind-aware:
  *
  *   1. Health — resolved via the RPC `healthStateProvider`
  *      (`enrichScopeWithState`), since the health aggregate is computed on
  *      read and not stored as a framework entity row. Sets the rich
  *      `scope.health.*` condition snapshot.
- *   2. Every OTHER `state.<kind>.<id>` ref the wait depends on — resolved
+ *   2. Outcome conditions in the wait — their targets re-resolved and their
+ *      members re-read through the durable entity `read`
+ *      (`enrichRunScopeWithOutcomes`, `scope.outcomes.*`). A full re-read,
+ *      because the target's membership may have changed too (a membership
+ *      change wakes the wait through `wakeOutcomeWaits`).
+ *   3. Every OTHER `state.<kind>.<id>` ref the wait depends on — resolved
  *      kind-agnostically through the entity store
  *      (`enrichScopeWithEntities` + `deps.entityResolverFor`), folding into
  *      `scope.state.<kind>.<id>.<field>`. The refs are statically extracted
@@ -691,7 +726,17 @@ async function reEnrichWaitScope(args: {
     transitionWindowMinutes: automation.definition.state_window_minutes,
   });
 
-  // 2. Kind-agnostic entity refs (entity-store-resolved). Collect the
+  // 2. Outcome conditions in the wait: re-resolve their targets and state
+  //    through the durable reads (membership may have changed too, so this
+  //    is a full re-read, not just the entity that woke the wait).
+  await enrichRunScopeWithOutcomes({
+    scope,
+    deps,
+    automation,
+    conditions: outcomeConditionsIn(condition).map((found) => found.body),
+  });
+
+  // 3. Kind-agnostic entity refs (entity-store-resolved). Collect the
   //    concrete refs the condition reads plus the changed ref, drop the
   //    health kind (already resolved above via the rich RPC path — excluding
   //    it here keeps health resolved exactly once per re-enrichment) and any
@@ -1220,6 +1265,31 @@ async function executeProviderAction(
     parsedConfig = await registered.config.parseAssumingV1(renderedConfig);
   } catch (error) {
     const message = `Config validation failed: ${extractErrorMessage(error)}`;
+    await ctx.deps.runStore.updateStep(stepId, {
+      status: "failed",
+      errorMessage: message,
+    });
+    return { kind: "failed", error: message };
+  }
+
+  // Resolve the config's `secret()` fields right before execute: an extracted
+  // inline value from the internal store, a `${{ secrets.NAME }}` reference
+  // through the active backend. Resolved values join the run's mask set FIRST,
+  // so any output that echoes them is masked before it is persisted. A secret
+  // that cannot resolve fails the step (never sends the marker / reference).
+  try {
+    const inflated = await inflateActionConfigSecrets({
+      automationId: ctx.run.automation.id,
+      schema: registered.config.schema,
+      config: parsedConfig as Record<string, unknown>,
+      getSecrets: () => ctx.deps.getService(coreServices.secrets),
+    });
+    if (inflated.values.length > 0) {
+      ctx.deps.secretRegistry?.register(ctx.run.runId, inflated.values);
+    }
+    parsedConfig = inflated.config as typeof parsedConfig;
+  } catch (error) {
+    const message = `Could not resolve a secret in this step's config: ${extractErrorMessage(error)}`;
     await ctx.deps.runStore.updateStep(stepId, {
       status: "failed",
       errorMessage: message,
@@ -1981,11 +2051,16 @@ async function executeConditionGuard(
   });
 
   let pass: boolean;
+  // One instant for the `time` clock and the recorded explanation.
+  const evaluatedAt = new Date();
   try {
+    // The raw scope gives the authoritative verdict; tracing (below) only
+    // ever runs afterwards to explain a failure.
     pass = evaluateCondition(
       action.condition,
       templateContext(ctx),
       ctx.deps.filters,
+      { now: evaluatedAt },
     );
   } catch (error) {
     const message = `Failed to evaluate condition: ${extractErrorMessage(error)}`;
@@ -2001,9 +2076,23 @@ async function executeConditionGuard(
     await checkpoint(ctx, path);
     return { kind: "ok" };
   }
+  // Record what the guard read so a finished run is explained as the step
+  // saw it (the run scope itself is dropped at terminal status).
+  const trace = traceFailedCondition({
+    condition: action.condition,
+    scope: ctx.scope,
+    filters: ctx.deps.filters,
+    evaluatedAt,
+  });
+  if (trace.mismatch) {
+    ctx.deps.logger.warn(
+      `Condition step ${formatActionPath(path)} (run ${ctx.run.runId}): ${trace.mismatch}; its recorded values are flagged traceMismatch.`,
+    );
+  }
   await ctx.deps.runStore.updateStep(stepId, {
     status: "failed",
     errorMessage: "condition gate failed",
+    resultPayload: { [CONDITION_READ_KEY]: trace.record },
   });
   return { kind: "stopped", reason: "condition gate failed", error: false };
 }
@@ -2141,7 +2230,10 @@ async function executeWaitUntil(
     : null;
 
   // Static reference extraction → wake-index dependency refs (§8.3).
-  const extracted = extractWakeRefs(cfg.condition);
+  const extracted = extractWakeRefs(cfg.condition, {
+    outcomeEntityKind: (outcomeId) =>
+      ctx.deps.outcomeConditions?.outcomes.getOutcome(outcomeId)?.entityKind,
+  });
   const wakeRefs = extracted.refs.map((ref) => refToString(ref));
 
   if (extracted.indeterminate && wakeRefs.length === 0) {

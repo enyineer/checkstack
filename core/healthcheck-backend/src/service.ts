@@ -1119,6 +1119,45 @@ export class HealthCheckService {
   }
 
   /**
+   * The environment selector (`environmentIds`, `null` = every environment the
+   * system belongs to) of each ENABLED assignment of a running (not paused)
+   * configuration, per system, in ONE set-based query. A system absent from
+   * the map has no `health` entity: this is the same existence gate the
+   * entity's `read` applies (`getSystemHealthStatus` with no enabled,
+   * unpaused checks). Used by the automation outcomes' `instancesFor`.
+   */
+  async listEnabledAssignmentEnvironments(
+    systemIds: ReadonlyArray<string>,
+  ): Promise<Map<string, Array<string[] | null>>> {
+    const bySystem = new Map<string, Array<string[] | null>>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await this.db
+      .select({
+        systemId: systemHealthChecks.systemId,
+        environmentIds: systemHealthChecks.environmentIds,
+      })
+      .from(systemHealthChecks)
+      .innerJoin(
+        healthCheckConfigurations,
+        eq(systemHealthChecks.configurationId, healthCheckConfigurations.id),
+      )
+      .where(
+        and(
+          inArray(systemHealthChecks.systemId, [...new Set(systemIds)]),
+          eq(systemHealthChecks.enabled, true),
+          eq(healthCheckConfigurations.paused, false),
+        ),
+      );
+    for (const r of rows) {
+      const selector = r.environmentIds ?? null;
+      const list = bySystem.get(r.systemId);
+      if (list) list.push(selector);
+      else bySystem.set(r.systemId, [selector]);
+    }
+    return bySystem;
+  }
+
+  /**
    * The configurations assigned to each of these systems (ONE set-based
    * query): the `childrenOf` half of the team-access inheritance edge. Systems
    * with no assignment are absent from the map.

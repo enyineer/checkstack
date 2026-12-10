@@ -16,9 +16,20 @@
  * `uses_state` escape hatch. The resolved set is bounded; truncation is
  * logged, never silent.
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger, RpcClient } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import type { AutomationHealthStateProvider as HealthStateProvider } from "../health-state-provider";
+import {
+  collectOutcomeConditions,
+  OUTCOME_SCOPE_ROOT,
+  outcomeConditionKey,
+  resolveOutcomeSnapshots,
+  type OutcomeConditionBody,
+  type OutcomeConditionDeps,
+  type OutcomeConditionSnapshot,
+} from "../outcomes/outcome-conditions";
+import type { TargetReader } from "../outcomes/outcome-types";
+import type { DispatchDeps, LoadedAutomation } from "./types";
 
 /**
  * Hard cap on systems resolved per evaluation. `uses_state` is already
@@ -338,4 +349,153 @@ export async function enrichScopeWithEntities(
   }
 
   return scope;
+}
+
+// ─── Outcome condition enrichment ─────────────────────────────────────────
+//
+// An outcome condition ("System is in maintenance" for a target, any / all,
+// optionally for a duration) needs the target resolved, the outcome's
+// instances enumerated and their durable state read: all async. It is
+// resolved here, wherever the other enrichers run, and folded into
+// `scope.outcomes[<key>]` (see outcomes/outcome-conditions.ts); the sync
+// evaluator only reads that snapshot. Every read goes through the target
+// providers and the kind's durable `read`, so it answers the same on every
+// pod; nothing is cached between evaluations.
+
+export interface EnrichScopeWithOutcomesArgs {
+  /** The mutable scope to fold `outcomes.<key>` into. Returned for convenience. */
+  scope: Record<string, unknown>;
+  logger: Logger;
+  /** The outcome conditions to resolve (deduplicated by key). */
+  conditions: ReadonlyArray<OutcomeConditionBody>;
+  /** Registries; absent = outcome conditions are not available here. */
+  outcomeDeps: OutcomeConditionDeps | undefined;
+  /** The run-as principal's reader; resolved only when there is work. */
+  reader: () => Promise<TargetReader | undefined>;
+  entityResolverFor: ((kind: string) => EntityKindResolver | undefined) | undefined;
+  now?: Date;
+}
+
+/** Read the `outcomes` namespace off scope, creating it if absent. */
+function outcomesNamespace(
+  scope: Record<string, unknown>,
+): Record<string, OutcomeConditionSnapshot> {
+  const existing = scope[OUTCOME_SCOPE_ROOT];
+  if (typeof existing === "object" && existing !== null && !Array.isArray(existing)) {
+    return existing as Record<string, OutcomeConditionSnapshot>;
+  }
+  const fresh: Record<string, OutcomeConditionSnapshot> = {};
+  scope[OUTCOME_SCOPE_ROOT] = fresh;
+  return fresh;
+}
+
+/**
+ * Resolve the given outcome conditions and fold their snapshots into
+ * `scope.outcomes`. A no-op without conditions. Never throws: a condition
+ * that cannot be resolved gets a snapshot with `error`, which makes the
+ * evaluator throw (fail closed) and the explainer say why.
+ */
+export async function enrichScopeWithOutcomes(
+  args: EnrichScopeWithOutcomesArgs,
+): Promise<Record<string, unknown>> {
+  const { scope, logger, conditions, outcomeDeps, entityResolverFor } = args;
+  if (conditions.length === 0) return scope;
+  const now = args.now ?? new Date();
+  const namespace = outcomesNamespace(scope);
+
+  if (!outcomeDeps) {
+    for (const body of conditions) {
+      namespace[outcomeConditionKey(body)] = {
+        outcomeId: body.id,
+        label: body.id,
+        evaluatedAt: now.toISOString(),
+        error: "Outcome conditions are not available here.",
+        total: 0,
+        holdingCount: 0,
+        notHolding: [],
+        notHoldingCount: 0,
+        systemCount: 0,
+        hiddenSystemCount: 0,
+        instanceCount: 0,
+        missingCount: 0,
+        membership: [],
+        issues: [],
+      };
+    }
+    return scope;
+  }
+
+  let reader: TargetReader | undefined;
+  try {
+    reader = await args.reader();
+  } catch (error) {
+    logger.warn(
+      `enrichScopeWithOutcomes: could not build the run-as reader; outcome conditions fail closed: ${extractErrorMessage(error)}`,
+    );
+  }
+  const snapshots = await resolveOutcomeSnapshots({
+    conditions,
+    deps: outcomeDeps,
+    reader,
+    entityResolverFor,
+    logger,
+    now,
+  });
+  Object.assign(namespace, snapshots);
+  return scope;
+}
+
+/**
+ * The run-as reader of an automation: its `runAs` service account through
+ * `rpcClientForApplication`. Undefined without a service account (outcome
+ * conditions then fail closed, like actions refuse to run).
+ */
+export function runAsTargetReader({
+  runAs,
+  rpcClientForApplication,
+}: {
+  runAs: string | null;
+  rpcClientForApplication: ((applicationId: string) => Promise<RpcClient>) | undefined;
+}): () => Promise<TargetReader | undefined> {
+  return async () => {
+    if (!runAs || !rpcClientForApplication) return;
+    return { rpcClient: await rpcClientForApplication(runAs) };
+  };
+}
+
+/**
+ * Dispatch-side convenience: resolve the outcome conditions of an automation
+ * (every one in its definition, or the given ones) with its run-as reader.
+ */
+export async function enrichRunScopeWithOutcomes({
+  scope,
+  deps,
+  automation,
+  conditions,
+  now,
+}: {
+  scope: Record<string, unknown>;
+  deps: Pick<
+    DispatchDeps,
+    "logger" | "outcomeConditions" | "rpcClientForApplication" | "entityResolverFor"
+  >;
+  automation: Pick<LoadedAutomation, "definition" | "runAs">;
+  /** Default: every outcome condition reachable in the definition. */
+  conditions?: ReadonlyArray<OutcomeConditionBody>;
+  now?: Date;
+}): Promise<Record<string, unknown>> {
+  return enrichScopeWithOutcomes({
+    scope,
+    logger: deps.logger,
+    conditions:
+      conditions ??
+      collectOutcomeConditions(automation.definition).map((found) => found.body),
+    outcomeDeps: deps.outcomeConditions,
+    reader: runAsTargetReader({
+      runAs: automation.runAs,
+      rpcClientForApplication: deps.rpcClientForApplication,
+    }),
+    entityResolverFor: deps.entityResolverFor,
+    now,
+  });
 }

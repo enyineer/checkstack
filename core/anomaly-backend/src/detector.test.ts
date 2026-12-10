@@ -361,6 +361,33 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     });
   });
 
+  test("routes the new anomaly row through the entity writer with its id", async () => {
+    const baseline = createBaseline({ mean: 100, stdDev: 10 });
+    const cache = createMockCache(new Map([[cacheKeyPrefix, baseline]]));
+    const db = createMockDb();
+    const writes: string[] = [];
+    await processCheckCompleted({
+      ...baseProps,
+      latencyMs: 50,
+      result: anomalousResult,
+      db: db as never,
+      cache,
+      logger: createMockLogger() as never,
+      catalogClient: createMockCatalogClient() as never,
+      notificationClient: createMockNotificationClient() as never,
+      entityWriter: {
+        write: async ({ id, apply }) => {
+          writes.push(id);
+          await apply();
+        },
+        remove: async ({ apply }) => apply(),
+      },
+    });
+    expect(db._insertCalls.length).toBe(1);
+    expect(writes).toHaveLength(1);
+    expect(db._insertCalls[0]).toMatchObject({ id: writes[0] });
+  });
+
   // ─── Learning phase (no baseline) ─────────────────────────────────────
 
   test("skips field with no baseline (learning phase)", async () => {

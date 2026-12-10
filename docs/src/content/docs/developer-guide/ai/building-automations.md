@@ -21,6 +21,24 @@ The model never drafts an action config from memory. It first introspects the re
 
 `automation.listConnections` discovers connection-capable providers from the action catalog (`automation.listActions`, gated by the same `automation.read` rule the tool itself holds) via each action's `connectionProviderId`, not from the integration plugin's admin-only `listProviders`. It then lists each provider's connections via `integration.listConnectionSummaries`, a name-only endpoint (`{ id, providerId, name }`, no config or secrets) callable by any authenticated principal. So a caller who can read automations but lacks `integration.manage` still gets the real connection ids - not an empty list. Both reads degrade gracefully: a failed catalog fetch yields an empty result and a failed per-provider listing yields an empty connection list for that provider, so the model always gets a usable partial result instead of a hard tool error.
 
+## Prefer an outcome over an event and a filter
+
+When the operator describes what happens to systems ("when any payments system becomes unhealthy"), the model uses an outcome rather than a raw event plus a filter expression:
+
+- `automation.listCapabilities` lists outcomes with role `outcome_trigger` (the id goes in a trigger's `event`) and `outcome_condition` (the id goes in a condition's `outcome.id`). Each entry carries its domain, the target dimensions it accepts, the behaviours it supports, the condition label and a complete `example` with `REPLACE_WITH_` placeholders. `automation.getCapabilitySchema` returns the outcome's params schema with the same `outcome` and `example` fields. The UI and agents read the same catalogue from `automation.listOutcomes` (it also lists condition-only outcomes, flagged `conditionOnly`).
+- `automation.searchTargetOptions` finds real system, group, environment and team ids (or names given ids with `ids`), and `automation.previewTarget` reports how many systems a target matches for the caller and how many are hidden.
+- Every id in a target must be readable by the CALLER. `validateDefinition`, `createAutomation`, `updateAutomation` and the propose / update dry runs reject an unreadable or unknown id with its path (an update tolerates an id that was deleted after it was saved). GitOps reconcile is trusted and skips this check.
+- Validation also returns non-blocking `warnings`: a target that matches no systems, `first` / `all` or a condition over more than 500 instances, and `all` over a large or volatile group. The propose and update cards append them.
+
+The propose card describes each outcome as a sentence, for example:
+
+```text
+When any system in group Payments (Production, 14 systems) becomes unhealthy for 5 min.
+Only if no system in group Payments (Production, 14 systems) is in maintenance.
+```
+
+An update card adds a before -> after diff of each trigger's `target` and `behavior`. The "Targets and outcomes" guidance section carries the same playbook and the common mistakes (all over a large group, an environment alone, no target). User-facing semantics: [Targets and outcomes](/checkstack/user-guide/guides/targets-and-outcomes/).
+
 ## Integrated systems use an integration action
 
 When the target system has a configured integration (Jira, Teams, and so on), the automation must use that integration's action and reference a connection by id. The action resolves the stored credentials at execute time from the connection store; the model never sees or supplies a URL or token.
@@ -123,7 +141,7 @@ All of these merge into the dry-run errors and are raised before apply, so an op
 Four read and test tools back the run page and editor, and agents use the same ones:
 
 - `automation.explainRun` explains a run in plain language (trigger, filter with actual values, stopping condition, failed steps with a suggested fix). Use it instead of reading `automation.getRun` when asked why something failed.
-- `automation.checkEvent` answers "why did it not fire?" for an automation, from a payload, a run id, the last real event or a schema example. Nothing runs.
+- `automation.checkEvent` answers "why did it not fire?" for an automation, from a payload, a run id, the last real event or a schema example. Nothing runs. For an outcome trigger it walks target, outcome edge, behaviour, filter and conditions and returns an `outcome` block (membership reason, edge verdict, holding / total and the latch state); pass `member: { systemId, environmentId? }` to build a realistic before / after change from that member's current state and last recorded transition.
 - `automation.getExampleScope` returns example trigger and step-output values from the last run (secret-looking keys redacted) or from the trigger's schema.
 - `automation.testStep` tests one action against a fake context. Use `preview` first, then `dryRun` if the action supports it. `execute` has real side effects and needs `confirm: true`; ask the operator first.
 

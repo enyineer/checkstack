@@ -21,9 +21,21 @@ import { createPlatformChangeContributors } from "./system-hub/platform-changes"
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
+  automationTargetProviderExtensionPoint,
+  automationTemplateExtensionPoint,
   entityExtensionPoint,
   type EntityHandle,
 } from "@checkstack/automation-backend";
+import { catalogAutomationTemplates } from "./automation-templates";
+import {
+  createCatalogTargetProviders,
+  createCatalogTargetStore,
+} from "./automation-targets";
+import {
+  notifyTargetMembershipChanged,
+  setTargetMembershipNotifier,
+  teamGrantChangeToMembership,
+} from "./target-membership";
 import {
   CATALOG_GROUP_ENTITY_KIND,
   CATALOG_SYSTEM_ENTITY_KIND,
@@ -53,7 +65,7 @@ import {
   NotificationApi,
   targetToRegistration,
 } from "@checkstack/notification-common";
-import { AuthApi } from "@checkstack/auth-common";
+import { AuthApi, authGrantHooks } from "@checkstack/auth-common";
 import {
   createSystemAccessResolver,
   triageScopeExtensionPoint,
@@ -173,6 +185,10 @@ export default createBackendPlugin({
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(catalogTourContribution);
+        // Ready-made automations for the template gallery.
+        for (const template of catalogAutomationTemplates) {
+          env.getExtensionPoint(automationTemplateExtensionPoint).register(template);
+        }
         // Opt-in anonymous usage reporting: contribute bucketed sizes (see
         // usage-reporting-backend). Inert unless an admin opted in.
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
@@ -206,6 +222,28 @@ export default createBackendPlugin({
           getEmitHook: () => storedEmitHook,
         });
         const catalogEntityService = new EntityService(typedDb);
+
+        // Automation targets: catalog provides all four dimensions (systems,
+        // groups, environments, teams) for outcome triggers and conditions.
+        // automation-backend imports no catalog package; we contribute.
+        const targetProviders = env.getExtensionPoint(
+          automationTargetProviderExtensionPoint,
+        );
+        for (const provider of createCatalogTargetProviders({
+          store: createCatalogTargetStore({ db: typedDb }),
+          authClient,
+        })) {
+          targetProviders.register(provider);
+        }
+        // Group-membership / environment-link changes reach the automation
+        // platform through ONE seam (`target-membership.ts`, called by every
+        // EntityService membership write). automation-backend buffers changes
+        // reported before it is ready and re-evaluates first / all outcome
+        // triggers on a cluster-wide work-queue hook.
+        setTargetMembershipNotifier({
+          notify: (change) => targetProviders.membershipChanged(change),
+          logger,
+        });
 
         // ─── Reactive catalog entities (§10.4) ─────────────────────────────
         // PLUGIN-BACKED (Model B): the `systems` / `groups` tables ARE the
@@ -503,6 +541,19 @@ export default createBackendPlugin({
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const typedDb = database as SafeDatabase<typeof schema>;
         storedEmitHook = emitHook;
+
+        // Team grants on systems / groups decide the automation `teams`
+        // target: report them through the same membership seam so first / all
+        // outcome aggregates and outcome waits re-evaluate. One pod claims
+        // each change (work-queue); auth stays ignorant of the listener.
+        onHook(
+          authGrantHooks.teamGrantsChanged,
+          async (change) => {
+            const membership = teamGrantChangeToMembership(change);
+            if (membership) await notifyTargetMembershipChanged(membership);
+          },
+          { mode: "work-queue", workerGroup: "catalog-team-grant-targets" },
+        );
 
         // Re-emit `catalog.system.situation_changed` for every hub source's
         // change hooks, so open system pages refresh their hub reads.

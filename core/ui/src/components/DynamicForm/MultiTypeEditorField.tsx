@@ -1,5 +1,5 @@
 import React from "react";
-import { Label } from "../Label";
+import { LabelWithHelp, type FieldHelpContent } from "../FieldHelp";
 import { Textarea } from "../Textarea";
 // Deep package specifier (not "../CodeEditor"): routes the CodeEditor value
 // through the Module Federation shared singleton (see core/ui/src/index.ts).
@@ -43,6 +43,8 @@ export interface MultiTypeEditorFieldProps {
   label: string;
   /** Optional description */
   description?: string;
+  /** Optional rich help (`x-help`) shown behind an "i" button next to the label. */
+  help?: FieldHelpContent;
   /** Current string value */
   value: string | undefined;
   /** Whether the field is required */
@@ -115,6 +117,7 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
   id,
   label,
   description,
+  help,
   value,
   isRequired,
   editorTypes,
@@ -298,9 +301,9 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
     <div className="space-y-2">
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1">
-          <Label htmlFor={id}>
+          <LabelWithHelp htmlFor={id} help={help} subject={label}>
             {label} {isRequired && "*"}
-          </Label>
+          </LabelWithHelp>
           {description && (
             <p className="text-sm text-muted-foreground mt-0.5">
               {description}

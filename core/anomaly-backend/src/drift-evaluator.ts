@@ -19,6 +19,10 @@ import { and, eq, isNull } from "drizzle-orm";
 import * as schema from "./schema";
 import { dispatchAnomalyNotification } from "./notification";
 import type { AnomalyCacheInvalidator } from "./router-cache";
+import {
+  directAnomalyEntityWriter,
+  type AnomalyEntityWriter,
+} from "./anomaly-entity";
 
 /** Minimum analyzer-run count required before suspicious drift is confirmed. */
 const DRIFT_CONFIRMATION_THRESHOLD = 2;
@@ -120,6 +124,12 @@ export interface EvaluateDriftInput {
    * itself.
    */
   existingDriftRows?: Map<string, AnomalyRow>;
+  /**
+   * Routes the writes that change the reactive `anomaly` entity (create,
+   * confirm, recover, clear) through `handle.mutate` / `handle.remove`.
+   * Per-run bookkeeping writes stay plain table writes.
+   */
+  entityWriter?: AnomalyEntityWriter;
 }
 
 /**
@@ -154,6 +164,7 @@ export async function evaluateDrift({
   templateConfig,
   assignmentConfig,
   existingDriftRows,
+  entityWriter = directAnomalyEntityWriter,
 }: EvaluateDriftInput): Promise<void> {
   const {
     enabled,
@@ -220,24 +231,32 @@ export async function evaluateDrift({
 
   if (driftResult.drifting) {
     if (!existing) {
-      const [inserted] = await db
-        .insert(schema.anomalies)
-        .values({
-          systemId,
-          configurationId,
-          environmentId,
-          fieldPath,
-          kind: "drift",
-          state: "suspicious",
-          direction: driftResult.driftDirection,
-          baselineValue: baseline.mean,
-          baselineStdDev: baseline.stdDev,
-          observedValue: baseline.mean.toString(),
-          deviation: driftResult.deviationSigmas,
-          suspiciousRunCount: 1,
-          confirmationThreshold: DRIFT_CONFIRMATION_THRESHOLD,
-        })
-        .returning({ id: schema.anomalies.id });
+      const anomalyId = crypto.randomUUID();
+      let inserted: { id: string } | undefined;
+      await entityWriter.write({
+        id: anomalyId,
+        apply: async () => {
+          [inserted] = await db
+            .insert(schema.anomalies)
+            .values({
+              id: anomalyId,
+              systemId,
+              configurationId,
+              environmentId,
+              fieldPath,
+              kind: "drift",
+              state: "suspicious",
+              direction: driftResult.driftDirection,
+              baselineValue: baseline.mean,
+              baselineStdDev: baseline.stdDev,
+              observedValue: baseline.mean.toString(),
+              deviation: driftResult.deviationSigmas,
+              suspiciousRunCount: 1,
+              confirmationThreshold: DRIFT_CONFIRMATION_THRESHOLD,
+            })
+            .returning({ id: schema.anomalies.id });
+        },
+      });
 
       if (inserted) {
         await routerCache?.invalidateAnomalies();
@@ -256,15 +275,20 @@ export async function evaluateDrift({
     if (existing.state === "suspicious") {
       const newCount = existing.suspiciousRunCount + 1;
       if (newCount >= existing.confirmationThreshold) {
-        await db
-          .update(schema.anomalies)
-          .set({
-            state: "anomaly",
-            confirmedAt: new Date(),
-            observedValue: baseline.mean.toString(),
-            deviation: driftResult.deviationSigmas,
-          })
-          .where(eq(schema.anomalies.id, existing.id));
+        await entityWriter.write({
+          id: existing.id,
+          apply: async () => {
+            await db
+              .update(schema.anomalies)
+              .set({
+                state: "anomaly",
+                confirmedAt: new Date(),
+                observedValue: baseline.mean.toString(),
+                deviation: driftResult.deviationSigmas,
+              })
+              .where(eq(schema.anomalies.id, existing.id));
+          },
+        });
         logger.debug(`Drift confirmed for ${systemId} on ${fieldPath}`);
 
         await routerCache?.invalidateAnomalies();
@@ -326,16 +350,21 @@ export async function evaluateDrift({
         : 0;
 
       if (stableDriftRunCount >= STABLE_DRIFT_RESOLUTION_RUN_COUNT) {
-        await db
-          .update(schema.anomalies)
-          .set({
-            state: "recovered",
-            recoveredAt: new Date(),
-            observedValue: baseline.mean.toString(),
-            deviation: driftResult.deviationSigmas,
-            metadata: { ...metadata, stableDriftRunCount: 0 },
-          })
-          .where(eq(schema.anomalies.id, existing.id));
+        await entityWriter.write({
+          id: existing.id,
+          apply: async () => {
+            await db
+              .update(schema.anomalies)
+              .set({
+                state: "recovered",
+                recoveredAt: new Date(),
+                observedValue: baseline.mean.toString(),
+                deviation: driftResult.deviationSigmas,
+                metadata: { ...metadata, stableDriftRunCount: 0 },
+              })
+              .where(eq(schema.anomalies.id, existing.id));
+          },
+        });
         logger.debug(
           `Drift self-resolved (settled at new level) for ${systemId} on ${fieldPath}`,
         );
@@ -385,7 +414,14 @@ export async function evaluateDrift({
   if (!existing) return;
 
   if (existing.state === "suspicious") {
-    await db.delete(schema.anomalies).where(eq(schema.anomalies.id, existing.id));
+    await entityWriter.remove({
+      id: existing.id,
+      apply: async () => {
+        await db
+          .delete(schema.anomalies)
+          .where(eq(schema.anomalies.id, existing.id));
+      },
+    });
 
     // A cleared suspicion is a dashboard-visible state going away, so it needs
     // the same cache-drop + signal every other transition does — otherwise the
@@ -404,17 +440,22 @@ export async function evaluateDrift({
   }
 
   if (existing.state === "anomaly") {
-    await db
-      .update(schema.anomalies)
-      .set({
-        state: "recovered",
-        recoveredAt: new Date(),
-        observedValue: baseline.mean.toString(),
-        suppressedAt: null,
-        suppressedValue: null,
-        suppressedBaseline: null,
-      })
-      .where(eq(schema.anomalies.id, existing.id));
+    await entityWriter.write({
+      id: existing.id,
+      apply: async () => {
+        await db
+          .update(schema.anomalies)
+          .set({
+            state: "recovered",
+            recoveredAt: new Date(),
+            observedValue: baseline.mean.toString(),
+            suppressedAt: null,
+            suppressedValue: null,
+            suppressedBaseline: null,
+          })
+          .where(eq(schema.anomalies.id, existing.id));
+      },
+    });
     logger.debug(`Drift recovered for ${systemId} on ${fieldPath}`);
 
     await routerCache?.invalidateAnomalies();

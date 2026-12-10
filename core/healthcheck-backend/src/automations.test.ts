@@ -2,6 +2,7 @@
  * Behaviour tests for the healthcheck automation triggers + actions.
  */
 import { describe, expect, it, mock } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
@@ -418,5 +419,41 @@ describe("healthcheck enable/disable assignment dry run", () => {
       expect(result.error).toContain("Assignment not found");
     }
     expect(setAssignmentEnabled).not.toHaveBeenCalled();
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("health-check actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [runNow, enable] = createHealthCheckActions({} as never);
+    const cases = [
+      { schema: runNow!.config.schema, fields: ["systemId", "configurationId"] },
+      { schema: enable!.config.schema, fields: ["systemId", "configurationId"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

@@ -2,7 +2,14 @@ import React from "react";
 import { HelpLabel } from "../editor/HelpLabel";
 import { findTemplatePlaceholders } from "../editor/template-placeholders";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { History as HistoryIcon, Play, Save, Sparkles } from "lucide-react";
+import {
+  History as HistoryIcon,
+  Play,
+  Redo2,
+  Save,
+  Sparkles,
+  Undo2,
+} from "lucide-react";
 import { useOpenAssistant } from "@checkstack/ai-frontend";
 import { buildAskAssistantRequest } from "../editor/ask-assistant";
 import { EventCheckDialog } from "../components/EventCheckDialog";
@@ -16,6 +23,7 @@ import {
   AutomationApi,
   automationAccess,
   automationRoutes,
+  findAutomationTemplate,
   type Automation,
   type AutomationDefinition,
   type AutomationTemplate,
@@ -47,6 +55,9 @@ import {
   useUnsavedChangesGuard,
   Tabs,
   TabPanel,
+  Tooltip,
+  cn,
+  isDeepEqual,
   toastError,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
@@ -60,6 +71,10 @@ import {
 } from "@checkstack/auth-frontend";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { AutomationDefinitionEditor } from "../editor/AutomationDefinitionEditor";
+import {
+  EXAMPLE_RUN_PARAM,
+  withExampleRunParam,
+} from "../editor/example-data.logic";
 import { assignDefaultIds } from "../editor/action-helpers";
 import { assignDefaultTriggerIds } from "../editor/trigger-helpers";
 import { computeYamlMarkers } from "../editor/yaml-markers";
@@ -80,6 +95,8 @@ import {
   useValidationVisibilityState,
 } from "../editor/validation-visibility-context";
 import { focusBlocker } from "../editor/focus-blocker";
+import { useDraftHistory, type DraftHistory } from "../editor/useDraftHistory";
+import { ItemPanelLayout, ItemPanelProvider } from "../editor/ItemPanel";
 
 const STARTER_DEFINITION: AutomationDefinition = {
   name: "New automation",
@@ -95,6 +112,20 @@ const STARTER_DEFINITION: AutomationDefinition = {
 };
 
 type EditTab = "visual" | "yaml";
+
+/**
+ * What undo / redo restores: the whole form, plus the YAML text and the mode
+ * while the YAML mode is active (in the visual mode the YAML is derived from
+ * the definition, so it is not part of the step).
+ */
+interface DraftSnapshot {
+  form: AutomationFormState;
+  yamlText: string | null;
+  tab: EditTab;
+}
+
+const IS_MAC =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 /** What seeds the editor: a stored automation or a curated template. */
 type AutomationSeed =
@@ -181,7 +212,7 @@ function seedToForm(seed: AutomationSeed): AutomationFormState {
  */
 const AutomationEditContent: React.FC = () => {
   const { automationId } = useParams<{ automationId: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isNew = !automationId || automationId === "new";
   const client = usePluginClient(AutomationApi);
   const accessApi = useApi(accessApiRef);
@@ -233,7 +264,10 @@ const AutomationEditContent: React.FC = () => {
     gcTime: 0,
   });
   const selectedTemplate = templateId
-    ? templatesQuery.data?.items.find((t) => t.id === templateId)
+    ? findAutomationTemplate({
+        templates: templatesQuery.data?.items ?? [],
+        id: templateId,
+      })
     : undefined;
 
   // The editor form: seeded ONCE per record (or per template), so a background
@@ -278,18 +312,6 @@ const AutomationEditContent: React.FC = () => {
   // Top-level form state.
   const { name, description, group, runAsApplicationId, statusEnabled, definition } =
     editor.form;
-  const setName = (value: string) => editor.patch({ name: value });
-  const setDescription = (value: string) => editor.patch({ description: value });
-  // Empty string means "Ungrouped" — sent as `null` on save to clear it.
-  const setGroup = (value: string) => editor.patch({ group: value });
-  // Service account (Application id) the automation runs as. Empty means
-  // "not chosen yet" — save is blocked until one is selected.
-  const setRunAsApplicationId = (value: string) =>
-    editor.patch({ runAsApplicationId: value });
-  const setStatusEnabled = (value: boolean) =>
-    editor.patch({ statusEnabled: value });
-  const setDefinition = (value: AutomationDefinition) =>
-    editor.patch({ definition: value });
   // Owning team — create mode only. null means global (no team owner).
   const [ownerTeamId, setOwnerTeamId] = React.useState<string | null>(null);
   // Inline error for team-create failures (e.g. OWNER_TEAM_REQUIRED).
@@ -304,6 +326,55 @@ const AutomationEditContent: React.FC = () => {
     stringifyYaml(STARTER_DEFINITION),
   );
   const [tab, setTab] = React.useState<EditTab>("visual");
+
+  // Undo / redo over the whole draft. Every change below calls
+  // `history.record()` first; typing in one field coalesces into one step.
+  const draftSnapshot = React.useMemo<DraftSnapshot>(
+    () => ({
+      form: editor.form,
+      yamlText: tab === "yaml" ? yamlText : null,
+      tab,
+    }),
+    [editor.form, yamlText, tab],
+  );
+  const { setForm } = editor;
+  const history = useDraftHistory<DraftSnapshot>({
+    snapshot: draftSnapshot,
+    restore: (snapshot) => {
+      setForm(snapshot.form);
+      setTab(snapshot.tab);
+      if (snapshot.yamlText !== null) setYamlText(snapshot.yamlText);
+    },
+    shortcutsEnabled: true,
+  });
+  // A fresh load or a save starts a new history.
+  const { reset: resetHistory } = history;
+  React.useEffect(() => {
+    resetHistory();
+  }, [editor.baseline, resetHistory]);
+
+  const patchForm = (change: Partial<AutomationFormState>) => {
+    // A field re-emitting the value it already has (a controlled editor
+    // syncing after undo) is not a change and must not drop the redo steps.
+    const unchanged = Object.entries(change).every(([key, next]) =>
+      isDeepEqual(editor.form[key as keyof AutomationFormState], next),
+    );
+    if (unchanged) return;
+    history.record();
+    editor.patch(change);
+  };
+  const setName = (value: string) => patchForm({ name: value });
+  const setDescription = (value: string) => patchForm({ description: value });
+  // Empty string means "Ungrouped" — sent as `null` on save to clear it.
+  const setGroup = (value: string) => patchForm({ group: value });
+  // Service account (Application id) the automation runs as. Empty means
+  // "not chosen yet" — save is blocked until one is selected.
+  const setRunAsApplicationId = (value: string) =>
+    patchForm({ runAsApplicationId: value });
+  const setStatusEnabled = (value: boolean) =>
+    patchForm({ statusEnabled: value });
+  const setDefinition = (value: AutomationDefinition) =>
+    patchForm({ definition: value });
   const [validationErrors, setValidationErrors] = React.useState<
     Array<{ path: Array<string | number>; message: string }>
   >([]);
@@ -334,7 +405,11 @@ const AutomationEditContent: React.FC = () => {
         toastError(toast, "Cannot switch - YAML is invalid", parsed.error);
         return;
       }
-      setDefinition(parsed.definition);
+      // Switching modes is one undo step (the parsed YAML included).
+      history.record({ coalesceKey: null });
+      editor.patch({ definition: parsed.definition });
+    } else {
+      history.record({ coalesceKey: null });
     }
     setTab(next);
   };
@@ -733,16 +808,20 @@ const AutomationEditContent: React.FC = () => {
       ) : !isNew && loadQuery.isLoading ? (
         <LoadingSpinner />
       ) : (
+        <ItemPanelProvider>
+        <ItemPanelLayout>
         <div className="space-y-4">
           {isLocked && provenance && (
             <GitOpsLockBanner provenance={provenance} />
           )}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          {/* Metadata on top, the automation below, so the item panel can
+              dock beside both without the layout jumping when it opens. */}
+          <div className="space-y-4">
             <Card>
               <CardHeader className="border-b">
                 <CardTitle className="text-base">Metadata</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3 p-4">
+              <CardContent className="grid grid-cols-1 items-start gap-x-4 gap-y-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
                 <AutomationNameField
                   value={name}
                   onChange={(next) => {
@@ -804,7 +883,7 @@ const AutomationEditContent: React.FC = () => {
                     error={ownerTeamError}
                   />
                 )}
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between sm:pt-6">
                   <HelpLabel helpId="automation.enabled" htmlFor="enabled" className="text-sm">Enabled</HelpLabel>
                   <Toggle
                     checked={statusEnabled}
@@ -887,12 +966,13 @@ const AutomationEditContent: React.FC = () => {
             </Card>
 
             <div>
-              <div className="mb-2">
+              <div className="mb-2 flex items-end justify-between gap-2">
                 <Tabs
                   items={tabItems}
                   activeTab={tab}
                   onTabChange={(id) => switchTab(id as EditTab)}
                 />
+                {canManage && <UndoRedoButtons history={history} />}
               </div>
               <TabPanel id="visual" activeTab={tab}>
                 {unattributedIssues.length > 0 && (
@@ -918,6 +998,18 @@ const AutomationEditContent: React.FC = () => {
                   }}
                   disabled={!canManage}
                   automationId={isNew ? undefined : automationId}
+                  initialExampleRunId={
+                    isNew
+                      ? undefined
+                      : (searchParams.get(EXAMPLE_RUN_PARAM) ?? undefined)
+                  }
+                  onExampleChoiceChange={(choice) =>
+                    setSearchParams(
+                      (previous) =>
+                        withExampleRunParam({ params: previous, choice }),
+                      { replace: true },
+                    )
+                  }
                   structuralIssues={allIssues}
                 />
               </TabPanel>
@@ -927,6 +1019,9 @@ const AutomationEditContent: React.FC = () => {
                     <CodeEditor
                       value={yamlText}
                       onChange={(next) => {
+                        // Monaco echoes a value set from outside (undo).
+                        if (next === yamlText) return;
+                        history.record();
                         setYamlText(next);
                         setSideDirty(true);
                       }}
@@ -941,12 +1036,15 @@ const AutomationEditContent: React.FC = () => {
             </div>
           </div>
         </div>
+        </ItemPanelLayout>
+        </ItemPanelProvider>
       )}
       {automationId && !isNew && (
         <EventCheckDialog
           open={eventCheckOpen}
           onOpenChange={setEventCheckOpen}
           automationId={automationId}
+          triggers={definition.triggers}
         />
       )}
       {automationId && runNowTriggers && (
@@ -965,6 +1063,42 @@ const AutomationEditContent: React.FC = () => {
       )}
     </PageLayout>
     </ValidationVisibilityProvider>
+  );
+};
+
+/** Undo / redo toolbar for the editor draft. */
+const UndoRedoButtons: React.FC<{ history: DraftHistory }> = ({ history }) => {
+  const undoHint = IS_MAC ? "Undo (Cmd+Z)" : "Undo (Ctrl+Z)";
+  const redoHint = IS_MAC ? "Redo (Cmd+Shift+Z)" : "Redo (Ctrl+Y)";
+  return (
+    <div className="flex items-center gap-1 pb-1">
+      <Tooltip content={undoHint}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={cn("h-8 w-8", !history.canUndo && "opacity-50")}
+          aria-label={undoHint}
+          aria-disabled={!history.canUndo}
+          onClick={history.undo}
+        >
+          <Undo2 className="h-4 w-4" />
+        </Button>
+      </Tooltip>
+      <Tooltip content={redoHint}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={cn("h-8 w-8", !history.canRedo && "opacity-50")}
+          aria-label={redoHint}
+          aria-disabled={!history.canRedo}
+          onClick={history.redo}
+        >
+          <Redo2 className="h-4 w-4" />
+        </Button>
+      </Tooltip>
+    </div>
   );
 };
 

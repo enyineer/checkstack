@@ -57,6 +57,12 @@ export const teamsMessageArtifactType = defineArtifactType({
 export const teamsPostMessageConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": TEAMS_RESOLVERS.CONNECTION_OPTIONS,
+    "x-help": {
+      summary: "The saved Microsoft Teams login this step posts with.",
+      details:
+        "Connections are set up once under Settings. The team and channel lists load through it, so choose it first.",
+      docsPath: "/user-guide/concepts/integrations/",
+    },
   })
     .min(1)
     .max(128)
@@ -75,11 +81,25 @@ export const teamsPostMessageConfigSchema = z.object({
     .min(1)
     .max(512)
     .describe("Target channel"),
-  title: configString({ "x-editor-types": ["raw"] })
+  title: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "A bold heading shown above the message.",
+      example: "{{ trigger.payload.systemName }} is degraded",
+    },
+  })
     .max(512)
     .optional()
     .describe("Card title (optional)"),
-  body: configString({ "x-editor-types": ["raw"] })
+  body: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "The message text. {{ }} templates are allowed.",
+      details:
+        "Teams cards support basic markdown only: bold, italic, lists and links. Headings and tables show as plain text.",
+      example: "**{{ trigger.payload.systemName }}**: {{ trigger.payload.healthyChecks }}/{{ trigger.payload.totalChecks }} checks healthy",
+    },
+  })
     .min(1)
     .max(28_000)
     .describe("Message body — supports markdown"),

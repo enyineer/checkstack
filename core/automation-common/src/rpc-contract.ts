@@ -13,7 +13,7 @@ import {
   projectMigrationFailuresForModel,
 } from "./ai-projections";
 import { pluginMetadata } from "./plugin-metadata";
-import { AutomationTemplateSchema } from "./templates";
+import { AutomationTemplateInfoSchema } from "./templates";
 import {
   CheckEventInputSchema,
   EventCheckResultSchema,
@@ -32,6 +32,7 @@ import {
 } from "./script-test-schemas";
 import {
   ActionInfoSchema,
+  OutcomeInfoSchema,
   ArtifactTypeInfoSchema,
   AutomationArtifactSchema,
   AutomationRunSchema,
@@ -50,6 +51,12 @@ import {
   ValidateDefinitionInputSchema,
   ValidateDefinitionResultSchema,
 } from "./schemas";
+import {
+  PreviewTargetInputSchema,
+  PreviewTargetResultSchema,
+  SearchTargetOptionsInputSchema,
+  SearchTargetOptionsResultSchema,
+} from "./target-schema";
 import { emitsSignal } from "@checkstack/signal-common";
 import { AUTOMATION_DEFINITION_CHANGED } from "./signals";
 import { automationAiTools } from "./ai-tools";
@@ -148,7 +155,7 @@ export const automationContract = {
     ai: {
       effect: "read",
       description:
-        "List curated example automations with id, name, description and category. Use them as starting points when drafting a new automation.",
+        "List the ready-made automation templates (example automations) on this instance with id, name, description, category, what each needs (requirements: a Jira or AI connection and so on, each with satisfied and a setupPath) and ready (all requirements met). Start a new automation from a fitting template, preferring ready ones; tell the user what an unready one still needs.",
       projectResult: projectAutomationTemplatesForModel,
     },
     userType: "authenticated",
@@ -157,7 +164,34 @@ export const automationContract = {
     // member who may CREATE automations opens the "new automation" picker, so
     // gate by ANY automation grant (creator included) rather than the global rule.
     instanceAccess: { by: "type" },
-  }).output(z.object({ items: z.array(AutomationTemplateSchema) })),
+  }).output(z.object({ items: z.array(AutomationTemplateInfoSchema) })),
+
+  /**
+   * One template with its full seedable definition and requirements, so an
+   * agent can start a draft from it (the list projects the definition away).
+   * Also resolves an id the template was served under before it moved.
+   */
+  getAutomationTemplate: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get one automation template with its full definition (triggers, conditions, actions) and requirements, to start a new automation from it. Find the id with {{tool:automation.listAutomationTemplates}}. Replace every REPLACE_ placeholder with a real value (a user, a connection, a system) before proposing.",
+    },
+    userType: "authenticated",
+    access: [automationAccess.read],
+    // Same static catalogue as `listAutomationTemplates`.
+    instanceAccess: { by: "type" },
+  })
+    .input(
+      z.object({
+        id: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Template id from the template list."),
+      }),
+    )
+    .output(AutomationTemplateInfoSchema),
 
   createAutomation: proc({
     docs: {
@@ -194,7 +228,11 @@ export const automationContract = {
         "a more-privileged principal (`isApplicationBindable`). A " +
         "${{ secrets.NAME }} reference in the definition (e.g. a script " +
         "action's secretEnv) requires global automation manage OR " +
-        "secrets.secret-reference.operate (write-access.ts).",
+        "secrets.secret-reference.operate (write-access.ts). Every id in an " +
+        "outcome trigger or outcome condition target (systems, groups, " +
+        "environments, teams, exclude) must exist and be readable by you " +
+        "(target-save-checks.ts); a group counts as readable only when every " +
+        "system in it is.",
     },
   })
     .input(CreateAutomationInputSchema)
@@ -228,7 +266,12 @@ export const automationContract = {
         "not hold access rules you lack (`isApplicationBindable`), so you cannot " +
         "rewrite what a more-privileged principal runs. A NEWLY added " +
         "${{ secrets.NAME }} reference requires global automation manage OR " +
-        "secrets.secret-reference.operate (write-access.ts).",
+        "secrets.secret-reference.operate (write-access.ts). Changing a step's " +
+        "destination (e.g. a webhook URL) while keeping its stored secret " +
+        "requires the same (destination-secret-access.ts); otherwise re-enter " +
+        "the secret. When the definition changes, every outcome target id must " +
+        "be readable by you (target-save-checks.ts); an id that was already " +
+        "stored and has since been deleted is tolerated.",
     },
   })
     .route({ method: "PATCH" })
@@ -514,6 +557,65 @@ export const automationContract = {
     instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(ArtifactTypeInfoSchema) })),
 
+  listOutcomes: proc({
+    docs: {
+      summary: "List the outcomes available as automation triggers and conditions",
+      description:
+        "Registry catalogue of purpose-specific outcomes (System becomes unhealthy, System is in maintenance, ...) for the editor's Outcomes tab, including condition-only outcomes that listTriggers does not have. Agents get the same information from `automation.listCapabilities`.",
+    },
+    ai: { handTool: automationAiTools.listCapabilities },
+    operationType: "query",
+    userType: "authenticated",
+    access: [automationAccess.read],
+    // Registry catalogue - no automation instance to scope on. Shown in the
+    // editor, so gate by ANY automation grant (type-scoped), not the global rule.
+    instanceAccess: { by: "type" },
+  }).output(z.object({ items: z.array(OutcomeInfoSchema) })),
+
+  // ─── Targets (outcome triggers / conditions) ─────────────────────────
+
+  searchTargetOptions: proc({
+    docs: {
+      summary: "Search the systems, groups, environments or teams an automation can target",
+      description:
+        "Backs the target picker of outcome triggers and conditions. Options come from the target providers registered on this instance; with none registered the result is empty and says so. Only options the caller can see are returned.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Find the ids to put in an automation target: search systems, groups, environments or teams by name (dimension plus query). Use it before {{tool:automation.previewTarget}} to build the target of an outcome trigger or outcome condition, e.g. 'all systems in group payments' or 'systems owned by team SRE'.",
+    },
+    userType: "authenticated",
+    access: [automationAccess.read],
+    // Editor helper with no automation instance to scope on. A team-scoped
+    // automation manager needs it, so gate by ANY automation grant.
+    instanceAccess: { by: "type" },
+  })
+    .input(SearchTargetOptionsInputSchema)
+    .output(SearchTargetOptionsResultSchema),
+
+  previewTarget: proc({
+    docs: {
+      summary: "Preview which systems an automation target matches",
+      description:
+        "Resolves a target (systems, groups, environments, teams, exclude) the way dispatch does and lists the matching systems the caller can see, how many are hidden, and what each part contributed. With an outcomeId, only the dimensions that outcome supports are accepted and its instances are counted. Nothing is saved.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Check which systems an automation target matches before proposing it: returns the matching systems by name, how many you cannot see, the instance count for an outcome, and one line per target part (group, environment, team, exclusion), plus any problem that would block saving. Find ids with {{tool:automation.searchTargetOptions}}; propose the automation with {{tool:automation.propose}}.",
+    },
+    userType: "authenticated",
+    access: [automationAccess.read],
+    // Editor helper with no automation instance to scope on. A team-scoped
+    // automation manager needs it, so gate by ANY automation grant.
+    instanceAccess: { by: "type" },
+  })
+    // The target carries id arrays (up to 200 per dimension): POST, not GET.
+    .route({ method: "POST" })
+    .input(PreviewTargetInputSchema)
+    .output(PreviewTargetResultSchema),
+
   // ─── Subscription-migration failures ──────────────────────────────────
   //
   // Surfaces every legacy `webhook_subscriptions` row the one-time
@@ -613,7 +715,7 @@ export const automationContract = {
     ai: {
       effect: "read",
       description:
-        "Reconstruct the template context (trigger data and artifacts) a past run saw, so a script can be replayed against it with {{tool:automation.testScript}}. Run ids come from {{tool:automation.listRuns}}.",
+        "Reconstruct the template context (trigger data, artifacts and, while the run is in flight, variables) a past run saw, with fields that look like secrets redacted exactly as in {{tool:automation.getExampleScope}}, so a script can be replayed against it with {{tool:automation.testScript}}. Run ids come from {{tool:automation.listRuns}}.",
     },
     userType: "authenticated",
     access: [automationAccess.read],
@@ -631,7 +733,7 @@ export const automationContract = {
     ai: {
       effect: "read",
       description:
-        "Explain in plain language why an automation run succeeded, failed or stopped: which trigger fired and with what data, whether its filter matched (with the actual values), which condition stopped it, and for each failed step the reason and a suggested fix. Prefer this over reading {{tool:automation.getRun}} when asked why a run failed. Run ids come from {{tool:automation.listRuns}}.",
+        "Explain in plain language why an automation run succeeded, failed or stopped: which trigger fired and with what data, whether its filter matched (with the actual values), which condition stopped it (text and structured all / any / not / numeric / time / state conditions, part by part with actual versus expected values), and for each failed step the reason and a suggested fix. Prefer this over reading {{tool:automation.getRun}} when asked why a run failed. Run ids come from {{tool:automation.listRuns}}.",
     },
     userType: "authenticated",
     access: [automationAccess.read],
@@ -646,7 +748,7 @@ export const automationContract = {
     ai: {
       effect: "read",
       description:
-        "Check an event against an automation's triggers and conditions and explain why it would or would not start a run (use this for 'why did it not fire?'). Pass a payload, or a run id, or nothing to use the automation's most recent real event (an example built from the trigger's schema if it never ran). Each failing filter part shows the value the event actually had. Nothing is run or changed. Automation ids come from {{tool:automation.listAutomations}}.",
+        "Check an event against an automation's triggers and conditions and explain why it would or would not start a run (use this for 'why did it not fire?'). Pass a payload, or a run id, or nothing to use the automation's most recent real event (an example built from the trigger's schema if it never ran). Each failing filter or condition part shows the value the event actually had; structured conditions (all / any / not / numeric / time / state) are broken down part by part with actual versus expected values. Nothing is run or changed. Automation ids come from {{tool:automation.listAutomations}}.",
     },
     userType: "authenticated",
     access: [automationAccess.read],
@@ -659,7 +761,7 @@ export const automationContract = {
     ai: {
       effect: "read",
       description:
-        "Get example values for an automation's trigger payload and earlier step outputs, taken from its most recent real run (redacted) or built from the trigger's schema when it never ran. Use them to write templates and filters against real-looking data. Automation ids come from {{tool:automation.listAutomations}}.",
+        "Get example values for an automation's trigger payload and earlier step outputs, taken from its most recent real run (redacted), from a chosen past run when you pass runId (debug from a past run; run ids come from {{tool:automation.listRuns}}), or built from the trigger's schema when it never ran or the run is no longer stored. Use them to write templates and filters against real-looking data. Automation ids come from {{tool:automation.listAutomations}}.",
     },
     userType: "authenticated",
     access: [automationAccess.read],

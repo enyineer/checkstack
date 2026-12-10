@@ -224,3 +224,49 @@ describe("runWeeklyDigest", () => {
     });
   });
 });
+
+describe("runWeeklyDigest delivery", () => {
+  test("hands the emitted digest to deliver", async () => {
+    const { deps, emitted } = makeDeps({
+      objectives: [objective({ id: "a" })],
+      statusFor: () => status({ systemId: "sys-a" }),
+    });
+    const delivered: DigestPayload[] = [];
+    await runWeeklyDigest({
+      ...deps,
+      deliver: async (digest) => {
+        delivered.push(digest);
+      },
+    });
+    expect(delivered).toEqual(emitted);
+  });
+
+  test("a delivery failure never fails the job (the hook is already out)", async () => {
+    const { deps, emitted } = makeDeps({
+      objectives: [objective({ id: "a" })],
+      statusFor: () => status({ systemId: "sys-a" }),
+    });
+    await runWeeklyDigest({
+      ...deps,
+      deliver: async () => {
+        throw new Error("notification service down");
+      },
+    });
+    expect(emitted).toHaveLength(1);
+  });
+
+  test("no objectives: nothing is delivered", async () => {
+    const { deps } = makeDeps({
+      objectives: [],
+      statusFor: () => status({ systemId: "x" }),
+    });
+    let calls = 0;
+    await runWeeklyDigest({
+      ...deps,
+      deliver: async () => {
+        calls += 1;
+      },
+    });
+    expect(calls).toBe(0);
+  });
+});

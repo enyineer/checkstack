@@ -112,8 +112,30 @@ function makeDeps(args: {
     voided: [],
   };
   const streaks: Record<string, SloStreak | undefined> = args.streaks ?? {};
+  const budgets = new Map<
+    string,
+    { budgetRemainingPercent: number; evaluatedAt: Date }
+  >();
 
   const service = {
+    getBudgetEvaluations: async (ids: ReadonlyArray<string>) =>
+      new Map(
+        ids.flatMap((id) => {
+          const row = budgets.get(id);
+          return row ? [[id, row] as const] : [];
+        }),
+      ),
+    publishBudgetEvaluation: async ({
+      objectiveId,
+      budgetRemainingPercent,
+      evaluatedAt,
+    }: {
+      objectiveId: string;
+      budgetRemainingPercent: number;
+      evaluatedAt: Date;
+    }) => {
+      budgets.set(objectiveId, { budgetRemainingPercent, evaluatedAt });
+    },
     listObjectives: async () => args.objectives,
     getObjective: async ({ id }: { id: string }) =>
       args.objectives.find((o) => o.id === id) ?? null,

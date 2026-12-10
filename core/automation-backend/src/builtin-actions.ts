@@ -18,7 +18,7 @@
  */
 import { defineArtifactType } from "./action-types";
 import { z } from "zod";
-import { configString, Versioned } from "@checkstack/backend-api";
+import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
 import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -29,8 +29,14 @@ import { dryRunPlan, dryRunProblems } from "./dry-run";
 // ─── log ───────────────────────────────────────────────────────────────
 
 const logConfigSchema = z.object({
-  message: z
-    .string()
+  message: configString({
+    "x-help": {
+      summary: "The line written to the run log when this step runs.",
+      details:
+        "Use {{ }} templates to record live values, which makes the log useful when you read a run later.",
+      example: "Incident {{ trigger.payload.title }} is {{ trigger.payload.severity }}",
+    },
+  })
     .min(1)
     .max(10_000)
     .describe("Message to write to the run log"),
@@ -64,23 +70,45 @@ export const logAction: ActionDefinition<LogConfig, undefined> = {
 
 // ─── notify_user ───────────────────────────────────────────────────────
 
+const NOTIFY_USER_ID_HELP = {
+  summary: "The person who receives the notification.",
+  details:
+    "Pick a user, or switch to a template to notify someone from the event, such as the person who caused it. The value must be a user id, not an email address or a name.",
+  example: "{{ trigger.actor.id }}",
+};
+
+const NOTIFY_BODY_HELP = {
+  summary: "The message text, written in markdown.",
+  details:
+    "Use {{ }} templates to include details from the event so the reader does not have to open Checkstack to understand it.",
+  example: "**{{ trigger.payload.title }}** is now {{ trigger.payload.status }}.",
+};
+
+const NOTIFY_IMPORTANCE_HELP = {
+  summary: "How urgent the notification is. Leave empty for info.",
+  details:
+    "Only critical is sent straight away during a user's quiet hours or digest schedule, and only when that user allows critical notifications to bypass them.",
+  example: "warning",
+};
+
 const notifyUserConfigSchema = z.object({
   userId: configString({
     "x-options-resolver": AUTH_USER_OPTIONS_RESOLVER,
     "x-searchable": true,
+    "x-help": NOTIFY_USER_ID_HELP,
   })
     .min(1)
     .max(200)
     .describe("The user to notify")
     .meta({ title: "User" }),
   title: z.string().min(1).max(500).describe("Notification title"),
-  body: z
-    .string()
+  body: configString({ "x-help": NOTIFY_BODY_HELP })
     .min(1)
     .max(20_000)
     .describe("Notification body (supports markdown)"),
-  importance: z
-    .enum(["info", "warning", "critical"])
+  importance: withConfigMeta(z.enum(["info", "warning", "critical"]), {
+    "x-help": NOTIFY_IMPORTANCE_HELP,
+  })
     .optional()
     .describe("Severity; defaults to 'info'"),
 });

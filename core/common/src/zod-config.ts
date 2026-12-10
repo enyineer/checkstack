@@ -153,9 +153,43 @@ function unwrapSchema(schema: z.ZodTypeAny): z.ZodTypeAny {
 /**
  * Get config metadata for a schema.
  * Automatically unwraps Optional/Default/Nullable wrappers.
+ *
+ * Metadata registered on a wrapper (e.g. `withConfigMeta` applied to a helper
+ * that already returns `.default(...)`, such as `requestTimeoutMs()`) is merged
+ * over the inner schema's metadata, outermost wins, so it is never dropped.
  */
 export function getConfigMeta(schema: z.ZodTypeAny): ConfigMeta | undefined {
-  return configRegistry.get(unwrapSchema(schema));
+  const wrapperMetas: ConfigMeta[] = [];
+  let current = schema;
+  for (;;) {
+    const isWrapper =
+      current instanceof z.ZodOptional ||
+      current instanceof z.ZodNullable ||
+      current instanceof z.ZodDefault;
+    if (!isWrapper) break;
+    const meta = configRegistry.get(current);
+    if (meta) wrapperMetas.push(meta);
+    current = peelOnce(current);
+  }
+  const inner = configRegistry.get(current);
+  if (wrapperMetas.length === 0) return inner;
+  // Outermost wins: apply inner first, then wrappers from innermost outwards.
+  let merged: ConfigMeta = { ...inner };
+  for (const meta of wrapperMetas.toReversed()) {
+    merged = { ...merged, ...meta };
+  }
+  return merged;
+}
+
+/** Strip exactly one Optional/Nullable/Default wrapper. */
+function peelOnce(schema: z.ZodTypeAny): z.ZodTypeAny {
+  if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) {
+    return schema.unwrap() as z.ZodTypeAny;
+  }
+  if (schema instanceof z.ZodDefault) {
+    return schema.def.innerType as z.ZodTypeAny;
+  }
+  return schema;
 }
 
 /**

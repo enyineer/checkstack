@@ -102,13 +102,36 @@ function versionOf({ arg }: { arg: unknown }): number | undefined {
   return typeof version === "number" ? version : undefined;
 }
 
+/** Reject when `promise` does not settle within 3 seconds. */
+function withTimeout<T>({
+  promise,
+  label,
+}: {
+  promise: Promise<T>;
+  label: string;
+}): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_resolve, reject) =>
+      setTimeout(() => reject(new Error(`${label} timed out`)), 3000),
+    ),
+  ]);
+}
+
 /**
  * Record what the backend plugins register. `root` scans a monorepo checkout
  * (`core/*` and `plugins/*`); `dirs` names backend package directories
  * directly (a plugin author's own workspace).
+ *
+ * `afterPluginsReady: true` also runs each init's `afterPluginsReady` hook
+ * against the same recording environment, so registrations made there (most
+ * plugins wire their automation actions in it) are recorded too. It is opt-in
+ * because the persisted-id baselines were recorded without it.
  */
 export async function captureRegistrations(
-  args: { root: string } | { dirs: readonly string[] },
+  args: ({ root: string } | { dirs: readonly string[] }) & {
+    afterPluginsReady?: boolean;
+  },
 ): Promise<CapturedRegistrations> {
   const result: CapturedRegistrations = {
     ids: {},
@@ -171,8 +194,10 @@ export async function captureRegistrations(
       clients?: Record<string, unknown>;
       schema?: unknown;
       init: (deps: Record<string, unknown>) => Promise<unknown>;
+      afterPluginsReady?: (deps: Record<string, unknown>) => Promise<unknown>;
     }> = [];
 
+    let registering = true;
     const env = new Proxy(
       {},
       {
@@ -183,7 +208,16 @@ export async function captureRegistrations(
             };
           }
           if (prop === "getExtensionPoint") {
-            return () => deepProxy({ record });
+            return (ref: { id?: string } | undefined) => {
+              // Mirror the plugin loader: register() only declares, so a
+              // contribution made there would fail at boot. Fail here too.
+              if (registering) {
+                throw new Error(
+                  `Plugin ${pluginId} called env.getExtensionPoint('${ref?.id ?? "?"}') from register(); contribute from init.`,
+                );
+              }
+              return deepProxy({ record });
+            };
           }
           if (prop === "registerExtensionPoint") return () => {};
           if (prop === "then" || typeof prop === "symbol") return;
@@ -193,6 +227,7 @@ export async function captureRegistrations(
     ) as Parameters<BackendPlugin["register"]>[0];
 
     plugin.register(env);
+    registering = false;
 
     for (const entry of inits) {
       const resolved: Record<string, unknown> = {};
@@ -207,15 +242,35 @@ export async function captureRegistrations(
         }
         resolved.clients = clients;
       }
+      let initResult: unknown;
       try {
-        await Promise.race([
-          entry.init(resolved),
-          new Promise((_resolve, reject) =>
-            setTimeout(() => reject(new Error("init timed out")), 3000),
-          ),
-        ]);
+        initResult = await withTimeout({ promise: entry.init(resolved), label: "init" });
       } catch (error) {
         result.initFailures[pluginId] = extractErrorMessage(error);
+      }
+      if (args.afterPluginsReady && entry.afterPluginsReady) {
+        try {
+          await withTimeout({
+            promise: entry.afterPluginsReady(
+              // afterPluginsReady also receives platform helpers (`onHook`,
+              // `emitHook`, ...): any key the init did not declare is a proxy.
+              new Proxy(
+                {
+                  ...resolved,
+                  initResult: initResult ?? deepProxy({ record }),
+                } as Record<string | symbol, unknown>,
+                {
+                  get: (target, prop) =>
+                    prop in target ? target[prop] : deepProxy({ record }),
+                },
+              ),
+            ),
+            label: "afterPluginsReady",
+          });
+        } catch (error) {
+          result.initFailures[`${pluginId}:afterPluginsReady`] =
+            extractErrorMessage(error);
+        }
       }
     }
 

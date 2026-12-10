@@ -20,8 +20,10 @@ import {
   type AutomationDefinition,
 } from "@checkstack/automation-common";
 
+import { randomUUID } from "node:crypto";
 import { automations } from "./schema";
 import * as schema from "./schema";
+import type { ActionConfigSecrets } from "./action-config-secret-store";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -58,6 +60,30 @@ interface ReconcileArgs {
   };
   existingEntityId?: string;
   logger: { info: (msg: string) => void };
+  /**
+   * Action-config secret channel: inline `secret()` values in the spec are
+   * moved into the internal secret store, the row keeps markers. Optional for
+   * unit tests that exercise only the row mapping.
+   */
+  secrets?: ActionConfigSecrets;
+  /**
+   * Record a sync warning on the entity's provenance (GitOps
+   * `context.addWarning`). Used to flag literal secret values in the spec.
+   */
+  addWarning?: (message: string) => void;
+}
+
+/**
+ * The provenance warning for literal secret values in a reconciled spec. They
+ * are still applied (moved into the internal secret store), but the value sits
+ * in the repository in plain text.
+ */
+export function literalSecretWarning(paths: string[]): string {
+  return (
+    `Literal secret value in ${paths.join(", ")}. It was applied, but the ` +
+    `value is stored in plain text in the repository. Move it to a secret ` +
+    `and reference it as \${{ secrets.<name> }} instead.`
+  );
 }
 
 /**
@@ -86,7 +112,7 @@ export async function reconcileAutomation(
   db: Db,
   args: ReconcileArgs,
 ): Promise<{ entityId: string }> {
-  const { entity, existingEntityId, logger } = args;
+  const { entity, existingEntityId, logger, secrets } = args;
   // The spec IS the automation definition; re-validate defensively (the
   // GitOps engine already validated against specSchema, but parsing here
   // fills defaults like `mode` / `concurrency_scope`).
@@ -96,35 +122,74 @@ export async function reconcileAutomation(
   const group = resolveGroup(entity.metadata.labels);
   const runAs = resolveRunAs(entity.metadata.labels);
 
+  if (secrets && args.addWarning) {
+    const literals = await secrets.findLiterals(definition);
+    if (literals.length > 0) args.addWarning(literalSecretWarning(literals));
+  }
+
   if (existingEntityId) {
-    const [row] = await db
-      .update(automations)
-      .set({
-        name,
-        description: description ?? null,
-        group,
-        definition: definition as unknown as Record<string, unknown>,
-        runAsApplicationId: runAs,
-        managedBy: GITOPS_MANAGED_BY,
-        updatedAt: new Date(),
-      })
-      .where(eq(automations.id, existingEntityId))
-      .returning({ id: automations.id });
-    if (row) {
-      logger.info(`GitOps: updated Automation "${name}" (id: ${row.id})`);
-      return { entityId: row.id };
+    const updateRow = async (): Promise<string | undefined> => {
+      let previous: AutomationDefinition | undefined;
+      let prepared = { definition };
+      if (secrets) {
+        const [stored] = await db
+          .select({ definition: automations.definition })
+          .from(automations)
+          .where(eq(automations.id, existingEntityId));
+        if (!stored) return undefined;
+        const parsed = AutomationDefinitionSchema.safeParse(stored.definition);
+        previous = parsed.success ? parsed.data : undefined;
+        prepared = await secrets.prepare({
+          automationId: existingEntityId,
+          definition,
+          stored: previous,
+        });
+      }
+      const [row] = await db
+        .update(automations)
+        .set({
+          name,
+          description: description ?? null,
+          group,
+          definition: prepared.definition as unknown as Record<string, unknown>,
+          runAsApplicationId: runAs,
+          managedBy: GITOPS_MANAGED_BY,
+          updatedAt: new Date(),
+        })
+        .where(eq(automations.id, existingEntityId))
+        .returning({ id: automations.id });
+      if (row && secrets && previous) {
+        await secrets.prune({
+          automationId: existingEntityId,
+          previous,
+          next: prepared.definition,
+        });
+      }
+      return row?.id;
+    };
+    const updatedId = secrets
+      ? await secrets.withLock(existingEntityId, updateRow)
+      : await updateRow();
+    if (updatedId) {
+      logger.info(`GitOps: updated Automation "${name}" (id: ${updatedId})`);
+      return { entityId: updatedId };
     }
     // Row vanished (manual delete between syncs) - fall through to insert.
   }
 
+  const newId = randomUUID();
+  const prepared = secrets
+    ? await secrets.prepare({ automationId: newId, definition, stored: undefined })
+    : { definition };
   const [created] = await db
     .insert(automations)
     .values({
+      id: newId,
       name,
       description: description ?? null,
       group,
       status: "enabled",
-      definition: definition as unknown as Record<string, unknown>,
+      definition: prepared.definition as unknown as Record<string, unknown>,
       runAsApplicationId: runAs,
       managedBy: GITOPS_MANAGED_BY,
     })
@@ -141,16 +206,32 @@ export async function reconcileAutomation(
  */
 export async function deleteAutomationEntity(
   db: Db,
-  args: { entityId?: string; logger: { info: (msg: string) => void } },
+  args: {
+    entityId?: string;
+    logger: { info: (msg: string) => void };
+    /** Deletes the automation's extracted action-config secrets too. */
+    secrets?: ActionConfigSecrets;
+  },
 ): Promise<void> {
-  if (!args.entityId) return;
-  await db
-    .delete(automations)
-    .where(
-      and(
-        eq(automations.id, args.entityId),
-        eq(automations.managedBy, GITOPS_MANAGED_BY),
-      ),
-    );
+  const { entityId, secrets } = args;
+  if (!entityId) return;
+  const managed = and(
+    eq(automations.id, entityId),
+    eq(automations.managedBy, GITOPS_MANAGED_BY),
+  );
+  const deleteRow = async (): Promise<void> => {
+    if (secrets) {
+      const [stored] = await db
+        .select({ definition: automations.definition })
+        .from(automations)
+        .where(managed);
+      const parsed = AutomationDefinitionSchema.safeParse(stored?.definition);
+      if (stored && parsed.success) {
+        await secrets.deleteAll({ automationId: entityId, definition: parsed.data });
+      }
+    }
+    await db.delete(automations).where(managed);
+  };
+  await (secrets ? secrets.withLock(entityId, deleteRow) : deleteRow());
   args.logger.info(`GitOps: deleted Automation (id: ${args.entityId})`);
 }

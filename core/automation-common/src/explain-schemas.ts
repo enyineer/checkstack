@@ -20,6 +20,27 @@ export const ExplanationClauseSchema = z.object({
     .string()
     .optional()
     .describe("The value the left-hand side actually had, as text."),
+  expected: z
+    .string()
+    .optional()
+    .describe(
+      "What the part expects, as text, e.g. \"above 500\" or \"unhealthy for at least 5m\". Set for structured conditions.",
+    ),
+  detail: z
+    .string()
+    .optional()
+    .describe(
+      "Extra context for this part, e.g. which clock and timezone a time condition used.",
+    ),
+  depth: z
+    .number()
+    .int()
+    .min(0)
+    .max(32)
+    .optional()
+    .describe(
+      "Nesting level in a structured condition (0 = top). A part is a child of the closest earlier part with a smaller depth; all / any / not groups head their children. Absent means 0.",
+    ),
   error: z.string().optional(),
 });
 export type ExplanationClause = z.infer<typeof ExplanationClauseSchema>;
@@ -82,13 +103,66 @@ export const CheckEventInputSchema = z.object({
     .describe(
       "The event payload to check. Omit to use the automation's most recent real event, or an example built from the trigger's schema when it never ran.",
     ),
+  member: z
+    .object({
+      systemId: ResourceIdSchema.describe("A system in the outcome trigger's target."),
+      environmentId: ResourceIdSchema.optional().describe(
+        "Pick this environment slice of the system (per-environment outcomes such as health).",
+      ),
+    })
+    .optional()
+    .describe(
+      "Outcome triggers only: check the event the outcome would see for this member, built from the member's current state and its last recorded change (prev -> next). Overrides payload / runId.",
+    ),
 });
+
+export const OutcomeMemberVerdictSchema = z.object({
+  instanceId: z.string().describe("Entity instance id, e.g. a system id or system::environment."),
+  systemIds: z.array(z.string()),
+  name: z.string().optional().describe("Display name of the instance's system, when the reader can see it."),
+  inTarget: z.boolean(),
+  holds: z.boolean().optional().describe("Whether the outcome holds for the instance now (state outcomes)."),
+  reason: z.string().describe("Why the member is in or out of the target, e.g. In group Payments."),
+});
+export type OutcomeMemberVerdict = z.infer<typeof OutcomeMemberVerdictSchema>;
+
+/** The outcome gate of one outcome trigger, step by step. */
+export const OutcomeCheckSchema = z.object({
+  outcomeId: z.string(),
+  behavior: z.enum(["each", "first", "all"]),
+  member: OutcomeMemberVerdictSchema.optional().describe("The member the event is about (behavior each, or the event's member)."),
+  edge: z
+    .object({
+      before: z.boolean().optional(),
+      after: z.boolean().optional(),
+      verdict: z.enum(["rising", "falling", "unchanged", "matched", "not-matched", "unknown"]),
+    })
+    .optional()
+    .describe("The outcome before and after the change: rising fires (each)."),
+  aggregate: z
+    .object({
+      holding: z.number().int(),
+      total: z.number().int(),
+      met: z.boolean(),
+      latched: z.boolean().describe("Already fired for this period; re-arms when no longer met."),
+    })
+    .optional()
+    .describe("behavior first / all: how many targeted instances hold now."),
+  members: z
+    .array(OutcomeMemberVerdictSchema)
+    .optional()
+    .describe("behavior first / all: per-member verdicts (at most 50)."),
+});
+export type OutcomeCheck = z.infer<typeof OutcomeCheckSchema>;
 
 export const EventCheckTriggerSchema = z.object({
   triggerId: z.string(),
   event: z.string(),
   matched: z.boolean().describe("The event would pass this trigger's gates."),
   items: z.array(ExplanationItemSchema),
+  outcome: OutcomeCheckSchema.optional().describe(
+    "Outcome triggers only: target membership, the edge, and the behaviour (holding / total, latch).",
+  ),
 });
 
 export const EventCheckResultSchema = z.object({
@@ -181,6 +255,9 @@ export const ExampleScopeInputSchema = z.object({
   automationId: ResourceIdSchema.optional().describe(
     "Automation being edited. Its latest run supplies the values.",
   ),
+  runId: ResourceIdSchema.optional().describe(
+    "Use this past run of the same automation instead of the latest one (debug from a past run). A run of another automation, or one no longer stored, falls back to the schema example and sets missingRunId.",
+  ),
   triggerEvent: z
     .string()
     .max(200)
@@ -189,8 +266,16 @@ export const ExampleScopeInputSchema = z.object({
 });
 
 export const ExampleScopeResultSchema = z.object({
-  source: z.enum(["last-run", "sample", "none"]),
+  source: z
+    .enum(["last-run", "run", "sample", "none"])
+    .describe("last-run: the latest run; run: the run picked with runId; sample: built from the trigger's schema; none: no trigger to build an example from."),
   runAt: z.coerce.date().optional().describe('When the run happened: label values "from last run at <time>".'),
+  runId: z.string().optional().describe("Id of the run the values come from (source last-run or run)."),
+  runStatus: z.string().optional().describe("Status of that run (success, failed, ...)."),
+  missingRunId: z
+    .string()
+    .optional()
+    .describe("Set when the requested runId is not a stored run of this automation; the values are the schema example instead."),
   trigger: z.object({
     event: z.string(),
     payload: z.record(z.string(), z.unknown()),

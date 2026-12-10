@@ -90,13 +90,15 @@ export default async function () {
 
 ## Load context from a real run
 
-For automation scripts you can seed the sample from an actual run instead of editing JSON by hand:
+For automation scripts the sample context starts from the editor's **Example data** (the latest run by default), so you rarely edit JSON by hand. To replay one particular run:
 
-1. In the sample context header, open the **Load from run** dropdown.
-2. Pick a recent run. Its trigger payload and artifacts populate the sample context.
+1. In the sample context header, open the example data dropdown. It is the same choice as **Example data** above the triggers, so changing it here changes it for every test tool in the editor.
+2. Pick a recent run. Its trigger payload and artifacts populate the sample context. Pick **Schema example** for values built from the trigger's fields instead.
 3. Click **Run** to replay your script against that run's data.
 
-If a run has already finished and its working state was cleared, the trigger and artifacts are still reconstructed; only loop and variable state may be missing, and the panel says so. Health-check collectors do not support replay - their executions do not retain enough context - so use the auto-seeded sample there.
+You can also start from the run: **Debug in editor** on a run's page opens the editor with that run already selected.
+
+Fields that look like secrets (a key named like `token`, `password` or `apiKey`) are shown as `[redacted]`, the same as in every other test tool. If your script needs such a value, type a test value into the sample context. Picking other example data replaces your edits to the sample context. If a run has already finished, its variables and loop values are no longer stored: the trigger and artifacts are still reconstructed, `var` is empty, and the panel says so. If the run itself is no longer stored, the editor says so and the sample falls back to the schema example. Health-check collectors do not support replay - their executions do not retain enough context - so use the auto-seeded sample there.
 
 ## Test scripts that import npm packages
 

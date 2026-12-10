@@ -254,6 +254,9 @@ async function reconcileEntity(params: {
       reconcileWarnings.push(...result.warnings);
       return { resolved: result.resolved as T, warnings: result.warnings };
     },
+    addWarning: (message: string) => {
+      reconcileWarnings.push(message);
+    },
   };
 
   // Look up registered kind

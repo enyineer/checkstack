@@ -20,7 +20,13 @@
  */
 import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
-import { configString, Versioned, type Hook } from "@checkstack/backend-api";
+import {
+  configBoolean,
+  configString,
+  Versioned,
+  withConfigMeta,
+  type Hook,
+} from "@checkstack/backend-api";
 import {
   CATALOG_SYSTEM_OPTIONS_RESOLVER,
   CatalogApi,
@@ -152,14 +158,29 @@ export const dependencyTriggers: TriggerDefinition<unknown>[] = [
 
 // ─── Action configs ────────────────────────────────────────────────────
 
-const impactTypeSchema = ImpactTypeSchema.describe(
-  "How the target is affected when the source is affected — `critical` propagates the upstream's status (degraded → degraded, down → down), `degraded` always pulls the downstream to degraded, `informational` warns only.",
+const impactTypeSchema = withConfigMeta(
+  ImpactTypeSchema.describe(
+    "How the target is affected when the source is affected — `critical` propagates the upstream's status (degraded → degraded, down → down), `degraded` always pulls the downstream to degraded, `informational` warns only.",
+  ),
+  {
+    "x-help": {
+      summary: "How much a problem upstream changes the target's shown status.",
+      details:
+        "Pick critical only for a hard dependency the target cannot work without. informational is a safe start: it adds a warning without changing any status.",
+      example: "degraded",
+    },
+  },
 );
 
 const dependencyCreateConfigSchema = z.object({
   sourceSystemId: configString({
     "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
     "x-searchable": true,
+    "x-help": {
+      summary: "The system that is depended on (upstream), for example a database.",
+      details:
+        "Pick a system or use a template such as {{ trigger.payload.systemId }}. Swapping source and target reverses which way problems spread.",
+    },
   })
     .min(1)
     .max(200)
@@ -168,14 +189,25 @@ const dependencyCreateConfigSchema = z.object({
   targetSystemId: configString({
     "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
     "x-searchable": true,
+    "x-help": {
+      summary: "The system that relies on the source (downstream), for example the app using that database.",
+      details:
+        "A pair that already has a dependency, or one that would form a loop, is rejected. Turn on continue on error if the automation can run twice for the same pair.",
+    },
   })
     .min(1)
     .max(200)
     .describe("The downstream system that depends on the source")
     .meta({ title: "Target system" }),
   impactType: impactTypeSchema,
-  transitive: z
-    .boolean()
+  transitive: configBoolean({
+    "x-help": {
+      summary: "Also pass on problems from systems further up the chain.",
+      details:
+        "With it on, if the source's own upstream fails, the target is affected too. Leave it off when only a direct outage matters.",
+      docsPath: "/user-guide/concepts/systems-and-groups/",
+    },
+  })
     .optional()
     .default(false)
     .describe("Also propagate impact through the source's own dependencies"),
@@ -194,6 +226,12 @@ const dependencyRemoveConfigSchema = z.object({
   dependencyId: configString({
     "x-options-resolver": DEPENDENCY_OPTIONS_RESOLVER,
     "x-searchable": true,
+    "x-help": {
+      summary: "The dependency to delete.",
+      details:
+        "Pick one, or use a template to remove the dependency an earlier step created or the event is about.",
+      example: "{{ artifacts.link.edge.dependencyId }}",
+    },
   })
     .min(1)
     .max(200)

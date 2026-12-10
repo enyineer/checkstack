@@ -27,6 +27,10 @@ function buildGuidance() {
     "automation.checkEvent",
     "automation.getExampleScope",
     "automation.testStep",
+    "automation.listAutomationTemplates",
+    "automation.getAutomationTemplate",
+    "automation.searchTargetOptions",
+    "automation.previewTarget",
   ]) {
     registry.register({
       name,
@@ -60,6 +64,7 @@ describe("automation guidance", () => {
     expect(sections.map((s) => s.title)).toEqual([
       "Building automations",
       "Automation field reference",
+      "Targets and outcomes",
     ]);
     const body = sections[0]?.body ?? "";
     const reference = sections[1]?.body ?? "";
@@ -107,6 +112,29 @@ describe("automation guidance", () => {
       "{{ artifacts.<actionId>.<artifactType>.<field> }}",
     );
     expect(AUTOMATION_BUILDING_INSTRUCTION).toContain("script_result.result");
+    // Templates are the suggested starting point when one fits.
+    expect(AUTOMATION_BUILDING_INSTRUCTION).toContain(
+      "{{tool:automation.listAutomationTemplates}}",
+    );
+    expect(AUTOMATION_BUILDING_INSTRUCTION).toContain(
+      "{{tool:automation.getAutomationTemplate}}",
+    );
     expect(shoutedWords(AUTOMATION_BUILDING_INSTRUCTION)).toEqual([]);
+  });
+
+  test("the outcomes section covers target, preview, behaviour, maintenance and common mistakes", () => {
+    const guidance = buildGuidance();
+    const outcomes = guidance
+      .buildGuidanceSections({ principalTools: [{ name: "automation_propose" }] })
+      .find((s) => s.title === "Targets and outcomes");
+    const body = outcomes?.body ?? "";
+    expect(body).toContain("automation_searchTargetOptions");
+    expect(body).toContain("automation_previewTarget");
+    expect(body).toContain("prefer an outcome over a raw event plus a filter");
+    expect(body).toContain("maintenance outcome");
+    expect(body).toContain("behavior all over a large or changing group");
+    expect(body).toContain("only an environment");
+    expect(body).toContain("without a target");
+    expect(shoutedWords(body)).toEqual([]);
   });
 });

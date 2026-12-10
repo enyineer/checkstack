@@ -28,6 +28,20 @@
  *   - Template-string conditions: every member-expression rooted at
  *     `state.<kind>.<id>` or `health.systems[<id>]` / `health.system`.
  *   - `and` / `or` / `not` combinators recurse into their operands.
+ *   - Structured `outcome` conditions → `<entityKind>:*`, the KIND-level
+ *     wildcard of the outcome's entity kind (looked up through
+ *     `options.outcomeEntityKind`). Per-member refs would be wrong: the
+ *     member set is resolved from the target at every re-evaluation, so a
+ *     system that joins the group later must still wake the wait. The
+ *     wildcard is scale-safe: the wake rows are durable, Stage 1 routes any
+ *     `ENTITY_CHANGED` of that kind on whichever pod handles it, and the
+ *     re-evaluation re-reads the target and the durable state from scratch.
+ *     The cost is extra wakes for changes outside the target (each a cheap
+ *     re-check). A pure membership change (a system joins a group, a team
+ *     grant changes) emits no change of the outcome's kind; it wakes these
+ *     waits through the membership hook instead (`wakeOutcomeWaits` in
+ *     `outcomes/membership.ts`). Without a lookup (or for an unknown outcome)
+ *     the ref is indeterminate and the wait falls back to its timeout.
  */
 import { entityKind } from "@checkstack/common";
 import {
@@ -75,6 +89,11 @@ function combinatorOperands(
   return Array.isArray(value) ? (value as ReadonlyArray<Condition>) : undefined;
 }
 
+export interface ExtractWakeRefsOptions {
+  /** The entity kind an outcome is evaluated on, or undefined when unknown. */
+  outcomeEntityKind?: (outcomeId: string) => string | undefined;
+}
+
 /**
  * Extract the wake-index dependency refs for a wait condition.
  *
@@ -82,13 +101,18 @@ function combinatorOperands(
  * condition clearly reads state (a template / structured variant) but no
  * ref — concrete or wildcard — could be derived.
  */
-export function extractWakeRefs(condition: Condition): ExtractedRefs {
-  const collector = new RefCollector();
+export function extractWakeRefs(
+  condition: Condition,
+  options: ExtractWakeRefsOptions = {},
+): ExtractedRefs {
+  const collector = new RefCollector(options);
   collector.visitCondition(condition);
   return collector.result();
 }
 
 class RefCollector {
+  constructor(private readonly options: ExtractWakeRefsOptions = {}) {}
+
   private readonly seen = new Set<string>();
   private readonly refs: WakeRef[] = [];
   /** Set when at least one state-reading shape was encountered. */
@@ -162,6 +186,13 @@ class RefCollector {
     }
     if ("time" in condition) {
       // `time` reads no entity state.
+      return;
+    }
+    if ("outcome" in condition) {
+      // Kind-level wildcard of the outcome's entity kind (see the header).
+      const kind = this.options.outcomeEntityKind?.(condition.outcome.id);
+      if (kind) this.add({ kind, id: "*" });
+      else this.markIndeterminate();
       return;
     }
   }

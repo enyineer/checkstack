@@ -23,7 +23,14 @@ import type { LoadedAutomation } from "./dispatch/types";
 type Schema = { automations: typeof automations };
 
 export interface AutomationStore {
-  create(input: CreateAutomationInput): Promise<Automation>;
+  /**
+   * `options.id` lets a caller choose the row id up front (the action-config
+   * secret channel keys extracted secrets by it before the row exists).
+   */
+  create(
+    input: CreateAutomationInput,
+    options?: { id?: string },
+  ): Promise<Automation>;
   update(input: UpdateAutomationInput): Promise<Automation>;
   delete(id: string): Promise<void>;
   toggle(id: string, enabled: boolean): Promise<Automation>;
@@ -95,13 +102,14 @@ export function createAutomationStore(
   db: SafeDatabase<Schema>,
 ): AutomationStore {
   return {
-    async create(input) {
+    async create(input, options) {
       const parsedDefinition = AutomationDefinitionSchema.parse(
         input.definition,
       );
       const [row] = await db
         .insert(automations)
         .values({
+          ...(options?.id === undefined ? {} : { id: options.id }),
           name: input.name,
           description: input.description ?? null,
           group: input.group ?? null,

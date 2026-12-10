@@ -124,3 +124,20 @@ describe("kindOf", () => {
     }
   });
 });
+
+describe("kindOf outcome conditions", () => {
+  const outcome: ConditionInput = {
+    outcome: {
+      id: "maintenance.system_in_maintenance",
+      target: { groups: ["grp_payments"] },
+    },
+  };
+
+  it("classifies an outcome condition as outcome, not state", () => {
+    expect(kindOf(outcome)).toBe("outcome");
+  });
+
+  it("is not offered in the picker yet", () => {
+    expect(Object.keys(CONDITION_KIND_META)).not.toContain("outcome");
+  });
+});

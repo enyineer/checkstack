@@ -99,6 +99,13 @@
       "when": 1796738572033,
       "tag": "0013_curly_ultragirl",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796937046114,
+      "tag": "0014_legal_darwin",
+      "breakpoints": true
     }
   ]
 }

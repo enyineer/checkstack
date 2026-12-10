@@ -9,7 +9,13 @@
  */
 import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
-import { configString, Versioned, type Logger } from "@checkstack/backend-api";
+import {
+  configString,
+  Versioned,
+  withConfigMeta,
+  type Logger,
+  type PlainConfigMeta,
+} from "@checkstack/backend-api";
 import {
   dryRunPlan,
   dryRunProblems,
@@ -95,6 +101,22 @@ export const jiraIssueSearchArtifactType = defineArtifactType({
 
 // ─── Action configs ────────────────────────────────────────────────────
 
+type FieldHelp = NonNullable<PlainConfigMeta["x-help"]>;
+
+const JIRA_CONNECTION_HELP: FieldHelp = {
+  summary: "The saved Jira login this step uses.",
+  details:
+    "Connections are set up once under Settings, so the API token never lives in the automation. The other pickers load their lists through this connection.",
+  docsPath: "/user-guide/concepts/integrations/",
+};
+
+const JIRA_ISSUE_KEY_HELP: FieldHelp = {
+  summary: "The issue to change. Usually left empty.",
+  details:
+    "Empty means the issue this automation created earlier for the same subject (usually the system), even in an earlier run. Set a key or a template only when the issue comes from somewhere else.",
+  example: "{{ artifacts.find_issue.issue_search.firstIssueKey }}",
+};
+
 /**
  * Per-row schema for the additional-field mappings the operator can
  * attach to a `jira.create_issue` action. The
@@ -114,7 +136,15 @@ const jiraFieldMappingSchema = z.object({
     .min(1)
     .max(255)
     .describe("Jira field"),
-  value: configString({ "x-editor-types": ["raw"] })
+  value: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "The value for this Jira field, as text. {{ }} templates are allowed.",
+      details:
+        "Before the issue is created it is converted to the field's type: a number for number fields, an option by name or id for select fields, and a JSON array or one value for list fields such as labels.",
+      example: '["checkstack", "sys-{{ trigger.payload.systemId }}"]',
+    },
+  })
     .max(32_768)
     .describe("Field value"),
 });
@@ -122,6 +152,7 @@ const jiraFieldMappingSchema = z.object({
 export const jiraCreateIssueConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
+    "x-help": JIRA_CONNECTION_HELP,
   })
     .min(1)
     .max(128)
@@ -140,11 +171,25 @@ export const jiraCreateIssueConfigSchema = z.object({
     .min(1)
     .max(128)
     .describe("Issue type"),
-  summary: configString({ "x-editor-types": ["raw"] })
+  summary: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "The issue title, at most 255 characters after templates are filled in.",
+      example: "[{{ trigger.payload.severity }}] {{ trigger.payload.title }}",
+    },
+  })
     .min(1)
     .max(255)
     .describe("Issue summary"),
-  description: configString({ "x-editor-types": ["raw"] })
+  description: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "The issue body, as plain text.",
+      details:
+        "Include what a responder needs without opening Checkstack, such as the system, the time and a link. {{ }} templates are allowed.",
+      example: "{{ trigger.payload.systemName }} failed its checks at {{ trigger.payload.timestamp }}.",
+    },
+  })
     .max(32_767)
     .optional()
     .describe("Issue description"),
@@ -160,9 +205,13 @@ export const jiraCreateIssueConfigSchema = z.object({
    * picks a Jira field from the cascading dropdown and provides a
    * template value (rendered before this action runs).
    */
-  fieldMappings: z
-    .array(jiraFieldMappingSchema)
-    .max(100)
+  fieldMappings: withConfigMeta(z.array(jiraFieldMappingSchema).max(100), {
+    "x-help": {
+      summary: "Set more Jira fields, such as labels, components or custom fields.",
+      details:
+        "The field list depends on the project and issue type, so choose those first. Adding a stable label such as checkstack-sys-<systemId> makes the issue easy to find again with a search step.",
+    },
+  })
     .optional()
     .describe("Additional Jira field mappings"),
 });
@@ -170,6 +219,7 @@ export const jiraCreateIssueConfigSchema = z.object({
 const jiraTransitionIssueConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
+    "x-help": JIRA_CONNECTION_HELP,
   })
     .min(1)
     .max(128)
@@ -178,18 +228,34 @@ const jiraTransitionIssueConfigSchema = z.object({
    * Explicit issue key. When omitted, the dispatch engine resolves it
    * from the upstream `jira.issue` artifact in the current run scope.
    */
-  issueKey: configString({ "x-editor-types": ["raw"] })
+  issueKey: configString({
+    "x-editor-types": ["raw"],
+    "x-help": JIRA_ISSUE_KEY_HELP,
+  })
     .max(255)
     .optional()
     .describe("Jira issue key (defaults to upstream jira.issue)"),
   transitionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.TRANSITION_OPTIONS,
     "x-depends-on": ["connectionId", "issueKey"],
+    "x-help": {
+      summary: "The workflow step to apply, such as Start progress or Done.",
+      details:
+        "Jira only offers the transitions allowed from the issue's current status. The list loads for a fixed issue key; with a template or an empty key, enter the transition id instead.",
+      example: "31",
+    },
   })
     .min(1)
     .max(128)
     .describe("Transition to apply"),
-  comment: configString({ "x-editor-types": ["raw"] })
+  comment: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "A comment added to the issue together with the transition.",
+      details: "Use it to say why the status changed. {{ }} templates are allowed.",
+      example: "Closed automatically: {{ trigger.payload.systemName }} is healthy again.",
+    },
+  })
     .max(32_767)
     .optional()
     .describe("Optional comment posted with the transition"),
@@ -198,15 +264,25 @@ const jiraTransitionIssueConfigSchema = z.object({
 const jiraAddCommentConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
+    "x-help": JIRA_CONNECTION_HELP,
   })
     .min(1)
     .max(128)
     .describe("Jira connection"),
-  issueKey: configString({ "x-editor-types": ["raw"] })
+  issueKey: configString({
+    "x-editor-types": ["raw"],
+    "x-help": JIRA_ISSUE_KEY_HELP,
+  })
     .max(255)
     .optional()
     .describe("Jira issue key (defaults to upstream jira.issue)"),
-  body: configString({ "x-editor-types": ["raw"] })
+  body: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "The comment text. {{ }} templates are allowed.",
+      example: "Still failing: {{ trigger.payload.healthyChecks }} of {{ trigger.payload.totalChecks }} checks healthy.",
+    },
+  })
     .min(1)
     .max(32_767)
     .describe("Comment body"),
@@ -221,6 +297,7 @@ export const jiraSearchIssuesConfigSchema = z
   .object({
     connectionId: configString({
       "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
+      "x-help": JIRA_CONNECTION_HELP,
     })
       .min(1)
       .max(128)
@@ -232,17 +309,39 @@ export const jiraSearchIssuesConfigSchema = z
       .max(255)
       .optional()
       .describe("Restrict to a project"),
-    status: configString({ "x-editor-types": ["raw"] })
+    status: configString({
+      "x-editor-types": ["raw"],
+      "x-help": {
+        summary: "Only issues in this exact status.",
+        details:
+          "Status names differ between projects and workflows. To find any unfinished issue, use the status category instead.",
+        example: "In Progress",
+      },
+    })
       .max(255)
       .optional()
       .describe('Match an exact status name (e.g. "Open")'),
-    statusCategory: z
-      .enum(["new", "indeterminate", "done"])
+    statusCategory: withConfigMeta(z.enum(["new", "indeterminate", "done"]), {
+      "x-help": {
+        summary: "Only issues in one of Jira's three status groups.",
+        details:
+          "Works across every workflow, unlike a status name. To find open tickets, search new and indeterminate separately or use JQL such as statusCategory != Done.",
+        example: "indeterminate",
+      },
+    })
       .optional()
       .describe(
         "Match a status category: new = To Do, indeterminate = In Progress, done = Done",
       ),
-    labels: configString({ "x-editor-types": ["raw"] })
+    labels: configString({
+      "x-editor-types": ["raw"],
+      "x-help": {
+        summary: "Only issues that carry every one of these labels.",
+        details:
+          "The reliable way to find the ticket for one system: add the same label when you create the issue. A label whose template renders empty stops the search instead of widening it.",
+        example: "checkstack-sys-{{ trigger.payload.systemId }}",
+      },
+    })
       .max(1024)
       .optional()
       .describe(
@@ -254,7 +353,15 @@ export const jiraSearchIssuesConfigSchema = z
       .describe(
         "Match issues whose summary contains this text. Jira's text match is fuzzy/word-stemmed, so this OVER-matches unrelated tickets — prefer `labels` to correlate to a specific entity.",
       ),
-    jql: configString({ "x-editor-types": ["raw"] })
+    jql: configString({
+      "x-editor-types": ["raw"],
+      "x-help": {
+        summary: "A Jira query for anything the fields above cannot express.",
+        details:
+          "It is combined with the other filters using AND. Quote values that contain spaces or come from a template.",
+        example: 'project = OPS AND statusCategory != Done AND labels = "checkstack"',
+      },
+    })
       .max(8192)
       .optional()
       .describe("Raw JQL, ANDed with the structured filters above"),

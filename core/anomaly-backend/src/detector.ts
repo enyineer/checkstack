@@ -23,6 +23,10 @@ import type { SignalService } from "@checkstack/signal-common";
 import { ANOMALY_STATE_CHANGED } from "@checkstack/anomaly-common";
 import { dispatchAnomalyNotification } from "./notification";
 import type { AnomalyCacheInvalidator } from "./router-cache";
+import {
+  directAnomalyEntityWriter,
+  type AnomalyEntityWriter,
+} from "./anomaly-entity";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Inline Fast Detector (Phase 1)
@@ -48,6 +52,7 @@ export async function processCheckCompleted({
   notificationClient,
   signalService,
   collectorRegistry,
+  entityWriter = directAnomalyEntityWriter,
 }: {
   systemId: string;
   configurationId: string;
@@ -72,6 +77,12 @@ export async function processCheckCompleted({
   notificationClient: InferClient<typeof NotificationApi>;
   signalService?: SignalService;
   collectorRegistry: CollectorRegistry;
+  /**
+   * Routes the writes that change the reactive `anomaly` entity (create,
+   * confirm, unsuppress, recover, clear) through `handle.mutate` /
+   * `handle.remove`. Per-run bookkeeping writes stay plain table writes.
+   */
+  entityWriter?: AnomalyEntityWriter;
 }) {
   if (!result || status !== "healthy") {
     // Only analyze successful results for anomalies
@@ -304,29 +315,37 @@ export async function processCheckCompleted({
 
     if (anomalous) {
       if (!existingAnomaly) {
-        const [inserted] = await db
-          .insert(schema.anomalies)
-          .values({
-            systemId,
-            configurationId,
-            environmentId,
-            fieldPath: path,
-            kind: "spike",
-            state: "suspicious",
-            direction:
-              typeof value === "number"
-                ? value > baseline.mean
-                  ? "above"
-                  : "below"
-                : "above",
-            baselineValue: baseline.mean,
-            baselineStdDev: baseline.stdDev,
-            observedValue: String(value),
-            deviation,
-            suspiciousRunCount: 1,
-            confirmationThreshold: effectiveConfirmation,
-          })
-          .returning({ id: schema.anomalies.id });
+        const anomalyId = crypto.randomUUID();
+        let inserted: { id: string } | undefined;
+        await entityWriter.write({
+          id: anomalyId,
+          apply: async () => {
+            [inserted] = await db
+              .insert(schema.anomalies)
+              .values({
+                id: anomalyId,
+                systemId,
+                configurationId,
+                environmentId,
+                fieldPath: path,
+                kind: "spike",
+                state: "suspicious",
+                direction:
+                  typeof value === "number"
+                    ? value > baseline.mean
+                      ? "above"
+                      : "below"
+                    : "above",
+                baselineValue: baseline.mean,
+                baselineStdDev: baseline.stdDev,
+                observedValue: String(value),
+                deviation,
+                suspiciousRunCount: 1,
+                confirmationThreshold: effectiveConfirmation,
+              })
+              .returning({ id: schema.anomalies.id });
+          },
+        });
 
         // Invalidate router-level cache before signal so dashboards that
         // refetch in response see the new "suspicious" entry.
@@ -345,15 +364,20 @@ export async function processCheckCompleted({
       } else if (existingAnomaly.state === "suspicious") {
         const newCount = existingAnomaly.suspiciousRunCount + 1;
         if (newCount >= existingAnomaly.confirmationThreshold) {
-          await db
-            .update(schema.anomalies)
-            .set({
-              state: "anomaly",
-              confirmedAt: new Date(),
-              observedValue: String(value),
-              deviation,
-            })
-            .where(eq(schema.anomalies.id, existingAnomaly.id));
+          await entityWriter.write({
+            id: existingAnomaly.id,
+            apply: async () => {
+              await db
+                .update(schema.anomalies)
+                .set({
+                  state: "anomaly",
+                  confirmedAt: new Date(),
+                  observedValue: String(value),
+                  deviation,
+                })
+                .where(eq(schema.anomalies.id, existingAnomaly.id));
+            },
+          });
           logger.debug(`Anomaly confirmed for ${systemId} on ${path}`);
 
           await routerCache?.invalidateAnomalies();
@@ -406,16 +430,21 @@ export async function processCheckCompleted({
             suppressedValue,
           })
         ) {
-          await db
-            .update(schema.anomalies)
-            .set({
-              suppressedAt: null,
-              suppressedValue: null,
-              suppressedBaseline: null,
-              observedValue: String(value),
-              deviation,
-            })
-            .where(eq(schema.anomalies.id, existingAnomaly.id));
+          await entityWriter.write({
+            id: existingAnomaly.id,
+            apply: async () => {
+              await db
+                .update(schema.anomalies)
+                .set({
+                  suppressedAt: null,
+                  suppressedValue: null,
+                  suppressedBaseline: null,
+                  observedValue: String(value),
+                  deviation,
+                })
+                .where(eq(schema.anomalies.id, existingAnomaly.id));
+            },
+          });
           await routerCache?.invalidateAnomalies();
           if (signalService) {
             await signalService.broadcast(ANOMALY_STATE_CHANGED, {
@@ -442,16 +471,21 @@ export async function processCheckCompleted({
           );
 
           if (hasSettledAtNewLevel(recentSamples)) {
-            await db
-              .update(schema.anomalies)
-              .set({
-                state: "recovered",
-                recoveredAt: new Date(),
-                observedValue: String(value),
-                deviation,
-                metadata: { ...metadata, recentSamples: [] },
-              })
-              .where(eq(schema.anomalies.id, existingAnomaly.id));
+            await entityWriter.write({
+              id: existingAnomaly.id,
+              apply: async () => {
+                await db
+                  .update(schema.anomalies)
+                  .set({
+                    state: "recovered",
+                    recoveredAt: new Date(),
+                    observedValue: String(value),
+                    deviation,
+                    metadata: { ...metadata, recentSamples: [] },
+                  })
+                  .where(eq(schema.anomalies.id, existingAnomaly.id));
+              },
+            });
             logger.debug(
               `Anomaly self-resolved (settled at new level) for ${systemId} on ${path}`,
             );
@@ -502,9 +536,14 @@ export async function processCheckCompleted({
     } else {
       if (existingAnomaly) {
         if (existingAnomaly.state === "suspicious") {
-          await db
-            .delete(schema.anomalies)
-            .where(eq(schema.anomalies.id, existingAnomaly.id));
+          await entityWriter.remove({
+            id: existingAnomaly.id,
+            apply: async () => {
+              await db
+                .delete(schema.anomalies)
+                .where(eq(schema.anomalies.id, existingAnomaly.id));
+            },
+          });
 
           // A cleared suspicion is a dashboard-visible state going away, so it
           // needs the same cache-drop + signal every other transition does —
@@ -520,19 +559,25 @@ export async function processCheckCompleted({
             });
           }
         } else if (existingAnomaly.state === "anomaly") {
-          await db
-            .update(schema.anomalies)
-            .set({
-              state: "recovered",
-              recoveredAt: new Date(),
-              observedValue: String(value),
-              // Baseline-relative recovery clears any active suppression and the
-              // rolling self-resolution window — the row is no longer active.
-              suppressedAt: null,
-              suppressedValue: null,
-              suppressedBaseline: null,
-            })
-            .where(eq(schema.anomalies.id, existingAnomaly.id));
+          await entityWriter.write({
+            id: existingAnomaly.id,
+            apply: async () => {
+              await db
+                .update(schema.anomalies)
+                .set({
+                  state: "recovered",
+                  recoveredAt: new Date(),
+                  observedValue: String(value),
+                  // Baseline-relative recovery clears any active suppression
+                  // and the rolling self-resolution window: the row is no
+                  // longer active.
+                  suppressedAt: null,
+                  suppressedValue: null,
+                  suppressedBaseline: null,
+                })
+                .where(eq(schema.anomalies.id, existingAnomaly.id));
+            },
+          });
           logger.debug(`Anomaly recovered for ${systemId} on ${path}`);
 
           await routerCache?.invalidateAnomalies();

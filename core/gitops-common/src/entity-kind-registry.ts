@@ -53,6 +53,14 @@ export interface ReconcileContext {
     value: T;
     schema: z.ZodTypeAny;
   }) => Promise<{ resolved: T; warnings: string[] }>;
+
+  /**
+   * Record a warning on this entity's provenance (shown in the GitOps sync
+   * status next to the entity). Use it for something the sync still applied
+   * but the author should fix, e.g. a literal secret value in the spec.
+   * Optional: contexts outside a real sync (previews, tests) may omit it.
+   */
+  addWarning?: (message: string) => void;
 }
 
 /**

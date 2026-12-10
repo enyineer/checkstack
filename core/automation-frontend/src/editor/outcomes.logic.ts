@@ -1,0 +1,523 @@
+/**
+ * Pure helpers for outcome triggers and outcome conditions in the editor:
+ * which registered triggers are outcomes, which behaviours an outcome offers,
+ * target editing (toggle an id, dimension coverage) and the sentence-form
+ * summaries shown on the rows.
+ *
+ * Kept free of React and `@checkstack/ui` runtime imports so bun can test it.
+ */
+import type {
+  ConditionMatch,
+  OutcomeCondition,
+  OutcomeInfo,
+  PreviewTargetResult,
+  Target,
+  TargetDimension,
+  TargetSelection,
+  Trigger,
+  TriggerBehavior,
+  TriggerInfo,
+  TriggerOutcomeInfo,
+} from "@checkstack/automation-common";
+
+/** Every target dimension, in display order (mirrors `TARGET_DIMENSIONS`). */
+export const TARGET_DIMENSION_ORDER: readonly TargetDimension[] = [
+  "systems",
+  "groups",
+  "environments",
+  "teams",
+];
+
+export interface TargetDimensionMeta {
+  /** Tab label. */
+  label: string;
+  /** Heading of the dimension's chips. Environments are a scope, not a union. */
+  heading: string;
+  singular: string;
+  plural: string;
+  searchPlaceholder: string;
+}
+
+export const TARGET_DIMENSION_META: Record<TargetDimension, TargetDimensionMeta> = {
+  systems: {
+    label: "Systems",
+    heading: "Systems",
+    singular: "system",
+    plural: "systems",
+    searchPlaceholder: "Search systems",
+  },
+  groups: {
+    label: "Groups",
+    heading: "Groups",
+    singular: "group",
+    plural: "groups",
+    searchPlaceholder: "Search groups",
+  },
+  environments: {
+    label: "Environments",
+    heading: "Limit to environments",
+    singular: "environment",
+    plural: "environments",
+    searchPlaceholder: "Search environments",
+  },
+  teams: {
+    label: "Teams",
+    heading: "Teams",
+    singular: "team",
+    plural: "teams",
+    searchPlaceholder: "Search teams",
+  },
+};
+
+/** Whether a target edit adds to the include part or to `exclude`. */
+export type TargetMode = "include" | "exclude";
+
+// ─── Registry reading ────────────────────────────────────────────────────
+
+/** The outcome descriptor of a trigger, when it is an outcome. */
+export function outcomeOf(info: TriggerInfo | undefined): TriggerOutcomeInfo | undefined {
+  return info?.outcome;
+}
+
+/**
+ * True when the registry entry is offered as an outcome TRIGGER. A
+ * condition-only outcome (a flag the backend may add) is not.
+ */
+export function offersOutcomeTrigger(info: TriggerInfo): boolean {
+  const outcome = info.outcome;
+  if (!outcome) return false;
+  return !("conditionOnly" in outcome && outcome.conditionOnly === true);
+}
+
+/** True when the outcome can be used as a condition: a state with a condition label. */
+export function offersOutcomeCondition(info: TriggerInfo): boolean {
+  const outcome = info.outcome;
+  return (
+    outcome !== undefined &&
+    outcome.shape === "state" &&
+    typeof outcome.conditionLabel === "string" &&
+    outcome.conditionLabel.length > 0
+  );
+}
+
+/**
+ * True when the outcome supports the `first` / `all` behaviours: only state
+ * outcomes, and not when the backend says it cannot list instances. When the
+ * registry does not say, they are offered and the save validation explains a
+ * rejection.
+ */
+export function supportsAggregateBehavior(outcome: TriggerOutcomeInfo | undefined): boolean {
+  if (!outcome || outcome.shape !== "state") return false;
+  return outcome.supportsAggregate !== false;
+}
+
+export interface BehaviorOption {
+  value: TriggerBehavior;
+  label: string;
+  description: string;
+}
+
+/** The "Trigger when" choices an outcome offers, in display order. */
+export function behaviorOptions(outcome: TriggerOutcomeInfo | undefined): BehaviorOption[] {
+  const noun = entityNoun(outcome);
+  const each: BehaviorOption = {
+    value: "each",
+    label: "Each",
+    description: `Fires for every ${noun} that changes; the run is about that ${noun}.`,
+  };
+  if (!supportsAggregateBehavior(outcome)) return [each];
+  return [
+    each,
+    {
+      value: "first",
+      label: "First",
+      description: `Fires once when the first targeted ${noun} starts to hold.`,
+    },
+    {
+      value: "all",
+      label: "All",
+      description: `Fires once when every targeted ${noun} holds.`,
+    },
+  ];
+}
+
+/**
+ * What one member of a target is called in the editor's wording. Targets
+ * select systems (an instance may be a system's environment slice), so the
+ * noun is "system"; the entity kind only shows through for kinds that are
+ * clearly not about a system's state (incidents).
+ */
+export function entityNoun(outcome: TriggerOutcomeInfo | undefined): string {
+  const kind = outcome?.entityKind ?? "";
+  return kind.includes("incident") ? "incident" : "system";
+}
+
+export const MATCH_OPTIONS: ReadonlyArray<{ value: ConditionMatch; label: string; description: string }> = [
+  { value: "any", label: "Any", description: "Passes when at least one targeted system holds." },
+  { value: "all", label: "All", description: "Passes only when every targeted system holds." },
+];
+
+// ─── Target editing ──────────────────────────────────────────────────────
+
+/** Ids a selection lists for one dimension. */
+export function idsOf({
+  selection,
+  dimension,
+}: {
+  selection: TargetSelection | undefined;
+  dimension: TargetDimension;
+}): string[] {
+  return selection?.[dimension] ?? [];
+}
+
+/** The ids of one dimension in the include part or in `exclude`. */
+export function targetIds({
+  target,
+  dimension,
+  mode,
+}: {
+  target: Target | undefined;
+  dimension: TargetDimension;
+  mode: TargetMode;
+}): string[] {
+  const selection = mode === "include" ? target : target?.exclude;
+  return idsOf({ selection, dimension });
+}
+
+function cleanSelection(selection: TargetSelection): TargetSelection | undefined {
+  const next: TargetSelection = {};
+  for (const dimension of TARGET_DIMENSION_ORDER) {
+    const ids = selection[dimension];
+    if (ids && ids.length > 0) next[dimension] = ids;
+  }
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/**
+ * Drop empty id lists and an empty `exclude`. Returns `undefined` when the
+ * target selects nothing at all, so an untouched picker stores no target.
+ */
+export function normalizeTarget(target: Target | undefined): Target | undefined {
+  if (!target) return undefined;
+  const { exclude, ...include } = target;
+  const cleanInclude = cleanSelection(include) ?? {};
+  const cleanExclude = exclude ? cleanSelection(exclude) : undefined;
+  const next: Target = { ...cleanInclude, ...(cleanExclude ? { exclude: cleanExclude } : {}) };
+  return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/** Add or remove one id in the include part or in `exclude`. */
+export function toggleTargetId({
+  target,
+  dimension,
+  id,
+  mode,
+}: {
+  target: Target | undefined;
+  dimension: TargetDimension;
+  id: string;
+  mode: TargetMode;
+}): Target | undefined {
+  const current = targetIds({ target, dimension, mode });
+  const nextIds = current.includes(id)
+    ? current.filter((existing) => existing !== id)
+    : [...current, id];
+  const base: Target = target ?? {};
+  if (mode === "include") {
+    return normalizeTarget({ ...base, [dimension]: nextIds });
+  }
+  return normalizeTarget({
+    ...base,
+    exclude: { ...base.exclude, [dimension]: nextIds },
+  });
+}
+
+/** Dimensions a target uses, in the include part or in `exclude`. */
+export function usedDimensions(target: Target | undefined): TargetDimension[] {
+  if (!target) return [];
+  return TARGET_DIMENSION_ORDER.filter(
+    (dimension) =>
+      (target[dimension]?.length ?? 0) > 0 ||
+      (target.exclude?.[dimension]?.length ?? 0) > 0,
+  );
+}
+
+/** True when every dimension the target uses is one the outcome supports. */
+export function targetFitsDimensions({
+  target,
+  dimensions,
+}: {
+  target: Target | undefined;
+  dimensions: readonly TargetDimension[];
+}): boolean {
+  return usedDimensions(target).every((dimension) => dimensions.includes(dimension));
+}
+
+/** Union of the dimensions of every outcome, in display order. */
+export function allOutcomeDimensions(
+  triggers: readonly TriggerInfo[],
+  outcomes: readonly OutcomeInfo[] = [],
+): TargetDimension[] {
+  const seen = new Set<TargetDimension>();
+  for (const info of triggers) {
+    for (const dimension of info.outcome?.targetDimensions ?? []) seen.add(dimension);
+  }
+  for (const outcome of outcomes) {
+    for (const dimension of outcome.targetDimensions) seen.add(dimension);
+  }
+  return TARGET_DIMENSION_ORDER.filter((dimension) => seen.has(dimension));
+}
+
+/** True when a target lists at least one id to include. */
+export function hasInclude(target: Target | undefined): boolean {
+  if (!target) return false;
+  return TARGET_DIMENSION_ORDER.some((dimension) => (target[dimension]?.length ?? 0) > 0);
+}
+
+// ─── Sentences ───────────────────────────────────────────────────────────
+
+/** Looks up the display name of a target id (from search results). */
+export type TargetNameLookup = (input: {
+  dimension: TargetDimension;
+  id: string;
+}) => string | undefined;
+
+function countPhrase({ count, dimension }: { count: number; dimension: TargetDimension }): string {
+  const meta = TARGET_DIMENSION_META[dimension];
+  return `${count} ${count === 1 ? meta.singular : meta.plural}`;
+}
+
+/** Names shown before "+N" in a row summary. */
+const NAMES_SHOWN = 2;
+
+/**
+ * One dimension of a target: "group Payments" for a single named id,
+ * "3 systems: A, B, +1" when some names are known, "3 systems" otherwise.
+ */
+export function dimensionPhrase({
+  ids,
+  dimension,
+  names,
+}: {
+  ids: readonly string[];
+  dimension: TargetDimension;
+  names?: TargetNameLookup;
+}): string {
+  const meta = TARGET_DIMENSION_META[dimension];
+  const known = names
+    ? ids.flatMap((id) => {
+        const name = names({ dimension, id });
+        return name === undefined ? [] : [name];
+      })
+    : [];
+  if (ids.length === 1 && known.length === 1) return `${meta.singular} ${known[0]}`;
+  const count = countPhrase({ count: ids.length, dimension });
+  if (known.length === 0) return count;
+  const shown = known.slice(0, NAMES_SHOWN);
+  const rest = ids.length - shown.length;
+  return `${count}: ${shown.join(", ")}${rest > 0 ? `, +${rest}` : ""}`;
+}
+
+/** Split ids into lists of at most `size` (the id-lookup cap). */
+export function chunkIds({ ids, size }: { ids: readonly string[]; size: number }): string[][] {
+  const chunks: string[][] = [];
+  for (let start = 0; start < ids.length; start += size) {
+    chunks.push(ids.slice(start, start + size));
+  }
+  return chunks;
+}
+
+/**
+ * Every id a definition's targets name, per dimension (include and exclude,
+ * outcome triggers and outcome conditions at any depth), sorted and unique,
+ * so one name lookup per dimension serves every row.
+ */
+export function collectTargetIds(definition: unknown): Record<TargetDimension, string[]> {
+  const found: Record<TargetDimension, Set<string>> = {
+    systems: new Set(),
+    groups: new Set(),
+    environments: new Set(),
+    teams: new Set(),
+  };
+  const addSelection = (selection: unknown) => {
+    if (!selection || typeof selection !== "object") return;
+    const record = selection as Record<string, unknown>;
+    for (const dimension of TARGET_DIMENSION_ORDER) {
+      const ids = record[dimension];
+      if (!Array.isArray(ids)) continue;
+      for (const id of ids) if (typeof id === "string" && id.length > 0) found[dimension].add(id);
+    }
+  };
+  const visit = (node: unknown) => {
+    if (Array.isArray(node)) {
+      for (const child of node) visit(child);
+      return;
+    }
+    if (!node || typeof node !== "object") return;
+    const record = node as Record<string, unknown>;
+    if (record.target && typeof record.target === "object") {
+      addSelection(record.target);
+      addSelection((record.target as Record<string, unknown>).exclude);
+    }
+    for (const value of Object.values(record)) {
+      if (value && typeof value === "object") visit(value);
+    }
+  };
+  visit(definition);
+  return {
+    systems: [...found.systems].toSorted(),
+    groups: [...found.groups].toSorted(),
+    environments: [...found.environments].toSorted(),
+    teams: [...found.teams].toSorted(),
+  };
+}
+
+function selectionPhrase({
+  selection,
+  dimensions,
+  names,
+}: {
+  selection: TargetSelection | undefined;
+  dimensions: readonly TargetDimension[];
+  names?: TargetNameLookup;
+}): string[] {
+  const parts: string[] = [];
+  for (const dimension of dimensions) {
+    const ids = idsOf({ selection, dimension });
+    if (ids.length === 0) continue;
+    parts.push(dimensionPhrase({ ids, dimension, names }));
+  }
+  return parts;
+}
+
+/**
+ * The target as a short phrase: "group payments, 2 systems in 1 environment,
+ * except 1 system". "no target" when it selects nothing.
+ */
+export function describeTarget({
+  target,
+  names,
+}: {
+  target: Target | undefined;
+  names?: TargetNameLookup;
+}): string {
+  if (!target || !hasInclude(target)) return "no target";
+  const include = selectionPhrase({
+    selection: target,
+    dimensions: ["systems", "groups", "teams"],
+    names,
+  });
+  const scope = selectionPhrase({ selection: target, dimensions: ["environments"], names });
+  const exclude = selectionPhrase({
+    selection: target.exclude,
+    dimensions: TARGET_DIMENSION_ORDER,
+    names,
+  });
+  let text = include.length > 0 ? include.join(", ") : "every system";
+  if (scope.length > 0) text += ` in ${scope.join(", ")}`;
+  if (exclude.length > 0) text += `, except ${exclude.join(", ")}`;
+  return text;
+}
+
+const BEHAVIOR_PHRASE: Record<TriggerBehavior, string> = {
+  each: "each",
+  first: "first",
+  all: "all",
+};
+
+/**
+ * Sentence summary of an outcome trigger's row:
+ * "When group payments -> System becomes unhealthy · each".
+ */
+export function summarizeOutcomeTrigger({
+  trigger,
+  label,
+  names,
+}: {
+  trigger: Trigger;
+  label: string;
+  names?: TargetNameLookup;
+}): string {
+  const target = hasInclude(trigger.target)
+    ? describeTarget({ target: trigger.target, names })
+    : "(no systems picked)";
+  const parts = [
+    `When ${target} → ${label}`,
+    `trigger when: ${BEHAVIOR_PHRASE[trigger.behavior ?? "each"]}`,
+  ];
+  if (trigger.filter) parts.push(`if ${trigger.filter}`);
+  if (trigger.for) parts.push("with dwell");
+  if (trigger.window) parts.push(`${trigger.window.count}× / ${trigger.window.minutes}m`);
+  return parts.join(" · ");
+}
+
+function durationPhrase(duration: NonNullable<OutcomeCondition["outcome"]["for"]>): string {
+  if ("hours" in duration) return `${duration.hours}h`;
+  if ("minutes" in duration) return `${duration.minutes}m`;
+  if ("seconds" in duration) return `${duration.seconds}s`;
+  return duration.template;
+}
+
+/**
+ * Sentence summary of an outcome condition:
+ * "Any of group payments: System is in maintenance · for 10m".
+ */
+export function summarizeOutcomeCondition({
+  condition,
+  label,
+  names,
+}: {
+  condition: OutcomeCondition;
+  label: string | undefined;
+  names?: TargetNameLookup;
+}): string {
+  const { outcome } = condition;
+  const match = outcome.match ?? "any";
+  const target = hasInclude(outcome.target)
+    ? describeTarget({ target: outcome.target, names })
+    : "(no systems picked)";
+  const text = `${match === "all" ? "All" : "Any"} of ${target}: ${label ?? outcome.id}`;
+  return outcome.for ? `${text} · for ${durationPhrase(outcome.for)}` : text;
+}
+
+/**
+ * The live preview chip: "Matches 14 systems · 2 hidden". Undefined when the
+ * target cannot be previewed (no provider).
+ */
+export function previewChipText(result: PreviewTargetResult): string | undefined {
+  if (!result.available) return undefined;
+  const systems = `${result.systemCount} ${result.systemCount === 1 ? "system" : "systems"}`;
+  const parts = [`Matches ${systems}`];
+  if (result.hiddenCount > 0) parts.push(`${result.hiddenCount} hidden`);
+  return parts.join(" · ");
+}
+
+// ─── Seeds ───────────────────────────────────────────────────────────────
+
+/** A new outcome condition, with the target picked in the Add dialog if any. */
+export function makeOutcomeCondition({
+  outcomeId,
+  target,
+}: {
+  outcomeId: string;
+  target?: Target;
+}): OutcomeCondition {
+  return { outcome: { id: outcomeId, target: target ?? {}, match: "any" } };
+}
+
+/**
+ * Whether an outcome condition shows its "held for at least" control, and
+ * whether it can still be switched on. Unsupported (`supportsHeldSince`
+ * false) hides it, except that a stored value stays visible (flagged) so it
+ * is never dropped silently. Unknown support shows it.
+ */
+export function heldForControl({
+  supportsHeldSince,
+  hasValue,
+}: {
+  supportsHeldSince: boolean | undefined;
+  hasValue: boolean;
+}): { visible: boolean; canEnable: boolean; unsupported: boolean } {
+  const unsupported = supportsHeldSince === false;
+  return { visible: !unsupported || hasValue, canEnable: !unsupported, unsupported };
+}

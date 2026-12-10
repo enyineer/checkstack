@@ -1,3 +1,4 @@
+import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
@@ -101,6 +102,12 @@ export default createBackendPlugin({
         secrets: coreServices.secrets,
       },
       init: async ({ logger, database, rpc, signalService, cacheManager }) => {
+        // Declare the connectivity subscription spec: notifyForSubscription
+        // rejects a spec no plugin registered, so without this every
+        // connected / offline notification was dropped.
+        env
+          .getExtensionPoint(notificationSubscriptionExtensionPoint)
+          .register(satelliteConnectionSubscription);
         // ─── Automation Platform: reactive connection entity ─────────────
         // Satellite connection state is the `satellite-connection` entity
         // (reactive automation engine §10.6, §9.1), PLUGIN-BACKED (Model B) and

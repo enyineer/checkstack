@@ -6,15 +6,16 @@ import {
 import type { VariableNode } from "@checkstack/ui";
 
 /**
- * Example values for the variable picker. Real values come from the
- * automation's last run (the backend redacts them); an automation that never
- * ran gets values built from its triggers' payload schemas and says so.
+ * Example values for the variable picker. Real values come from the run the
+ * author picked as example data (the latest run by default; the backend
+ * redacts them); an automation that never ran, or the "Schema example"
+ * choice, gets values built from its triggers' payload schemas and says so.
  */
 
 export interface ExampleValues {
   /** Where the values come from; shown above the picker tree. */
   label: string;
-  kind: "last-run" | "schema";
+  kind: "last-run" | "run" | "schema";
   trigger: { payload: Record<string, unknown> };
   artifacts: Record<string, unknown>;
 }
@@ -106,6 +107,26 @@ export function lastRunLabel({ runAt }: { runAt: Date }): string {
   return `from last run at ${runAt.toLocaleString()}`;
 }
 
+/** "from run at 14:02" (a run the author picked as example data). */
+export function pickedRunLabel({ runAt }: { runAt: Date }): string {
+  return `from run at ${runAt.toLocaleString()}`;
+}
+
+/** Short suffix shown after an example in `{{` completion: "(last run)". */
+export function exampleShortLabel({ values }: { values: ExampleValues }): string {
+  switch (values.kind) {
+    case "last-run": {
+      return "last run";
+    }
+    case "run": {
+      return "picked run";
+    }
+    case "schema": {
+      return "schema example";
+    }
+  }
+}
+
 export const SCHEMA_EXAMPLE_LABEL =
   "built from the trigger's schema (not real data)";
 
@@ -126,7 +147,7 @@ export function schemaExamples({
   return { label: SCHEMA_EXAMPLE_LABEL, kind: "schema", trigger: { payload }, artifacts: {} };
 }
 
-/** Choose real values from the last run, else schema samples. */
+/** Choose real values from the picked or last run, else schema samples. */
 export function resolveExampleValues({
   result,
   events,
@@ -136,10 +157,13 @@ export function resolveExampleValues({
   events: readonly string[];
   triggers: readonly TriggerInfo[];
 }): ExampleValues | undefined {
-  if (result?.source === "last-run" && result.runAt) {
+  if ((result?.source === "last-run" || result?.source === "run") && result.runAt) {
+    const picked = result.source === "run";
     return {
-      label: lastRunLabel({ runAt: result.runAt }),
-      kind: "last-run",
+      label: picked
+        ? pickedRunLabel({ runAt: result.runAt })
+        : lastRunLabel({ runAt: result.runAt }),
+      kind: picked ? "run" : "last-run",
       trigger: { payload: result.trigger.payload },
       artifacts: result.artifacts,
     };

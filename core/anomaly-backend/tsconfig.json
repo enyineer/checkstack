@@ -11,6 +11,9 @@
       "path": "../anomaly-common"
     },
     {
+      "path": "../automation-backend"
+    },
+    {
       "path": "../backend-api"
     },
     {

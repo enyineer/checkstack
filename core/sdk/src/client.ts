@@ -595,7 +595,7 @@ export interface CheckstackClient {
      */
     writeRelation: InferClient<typeof AuthApi>["writeRelation"];
   };
-  automation: Omit<InferClient<typeof AutomationApi>, "acknowledgeMigrationFailure" | "cancelRun" | "checkEvent" | "createAutomation" | "deleteAutomation" | "explainRun" | "getAutomation" | "getExampleScope" | "getRun" | "getRunScopeForReplay" | "listActions" | "listArtifactTypes" | "listAutomationGroups" | "listAutomationTemplates" | "listAutomations" | "listMigrationFailures" | "listRuns" | "listRunsForSystem" | "listTriggers" | "manualRun" | "renderTemplate" | "testScript" | "testStep" | "toggleAutomation" | "updateAutomation" | "validateDefinition"> & {
+  automation: Omit<InferClient<typeof AutomationApi>, "acknowledgeMigrationFailure" | "cancelRun" | "checkEvent" | "createAutomation" | "deleteAutomation" | "explainRun" | "getAutomation" | "getAutomationTemplate" | "getExampleScope" | "getRun" | "getRunScopeForReplay" | "listActions" | "listArtifactTypes" | "listAutomationGroups" | "listAutomationTemplates" | "listAutomations" | "listMigrationFailures" | "listOutcomes" | "listRuns" | "listRunsForSystem" | "listTriggers" | "manualRun" | "previewTarget" | "renderTemplate" | "searchTargetOptions" | "testScript" | "testStep" | "toggleAutomation" | "updateAutomation" | "validateDefinition"> & {
     /**
      * Mark a migration failure as handled so it no longer appears in automation.listMigrationFailures.
      * Side effects: Writes data.
@@ -621,7 +621,7 @@ export interface CheckstackClient {
      */
     deleteAutomation: InferClient<typeof AutomationApi>["deleteAutomation"];
     /**
-     * Explain in plain language why an automation run succeeded, failed or stopped: which trigger fired and with what data, whether its filter matched (with the actual values), which condition stopped it,….
+     * Explain in plain language why an automation run succeeded, failed or stopped: which trigger fired and with what data, whether its filter matched (with the actual values), which condition stopped it….
      */
     explainRun: InferClient<typeof AutomationApi>["explainRun"];
     /**
@@ -629,7 +629,11 @@ export interface CheckstackClient {
      */
     getAutomation: InferClient<typeof AutomationApi>["getAutomation"];
     /**
-     * Get example values for an automation's trigger payload and earlier step outputs, taken from its most recent real run (redacted) or built from the trigger's schema when it never ran.
+     * Get one automation template with its full definition (triggers, conditions, actions) and requirements, to start a new automation from it.
+     */
+    getAutomationTemplate: InferClient<typeof AutomationApi>["getAutomationTemplate"];
+    /**
+     * Get example values for an automation's trigger payload and earlier step outputs, taken from its most recent real run (redacted), from a chosen past run when you pass runId (debug from a past run;….
      */
     getExampleScope: InferClient<typeof AutomationApi>["getExampleScope"];
     /**
@@ -637,7 +641,7 @@ export interface CheckstackClient {
      */
     getRun: InferClient<typeof AutomationApi>["getRun"];
     /**
-     * Reconstruct the template context (trigger data and artifacts) a past run saw, so a script can be replayed against it with automation.testScript.
+     * Reconstruct the template context (trigger data, artifacts and, while the run is in flight, variables) a past run saw, with fields that look like secrets redacted exactly as in….
      */
     getRunScopeForReplay: InferClient<typeof AutomationApi>["getRunScopeForReplay"];
     /**
@@ -653,7 +657,7 @@ export interface CheckstackClient {
      */
     listAutomationGroups: InferClient<typeof AutomationApi>["listAutomationGroups"];
     /**
-     * List curated example automations with id, name, description and category.
+     * List the ready-made automation templates (example automations) on this instance with id, name, description, category, what each needs (requirements: a Jira or AI connection and so on, each with….
      */
     listAutomationTemplates: InferClient<typeof AutomationApi>["listAutomationTemplates"];
     /**
@@ -664,6 +668,10 @@ export interface CheckstackClient {
      * List legacy webhook subscriptions that could not be migrated into automations, with the reason for each.
      */
     listMigrationFailures: InferClient<typeof AutomationApi>["listMigrationFailures"];
+    /**
+     * List the outcomes available as automation triggers and conditions.
+     */
+    listOutcomes: InferClient<typeof AutomationApi>["listOutcomes"];
     /**
      * List automation runs, newest first, optionally for one automation and filtered by status (for example failed).
      */
@@ -682,9 +690,17 @@ export interface CheckstackClient {
      */
     manualRun: InferClient<typeof AutomationApi>["manualRun"];
     /**
+     * Preview which systems an automation target matches.
+     */
+    previewTarget: InferClient<typeof AutomationApi>["previewTarget"];
+    /**
      * Render a template string, or evaluate a condition, against a sample context and return the output or the error position.
      */
     renderTemplate: InferClient<typeof AutomationApi>["renderTemplate"];
+    /**
+     * Search the systems, groups, environments or teams an automation can target.
+     */
+    searchTargetOptions: InferClient<typeof AutomationApi>["searchTargetOptions"];
     /**
      * Run a script in the sandbox against sample input without saving anything.
      * Side effects: Executes the script in the sandbox; no automation state is written.

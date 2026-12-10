@@ -74,6 +74,7 @@ export function createTriggerRegistry(): TriggerRegistry {
         setup: definition.setup,
         evaluateConfig: definition.evaluateConfig,
         projectPayload: definition.projectPayload,
+        outcome: definition.outcome,
         qualifiedId,
         ownerPluginId: pluginMetadata.pluginId,
         payloadJsonSchema,

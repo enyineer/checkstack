@@ -29,7 +29,10 @@ import {
 import type { AutomationStore } from "../automation-store";
 import type { ChangeDeriverRegistry } from "../entity/change-derivers";
 import { checkWaitUntil } from "./engine";
-import { startRunsForAutomationEvent } from "./trigger-subscriber";
+import {
+  resumeTriggerWait,
+  startRunsForAutomationEvent,
+} from "./trigger-subscriber";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 
 /** Durable Stage-2 queue name (reactive automation engine §13.1). */
@@ -80,7 +83,7 @@ function genericChangedPayload(
  * operators read (`incidentId`, `systemId`, `previousStatus`, …). Falls back
  * to the generic change shape for kinds without a mapper.
  */
-function changedToPayload(
+export function changedToPayload(
   changeDerivers: ChangeDeriverRegistry,
   changed: EntityChanged,
 ): Record<string, unknown> {
@@ -131,12 +134,27 @@ export async function handleDispatchJob(args: {
       triggerPayload: changedToPayload(changeDerivers, job.changed),
       actor: job.changed.actor,
       contextKey: job.changed.id,
+      // Outcome triggers gate on the change itself (prev / next).
+      outcomeSource: { kind: "change", changed: job.changed },
     });
     return;
   }
 
-  // reason === "wake": resume a suspended wait_until.
+  // reason === "wake": resume a suspended wait_until, or a wait_for_trigger
+  // on an entity-driven trigger event (Stage 1 routes both).
   const lock = await deps.runStore.loadWaitLock(job.waitLockId);
+  if (lock?.kind === "trigger") {
+    await resumeTriggerWait({
+      deps,
+      automationStore,
+      lock,
+      qualifiedEventId: lock.eventId,
+      triggerPayload: changedToPayload(changeDerivers, job.changed),
+      actor: job.changed.actor,
+      contextKey: lock.contextKey,
+    });
+    return;
+  }
   if (!lock || lock.kind !== "until") {
     deps.logger.debug(
       `stage2: wait lock ${job.waitLockId} gone (resumed / cancelled); dropping wake job`,

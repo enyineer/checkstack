@@ -1,6 +1,6 @@
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { AutomationApi } from "@checkstack/automation-common";
+import { AutomationApi, type Trigger } from "@checkstack/automation-common";
 import {
   Button,
   Dialog,
@@ -10,14 +10,27 @@ import {
   DialogTitle,
   Label,
   LoadingSpinner,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Textarea,
 } from "@checkstack/ui";
 import { ExplanationItems } from "./ExplanationItems";
-import { parseEventPayloadText } from "./event-check.logic";
+import { OutcomeCheckView } from "./OutcomeCheckView";
+import {
+  checkEventInput,
+  memberCheckTriggers,
+  parseEventPayloadText,
+  type EventCheckSubject,
+  type MemberCheckTrigger,
+} from "./event-check.logic";
 
 const SOURCE_TEXT = {
   provided: "the payload you entered",
   "last-run": "the automation's most recent real event",
+  member: "the event the outcome would see for the system you picked",
   run: "the event of this run",
   sample: "an example built from the trigger's schema (the automation never ran)",
 } as const;
@@ -33,16 +46,17 @@ export const EventCheckDialog: React.FC<{
   automationId: string;
   /** Start from this run's event instead of the last one. */
   runId?: string;
-}> = ({ open, onOpenChange, automationId, runId }) => {
+  /** The automation's triggers; outcome triggers offer "Check as a member". */
+  triggers?: readonly Trigger[];
+}> = ({ open, onOpenChange, automationId, runId, triggers = [] }) => {
   const client = usePluginClient(AutomationApi);
   const [payloadText, setPayloadText] = React.useState("");
-  const [submitted, setSubmitted] = React.useState<
-    Record<string, unknown> | undefined
-  >();
+  const [subject, setSubject] = React.useState<EventCheckSubject>({ kind: "default" });
   const parsed = payloadText.trim() ? parseEventPayloadText({ text: payloadText }) : undefined;
+  const memberTriggers = React.useMemo(() => memberCheckTriggers(triggers), [triggers]);
 
   const result = client.checkEvent.useQuery(
-    { automationId, runId, payload: submitted },
+    checkEventInput({ automationId, runId, subject }),
     { enabled: open, gcTime: 0 },
   );
 
@@ -63,7 +77,8 @@ export const EventCheckDialog: React.FC<{
               {result.data.headline}
             </p>
             <p className="text-xs text-muted-foreground">
-              Checked {SOURCE_TEXT[result.data.source]}
+              Checked{" "}
+              {subject.kind === "member" ? SOURCE_TEXT.member : SOURCE_TEXT[result.data.source]}
               {result.data.eventAt
                 ? ` from ${new Date(result.data.eventAt).toLocaleString()}`
                 : ""}
@@ -74,6 +89,7 @@ export const EventCheckDialog: React.FC<{
                 <p className="text-xs font-semibold">
                   Trigger {trigger.event}: {trigger.matched ? "accepts" : "rejects"} the event
                 </p>
+                {trigger.outcome && <OutcomeCheckView check={trigger.outcome} />}
                 <ExplanationItems items={trigger.items} />
               </div>
             ))}
@@ -82,6 +98,12 @@ export const EventCheckDialog: React.FC<{
                 <p className="text-xs font-semibold">Conditions</p>
                 <ExplanationItems items={result.data.conditions} />
               </div>
+            )}
+            {memberTriggers.length > 0 && (
+              <MemberCheckPicker
+                triggers={memberTriggers}
+                onCheck={(next) => setSubject({ kind: "member", ...next })}
+              />
             )}
             <div className="space-y-1">
               <Label htmlFor="event-check-payload" className="text-xs">
@@ -102,7 +124,7 @@ export const EventCheckDialog: React.FC<{
                 size="sm"
                 variant="outline"
                 disabled={!parsed || !parsed.ok}
-                onClick={() => parsed?.ok && setSubmitted(parsed.payload)}
+                onClick={() => parsed?.ok && setSubject({ kind: "payload", payload: parsed.payload })}
               >
                 Check this payload
               </Button>
@@ -115,5 +137,95 @@ export const EventCheckDialog: React.FC<{
         )}
       </DialogContent>
     </Dialog>
+  );
+};
+
+/**
+ * "Check as a member": pick an outcome trigger and one of the systems its
+ * target matches (from `previewTarget`, readable systems only); the backend
+ * builds the event from that system's current state and last change.
+ */
+const MemberCheckPicker: React.FC<{
+  triggers: readonly MemberCheckTrigger[];
+  onCheck: (input: { triggerId: string; systemId: string }) => void;
+}> = ({ triggers, onCheck }) => {
+  const client = usePluginClient(AutomationApi);
+  const [triggerId, setTriggerId] = React.useState(triggers[0]?.triggerId ?? "");
+  const [systemId, setSystemId] = React.useState("");
+  const trigger = triggers.find((t) => t.triggerId === triggerId) ?? triggers[0];
+  const preview = client.previewTarget.useQuery(
+    { target: trigger?.target ?? {}, outcomeId: trigger?.event },
+    { enabled: trigger !== undefined },
+  );
+  const systems = preview.data?.systems ?? [];
+  const systemSelectId = React.useId();
+  if (!trigger) return null;
+  return (
+    <div className="space-y-2 rounded border border-border bg-card p-2">
+      <p className="text-xs font-semibold">Check as a member</p>
+      <p className="text-xs text-muted-foreground">
+        Builds the event the outcome would see for one targeted system, from
+        its current state and its last change.
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        {triggers.length > 1 && (
+          <div className="space-y-1">
+            <Label className="text-xs">Trigger</Label>
+            <Select
+              value={trigger.triggerId}
+              onValueChange={(next) => {
+                setTriggerId(next);
+                setSystemId("");
+              }}
+            >
+              <SelectTrigger className="h-8 w-48 text-xs" aria-label="Trigger">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {triggers.map((t) => (
+                  <SelectItem key={t.triggerId} value={t.triggerId}>
+                    {t.triggerId}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        <div className="space-y-1">
+          <Label htmlFor={systemSelectId} className="text-xs">
+            System
+          </Label>
+          <Select value={systemId} onValueChange={setSystemId} disabled={systems.length === 0}>
+            <SelectTrigger id={systemSelectId} className="h-8 w-56 text-xs">
+              <SelectValue
+                placeholder={
+                  preview.isLoading ? "Loading systems..." : systems.length === 0 ? "No systems in the target" : "Pick a system"
+                }
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {systems.map((system) => (
+                <SelectItem key={system.id} value={system.id}>
+                  {system.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!systemId}
+          onClick={() => onCheck({ triggerId: trigger.triggerId, systemId })}
+        >
+          Check as this system
+        </Button>
+      </div>
+      {preview.data?.truncated && (
+        <p className="text-xs text-muted-foreground">
+          Showing the first {systems.length} of {preview.data.systemCount} systems.
+        </p>
+      )}
+    </div>
   );
 };

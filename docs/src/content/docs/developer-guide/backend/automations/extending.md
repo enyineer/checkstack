@@ -351,3 +351,118 @@ const handle = entity.defineEntity({
 ```
 
 See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/) for the full API, the non-reactive escape hatch, delivery semantics, and runnable examples.
+
+## Contributing outcomes and target providers
+
+An outcome is a purpose-specific trigger over a target of systems, such as "System becomes unhealthy" for every system in a group. A state outcome also offers a matching condition ("System is unhealthy"). Two extension points carry the pieces: a domain plugin registers outcomes, and the plugin that owns systems, groups, environments and teams registers one target provider per dimension. automation-backend imports neither.
+
+> [!IMPORTANT]
+> Live: registration, validation, the discovery procedures `automation.searchTargetOptions` and `automation.previewTarget`, and outcome TRIGGERS. In `afterPluginsReady` every outcome is compiled into an entity-driven trigger (its qualified id, `config` = the outcome's params, `TriggerInfo.outcome` set) plus a change deriver for its entity kind, and the dispatch gate evaluates target, edge and behaviour (see [reactive dispatch](/checkstack/developer-guide/backend/automations/reactive-dispatch/#outcome-triggers)). Save-time rules: a `target` is required on an outcome trigger and rejected on any other trigger, `behavior` is rejected on a plain trigger, `first` / `all` need a state outcome with `instancesFor`, and only the dimensions the outcome declares are accepted. This note does not cover outcome conditions.
+
+### Registering an outcome
+
+`automationOutcomeExtensionPoint` takes a `StateOutcomeSpec` (`shape: "state"`, with `holds`) or an `EventOutcomeSpec` (`shape: "event"`, with `matches`; trigger only, behaviour `each` only). The id is qualified with the registering plugin's id and is persisted, so a rename keeps the old id as an alias. A plugin may contribute outcomes over an entity kind it does not own; an outcome whose `entityKind` no plugin defined is dropped with an error log in `afterPluginsReady`.
+
+```ts
+import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
+import { automationOutcomeExtensionPoint } from "@checkstack/automation-backend";
+
+env.getExtensionPoint(automationOutcomeExtensionPoint).register({
+  id: "system_becomes_unhealthy", // persisted as healthcheck.system_becomes_unhealthy
+  shape: "state",
+  domain: "health",
+  label: "System becomes unhealthy",
+  conditionLabel: "System is unhealthy",
+  entityKind: "health",
+  targetDimensions: ["systems", "groups", "environments", "teams"],
+  params: new Versioned({
+    version: 1,
+    schema: z.object({
+      includeDegraded: z.boolean().default(false).describe("Also count degraded as unhealthy."),
+    }),
+  }),
+  holds: ({ state, params }) =>
+    state.status === "unhealthy" || (params.includeDegraded && state.status === "degraded"),
+  anchor: ({ state }) => ({ systemIds: [state.systemId], environmentId: state.environmentId }),
+  instancesFor: ({ systemIds, environmentIds }) => health.instanceIds({ systemIds, environmentIds }),
+});
+```
+
+| Field | Purpose |
+| --- | --- |
+| `targetDimensions` | The dimensions a target for this outcome may use. Any other dimension is a validation issue. |
+| `params` | Versioned zod schema of the outcome's parameters; it must pass the config bounds audit. |
+| `anchor` | Where an entity instance sits in the target space: its systems and, for per-environment instances, its environment. |
+| `instancesFor` | The entity ids inside a resolved target. Needed for `first` / `all` behaviour and outcome conditions; also gives `previewTarget` its `instanceCount`. |
+| `heldSince` | State outcomes only: since when an instance has held. Without it a condition `for:` is a validation error. |
+
+### Registering a target provider
+
+`automationTargetProviderExtensionPoint` takes one `AutomationTargetProvider` per dimension (`systems`, `groups`, `environments`, `teams`). A second provider for the same dimension throws at registration. Every visibility-sensitive method receives a `TargetReader`, an RPC client bound to the principal whose access applies: the signed-in user for search, preview and save-time checks, the automation's `runAs` service account at run time.
+
+```ts
+import { automationTargetProviderExtensionPoint } from "@checkstack/automation-backend";
+
+env.getExtensionPoint(automationTargetProviderExtensionPoint).register({
+  dimension: "groups",
+  label: "Groups",
+  search: ({ query, limit, reader }) => searchGroups({ query, limit, client: reader.rpcClient }),
+  describe: ({ ids, reader }) => groupNames({ ids, client: reader.rpcClient }),
+  resolveSystems: async ({ ids }) => {
+    const members = await groupMembers({ ids }); // ignores visibility
+    return { systemIds: members.systemIds, unknownIds: members.missingGroupIds };
+  },
+  containsSystem: ({ ids, systemId }) => isMemberOfAny({ ids, systemId }),
+  assertReadable: ({ ids, reader }) => unreadableGroups({ ids, client: reader.rpcClient }),
+  filterReadable: ({ ids, reader }) => readableGroups({ ids, client: reader.rpcClient }),
+});
+```
+
+`resolveSystems` ignores visibility; the resolver applies it afterwards through the `systems` provider's `filterReadable`, and without a `systems` provider every match counts as hidden.
+
+#### Reporting membership changes
+
+`first` / `all` outcome triggers count the instances inside a target, so they must re-evaluate when the systems a target selects change, not only when a member's state changes. After a write that changes which systems an id selects (a system joins or leaves a group, an environment link is added or removed, a team's grants change, a system is created or deleted), call `membershipChanged` on the same extension point:
+
+```ts
+const targets = env.getExtensionPoint(automationTargetProviderExtensionPoint);
+
+// after the write committed
+await targets.membershipChanged({ dimension: "groups", ids: [groupId] });
+```
+
+The payload is `TargetMembershipChangedSchema` from `@checkstack/automation-common` (`dimension`, 1 to 500 `ids`, optional `occurredAt`). The call is validated, buffered until automation is ready, and travels on an internal work-queue hook, so exactly one pod re-evaluates. That pod re-settles every enabled `first` / `all` outcome trigger: it fires one whose aggregate became met and re-arms one whose aggregate is no longer met. `each` triggers ignore membership changes.
+
+#### The catalog's providers
+
+catalog-backend provides all four dimensions ([`automation-targets.ts`](https://github.com/enyineer/checkstack/blob/main/core/catalog-backend/src/automation-targets.ts)), registered in its `init`:
+
+| Dimension | Selects | Readable when |
+| --- | --- | --- |
+| `systems` | The listed systems that exist. | The reader's read scope (`catalog.listSystems`) contains the system. |
+| `groups` | The group members (`systems_groups`). | The reader sees the group. At save time a group with any member hidden from the author is reported as unreadable. |
+| `environments` | The systems linked to the environment (`systems_environments`). A system linked to no environment is not selected. | The reader holds the environment read rule. |
+| `teams` | The systems the team holds an `owner` or `editor` grant on, directly or through a grant on a group. `viewer` grants do not count. | The reader can see the team (`auth.getTeams`). |
+
+Structure reads are one indexed query per call; teams read auth's relation tuples through the trusted service client (`listObjectsForTeams`). Visibility always goes through the reader's RPC client, so the same rules and team grants apply as in the UI. `assertReadable` reports only ids that exist; unknown ids are reported once, by the resolver. Every write that changes a group's members or an environment's links (including deletes and GitOps reconciles) goes through the catalog's `EntityService`, which reports a target membership change so `first` / `all` triggers re-evaluate.
+
+### How a target resolves
+
+`resolveTarget({ target, providers, allowedDimensions?, reader? })` (exported from `@checkstack/automation-backend`) is the single implementation of the target semantics, used by `previewTarget` and by the dispatch gate (`first` / `all` aggregates). `matchTargetMembership` answers the same question for one system through `containsSystem`.
+
+- `systems`, `groups` and `teams` form a union.
+- `environments` is a scope: alone it selects the systems linked to the environments, together with another dimension it intersects.
+- `exclude.systems`, `exclude.groups` and `exclude.teams` remove systems; `exclude.environments` only drops those environment slices from instance matching.
+- A dimension the outcome does not declare, or one without a provider, is an issue with a path and contributes nothing. A target with issues never fires.
+- Nothing is cached between calls, so every pod resolves the same target to the same systems.
+
+```yaml
+triggers:
+  - event: healthcheck.system_becomes_unhealthy
+    target:
+      groups: [grp_payments]
+      environments: [env_prod]
+      exclude: { systems: [sys_legacy_batch] }
+    behavior: each
+```

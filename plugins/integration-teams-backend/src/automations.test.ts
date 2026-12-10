@@ -10,6 +10,7 @@
  * Card before posting — we assert that wrapping here.
  */
 import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/backend-api";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 import {
@@ -286,5 +287,40 @@ describe("teams.post_message", () => {
     if (result.success) return;
     expect(result.error).toMatch(/Graph API error \(403\)/);
     expect(result.error).toMatch(/forbidden/);
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("Teams actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [postMessage] = createTeamsActions();
+    const cases = [
+      { schema: postMessage!.config.schema, fields: ["connectionId", "title", "body"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

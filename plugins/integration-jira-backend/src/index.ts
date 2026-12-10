@@ -27,7 +27,7 @@ import * as schema from "./schema";
 import { createJiraIssueTriggers } from "./lifecycle/triggers";
 import { createIssueLifecycleStore } from "./lifecycle/store";
 import { createIssueLifecycleJob } from "./lifecycle/setup";
-import { mirrorJiraIssuesAsIncidents } from "./lifecycle/template";
+import { jiraAutomationTemplates } from "./automation-templates";
 
 export const jiraPlugin = createBackendPlugin({
   metadata: pluginMetadata,
@@ -87,11 +87,14 @@ export const jiraPlugin = createBackendPlugin({
           automationTriggers.register(trigger);
         }
 
-        // Ready-made "Mirror Jira issues as incidents" automation in the editor's
-        // template gallery (skipped at boot when the incident plugin is absent).
-        env
-          .getExtensionPoint(automationTemplateExtensionPoint)
-          .register(mirrorJiraIssuesAsIncidents);
+        // Ready-made Jira automations for the editor's template gallery (each
+        // skipped at boot when a plugin it names, e.g. incident, is absent).
+        const automationTemplates = env.getExtensionPoint(
+          automationTemplateExtensionPoint,
+        );
+        for (const template of jiraAutomationTemplates) {
+          automationTemplates.register(template);
+        }
 
         // The poller's tables are a diff baseline / cursor for an EXTERNAL
         // system (Jira is the source of truth), not reactive Checkstack state.

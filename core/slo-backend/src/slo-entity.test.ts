@@ -39,6 +39,9 @@ function makeService(over: {
     async getStreak() {
       return over.streak;
     },
+    async getBudgetEvaluations() {
+      return new Map();
+    },
   } as unknown as SloService;
 }
 
@@ -107,6 +110,10 @@ describe("createSloEntityRead", () => {
       async getStreak() {
         return { currentStreak: 2, bestStreak: 7 };
       },
+      // Nothing published yet: the read falls back to the live budget.
+      async getBudgetEvaluations() {
+        return new Map();
+      },
     } as unknown as SloService;
     const read = createSloEntityRead({ service, engine: makeEngine(33) });
     const out = await read(["obj-1", "missing"]);
@@ -119,6 +126,28 @@ describe("createSloEntityRead", () => {
       currentStreak: 2,
       bestStreak: 7,
     });
+  });
+
+  it("reports the PUBLISHED budget, not the live one, once evaluated", async () => {
+    const service = {
+      async getObjective({ id }: { id: string }) {
+        return { id, systemId: "sys-1", target: 99.9 };
+      },
+      async getStreak() {
+        return undefined;
+      },
+      async getBudgetEvaluations(ids: string[]) {
+        return new Map(
+          ids.map((id) => [
+            id,
+            { budgetRemainingPercent: 61, evaluatedAt: new Date(0) },
+          ]),
+        );
+      },
+    } as unknown as SloService;
+    const read = createSloEntityRead({ service, engine: makeEngine(5) });
+    const out = await read(["obj-1"]);
+    expect(out["obj-1"]?.budgetRemainingPercent).toBe(61);
   });
 
   it("returns {} for an empty id list without touching the service", async () => {

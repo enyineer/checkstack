@@ -120,6 +120,12 @@ const INK_IMPORT = /from\s+["'](ink|ink-testing-library|yoga-layout)/;
 const POLLUTES_SHARED_STATE =
   /(?:^|[^.\w])mock\.module\s*\(|(?:globalThis|global)\.[A-Za-z_$][\w$]*\s*=|^[ \t]*process\.env\.[A-Za-z_$][\w$]*\s*=|spyOn\s*\(\s*(?:globalThis|global|window)\b/m;
 
+// A test that boots every plugin through the registration capture harness runs
+// the plugins' init code, which installs process-wide singletons (e.g. the
+// script sandbox policy provider). In the shared pass those leak into every
+// later file (router testScript tests failed this way), so isolate it.
+const BOOTS_EVERY_PLUGIN = /doctor\/capture-registrations/;
+
 const shared: string[] = [];
 const isolated: string[] = [];
 for (const file of allFiles) {
@@ -129,7 +135,11 @@ for (const file of allFiles) {
     continue;
   }
   // Frontend (happy-dom) or a global-state polluter -> isolate.
-  if (file.endsWith(".tsx") || POLLUTES_SHARED_STATE.test(src)) {
+  if (
+    file.endsWith(".tsx") ||
+    POLLUTES_SHARED_STATE.test(src) ||
+    BOOTS_EVERY_PLUGIN.test(src)
+  ) {
     isolated.push(file);
   } else {
     shared.push(file);

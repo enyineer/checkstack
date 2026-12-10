@@ -35,6 +35,8 @@ import {
   type RunStatus,
   RunStatusSchema,
   sampleEventPayload,
+  findAutomationTemplate,
+  AutomationDefinitionSchema,
   type TriggerInfo,
 } from "@checkstack/automation-common";
 import {
@@ -50,6 +52,11 @@ import type { ActionRegistry } from "./action-registry";
 import type { ArtifactTypeRegistry } from "./artifact-type-registry";
 import type { TriggerRegistry } from "./trigger-registry";
 import type { AutomationTemplateRegistry } from "./template-registry";
+import {
+  deriveTemplateNeeds,
+  resolveTemplateInfos,
+  type ConnectionDirectory,
+} from "./template-requirements";
 import type { AutomationStore } from "./automation-store";
 import { dispatchTrigger } from "./dispatch/engine";
 import type { DispatchDeps } from "./dispatch/types";
@@ -60,14 +67,19 @@ import {
 } from "@checkstack/script-packages-backend";
 import { runScriptTest } from "./script-test";
 import { runStepTest } from "./step-test";
+import type { ActionConfigSecrets } from "./action-config-secret-store";
+import { ActionSecretError } from "./action-config-secrets";
+import { assertAutomationDestinationSecretsAllowed } from "./destination-secret-access";
 import { explainRun } from "./explain/explain-run";
 import { checkEvent } from "./explain/check-event";
-import {
-  exampleScopeFromRun,
-  exampleScopeFromSample,
-} from "./explain/example-scope";
+import { resolveExplainState } from "./explain/explain-state";
+import { resolveExampleScope } from "./example-scope-source";
 import { deriveTriggerId } from "./dispatch/trigger-subscriber";
-import { buildReplayArtifacts, buildReplayContext } from "./script-test-replay";
+import {
+  buildReplayArtifacts,
+  buildReplayContext,
+  redactReplayContext,
+} from "./script-test-replay";
 import * as schema from "./schema";
 import {
   groupRunsByAutomation,
@@ -77,6 +89,23 @@ import {
   resolveAutomationSecretReferenceAccess,
   resolveRunAsToRecheck,
 } from "./write-access";
+import type { AuthUser } from "@checkstack/backend-api";
+import type { OutcomeRegistry } from "./outcomes/outcome-registry";
+import type { TargetReader } from "./outcomes/outcome-types";
+import type { TargetProviderRegistry } from "./outcomes/target-registry";
+import {
+  previewTarget as previewTargetFor,
+  searchTargetOptions as searchTargetOptionsFor,
+} from "./outcomes/target-preview";
+import {
+  assertTargetsReadable,
+  buildOutcomeChecks,
+  listOutcomeInfos,
+} from "./outcomes/router-outcomes";
+import {
+  collectTargetReadabilityIssues,
+  collectTargetWarnings,
+} from "./outcomes/target-save-checks";
 
 interface RouterDeps {
   db: SafeDatabase<typeof schema>;
@@ -94,6 +123,26 @@ interface RouterDeps {
    * is an S2S read of the app's rules, not an automation action.
    */
   authClient: InferClient<typeof AuthApi>;
+  /**
+   * What integration connections exist on this instance, for the templates'
+   * derived requirements ("Needs: Jira connection").
+   */
+  connectionDirectory: ConnectionDirectory;
+  /**
+   * Redacts action-config `secret()` fields on every automation the router
+   * returns (see `action-config-secret-store.ts`). Optional for unit tests.
+   */
+  actionConfigSecrets?: Pick<ActionConfigSecrets, "redactAutomation">;
+  /**
+   * Outcome + target-provider registries and the caller-bound reader factory
+   * behind `searchTargetOptions` / `previewTarget`. Optional for unit tests;
+   * absent means "no target providers" (empty results that say so).
+   */
+  targets?: {
+    outcomeRegistry: OutcomeRegistry;
+    targetRegistry: TargetProviderRegistry;
+    readerFor: (user: AuthUser | undefined) => Promise<TargetReader | undefined>;
+  };
 }
 
 /**
@@ -197,7 +246,16 @@ export function createAutomationRouter(deps: RouterDeps) {
     dispatchDeps,
     signalService,
     logger,
+    connectionDirectory,
+    actionConfigSecrets,
+    targets,
   } = deps;
+  const redact = <T extends { definition: Automation["definition"] }>(
+    automation: T,
+  ): Promise<T> =>
+    actionConfigSecrets
+      ? actionConfigSecrets.redactAutomation(automation)
+      : Promise.resolve(automation);
 
   const os = implementContract(automationContract);
 
@@ -293,6 +351,31 @@ export function createAutomationRouter(deps: RouterDeps) {
     return name === undefined ? id : resolveText(name);
   }
 
+  /** Recent transitions of one entity instance, newest first (checkEvent). */
+  async function loadTransitions({
+    kind,
+    entityId,
+  }: {
+    kind: string;
+    entityId: string;
+  }) {
+    return db
+      .select({
+        field: schema.entityTransitions.field,
+        fromValue: schema.entityTransitions.fromValue,
+        transitionedAt: schema.entityTransitions.transitionedAt,
+      })
+      .from(schema.entityTransitions)
+      .where(
+        and(
+          eq(schema.entityTransitions.kind, kind),
+          eq(schema.entityTransitions.entityId, entityId),
+        ),
+      )
+      .orderBy(desc(schema.entityTransitions.transitionedAt))
+      .limit(20);
+  }
+
   /**
    * The event payload for `checkEvent`: what the caller passed, a given run's
    * payload, the automation's most recent real event, or an example built from
@@ -312,6 +395,8 @@ export function createAutomationRouter(deps: RouterDeps) {
     payload: Record<string, unknown>;
     source: "provided" | "last-run" | "run" | "sample";
     eventAt?: Date;
+    /** The recorded run the payload came from (run / last-run). */
+    fromRun?: { id: string; contextKey: string | null };
   }> {
     if (payload) return { payload, source: "provided" };
     if (runId) {
@@ -328,7 +413,12 @@ export function createAutomationRouter(deps: RouterDeps) {
       if (!row) {
         throw notFound("Run", { id: runId });
       }
-      return { payload: row.triggerPayload, source: "run", eventAt: row.startedAt };
+      return {
+        payload: row.triggerPayload,
+        source: "run",
+        eventAt: row.startedAt,
+        fromRun: { id: row.id, contextKey: row.contextKey },
+      };
     }
     const [last] = await db
       .select()
@@ -344,7 +434,12 @@ export function createAutomationRouter(deps: RouterDeps) {
       .orderBy(desc(schema.automationRuns.startedAt))
       .limit(1);
     if (last) {
-      return { payload: last.triggerPayload, source: "last-run", eventAt: last.startedAt };
+      return {
+        payload: last.triggerPayload,
+        source: "last-run",
+        eventAt: last.startedAt,
+        fromRun: { id: last.id, contextKey: last.contextKey },
+      };
     }
     const trigger =
       automation.definition.triggers.find(
@@ -387,10 +482,12 @@ export function createAutomationRouter(deps: RouterDeps) {
         automationIds: result.items.map((item) => item.id),
       });
       return {
-        items: result.items.map((item) => ({
-          ...item,
-          lastRun: lastRuns.get(item.id),
-        })),
+        items: await Promise.all(
+          result.items.map(async (item) => ({
+            ...(await redact(item)),
+            lastRun: lastRuns.get(item.id),
+          })),
+        ),
         total: result.total,
         limit,
         offset,
@@ -404,8 +501,33 @@ export function createAutomationRouter(deps: RouterDeps) {
 
     listAutomationTemplates: os.listAutomationTemplates.handler(async () => {
       // Serve only templates that passed startup validation against the live
-      // registries (set in `afterPluginsReady`).
-      return { items: templateRegistry.listValidated() };
+      // registries (set in `afterPluginsReady`), each with the requirements
+      // derived from its actions/triggers and checked against this instance.
+      const items = await resolveTemplateInfos({
+        templates: templateRegistry.listValidated(),
+        needsOf: (template) =>
+          deriveTemplateNeeds({ template, triggerRegistry, actionRegistry }),
+        directory: connectionDirectory,
+      });
+      return { items };
+    }),
+
+    getAutomationTemplate: os.getAutomationTemplate.handler(async ({ input }) => {
+      const template = findAutomationTemplate({
+        templates: templateRegistry.listValidated(),
+        id: input.id,
+      });
+      if (!template) {
+        throw notFound("Automation template", { id: input.id });
+      }
+      const [info] = await resolveTemplateInfos({
+        templates: [template],
+        needsOf: (t) =>
+          deriveTemplateNeeds({ template: t, triggerRegistry, actionRegistry }),
+        directory: connectionDirectory,
+      });
+      if (!info) throw notFound("Automation template", { id: input.id });
+      return info;
     }),
 
     getAutomation: os.getAutomation.handler(async ({ input }) => {
@@ -413,7 +535,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       if (!automation) {
         throw notFound("Automation", { id: input.id });
       }
-      return automation;
+      return redact(automation);
     }),
 
     createAutomation: os.createAutomation.handler(async ({ input, context }) => {
@@ -429,6 +551,13 @@ export function createAutomationRouter(deps: RouterDeps) {
         previous: undefined,
         next: storeInput.definition,
       });
+      // Save-time target RLAC: every outcome target id must exist and be
+      // readable by the caller (handler-enforced, see accessNote).
+      await assertTargetsReadable({
+        definition: storeInput.definition,
+        providers: targets?.targetRegistry,
+        reader: targets ? await targets.readerFor(context.user) : undefined,
+      });
       let created: Automation;
       try {
         created = await automationStore.create(storeInput);
@@ -438,10 +567,13 @@ export function createAutomationRouter(deps: RouterDeps) {
             message: `Invalid automation definition: ${error.message}`,
           });
         }
+        if (error instanceof ActionSecretError) {
+          throw new ORPCError("BAD_REQUEST", { message: error.message });
+        }
         throw error;
       }
       logger.info(`Created automation "${created.name}" (${created.id})`);
-      return created;
+      return redact(created);
     }),
 
     updateAutomation: os.updateAutomation.handler(async ({ input, context }) => {
@@ -474,6 +606,23 @@ export function createAutomationRouter(deps: RouterDeps) {
           previous: existing.definition,
           next: input.definition,
         });
+        // A kept step secret must not follow a changed destination.
+        assertAutomationDestinationSecretsAllowed({
+          user: context.user,
+          stored: existing.definition,
+          incoming: input.definition,
+          getActionSchema: (id) => actionRegistry.getAction(id)?.config.schema,
+        });
+        // Save-time target RLAC on a changed definition; ids already stored
+        // that have since been deleted are tolerated.
+        if (definitionChanged) {
+          await assertTargetsReadable({
+            definition: input.definition,
+            previous: existing.definition,
+            providers: targets?.targetRegistry,
+            reader: targets ? await targets.readerFor(context.user) : undefined,
+          });
+        }
       }
       let updated: Automation;
       try {
@@ -484,9 +633,12 @@ export function createAutomationRouter(deps: RouterDeps) {
             message: `Invalid automation definition: ${error.message}`,
           });
         }
+        if (error instanceof ActionSecretError) {
+          throw new ORPCError("BAD_REQUEST", { message: error.message });
+        }
         throw error;
       }
-      return updated;
+      return redact(updated);
     }),
 
     deleteAutomation: os.deleteAutomation.handler(async ({ input }) => {
@@ -505,12 +657,12 @@ export function createAutomationRouter(deps: RouterDeps) {
         throw notFound("Automation", { id: input.id });
       }
       const updated = await automationStore.toggle(input.id, input.enabled);
-      return updated;
+      return redact(updated);
     }),
 
     // ─── Definition validation ───────────────────────────────────────────
 
-    validateDefinition: os.validateDefinition.handler(async ({ input }) => {
+    validateDefinition: os.validateDefinition.handler(async ({ input, context }) => {
       // Deep validation: structural shape PLUS each provider action's
       // config against its registered schema, trigger configs, and
       // unknown trigger/action ids — so the editor surfaces invalid
@@ -518,10 +670,38 @@ export function createAutomationRouter(deps: RouterDeps) {
       const issues = await collectDefinitionIssues(input.definition, {
         triggerRegistry,
         actionRegistry,
+        outcomes: targets
+          ? { outcomes: targets.outcomeRegistry, targets: targets.targetRegistry }
+          : undefined,
       });
+      // Target readability (the same gate create / update enforce) and
+      // non-blocking target warnings, as the caller sees the targets.
+      const warnings: typeof issues = [];
+      const parsed = AutomationDefinitionSchema.safeParse(input.definition);
+      const reader =
+        targets && parsed.success ? await targets.readerFor(context.user) : undefined;
+      if (targets && parsed.success && reader) {
+        issues.push(
+          ...(await collectTargetReadabilityIssues({
+            definition: parsed.data,
+            providers: targets.targetRegistry,
+            reader,
+          })),
+        );
+        warnings.push(
+          ...(await collectTargetWarnings({
+            definition: parsed.data,
+            providers: targets.targetRegistry,
+            outcomes: targets.outcomeRegistry,
+            triggerRegistry,
+            reader,
+          })),
+        );
+      }
       return {
         valid: issues.length === 0,
         errors: issues,
+        ...(warnings.length > 0 ? { warnings } : {}),
       };
     }),
 
@@ -806,8 +986,76 @@ export function createAutomationRouter(deps: RouterDeps) {
           configSchema: t.configJsonSchema,
           contextKeyLabel: t.contextKeyLabel,
           connectionProviderId: t.connectionProviderId,
+          outcome: t.outcome
+            ? {
+                domain: t.outcome.domain,
+                entityKind: t.outcome.entityKind,
+                shape: t.outcome.shape,
+                targetDimensions: t.outcome.targetDimensions,
+                conditionLabel: t.outcome.conditionLabel,
+                supportsAggregate: t.outcome.supportsAggregate,
+                supportsHeldSince: t.outcome.supportsHeldSince ?? false,
+              }
+            : undefined,
         }));
       return { items };
+    }),
+
+    listOutcomes: os.listOutcomes.handler(async () => ({
+      items: targets
+        ? listOutcomeInfos({
+            outcomes: targets.outcomeRegistry,
+            hasTrigger: (id) => triggerRegistry.getTrigger(id)?.outcome !== undefined,
+          })
+        : [],
+    })),
+
+    // ─── Targets (outcome triggers / conditions) ────────────────────────
+
+    searchTargetOptions: os.searchTargetOptions.handler(
+      async ({ input, context }) => {
+        const reader = targets
+          ? await targets.readerFor(context.user)
+          : undefined;
+        if (!targets || !reader) {
+          return {
+            dimension: input.dimension,
+            available: false,
+            message: "No plugin on this instance provides automation targets.",
+            options: [],
+          };
+        }
+        return searchTargetOptionsFor({
+          input,
+          providers: targets.targetRegistry,
+          reader,
+        });
+      },
+    ),
+
+    previewTarget: os.previewTarget.handler(async ({ input, context }) => {
+      const reader = targets ? await targets.readerFor(context.user) : undefined;
+      if (!targets || !reader) {
+        return {
+          available: false,
+          message:
+            "No plugin on this instance provides automation targets, so a target matches no systems.",
+          systems: [],
+          systemCount: 0,
+          truncated: false,
+          hiddenCount: 0,
+          dimensions: [],
+          environmentScope: { exclude: [] },
+          issues: [],
+        };
+      }
+      return previewTargetFor({
+        input,
+        providers: targets.targetRegistry,
+        outcomes: targets.outcomeRegistry,
+        reader,
+        hasProviders: targets.targetRegistry.hasProviders(),
+      });
     }),
 
     listActions: os.listActions.handler(async () => {
@@ -917,17 +1165,21 @@ export function createAutomationRouter(deps: RouterDeps) {
         dispatchDeps.runStateStore.load(input.runId),
       ]);
 
-      const context = buildReplayContext({
-        run: {
-          triggerEventId: run.triggerEventId,
-          triggerPayload: run.triggerPayload,
-        },
-        artifacts: artifactRows.map((row) => ({
-          artifactType: row.artifactType,
-          actionId: row.actionId,
-          data: row.data,
-        })),
-        scopeSnapshot: runState?.scopeSnapshot,
+      // Redacted exactly like getExampleScope, so every editor test tool
+      // shows identical values for the same run.
+      const context = redactReplayContext({
+        context: buildReplayContext({
+          run: {
+            triggerEventId: run.triggerEventId,
+            triggerPayload: run.triggerPayload,
+          },
+          artifacts: artifactRows.map((row) => ({
+            artifactType: row.artifactType,
+            actionId: row.actionId,
+            data: row.data,
+          })),
+          scopeSnapshot: runState?.scopeSnapshot,
+        }),
       });
 
       return { context, scopeSnapshotAvailable: runState !== undefined };
@@ -943,12 +1195,24 @@ export function createAutomationRouter(deps: RouterDeps) {
       if (!automation) {
         throw notFound("Automation", { id: input.automationId });
       }
+      // The run's durable scope (kept while it runs or waits) is what its
+      // conditions read; without it, read health the way dispatch does.
+      const runState = await dispatchDeps.runStateStore.load(input.runId);
+      const state = await resolveExplainState({
+        snapshot: runState?.scopeSnapshot,
+        definition: automation.definition,
+        contextKey: loaded.run.contextKey ?? null,
+        healthStateProvider: dispatchDeps.healthStateProvider,
+        logger,
+        outcomes: { deps: dispatchDeps, runAs: automation.runAs },
+      });
       return explainRun({
         run: loaded.run,
         steps: loaded.steps,
         definition: automation.definition,
         artifacts: buildReplayArtifacts(loaded.artifactRows),
         filters: dispatchDeps.filters,
+        state,
         displayName: displayNameOf,
       });
     }),
@@ -962,7 +1226,63 @@ export function createAutomationRouter(deps: RouterDeps) {
         automation,
         triggerId: input.triggerId,
         runId: input.runId,
-        payload: input.payload,
+        payload: input.member ? undefined : input.payload,
+      });
+      // Outcome triggers: target -> outcome edge -> behaviour, read the way
+      // the dispatch gate reads them (as the run-as account), with a picked
+      // member's realistic change when the editor asked for one.
+      const outcomeTriggers = automation.definition.triggers.filter(
+        (t) =>
+          t.target !== undefined &&
+          (input.triggerId === undefined ||
+            (t.id ?? deriveTriggerId(t)) === input.triggerId),
+      );
+      const { checks: outcomeChecks, memberPayload } =
+        outcomeTriggers.length > 0
+          ? await buildOutcomeChecks({
+              deps: dispatchDeps,
+              reads: { loadTransitions },
+              automation: {
+                id: automation.id,
+                name: automation.name,
+                status: automation.status,
+                definition: automation.definition,
+                runAs: automation.runAs ?? null,
+              },
+              triggers: outcomeTriggers,
+              payload: picked.payload,
+              member: input.member,
+            })
+          : { checks: undefined, memberPayload: undefined };
+      if (memberPayload) {
+        picked.payload = memberPayload;
+        picked.source = "sample";
+        picked.fromRun = undefined;
+        picked.eventAt = undefined;
+      }
+      // Health as dispatch reads it: what the recorded run saw when its
+      // saved scope is still kept, else a live read for the trigger's
+      // context system (the same `enrichScopeWithState` dispatch calls).
+      const runState = picked.fromRun
+        ? await dispatchDeps.runStateStore.load(picked.fromRun.id)
+        : undefined;
+      const firstTrigger = automation.definition.triggers.find(
+        (t) =>
+          input.triggerId === undefined ||
+          (t.id ?? deriveTriggerId(t)) === input.triggerId,
+      );
+      const contextKey = picked.fromRun
+        ? picked.fromRun.contextKey
+        : (firstTrigger
+            ? triggerRegistry.getTrigger(firstTrigger.event)?.contextKey?.(picked.payload)
+            : undefined) ?? null;
+      const state = await resolveExplainState({
+        snapshot: runState?.scopeSnapshot,
+        definition: automation.definition,
+        contextKey,
+        healthStateProvider: dispatchDeps.healthStateProvider,
+        logger,
+        outcomes: { deps: dispatchDeps, runAs: automation.runAs },
       });
       return checkEvent({
         definition: automation.definition,
@@ -972,6 +1292,8 @@ export function createAutomationRouter(deps: RouterDeps) {
         eventAt: picked.eventAt,
         filters: dispatchDeps.filters,
         getTrigger: (event) => triggerRegistry.getTrigger(event),
+        state,
+        outcomeChecks,
       });
     }),
 
@@ -980,38 +1302,43 @@ export function createAutomationRouter(deps: RouterDeps) {
       if (!automation) {
         throw notFound("Automation", { id: input.automationId });
       }
-      const [lastRun] = await db
+      // The requested run (debug from a past run) or the latest one. Always
+      // filtered by the authorized automation id, so a run id of another
+      // automation finds nothing and falls back to the schema example.
+      const [run] = await db
         .select()
         .from(schema.automationRuns)
-        .where(eq(schema.automationRuns.automationId, input.automationId))
+        .where(
+          input.runId
+            ? and(
+                eq(schema.automationRuns.id, input.runId),
+                eq(schema.automationRuns.automationId, input.automationId),
+              )
+            : eq(schema.automationRuns.automationId, input.automationId),
+        )
         .orderBy(desc(schema.automationRuns.startedAt))
         .limit(1);
-      if (lastRun) {
-        const artifactRows = await db
-          .select()
-          .from(schema.automationArtifacts)
-          .where(eq(schema.automationArtifacts.runId, lastRun.id))
-          .orderBy(asc(schema.automationArtifacts.createdAt));
-        return exampleScopeFromRun({
-          event: lastRun.triggerEventId,
-          payload: lastRun.triggerPayload,
-          artifacts: buildReplayArtifacts(artifactRows),
-          runAt: lastRun.startedAt,
-        });
-      }
-      const event =
-        input.triggerEvent ?? automation.definition.triggers[0]?.event;
+      const artifactRows = run
+        ? await db
+            .select()
+            .from(schema.automationArtifacts)
+            .where(eq(schema.automationArtifacts.runId, run.id))
+            .orderBy(asc(schema.automationArtifacts.createdAt))
+        : [];
+      const event = run
+        ? undefined
+        : (input.triggerEvent ?? automation.definition.triggers[0]?.event);
       const registered = event ? triggerRegistry.getTrigger(event) : undefined;
-      if (!event || !registered) {
-        return {
-          source: "none" as const,
-          trigger: { event: event ?? "", payload: {} },
-          artifacts: {},
-        };
-      }
-      return exampleScopeFromSample({
-        event,
-        payload: sampleEventPayload(registered.payloadJsonSchema),
+      return resolveExampleScope({
+        requestedRunId: input.runId,
+        run,
+        artifactRows,
+        sample: {
+          event,
+          payload: registered
+            ? sampleEventPayload(registered.payloadJsonSchema)
+            : undefined,
+        },
       });
     }),
 

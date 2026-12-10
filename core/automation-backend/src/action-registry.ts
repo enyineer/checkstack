@@ -1,5 +1,9 @@
 import type { PluginMetadata } from "@checkstack/common";
-import { enforceConfigBounds, toJsonSchema } from "@checkstack/backend-api";
+import {
+  enforceConfigBounds,
+  toJsonSchema,
+  validateSecretIds,
+} from "@checkstack/backend-api";
 import type {
   ActionDefinition,
   RegisteredAction,
@@ -38,6 +42,13 @@ export function createActionRegistry(): ActionRegistry {
       }
 
       enforceConfigBounds({
+        label: `automation-action:${qualifiedId}`,
+        schema: definition.config.schema,
+      });
+      // Action-config secrets ride the extraction channel (see
+      // `action-config-secrets.ts`): every `secret()` leaf needs a stable,
+      // unique id, so a misplaced secret field fails boot, not a run.
+      validateSecretIds({
         label: `automation-action:${qualifiedId}`,
         schema: definition.config.schema,
       });

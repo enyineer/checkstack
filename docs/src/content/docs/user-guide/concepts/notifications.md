@@ -60,6 +60,8 @@ The bundled plugins emit these notification families:
 | Incident lifecycle | `incident-backend` | "Incident opened: Payment API outage. Status: investigating." |
 | Maintenance lifecycle | `maintenance-backend` | "Scheduled maintenance starting in 15 minutes." |
 | Dependency cascade | `dependency-backend` | "Checkout API impacted because Payment DB is unhealthy." |
+| Satellite connectivity | `satellite-backend` | "Satellite offline: eu-west-1 probe." |
+| SLO digest | `slo-backend` | "Weekly SLO digest: 1 breaching." Subscribe on the SLOs page. |
 
 Each family registers its own subscription specs, so you can subscribe granularly: "incidents only", "anomalies only", "all of the above".
 

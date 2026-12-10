@@ -21,7 +21,7 @@
  */
 import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
-import { configString, Versioned } from "@checkstack/backend-api";
+import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
 import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
 import type { ActionDefinition } from "@checkstack/automation-backend";
 import {
@@ -107,6 +107,12 @@ const systemUpdateMetadataConfigSchema = z.object({
   systemId: configString({
     "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
     "x-searchable": true,
+    "x-help": {
+      summary: "The system whose metadata this step changes.",
+      details:
+        "Pick a fixed system, or switch to a template to change the system the event is about.",
+      example: "{{ trigger.payload.systemId }}",
+    },
   })
     .min(1)
     .max(200)
@@ -118,12 +124,24 @@ const systemUpdateMetadataConfigSchema = z.object({
    *   - `merge` (default): shallow-merge — preserves untouched keys.
    *   - `replace`: overwrite the entire metadata object.
    */
-  strategy: z
-    .enum(["merge", "replace"])
+  strategy: withConfigMeta(z.enum(["merge", "replace"]), {
+    "x-help": {
+      summary: "Whether the keys below are added to the existing metadata or replace all of it.",
+      details:
+        "merge only touches the keys you list and keeps the rest. replace deletes every key you do not list, so use it only when this step owns the whole metadata object.",
+      example: "merge",
+    },
+  })
     .default("merge")
     .describe("merge = keep other keys and set these; replace = overwrite all metadata"),
-  metadata: z
-    .record(z.string(), z.unknown())
+  metadata: withConfigMeta(z.record(z.string(), z.unknown()), {
+    "x-help": {
+      summary: "The keys and values to write, as a JSON object.",
+      details:
+        "Values may contain {{ }} templates; a templated value is stored as text. With merge, a key you leave out keeps its current value.",
+      example: '{ "incident_severity": "{{ trigger.payload.severity }}" }',
+    },
+  })
     .describe("New metadata key-value pairs"),
 });
 

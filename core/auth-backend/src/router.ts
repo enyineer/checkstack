@@ -101,7 +101,7 @@ import {
   APPLICATIONS_ROLE_ID,
 } from "./role-ids";
 import { ROLE_MODEL_CONVERSION_KEY } from "./role-conversion";
-import { roleKindOf } from "@checkstack/auth-common";
+import { authGrantHooks, roleKindOf } from "@checkstack/auth-common";
 import {
   loadEffectiveRoleRules,
   EMPTY_CAPABILITY_REGISTRY,
@@ -2303,6 +2303,11 @@ export const createAuthRouter = (
         );
       await tx.delete(schema.team).where(eq(schema.team.id, id));
     });
+    // Every grant of the team is gone.
+    await context.emitHook(authGrantHooks.teamGrantsChanged, {
+      teamIds: [id],
+      objectIds: [],
+    });
     context.logger.info(`Deleted team: ${id}`);
   });
 
@@ -2561,7 +2566,7 @@ export const createAuthRouter = (
   // the shared predicate behind the `canManageObjectAccess` verdict query (which
   // returns a boolean and so cannot be a middleware gate). Phase 3 of the plan
   // derives that verdict from the same contract and removes the query.
-  const writeRelation = os.writeRelation.handler(async ({ input }) => {
+  const writeRelation = os.writeRelation.handler(async ({ input, context }) => {
     assertKnownResourceType(input.objectType);
     await tupleStore.setTeamRelation({
       objectType: input.objectType,
@@ -2569,13 +2574,27 @@ export const createAuthRouter = (
       teamId: input.teamId,
       relation: input.relation,
     });
+    // Making a team the owner demotes the previous owner to editor: only the
+    // object's grants changed, so naming the written team is enough for
+    // listeners that re-derive "systems a team owns or edits" (both keep
+    // managing). Emitted after the write committed.
+    await context.emitHook(authGrantHooks.teamGrantsChanged, {
+      teamIds: [input.teamId],
+      objectType: input.objectType,
+      objectIds: [input.objectId],
+    });
   });
 
-  const removeRelation = os.removeRelation.handler(async ({ input }) => {
+  const removeRelation = os.removeRelation.handler(async ({ input, context }) => {
     await tupleStore.removeTeamFromObject({
       objectType: input.objectType,
       objectId: input.objectId,
       teamId: input.teamId,
+    });
+    await context.emitHook(authGrantHooks.teamGrantsChanged, {
+      teamIds: [input.teamId],
+      objectType: input.objectType,
+      objectIds: [input.objectId],
     });
   });
 
@@ -3213,7 +3232,7 @@ export const createAuthRouter = (
     return { ownerTeamId: eligibleTeamIds[0], isPrivate: false };
   });
 
-  const setOwner = os.setOwner.handler(async ({ input }) => {
+  const setOwner = os.setOwner.handler(async ({ input, context }) => {
     // The store writes the `public` marker unless the object is private; a
     // freshly-created object is globally readable by default (isPrivate=false).
     await tupleStore.setOwner({
@@ -3221,6 +3240,11 @@ export const createAuthRouter = (
       objectId: input.objectId,
       teamId: input.teamId,
       isPublic: !(input.isPrivate ?? false),
+    });
+    await context.emitHook(authGrantHooks.teamGrantsChanged, {
+      teamIds: [input.teamId],
+      objectType: input.objectType,
+      objectIds: [input.objectId],
     });
     // Only a private create writes the privacy marker.
     if (input.isPrivate) {

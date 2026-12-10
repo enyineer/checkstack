@@ -17,6 +17,17 @@ import { renderFieldHelpMarkdown } from "@checkstack/automation-common";
  * actions and triggers.
  */
 export const AUTOMATION_BUILDING_INSTRUCTION =
+  "If the operator only wants to be told when something happens (a health " +
+  "change, an incident or maintenance update, an anomaly, a dependency " +
+  "cascade, a satellite losing its connection), a notification subscription " +
+  "already does that: suggest subscribing instead of building an automation. " +
+  "When you build a new automation, first check the ready-made templates " +
+  "with {{tool:automation.listAutomationTemplates}}. If one fits, start from " +
+  "it: read its full definition with {{tool:automation.getAutomationTemplate}}, " +
+  "replace every REPLACE_ placeholder with a real value (a user, a " +
+  "connection, a system), adjust it to the request and propose that. Prefer a " +
+  "template that is ready; for one that is not, tell the operator what it " +
+  "still needs (its requirements) and where to set it up. " +
   "When you build or edit an automation, do not draft action configs from " +
   "memory, because a config that does not match the action's schema fails at " +
   "run time. First discover what is available: call " +
@@ -46,6 +57,11 @@ export const AUTOMATION_BUILDING_INSTRUCTION =
   "upstream variables action. Do not hardcode a URL or token or leave a " +
   "placeholder, and tell the operator the script needs egress allowlisted to " +
   "that host. " +
+  "For a credential field of an action (a token, password or auth header), " +
+  "use a ${{ secrets.<name> }} reference and never put a literal token in a " +
+  "proposal. When you edit an automation, keep a stored secret value that " +
+  "starts with __autosecret__: exactly as you read it; it is a handle to the " +
+  "stored secret, not the value. " +
   "Give every action that produces output an id and wire it downstream with " +
   "the full path {{ artifacts.<actionId>.<artifactType>.<field> }}. The " +
   "<artifactType> segment is required and easy to drop: it is the action's " +
@@ -58,6 +74,46 @@ export const AUTOMATION_BUILDING_INSTRUCTION =
   "{{ artifacts.<actionId>.script_result.result.<field> }}. " +
   "Test any script with {{tool:automation.testScript}} before calling " +
   "{{tool:automation.propose}}.";
+
+/**
+ * How to build an automation over a TARGET of systems with an outcome trigger
+ * or condition ("when any system in group Payments becomes unhealthy").
+ */
+export const AUTOMATION_OUTCOMES_INSTRUCTION =
+  "When the operator describes what happens to systems (a system becomes " +
+  "unhealthy, recovers, enters maintenance, an error budget drops), prefer an " +
+  "outcome over a raw event plus a filter: {{tool:automation.listCapabilities}} " +
+  "lists them with role outcome_trigger (the id goes in event) and " +
+  "outcome_condition (the id goes in a condition's outcome.id), each with a " +
+  "complete example to start from and the target dimensions it accepts. Pull " +
+  "its params schema with {{tool:automation.getCapabilitySchema}} before you " +
+  "set config. " +
+  "Every outcome trigger and outcome condition needs a target. Find real ids " +
+  "with {{tool:automation.searchTargetOptions}} (systems, groups, " +
+  "environments, teams) and never invent one; replace every REPLACE_WITH_ " +
+  "placeholder of an example. Then call {{tool:automation.previewTarget}} " +
+  "with the target and the outcome id and tell the operator what it matches " +
+  "(for example 14 systems, 2 hidden from you) before proposing. An id you " +
+  "cannot read is rejected when the automation is saved. " +
+  "Environments are a scope, not a list of systems: alone they select the " +
+  "systems linked to them, together with groups or systems they narrow that " +
+  "selection to those environments. Use exclude to leave systems, groups, " +
+  "teams or environment slices out. " +
+  "Choose the behavior deliberately: each (default) fires for every member " +
+  "whose outcome starts to hold and the run is about that member; first " +
+  "fires once when the first member starts holding; all fires when every " +
+  "member holds. Both first and all fire once per period and re-arm when " +
+  "they stop being met. Add a for (for example 5 minutes) so a brief blip " +
+  "does not fire. " +
+  "To suppress noise during planned work, add a condition not: { outcome: " +
+  "{ id: <the maintenance outcome>, target: <same target> } }. A condition " +
+  "passes for any member by default; set match all to require every member. " +
+  "Common mistakes: behavior all over a large or changing group (one member " +
+  "that never holds keeps it from ever firing; validation warns), a target " +
+  "with only an environment when the operator meant a group in that " +
+  "environment, a target that matches no systems, and an outcome trigger " +
+  "without a target. Read the warnings {{tool:automation.propose}} returns " +
+  "and fix or explain each one.";
 
 /**
  * The same per-field explanations the editor shows behind its "i" buttons,
@@ -82,10 +138,14 @@ export const AUTOMATION_DEBUGGING_INSTRUCTION =
   "suggestion instead of guessing. To answer why an automation did NOT fire, " +
   "call {{tool:automation.checkEvent}} with the automation id (it uses the " +
   "last real event, or pass a payload or run id); it shows which trigger gate " +
-  "or condition rejected the event and the value the event actually had. To " +
+  "or condition rejected the event and the value the event actually had. " +
+  "Structured conditions come back part by part: a clause's depth nests it " +
+  "under its all / any / not group, and each leaf has actual and expected " +
+  "values (a time leaf names the clock and timezone it used). To " +
   "write a template or filter against real-looking data, call " +
   "{{tool:automation.getExampleScope}}: its values come from the last run " +
-  "(redacted) or from the trigger's schema. Before saving a new action, test " +
+  "(redacted) or from the trigger's schema; pass runId to debug against one " +
+  "past run instead (missingRunId means it is no longer stored). Before saving a new action, test " +
   "it alone with {{tool:automation.testStep}}: use mode preview first (shows " +
   "the exact rendered inputs, runs nothing), then dryRun if the action " +
   "supports it. Only use mode execute after the operator confirmed, because " +
@@ -118,6 +178,12 @@ export function buildAutomationGuidance(): AiGuidanceSection[] {
         "automation.getExampleScope",
         "automation.testStep",
       ],
+    },
+    {
+      id: "outcomes",
+      title: "Targets and outcomes",
+      body: AUTOMATION_OUTCOMES_INSTRUCTION,
+      tools: AUTOMATION_BUILDING_TOOLS,
     },
     {
       id: "field-reference",

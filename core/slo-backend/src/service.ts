@@ -13,6 +13,7 @@ import {
   sloDailySnapshots,
   sloStreaks,
   sloAchievements,
+  sloBudgetEvaluations,
 } from "./schema";
 import type {
   CreateSloObjectiveInput,
@@ -223,6 +224,65 @@ export class SloService {
       else bySystem.set(r.systemId, [r.id]);
     }
     return bySystem;
+  }
+
+  // ===========================================================================
+  // PUBLISHED BUDGET (the `slo` entity's budgetRemainingPercent)
+  // ===========================================================================
+
+  /** The last published budget of each objective; unpublished ones are absent. */
+  async getBudgetEvaluations(
+    objectiveIds: ReadonlyArray<string>,
+  ): Promise<Map<string, { budgetRemainingPercent: number; evaluatedAt: Date }>> {
+    const out = new Map<
+      string,
+      { budgetRemainingPercent: number; evaluatedAt: Date }
+    >();
+    if (objectiveIds.length === 0) return out;
+    const rows = await this.db
+      .select()
+      .from(sloBudgetEvaluations)
+      .where(inArray(sloBudgetEvaluations.objectiveId, [...new Set(objectiveIds)]));
+    for (const row of rows) {
+      out.set(row.objectiveId, {
+        budgetRemainingPercent: row.budgetRemainingPercent,
+        evaluatedAt: row.evaluatedAt,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Publish an evaluated budget. A write never replaces a NEWER evaluation, so
+   * two evaluations that finish out of order cannot move the budget backwards
+   * in time.
+   */
+  async publishBudgetEvaluation({
+    objectiveId,
+    budgetRemainingPercent,
+    evaluatedAt,
+  }: {
+    objectiveId: string;
+    budgetRemainingPercent: number;
+    evaluatedAt: Date;
+  }): Promise<void> {
+    await this.db
+      .insert(sloBudgetEvaluations)
+      .values({ objectiveId, budgetRemainingPercent, evaluatedAt })
+      .onConflictDoUpdate({
+        target: sloBudgetEvaluations.objectiveId,
+        set: { budgetRemainingPercent, evaluatedAt },
+        setWhere: lte(sloBudgetEvaluations.evaluatedAt, evaluatedAt),
+      });
+  }
+
+  /** Objectives with at least one open downtime event (budget is falling). */
+  async listObjectiveIdsWithOpenDowntime(): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ objectiveId: sloDowntimeEvents.objectiveId })
+      .from(sloDowntimeEvents)
+      .where(isNull(sloDowntimeEvents.endTime));
+    return rows.map((row) => row.objectiveId);
   }
 
   // ===========================================================================

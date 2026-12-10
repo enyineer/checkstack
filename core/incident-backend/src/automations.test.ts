@@ -5,6 +5,7 @@
  * `core/automation-backend` cover registration validity.
  */
 import { describe, it, expect, mock } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   deriveEntityTriggerEvents,
@@ -737,5 +738,43 @@ describe("incident automation actions", () => {
       });
       expect(service.addUpdate).not.toHaveBeenCalled();
     });
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("incident actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [create, resolve, addUpdate, updateStatus] = createIncidentActions({} as never);
+    const cases = [
+      { schema: create!.config.schema, fields: ["title", "severity", "systemIds", "initialMessage", "suppressNotifications", "dedupe_open_for_system"] },
+      { schema: resolve!.config.schema, fields: ["incidentId", "message"] },
+      { schema: addUpdate!.config.schema, fields: ["incidentId", "message", "statusChange"] },
+      { schema: updateStatus!.config.schema, fields: ["incidentId", "status"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

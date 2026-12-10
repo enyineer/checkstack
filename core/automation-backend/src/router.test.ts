@@ -49,6 +49,11 @@ import type {
 import type { AutomationStore } from "./automation-store";
 import { createAutomationRouter, type AutomationRouter } from "./router";
 import { makeDispatchDeps } from "./dispatch/test-fixtures";
+import { compileOutcomes } from "./outcomes/outcome-compiler";
+import { createChangeDeriverRegistry } from "./entity/change-derivers";
+import { createOutcomeRegistry, type OutcomeRegistry } from "./outcomes/outcome-registry";
+import { fakeReader, lookupOf, sampleCatalog } from "./outcomes/fake-target-providers";
+import type { TargetProviderLookup } from "./outcomes/target-resolver";
 
 // ─── Test plugin metadata ────────────────────────────────────────────────
 
@@ -286,15 +291,35 @@ function createMockDbForRouter() {
 
 function makeRouter({
   appAccessRules = [],
+  targets,
 }: {
   /** Access rules every bindable service account holds. */
   appAccessRules?: string[];
+  /**
+   * Outcome + target registries (outcomes are compiled into the trigger
+   * registry), as `index.ts` wires them.
+   */
+  targets?: {
+    outcomeRegistry: OutcomeRegistry;
+    targetRegistry: TargetProviderLookup & {
+      hasProviders(): boolean;
+      getProviders(): unknown[];
+    };
+  };
 } = {}): RouterHarness {
   const { store: automationStore, rows: automationRows } =
     createInMemoryAutomationStore();
 
   const triggerRegistry = createTriggerRegistry();
   triggerRegistry.register(sampleTrigger, testPlugin);
+  if (targets) {
+    compileOutcomes({
+      outcomes: targets.outcomeRegistry.getOutcomes(),
+      triggerRegistry,
+      changeDerivers: createChangeDeriverRegistry(),
+      logger: { debug() {}, info() {}, warn() {}, error() {} } as never,
+    });
+  }
 
   const actionRegistry = createActionRegistry();
   actionRegistry.register(sampleAction, testPlugin);
@@ -304,6 +329,21 @@ function makeRouter({
 
   const signalService = createMockSignalService();
   const db = createMockDbForRouter();
+
+  // One validated template, served under a new id with its former id kept.
+  const templateRegistry = createAutomationTemplateRegistry();
+  templateRegistry.register(
+    {
+      id: "sample-template",
+      legacyIds: ["automation.sample-template"],
+      name: "Sample template",
+      description: "A template",
+      category: "Test",
+      definition: sampleDefinition,
+    },
+    testPlugin,
+  );
+  templateRegistry.setValidated(templateRegistry.list());
 
   const { deps: dispatchDeps } = makeDispatchDeps({
     actions: actionRegistry,
@@ -317,13 +357,24 @@ function makeRouter({
     triggerRegistry,
     actionRegistry,
     artifactTypeRegistry,
-    templateRegistry: createAutomationTemplateRegistry(),
+    templateRegistry,
+    connectionDirectory: {
+      providerNames: async () => new Map(),
+      hasConnection: async () => false,
+    },
     dispatchDeps,
     signalService,
     logger: dispatchDeps.logger,
     // Trusted client used only by the bind-authority check: returns a
     // service account whose access rules are a subset of the caller's (the
     // mock RPC context has no access rules), so binding `runAs` is allowed.
+    targets: targets
+      ? {
+          outcomeRegistry: targets.outcomeRegistry,
+          targetRegistry: targets.targetRegistry as never,
+          readerFor: async () => fakeReader,
+        }
+      : undefined,
     authClient: mockClient(AuthApi, {
       enrichApplicationPrincipal: async ({ applicationId }) => ({
         id: applicationId,
@@ -550,6 +601,33 @@ describe("Automation Router", () => {
         { context: h.context },
       );
       expect(res.groups).toEqual(["Alerting", "Networking"]);
+    });
+  });
+
+  describe("automation templates", () => {
+    it("lists validated templates with their derived requirements", async () => {
+      const res = await call(h.router.listAutomationTemplates, undefined, {
+        context: h.context,
+      });
+      expect(res.items).toMatchObject([
+        { id: "test.sample-template", requirements: [], ready: true },
+      ]);
+    });
+
+    it("gets one template with its definition, also by a legacy id", async () => {
+      const res = await call(
+        h.router.getAutomationTemplate,
+        { id: "automation.sample-template" },
+        { context: h.context },
+      );
+      expect(res.id).toBe("test.sample-template");
+      expect(res.definition.triggers[0]?.event).toBe("test.incident.created");
+    });
+
+    it("rejects an unknown template id", async () => {
+      await expect(
+        call(h.router.getAutomationTemplate, { id: "nope" }, { context: h.context }),
+      ).rejects.toThrow();
     });
   });
 
@@ -1087,6 +1165,62 @@ describe("Automation Router", () => {
       expect(res.context.var).toEqual({});
     });
 
+    it("masks a sensitive key exactly like getExampleScope", async () => {
+      const automation = await h.automationStore.create({
+        name: "Redaction",
+        status: "enabled",
+        definition: sampleDefinition,
+        runAs: "app-test",
+      });
+      const runRow = {
+        id: "run-3",
+        automationId: automation.id,
+        triggerEventId: "incident.incident.created",
+        triggerPayload: { id: "INC-9", apiToken: "tok-123" },
+        startedAt: new Date("2026-12-01T10:00:00Z"),
+        status: "failed",
+      };
+      const artifactRows = [
+        {
+          artifactType: "jira.issue",
+          actionId: "j",
+          data: { key: "P-1", password: "hunter2" },
+          createdAt: new Date(),
+        },
+      ];
+      const selectRunThenArtifacts = () =>
+        mock(() => fluentSelect([]))
+          .mockImplementationOnce(() => fluentSelect([runRow]))
+          .mockImplementationOnce(() => fluentSelect(artifactRows));
+      h.dispatchDeps.runStateStore.load = mock(async () => ({
+        scopeSnapshot: { vars: { secretToken: "v-1", count: 1 } },
+        lastActionPath: null,
+        lastHeartbeatAt: new Date(),
+      }));
+
+      h.db.select = selectRunThenArtifacts();
+      const replay = await call(
+        h.router.getRunScopeForReplay,
+        { runId: "run-3", automationId: automation.id },
+        { context: h.context },
+      );
+      h.db.select = selectRunThenArtifacts();
+      const example = await call(
+        h.router.getExampleScope,
+        { automationId: automation.id, runId: "run-3" },
+        { context: h.context },
+      );
+
+      expect(replay.context.trigger?.payload).toEqual({
+        id: "INC-9",
+        apiToken: "[redacted]",
+      });
+      expect(replay.context.trigger?.payload).toEqual(example.trigger.payload);
+      expect(replay.context.artifacts?.j).toEqual({ key: "P-1", password: "[redacted]" });
+      expect(replay.context.artifacts?.j).toEqual(example.artifacts.j);
+      expect(replay.context.var).toEqual({ secretToken: "[redacted]", count: 1 });
+    });
+
     it("404s on an unknown run id", async () => {
       h.db.select = mock(() => fluentSelect([]));
       await expect(
@@ -1294,5 +1428,137 @@ describe("automation mutations declare their signal via meta.emits", () => {
     expect(
       payloadOf({ procedure: "toggleAutomation", input: { id: "a2" }, output: {} }),
     ).toEqual({ action: "updated", automationId: "a2" });
+  });
+});
+
+// ─── Outcome targets: save-time RLAC, warnings, catalogue ────────────────
+
+describe("outcome targets", () => {
+  const OUTCOME_ID = "healthcheck.system_becomes_unhealthy";
+  const makeTargets = (readable?: ReadonlySet<string>) => {
+    const outcomeRegistry = createOutcomeRegistry();
+    outcomeRegistry.register(
+      {
+        id: "system_becomes_unhealthy",
+        shape: "state",
+        domain: "health",
+        label: "System becomes unhealthy",
+        conditionLabel: "System is unhealthy",
+        entityKind: "health",
+        targetDimensions: ["systems", "groups", "environments", "teams"],
+        holds: ({ state }) => state.status === "unhealthy",
+        anchor: ({ entityId }) => ({ systemIds: [entityId] }),
+        instancesFor: async ({ systemIds }) => [...systemIds],
+      },
+      { pluginId: "healthcheck" },
+    );
+    const providers = Object.values(sampleCatalog({ readable }));
+    return {
+      outcomeRegistry,
+      targetRegistry: {
+        ...lookupOf(providers),
+        hasProviders: () => true,
+        getProviders: () => providers,
+      },
+    };
+  };
+  const definition = (target: object): AutomationDefinition =>
+    ({
+      ...sampleDefinition,
+      triggers: [{ event: OUTCOME_ID, target }],
+    }) as AutomationDefinition;
+
+  it("validateDefinition reports an unreadable and an unknown target id with paths, and a warning", async () => {
+    const h = makeRouter({ targets: makeTargets(new Set(["g_pay", "s1", "s2", "s3"])) });
+    const res = await call(
+      h.router.validateDefinition,
+      { definition: definition({ groups: ["g_pay", "g_web", "g_gone"] }) },
+      { context: h.context },
+    );
+    expect(res.valid).toBe(false);
+    expect(res.errors.map((e) => e.path.join(".")).toSorted()).toEqual([
+      "triggers.0.target.groups.1",
+      "triggers.0.target.groups.2",
+    ]);
+    const open = makeRouter({ targets: makeTargets() });
+    const empty = await call(
+      open.router.validateDefinition,
+      { definition: definition({ environments: ["e_stage"], exclude: { systems: ["s2", "s6"] } }) },
+      { context: open.context },
+    );
+    expect(empty.valid).toBe(true);
+    expect(empty.warnings?.[0]?.message).toContain("matches no systems");
+  });
+
+  it("createAutomation refuses a target the caller cannot read, and saves a readable one", async () => {
+    const h = makeRouter({ targets: makeTargets(new Set(["g_pay", "s1", "s2", "s3"])) });
+    await expect(
+      call(
+        h.router.createAutomation,
+        { name: "x", status: "enabled", definition: definition({ groups: ["g_web"] }), runAs: "app-test" },
+        { context: h.context },
+      ),
+    ).rejects.toThrow(/cannot read group "g_web"/);
+    const created = await call(
+      h.router.createAutomation,
+      { name: "y", status: "enabled", definition: definition({ groups: ["g_pay"] }), runAs: "app-test" },
+      { context: h.context },
+    );
+    expect(created.name).toBe("y");
+  });
+
+  it("updateAutomation tolerates a stored id deleted since, but not a new unknown or unreadable one", async () => {
+    const h = makeRouter({ targets: makeTargets(new Set(["g_pay", "s1", "s2", "s3"])) });
+    const stored = await h.automationStore.create({
+      name: "z",
+      status: "enabled",
+      definition: definition({ groups: ["g_pay", "g_gone"] }),
+      runAs: "app-test",
+    });
+    const kept = await call(
+      h.router.updateAutomation,
+      { id: stored.id, definition: { ...definition({ groups: ["g_pay", "g_gone"] }), name: "renamed" } },
+      { context: h.context },
+    );
+    expect(kept.definition.name).toBe("renamed");
+    await expect(
+      call(
+        h.router.updateAutomation,
+        { id: stored.id, definition: definition({ groups: ["g_pay", "g_other_gone"] }) },
+        { context: h.context },
+      ),
+    ).rejects.toThrow(/Unknown group "g_other_gone"/);
+    await expect(
+      call(
+        h.router.updateAutomation,
+        { id: stored.id, definition: definition({ groups: ["g_web"] }) },
+        { context: h.context },
+      ),
+    ).rejects.toThrow(/cannot read group "g_web"/);
+  });
+
+  it("listTriggers flags an outcome trigger's aggregate and heldSince support", async () => {
+    const h = makeRouter({ targets: makeTargets() });
+    const res = await call(h.router.listTriggers, undefined, { context: h.context });
+    const outcome = res.items.find((t) => t.qualifiedId === OUTCOME_ID)?.outcome;
+    expect(outcome).toMatchObject({ supportsAggregate: true, supportsHeldSince: false });
+    expect(res.items.find((t) => t.qualifiedId === "test.incident.created")?.outcome).toBeUndefined();
+  });
+
+  it("listOutcomes serves the outcome with trigger, condition and behaviours", async () => {
+    const h = makeRouter({ targets: makeTargets() });
+    const res = await call(h.router.listOutcomes, undefined, { context: h.context });
+    expect(res.items).toEqual([
+      expect.objectContaining({
+        qualifiedId: OUTCOME_ID,
+        label: "System becomes unhealthy",
+        conditionLabel: "System is unhealthy",
+        conditionOnly: false,
+        condition: true,
+        behaviors: ["each", "first", "all"],
+        supportsAggregate: true,
+        supportsHeldSince: false,
+      }),
+    ]);
   });
 });

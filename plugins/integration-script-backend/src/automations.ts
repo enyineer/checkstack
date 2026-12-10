@@ -110,29 +110,64 @@ export const shellRunConfigSchema = z.object({
   script: configString({
     "x-editor-types": ["shell"],
     "x-script-testable": true,
+    "x-help": {
+      summary: "The Bash commands to run. A non-zero exit code fails the step.",
+      details:
+        "{{ }} templates are NOT filled in here. Read run data from $CHECKSTACK_* variables instead: type $ for the list. Output is captured for later steps as artifacts.<actionId>.shell_result.stdout.",
+      example: 'echo "Restarting $CHECKSTACK_TRIGGER_PAYLOAD_SYSTEMID"',
+    },
   })
     .max(1_000_000)
     .describe("Bash script to execute"),
-  env: z
-    .record(z.string().max(128), configString({}).max(65_536))
-    .refine((value) => Object.keys(value).length <= 200, {
-      message: "At most 200 environment variables are allowed",
-    })
+  env: withConfigMeta(
+    z
+      .record(z.string().max(128), configString({}).max(65_536))
+      .refine((value) => Object.keys(value).length <= 200, {
+        message: "At most 200 environment variables are allowed",
+      }),
+    {
+      "x-help": {
+        summary: "Extra variables the script can read, as a JSON object of names and values.",
+        details:
+          "Unlike the script itself, values here DO accept {{ }} templates, which makes this the place to hand a computed value to the script. Use the secret mapping below for passwords and tokens, never this field.",
+        example: '{ "TARGET_HOST": "{{ trigger.payload.systemName }}.internal" }',
+      },
+    },
+  )
     .optional()
     .describe(
       "Extra environment variables — keys must be uppercase shell-safe identifiers.",
     ),
-  secretEnv: withConfigMeta(secretEnvMappingSchema, { "x-secret-env": true })
+  secretEnv: withConfigMeta(secretEnvMappingSchema, {
+    "x-secret-env": true,
+    "x-help": {
+      summary: "Gives the script only the secrets it needs, as environment variables.",
+      details:
+        "Choose a variable name and a secret from Settings. The value exists for this run only and is replaced by **** if the script prints it.",
+      example: "API_TOKEN -> deploy_token, read as $API_TOKEN",
+    },
+  })
     .optional()
     .describe(
       "Map environment variables to secrets. Pick a secret by name; its value is injected as $<ENV_NAME> for this run only. Secret values are masked out of the captured output.",
     ),
-  workingDirectory: z
-    .string()
+  workingDirectory: configString({
+    "x-help": {
+      summary: "The folder the script starts in. Leave empty for a fresh temporary folder.",
+      details:
+        "Use an absolute path. The folder must exist on the machine that runs the script.",
+      example: "/opt/deploy",
+    },
+  })
     .max(4096)
     .optional()
     .describe("Working directory for script execution"),
-  timeout: configNumber({})
+  timeout: configNumber({
+    "x-help": {
+      summary: "How long the script may run, in milliseconds, before it is stopped and the step fails.",
+      example: "60000",
+    },
+  })
     .min(1000)
     .max(300_000)
     .default(30_000)
@@ -322,17 +357,36 @@ export const scriptRunConfigSchema = z.object({
   script: configString({
     "x-editor-types": ["typescript"],
     "x-script-testable": true,
+    "x-help": {
+      summary: "A module whose default export receives context and returns a result.",
+      details:
+        "Read run data from context.trigger.payload and context.artifacts; {{ }} templates are NOT filled in here. Later steps read the return value as artifacts.<actionId>.script_result.result.",
+      example: "export default async (context) => ({ id: context.trigger.payload.systemId })",
+    },
   })
     .max(1_000_000)
     .describe(
     "TypeScript/JavaScript module to execute. Default-export an async function that receives `context` and returns a JSON-serialisable value (e.g. `{ id }`). The Monaco editor for this field consumes `generateAutomationContextTypes` from `@checkstack/automation-frontend` so `context.trigger.payload` is typed as a discriminated union over the automation's subscribed triggers.",
   ),
-  secretEnv: withConfigMeta(secretEnvMappingSchema, { "x-secret-env": true })
+  secretEnv: withConfigMeta(secretEnvMappingSchema, {
+    "x-secret-env": true,
+    "x-help": {
+      summary: "Gives the script only the secrets it needs, as environment variables.",
+      details:
+        "Choose a variable name and a secret from Settings. The value exists for this run only and is replaced by **** if it appears in the output or the return value.",
+      example: "API_TOKEN -> deploy_token, read as process.env.API_TOKEN",
+    },
+  })
     .optional()
     .describe(
       "Map environment variables to secrets. Pick a secret by name; its value is injected as `process.env.<ENV_NAME>` for this run only. Secret values are masked out of the captured output and the return value.",
     ),
-  timeout: requestTimeoutMs().describe("Maximum execution time in milliseconds"),
+  timeout: withConfigMeta(requestTimeoutMs(), {
+    "x-help": {
+      summary: "How long the script may run, in milliseconds, before it is stopped and the step fails.",
+      example: "15000",
+    },
+  }).describe("Maximum execution time in milliseconds"),
 });
 
 export type ScriptRunConfig = z.infer<typeof scriptRunConfigSchema>;

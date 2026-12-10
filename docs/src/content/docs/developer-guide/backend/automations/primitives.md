@@ -217,7 +217,7 @@ actions:
 
 ### wait_for_trigger
 
-Suspends the run until a matching event arrives, with an optional timeout (max 30 days). `context_key` defaults to the triggering event's context key, so a wait inside an `incident.created` run matches the `incident.resolved` event for the same incident.
+Suspends the run until a matching event arrives, with an optional timeout (max 30 days). `context_key` defaults to the triggering event's context key, so a wait inside an `incident.created` run matches the `incident.resolved` event for the same incident. Any trigger works, hook-backed or entity-driven (an entity change that fires the event, such as `maintenance.updated`, resumes the wait). An outcome id such as `healthcheck.system_recovers` is not an event and is rejected; wait for an outcome with `wait_until` on an outcome condition.
 
 ```yaml
 actions:

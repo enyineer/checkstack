@@ -25,7 +25,12 @@
  */
 import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
-import { configString, Versioned, type Hook } from "@checkstack/backend-api";
+import {
+  configString,
+  Versioned,
+  type Hook,
+  type PlainConfigMeta,
+} from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { InferClient } from "@checkstack/common";
 import {
@@ -233,34 +238,74 @@ export const healthCheckTriggers: TriggerDefinition<unknown, unknown>[] = [
 
 // ─── Action configs ────────────────────────────────────────────────────
 
-const systemField = (description: string) =>
+type FieldHelp = NonNullable<PlainConfigMeta["x-help"]>;
+
+const systemField = ({
+  description,
+  help,
+}: {
+  description: string;
+  help: FieldHelp;
+}) =>
   configString({
     "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
     "x-searchable": true,
+    "x-help": help,
   })
     .min(1)
     .max(200)
     .describe(description)
     .meta({ title: "System" });
 
-const configurationField = (description: string) =>
+const configurationField = ({
+  description,
+  help,
+}: {
+  description: string;
+  help: FieldHelp;
+}) =>
   configString({
     "x-options-resolver": HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER,
     "x-searchable": true,
+    "x-help": help,
   })
     .min(1)
     .max(200)
     .describe(description)
     .meta({ title: "Health check" });
 
+const SYSTEM_HELP: FieldHelp = {
+  summary: "The system the health check is assigned to.",
+  details:
+    "Pick a system, or use a template to act on the system from the event. Together with the health check it names one assignment.",
+  example: "{{ trigger.payload.systemId }}",
+};
+
 const runNowConfigSchema = z.object({
-  systemId: systemField("The system to check"),
-  configurationId: configurationField("The health check to run now"),
+  systemId: systemField({ description: "The system to check", help: SYSTEM_HELP }),
+  configurationId: configurationField({
+    description: "The health check to run now",
+    help: {
+      summary: "The health check to run once, right now.",
+      details:
+        "It must already be assigned to the system above; otherwise the step fails. The run is extra to the normal schedule and covers every environment of the assignment.",
+    },
+  }),
 });
 
 const assignmentToggleConfigSchema = z.object({
-  systemId: systemField("The system the health check is assigned to"),
-  configurationId: configurationField("The assigned health check to switch"),
+  systemId: systemField({
+    description: "The system the health check is assigned to",
+    help: SYSTEM_HELP,
+  }),
+  configurationId: configurationField({
+    description: "The assigned health check to switch",
+    help: {
+      summary: "The assigned health check to pause or resume on this system.",
+      details:
+        "Only this system's assignment changes; the same check on other systems keeps running. It must already be assigned to the system above.",
+    },
+  }),
 });
 
 // ─── Artifact ──────────────────────────────────────────────────────────

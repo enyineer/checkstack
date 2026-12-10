@@ -37,7 +37,12 @@ import {
   defaultActionId,
 } from "./action-helpers";
 import { summarizeAction, withArtifactReference } from "./item-summary";
-import { ItemSheet } from "./ItemSheet";
+import {
+  ItemPanelPortal,
+  SELECTED_ROW_CLASS,
+  useItemPanelItem,
+} from "./ItemPanel";
+import { viaLabelFor } from "./item-panel.logic";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
 import { useActionIssues } from "./editor-validation";
 import { actionKey } from "./validation-visibility";
@@ -120,7 +125,10 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
   const { actions } = useAutomationRegistry();
   const kind = actionKindOf(value);
   const meta = ACTION_KIND_META[kind];
-  const [sheetOpen, setSheetOpen] = React.useState(false);
+  const panel = useItemPanelItem({
+    itemId: `action:${stableId}`,
+    rowId: stableId,
+  });
   const {
     templateProperties,
     variableNodes,
@@ -157,11 +165,16 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
   const { visible: showErrors, touch } = useCardErrorVisibility({
     key: actionKey({ id: stableId }),
   });
-  // Leaving the sheet counts as touching the card.
-  const handleSheetOpenChange = (open: boolean) => {
-    setSheetOpen(open);
-    if (!open) touch();
-  };
+  // Leaving the editor counts as touching the card.
+  const wasSelected = React.useRef(false);
+  React.useEffect(() => {
+    if (wasSelected.current && !panel.selected) touch();
+    wasSelected.current = panel.selected;
+  }, [panel.selected, touch]);
+  const lastStep = path.at(-1);
+  const via = lastStep
+    ? viaLabelFor({ slot: lastStep.slot, whenIndex: lastStep.whenIndex })
+    : undefined;
   // `id` auto-fills on blur, so it isn't a meaningful "advanced was
   // customised" signal; open the metadata disclosure only when the operator
   // set a description or flipped the failure behaviour.
@@ -194,7 +207,10 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         {
           label: "Delete",
           icon: "Trash2",
-          onClick: onDelete,
+          onClick: () => {
+            panel.close();
+            onDelete();
+          },
           variant: "destructive",
         },
       ];
@@ -208,16 +224,17 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         category={meta.label}
         icon={meta.icon}
         enabled={enabledValue}
-        onOpenSheet={() => setSheetOpen(true)}
+        onOpenSheet={panel.open}
         actions={menuItems}
         dragHandleProps={disabled ? undefined : dragHandleProps}
         errors={showErrors ? issues : undefined}
+        className={panel.selected ? SELECTED_ROW_CLASS : undefined}
       />
-      <ItemSheet
-        open={sheetOpen}
-        onOpenChange={handleSheetOpenChange}
+      <ItemPanelPortal
+        item={panel}
         title={title}
         description={meta.label}
+        via={via}
       >
       <div className="space-y-4">
         <ActionBody
@@ -327,7 +344,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           </AccordionItem>
         </Accordion>
       </div>
-      </ItemSheet>
+      </ItemPanelPortal>
     </>
   );
 };

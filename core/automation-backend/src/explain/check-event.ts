@@ -6,11 +6,17 @@ import type {
   ExplanationItem,
   Trigger,
 } from "@checkstack/automation-common";
-import { evaluateCondition } from "../dispatch/condition";
 import { buildInitialScope } from "../dispatch/scope";
 import { deriveTriggerId } from "../dispatch/trigger-subscriber";
 import type { RegisteredTrigger } from "../action-types";
 import { explainFilter } from "./explain-filter";
+import {
+  describeHealthSource,
+  explainCondition,
+  type ExplainClock,
+} from "./explain-condition";
+import type { ExplainStateScope } from "./explain-state";
+import type { OutcomeTriggerExplanation } from "./outcome-explain";
 
 export interface CheckEventArgs {
   definition: AutomationDefinition;
@@ -21,6 +27,17 @@ export interface CheckEventArgs {
   eventAt?: Date;
   filters: FilterRegistry;
   getTrigger: (event: string) => RegisteredTrigger | undefined;
+  /**
+   * Health to evaluate against, read the way dispatch reads it. Only its
+   * `health` is used: pre-run gates never see step outputs.
+   */
+  state?: ExplainStateScope;
+  /**
+   * Outcome triggers, by trigger id: the outcome gate explained step by step
+   * (target -> outcome edge -> behaviour), computed by the caller with the
+   * async reads (`explainOutcomeTrigger`). It replaces the config gate.
+   */
+  outcomeChecks?: ReadonlyMap<string, OutcomeTriggerExplanation>;
 }
 
 /**
@@ -70,12 +87,20 @@ function scopeFor({
   trigger: Trigger;
   args: CheckEventArgs;
 }): Record<string, unknown> {
-  return buildInitialScope({
+  const scope = buildInitialScope({
     triggerId: trigger.id ?? deriveTriggerId(trigger),
     triggerEventId: trigger.event,
     payload: args.payload,
     startedAt: new Date(),
   });
+  // Pre-run gates read live health and outcome-condition snapshots only.
+  const health = args.state?.values.health;
+  const outcomes = args.state?.values.outcomes;
+  return {
+    ...scope,
+    ...(health === undefined ? {} : { health }),
+    ...(outcomes === undefined ? {} : { outcomes }),
+  };
 }
 
 function checkTrigger({
@@ -89,8 +114,13 @@ function checkTrigger({
   const items: ExplanationItem[] = [];
   const registered = args.getTrigger(trigger.event);
   let matched = true;
+  const outcomeCheck = args.outcomeChecks?.get(triggerId);
 
-  if (registered?.evaluateConfig) {
+  if (outcomeCheck) {
+    // Target -> outcome edge -> behaviour, then the filter below.
+    items.push(...outcomeCheck.items);
+    matched = outcomeCheck.matched;
+  } else if (registered?.evaluateConfig) {
     let pass = false;
     let error: string | undefined;
     try {
@@ -160,7 +190,13 @@ function checkTrigger({
     });
   }
 
-  return { triggerId, event: trigger.event, matched, items };
+  return {
+    triggerId,
+    event: trigger.event,
+    matched,
+    items,
+    ...(outcomeCheck ? { outcome: outcomeCheck.outcome } : {}),
+  };
 }
 
 function checkConditions({
@@ -173,33 +209,40 @@ function checkConditions({
   const first = triggers[0];
   if (!first) return [];
   const scope = scopeFor({ trigger: first, args });
+  // Dispatch evaluates a `time` condition at the moment it handles the event:
+  // for a recorded event that is when it happened, otherwise now.
+  const clock: ExplainClock =
+    args.eventAt && (args.source === "last-run" || args.source === "run")
+      ? { now: args.eventAt, label: "the time the event happened" }
+      : { now: new Date(), label: "the current time" };
   return args.definition.conditions.map((condition, index) => {
     const label = `Condition ${index + 1}`;
-    if (typeof condition === "string") {
-      const result = explainFilter({ filter: condition, scope, filters: args.filters });
-      return {
-        kind: "condition" as const,
-        tone: result.passed === true ? ("ok" as const) : ("error" as const),
-        title: result.passed === true ? `${label} holds` : `${label} does not hold`,
-        detail: result.error,
-        clauses: result.clauses,
-      };
-    }
-    try {
-      const passed = evaluateCondition(condition, scope, args.filters);
-      return {
-        kind: "condition" as const,
-        tone: passed ? ("ok" as const) : ("error" as const),
-        title: passed ? `${label} holds` : `${label} does not hold`,
-        detail: passed ? undefined : "A structured condition (all / any / numeric / time / state) is false for this event.",
-      };
-    } catch (error) {
+    const result = explainCondition({
+      condition,
+      scope,
+      filters: args.filters,
+      clock,
+      healthNote: args.state
+        ? describeHealthSource({ source: args.state.source, subject: "check" })
+        : undefined,
+    });
+    if (result.passed === undefined) {
       return {
         kind: "condition" as const,
         tone: "error" as const,
         title: `${label} could not be evaluated`,
-        detail: extractErrorMessage(error),
+        detail: result.error,
+        clauses: result.clauses,
       };
     }
+    return {
+      kind: "condition" as const,
+      tone: result.passed ? ("ok" as const) : ("error" as const),
+      title: result.passed ? `${label} holds` : `${label} does not hold`,
+      detail: result.passed
+        ? undefined
+        : "The parts that do not hold are marked below with the value they actually had.",
+      clauses: result.clauses,
+    };
   });
 }

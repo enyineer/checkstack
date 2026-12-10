@@ -16,7 +16,7 @@
  */
 import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
-import { configString, Versioned } from "@checkstack/backend-api";
+import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
 import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
 import type {
   ActionDefinition,
@@ -84,24 +84,57 @@ const notificationSendConfigSchema = z.object({
   userId: configString({
     "x-options-resolver": AUTH_USER_OPTIONS_RESOLVER,
     "x-searchable": true,
+    "x-help": {
+      summary: "The person who receives the notification.",
+      details:
+        "Pick a user, or switch to a template to notify someone from the event, such as the person who caused it. The value must be a user id, not an email address or a name.",
+      example: "{{ trigger.actor.id }}",
+    },
   })
     .min(1)
     .max(200)
     .describe("The user to notify")
     .meta({ title: "User" }),
   title: z.string().min(1).max(200).describe("Notification title"),
-  body: z.string().min(1).max(10_000).describe("Notification body (supports markdown)"),
-  importance: z
-    .enum(["info", "warning", "critical"])
+  body: configString({
+    "x-help": {
+      summary: "The message text, written in markdown.",
+      details:
+        "Use {{ }} templates to include details from the event so the reader does not have to open Checkstack to understand it.",
+      example: "**{{ trigger.payload.title }}** is now {{ trigger.payload.status }}.",
+    },
+  })
+    .min(1)
+    .max(10_000)
+    .describe("Notification body (supports markdown)"),
+  importance: withConfigMeta(z.enum(["info", "warning", "critical"]), {
+    "x-help": {
+      summary: "How urgent the notification is. Leave empty for info.",
+      details:
+        "Only critical is sent straight away during a user's quiet hours or digest schedule, and only when that user allows critical notifications to bypass them.",
+      example: "warning",
+    },
+  })
     .optional()
     .describe("Severity; defaults to 'info'"),
-  actionLabel: z
-    .string()
+  actionLabel: configString({
+    "x-help": {
+      summary: "Text of a button that opens a link from the notification.",
+      details: "Set it together with the action URL; one without the other shows no button.",
+      example: "Open incident",
+    },
+  })
     .max(100)
     .optional()
     .describe("Optional action button label"),
-  actionUrl: z
-    .string()
+  actionUrl: configString({
+    "x-help": {
+      summary: "Where the button goes, as a full URL.",
+      details:
+        "Usually built with a template from the event. Set it together with the action label; one without the other shows no button.",
+      example: "https://status.example.com/incidents/{{ trigger.payload.incidentId }}",
+    },
+  })
     .max(2048)
     .optional()
     .describe("Optional action button URL"),

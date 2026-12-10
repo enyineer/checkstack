@@ -9,6 +9,7 @@
  */
 import { entityKind } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import type {
   EntityHandle,
@@ -626,5 +627,44 @@ describe("maintenance dry runs", () => {
       windows: [{ maintenanceId: "m-1", after: { status: "completed" } }],
     });
     expect(service.closeMock).not.toHaveBeenCalled();
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("maintenance actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [create, update, addUpdate, setSystem, clearSystem] = createMaintenanceActions({} as never);
+    const cases = [
+      { schema: create!.config.schema, fields: ["systemIds", "startAt", "endAt", "suppressNotifications"] },
+      { schema: update!.config.schema, fields: ["maintenanceId", "systemIds", "startAt", "endAt"] },
+      { schema: addUpdate!.config.schema, fields: ["maintenanceId", "message", "statusChange"] },
+      { schema: setSystem!.config.schema, fields: ["systemId", "durationMinutes", "suppressNotifications"] },
+      { schema: clearSystem!.config.schema, fields: ["systemId"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

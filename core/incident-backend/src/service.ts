@@ -336,6 +336,42 @@ export class IncidentService {
    * rendering) needs nothing else, and fetching titles here would put the
    * titles of not-yet-filtered incidents into memory for no reason.
    */
+  /**
+   * Ids of the OPEN (not resolved) incidents attached to any of these systems,
+   * in one set-based query. Powers the automation outcome condition "System
+   * has an open incident".
+   */
+  async listOpenIncidentIdsForSystems(
+    systemIds: ReadonlyArray<string>,
+  ): Promise<string[]> {
+    if (systemIds.length === 0) return [];
+    const rows = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .selectDistinct({ id: incidents.id })
+        .from(incidents)
+        .innerJoin(incidentSystems, eq(incidentSystems.incidentId, incidents.id))
+        .where(
+          and(
+            inArray(incidentSystems.systemId, [...new Set(systemIds)]),
+            ne(incidents.status, "resolved"),
+          ),
+        ),
+    );
+    return rows.map((row) => row.id);
+  }
+
+  /** When the incident was created (undefined when it does not exist). */
+  async getIncidentCreatedAt(id: string): Promise<Date | undefined> {
+    const [row] = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .select({ createdAt: incidents.createdAt })
+        .from(incidents)
+        .where(eq(incidents.id, id))
+        .limit(1),
+    );
+    return row?.createdAt;
+  }
+
   async findExistingIncidentIds(ids: string[]): Promise<string[]> {
     if (ids.length === 0) return [];
 
