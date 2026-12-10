@@ -189,9 +189,8 @@ Platform frontends follow the same direction. Two patterns cover every case:
 
 ```tsx
 // catalog-frontend: supply data to a platform-owned slot
-createSlotExtension(StatusPageScopeSourceSlot, {
-  id: "catalog.status-page-scope-source",
-  component: () => null,
+ext.metadata(StatusPageScopeSourceSlot, {
+  id: "status-page-scope-source", // becomes "catalog.status-page-scope-source"
   metadata: { loadScopeOptions: loadCatalogStatusPageScope },
 }),
 ```

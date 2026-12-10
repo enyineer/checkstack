@@ -10,8 +10,10 @@ import {
   defineTourContribution,
   defineTourStepContribution,
 } from "../core/tips-common/src/tour.ts";
-import { tourChaptersExtension } from "../core/tips-common/src/tour-slot.ts";
-import type { FrontendPlugin } from "../core/frontend-api/src/plugin.ts";
+import {
+  createFrontendPlugin,
+  type FrontendPlugin,
+} from "../core/frontend-api/src/plugin.ts";
 import { auditTour, extractSourceAnchors } from "./check-tour.logic.ts";
 import { z } from "zod";
 import { proc } from "../core/common/src/index.ts";
@@ -64,20 +66,17 @@ function chapterFor({ anchor }: { anchor?: string }) {
 }
 
 function pluginWith({ anchor, exempt = [] }: { anchor?: string; exempt?: never[] }): FrontendPlugin {
-  return {
+  return createFrontendPlugin({
     metadata,
     routes: [
       { route: routes.routes.list, element: null },
       { route: routes.routes.extra, element: null },
       { route: routes.routes.hidden, element: null },
     ],
-    extensions: [
-      tourChaptersExtension({
-        id: "demo.tour",
-        contribution: defineTourContribution({ chapters: [chapterFor({ anchor })], exempt }),
-      }),
-    ],
-  } as unknown as FrontendPlugin;
+    tour: {
+      contribution: defineTourContribution({ chapters: [chapterFor({ anchor })], exempt }),
+    },
+  });
 }
 
 describe("auditTour", () => {
@@ -168,23 +167,20 @@ describe("auditTour: contributed steps", () => {
     chapters: ReturnType<typeof defineTourChapter>[];
     steps: ReturnType<typeof stepFor>[];
   }) =>
-    ({
+    createFrontendPlugin({
       metadata,
       routes: [
         { route: routes.routes.list, element: null },
         { route: routes.routes.extra, element: null },
         { route: routes.routes.hidden, element: null },
       ],
-      extensions: [
-        tourChaptersExtension({
-          id: "demo.tour",
-          contribution: defineTourContribution({
-            chapters: [chapterFor({}), ...chapters],
-            steps,
-          }),
+      tour: {
+        contribution: defineTourContribution({
+          chapters: [chapterFor({}), ...chapters],
+          steps,
         }),
-      ],
-    }) as unknown as FrontendPlugin;
+      },
+    });
   const exemptions = { "demo.extra": "A plain list with nothing to explain." };
   const kinds = (plugin: FrontendPlugin) =>
     auditTour({ plugins: [plugin], sourceAnchors: [], exemptions }).map((g) => g.kind);

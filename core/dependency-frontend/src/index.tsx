@@ -2,7 +2,7 @@ import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
 import { buildDependencyAutomationResolvers } from "./automation-options-resolvers";
 import {
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
 } from "@checkstack/frontend-api";
 import { GitBranch } from "lucide-react";
 import {
@@ -18,8 +18,10 @@ import {
 import { DependencyBadge } from "./components/DependencyBadge";
 import { dependencySystemHubExtensions } from "./system-hub";
 import { CatalogBrowseDependencyDataFiller } from "./components/CatalogBrowseDependencyDataFiller";
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { dependencyTourContribution } from "@checkstack/dependency-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -38,16 +40,14 @@ export default createFrontendPlugin({
       nav: { icon: GitBranch },
     },
   ],
-  apis: [],
+  tour: { contribution: dependencyTourContribution },
   extensions: [
-    tourChaptersExtension({ id: "dependency.tour", contribution: dependencyTourContribution }),
-    createSlotExtension(AutomationOptionsResolverSlot, {
-      id: "dependency.automation-options-resolvers",
-      component: () => null,
+    ext.metadata(AutomationOptionsResolverSlot, {
+      id: "automation-options-resolvers",
       metadata: { buildResolvers: buildDependencyAutomationResolvers },
     }),
-    createSlotExtension(SystemStateBadgesSlot, {
-      id: "dependency.system-state-badge",
+    ext.slot(SystemStateBadgesSlot, {
+      id: "system-state-badge",
       component: DependencyBadge,
     }),
     // Eager filler for catalog's browse-view data boundary: wraps the whole
@@ -55,8 +55,8 @@ export default createFrontendPlugin({
     // reads bulk dependency warnings from context instead of fetching per row
     // (fixes the browse N+1). Eager (not lazy) so the provider is in place
     // before the first row renders and no badge falls back to its singular RPC.
-    createSlotExtension(CatalogBrowseDataBoundarySlot, {
-      id: "dependency.catalog.browse-dependency-data",
+    ext.slot(CatalogBrowseDataBoundarySlot, {
+      id: "catalog.browse-dependency-data",
       component: CatalogBrowseDependencyDataFiller,
     }),
     // System hub: Dependencies tab (inline editor for managers) and the

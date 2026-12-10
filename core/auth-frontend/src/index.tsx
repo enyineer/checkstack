@@ -4,10 +4,9 @@ import {
   ApiRef,
   accessApiRef,
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
   TopBarActionsSlot,
   UserMenuItemsSlot,
-  ShellHeadlessSlot,
 } from "@checkstack/frontend-api";
 import {
   LoginPage,
@@ -45,8 +44,9 @@ import {
 import { resolveRoute, isAccessRuleSatisfied } from "@checkstack/common";
 import { OnboardingCheck } from "./components/OnboardingCheck";
 import { safeReturnPath } from "./components/return-to.logic";
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { authTourContribution } from "@checkstack/auth-common";
+
+const ext = extensionScope(pluginMetadata);
 
 /**
  * BetterAuthApi wraps only better-auth client methods.
@@ -215,6 +215,7 @@ export type {
   UseManageableResourcesParams,
   UseManageableResourcesResult,
 } from "./hooks/useManageableResources";
+
 export { selectManageable } from "./lib/selectManageable";
 
 // Re-export SessionProvider for App.tsx to wrap the component tree
@@ -343,32 +344,31 @@ export const authPlugin = createFrontendPlugin({
       { descriptor: signInSettingsPage, sectionLayout: "tabs" },
     ],
   },
+  tour: { contribution: authTourContribution },
   extensions: [
-    tourChaptersExtension({ id: "auth.tour", contribution: authTourContribution }),
-    createSlotExtension(AutomationOptionsResolverSlot, {
-      id: "auth.automation-options-resolvers",
-      component: () => null,
+    ext.metadata(AutomationOptionsResolverSlot, {
+      id: "automation-options-resolvers",
       metadata: { buildResolvers: buildAuthAutomationResolvers },
     }),
-    createSlotExtension(TopBarActionsSlot, {
-      id: "auth.topbar.account",
+    ext.slot(TopBarActionsSlot, {
+      id: "topbar.account",
       metadata: { position: "account" },
       component: LoginNavbarAction,
     }),
     // Account menu order: Settings 10, Help 40, About 50, Sign out 100.
-    createSlotExtension(UserMenuItemsSlot, {
-      id: "auth.user-menu.settings",
+    ext.slot(UserMenuItemsSlot, {
+      id: "user-menu.settings",
       metadata: { priority: 10 },
       component: SettingsMenuItem,
     }),
-    createSlotExtension(UserMenuItemsSlot, {
-      id: "auth.user-menu.logout",
+    ext.slot(UserMenuItemsSlot, {
+      id: "user-menu.logout",
       // Sign out is the terminal action, so it is pinned last.
       metadata: { priority: 100 },
       component: LogoutMenuItem,
     }),
-    createSlotExtension(ShellHeadlessSlot, {
-      id: "auth.onboarding-guard",
+    ext.headless({
+      id: "onboarding-guard",
       component: OnboardingCheck,
     }),
   ],

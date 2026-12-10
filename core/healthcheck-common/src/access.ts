@@ -51,7 +51,7 @@ export const healthCheckStatusRule = defineAccessRule(pluginMetadata, {
   resource: "healthcheck.status",
   level: "read",
   description: "View Health Check Status",
-  label: "Health check",
+  label: "Health check status",
 });
 
 /** Rules by name, for `proc({ access: [...] })`. */

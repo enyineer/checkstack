@@ -1,4 +1,4 @@
-import { createSlotExtension, usePluginClient } from "@checkstack/frontend-api";
+import { extensionScope, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
   SystemTabIds,
@@ -10,7 +10,11 @@ import {
   DashboardsApi,
   dashboardsAccess,
   dashboardsRoutes,
+  pluginMetadata,
 } from "@checkstack/dashboards-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /** Dashboards tab badge: same query (and key) the tab body issues. */
 function useDashboardsTabState({
@@ -27,8 +31,8 @@ function useDashboardsTabState({
 
 /** Every system hub contribution of the dashboards plugin. */
 export const dashboardsSystemHubExtensions = [
-  createSlotExtension(SystemTabsSlot, {
-    id: "dashboards.system-tab.dashboards",
+  ext.slot(SystemTabsSlot, {
+    id: "system-tab.dashboards",
     load: () =>
       import("./components/SystemDashboardsCard").then((m) => ({
         default: m.SystemDashboardsCard,

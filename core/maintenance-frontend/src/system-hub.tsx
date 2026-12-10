@@ -1,7 +1,7 @@
 import { useAllMaintenances } from "./use-all-maintenances";
 import {
   accessApiRef,
-  createSlotExtension,
+  extensionScope,
   useApi,
 } from "@checkstack/frontend-api";
 import {
@@ -14,7 +14,7 @@ import {
   type SystemTabState,
   type SystemTabStateInput,
 } from "@checkstack/catalog-common";
-import { maintenanceAccess } from "@checkstack/maintenance-common";
+import { pluginMetadata, maintenanceAccess } from "@checkstack/maintenance-common";
 import { MaintenanceApi } from "./api";
 import {
   maintenanceSectionState,
@@ -22,6 +22,9 @@ import {
   scheduleMaintenanceHref,
   systemMaintenancesQueryInput,
 } from "./system-hub.logic";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /** Section badge: the same query (and key) the section body issues. */
 function useMaintenanceSectionState({
@@ -71,8 +74,8 @@ function useScheduleMaintenanceAction({
 
 /** Every system hub contribution of the maintenance plugin. */
 export const maintenanceSystemHubExtensions = [
-  createSlotExtension(SystemTabSectionsSlot, {
-    id: "maintenance.system-tab-section.maintenance",
+  ext.slot(SystemTabSectionsSlot, {
+    id: "system-tab-section.maintenance",
     load: () =>
       import("./components/SystemMaintenanceSection").then((m) => ({
         default: m.SystemMaintenanceSection,
@@ -85,9 +88,8 @@ export const maintenanceSystemHubExtensions = [
       useSectionState: useMaintenanceSectionState,
     },
   }),
-  createSlotExtension(SystemActionsSlot, {
-    id: "maintenance.system-action.open-maintenance",
-    component: () => null,
+  ext.metadata(SystemActionsSlot, {
+    id: "system-action.open-maintenance",
     metadata: {
       placement: "primary",
       priority: 90,
@@ -95,9 +97,8 @@ export const maintenanceSystemHubExtensions = [
       useAction: useOpenMaintenanceAction,
     },
   }),
-  createSlotExtension(SystemActionsSlot, {
-    id: "maintenance.system-action.schedule",
-    component: () => null,
+  ext.metadata(SystemActionsSlot, {
+    id: "system-action.schedule",
     metadata: {
       placement: "menu",
       priority: 20,

@@ -1,6 +1,6 @@
 import {
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
   TopBarActionsSlot,
 } from "@checkstack/frontend-api";
 import {
@@ -14,18 +14,20 @@ import { Bell, Send } from "lucide-react";
 import { NotificationBell } from "./components/NotificationBell";
 import {
   FIRST_STEPS_CHAPTER_ID,
-  tourChaptersExtension,
 } from "@checkstack/tips-common";
 import { useHasConnectedChannel } from "./first-steps-done";
 import { notificationTourContribution } from "@checkstack/notification-common";
 
-// Plugin-extensible kind registry — domain frontends call `registerSubjectKind`
-// at module load to bind their kinds (e.g., "catalog.system") to icon + label.
+const ext = extensionScope(pluginMetadata);
+
+// Plugin-extensible subject kinds: domain frontends contribute an extension of
+// `SubjectKindSlot` to bind their kinds (e.g., "catalog.system") to icon + label.
 export {
-  registerSubjectKind,
-  getSubjectKindRenderer,
-} from "./components/SubjectKindRegistry";
-export type { SubjectKindRenderer } from "./components/SubjectKindRegistry";
+  SubjectKindSlot,
+  useSubjectKindRenderer,
+  type SubjectKindMetadata,
+  type SubjectKindRenderer,
+} from "./components/SubjectKinds";
 export { NotificationSubjects } from "./components/NotificationSubjects";
 export {
   SubscriptionRow,
@@ -37,16 +39,19 @@ export {
   type NotificationSubscriptionsManagerProps,
 } from "./components/NotificationSubscriptionsManager";
 export {
-  registerSubscriptionSubControls,
-  getSubscriptionSubControls,
+  SubscriptionSubControlsSlot,
+  subscriptionSubControls,
+  useSubscriptionSubControls,
   type SubscriptionSubControlsComponent,
-} from "./components/SubscriptionSubControlsRegistry";
+  type SubscriptionSubControlsMetadata,
+} from "./components/SubscriptionSubControls";
 export {
   BulkSubscriptionStatusProvider,
   useBulkSubscriptionStatusOptional,
   type BulkSubscriptionStatusContextValue,
   type BulkSubscriptionStatusProviderProps,
 } from "./components/BulkSubscriptionStatusProvider";
+
 
 const loadPreferences = () =>
   import("./pages/NotificationSettingsPage").then((m) => ({
@@ -104,16 +109,15 @@ export const notificationPlugin = createFrontendPlugin({
       { descriptor: notificationRoutingSettingsPage, sectionLayout: "tabs" },
     ],
   },
+  tour: {
+    contribution: notificationTourContribution,
+        stepDone: {
+          [`${FIRST_STEPS_CHAPTER_ID}/connect-channel`]: useHasConnectedChannel,
+        },
+  },
   extensions: [
-    tourChaptersExtension({
-      id: "notification.tour",
-      contribution: notificationTourContribution,
-      stepDone: {
-        [`${FIRST_STEPS_CHAPTER_ID}/connect-channel`]: useHasConnectedChannel,
-      },
-    }),
-    createSlotExtension(TopBarActionsSlot, {
-      id: "notification.topbar.bell",
+    ext.slot(TopBarActionsSlot, {
+      id: "topbar.bell",
       metadata: { position: "notifications" },
       component: NotificationBell,
     }),

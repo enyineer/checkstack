@@ -1,6 +1,6 @@
 import {
   accessApiRef,
-  createSlotExtension,
+  extensionScope,
   useApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
@@ -16,8 +16,11 @@ import {
   type SystemTabState,
   type SystemTabStateInput,
 } from "@checkstack/catalog-common";
-import { SloApi, sloAccess, sloRoutes } from "@checkstack/slo-common";
+import { pluginMetadata, SloApi, sloAccess, sloRoutes } from "@checkstack/slo-common";
 import { addSloHref, slosTabState } from "./system-hub.logic";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /** SLOs tab badge: the same query (and key) the tab body issues. */
 function useSlosTabState({ systemId }: SystemTabStateInput): SystemTabState {
@@ -54,8 +57,8 @@ const loadSloPanel = () =>
 
 /** Every system hub contribution of the SLO plugin. */
 export const sloSystemHubExtensions = [
-  createSlotExtension(SystemTabsSlot, {
-    id: "slo.system-tab.slos",
+  ext.slot(SystemTabsSlot, {
+    id: "system-tab.slos",
     load: loadSloPanel,
     metadata: {
       id: SystemTabIds.slos,
@@ -77,8 +80,8 @@ export const sloSystemHubExtensions = [
       }),
     },
   }),
-  createSlotExtension(SystemOverviewCardsSlot, {
-    id: "slo.system-overview.objectives",
+  ext.slot(SystemOverviewCardsSlot, {
+    id: "system-overview.objectives",
     load: loadSloPanel,
     metadata: {
       tabId: SystemTabIds.slos,
@@ -88,9 +91,8 @@ export const sloSystemHubExtensions = [
       readAccess: sloAccess.slo.read,
     },
   }),
-  createSlotExtension(SystemActionsSlot, {
-    id: "slo.system-action.add-slo",
-    component: () => null,
+  ext.metadata(SystemActionsSlot, {
+    id: "system-action.add-slo",
     metadata: {
       placement: "menu",
       priority: 20,

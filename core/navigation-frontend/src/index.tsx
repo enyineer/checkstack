@@ -1,9 +1,8 @@
 import {
   BreadcrumbActionsSlot,
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
   PaletteResultsSlot,
-  ShellHeadlessSlot,
   SidebarTopBandSlot,
 } from "@checkstack/frontend-api";
 import {
@@ -21,6 +20,9 @@ import {
   UserDefaultEnvironmentReporter,
 } from "./components/Headless";
 import { FindabilityRecorder } from "./components/FindabilityRecorder";
+
+const ext = extensionScope(pluginMetadata);
+
 
 export { hrefForTarget, targetForPage } from "./nav-target.logic";
 
@@ -54,29 +56,29 @@ export const navigationPlugin = createFrontendPlugin({
     pages: [{ descriptor: findabilitySettingsPage, sectionLayout: "stack" }],
   },
   extensions: [
-    createSlotExtension(SidebarTopBandSlot, {
-      id: "navigation.sidebar.starred-recent",
+    ext.slot(SidebarTopBandSlot, {
+      id: "sidebar.starred-recent",
       metadata: { priority: 0 },
       component: StarredRecentBand,
     }),
-    createSlotExtension(BreadcrumbActionsSlot, {
-      id: "navigation.breadcrumb.star",
+    ext.slot(BreadcrumbActionsSlot, {
+      id: "breadcrumb.star",
       component: StarToggle,
     }),
-    createSlotExtension(PaletteResultsSlot, {
-      id: "navigation.palette.recent",
+    ext.slot(PaletteResultsSlot, {
+      id: "palette.recent",
       component: RecentPaletteSource,
     }),
-    createSlotExtension(ShellHeadlessSlot, {
-      id: "navigation.shell.recent-recorder",
+    ext.headless({
+      id: "shell.recent-recorder",
       component: RecentVisitRecorder,
     }),
-    createSlotExtension(ShellHeadlessSlot, {
-      id: "navigation.shell.default-environment",
+    ext.headless({
+      id: "shell.default-environment",
       component: UserDefaultEnvironmentReporter,
     }),
-    createSlotExtension(ShellHeadlessSlot, {
-      id: "navigation.shell.findability-recorder",
+    ext.headless({
+      id: "shell.findability-recorder",
       component: FindabilityRecorder,
     }),
   ],

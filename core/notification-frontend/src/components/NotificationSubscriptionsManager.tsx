@@ -51,7 +51,7 @@ export interface NotificationSubscriptionsManagerProps<TResource> {
  * so a row appears for every spec the platform knows about, not just
  * the ones a frontend plugin remembered to wire up. Sub-controls
  * (e.g. anomaly's per-field mute) attach via the
- * `registerSubscriptionSubControls` registry, keyed by specId.
+ * `SubscriptionSubControlsSlot`, keyed by specId.
  */
 export function NotificationSubscriptionsManager<TResource>({
   target,

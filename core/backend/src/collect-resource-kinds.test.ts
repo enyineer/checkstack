@@ -165,4 +165,27 @@ describe("collectResourceKinds", () => {
       "slo.slo",
     ]);
   });
+  it("ignores rules gated only through a parent or marked global", () => {
+    const contract = {
+      listForSystem: proc({
+        access: [
+          { pluginId: "healthcheck", resource: "healthcheck.status", resourceLabel: "Health check" },
+        ],
+        instanceAccess: {
+          parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" },
+        },
+      }),
+      settings: proc({
+        access: [{ pluginId: "healthcheck", resource: "settings" }],
+        instanceAccess: { global: true },
+      }),
+      get: proc({
+        access: [{ pluginId: "healthcheck", resource: "healthcheck", resourceLabel: "Health check" }],
+        instanceAccess: { idParam: "id" },
+      }),
+    };
+    expect(collectResourceKinds([contract]).map((k) => k.resourceType)).toEqual([
+      "healthcheck.healthcheck",
+    ]);
+  });
 });

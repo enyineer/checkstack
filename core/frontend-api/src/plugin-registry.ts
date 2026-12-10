@@ -17,6 +17,7 @@ import type {
 import { buildIaTree, type IaTree } from "./ia-tree";
 import { buildRedirectRules, type RedirectRule } from "./legacy-redirects";
 import { normalizePattern } from "./route-match";
+import { registerMentionRoutes } from "./mentions";
 import {
   setSettingsRegistrySource,
   type RegisteredSettings,
@@ -327,6 +328,9 @@ class PluginRegistry {
     }
 
     for (const route of routes) this.routeMap.set(route.id, route);
+    // The routing half of the plugin's mention providers, so already-written
+    // mentions resolve as soon as the plugin loads (no module-scope call).
+    for (const mention of plugin.mentions ?? []) registerMentionRoutes(mention);
     this.incrementVersion();
   }
 

@@ -1,11 +1,14 @@
-import { createSlotExtension, usePluginClient } from "@checkstack/frontend-api";
+import { extensionScope, usePluginClient } from "@checkstack/frontend-api";
 import {
   SystemTabIds,
   SystemTabSectionsSlot,
   type SystemTabState,
   type SystemTabStateInput,
 } from "@checkstack/catalog-common";
-import { MetricstreamApi, metricstreamAccess } from "@checkstack/metricstream-common";
+import { pluginMetadata, MetricstreamApi, metricstreamAccess } from "@checkstack/metricstream-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /**
  * Section state for the hub's Signals tab: the metrics streams linked to the
@@ -24,8 +27,8 @@ function useMetricsSectionState({
 
 /** The metrics section of the system hub's Signals tab. */
 export const metricstreamSystemHubExtensions = [
-  createSlotExtension(SystemTabSectionsSlot, {
-    id: "metricstream.system-tab-section.metrics",
+  ext.slot(SystemTabSectionsSlot, {
+    id: "system-tab-section.metrics",
     load: () =>
       import("./components/MetricsSystemCard").then((m) => ({
         default: m.MetricsSystemCard,

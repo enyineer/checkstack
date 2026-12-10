@@ -26,6 +26,5 @@ export default createFrontendPlugin({
   settings: {
     pages: [{ descriptor: satelliteSettingsPage, sectionLayout: "stack" }],
   },
-  apis: [],
   extensions: [],
 });

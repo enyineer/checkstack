@@ -1,8 +1,14 @@
-import { memo, type ComponentType } from "react";
+import { memo, useRef, type ComponentType } from "react";
 import type { Extension, SlotContext } from "../plugin";
 import type { SlotDefinition } from "../slots";
 import { useSlotExtensions } from "../use-slot-extensions";
 import { getLazyContribution } from "./LazyContribution";
+import {
+  slotContextUnchanged,
+  warnOnUnstableSlotContext,
+} from "../slot-context";
+
+export { slotContextEquals } from "../slot-context";
 
 /**
  * Render a single extension's UI, handling both contribution kinds: an eager
@@ -44,26 +50,6 @@ export function ExtensionComponent<
 }
 
 /**
- * Shallow equality over a slot context's OWN enumerable values: same key set,
- * `Object.is`-equal values. Slot call sites build the context object inline
- * (`context={{ systemId, ... }}`), so object identity changes every parent
- * render even when nothing meaningful did - comparing the VALUES lets the
- * memoized extension renderer bail out. Exported for the regression test.
- */
-export function slotContextEquals(
-  a: Record<string, unknown> | undefined,
-  b: Record<string, unknown> | undefined,
-): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  const aKeys = Object.keys(a);
-  if (aKeys.length !== Object.keys(b).length) return false;
-  return aKeys.every(
-    (key) => Object.hasOwn(b, key) && Object.is(a[key], b[key]),
-  );
-}
-
-/**
  * Memoized extension renderer used by {@link ExtensionSlot}. A slot mounted
  * per ROW (e.g. the catalog manager's system actions, where every visible row
  * hosts several plugin fillers, each running auth/query hooks) would
@@ -74,18 +60,23 @@ export function slotContextEquals(
  *
  * For the bail-out to work, slot call sites must keep context VALUES
  * referentially stable: primitives are free; memoize arrays/objects/functions
- * (e.g. `visibleSystemIds` via `useMemo`).
+ * (e.g. `visibleSystemIds` via `useMemo`). A per-row slot can instead declare
+ * a `contextKey` (see `createSlot`), which replaces the value comparison with a
+ * comparison of exactly the entries the key names. In development
+ * {@link ExtensionSlot} warns once per slot when a value is rebuilt on every
+ * render.
  */
 const MemoizedExtensionComponent = memo(
   ExtensionComponent,
   (prev, next) =>
     prev.extension === next.extension &&
-    slotContextEquals(
+    slotContextUnchanged({
+      slot: next.extension.slot,
       // The generic context is erased to a props bag at render time (see
       // ExtensionComponent); the comparator reads it the same way.
-      prev.context as Record<string, unknown> | undefined,
-      next.context as Record<string, unknown> | undefined,
-    ),
+      prev: prev.context as Record<string, unknown> | undefined,
+      next: next.context as Record<string, unknown> | undefined,
+    }),
   // React.memo erases ExtensionComponent's generic signature; restore it so
   // call sites keep full slot-context type checking.
 ) as typeof ExtensionComponent;
@@ -123,6 +114,17 @@ export function ExtensionSlot<TSlot extends SlotDefinition<unknown, unknown>>({
   context,
 }: ExtensionSlotProps<TSlot>) {
   const extensions = useSlotExtensions(slot);
+
+  // Development only: remember the previous context so a value rebuilt on every
+  // render (the usual way the memo bail-out silently stops working) is reported.
+  const previousContext = useRef<Record<string, unknown> | undefined>(undefined);
+  const currentContext = context as Record<string, unknown> | undefined;
+  warnOnUnstableSlotContext({
+    slot,
+    prev: previousContext.current,
+    next: currentContext,
+  });
+  previousContext.current = currentContext;
 
   if (extensions.length === 0) {
     return <></>;

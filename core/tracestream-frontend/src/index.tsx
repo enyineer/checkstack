@@ -1,6 +1,6 @@
 import {
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
   IaLandingStatSlot,
 } from "@checkstack/frontend-api";
 import { LogEventDetailSlot } from "@checkstack/logstream-common";
@@ -24,8 +24,10 @@ import { TRACES_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { ViewTraceForLogEvent } from "./components/ViewTraceForLogEvent";
 import { ViewTraceForRun } from "./components/ViewTraceForRun";
 import { tracesDashboardDataSource } from "./dashboards/traces-data-source";
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { tracestreamTourContribution } from "@checkstack/tracestream-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /**
  * Trace stream frontend plugin. Wires the list + detail routes under the
@@ -48,20 +50,20 @@ export default createFrontendPlugin({
   // Cross-plugin "View trace" jumps: tracestream fills the log-event detail and
   // health-check run-detail slots. Each filler gates on a present trace id
   // before querying and self-hides when the id resolves to no readable trace.
+  tour: { contribution: tracestreamTourContribution },
   extensions: [
-    tourChaptersExtension({ id: "tracestream.tour", contribution: tracestreamTourContribution }),
     // The Traces tab of Explore > Signals (multi-stream reads).
     // "N trace streams" on the Explore > Signals landing card.
-    createSlotExtension(IaLandingStatSlot, {
-      id: "tracestream.signals-landing-stat",
+    ext.slot(IaLandingStatSlot, {
+      id: "signals-landing-stat",
       metadata: { routeIds: ["telemetry.signals"] },
       load: () =>
         import("./components/signals/TraceStreamsLandingStat").then((m) => ({
           default: m.TraceStreamsLandingStat,
         })),
     }),
-    createSlotExtension(SignalsExplorerTabSlot, {
-      id: "tracestream.signals-tab",
+    ext.slot(SignalsExplorerTabSlot, {
+      id: "signals-tab",
       metadata: {
         kind: "traces",
         label: "Traces",
@@ -78,21 +80,20 @@ export default createFrontendPlugin({
           default: m.TracesSignalsTab,
         })),
     }),
-    createSlotExtension(LogEventDetailSlot, {
-      id: "tracestream.log-event-view-trace",
+    ext.slot(LogEventDetailSlot, {
+      id: "log-event-view-trace",
       component: ViewTraceForLogEvent,
     }),
-    createSlotExtension(RunDetailExtrasSlot, {
-      id: "tracestream.run-view-trace",
+    ext.slot(RunDetailExtrasSlot, {
+      id: "run-view-trace",
       component: ViewTraceForRun,
     }),
     // Contribute the stream / service / operation dropdown resolvers for the
     // `tracestream` health-check strategy's config + collector fields. The
     // editor reads the metadata; the component is never rendered (metadata-only
     // contribution).
-    createSlotExtension(HealthCheckConfigOptionsResolverSlot, {
-      id: "tracestream.health-config-options-resolvers",
-      component: () => null,
+    ext.metadata(HealthCheckConfigOptionsResolverSlot, {
+      id: "health-config-options-resolvers",
       metadata: {
         strategyId: TRACESTREAM_STRATEGY_ID,
         buildResolvers: buildTracestreamOptionsResolvers,

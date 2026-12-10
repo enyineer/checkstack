@@ -2,7 +2,7 @@ import {
   HomeViewSlot,
   IaLandingStatSlot,
   createFrontendPlugin,
-  createSlotExtension,
+  extensionScope,
 } from "@checkstack/frontend-api";
 import { LayoutDashboard } from "lucide-react";
 import { WallLinkViewSlot } from "@checkstack/triage-common";
@@ -16,8 +16,10 @@ import {
 } from "@checkstack/dashboards-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { builtinVisualizations } from "./visualizations/builtins";
-import { tourChaptersExtension } from "@checkstack/tips-common";
 import { dashboardsTourContribution } from "@checkstack/dashboards-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -73,14 +75,13 @@ export default createFrontendPlugin({
       chrome: "none",
     },
   ],
-  apis: [],
+  tour: { contribution: dashboardsTourContribution },
   extensions: [
-    tourChaptersExtension({ id: "dashboards.tour", contribution: dashboardsTourContribution }),
     // Built-in panel types go through the same slot third-party plugins use.
     ...builtinVisualizations,
     // "N dashboards" on the Explore landing card.
-    createSlotExtension(IaLandingStatSlot, {
-      id: "dashboards.landing-stat",
+    ext.slot(IaLandingStatSlot, {
+      id: "landing-stat",
       metadata: { routeIds: ["dashboards.list"] },
       load: () =>
         import("./components/DashboardsLandingStat").then((m) => ({
@@ -90,16 +91,16 @@ export default createFrontendPlugin({
     // Home's "Dashboard" view: the configurable home dashboard. The triage
     // queue (triage plugin) is the default view; users switch with
     // `/?view=dashboard` or the view switch.
-    createSlotExtension(HomeViewSlot, {
-      id: "dashboards.home-view",
+    ext.slot(HomeViewSlot, {
+      id: "home-view",
       metadata: { id: "dashboard", title: "Dashboard", order: 10 },
       load: () =>
         import("./pages/HomePage").then((m) => ({ default: m.HomePage })),
     }),
     // Wall links to a dashboard: the create dialog's picker and the kiosk
     // renderer of the anonymous wall page (triage owns the slot).
-    createSlotExtension(WallLinkViewSlot, {
-      id: "dashboards.wall-link-view",
+    ext.slot(WallLinkViewSlot, {
+      id: "wall-link-view",
       metadata: {
         view: "dashboard",
         label: "Dashboard",

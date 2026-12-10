@@ -109,17 +109,22 @@ viewability-checked link once the reader opens it.
 The platform owns the contract; the plugin that owns the record type registers a
 provider. No plugin ever imports another.
 
-Register the routing half at module scope, so mentions resolve as soon as the
-plugin loads:
+Declare the routing half in the `mentions` field of `createFrontendPlugin`. The
+registry installs it when the plugin registers, so mentions resolve as soon as
+the plugin loads, and the plugin module needs no import-time call:
 
 ```ts
-import { registerMentionRoutes } from "@checkstack/frontend-api";
-
-registerMentionRoutes({
-  type: "incident", // STABLE - baked into every mention already written
-  displayName: "Incidents",
-  toRoute: ({ id }) =>
-    resolveRoute(incidentRoutes.routes.detail, { incidentId: id }),
+export default createFrontendPlugin({
+  metadata: pluginMetadata,
+  mentions: [
+    {
+      type: "incident", // STABLE - baked into every mention already written
+      displayName: "Incidents",
+      toRoute: ({ id }) =>
+        resolveRoute(incidentRoutes.routes.detail, { incidentId: id }),
+    },
+  ],
+  // routes, extensions...
 });
 ```
 

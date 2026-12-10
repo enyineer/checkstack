@@ -2,8 +2,7 @@ import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
 import { buildCatalogAutomationResolvers } from "./automation-options-resolvers";
 import {
   createFrontendPlugin,
-  createSlotExtension,
-  ShellHeadlessSlot,
+  extensionScope,
   TopBarScopeSlot,
 } from "@checkstack/frontend-api";
 import {
@@ -31,25 +30,14 @@ import { BulkScopeToTeamSystems } from "./components/BulkScopeToTeamSystems";
 import { ScopeSystemToTeamAction } from "./components/ScopeSystemToTeamAction";
 
 import { Server, FolderTree, Boxes } from "lucide-react";
-import { registerSubjectKind } from "@checkstack/notification-frontend";
+import { SubjectKindSlot } from "@checkstack/notification-frontend";
 import {
   FIRST_STEPS_CHAPTER_ID,
-  tourChaptersExtension,
 } from "@checkstack/tips-common";
 import { useHasSystem } from "./first-steps-done";
 import { catalogTourContribution } from "@checkstack/catalog-common";
 
-// Notification subject kinds emitted by catalog (see catalog-common's
-// `createSystemSubject` / `createGroupSubject`). Registered at module load
-// so the notification bell + page render kind-appropriate icons.
-registerSubjectKind(`${pluginMetadata.pluginId}.system`, {
-  label: "System",
-  icon: Server,
-});
-registerSubjectKind(`${pluginMetadata.pluginId}.group`, {
-  label: "Group",
-  icon: FolderTree,
-});
+const ext = extensionScope(pluginMetadata);
 
 const loadSystemHub = () =>
   import("./components/system-hub/SystemHubPage").then((m) => ({
@@ -58,8 +46,6 @@ const loadSystemHub = () =>
 
 export const catalogPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  // No APIs needed - components use usePluginClient() directly
-  apis: [],
   routes: [
     {
       // Systems landing: browse table plus the management mode
@@ -106,19 +92,37 @@ export const catalogPlugin = createFrontendPlugin({
   // Query-aware redirects: the old management page (`?tab=` / `?action=`)
   // and the old per-system incident / maintenance history pages.
   redirects: [...catalogLegacyRedirects],
+  tour: {
+    contribution: catalogTourContribution,
+    stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: useHasSystem },
+  },
   extensions: [
-    tourChaptersExtension({
-      id: "catalog.tour",
-      contribution: catalogTourContribution,
-      stepDone: { [`${FIRST_STEPS_CHAPTER_ID}/add-system`]: useHasSystem },
-    }),
     // System hub: the Automations tab (recent automation runs for the system).
     // Automation is a platform plugin, so catalog fills its own slot with it.
     ...automationSystemHubExtensions,
+    // Notification subject kinds emitted by catalog (see catalog-common's
+    // `createSystemSubject` / `createGroupSubject`), so the notification bell
+    // and page render kind-appropriate icons.
+    ext.metadata(SubjectKindSlot, {
+      id: "subject-kind.system",
+      metadata: {
+        kind: `${pluginMetadata.pluginId}.system`,
+        label: "System",
+        icon: Server,
+      },
+    }),
+    ext.metadata(SubjectKindSlot, {
+      id: "subject-kind.group",
+      metadata: {
+        kind: `${pluginMetadata.pluginId}.group`,
+        label: "Group",
+        icon: FolderTree,
+      },
+    }),
     // The top bar's environment picker (global scope `env`). Catalog owns
     // environments, so the shell takes the picker from this slot.
-    createSlotExtension(TopBarScopeSlot, {
-      id: "catalog.topbar.environment",
+    ext.slot(TopBarScopeSlot, {
+      id: "topbar.environment",
       metadata: { kind: "environment" },
       load: () =>
         import("./components/EnvironmentScopePicker").then((m) => ({
@@ -127,48 +131,45 @@ export const catalogPlugin = createFrontendPlugin({
     }),
     // Reports the organization's default environment. A headless shell filler
     // (not the picker) so kiosk and wall views, which have no top bar, apply it.
-    createSlotExtension(ShellHeadlessSlot, {
-      id: "catalog.shell.default-environment",
+    ext.headless({
+      id: "shell.default-environment",
       component: OrganizationDefaultEnvironmentReporter,
     }),
-    createSlotExtension(AutomationOptionsResolverSlot, {
-      id: "catalog.automation-options-resolvers",
-      component: () => null,
+    ext.metadata(AutomationOptionsResolverSlot, {
+      id: "automation-options-resolvers",
       metadata: { buildResolvers: buildCatalogAutomationResolvers },
     }),
     // Platform surfaces (status page, auth, AI) never import the catalog
     // domain. Catalog wires their generic building blocks into its own slots
     // and supplies its data to their platform-owned slots instead.
-    createSlotExtension(StatusPageScopeSourceSlot, {
-      id: "catalog.status-page-scope-source",
-      component: () => null,
+    ext.metadata(StatusPageScopeSourceSlot, {
+      id: "status-page-scope-source",
       metadata: { loadScopeOptions: loadCatalogStatusPageScope },
     }),
     // Triage (platform) cannot import environments: the wall-link create
     // dialog takes its environment picker from this slot.
-    createSlotExtension(WallLinkEnvironmentPickerSlot, {
-      id: "catalog.wall-link-environment-picker",
+    ext.slot(WallLinkEnvironmentPickerSlot, {
+      id: "wall-link-environment-picker",
       component: WallLinkEnvironmentPicker,
     }),
     // Notification platform: one shared subscription-status query for the whole
     // browse tree (removes the per-bell N+1). Catalog supplies its own targets.
-    createSlotExtension(CatalogBrowseDataBoundarySlot, {
-      id: "catalog.browse-subscription-status",
+    ext.slot(CatalogBrowseDataBoundarySlot, {
+      id: "browse-subscription-status",
       component: BrowseSubscriptionStatusFiller,
     }),
-    createSlotExtension(CatalogSystemBulkActionsSlot, {
-      id: "catalog.system-bulk-scope-to-team",
+    ext.slot(CatalogSystemBulkActionsSlot, {
+      id: "system-bulk-scope-to-team",
       component: BulkScopeToTeamSystems,
     }),
-    createSlotExtension(CatalogSystemActionsSlot, {
-      id: "catalog.system-scope-to-team",
+    ext.slot(CatalogSystemActionsSlot, {
+      id: "system-scope-to-team",
       component: ScopeSystemToTeamAction,
     }),
     // The "Signals" tab is a container: the stream plugins (logs, metrics,
     // traces) each add a section; the tab shows when any of them has content.
-    createSlotExtension(SystemTabsSlot, {
-      id: "catalog.system-tab.signals",
-      component: () => null,
+    ext.metadata(SystemTabsSlot, {
+      id: "system-tab.signals",
       metadata: {
         id: SystemTabIds.signals,
         label: "Signals",
@@ -180,8 +181,8 @@ export const catalogPlugin = createFrontendPlugin({
     // Permission-gated "Assistant memories" button (hidden without
     // ai.memory.read), code-split by the AI plugin's loader. Lives in the
     // hub's Settings tab.
-    createSlotExtension(SystemSettingsSectionsSlot, {
-      id: "catalog.system-settings.ai-memories",
+    ext.slot(SystemSettingsSectionsSlot, {
+      id: "system-settings.ai-memories",
       metadata: { order: 50, title: "Assistant memory" },
       load: () =>
         loadSystemMemoryButton().then(({ default: SystemMemoryButton }) => ({
@@ -257,3 +258,4 @@ export {
   type LinkedStreamsCardProps,
   type LinkedStreamItem,
 } from "./components/LinkedStreamsCard";
+
