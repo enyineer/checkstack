@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   Button,
   Card,
@@ -6,7 +6,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  ConfirmationModal,
+  useConfirm,
 } from "@checkstack/ui";
 import { LogOut, ShieldCheck } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -27,36 +27,52 @@ import { revokeConfirmationMessage } from "./sessions.logic";
  */
 export const MySessionsCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
-  const [pending, setPending] = useState<AccountSession>();
-  const [confirmAll, setConfirmAll] = useState(false);
+  const confirm = useConfirm();
 
   const { data, isLoading } = authClient.listMySessions.useQuery({});
 
   const revokeMutation = authClient.revokeMySession.useMutation({
     toast: { ok: (result) => result.revoked ? "Access revoked" : "That sign-in had already ended", fail: "Failed to revoke access" },
-    onSuccess: (_result, input) => {
-      if (input.kind === "browser" && pending?.current) {
-        // This browser's own session is gone: leave via a full reload so no
-        // cached signed-in state survives.
-        globalThis.location.assign(resolveRoute(authRoutes.routes.login));
-        return;
-      }
-      setPending(undefined);
-    },
-    onError: () => {
-      setPending(undefined);
-    },
   });
 
   const revokeAllMutation = authClient.revokeAllMyOtherSessions.useMutation({
     toast: { ok: ({ revokedBrowserSessions, revokedOAuthClients }) => `Signed out of ${revokedBrowserSessions} other session(s) and ${revokedOAuthClients} app(s)`, fail: "Failed to sign out other sessions" },
-    onSuccess: () => {
-      setConfirmAll(false);
-    },
-    onError: () => {
-      setConfirmAll(false);
-    },
   });
+
+  const requestRevoke = async (session: AccountSession) => {
+    const confirmed = await confirm({
+      title: session.current
+        ? "Sign out of this browser?"
+        : `Revoke ${session.label}?`,
+      description: revokeConfirmationMessage({ session }),
+      confirmLabel: session.current ? "Sign out" : "Revoke",
+      variant: "danger",
+    });
+    if (!confirmed) return;
+    revokeMutation.mutate(
+      { kind: session.kind, id: session.id },
+      {
+        onSuccess: () => {
+          if (session.kind === "browser" && session.current) {
+            // This browser's own session is gone: leave via a full reload so no
+            // cached signed-in state survives.
+            globalThis.location.assign(resolveRoute(authRoutes.routes.login));
+          }
+        },
+      },
+    );
+  };
+
+  const requestRevokeAll = async () => {
+    const confirmed = await confirm({
+      title: "Sign out of all other sessions?",
+      description:
+        "Every other browser session and every connected OAuth / MCP app is signed out immediately, including apps with offline access. This browser stays signed in.",
+      confirmLabel: "Sign out everywhere else",
+      variant: "danger",
+    });
+    if (confirmed) revokeAllMutation.mutate({ includeOAuthClients: true });
+  };
 
   const others = (data?.sessions ?? []).filter((s) => !s.current);
 
@@ -77,7 +93,7 @@ export const MySessionsCard: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setConfirmAll(true)}
+            onClick={() => void requestRevokeAll()}
             disabled={others.length === 0 || revokeAllMutation.isPending}
           >
             <LogOut className="mr-2 h-4 w-4" />
@@ -89,40 +105,12 @@ export const MySessionsCard: React.FC = () => {
         <SessionList
           sessions={data?.sessions}
           isLoading={isLoading}
-          onRevoke={setPending}
-          revokingId={revokeMutation.isPending ? pending?.id : undefined}
+          onRevoke={(session) => void requestRevoke(session)}
+          revokingId={
+            revokeMutation.isPending ? revokeMutation.variables?.id : undefined
+          }
         />
       </CardContent>
-
-      <ConfirmationModal
-        isOpen={!!pending && !revokeMutation.isPending}
-        onClose={() => setPending(undefined)}
-        onConfirm={() =>
-          pending &&
-          revokeMutation.mutate({ kind: pending.kind, id: pending.id })
-        }
-        title={
-          pending?.current
-            ? "Sign out of this browser?"
-            : `Revoke ${pending?.label ?? "access"}?`
-        }
-        message={pending ? revokeConfirmationMessage({ session: pending }) : ""}
-        confirmText={pending?.current ? "Sign out" : "Revoke"}
-        variant="danger"
-      />
-
-      <ConfirmationModal
-        isOpen={confirmAll}
-        onClose={() => setConfirmAll(false)}
-        onConfirm={() =>
-          revokeAllMutation.mutate({ includeOAuthClients: true })
-        }
-        title="Sign out of all other sessions?"
-        message="Every other browser session and every connected OAuth / MCP app is signed out immediately, including apps with offline access. This browser stays signed in."
-        confirmText="Sign out everywhere else"
-        variant="danger"
-        isLoading={revokeAllMutation.isPending}
-      />
     </Card>
   );
 };

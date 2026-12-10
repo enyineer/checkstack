@@ -21,7 +21,7 @@ import {
 import {
   Badge,
   Button,
-  ConfirmationModal,
+  useConfirm,
   Dialog,
   DialogContent,
   DialogTitle,
@@ -73,7 +73,6 @@ export interface DashboardViewProps {
   onSave: (draft: Dashboard) => Promise<void>;
   /** Present when the caller may delete it; called after confirmation. */
   onDelete?: () => void;
-  deleting?: boolean;
   /** Extra toolbar actions (e.g. the home menu). */
   extraActions?: React.ReactNode;
   /** Shown next to the title on the home variant. */
@@ -89,7 +88,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   saving,
   onSave,
   onDelete,
-  deleting,
   extraActions,
   titleBadge,
 }) => {
@@ -137,8 +135,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [widgetPickerOpen, setWidgetPickerOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const confirm = useConfirm();
+  const requestDelete = async () => {
+    const confirmed = await confirm({
+      title: "Delete dashboard?",
+      description: `"${dashboard.title}" and all its panels will be deleted. This cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) onDelete?.();
+  };
+  const requestDiscard = async () => {
+    const confirmed = await confirm({
+      title: "Discard changes?",
+      description: "Your unsaved changes to this dashboard will be lost.",
+      confirmLabel: "Discard",
+      variant: "warning",
+    });
+    if (confirmed) exitEditing();
+  };
 
   const viewPanelId = readUrlState({ params }).viewPanel;
   const viewPanel =
@@ -316,7 +331,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         variant="ghost"
         size="sm"
         className="gap-1.5"
-        onClick={() => (dirty ? setConfirmDiscard(true) : exitEditing())}
+        onClick={() => (dirty ? void requestDiscard() : exitEditing())}
       >
         <X className="h-4 w-4" />
         {dirty ? "Discard" : "Done"}
@@ -491,35 +506,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onDelete
               ? () => {
                   setSettingsOpen(false);
-                  setConfirmDelete(true);
+                  void requestDelete();
                 }
               : undefined
           }
         />
       )}
 
-      <ConfirmationModal
-        isOpen={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        onConfirm={() => onDelete?.()}
-        title="Delete dashboard?"
-        message={`"${dashboard.title}" and all its panels will be deleted. This cannot be undone.`}
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleting}
-      />
-      <ConfirmationModal
-        isOpen={confirmDiscard}
-        onClose={() => setConfirmDiscard(false)}
-        onConfirm={() => {
-          setConfirmDiscard(false);
-          exitEditing();
-        }}
-        title="Discard changes?"
-        message="Your unsaved changes to this dashboard will be lost."
-        confirmText="Discard"
-        variant="warning"
-      />
     </>
   );
 

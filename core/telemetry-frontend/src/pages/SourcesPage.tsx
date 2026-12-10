@@ -11,7 +11,7 @@ import {
   Button,
   Toggle,
   StatusBadge,
-  ConfirmationModal,
+  useConfirm,
   DynamicIcon,
   Skeleton,
   QueryErrorState,
@@ -64,9 +64,7 @@ export function SourcesPage() {
     source: TelemetrySource;
     descriptor: SourceTypeDescriptor;
   } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<TelemetrySource | null>(
-    null,
-  );
+  const confirm = useConfirm();
 
   const {
     data: sourcesData,
@@ -97,10 +95,21 @@ export function SourcesPage() {
   });
   const deleteMutation = client.deleteSource.useMutation({
     toast: { ok: "Source deleted", fail: "Failed to delete source" },
-    onSuccess: () => {
-      setDeleteTarget(null);
-    },
   });
+  const requestDelete = async (source: TelemetrySource) => {
+    const confirmed = await confirm({
+      title: "Delete source",
+      description: (
+        <>
+          Delete <strong>{source.name}</strong>? Checkstack will stop ingesting
+          telemetry from it. This cannot be undone.
+        </>
+      ),
+      confirmLabel: "Delete source",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: source.id });
+  };
 
   const createButton = canCreate ? (
     <Button onClick={() => setAddOpen(true)}>
@@ -254,7 +263,7 @@ export function SourcesPage() {
               variant="ghost"
               size="sm"
               aria-label="Delete source"
-              onClick={() => setDeleteTarget(s)}
+              onClick={() => void requestDelete(s)}
             >
               <Trash2 className="size-4" />
             </Button>
@@ -332,24 +341,6 @@ export function SourcesPage() {
           onOpenChange={(open) => !open && setRotateState(null)}
         />
       )}
-
-      <ConfirmationModal
-        isOpen={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() =>
-          deleteTarget && deleteMutation.mutate({ id: deleteTarget.id })
-        }
-        title="Delete source"
-        message={
-          <>
-            Delete <strong>{deleteTarget?.name}</strong>? Checkstack will stop
-            ingesting telemetry from it. This cannot be undone.
-          </>
-        }
-        confirmText="Delete source"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-      />
     </SettingsPageLayout>
   );
 }

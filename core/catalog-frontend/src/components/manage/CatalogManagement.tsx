@@ -15,7 +15,7 @@ import type { CatalogHealthStatuses } from "@checkstack/catalog-common";
 import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
-  ConfirmationModal,
+  useConfirm,
   LoadingSpinner,
   AccessDenied,
   useToast,
@@ -109,18 +109,25 @@ export const CatalogManagement = ({
     Environment | undefined
   >();
 
-  // Confirmation modal state
-  const [confirmModal, setConfirmModal] = useState<{
-    isOpen: boolean;
+  const confirm = useConfirm();
+  /** Ask for confirmation, then run `onConfirm` (every delete here is "danger"). */
+  const confirmDelete = async ({
+    title,
+    description,
+    onConfirm,
+  }: {
     title: string;
-    message: string;
+    description: string;
     onConfirm: () => void;
-  }>({
-    isOpen: false,
-    title: "",
-    message: "",
-    onConfirm: () => {},
-  });
+  }) => {
+    const confirmed = await confirm({
+      title,
+      description,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) onConfirm();
+  };
 
   // Fetch systems with useQuery
   const {
@@ -251,7 +258,6 @@ export const CatalogManagement = ({
   const deleteSystemMutation = catalogClient.deleteSystem.useMutation({
     toast: { ok: "System deleted successfully", fail: "Failed to delete system" },
     onSuccess: () => {
-      setConfirmModal((prev) => ({ ...prev, isOpen: false }));
       void refetchSystems();
     },
   });
@@ -271,7 +277,6 @@ export const CatalogManagement = ({
   const deleteGroupMutation = catalogClient.deleteGroup.useMutation({
     toast: { ok: "Group deleted successfully", fail: "Failed to delete group" },
     onSuccess: () => {
-      setConfirmModal((prev) => ({ ...prev, isOpen: false }));
       void refetchGroups();
     },
   });
@@ -328,9 +333,6 @@ export const CatalogManagement = ({
 
   const deleteEnvironmentMutation = catalogClient.deleteEnvironment.useMutation({
     toast: { ok: "Environment deleted successfully", fail: "Failed to delete environment" },
-    onSuccess: () => {
-      setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-    },
   });
 
   // System<->environment membership is a full-set replace; the add/remove
@@ -381,10 +383,9 @@ export const CatalogManagement = ({
 
   const handleDeleteSystem = (id: string) => {
     const system = systems.find((s) => s.id === id);
-    setConfirmModal({
-      isOpen: true,
+    void confirmDelete({
       title: "Delete system",
-      message: `Are you sure you want to delete "${system?.name}"? This will remove the system from all groups as well.`,
+      description: `Are you sure you want to delete "${system?.name}"? This will remove the system from all groups as well.`,
       onConfirm: () => deleteSystemMutation.mutate({ id }),
     });
   };
@@ -395,10 +396,9 @@ export const CatalogManagement = ({
       handleDeleteSystem(ids[0]);
       return;
     }
-    setConfirmModal({
-      isOpen: true,
+    void confirmDelete({
       title: `Delete ${ids.length} systems`,
-      message: `Are you sure you want to delete these ${ids.length} systems? This will remove them from all groups as well.`,
+      description: `Are you sure you want to delete these ${ids.length} systems? This will remove them from all groups as well.`,
       onConfirm: () => {
         for (const id of ids) deleteSystemMutation.mutate({ id });
       },
@@ -407,10 +407,9 @@ export const CatalogManagement = ({
 
   const handleDeleteGroup = (id: string) => {
     const group = groups.find((g) => g.id === id);
-    setConfirmModal({
-      isOpen: true,
+    void confirmDelete({
       title: "Delete group",
-      message: `Are you sure you want to delete "${group?.name}"? This action cannot be undone.`,
+      description: `Are you sure you want to delete "${group?.name}"? This action cannot be undone.`,
       onConfirm: () => deleteGroupMutation.mutate({ id }),
     });
   };
@@ -421,10 +420,9 @@ export const CatalogManagement = ({
       handleDeleteGroup(ids[0]);
       return;
     }
-    setConfirmModal({
-      isOpen: true,
+    void confirmDelete({
       title: `Delete ${ids.length} groups`,
-      message: `Are you sure you want to delete these ${ids.length} groups? This action cannot be undone.`,
+      description: `Are you sure you want to delete these ${ids.length} groups? This action cannot be undone.`,
       onConfirm: () => {
         for (const id of ids) deleteGroupMutation.mutate({ id });
       },
@@ -461,10 +459,9 @@ export const CatalogManagement = ({
 
   const handleDeleteEnvironment = (id: string) => {
     const environment = environments.find((e) => e.id === id);
-    setConfirmModal({
-      isOpen: true,
+    void confirmDelete({
       title: "Delete environment",
-      message: `Are you sure you want to delete "${environment?.name}"? This will remove it from all systems.`,
+      description: `Are you sure you want to delete "${environment?.name}"? This will remove it from all systems.`,
       onConfirm: () => deleteEnvironmentMutation.mutate({ environmentId: id }),
     });
   };
@@ -475,10 +472,9 @@ export const CatalogManagement = ({
       handleDeleteEnvironment(ids[0]);
       return;
     }
-    setConfirmModal({
-      isOpen: true,
+    void confirmDelete({
       title: `Delete ${ids.length} environments`,
-      message: `Are you sure you want to delete these ${ids.length} environments? This will remove them from all systems.`,
+      description: `Are you sure you want to delete these ${ids.length} environments? This will remove them from all systems.`,
       onConfirm: () => {
         for (const id of ids) deleteEnvironmentMutation.mutate({ environmentId: id });
       },
@@ -736,16 +732,6 @@ export const CatalogManagement = ({
               }
             : undefined
         }
-      />
-
-      <ConfirmationModal
-        isOpen={confirmModal.isOpen}
-        onClose={() => setConfirmModal({ ...confirmModal, isOpen: false })}
-        onConfirm={confirmModal.onConfirm}
-        title={confirmModal.title}
-        message={confirmModal.message}
-        confirmText="Delete"
-        variant="danger"
       />
     </>
   );

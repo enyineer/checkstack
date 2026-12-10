@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
 import * as realSignalFrontend from "@checkstack/signal-frontend";
-import { ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
 import { scriptPackagesAccess } from "@checkstack/script-packages-common";
 
 // Snapshot the real modules before mocking so they can be restored.
@@ -40,10 +40,12 @@ const MANAGE = ruleId(scriptPackagesAccess.manage);
 function renderPage() {
   return render(
     <ToastProvider>
+<ConfirmProvider>
       <MemoryRouter>
         <ScriptPackagesSettingsPage />
       </MemoryRouter>
-    </ToastProvider>,
+    </ConfirmProvider>
+</ToastProvider>,
   );
 }
 

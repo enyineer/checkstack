@@ -19,7 +19,7 @@ import {
   toastSuccess,
   toastError,
   QueryErrorState,
-  ConfirmationModal,
+  useConfirm,
   SystemMultiSelect,
   Checkbox,
   cn,
@@ -707,7 +707,7 @@ const CustomDomainSection: React.FC<{
 }> = ({ pageId, published, customDomain }) => {
   const client = usePluginClient(StatusPageApi);
   const [input, setInput] = useState(customDomain?.domain ?? "");
-  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const confirm = useConfirm();
   const setMutation = client.setCustomDomain.useMutation({
     toast: {
       ok: "Domain saved. Add the DNS TXT record, then verify.",
@@ -721,7 +721,6 @@ const CustomDomainSection: React.FC<{
     toast: { ok: "Custom domain removed.", fail: "Couldn't remove the domain" },
     onSuccess: () => {
       setInput("");
-      setConfirmRemoveOpen(false);
     },
   });
   const busy =
@@ -735,12 +734,17 @@ const CustomDomainSection: React.FC<{
   const onSet = () => setMutation.mutate({ id: pageId, domain: trimmed });
   const onVerify = () => verifyMutation.mutate({ id: pageId });
   const performRemove = () => removeMutation.mutate({ id: pageId });
-  const onRemove = () => {
+  const onRemove = async () => {
     // A verified domain may be serving real visitors; confirm before pulling
     // it. An unverified domain serves nothing, so remove it without a prompt.
     if (customDomain?.verified) {
-      setConfirmRemoveOpen(true);
-      return;
+      const confirmed = await confirm({
+        title: "Remove custom domain?",
+        description: `Remove ${customDomain.domain}? The page will stop serving on it.`,
+        confirmLabel: "Remove",
+        variant: "danger",
+      });
+      if (!confirmed) return;
     }
     performRemove();
   };
@@ -868,7 +872,7 @@ const CustomDomainSection: React.FC<{
             <Button
               size="sm"
               variant="ghost"
-              onClick={onRemove}
+              onClick={() => void onRemove()}
               disabled={busy}
             >
               Remove
@@ -876,20 +880,6 @@ const CustomDomainSection: React.FC<{
           </div>
         </div>
       )}
-      <ConfirmationModal
-        isOpen={confirmRemoveOpen}
-        onClose={() => setConfirmRemoveOpen(false)}
-        onConfirm={performRemove}
-        title="Remove custom domain?"
-        message={
-          customDomain
-            ? `Remove ${customDomain.domain}? The page will stop serving on it.`
-            : "The page will stop serving on this domain."
-        }
-        confirmText="Remove"
-        variant="danger"
-        isLoading={removeMutation.isPending}
-      />
     </Card>
   );
 };
@@ -1216,7 +1206,7 @@ export const StatusPageBuilderPage: React.FC = () => {
     keepIds: keepSystemIds,
   });
   const [addType, setAddType] = useState("");
-  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const confirm = useConfirm();
   // Empty = publish all environments (backward-compatible default).
   const [publishedEnvironmentIds, setPublishedEnvironmentIds] = useState<
     string[]
@@ -1360,11 +1350,17 @@ export const StatusPageBuilderPage: React.FC = () => {
   }
 
   const leave = () => navigate(resolveRoute(statusPageRoutes.routes.list));
-  const goBack = () => {
+  const goBack = async () => {
     // Guard against losing unsaved edits; clean state leaves immediately.
     if (dirty) {
-      setConfirmDiscardOpen(true);
-      return;
+      const confirmed = await confirm({
+        title: "Discard unsaved changes?",
+        description: "You have unsaved changes. Discard them and leave?",
+        confirmLabel: "Discard",
+        cancelLabel: "Keep editing",
+        variant: "warning",
+      });
+      if (!confirmed) return;
     }
     leave();
   };
@@ -1382,7 +1378,7 @@ export const StatusPageBuilderPage: React.FC = () => {
         }
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={goBack}>
+            <Button variant="ghost" size="sm" onClick={() => void goBack()}>
               <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
             </Button>
             {page.published && (
@@ -1679,19 +1675,6 @@ export const StatusPageBuilderPage: React.FC = () => {
           </div>
         </div>
       </PageLayout>
-      <ConfirmationModal
-        isOpen={confirmDiscardOpen}
-        onClose={() => setConfirmDiscardOpen(false)}
-        onConfirm={() => {
-          setConfirmDiscardOpen(false);
-          leave();
-        }}
-        title="Discard unsaved changes?"
-        message="You have unsaved changes. Discard them and leave?"
-        confirmText="Discard"
-        cancelText="Keep editing"
-        variant="warning"
-      />
     </>
   );
 };

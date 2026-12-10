@@ -50,7 +50,7 @@ import {
   AccordionItem,
   AccordionTrigger,
   AccordionContent,
-  ConfirmationModal,
+  useConfirm,
   usePerformance,
   useInitOnceForKey,
   cn,
@@ -135,7 +135,7 @@ const SettingsContent: React.FC = () => {
   const [name, setName] = React.useState("");
   const [version, setVersion] = React.useState("");
   const [migrateTarget, setMigrateTarget] = React.useState<string>("");
-  const [confirmMigrate, setConfirmMigrate] = React.useState(false);
+  const confirm = useConfirm();
   const [error, setError] = React.useState<string | null>(null);
 
   // Editable Advanced-config state, seeded once from the loader queries.
@@ -307,8 +307,14 @@ const SettingsContent: React.FC = () => {
 
   const handleMigrate = async () => {
     setError(null);
-    setConfirmMigrate(false);
     if (!migrateTarget) return;
+    const confirmed = await confirm({
+      title: "Migrate storage backend",
+      description: `Copy every blob to "${migrateTarget}", verify by content hash, then atomically switch the active backend. Installs are paused until the migration completes. Continue?`,
+      confirmLabel: "Migrate",
+      variant: "warning",
+    });
+    if (!confirmed) return;
     try {
       const res = await migrateMutation.mutateAsync({ target: migrateTarget });
       if (!res.started && res.reason) setError(res.reason);
@@ -826,7 +832,7 @@ const SettingsContent: React.FC = () => {
                     </div>
                     <Button
                       type="button"
-                      onClick={() => setConfirmMigrate(true)}
+                      onClick={() => void handleMigrate()}
                       disabled={
                         !migrateTarget || migrating || migrateMutation.isPending
                       }
@@ -973,17 +979,6 @@ const SettingsContent: React.FC = () => {
         </div>
       </SettingsSection>
       </div>
-
-      <ConfirmationModal
-        isOpen={confirmMigrate}
-        onClose={() => setConfirmMigrate(false)}
-        onConfirm={handleMigrate}
-        title="Migrate storage backend"
-        message={`Copy every blob to "${migrateTarget}", verify by content hash, then atomically switch the active backend. Installs are paused until the migration completes. Continue?`}
-        confirmText="Migrate"
-        variant="warning"
-        isLoading={migrateMutation.isPending}
-      />
     </SettingsPageLayout>
   );
 };

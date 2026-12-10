@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
   Toggle,
-  ConfirmationModal,
+  useConfirm,
 } from "@checkstack/ui";
 import {
   Plus,
@@ -164,12 +164,27 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
     authAccess.teams.manage,
   );
 
-  /** A confirmation the user must accept before a self-revoking change runs. */
-  const [pendingSelfRevoke, setPendingSelfRevoke] = useState<{
+  const confirm = useConfirm();
+  /**
+   * Self-lockout guard: revoking your OWN team's only edit grant cannot be
+   * undone by you afterwards, so it is confirmed rather than instant.
+   */
+  const confirmSelfRevoke = ({
+    teamName,
+    lost,
+  }: {
     teamName: string;
-    apply: () => void;
     lost: "change" | "share";
-  }>();
+  }) =>
+    confirm({
+      title: "Remove your own team's access?",
+      description:
+        lost === "share"
+          ? `${teamName} is the only team of yours that is an Owner of ${subject}. If you continue you will no longer be able to share it with other teams or restore this role yourself. An administrator would have to grant it back.`
+          : `${teamName} is the only team of yours that can edit ${subject}. If you continue you will no longer be able to change it or restore this role yourself. An administrator would have to grant it back.`,
+      confirmLabel: "Remove access",
+      variant: "warning",
+    });
 
   const loading = relationsLoading || teamsLoading;
   // An access-control surface MUST distinguish "failed to load" from "no
@@ -243,7 +258,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
     });
   };
 
-  const handleUpdateRole = (teamId: string, role: TeamRole) => {
+  const handleUpdateRole = async (teamId: string, role: TeamRole) => {
     const apply = () =>
       setAccessMutation.mutate({
         objectType: resourceType,
@@ -264,12 +279,11 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
     if (losesManage || losesShare) {
       const teamName =
         accessList.find((a) => a.teamId === teamId)?.teamName ?? "your team";
-      setPendingSelfRevoke({
+      const confirmed = await confirmSelfRevoke({
         teamName,
-        apply,
         lost: losesManage ? "change" : "share",
       });
-      return;
+      if (!confirmed) return;
     }
     apply();
   };
@@ -282,7 +296,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
     });
   };
 
-  const handleRemoveAccess = (teamId: string) => {
+  const handleRemoveAccess = async (teamId: string) => {
     const apply = () => {
       removeAccessMutation.mutate({
         objectType: resourceType,
@@ -309,12 +323,11 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
     if (losesManage || losesShare) {
       const teamName =
         accessList.find((a) => a.teamId === teamId)?.teamName ?? "your team";
-      setPendingSelfRevoke({
+      const confirmed = await confirmSelfRevoke({
         teamName,
-        apply,
         lost: losesManage ? "change" : "share",
       });
-      return;
+      if (!confirmed) return;
     }
     apply();
   };
@@ -559,25 +572,6 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
           {attachedThingsRuleText()}
         </p>
       )}
-
-      {/* Self-lockout guard: revoking your OWN team's only edit grant cannot be
-          undone by you afterwards, so it is confirmed rather than instant. */}
-      <ConfirmationModal
-        isOpen={!!pendingSelfRevoke}
-        onClose={() => setPendingSelfRevoke(undefined)}
-        onConfirm={() => {
-          pendingSelfRevoke?.apply();
-          setPendingSelfRevoke(undefined);
-        }}
-        title="Remove your own team's access?"
-        message={
-          pendingSelfRevoke?.lost === "share"
-            ? `${pendingSelfRevoke.teamName} is the only team of yours that is an Owner of ${subject}. If you continue you will no longer be able to share it with other teams or restore this role yourself. An administrator would have to grant it back.`
-            : `${pendingSelfRevoke?.teamName ?? "Your team"} is the only team of yours that can edit ${subject}. If you continue you will no longer be able to change it or restore this role yourself. An administrator would have to grant it back.`
-        }
-        confirmText="Remove access"
-        variant="warning"
-      />
     </>
   );
 

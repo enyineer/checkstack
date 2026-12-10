@@ -19,7 +19,7 @@ import { APP_DOC_SLUGS, docsPath, resolveRoute } from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
   Button,
-  ConfirmationModal,
+  useConfirm,
   DataTable,
   EmptyState,
   ListEmptyState,
@@ -105,7 +105,7 @@ const SlosPageContent: React.FC = () => {
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<SloObjective | undefined>();
-  const [deleteId, setDeleteId] = useState<string | undefined>();
+  const confirm = useConfirm();
 
   // ?action=create (command palette, old /slos/config links).
   useEffect(() => {
@@ -120,10 +120,17 @@ const SlosPageContent: React.FC = () => {
 
   const deleteMutation = sloClient.deleteObjective.useMutation({
     toast: { ok: "SLO deleted", fail: "Failed to delete SLO" },
-    onSuccess: () => {
-      setDeleteId(undefined);
-    },
   });
+  const requestDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete SLO",
+      description:
+        "Delete this SLO? Its downtime events and daily snapshots are deleted too. This cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
+  };
 
   const openCreate = () => {
     setEditing(undefined);
@@ -145,7 +152,7 @@ const SlosPageContent: React.FC = () => {
           icon={Trash2}
           label={`Delete SLO for ${row.systemName}`}
           tone="destructive"
-          onClick={() => setDeleteId(row.objective.id)}
+          onClick={() => void requestDelete(row.objective.id)}
         />
       </RowActions>
     ) : null;
@@ -354,18 +361,6 @@ const SlosPageContent: React.FC = () => {
         objective={editing}
         systems={systems}
         onSave={() => setEditorOpen(false)}
-      />
-      <ConfirmationModal
-        isOpen={deleteId !== undefined}
-        onClose={() => setDeleteId(undefined)}
-        title="Delete SLO"
-        message="Delete this SLO? Its downtime events and daily snapshots are deleted too. This cannot be undone."
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={() => {
-          if (deleteId) deleteMutation.mutate({ id: deleteId });
-        }}
-        isLoading={deleteMutation.isPending}
       />
     </PageLayout>
   );

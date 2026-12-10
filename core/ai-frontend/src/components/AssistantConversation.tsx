@@ -18,7 +18,7 @@ import {
   LoadingSpinner,
   EmptyState,
   MarkdownBlock,
-  ConfirmationModal,
+  useConfirm,
   Alert,
   AlertIcon,
   AlertContent,
@@ -397,10 +397,7 @@ export function AssistantConversation({
   const createConversation = ai.createConversation.useMutation();
   const updateConversation = ai.updateConversation.useMutation();
   const archiveConversation = ai.archiveConversation.useMutation();
-  // The conversation queued for the delete (archive) confirmation modal.
-  const [pendingDelete, setPendingDelete] = useState<
-    { id: string; title: string | null } | undefined
-  >();
+  const confirm = useConfirm();
   const [loadId, setLoadId] = useState<string | undefined>(
     initialConversationId,
   );
@@ -469,11 +466,19 @@ export function AssistantConversation({
   // Soft-delete (archive) the confirmed conversation: the row + transcript are
   // retained server-side, the chat just disappears from the list. If the
   // archived chat was the open one, clear the view back to the empty state.
-  const confirmDelete = async () => {
-    const target = pendingDelete;
-    if (!target) return;
+  // Delete = soft archive: the row is retained server-side for abuse
+  // introspection but disappears from the list. Labeled "Delete".
+  const requestDelete = async (target: { id: string; title: string | null }) => {
+    const confirmed = await confirm({
+      title: "Delete chat",
+      description: `Delete "${
+        target.title ?? "Untitled chat"
+      }"? This removes it from your list.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     await archiveConversation.mutateAsync({ id: target.id });
-    setPendingDelete(undefined);
     if (target.id === conversationId) {
       setConversationId(undefined);
       setLoadId(undefined);
@@ -941,7 +946,7 @@ export function AssistantConversation({
           aria-label="Delete chat"
           onClick={() => {
             const current = conversations.find((c) => c.id === conversationId);
-            setPendingDelete({
+            void requestDelete({
               id: conversationId,
               title: current?.title ?? null,
             });
@@ -1004,7 +1009,7 @@ export function AssistantConversation({
                       aria-label="Delete chat"
                       title="Delete"
                       onClick={() =>
-                        setPendingDelete({ id: c.id, title: c.title })
+                        void requestDelete({ id: c.id, title: c.title })
                       }
                       className="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:bg-surface-inset hover:text-destructive focus:opacity-100 group-hover:opacity-100"
                     >
@@ -1018,21 +1023,6 @@ export function AssistantConversation({
           <Card className="flex flex-col overflow-hidden">{chat}</Card>
         </div>
       )}
-
-      {/* Delete = soft archive: the row is retained server-side for abuse
-          introspection but disappears from the list. Labeled "Delete". */}
-      <ConfirmationModal
-        isOpen={Boolean(pendingDelete)}
-        onClose={() => setPendingDelete(undefined)}
-        onConfirm={() => void confirmDelete()}
-        title="Delete chat"
-        message={`Delete "${
-          pendingDelete?.title ?? "Untitled chat"
-        }"? This removes it from your list.`}
-        confirmText="Delete"
-        variant="danger"
-        isLoading={archiveConversation.isPending}
-      />
 
       {/* Skill catalogue: browse every available chat skill WITH its
           description before choosing. */}

@@ -16,7 +16,7 @@ import {
 } from "@checkstack/triage-common";
 import {
   Button,
-  ConfirmationModal,
+  useConfirm,
   CopyableValue,
   Dialog,
   DialogContent,
@@ -436,7 +436,7 @@ function WallLinkTable({
 export function WallLinksSettingsPage(): React.ReactElement {
   const client = usePluginClient(TriageApi);
   const [creating, setCreating] = useState(false);
-  const [revoking, setRevoking] = useState<WallLink>();
+  const confirm = useConfirm();
   const teams = useTeamOptions();
   const [systemNames, setSystemNames] = useState<ReadonlyMap<string, string>>(
     new Map(),
@@ -454,10 +454,16 @@ export function WallLinksSettingsPage(): React.ReactElement {
   const { data, isLoading } = client.listWallLinks.useQuery({});
   const revokeMutation = client.revokeWallLink.useMutation({
     toast: { ok: "Wall link revoked", fail: "Could not revoke the wall link" },
-    onSuccess: () => {
-      setRevoking(undefined);
-    },
   });
+  const requestRevoke = async (link: WallLink) => {
+    const confirmed = await confirm({
+      title: "Revoke this wall link?",
+      description: `The screen using "${link.name}" stops updating within a minute. This cannot be undone.`,
+      confirmLabel: "Revoke link",
+      variant: "danger",
+    });
+    if (confirmed) revokeMutation.mutate({ id: link.id });
+  };
   const links = useMemo(() => sortWallLinks(data?.wallLinks ?? []), [data]);
 
   return (
@@ -477,7 +483,7 @@ export function WallLinksSettingsPage(): React.ReactElement {
             description="Create a link for a lobby or team TV that shows Home's wall screen or one of your dashboards."
           />
         ) : (
-          <WallLinkTable links={links} names={names} onRevoke={setRevoking} />
+          <WallLinkTable links={links} names={names} onRevoke={(link) => void requestRevoke(link)} />
         )}
       </SettingsSection>
       <CreateWallLinkDialog
@@ -485,18 +491,6 @@ export function WallLinksSettingsPage(): React.ReactElement {
         onOpenChange={setCreating}
         teams={teams}
         onSystemNames={mergeNames}
-      />
-      <ConfirmationModal
-        isOpen={revoking !== undefined}
-        onClose={() => setRevoking(undefined)}
-        onConfirm={() => {
-          if (revoking) revokeMutation.mutate({ id: revoking.id });
-        }}
-        title="Revoke this wall link?"
-        message={`The screen using "${revoking?.name ?? ""}" stops updating within a minute. This cannot be undone.`}
-        confirmText="Revoke link"
-        variant="danger"
-        isLoading={revokeMutation.isPending}
       />
     </SettingsPageLayout>
   );

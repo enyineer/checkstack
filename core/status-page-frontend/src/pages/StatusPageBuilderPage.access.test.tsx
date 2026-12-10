@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
 import { statusPageAccess } from "@checkstack/status-page-common";
 
 // Snapshot the real module before mocking so it can be restored.
@@ -51,12 +51,14 @@ function renderPage() {
   return render(
     <QueryClientProvider client={queryClient}>
     <ToastProvider>
+<ConfirmProvider>
       <MemoryRouter initialEntries={["/status-pages/p1"]}>
         <Routes>
           <Route path="/status-pages/:id" element={<StatusPageBuilderPage />} />
         </Routes>
       </MemoryRouter>
-    </ToastProvider>
+    </ConfirmProvider>
+</ToastProvider>
     </QueryClientProvider>,
   );
 }

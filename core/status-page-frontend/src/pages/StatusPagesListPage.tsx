@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  ConfirmationModal,
+  useConfirm,
 } from "@checkstack/ui";
 import { Plus, ExternalLink, Trash2, Pencil } from "lucide-react";
 import {
@@ -73,7 +73,7 @@ export const StatusPagesListPage: React.FC = () => {
   const [slugEdited, setSlugEdited] = useState(false);
   const [teamId, setTeamId] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   const createMutation = client.createStatusPage.useMutation({
     onSuccess: (page) => {
@@ -87,10 +87,16 @@ export const StatusPagesListPage: React.FC = () => {
   });
   const deleteMutation = client.deleteStatusPage.useMutation({
     toast: { ok: "Status page deleted", fail: "Couldn't delete status page" },
-    onSuccess: () => {
-      setDeleteId(null);
-    },
   });
+  const requestDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete status page?",
+      description: "This permanently deletes the page and unpublishes it.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
+  };
 
   const publicHref = (page: StatusPageSummary) =>
     resolveRoute(statusPublicRoutes.routes.page, { slug: page.slug });
@@ -118,7 +124,7 @@ export const StatusPagesListPage: React.FC = () => {
           icon={Trash2}
           label={`Delete ${page.title}`}
           tone="destructive"
-          onClick={() => setDeleteId(page.id)}
+          onClick={() => void requestDelete(page.id)}
         />
       )}
     </RowActions>
@@ -298,17 +304,6 @@ export const StatusPagesListPage: React.FC = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <ConfirmationModal
-        isOpen={deleteId !== null}
-        onClose={() => setDeleteId(null)}
-        title="Delete status page?"
-        message="This permanently deletes the page and unpublishes it."
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-        onConfirm={() => deleteId && deleteMutation.mutate({ id: deleteId })}
-      />
     </PageLayout>
   );
 };

@@ -4,7 +4,7 @@ import { render } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
 import { integrationAccess } from "@checkstack/integration-common";
 
 // Snapshot the real module before mocking so it can be restored.
@@ -33,6 +33,7 @@ const READ = ruleId(integrationAccess.read);
 function renderPage() {
   return render(
     <ToastProvider>
+<ConfirmProvider>
       <MemoryRouter initialEntries={["/integrations/jira"]}>
         <Routes>
           <Route
@@ -41,7 +42,8 @@ function renderPage() {
           />
         </Routes>
       </MemoryRouter>
-    </ToastProvider>,
+    </ConfirmProvider>
+</ToastProvider>,
   );
 }
 

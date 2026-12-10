@@ -36,7 +36,7 @@ import {
   RowAction,
   LoadingSpinner,
   QueryErrorState,
-  ConfirmationModal,
+  useConfirm,
   Accordion,
   AccordionItem,
   AccordionTrigger,
@@ -130,7 +130,7 @@ const AutomationListContent: React.FC = () => {
     systemFilter === undefined
       ? undefined
       : systemFilterLabelFromSearch({ searchParams, systemId: systemFilter });
-  const [deleteId, setDeleteId] = React.useState<string | undefined>();
+  const confirm = useConfirm();
 
   // The loader input depends on the status filter, so the cache key changes
   // when the filter changes. Build the input once and derive the exact oRPC
@@ -204,10 +204,17 @@ const AutomationListContent: React.FC = () => {
   // eslint-disable-next-line checkstack/prefer-gated-mutation -- per-row, gated via useResourceAccess().canAccess(id)
   const deleteMutation = client.deleteAutomation.useMutation({
     toast: { ok: "Automation deleted", fail: "Failed to delete automation" },
-    onSuccess: () => {
-      setDeleteId(undefined);
-    },
   });
+  const requestDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete automation?",
+      description:
+        "This will stop the automation from triggering. Existing run history is preserved.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
+  };
 
   const items = query.data?.items;
   const automations = React.useMemo(() => items ?? [], [items]);
@@ -380,7 +387,7 @@ const AutomationListContent: React.FC = () => {
                 icon={Trash2}
                 label="Delete automation"
                 tone="destructive"
-                onClick={() => setDeleteId(automation.id)}
+                onClick={() => void requestDelete(automation.id)}
               />
             )}
           </RowActions>
@@ -494,7 +501,7 @@ const AutomationListContent: React.FC = () => {
               icon={Trash2}
               label="Delete automation"
               tone="destructive"
-              onClick={() => setDeleteId(automation.id)}
+              onClick={() => void requestDelete(automation.id)}
             />
           )}
         </RowActions>
@@ -616,21 +623,6 @@ const AutomationListContent: React.FC = () => {
           )}
         </CardContent>
       </Card>
-
-      <ConfirmationModal
-        isOpen={deleteId !== undefined}
-        onClose={() => setDeleteId(undefined)}
-        title="Delete automation?"
-        message="This will stop the automation from triggering. Existing run history is preserved."
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-        onConfirm={() => {
-          if (deleteId !== undefined) {
-            deleteMutation.mutate({ id: deleteId });
-          }
-        }}
-      />
     </>
   );
 };

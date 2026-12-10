@@ -8,7 +8,7 @@ import {
 } from "@checkstack/navigation-common";
 import {
   Button,
-  ConfirmationModal,
+  useConfirm,
   EmptyState,
   Label,
   LoadingSpinner,
@@ -61,7 +61,17 @@ function CollectionSection(): React.ReactElement {
   const clear = client.clearFindabilityData.useMutation({
     toast: { ok: (result) => `Deleted ${result.deletedRows} counter row(s)`, fail: "Could not delete the data" },
   });
-  const [confirmClear, setConfirmClear] = useState(false);
+  const confirm = useConfirm();
+  const requestClear = async () => {
+    const confirmed = await confirm({
+      title: "Delete collected data?",
+      description:
+        "Every findability counter is deleted. The settings stay as they are. This cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) clear.mutate({});
+  };
 
   const save = (patch: Partial<FindabilitySettings>) => update.mutate(patch);
   const current = settings.data;
@@ -86,7 +96,7 @@ function CollectionSection(): React.ReactElement {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setConfirmClear(true)}
+          onClick={() => void requestClear()}
           disabled={clear.isPending}
         >
           Delete collected data
@@ -149,19 +159,6 @@ function CollectionSection(): React.ReactElement {
           </SettingRow>
         </div>
       )}
-      <ConfirmationModal
-        isOpen={confirmClear}
-        onClose={() => setConfirmClear(false)}
-        onConfirm={() => {
-          clear.mutate({});
-          setConfirmClear(false);
-        }}
-        title="Delete collected data?"
-        message="Every findability counter is deleted. The settings stay as they are. This cannot be undone."
-        confirmText="Delete"
-        variant="danger"
-        isLoading={clear.isPending}
-      />
     </SettingsSection>
   );
 }

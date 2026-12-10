@@ -35,7 +35,7 @@ import {
   RowActions,
   RowAction,
   Checkbox,
-  ConfirmationModal,
+  useConfirm,
   PageLayout,
   StatusGlyph,
   resolveSystemLabel,
@@ -176,14 +176,11 @@ const IncidentsPageContent: React.FC = () => {
   const [editingIncident, setEditingIncident] = useState<
     IncidentWithSystems | undefined
   >();
-  const [deleteId, setDeleteId] = useState<string | undefined>();
-  const [resolveId, setResolveId] = useState<string | undefined>();
+  const confirm = useConfirm();
 
   // Multi-select for the mass actions. Only ids the user can MANAGE ever
   // enter this set (see selectableIds + toggle handlers below).
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const [bulkResolveOpen, setBulkResolveOpen] = useState(false);
 
   // The list is paginated server-side; the index searches, sorts and selects
   // over the whole set, so it reads every page (no rows are left out).
@@ -289,7 +286,6 @@ const IncidentsPageContent: React.FC = () => {
     toast: { ok: "Incident deleted", fail: "Failed to delete" },
     onSuccess: () => {
       invalidateSystemHealth();
-      setDeleteId(undefined);
     },
   });
 
@@ -297,7 +293,6 @@ const IncidentsPageContent: React.FC = () => {
     toast: { ok: "Incident resolved", fail: "Failed to resolve" },
     onSuccess: () => {
       invalidateSystemHealth();
-      setResolveId(undefined);
     },
   });
 
@@ -310,7 +305,6 @@ const IncidentsPageContent: React.FC = () => {
     onSuccess: () => {
       invalidateSystemHealth();
       setSelectedIds(new Set());
-      setBulkDeleteOpen(false);
     },
   });
 
@@ -323,17 +317,54 @@ const IncidentsPageContent: React.FC = () => {
     onSuccess: () => {
       invalidateSystemHealth();
       setSelectedIds(new Set());
-      setBulkResolveOpen(false);
     },
   });
 
-  const handleBulkDelete = () => {
+  const handleDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete incident",
+      description: "Delete this incident? This cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
+  };
+
+  const handleResolve = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Resolve incident",
+      description: "Mark this incident as resolved?",
+      confirmLabel: "Resolve",
+      variant: "info",
+    });
+    if (confirmed) resolveMutation.mutate({ id });
+  };
+
+  const handleBulkDelete = async () => {
+    const confirmed = await confirm({
+      title: "Delete incidents",
+      description: `Delete ${deletableSelected.length} selected ${
+        deletableSelected.length === 1 ? "incident" : "incidents"
+      }? This cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     const ids = deletableSelected.filter((id) => selectableIds.includes(id));
     if (ids.length === 0) return;
     bulkDeleteMutation.mutate({ ids });
   };
 
-  const handleBulkResolve = () => {
+  const handleBulkResolve = async () => {
+    const confirmed = await confirm({
+      title: "Resolve incidents",
+      description: `Mark ${resolvableSelected.length} selected ${
+        resolvableSelected.length === 1 ? "incident" : "incidents"
+      } as resolved?`,
+      confirmLabel: "Resolve",
+      variant: "info",
+    });
+    if (!confirmed) return;
     if (resolvableSelected.length === 0) return;
     bulkResolveMutation.mutate({ ids: resolvableSelected });
   };
@@ -377,7 +408,7 @@ const IncidentsPageContent: React.FC = () => {
             icon={CheckCircle2}
             label={`Resolve ${incident.title}`}
             tone="success"
-            onClick={() => setResolveId(incident.id)}
+            onClick={() => void handleResolve(incident.id)}
           />
         )}
         {canManageIncident(incident.id) && (
@@ -385,7 +416,7 @@ const IncidentsPageContent: React.FC = () => {
             icon={Trash2}
             label={`Delete ${incident.title}`}
             tone="destructive"
-            onClick={() => setDeleteId(incident.id)}
+            onClick={() => void handleDelete(incident.id)}
           />
         )}
       </RowActions>
@@ -588,7 +619,7 @@ const IncidentsPageContent: React.FC = () => {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setBulkResolveOpen(true)}
+                    onClick={() => void handleBulkResolve()}
                     disabled={resolvableSelected.length === 0}
                   >
                     <CheckCircle2 className="mr-2 h-4 w-4" />
@@ -597,7 +628,7 @@ const IncidentsPageContent: React.FC = () => {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setBulkDeleteOpen(true)}
+                    onClick={() => void handleBulkDelete()}
                     disabled={deletableSelected.length === 0}
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
                   >
@@ -739,54 +770,6 @@ const IncidentsPageContent: React.FC = () => {
         incident={editingIncident}
         systems={systems}
         onSave={() => setEditorOpen(false)}
-      />
-
-      <ConfirmationModal
-        isOpen={!!deleteId}
-        onClose={() => setDeleteId(undefined)}
-        title="Delete incident"
-        message="Delete this incident? This cannot be undone."
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={() => deleteId && deleteMutation.mutate({ id: deleteId })}
-        isLoading={deleteMutation.isPending}
-      />
-
-      <ConfirmationModal
-        isOpen={!!resolveId}
-        onClose={() => setResolveId(undefined)}
-        title="Resolve incident"
-        message="Mark this incident as resolved?"
-        confirmText="Resolve"
-        variant="info"
-        onConfirm={() => resolveId && resolveMutation.mutate({ id: resolveId })}
-        isLoading={resolveMutation.isPending}
-      />
-
-      <ConfirmationModal
-        isOpen={bulkDeleteOpen}
-        onClose={() => setBulkDeleteOpen(false)}
-        title="Delete incidents"
-        message={`Delete ${deletableSelected.length} selected ${
-          deletableSelected.length === 1 ? "incident" : "incidents"
-        }? This cannot be undone.`}
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={handleBulkDelete}
-        isLoading={bulkDeleteMutation.isPending}
-      />
-
-      <ConfirmationModal
-        isOpen={bulkResolveOpen}
-        onClose={() => setBulkResolveOpen(false)}
-        title="Resolve incidents"
-        message={`Mark ${resolvableSelected.length} selected ${
-          resolvableSelected.length === 1 ? "incident" : "incidents"
-        } as resolved?`}
-        confirmText="Resolve"
-        variant="info"
-        onConfirm={handleBulkResolve}
-        isLoading={bulkResolveMutation.isPending}
       />
     </PageLayout>
   );

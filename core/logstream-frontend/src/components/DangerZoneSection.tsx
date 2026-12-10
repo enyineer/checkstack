@@ -1,10 +1,9 @@
 import { resolveRoute } from "@checkstack/common";
-import { useState } from "react";
 import { useNavigate } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
-  ConfirmationModal,
+  useConfirm,
   SettingsSection,
 } from "@checkstack/ui";
 import { Trash2 } from "lucide-react";
@@ -29,7 +28,7 @@ export interface DangerZoneSectionProps {
 export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
   const client = usePluginClient(LogstreamApi);
   const navigate = useNavigate();
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const confirm = useConfirm();
 
   const deleteMutation = client.deleteStream.useGatedMutation({
     toast: { ok: "Stream deleted", fail: "Failed to delete stream" },
@@ -38,6 +37,28 @@ export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
       navigate(resolveRoute(logstreamRoutes.routes.home));
     },
   });
+
+  const requestDelete = async () => {
+    const confirmed = await confirm({
+      title: `Delete ${stream.name}`,
+      description: (
+        <>
+          This permanently deletes <strong>{stream.name}</strong> and every
+          log line, pattern, aggregate and source token it owns. This action
+          cannot be undone.
+        </>
+      ),
+      confirmPhrase: stream.name,
+      confirmPhraseLabel: (
+        <>
+          Type <strong>{stream.name}</strong> to confirm:
+        </>
+      ),
+      confirmLabel: "Delete stream",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: stream.id });
+  };
 
   // Hide the whole section from anyone who cannot delete this stream.
   if (!deleteMutation.allowed) return null;
@@ -58,36 +79,13 @@ export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
       <div>
         <Button
           variant="destructive"
-          onClick={() => setConfirmOpen(true)}
+          onClick={() => void requestDelete()}
           disabled={deleteMutation.isPending}
         >
           <Trash2 className="size-4" />
           Delete stream
         </Button>
       </div>
-
-      <ConfirmationModal
-        isOpen={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        onConfirm={() => deleteMutation.mutate({ id: stream.id })}
-        title={`Delete ${stream.name}`}
-        message={
-          <>
-            This permanently deletes <strong>{stream.name}</strong> and every
-            log line, pattern, aggregate and source token it owns. This action
-            cannot be undone.
-          </>
-        }
-        confirmPhrase={stream.name}
-        confirmPhraseLabel={
-          <>
-            Type <strong>{stream.name}</strong> to confirm:
-          </>
-        }
-        confirmText="Delete stream"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-      />
     </SettingsSection>
   );
 }

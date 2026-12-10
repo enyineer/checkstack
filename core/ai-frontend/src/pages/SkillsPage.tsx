@@ -34,7 +34,7 @@ import {
   LoadingSpinner,
   QueryErrorState,
   EmptyState,
-  ConfirmationModal,
+  useConfirm,
   useToast,
   cn,
 } from "@checkstack/ui";
@@ -88,7 +88,7 @@ const SkillsContent: React.FC = () => {
 
   const [form, setForm] = React.useState<SkillFormState | undefined>();
   const [editingId, setEditingId] = React.useState<string | undefined>();
-  const [pendingDelete, setPendingDelete] = React.useState<AiSkill | undefined>();
+  const confirm = useConfirm();
   // The skill whose full details (prompts, output fields) are open in a modal.
   const [viewing, setViewing] = React.useState<AiSkill | undefined>();
 
@@ -107,10 +107,16 @@ const SkillsContent: React.FC = () => {
   });
   const deleteMutation = client.deleteSkill.useMutation({
     toast: { ok: "Skill deleted", fail: "Failed to delete skill" },
-    onSuccess: () => {
-      setPendingDelete(undefined);
-    },
   });
+  const requestDelete = async (skill: AiSkill) => {
+    const confirmed = await confirm({
+      title: "Delete skill",
+      description: `Delete "${skill.name}"? This cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: skill.id });
+  };
 
   const startCreate = () => {
     setEditingId(undefined);
@@ -403,7 +409,7 @@ const SkillsContent: React.FC = () => {
                   <Button
                     variant="destructive"
                     onClick={() => {
-                      setPendingDelete(viewing);
+                      void requestDelete(viewing);
                       setViewing(undefined);
                     }}
                   >
@@ -416,19 +422,6 @@ const SkillsContent: React.FC = () => {
           )}
         </DialogContent>
       </Dialog>
-
-      <ConfirmationModal
-        isOpen={Boolean(pendingDelete)}
-        onClose={() => setPendingDelete(undefined)}
-        title="Delete skill"
-        message={`Delete "${pendingDelete?.name}"? This cannot be undone.`}
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-        onConfirm={() => {
-          if (pendingDelete) deleteMutation.mutate({ id: pendingDelete.id });
-        }}
-      />
     </PageLayout>
   );
 };

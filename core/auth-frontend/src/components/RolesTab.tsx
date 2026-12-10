@@ -9,7 +9,7 @@ import {
   CardHeader,
   CardHeaderRow,
   CardTitle,
-  ConfirmationModal,
+  useConfirm,
   DataTable,
   RowAction,
   RowActions,
@@ -66,12 +66,16 @@ export const RolesTab: React.FC<RolesTabProps> = ({
   );
   const deleteRole = authClient.deleteRole.useGatedMutation({
     toast: { ok: "Role deleted", fail: "Failed to delete role" },
-    onSuccess: () => {
-      setRoleToDelete(undefined);
-    },
   });
-
-  const [roleToDelete, setRoleToDelete] = useState<string>();
+  const confirm = useConfirm();
+  const requestDeleteRole = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete role",
+      description:
+        "Are you sure you want to delete this role? People who hold it lose the access it gives. This cannot be undone.",
+    });
+    if (confirmed) deleteRole.mutate({ id });
+  };
   const [dialog, setDialog] = useState<{
     open: boolean;
     role?: RoleDto;
@@ -162,7 +166,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
               role.isSystem === true ||
               userRoleIds.includes(role.id)
             }
-            onClick={() => setRoleToDelete(role.id)}
+            onClick={() => void requestDeleteRole(role.id)}
           />
         </RowActions>
       ),
@@ -301,7 +305,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                       disabled={
                         !deleteRole.allowed || userRoleIds.includes(role.id)
                       }
-                      onClick={() => setRoleToDelete(role.id)}
+                      onClick={() => void requestDeleteRole(role.id)}
                     />
                   </RowActions>
                 </div>
@@ -359,16 +363,6 @@ export const RolesTab: React.FC<RolesTabProps> = ({
           }
         />
       )}
-
-      <ConfirmationModal
-        isOpen={!!roleToDelete}
-        onClose={() => setRoleToDelete(undefined)}
-        onConfirm={() => {
-          if (roleToDelete) deleteRole.mutate({ id: roleToDelete });
-        }}
-        title="Delete role"
-        message="Are you sure you want to delete this role? People who hold it lose the access it gives. This cannot be undone."
-      />
     </div>
   );
 };

@@ -4,7 +4,7 @@ import { fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
 import { authAccess } from "@checkstack/auth-common";
 import {
   expectAttribute,
@@ -78,13 +78,15 @@ function renderTab(rules: string[]) {
   return render(
     <MemoryRouter>
       <ToastProvider>
+<ConfirmProvider>
         <RolesTab
           roles={roles}
           accessRulesList={[]}
           userRoleIds={["admin"]}
           canReadRoles
         />
-      </ToastProvider>
+      </ConfirmProvider>
+</ToastProvider>
     </MemoryRouter>,
   );
 }
