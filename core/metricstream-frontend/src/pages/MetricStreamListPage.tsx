@@ -12,11 +12,11 @@ import {
   Button,
   Skeleton,
   StatusBadge,
-  QueryErrorState,
   formatNumber,
   formatRelativeTime,
   cn,
   type DataTableColumn,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { Gauge, Plus } from "lucide-react";
 import {
@@ -197,20 +197,15 @@ export function MetricStreamListPage() {
 
       actions={streams.length > 0 ? createButton : undefined}
     >
-      {isLoading ? (
-        <div className="space-y-2" aria-busy="true">
+      <QueryBoundary
+        query={{ data, isLoading, isError, error, refetch }}
+        resource="streams"
+        loading={<div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
-        </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="streams"
-          onRetry={() => void refetch()}
-        />
-      ) : streams.length === 0 ? (
-        <EmptyState
+        </div>}
+        empty={<EmptyState
           icon={<Gauge className="h-8 w-8" />}
           title="Turn your metrics into health"
           description="Stream metrics into Checkstack over OTLP, native JSON or Prometheus scraping. We keep windowed aggregates per series and let you assert on them - like 'error rate over 1% for 5 minutes' or 'queue depth above 1000' - right alongside your other health checks."
@@ -220,9 +215,10 @@ export function MetricStreamListPage() {
             "Add a Metric Stream health check and assert on the metrics.",
           ]}
           actions={createButton}
-        />
-      ) : (
-        <DataTable
+        />}
+        isEmpty={() => streams.length === 0}
+      >
+        {() => (<DataTable
           data={streams}
           columns={columns}
           getRowId={(s) => s.id}
@@ -236,8 +232,8 @@ export function MetricStreamListPage() {
               }),
             )
           }
-        />
-      )}
+        />)}
+      </QueryBoundary>
 
       <CreateStreamDialog open={createOpen} onOpenChange={setCreateOpen} />
     </SettingsPageLayout>

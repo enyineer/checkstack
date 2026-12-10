@@ -12,10 +12,10 @@ import {
   Button,
   Skeleton,
   StatusBadge,
-  QueryErrorState,
   formatNumber,
   formatRelativeTime,
   type DataTableColumn,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { Waypoints, Plus } from "lucide-react";
 import {
@@ -171,20 +171,15 @@ export function TraceStreamListPage() {
 
       actions={streams.length > 0 ? createButton : undefined}
     >
-      {isLoading ? (
-        <div className="space-y-2" aria-busy="true">
+      <QueryBoundary
+        query={{ data, isLoading, isError, error, refetch }}
+        resource="streams"
+        loading={<div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
-        </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="streams"
-          onRetry={() => void refetch()}
-        />
-      ) : streams.length === 0 ? (
-        <EmptyState
+        </div>}
+        empty={<EmptyState
           icon={<Waypoints className="h-8 w-8" />}
           title="See how requests flow through your system"
           description="Stream distributed traces into Checkstack over OTLP. We tail-sample the interesting traces (errors, slow, and a baseline), keep windowed per-operation aggregates, and let you search traces and inspect their waterfalls."
@@ -195,9 +190,10 @@ export function TraceStreamListPage() {
             "Search traces and open a waterfall to inspect spans.",
           ]}
           actions={createButton}
-        />
-      ) : (
-        <DataTable
+        />}
+        isEmpty={() => streams.length === 0}
+      >
+        {() => (<DataTable
           data={streams}
           columns={columns}
           getRowId={(s) => s.id}
@@ -209,8 +205,8 @@ export function TraceStreamListPage() {
               resolveRoute(tracestreamRoutes.routes.detail, { streamId: s.id }),
             )
           }
-        />
-      )}
+        />)}
+      </QueryBoundary>
 
       <CreateStreamDialog open={createOpen} onOpenChange={setCreateOpen} />
     </SettingsPageLayout>
