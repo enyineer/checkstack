@@ -45,7 +45,7 @@ describe("isAccessRuleSatisfied - qualified ids", () => {
     expect(isAccessRuleSatisfied(["*"], incidentManage)).toBe(true);
   });
 
-  test("accessPair stamps pluginId on both levels", () => {
+  test("defineResource stamps pluginId on both levels", () => {
     const pair = defineResource({ pluginId: "catalog" }, "system", { label: "System", levels: { read: { description: "" }, manage: { description: "" } } }).rules;
     expect(pair.read.pluginId).toBe("catalog");
     expect(pair.manage.pluginId).toBe("catalog");
@@ -134,7 +134,7 @@ describe("isRuleGranted - level implication", () => {
   });
 });
 
-describe("accessPair with operate", () => {
+describe("defineResource with operate", () => {
   test("adds an operate rule between read and manage", () => {
     const pair = defineResource({ pluginId: "foo" }, "widget", { label: "Widget", levels: {
         read: { description: "See widgets" },
