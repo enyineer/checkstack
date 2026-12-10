@@ -7,7 +7,6 @@ import type {
   ClientsContext,
   ClientsSpec,
   ExtensionPoint,
-  Hook,
   SafeDatabase,
   ShutdownHook,
 } from "@checkstack/backend-api";
