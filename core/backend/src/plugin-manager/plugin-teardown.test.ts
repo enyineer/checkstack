@@ -6,6 +6,7 @@ import {
   resolveMetadataPluginId,
   selectPluginAccessRules,
   teardownPluginInProcess,
+  uninstallDataTargets,
   type PluginTeardownState,
 } from "./plugin-teardown";
 
@@ -104,6 +105,36 @@ describe("metadataPluginIdsForPackages", () => {
         ],
       }).pluginIds,
     ).toEqual(["widget"]);
+  });
+});
+
+describe("uninstallDataTargets", () => {
+  it("names the one schema of a three-package bundle, by metadata id", () => {
+    expect(
+      uninstallDataTargets({
+        rows: [
+          { name: "@acme/widget-common", type: "common", metadataPluginId: null },
+          { name: "@acme/widget-backend", type: "backend", metadataPluginId: "widget" },
+          { name: "@acme/widget-frontend", type: "frontend", metadataPluginId: null },
+        ],
+      }),
+    ).toEqual({ pluginIds: ["widget"], schemasToDrop: ["plugin_widget"] });
+  });
+
+  it("names the schema of a single-package plugin", () => {
+    expect(
+      uninstallDataTargets({
+        rows: [{ name: "@acme/widget", type: "plugin", metadataPluginId: "widget" }],
+      }),
+    ).toEqual({ pluginIds: ["widget"], schemasToDrop: ["plugin_widget"] });
+  });
+
+  it("names nothing for a package that never loaded", () => {
+    expect(
+      uninstallDataTargets({
+        rows: [{ name: "@acme/widget", type: "plugin", metadataPluginId: null }],
+      }),
+    ).toEqual({ pluginIds: [], schemasToDrop: [] });
   });
 });
 

@@ -1,5 +1,6 @@
 import type { HookUnsubscribe } from "@checkstack/backend-api";
 import { hasBackendPart } from "@checkstack/common";
+import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 
 /**
  * Package name vs plugin id
@@ -76,6 +77,25 @@ export function metadataPluginIdsForPackages({
     }
   }
   return { pluginIds, unresolved };
+}
+
+/**
+ * What an uninstall with data deletion removes besides the package rows: the
+ * metadata plugin ids (keys of `plugin_configs`) and their Postgres schemas.
+ * The uninstall preview and `deletePluginData` both use the metadata id, so the
+ * preview shows exactly what the delete drops (one schema for a bundle, not one
+ * per package).
+ */
+export function uninstallDataTargets({
+  rows,
+}: {
+  rows: readonly PackageRowIdentity[];
+}): { pluginIds: string[]; schemasToDrop: string[] } {
+  const { pluginIds } = metadataPluginIdsForPackages({ rows });
+  return {
+    pluginIds,
+    schemasToDrop: pluginIds.map((pluginId) => getPluginSchemaName(pluginId)),
+  };
 }
 
 /** True when an access rule id belongs to the plugin (`<pluginId>.<rest>`). */

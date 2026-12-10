@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import type { InstalledArtifact } from "@checkstack/backend-api";
 import { rootLogger } from "../../logger";
 import { extractPackageJson } from "./tarball-utils";
+import { removeRuntimePackage } from "./runtime-package-dir";
 
 const execAsync = promisify(exec);
 
@@ -127,6 +128,11 @@ export async function installBundleFromArtifacts({
     const srcModules = path.join(rootDir, "node_modules");
     const destModules = path.join(runtimeDir, "node_modules");
     await fs.mkdir(destModules, { recursive: true });
+    // Replace (never overlay) the plugin packages themselves, so files an
+    // earlier version had and this one dropped do not linger.
+    for (const pkg of packages) {
+      removeRuntimePackage({ runtimeDir, packageName: pkg.pluginName });
+    }
     for (const entry of await fs.readdir(srcModules)) {
       await fs.cp(
         path.join(srcModules, entry),

@@ -81,6 +81,11 @@ import {
   createUserDeletedSubscriber,
   type UserDeletedHandler,
 } from "./plugin-manager/plugin-user-deleted";
+import {
+  needsRuntimeInstall,
+  removeRuntimePackage,
+  runtimePackageDir,
+} from "./services/plugin-installers/runtime-package-dir";
 
 /**
  * Collect the qualified ids (`{pluginId}.{ruleId}`) of access rules an ANONYMOUS
@@ -801,6 +806,18 @@ export class PluginManager {
     }
     this.loadedMetadataIds.delete(packageName);
 
+    // The package's files are this pod's own disk copy: remove them, so a later
+    // install never finds (and loads) a stale copy of this version.
+    if (row?.isUninstallable && this.runtimeDir) {
+      try {
+        removeRuntimePackage({ runtimeDir: this.runtimeDir, packageName });
+      } catch (error) {
+        rootLogger.warn(
+          `Could not remove the files of ${packageName}: ${extractErrorMessage(error)}`,
+        );
+      }
+    }
+
     await eventBus.emit(coreHooks.pluginDeregistered, {
       packageName,
       metadataPluginId,
@@ -1099,9 +1116,13 @@ export class PluginManager {
       );
     }
 
-    const pkgDir = path.join(this.runtimeDir, "node_modules", pluginId);
-    if (!fs.existsSync(path.join(pkgDir, "package.json"))) {
-      // Module not installed yet — pull from the artifact store and install.
+    const pkgDir = runtimePackageDir({
+      runtimeDir: this.runtimeDir,
+      packageName: pluginId,
+    });
+    if (needsRuntimeInstall({ pkgDir, version: row.version })) {
+      // Not on this pod's disk at the row's version (missing, or stale files
+      // of another version) — pull from the artifact store and install.
       if (row.bundleId) {
         // Multi-package bundle: install ALL siblings in one `bun install` so a
         // sibling that depends on another sibling resolves from the bundled

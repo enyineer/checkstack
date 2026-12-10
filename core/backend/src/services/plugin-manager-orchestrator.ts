@@ -20,6 +20,7 @@ import type { PluginManager } from "../plugin-manager";
 import type { ServiceRegistry } from "./service-registry";
 import { plugins, pluginConfigs } from "../schema";
 import { resolveBundle } from "./plugin-bundle-resolver";
+import { uninstallDataTargets } from "../plugin-manager/plugin-teardown";
 import {
   loadCheckstackPackageVersions,
   checkCompatibility,
@@ -329,25 +330,37 @@ export async function previewUninstallOriginator({
     );
   }
 
-  const siblings: string[] = [];
-  if (target.bundleId) {
-    const sibRows = await db
-      .select({ name: plugins.name })
-      .from(plugins)
-      .where(eq(plugins.bundleId, target.bundleId));
-    for (const r of sibRows) siblings.push(r.name);
-  } else {
-    siblings.push(target.name);
-  }
+  const siblingRows = target.bundleId
+    ? await db
+        .select({
+          name: plugins.name,
+          type: plugins.type,
+          metadataPluginId: plugins.metadataPluginId,
+        })
+        .from(plugins)
+        .where(eq(plugins.bundleId, target.bundleId))
+    : [
+        {
+          name: target.name,
+          type: target.type,
+          metadataPluginId: target.metadataPluginId,
+        },
+      ];
+  const siblings = siblingRows.map((row) => row.name);
 
-  // Collect the set of plugin ids whose schemas would drop.
-  const schemasToDrop = siblings.map((s) => `plugin_${s}`);
+  // Schemas and settings are keyed by the METADATA plugin id, as in
+  // `deletePluginData`: a bundle has one schema, not one per package.
+  const { pluginIds, schemasToDrop } = uninstallDataTargets({
+    rows: siblingRows,
+  });
 
-  // Plugin configs row count for siblings.
-  const allConfigsRows = await db
-    .select({ count: sql<string>`count(*)` })
-    .from(pluginConfigs)
-    .where(inArray(pluginConfigs.pluginId, siblings));
+  const allConfigsRows =
+    pluginIds.length > 0
+      ? await db
+          .select({ count: sql<string>`count(*)` })
+          .from(pluginConfigs)
+          .where(inArray(pluginConfigs.pluginId, pluginIds))
+      : [];
   const pluginConfigCount = Number(allConfigsRows[0]?.count ?? 0);
 
   // Dependents — other (loaded) runtime plugins whose @checkstack/* deps
