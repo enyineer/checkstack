@@ -20,8 +20,9 @@ even when nobody opens a PR. The workflow has three jobs.
 
 The `workflow-audit` job runs zizmor's online audits over `.github/`
 (known-vulnerable actions, impostor commits, stale refs). They query the GitHub
-API for every pinned action, so PR Checks runs zizmor with `--offline` and
-leaves these lookups to this daily job. A finding fails the job.
+API for every pinned action, so PR Checks runs them only for a PR that changes
+`.github/`. This daily job catches a new advisory for a pin no PR touched. A
+finding fails the job.
 
 The `maintain` job:
 

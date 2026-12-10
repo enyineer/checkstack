@@ -751,25 +751,46 @@ jobs:
       # renovate: datasource=docker depName=ghcr.io/zizmorcore/zizmor
       ZIZMOR_IMAGE: ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
     steps:
+      # The PR's merge commit plus its first parent (the base), so the diff
+      # below is exactly what this PR changes.
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
           sparse-checkout: .github
+          fetch-depth: 2
 
       - name: actionlint
         if: success() || failure()
         run: docker run --rm -v "$PWD:/repo" -w /repo "$ACTIONLINT_IMAGE" -color 2>&1 | tee -a "$OUT"
 
-      # Offline: the online audits (known-vulnerable actions, impostor
-      # commits, ...) query the GitHub API per pinned action and spent the
-      # repository's shared hourly budget on every push. They run daily in
-      # security-maintenance.yml instead.
+      # A PR that changes .github gets zizmor's online audits too: a pin to an
+      # impostor commit (a SHA that only exists in a fork) or to an action
+      # with a known advisory must fail the PR that introduces it. They query
+      # the GitHub API per pinned action, so a PR that leaves .github alone
+      # runs offline and does not spend the repository's shared hourly API
+      # budget; the daily security-maintenance run re-audits unchanged pins.
+      - name: Detect workflow changes
+        id: scope
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- .github; then
+            echo "online=false" >> "$GITHUB_OUTPUT"
+            echo "zizmor: .github unchanged, offline audits only" | tee -a "$OUT"
+          else
+            echo "online=true" >> "$GITHUB_OUTPUT"
+            echo "zizmor: .github changed, online audits included" | tee -a "$OUT"
+          fi
+
       - name: zizmor
         if: success() || failure()
+        env:
+          ONLINE: ${{ steps.scope.outputs.online }}
+          GH_TOKEN: ${{ steps.scope.outputs.online == 'true' && github.token || '' }}
         run: |
-          docker run --rm -v "$PWD:/repo" -w /repo "$ZIZMOR_IMAGE" \
-            --offline --min-severity low --format plain .github 2>&1 | tee -a "$OUT"
+          mode=(--offline)
+          if [ "$ONLINE" = "true" ]; then mode=(); fi
+          docker run --rm -e GH_TOKEN -v "$PWD:/repo" -w /repo "$ZIZMOR_IMAGE" \
+            "${mode[@]}" --min-severity low --format plain .github 2>&1 | tee -a "$OUT"
 
       - name: Upload output
         if: always()

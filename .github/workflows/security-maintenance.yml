@@ -16,9 +16,9 @@ name: Security Maintenance
 #      "tell me when there's a fix" mechanism.
 #
 #   3. Workflow audit — zizmor's online audits (known-vulnerable actions,
-#      impostor commits, stale refs) over .github. PR Checks runs zizmor
-#      offline so these API-heavy lookups do not spend the repository's
-#      hourly API budget on every push.
+#      impostor commits, stale refs) over .github. PR Checks runs them only
+#      for a PR that changes .github; this catches a new advisory for a pin
+#      no PR touched.
 
 on:
   schedule:

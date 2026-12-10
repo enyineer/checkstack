@@ -32,7 +32,7 @@ must follow.
   runs `bun install`. Every installing job `needs:` it, so dependency code with
   a fixable CVE never runs in a job that holds a token.
 - `security` scans the OS packages of the production image, in parallel.
-- `workflows` lints `.github/` with actionlint and zizmor. zizmor runs with `--offline` here: its online audits query the GitHub API for every pinned action, and every job of the repository shares one hourly API budget. They run daily in `security-maintenance.yml` instead.
+- `workflows` lints `.github/` with actionlint and zizmor. When the PR changes `.github/`, zizmor also runs its online audits (known-vulnerable actions, impostor commits, stale refs), so a bad pin fails the PR that introduces it. Otherwise it runs with `--offline`: the online audits query the GitHub API for every pinned action, and every job of the repository shares one hourly API budget. `security-maintenance.yml` re-runs the online audits daily for pins that did not change.
 - `checks` runs the repository guards: generated files are current
   (`generate:*:check`), IA placement, RLAC gating, dependency direction, AI
   exposure, API stability, Storybook coverage and docs paths. Every guard runs
