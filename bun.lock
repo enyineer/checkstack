@@ -3353,6 +3353,8 @@
       "name": "@checkstack/docs",
       "version": "0.1.0",
       "dependencies": {
+        "@fontsource/atkinson-hyperlegible-mono": "^5.3.0",
+        "@fontsource/atkinson-hyperlegible-next": "^5.3.0",
         "astro-mermaid": "^2.1.0",
         "mermaid": "^11.16.0",
       },
