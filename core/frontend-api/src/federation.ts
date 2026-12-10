@@ -23,9 +23,17 @@ import path from "node:path";
 import { federation } from "@module-federation/vite";
 import react from "@vitejs/plugin-react";
 import type { PluginOption, UserConfig } from "vite";
-import { FEDERATION_SHARED, type FederationShare } from "./federation-shared";
+import {
+  FEDERATION_EDITOR_KEY,
+  FEDERATION_SHARED,
+  type FederationShare,
+} from "./federation-shared";
 
-export { FEDERATION_SHARED, type FederationShare } from "./federation-shared";
+export {
+  FEDERATION_EDITOR_KEY,
+  FEDERATION_SHARED,
+  type FederationShare,
+} from "./federation-shared";
 
 type FederationSharedOption = NonNullable<
   Parameters<typeof federation>[0]["shared"]
@@ -46,8 +54,6 @@ export const FEDERATION_SHARED_LEAN: readonly string[] = [
   "@checkstack/frontend-api",
 ];
 
-/** The CodeEditor (Monaco / VS Code) stack, the one shared piece of `@checkstack/ui`. */
-export const FEDERATION_EDITOR_KEY = "@checkstack/ui/code-editor";
 
 /** Name the host registers its federation container under. */
 export const FEDERATION_HOST_NAME = "checkstack_host";

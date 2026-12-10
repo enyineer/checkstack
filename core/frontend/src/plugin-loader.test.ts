@@ -33,6 +33,9 @@ const loadRemote = mock((id: string) => {
 
 mock.module("@module-federation/runtime", () => ({
   registerRemotes,
+  // Only used for the dev-only editor share; bun test is not a Vite dev
+  // build, so the loader never calls it here.
+  registerShared: mock(() => {}),
   loadRemote,
   getInstance: () => undefined,
 }));

@@ -37,3 +37,6 @@ export const FEDERATION_SHARED: Readonly<Record<string, FederationShare>> = {
   // range is `workspace:*`, not a semver range).
   "@checkstack/frontend-api": { singleton: true, requiredVersion: false },
 };
+
+/** The CodeEditor (Monaco / VS Code) stack, the one shared piece of `@checkstack/ui`. */
+export const FEDERATION_EDITOR_KEY = "@checkstack/ui/code-editor";

@@ -4,8 +4,19 @@ import {
   pluginRegistry,
   remoteEntryFor,
 } from "@checkstack/frontend-api";
-import { loadRemote, registerRemotes } from "@module-federation/runtime";
+import {
+  loadRemote,
+  registerRemotes,
+  registerShared,
+} from "@module-federation/runtime";
+import { createDevEditorShare } from "./dev-editor-share";
 import { warnOnSharedVersionMismatch } from "./shared-version-check";
+
+const ensureDevEditorShare = createDevEditorShare({
+  isDev: import.meta.env.DEV,
+  importEditor: () => import("@checkstack/ui/code-editor"),
+  registerShared: (shared) => registerShared(shared),
+});
 
 /**
  * Register a runtime plugin as a Module Federation remote (manifest served by
@@ -14,6 +25,7 @@ import { warnOnSharedVersionMismatch } from "./shared-version-check";
  * Router / QueryClient / framework-api instances, and injects the remote's CSS.
  */
 async function loadRemotePluginModule(packageName: string): Promise<unknown> {
+  await ensureDevEditorShare();
   const name = mfRemoteName({ packageName });
   registerRemotes([{ name, entry: remoteEntryFor({ packageName }) }]);
   return loadRemote(`${name}/plugin`);
