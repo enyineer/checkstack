@@ -119,26 +119,20 @@ describe("findability router", () => {
     id: "admin",
     accessRules: ["navigation.findability.manage"],
   };
-  const asAdmin = { context: createMockRpcContext({ user: admin }) };
   const memory = createInMemoryFindabilityStore();
+  const settingsStore = createInMemoryFindabilitySettings();
   const router = createNavigationRouter({
     store: createInMemoryNavigationStore({ now: () => new Date() }).store,
     findability: createFindabilityService({
       store: memory.store,
-      settings: createInMemoryFindabilitySettings(),
+      settings: settingsStore,
     }),
     resourceResolvers: { get: () => undefined },
     logger: { warn: () => {} },
   });
   const as = { context: createMockRpcContext({ user }) };
 
-  it("a user without the findability rule cannot read or change settings", async () => {
-    await expect(call(router.getFindabilitySettings, undefined, as)).rejects.toThrow(
-      "Missing access",
-    );
-    await expect(
-      call(router.setFindabilitySettings, { enabled: true }, as),
-    ).rejects.toThrow("Missing access");
+  it("a user without the findability rule cannot read the report or clear the data", async () => {
     await expect(call(router.getFindabilityReport, { days: 30 }, as)).rejects.toThrow(
       "Missing access",
     );
@@ -155,7 +149,7 @@ describe("findability router", () => {
   });
 
   it("ingest never stores the caller's identity", async () => {
-    await call(router.setFindabilitySettings, { enabled: true }, asAdmin);
+    await settingsStore.set({ ...DEFAULT_FINDABILITY_SETTINGS, enabled: true });
     expect(
       await call(router.recordFindability, { counters: [view] }, as),
     ).toEqual({ accepted: true });

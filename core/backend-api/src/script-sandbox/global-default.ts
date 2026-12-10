@@ -1,3 +1,5 @@
+import type { z } from "zod";
+import { Versioned } from "@checkstack/common";
 import type { ConfigService } from "../config-service";
 import {
   mergeSandboxPolicy,
@@ -41,6 +43,12 @@ export const GLOBAL_SANDBOX_DEFAULT_CONFIG_ID = "script-sandbox:global-default";
 /** Schema version for the stored policy (bump + add a migration on change). */
 export const GLOBAL_SANDBOX_DEFAULT_VERSION = 1;
 
+/** The stored shape of the global default (schema, version, migrations). */
+export const globalSandboxDefaultConfig = new Versioned<SandboxPolicy>({
+  version: GLOBAL_SANDBOX_DEFAULT_VERSION,
+  schema: sandboxPolicySchema as unknown as z.ZodType<SandboxPolicy>,
+});
+
 /**
  * Read the durable global default sandbox policy, falling back to the shipped
  * safe default when nothing has been stored.
@@ -55,11 +63,10 @@ export async function readGlobalSandboxDefault({
 }: {
   configService: ConfigService;
 }): Promise<SandboxPolicy> {
-  const stored = await configService.get<SandboxPolicy>(
-    GLOBAL_SANDBOX_DEFAULT_CONFIG_ID,
-    sandboxPolicySchema,
-    GLOBAL_SANDBOX_DEFAULT_VERSION,
-  );
+  const stored = await configService.get({
+    id: GLOBAL_SANDBOX_DEFAULT_CONFIG_ID,
+    config: globalSandboxDefaultConfig,
+  });
   // No row yet → the shipped safe default (with the dedicated UID/GID seeded
   // from this host's env). On-by-default holds even on an empty settings table.
   return stored ?? resolveDefaultSandboxProfile();
@@ -90,11 +97,10 @@ export async function writeGlobalSandboxDefault({
     base: resolveDefaultSandboxProfile(),
     override: policy,
   });
-  await configService.set<SandboxPolicy>(
-    GLOBAL_SANDBOX_DEFAULT_CONFIG_ID,
-    sandboxPolicySchema,
-    GLOBAL_SANDBOX_DEFAULT_VERSION,
-    resolved,
-  );
+  await configService.set({
+    id: GLOBAL_SANDBOX_DEFAULT_CONFIG_ID,
+    config: globalSandboxDefaultConfig,
+    data: resolved,
+  });
   return resolved;
 }

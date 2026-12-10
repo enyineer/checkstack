@@ -74,3 +74,5 @@ export * from "./instance-runtime";
 export * from "./platform-info";
 export * from "./unhandled-error-sink";
 export * from "./secrets-service";
+export * from "./settings-service";
+export * from "./settings-router";

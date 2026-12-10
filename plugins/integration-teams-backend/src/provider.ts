@@ -157,11 +157,11 @@ async function fetchChannels(
 
 export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
   id: TEAMS_PROVIDER_LOCAL_ID,
-  displayName: "Microsoft Teams",
+  label: "Microsoft Teams",
   description: "Send automation messages to Microsoft Teams channels",
   icon: "MessageSquareMore",
 
-  connectionSchema: new Versioned({
+  config: new Versioned({
     version: 1,
     schema: TeamsConnectionSchema,
   }),

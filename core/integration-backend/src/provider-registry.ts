@@ -61,16 +61,16 @@ export function createIntegrationProviderRegistry(): IntegrationProviderRegistry
 
       providers.set(qualifiedId, registered);
 
-      if (provider.connectionSchema) {
+      if (provider.config) {
         // Load-time guard: every x-secret credential field must carry a stable,
         // unique x-secret-id (secret({ id })), or its extracted secret would
         // mis-key/orphan on the connection scope.
         validateSecretIds({
-          schema: provider.connectionSchema.schema,
+          schema: provider.config.schema,
           label: `connection:${qualifiedId}`,
         });
         const connectionJsonSchema = toJsonSchema(
-          provider.connectionSchema.schema
+          provider.config.schema
         );
         connectionSchemas.set(qualifiedId, connectionJsonSchema);
       }

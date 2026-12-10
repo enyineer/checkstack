@@ -4,7 +4,7 @@ import { BullMQPlugin } from "./plugin";
 
 describe("bullmq config bounds", () => {
   const plugin = new BullMQPlugin(undefined);
-  const schema = plugin.configSchema as import("zod").ZodObject<Record<string, import("zod").ZodTypeAny>>;
+  const schema = plugin.config.schema as import("zod").ZodObject<Record<string, import("zod").ZodTypeAny>>;
   it("accepts the defaults", () => {
     expect(schema.safeParse({}).success).toBe(true);
   });

@@ -19,7 +19,7 @@ const BASE = "https://app.example";
 function makeConfigService() {
   const writes: Array<{ id: string; data: unknown }> = [];
   const service = {
-    set: mock(async (id: string, _s: unknown, _v: unknown, data: unknown) => {
+    set: mock(async ({ id, data }: { id: string; data: unknown }) => {
       writes.push({ id, data });
     }),
     get: mock(async () => ({ clientId: "cid" })),

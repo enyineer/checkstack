@@ -23,10 +23,10 @@ type SampleConnection = z.infer<typeof sampleConnectionSchema>;
 
 const sampleProvider: IntegrationProvider<SampleConnection> = {
   id: "sample",
-  displayName: "Sample",
+  label: "Sample",
   description: "Sample provider for tests",
   icon: "Webhook",
-  connectionSchema: new Versioned({
+  config: new Versioned({
     version: 1,
     schema: sampleConnectionSchema,
   }),
@@ -71,7 +71,7 @@ describe("IntegrationProviderRegistry", () => {
   it("returns undefined for providers without a connection schema", () => {
     const minimal: IntegrationProvider<undefined> = {
       id: "minimal",
-      displayName: "Minimal",
+      label: "Minimal",
     };
     registry.register(
       minimal as IntegrationProvider<unknown>,

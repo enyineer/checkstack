@@ -129,11 +129,11 @@ export function createOpenAiCompatibleProvider({
 } = {}): IntegrationProvider<OpenAiCompatibleConnection> {
   return {
     id: OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
-    displayName: "OpenAI-compatible",
+    label: "OpenAI-compatible",
     description:
       "LLM provider for the AI platform (OpenAI, Azure, OpenRouter, Ollama, vLLM, LM Studio).",
     icon: "Sparkles",
-    connectionSchema: new Versioned({
+    config: new Versioned({
       version: 1,
       schema: OpenAiCompatibleConnectionSchema,
     }),

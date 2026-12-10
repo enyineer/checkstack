@@ -748,7 +748,7 @@ function makeCountingConfigService({
 }): { configService: unknown; getIds: string[] } {
   const getIds: string[] = [];
   const configService = {
-    get: mock(async (configId: string) => {
+    get: mock(async ({ id: configId }: { id: string }) => {
       getIds.push(configId);
       if (configId.endsWith(".meta")) return { enabled: true };
       if (configId.endsWith(".layoutConfig")) return undefined;
@@ -1020,7 +1020,7 @@ function buildRouterForSendTransactional({
   // We provide a configService mock that returns the values keyed by
   // id pattern (`strategy.<id>.meta` -> { enabled: true }, etc.).
   const configService = {
-    get: mock(async (id: string) => {
+    get: mock(async ({ id }: { id: string }) => {
       if (id.endsWith(".meta")) return { enabled: true };
       if (id.endsWith(".layoutConfig")) return undefined;
       if (id.includes("user-pref.")) return null;

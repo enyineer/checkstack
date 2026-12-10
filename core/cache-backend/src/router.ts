@@ -14,10 +14,10 @@ export const createCacheRouter = (configService: ConfigService) => {
     getPlugins: os.getPlugins.handler(async ({ context }) => {
       const plugins = context.cachePluginRegistry.getPlugins().map((p) => ({
         id: p.id,
-        displayName: p.displayName,
+        displayName: p.label,
         description: p.description,
-        configVersion: p.configVersion,
-        configSchema: toJsonSchema(p.configSchema),
+        configVersion: p.config.version,
+        configSchema: toJsonSchema(p.config.schema),
       }));
       return plugins;
     }),
@@ -31,11 +31,10 @@ export const createCacheRouter = (configService: ConfigService) => {
       }
 
       // Get redacted config from ConfigService using plugin's schema
-      const config = await configService.getRedacted(
-        activePluginId,
-        plugin.configSchema,
-        plugin.configVersion,
-      );
+      const config = await configService.getRedacted({
+        id: activePluginId,
+        config: plugin.config,
+      });
 
       return {
         pluginId: activePluginId,

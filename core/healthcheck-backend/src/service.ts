@@ -27,9 +27,8 @@ import type { ConfigService } from "@checkstack/backend-api";
 import type { InferClient, ReadScope } from "@checkstack/common";
 import type { CatalogApi, Environment } from "@checkstack/catalog-common";
 import {
-  notificationDefaultsConfigV1,
   NOTIFICATION_DEFAULTS_CONFIG_ID,
-  NOTIFICATION_DEFAULTS_CONFIG_VERSION,
+  notificationDefaultsConfig,
 } from "./notification-defaults-config";
 import {
   healthCheckConfigurations,
@@ -207,11 +206,7 @@ export class HealthCheckService {
     if (!this.configService) {
       return DEFAULT_NOTIFICATION_POLICY;
     }
-    const stored = await this.configService.get(
-      NOTIFICATION_DEFAULTS_CONFIG_ID,
-      notificationDefaultsConfigV1,
-      NOTIFICATION_DEFAULTS_CONFIG_VERSION,
-    );
+    const stored = await this.configService.get({ id: NOTIFICATION_DEFAULTS_CONFIG_ID, config: notificationDefaultsConfig });
     return stored ?? DEFAULT_NOTIFICATION_POLICY;
   }
 
@@ -229,12 +224,7 @@ export class HealthCheckService {
         "ConfigService not configured; cannot persist platform notification defaults",
       );
     }
-    await this.configService.set(
-      NOTIFICATION_DEFAULTS_CONFIG_ID,
-      notificationDefaultsConfigV1,
-      NOTIFICATION_DEFAULTS_CONFIG_VERSION,
-      policy,
-    );
+    await this.configService.set({ id: NOTIFICATION_DEFAULTS_CONFIG_ID, config: notificationDefaultsConfig, data: policy });
   }
 
   async createConfiguration(

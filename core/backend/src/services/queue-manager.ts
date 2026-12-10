@@ -12,7 +12,7 @@ import type { QueuePluginRegistryImpl } from "./queue-plugin-registry";
 import type { Logger, ConfigService } from "@checkstack/backend-api";
 import { z } from "zod";
 import { QueueProxy } from "./queue-proxy";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, Versioned } from "@checkstack/common";
 
 // Schema for active plugin pointer with version for multi-instance coordination
 const activePluginPointerSchema = z.object({
@@ -20,6 +20,10 @@ const activePluginPointerSchema = z.object({
   version: z.number(),
 });
 
+const activePluginPointerConfig = new Versioned({
+  version: 1,
+  schema: activePluginPointerSchema,
+});
 type ActivePluginPointer = z.infer<typeof activePluginPointerSchema>;
 
 /**
@@ -51,11 +55,7 @@ export class QueueManagerImpl implements QueueManager {
   async loadConfiguration(): Promise<void> {
     try {
       // Load active plugin pointer
-      const pointer = await this.configService.get<ActivePluginPointer>(
-        "queue:active",
-        activePluginPointerSchema,
-        1,
-      );
+      const pointer = await this.configService.get({ id: "queue:active", config: activePluginPointerConfig });
 
       if (pointer) {
         this.activePluginId = pointer.activePluginId;
@@ -64,11 +64,7 @@ export class QueueManagerImpl implements QueueManager {
         // Load the actual config for this plugin
         const plugin = this.registry.getPlugin(this.activePluginId);
         if (plugin) {
-          const config = await this.configService.get(
-            this.activePluginId,
-            plugin.configSchema,
-            plugin.configVersion,
-          );
+          const config = await this.configService.get({ id: this.activePluginId, config: plugin.config });
 
           if (config) {
             this.activeConfig = config;
@@ -141,7 +137,7 @@ export class QueueManagerImpl implements QueueManager {
     }
 
     // 2. Validate config against schema
-    newPlugin.configSchema.parse(config);
+    newPlugin.config.validate(config);
 
     // 3. Test connection
     this.logger.info("🔍 Testing queue connection...");
@@ -242,16 +238,12 @@ export class QueueManagerImpl implements QueueManager {
     }
 
     // 10. Save configuration
-    await this.configService.set(
-      pluginId,
-      newPlugin.configSchema,
-      newPlugin.configVersion,
-      config,
-    );
+    await this.configService.set({ id: pluginId, config: newPlugin.config, data: config });
 
-    await this.configService.set("queue:active", activePluginPointerSchema, 1, {
-      activePluginId: pluginId,
-      version: this.configVersion,
+    await this.configService.set({
+      id: "queue:active",
+      config: activePluginPointerConfig,
+      data: { activePluginId: pluginId, version: this.configVersion },
     });
 
     this.logger.info(`✅ Queue backend switched: ${oldPluginId} → ${pluginId}`);
@@ -421,11 +413,7 @@ export class QueueManagerImpl implements QueueManager {
 
     this.pollingInterval = setInterval(async () => {
       try {
-        const pointer = await this.configService.get<ActivePluginPointer>(
-          "queue:active",
-          activePluginPointerSchema,
-          1,
-        );
+        const pointer = await this.configService.get({ id: "queue:active", config: activePluginPointerConfig });
 
         if (pointer && pointer.version !== this.configVersion) {
           this.logger.info(
@@ -451,11 +439,7 @@ export class QueueManagerImpl implements QueueManager {
       return;
     }
 
-    const config = await this.configService.get(
-      pointer.activePluginId,
-      plugin.configSchema,
-      plugin.configVersion,
-    );
+    const config = await this.configService.get({ id: pointer.activePluginId, config: plugin.config });
 
     if (!config) {
       this.logger.error(

@@ -275,12 +275,11 @@ describe("Auth Router", () => {
       { context },
     );
     expect(result.success).toBe(true);
-    expect(mockConfigService.set).toHaveBeenCalledWith(
-      "platform.registration",
-      expect.anything(),
-      1,
-      { allowRegistration: false },
-    );
+    expect(mockConfigService.set).toHaveBeenCalledWith({
+      id: "platform.registration",
+      config: expect.anything(),
+      data: { allowRegistration: false },
+    });
   });
 
   // ==========================================================================

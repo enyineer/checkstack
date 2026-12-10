@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Versioned } from "@checkstack/common";
 
 /**
  * Platform-level configuration for user registration.
@@ -23,3 +24,8 @@ export type PlatformRegistrationConfig = z.infer<
 
 export const PLATFORM_REGISTRATION_CONFIG_VERSION = 1;
 export const PLATFORM_REGISTRATION_CONFIG_ID = "platform.registration";
+
+export const platformRegistrationVersioned = new Versioned({
+  version: PLATFORM_REGISTRATION_CONFIG_VERSION,
+  schema: platformRegistrationConfigV1,
+});

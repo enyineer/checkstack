@@ -4,6 +4,7 @@ import {
   configNumber,
   type Logger,
   secret,
+  Versioned,
 } from "@checkstack/backend-api";
 import { z } from "zod";
 import { BullMQQueue } from "./bullmq-queue";
@@ -46,11 +47,10 @@ export type BullMQConfig = z.infer<typeof configSchema>;
 
 export class BullMQPlugin implements QueuePlugin<BullMQConfig> {
   id = "bullmq";
-  displayName = "BullMQ (Redis)";
+  label = "BullMQ (Redis)";
   description =
     "Production-grade distributed queue with Redis backend supporting multi-instance deployments";
-  configVersion = 1;
-  configSchema = configSchema;
+  config = new Versioned({ version: 1, schema: configSchema });
 
   /**
    * The instance namespace this backend runs as (empty for the default

@@ -1,7 +1,10 @@
 import { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ServiceRef } from "./service-ref";
 import type { ExtensionPoint, ExtensionPointFactory } from "./extension-point";
+import type { z } from "zod";
+import type { RegisterSettingsOptions } from "./settings-router";
 import type {
+  SettingsDefinition,
   AccessRule,
   CapabilityDefinition,
   InheritanceKind,
@@ -261,6 +264,22 @@ export type BackendPluginRegistry = {
    * one registry, readable through `pluginManager.getAllCapabilities()`.
    */
   registerCapabilities: (capabilities: readonly CapabilityDefinition[]) => void;
+  /**
+   * Implement the get / update procedures of a `defineSettings` definition
+   * (built in the plugin's `*-common`): reads are redacted, an update validates
+   * the whole value, stores it (secrets encrypted) and calls `onChange`. The
+   * plugin's own router omits these procedures; read the value in handlers
+   * with `coreServices.settings` (`settings.get(def)`). Call it from
+   * `register`; for a definition without `access` it only records the store.
+   */
+  registerSettings: <
+    T extends z.ZodObject,
+    TGet extends string,
+    TUpdate extends string,
+  >(
+    definition: SettingsDefinition<T, TGet, TUpdate>,
+    options?: RegisterSettingsOptions<T>,
+  ) => void;
   /**
    * Registers an oRPC router and its contract for this plugin.
    * The contract is used for OpenAPI generation.

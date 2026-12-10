@@ -1,3 +1,4 @@
+import { authStrategyConfig } from "./strategy-config";
 import { ORPCError } from "@orpc/server";
 import {
   type AuthUser,
@@ -85,18 +86,16 @@ function isRealUser(user: AuthUser | undefined): user is RealUser {
   return user?.type === "user";
 }
 import {
-  strategyMetaConfigV1,
-  STRATEGY_META_CONFIG_VERSION,
+  strategyMetaConfig,
 } from "./meta-config";
 import {
   platformRegistrationConfigV1,
-  PLATFORM_REGISTRATION_CONFIG_VERSION,
   PLATFORM_REGISTRATION_CONFIG_ID,
+  platformRegistrationVersioned,
 } from "./platform-registration-config";
 import {
-  mcpOAuthConfigV1,
-  MCP_OAUTH_CONFIG_VERSION,
   MCP_OAUTH_CONFIG_ID,
+  mcpOAuthVersioned,
 } from "./mcp-oauth-config";
 
 import {
@@ -174,11 +173,7 @@ async function getStrategyEnabled(
   strategyId: string,
   configService: ConfigService,
 ): Promise<boolean> {
-  const metaConfig = await configService.get(
-    `${strategyId}.meta`,
-    strategyMetaConfigV1,
-    STRATEGY_META_CONFIG_VERSION,
-  );
+  const metaConfig = await configService.get({ id: `${strategyId}.meta`, config: strategyMetaConfig });
 
   // Default: credential=true (fresh installs), others=false (require explicit config)
   return metaConfig?.enabled ?? strategyId === "credential";
@@ -192,12 +187,7 @@ async function setStrategyEnabled(
   enabled: boolean,
   configService: ConfigService,
 ): Promise<void> {
-  await configService.set(
-    `${strategyId}.meta`,
-    strategyMetaConfigV1,
-    STRATEGY_META_CONFIG_VERSION,
-    { enabled },
-  );
+  await configService.set({ id: `${strategyId}.meta`, config: strategyMetaConfig, data: { enabled } });
 }
 
 /**
@@ -209,11 +199,7 @@ async function setStrategyEnabled(
 async function isRegistrationAllowed(
   configService: ConfigService,
 ): Promise<boolean> {
-  const config = await configService.get(
-    PLATFORM_REGISTRATION_CONFIG_ID,
-    platformRegistrationConfigV1,
-    PLATFORM_REGISTRATION_CONFIG_VERSION,
-  );
+  const config = await configService.get({ id: PLATFORM_REGISTRATION_CONFIG_ID, config: platformRegistrationVersioned });
   return config?.allowRegistration ?? true;
 }
 
@@ -960,12 +946,7 @@ export const createAuthRouter = (
     return Promise.all(
       registeredStrategies.map(async (strategy) => {
         // Get redacted config from ConfigService
-        const config = await configService.getRedacted(
-          strategy.id,
-          strategy.configSchema,
-          strategy.configVersion,
-          strategy.migrations,
-        );
+        const config = await configService.getRedacted({ id: strategy.id, config: authStrategyConfig({ strategy }) });
 
         // Convert Zod schema to JSON Schema with automatic secret metadata
         const jsonSchema = toJsonSchema(strategy.configSchema);
@@ -1000,13 +981,7 @@ export const createAuthRouter = (
 
     // Save strategy configuration (if provided)
     if (config) {
-      await configService.set(
-        id,
-        strategy.configSchema,
-        strategy.configVersion,
-        config, // Just the config, no enabled mixed in
-        strategy.migrations,
-      );
+      await configService.set({ id: id, config: authStrategyConfig({ strategy }), data: config });
     }
 
     // Save enabled state separately in meta config
@@ -1034,12 +1009,7 @@ export const createAuthRouter = (
 
   const setRegistrationStatus = os.setRegistrationStatus.handler(
     async ({ input }) => {
-      await configService.set(
-        PLATFORM_REGISTRATION_CONFIG_ID,
-        platformRegistrationConfigV1,
-        PLATFORM_REGISTRATION_CONFIG_VERSION,
-        { allowRegistration: input.allowRegistration },
-      );
+      await configService.set({ id: PLATFORM_REGISTRATION_CONFIG_ID, config: platformRegistrationVersioned, data: { allowRegistration: input.allowRegistration } });
       // Trigger auth reload to apply new settings
       await reloadAuthFn();
       return { success: true };
@@ -1047,11 +1017,7 @@ export const createAuthRouter = (
   );
 
   const getMcpOAuthSettings = os.getMcpOAuthSettings.handler(async () => {
-    const cfg = await configService.get(
-      MCP_OAUTH_CONFIG_ID,
-      mcpOAuthConfigV1,
-      MCP_OAUTH_CONFIG_VERSION,
-    );
+    const cfg = await configService.get({ id: MCP_OAUTH_CONFIG_ID, config: mcpOAuthVersioned });
     // Defaults mirror the schema (off by default).
     return {
       enabled: cfg?.enabled ?? false,
@@ -1070,30 +1036,18 @@ export const createAuthRouter = (
   });
 
   const getMcpWriteToolsPolicy = os.getMcpWriteToolsPolicy.handler(async () => {
-    const cfg = await configService.get(
-      MCP_OAUTH_CONFIG_ID,
-      mcpOAuthConfigV1,
-      MCP_OAUTH_CONFIG_VERSION,
-    );
+    const cfg = await configService.get({ id: MCP_OAUTH_CONFIG_ID, config: mcpOAuthVersioned });
     return { writeTools: cfg?.writeTools ?? DEFAULT_MCP_WRITE_TOOLS_POLICY };
   });
 
   const getMcpConnectionInfo = os.getMcpConnectionInfo.handler(async () => {
-    const cfg = await configService.get(
-      MCP_OAUTH_CONFIG_ID,
-      mcpOAuthConfigV1,
-      MCP_OAUTH_CONFIG_VERSION,
-    );
+    const cfg = await configService.get({ id: MCP_OAUTH_CONFIG_ID, config: mcpOAuthVersioned });
     return { enabled: cfg?.enabled ?? false };
   });
 
   const setMcpOAuthSettings = os.setMcpOAuthSettings.handler(
     async ({ input }) => {
-      await configService.set(
-        MCP_OAUTH_CONFIG_ID,
-        mcpOAuthConfigV1,
-        MCP_OAUTH_CONFIG_VERSION,
-        {
+      await configService.set({ id: MCP_OAUTH_CONFIG_ID, config: mcpOAuthVersioned, data: {
           enabled: input.enabled,
           allowDynamicClientRegistration: input.allowDynamicClientRegistration,
           dcrRateLimitMax: input.dcrRateLimitMax,
@@ -1101,8 +1055,7 @@ export const createAuthRouter = (
           writeTools: input.writeTools,
           accessTokenTtlSeconds: input.accessTokenTtlSeconds,
           refreshTokenTtlSeconds: input.refreshTokenTtlSeconds,
-        },
-      );
+        } });
       // Enabling/disabling the plugins requires re-initializing better-auth.
       await reloadAuthFn();
       return { success: true };
@@ -3360,12 +3313,7 @@ export const createAuthRouter = (
 
       // Load full (non-redacted) config from ConfigService
       // These configurations are stored in the auth-backend's scope
-      const config = await configService.get(
-        strategy.id,
-        strategy.configSchema,
-        strategy.configVersion,
-        strategy.migrations,
-      );
+      const config = await configService.get({ id: strategy.id, config: authStrategyConfig({ strategy }) });
 
       if (!config) {
         throw new ORPCError("NOT_FOUND", {

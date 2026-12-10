@@ -57,12 +57,12 @@ export function createIntegrationRouter(deps: RouterDeps) {
       const providers = providerRegistry.getProviders();
       return providers.map((p) => ({
         qualifiedId: p.qualifiedId,
-        displayName: p.displayName,
+        displayName: p.label,
         description: p.description,
         icon: p.icon,
         ownerPluginId: p.ownerPluginId,
-        hasConnectionSchema: !!p.connectionSchema,
-        connectionSchema: p.connectionSchema
+        hasConnectionSchema: !!p.config,
+        connectionSchema: p.config
           ? providerRegistry.getProviderConnectionSchema(p.qualifiedId)
           : undefined,
         documentation: p.documentation,
@@ -117,7 +117,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
         });
       }
 
-      if (!provider.connectionSchema) {
+      if (!provider.config) {
         throw new ORPCError("BAD_REQUEST", {
           message: `Provider ${providerId} does not support site-wide connections`,
         });
@@ -133,7 +133,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
         // Unknown / non-connection providers simply have no summaries to list;
         // this endpoint is non-admin and discovery-oriented, so it returns an
         // empty list rather than throwing the way the admin listConnections does.
-        if (!provider?.connectionSchema) return [];
+        if (!provider?.config) return [];
         const connections = await connectionStore.listConnections(providerId);
         return connections.map((connection) => ({
           id: connection.id,
@@ -166,13 +166,13 @@ export function createIntegrationRouter(deps: RouterDeps) {
         });
       }
 
-      if (!provider.connectionSchema) {
+      if (!provider.config) {
         throw new ORPCError("BAD_REQUEST", {
           message: `Provider ${providerId} does not support site-wide connections`,
         });
       }
 
-      const parseResult = provider.connectionSchema.safeValidate(config);
+      const parseResult = provider.config.safeValidate(config);
       if (!parseResult.success) {
         // Attach the structured zod issues (field path + message) on the
         // error `data` so the frontend can surface each failure INLINE on the
@@ -228,8 +228,8 @@ export function createIntegrationRouter(deps: RouterDeps) {
           });
         }
         const provider = providerRegistry.getProvider(existing.providerId);
-        if (provider?.connectionSchema) {
-          const parseResult = provider.connectionSchema.safeValidate({
+        if (provider?.config) {
+          const parseResult = provider.config.safeValidate({
             ...existing.config,
             ...updates.config,
           });

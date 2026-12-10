@@ -13,6 +13,7 @@ import {
   ResourceResolverRegistry,
   createVersionedRpcClient,
   implementContract,
+  createSettingsService,
 } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { ServiceRegistry } from "../services/service-registry";
@@ -690,6 +691,13 @@ export function registerCoreServices({
       db,
       rootLogger.child({ plugin: metadata.pluginId }),
     );
+  });
+
+  // 8b. Settings Service (Scoped Factory): typed `defineSettings` access over
+  // the plugin's own ConfigService.
+  registry.registerFactory(coreServices.settings, async (metadata) => {
+    const config = await registry.get(coreServices.config, metadata);
+    return createSettingsService({ config });
   });
 
   // 9. EventBus (Global Singleton)

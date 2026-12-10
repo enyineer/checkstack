@@ -24,7 +24,7 @@ function build({
   existing?: boolean;
 }) {
   const registry = {
-    getProvider: () => ({ qualifiedId: "demo.provider", connectionSchema }),
+    getProvider: () => ({ qualifiedId: "demo.provider", config: connectionSchema }),
   } as unknown as IntegrationProviderRegistry;
   const store = {
     getConnectionWithCredentials: async () =>

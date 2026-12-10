@@ -4,7 +4,6 @@ import { z } from "zod";
 import {
   ConfigService,
   VersionedPluginRecord,
-  Migration,
   Versioned,
   encrypt,
   decrypt,
@@ -184,13 +183,17 @@ export class ConfigServiceImpl implements ConfigService {
     return result;
   }
 
-  async set<T>(
-    configId: string,
-    schema: z.ZodType<T>,
-    version: number,
-    data: T,
-    _migrations?: Migration<unknown, unknown>[]
-  ): Promise<void> {
+  async set<T>({
+    id: configId,
+    config,
+    data,
+  }: {
+    id: string;
+    config: Versioned<T>;
+    data: T;
+  }): Promise<void> {
+    const schema = config.schema;
+    const version = config.version;
     // Get existing config if any
     const existing = await this.db
       .select()
@@ -210,7 +213,7 @@ export class ConfigServiceImpl implements ConfigService {
     // Merge with existing secrets (preserve unchanged secrets)
     let processedData = data as Record<string, unknown>;
     if (existingRecord && "shape" in schema) {
-      const objectSchema = schema as z.ZodObject<z.ZodRawShape>;
+      const objectSchema = schema as unknown as z.ZodObject<z.ZodRawShape>;
       const result: Record<string, unknown> = { ...processedData };
 
       for (const [key, fieldSchema] of Object.entries(objectSchema.shape)) {
@@ -257,12 +260,14 @@ export class ConfigServiceImpl implements ConfigService {
       });
   }
 
-  async get<T>(
-    configId: string,
-    schema: z.ZodType<T>,
-    version: number,
-    migrations?: Migration<unknown, unknown>[]
-  ): Promise<T | undefined> {
+  /** Load the stored row, migrate it to the current version and decrypt it. */
+  private async load<T>({
+    id: configId,
+    config,
+  }: {
+    id: string;
+    config: Versioned<T>;
+  }): Promise<Record<string, unknown> | undefined> {
     const result = await this.db
       .select()
       .from(pluginConfigs)
@@ -280,30 +285,40 @@ export class ConfigServiceImpl implements ConfigService {
       Record<string, unknown>
     >;
 
-    // Create a Versioned instance for parsing/migration
-    const versioned = new Versioned<Record<string, unknown>>({
-      version,
+    // Migrate the raw stored payload (the typed schema is applied afterwards)
+    const migrating = new Versioned<Record<string, unknown>>({
+      version: config.version,
       schema: z.record(z.string(), z.unknown()),
-      migrations,
+      migrations: config.migrations,
     });
-
-    // Parse and migrate the stored record
-    const migratedData = await versioned.parse(storedRecord);
+    const migratedData = await migrating.parse(storedRecord);
 
     // Decrypt secrets
-    const decryptedData = this.decryptSecrets(schema, migratedData);
+    const decryptedData = this.decryptSecrets(config.schema, migratedData);
 
     // Auto-save if migrated
-    if (versioned.needsMigration(storedRecord)) {
-      await this.set(configId, schema, version, decryptedData as T, migrations);
+    if (migrating.needsMigration(storedRecord)) {
+      await this.set({ id: configId, config, data: decryptedData as T });
     }
+    return decryptedData;
+  }
+
+  async get<T>({
+    id: configId,
+    config,
+  }: {
+    id: string;
+    config: Versioned<T>;
+  }): Promise<T | undefined> {
+    const decryptedData = await this.load({ id: configId, config });
+    if (decryptedData === undefined) return undefined;
 
     // Validate with schema. Bounds enforce on WRITE; a stored config that only
     // exceeds a limit tightened since it was saved still loads (with ONE
     // warning) so an upgrade never locks an operator out. Any other validation
     // issue still throws.
     return parseStoredConfig({
-      schema,
+      schema: config.schema,
       data: decryptedData,
       onBoundViolation: ({ paths }) => {
         this.logger.warn(
@@ -315,60 +330,20 @@ export class ConfigServiceImpl implements ConfigService {
     });
   }
 
-  async getRedacted<T>(
-    configId: string,
-    schema: z.ZodType<T>,
-    version: number,
-    migrations?: Migration<unknown, unknown>[]
-  ): Promise<Partial<T> | undefined> {
-    const result = await this.db
-      .select()
-      .from(pluginConfigs)
-      .where(
-        and(
-          eq(pluginConfigs.pluginId, this.pluginId),
-          eq(pluginConfigs.configId, configId)
-        )
-      )
-      .limit(1);
-
-    if (result.length === 0) return undefined;
-
-    const storedRecord = result[0].data as VersionedPluginRecord<
-      Record<string, unknown>
-    >;
-
-    // Create a Versioned instance for parsing/migration
-    const versioned = new Versioned<Record<string, unknown>>({
-      version,
-      schema: z.record(z.string(), z.unknown()),
-      migrations,
-    });
-
-    // Parse and migrate the stored record
-    const migratedData = await versioned.parse(storedRecord);
-
-    // Decrypt for auto-save (ConfigService can decrypt locally for migration persistence)
-    const decryptedData = this.decryptSecrets(schema, migratedData);
-
-    // Auto-save if migrated
-    if (versioned.needsMigration(storedRecord)) {
-      await this.set(
-        configId,
-        schema,
-        version,
-        decryptedData as T,
-        migrations
-      );
-    }
-
+  async getRedacted<T>({
+    id: configId,
+    config,
+  }: {
+    id: string;
+    config: Versioned<T>;
+  }): Promise<Partial<T> | undefined> {
+    const decryptedData = await this.load({ id: configId, config });
+    if (decryptedData === undefined) return undefined;
     // Redact secrets for return
-    const redactedData = this.redactSecrets(schema, decryptedData);
-
-    return redactedData as Partial<T>;
+    return this.redactSecrets(config.schema, decryptedData) as Partial<T>;
   }
 
-  async delete(configId: string): Promise<void> {
+  async delete({ id: configId }: { id: string }): Promise<void> {
     await this.db
       .delete(pluginConfigs)
       .where(

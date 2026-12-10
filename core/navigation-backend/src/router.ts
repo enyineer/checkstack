@@ -153,14 +153,6 @@ export const createNavigationRouter = ({
       findability.record({ counters: input.counters }),
     ),
 
-    getFindabilitySettings: os.getFindabilitySettings.handler(() =>
-      findability.getSettings(),
-    ),
-
-    setFindabilitySettings: os.setFindabilitySettings.handler(({ input }) =>
-      findability.setSettings({ update: input }),
-    ),
-
     getFindabilityReport: os.getFindabilityReport.handler(({ input }) =>
       findability.getReport({ days: input.days }),
     ),

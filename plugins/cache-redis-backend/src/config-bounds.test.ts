@@ -4,7 +4,7 @@ import type { z } from "zod";
 import { RedisCachePlugin } from "./plugin";
 
 describe("redis cache config bounds", () => {
-  const schema = new RedisCachePlugin(undefined).configSchema as z.ZodObject<Record<string, z.ZodTypeAny>>;
+  const schema = new RedisCachePlugin(undefined).config.schema as z.ZodObject<Record<string, z.ZodTypeAny>>;
   it("accepts the defaults", () => {
     expect(schema.safeParse({}).success).toBe(true);
   });

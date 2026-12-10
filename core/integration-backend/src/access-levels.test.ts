@@ -18,8 +18,8 @@ const provider = {
   id: "provider",
   qualifiedId: "demo.provider",
   ownerPluginId: "demo",
-  displayName: "Demo",
-  connectionSchema: { schema: {}, version: 1 },
+  label: "Demo",
+  config: { schema: {}, version: 1 },
   testConnection: async () => ({ success: true, message: "ok" }),
 };
 

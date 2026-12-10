@@ -1632,6 +1632,29 @@ function resourceScopeDenied(rule: {
  */
 export const baseContractBuilder = os.use(autoAuthMiddleware).meta({});
 
+/** True for a get / update procedure that `defineSettings` emitted. */
+export function isSettingsProcedure(procedure: unknown): boolean {
+  const meta = (
+    procedure as { "~orpc"?: { meta?: { settings?: unknown } } } | undefined
+  )?.["~orpc"]?.meta;
+  return meta?.settings !== undefined;
+}
+
+/**
+ * The contract without the procedures `defineSettings` emitted. The host
+ * implements those from `env.registerSettings`, so a plugin's router and its
+ * `implementContract` builder cover only the rest.
+ */
+export type WithoutSettings<C extends AnyContractRouter> = {
+  [K in keyof C as C[K] extends {
+    "~orpc": { meta: { settings: { id: string } } };
+  }
+    ? never
+    : K]: C[K];
+} extends infer R extends AnyContractRouter
+  ? R
+  : never;
+
 /**
  * The ONE way to implement a plugin contract. Returns the oRPC builder with the
  * request context typed as {@link RpcContext} and the correlation and
@@ -1650,15 +1673,28 @@ export const baseContractBuilder = os.use(autoAuthMiddleware).meta({});
  */
 export function implementContract<C extends AnyContractRouter>(
   contract: C,
-): ImplementerInternal<C, RpcContext, RpcContext> {
+): ImplementerInternal<WithoutSettings<C>, RpcContext, RpcContext> {
   // The generic contract type defers oRPC's conditional builder type, which
   // cannot be chained with `.use` until `C` is concrete. Callers see the
   // concrete type through the return annotation.
-  const builder = implement(contract as unknown as Record<string, AnyContractProcedure>)
-      .$context<RpcContext>()
-      .use(correlationMiddleware)
-      .use(autoAuthMiddleware);
-  return builder as unknown as ImplementerInternal<C, RpcContext, RpcContext>;
+  //
+  // The procedures `defineSettings` emitted are implemented by the host
+  // (`env.registerSettings`), so the plugin's router never lists them.
+  const own: Record<string, AnyContractProcedure> = {};
+  for (const [name, procedure] of Object.entries(
+    contract as unknown as Record<string, AnyContractProcedure>,
+  )) {
+    if (!isSettingsProcedure(procedure)) own[name] = procedure;
+  }
+  const builder = implement(own)
+    .$context<RpcContext>()
+    .use(correlationMiddleware)
+    .use(autoAuthMiddleware);
+  return builder as unknown as ImplementerInternal<
+    WithoutSettings<C>,
+    RpcContext,
+    RpcContext
+  >;
 }
 
 // =============================================================================
@@ -1698,7 +1734,7 @@ export interface RpcService {
    * @param contract - The oRPC contract definition (from *-common package)
    */
   registerRouter<C extends AnyContractRouter>(
-    router: Router<C, RpcContext>,
+    router: Router<WithoutSettings<C>, RpcContext>,
     contract: C,
     options?: RegisterRouterOptions,
   ): void;

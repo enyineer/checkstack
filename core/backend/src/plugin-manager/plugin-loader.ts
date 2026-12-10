@@ -21,6 +21,7 @@ import { extractErrorMessage } from "@checkstack/common";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import { rootLogger } from "../logger";
 import type { ServiceRegistry } from "../services/service-registry";
+import { registerPluginSettings } from "./settings-registry";
 import { plugins } from "../schema";
 import { prepareRuntimeMigrationsFolder } from "../utils/strip-public-schema";
 import { runPluginMigrations } from "../utils/run-plugin-migrations";
@@ -267,6 +268,13 @@ export function registerPlugin({
       });
     },
     registerAccessRules: registerAccessRulesFor,
+    registerSettings: (definition, options) =>
+      registerPluginSettings({
+        pluginId,
+        registry: deps.registry,
+        definition,
+        options,
+      }),
     registerResource: (resource, options) =>
       resources.registerResource(resource, options),
     registerCapabilities: (capabilities) => {

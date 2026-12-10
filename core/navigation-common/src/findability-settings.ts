@@ -1,0 +1,25 @@
+import { defineSettings } from "@checkstack/common";
+import { navigationAccess } from "./access";
+import {
+  DEFAULT_FINDABILITY_SETTINGS,
+  FindabilitySettingsSchema,
+} from "./findability";
+
+/**
+ * The findability telemetry settings: stored shape, get / update procedures
+ * and their AI descriptions in one declaration. `id` is the PERSISTED config
+ * id; the procedure names are part of the public API.
+ */
+export const findabilitySettings = defineSettings({
+  id: "findability-settings",
+  version: 1,
+  schema: FindabilitySettingsSchema,
+  default: DEFAULT_FINDABILITY_SETTINGS,
+  access: navigationAccess.findability,
+  names: { get: "getFindabilitySettings", update: "setFindabilitySettings" },
+  ai: {
+    get: "Get the findability telemetry settings: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.",
+    update:
+      "Turn findability telemetry (aggregate, on-instance usage counters for search, dead ends and time to reach pages) on or off, choose whether normalized search terms are kept, and set the retention in days. Only the fields you pass change.",
+  },
+});

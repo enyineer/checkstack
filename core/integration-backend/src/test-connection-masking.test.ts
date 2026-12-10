@@ -29,7 +29,7 @@ function fakeProviderRegistry(): IntegrationProviderRegistry {
             id: "provider",
             qualifiedId: "demo.provider",
             ownerPluginId: "demo",
-            displayName: "Demo",
+            label: "Demo",
             // Echoes the resolved token in its error — the leak vector.
             testConnection: async () => {
               throw new Error(

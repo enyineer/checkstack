@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { type ConfigService, secret } from "@checkstack/backend-api";
+import {
+  type ConfigService,
+  secret,
+  Versioned,
+} from "@checkstack/backend-api";
 import { vaultAuthMethodSchema } from "@checkstack/secrets-common";
 
 /**
@@ -25,6 +29,11 @@ export const storedVaultConfigSchema = z.object({
   credential: secret().optional(),
 });
 
+export const vaultConfigVersioned = new Versioned({
+  version: VAULT_CONFIG_VERSION,
+  schema: storedVaultConfigSchema,
+});
+
 export type StoredVaultConfig = z.infer<typeof storedVaultConfigSchema>;
 
 export interface VaultConfigStore {
@@ -41,20 +50,10 @@ export function createVaultConfigStore({
   config: ConfigService;
 }): VaultConfigStore {
   return {
-    load: () =>
-      config.get(VAULT_CONFIG_ID, storedVaultConfigSchema, VAULT_CONFIG_VERSION),
+    load: () => config.get({ id: VAULT_CONFIG_ID, config: vaultConfigVersioned }),
     loadRedacted: () =>
-      config.getRedacted(
-        VAULT_CONFIG_ID,
-        storedVaultConfigSchema,
-        VAULT_CONFIG_VERSION,
-      ),
+      config.getRedacted({ id: VAULT_CONFIG_ID, config: vaultConfigVersioned }),
     save: (data) =>
-      config.set(
-        VAULT_CONFIG_ID,
-        storedVaultConfigSchema,
-        VAULT_CONFIG_VERSION,
-        data,
-      ),
+      config.set({ id: VAULT_CONFIG_ID, config: vaultConfigVersioned, data }),
   };
 }

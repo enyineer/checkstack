@@ -1,6 +1,7 @@
 import { QueuePlugin, Queue } from "@checkstack/queue-api";
 import type { Logger } from "@checkstack/backend-api";
 import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
 import { InMemoryQueue } from "./memory-queue";
 
 const configSchema = z.object({
@@ -50,11 +51,10 @@ export type InMemoryQueueConfig = z.infer<typeof configSchema>;
 
 export class InMemoryQueuePlugin implements QueuePlugin<InMemoryQueueConfig> {
   id = "memory";
-  displayName = "In-memory queue";
+  label = "In-memory queue";
   description =
     "Simple in-memory queue for development and single-instance deployments";
-  configVersion = 1; // Initial version
-  configSchema = configSchema;
+  config = new Versioned({ version: 1, schema: configSchema });
 
   createQueue<T>(
     name: string,

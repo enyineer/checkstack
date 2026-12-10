@@ -11,6 +11,7 @@ import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { jwt } from "better-auth/plugins";
 import { z } from "zod";
+import { authStrategyConfig } from "./strategy-config";
 import {
   createBackendPlugin,
   coreServices,
@@ -56,18 +57,15 @@ import { RoleMembershipStore } from "./role-membership-store";
 import { seedSystemRoles, syncAccessRulesToDb } from "./access-rule-sync";
 import { createAuthCache, type AuthCache } from "./auth-cache";
 import {
-  strategyMetaConfigV1,
-  STRATEGY_META_CONFIG_VERSION,
+  strategyMetaConfig,
 } from "./meta-config";
 import {
-  platformRegistrationConfigV1,
-  PLATFORM_REGISTRATION_CONFIG_VERSION,
   PLATFORM_REGISTRATION_CONFIG_ID,
+  platformRegistrationVersioned,
 } from "./platform-registration-config";
 import {
-  mcpOAuthConfigV1,
-  MCP_OAUTH_CONFIG_VERSION,
   MCP_OAUTH_CONFIG_ID,
+  mcpOAuthVersioned,
 } from "./mcp-oauth-config";
 import {
   narrowedPrincipalFromSession,
@@ -575,17 +573,8 @@ export default createBackendPlugin({
           for (const strategy of strategies) {
             // Skip credential strategy - it's built into better-auth
             if (strategy.id === "credential") continue;
-            const strategyConfig = await config.get(
-              strategy.id,
-              strategy.configSchema,
-              strategy.configVersion,
-              strategy.migrations,
-            );
-            const metaConfig = await config.get(
-              `${strategy.id}.meta`,
-              strategyMetaConfigV1,
-              STRATEGY_META_CONFIG_VERSION,
-            );
+            const strategyConfig = await config.get({ id: strategy.id, config: authStrategyConfig({ strategy }) });
+            const metaConfig = await config.get({ id: `${strategy.id}.meta`, config: strategyMetaConfig });
             strategySettings.push({
               id: strategy.id,
               enabled: metaConfig?.enabled ?? false,
@@ -596,22 +585,10 @@ export default createBackendPlugin({
             (s) => s.id === "credential",
           );
           const credentialMetaConfig = credentialStrategy
-            ? await config.get(
-                "credential.meta",
-                strategyMetaConfigV1,
-                STRATEGY_META_CONFIG_VERSION,
-              )
+            ? await config.get({ id: "credential.meta", config: strategyMetaConfig })
             : undefined;
-          const platformRegistrationConfig = await config.get(
-            PLATFORM_REGISTRATION_CONFIG_ID,
-            platformRegistrationConfigV1,
-            PLATFORM_REGISTRATION_CONFIG_VERSION,
-          );
-          const mcpOAuthConfig = await config.get(
-            MCP_OAUTH_CONFIG_ID,
-            mcpOAuthConfigV1,
-            MCP_OAUTH_CONFIG_VERSION,
-          );
+          const platformRegistrationConfig = await config.get({ id: PLATFORM_REGISTRATION_CONFIG_ID, config: platformRegistrationVersioned });
+          const mcpOAuthConfig = await config.get({ id: MCP_OAUTH_CONFIG_ID, config: mcpOAuthVersioned });
           return {
             strategySettings,
             // Default to true on fresh installs (no meta config)
@@ -629,11 +606,7 @@ export default createBackendPlugin({
 
         /** Live registration flag (never a value closed over at build time). */
         const isRegistrationAllowedLive = async (): Promise<boolean> => {
-          const cfg = await config.get(
-            PLATFORM_REGISTRATION_CONFIG_ID,
-            platformRegistrationConfigV1,
-            PLATFORM_REGISTRATION_CONFIG_VERSION,
-          );
+          const cfg = await config.get({ id: PLATFORM_REGISTRATION_CONFIG_ID, config: platformRegistrationVersioned });
           return cfg?.allowRegistration ?? true;
         };
 
@@ -1076,11 +1049,7 @@ export default createBackendPlugin({
             req.method === "POST" &&
             url.pathname.endsWith("/oauth2/register")
           ) {
-            const cfg = await config.get(
-              MCP_OAUTH_CONFIG_ID,
-              mcpOAuthConfigV1,
-              MCP_OAUTH_CONFIG_VERSION,
-            );
+            const cfg = await config.get({ id: MCP_OAUTH_CONFIG_ID, config: mcpOAuthVersioned });
             const ip = clientIpOf(req);
             const result = await checkRateLimit({
               db: database as SafeDatabase<typeof schema>,

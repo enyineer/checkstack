@@ -1,7 +1,7 @@
 import type { CachePlugin, CacheProvider } from "@checkstack/cache-api";
 import type { Logger } from "@checkstack/backend-api";
 import { z } from "zod";
-import { secret } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/backend-api";
 import { RedisCache } from "./redis-cache";
 
 const configSchema = z.object({
@@ -31,11 +31,10 @@ export type RedisCacheConfigInput = z.infer<typeof configSchema>;
  */
 export class RedisCachePlugin implements CachePlugin<RedisCacheConfigInput> {
   id = "redis";
-  displayName = "Redis cache";
+  label = "Redis cache";
   description =
     "Distributed Redis-backed cache for horizontally-scaled (multi-pod) deployments";
-  configVersion = 1;
-  configSchema = configSchema;
+  config = new Versioned({ version: 1, schema: configSchema });
 
   /**
    * @param namespace instance namespace folded into every key so a secondary

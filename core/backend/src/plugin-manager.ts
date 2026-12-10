@@ -4,6 +4,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { adminPool, db } from "./db";
 import { ServiceRegistry } from "./services/service-registry";
+import { registerPluginSettings } from "./plugin-manager/settings-registry";
 import type { CoreCollectorRegistry } from "./services/collector-registry";
 import type { WebSocketRouteStoreImpl } from "./services/ws-route-registry";
 import type { CoreReadinessRegistry } from "./services/readiness-registry";
@@ -1116,6 +1117,13 @@ export class PluginManager {
           });
         },
         registerAccessRules: registerAccessRulesFor,
+        registerSettings: (definition, options) =>
+          registerPluginSettings({
+            pluginId: metaPluginId,
+            registry: this.registry,
+            definition,
+            options,
+          }),
         registerResource: (resource, options) =>
           resources.registerResource(resource, options),
         registerCapabilities: (capabilities) => {

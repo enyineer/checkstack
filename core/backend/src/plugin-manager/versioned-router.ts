@@ -6,6 +6,7 @@ import {
   type PluginMetadata,
 } from "@checkstack/common";
 import { ObservableContractMap } from "../services/contract-registry";
+import { clearPluginSettings, settingsRouterFor } from "./settings-registry";
 
 /**
  * Register a plugin's router + contract for one contract version.
@@ -38,9 +39,16 @@ export function registerVersionedRouter({
       `Invalid API version ${String(resolved)} for plugin '${metadata.pluginId}'`,
     );
   }
+  // The procedures `defineSettings` emitted are implemented by the host
+  // (`env.registerSettings`); merge them into the plugin's own router.
+  const settingsFragment = settingsRouterFor({ pluginId: metadata.pluginId });
+  const merged =
+    Object.keys(settingsFragment).length > 0
+      ? { ...(router as Record<string, unknown>), ...settingsFragment }
+      : router;
   routers.set(
     apiRouterKey({ pluginId: metadata.pluginId, version: resolved }),
-    router,
+    merged,
   );
   if (contracts instanceof ObservableContractMap) {
     contracts.setVersion({
@@ -67,6 +75,7 @@ export function deregisterVersionedRouters({
   for (const key of routers.keys()) {
     if (parseApiRouterKey({ key }).pluginId === pluginId) routers.delete(key);
   }
+  clearPluginSettings({ pluginId });
   if (contracts instanceof ObservableContractMap) {
     contracts.deleteAllVersions({ pluginId });
   } else {

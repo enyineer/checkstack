@@ -1,71 +1,80 @@
-import { z } from "zod";
-import type { Migration } from "./config-versioning";
+import type {
+  SettingsStoreDefinition,
+  Versioned,
+} from "@checkstack/common";
+import type { z } from "zod";
 
 /**
- * Service for managing plugin configurations with automatic secret handling.
- * Each plugin gets its own scoped instance that can only access its own configs.
+ * Plugin-scoped stored configuration with automatic secret handling and
+ * migration. Each plugin gets its own scoped instance that can only reach its
+ * own configs.
+ *
+ * Every call names the config by `id` (PERSISTED: the stored row is found by it)
+ * and carries its shape as a {@link Versioned}: schema, current version and the
+ * migrations that carry an older stored row forward. Fields declared with
+ * `secret()` are encrypted at rest and stripped by {@link getRedacted}.
+ *
+ * Fixed settings (one row per plugin, edited on a settings page) use
+ * {@link SettingsService} with a `defineSettings` definition instead; this
+ * service is for config rows addressed by a DYNAMIC id (one per strategy, per
+ * user, per connection).
  */
 export interface ConfigService {
   /**
-   * Store a configuration with automatic secret encryption and migration support.
-   *
-   * @param configId - Unique identifier for this config (e.g., "github-strategy", "smtp-settings")
-   * @param schema - Zod schema that defines the config structure and marks secret fields
-   * @param version - Current schema version
-   * @param data - The configuration data to store
-   * @param migrations - Optional migration chain for backward compatibility
+   * Store a configuration: secrets are encrypted in place (a blank or absent
+   * secret keeps the stored one) and the row is stamped with `config.version`.
    */
-  set<T>(
-    configId: string,
-    schema: z.ZodType<T>,
-    version: number,
-    data: T,
-    migrations?: Migration<unknown, unknown>[]
+  set<T>(args: { id: string; config: Versioned<T>; data: T }): Promise<void>;
+
+  /**
+   * Load a configuration with secrets decrypted, migrated to `config.version`
+   * (and re-saved when it was migrated). `undefined` when no row exists.
+   */
+  get<T>(args: { id: string; config: Versioned<T> }): Promise<T | undefined>;
+
+  /**
+   * Load a configuration with every secret field removed (safe to return to a
+   * browser). `undefined` when no row exists.
+   */
+  getRedacted<T>(args: {
+    id: string;
+    config: Versioned<T>;
+  }): Promise<Partial<T> | undefined>;
+
+  /** Delete a configuration. */
+  delete(args: { id: string }): Promise<void>;
+
+  /** The config ids that exist for this plugin. */
+  list(): Promise<string[]>;
+}
+
+/**
+ * Typed access to the plugin's `defineSettings` definitions
+ * (`coreServices.settings`), built over {@link ConfigService}.
+ */
+export interface SettingsService {
+  /** The stored value, or the definition's default when never saved. Decrypted. */
+  get<T extends z.ZodObject>(
+    def: SettingsStoreDefinition<T>,
+  ): Promise<z.infer<T>>;
+
+  /** The stored value with every secret removed (what a read procedure returns). */
+  getRedacted<T extends z.ZodObject>(
+    def: SettingsStoreDefinition<T>,
+  ): Promise<Partial<z.infer<T>>>;
+
+  /** Store the whole value (a blank or absent secret keeps the stored one). */
+  set<T extends z.ZodObject>(
+    def: SettingsStoreDefinition<T>,
+    value: z.infer<T>,
   ): Promise<void>;
 
-  /**
-   * Load a configuration with automatic secret decryption and migration.
-   * Returns undefined if config doesn't exist.
-   *
-   * @param configId - Unique identifier for the config
-   * @param schema - Zod schema for validation and secret detection
-   * @param version - Expected schema version
-   * @param migrations - Optional migration chain
-   */
-  get<T>(
-    configId: string,
-    schema: z.ZodType<T>,
-    version: number,
-    migrations?: Migration<unknown, unknown>[]
-  ): Promise<T | undefined>;
+  /** Change the fields in `patch` and keep the rest. Returns the new value. */
+  update<T extends z.ZodObject>(args: {
+    def: SettingsStoreDefinition<T>;
+    patch: Partial<z.infer<T>>;
+  }): Promise<z.infer<T>>;
 
-  /**
-   * Load a configuration without decrypting secrets (safe for frontend).
-   * Returns the data with secret fields removed.
-   *
-   * @param configId - Unique identifier for the config
-   * @param schema - Zod schema for secret detection
-   * @param version - Expected schema version
-   * @param migrations - Optional migration chain
-   */
-  getRedacted<T>(
-    configId: string,
-    schema: z.ZodType<T>,
-    version: number,
-    migrations?: Migration<unknown, unknown>[]
-  ): Promise<Partial<T> | undefined>;
-
-  /**
-   * Delete a configuration.
-   *
-   * @param configId - Unique identifier for the config to delete
-   */
-  delete(configId: string): Promise<void>;
-
-  /**
-   * List all config IDs for this plugin.
-   *
-   * @returns Array of config IDs belonging to this plugin
-   */
-  list(): Promise<string[]>;
+  /** Forget the stored row: the next read returns the default again. */
+  reset<T extends z.ZodObject>(def: SettingsStoreDefinition<T>): Promise<void>;
 }

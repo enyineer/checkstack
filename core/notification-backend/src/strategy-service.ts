@@ -12,6 +12,7 @@ import {
   type ConfigService,
   type Migration,
   secret,
+  Versioned,
 } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { NotificationStrategyRegistry } from "@checkstack/backend-api";
@@ -69,6 +70,12 @@ const USER_PREFERENCE_VERSION = 1;
  */
 const USER_PREFERENCE_MIGRATIONS: Migration<unknown, unknown>[] = [];
 
+const userPreferenceConfig = new Versioned({
+  version: USER_PREFERENCE_VERSION,
+  schema: UserPreferenceConfigSchema,
+  migrations: USER_PREFERENCE_MIGRATIONS,
+});
+
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Strategy Config Schema (admin settings)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -90,6 +97,12 @@ const STRATEGY_META_VERSION = 1;
  * {@link USER_PREFERENCE_MIGRATIONS}.
  */
 const STRATEGY_META_MIGRATIONS: Migration<unknown, unknown>[] = [];
+
+const strategyMetaConfig = new Versioned({
+  version: STRATEGY_META_VERSION,
+  schema: StrategyMetaConfigSchema,
+  migrations: STRATEGY_META_MIGRATIONS,
+});
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Service Interface
@@ -239,12 +252,7 @@ export function createStrategyService(
     // ─────────────────────────────────────────────────────────────────────────
 
     async getStrategyMeta(strategyId: string): Promise<StrategyMetaConfig> {
-      const meta = await configService.get(
-        strategyMetaId(strategyId),
-        StrategyMetaConfigSchema,
-        STRATEGY_META_VERSION,
-        STRATEGY_META_MIGRATIONS
-      );
+      const meta = await configService.get({ id: strategyMetaId(strategyId), config: strategyMetaConfig });
       return meta ?? { enabled: false };
     },
 
@@ -252,12 +260,7 @@ export function createStrategyService(
       strategyId: string,
       meta: StrategyMetaConfig
     ): Promise<void> {
-      await configService.set(
-        strategyMetaId(strategyId),
-        StrategyMetaConfigSchema,
-        STRATEGY_META_VERSION,
-        meta
-      );
+      await configService.set({ id: strategyMetaId(strategyId), config: strategyMetaConfig, data: meta });
     },
 
     async getStrategyConfig<T>(strategyId: string): Promise<T | undefined> {
@@ -265,12 +268,7 @@ export function createStrategyService(
       if (!strategy) return undefined;
 
       const versioned = strategy.config;
-      const config = await configService.get(
-        strategyConfigId(strategyId),
-        versioned.schema,
-        versioned.version,
-        versioned.migrations
-      );
+      const config = await configService.get({ id: strategyConfigId(strategyId), config: versioned });
       if (config !== undefined) return config as T;
 
       // Nothing stored. Strategies whose admin config is empty or fully
@@ -287,12 +285,7 @@ export function createStrategyService(
       if (!strategy) return undefined;
 
       const versioned = strategy.config;
-      const config = await configService.getRedacted(
-        strategyConfigId(strategyId),
-        versioned.schema,
-        versioned.version,
-        versioned.migrations
-      );
+      const config = await configService.getRedacted({ id: strategyConfigId(strategyId), config: versioned });
       return config as Partial<T> | undefined;
     },
 
@@ -303,13 +296,7 @@ export function createStrategyService(
       }
 
       const versioned = strategy.config;
-      await configService.set(
-        strategyConfigId(strategyId),
-        versioned.schema,
-        versioned.version,
-        config,
-        versioned.migrations
-      );
+      await configService.set({ id: strategyConfigId(strategyId), config: versioned, data: config });
     },
 
     async getLayoutConfig<T>(strategyId: string): Promise<T | undefined> {
@@ -317,12 +304,7 @@ export function createStrategyService(
       if (!strategy?.layoutConfig) return undefined;
 
       const versioned = strategy.layoutConfig;
-      const config = await configService.get(
-        strategyLayoutConfigId(strategyId),
-        versioned.schema,
-        versioned.version,
-        versioned.migrations
-      );
+      const config = await configService.get({ id: strategyLayoutConfigId(strategyId), config: versioned });
       return config as T | undefined;
     },
 
@@ -333,12 +315,7 @@ export function createStrategyService(
       if (!strategy?.layoutConfig) return undefined;
 
       const versioned = strategy.layoutConfig;
-      const config = await configService.getRedacted(
-        strategyLayoutConfigId(strategyId),
-        versioned.schema,
-        versioned.version,
-        versioned.migrations
-      );
+      const config = await configService.getRedacted({ id: strategyLayoutConfigId(strategyId), config: versioned });
       return config as Partial<T> | undefined;
     },
 
@@ -351,13 +328,7 @@ export function createStrategyService(
       }
 
       const versioned = strategy.layoutConfig;
-      await configService.set(
-        strategyLayoutConfigId(strategyId),
-        versioned.schema,
-        versioned.version,
-        config,
-        versioned.migrations
-      );
+      await configService.set({ id: strategyLayoutConfigId(strategyId), config: versioned, data: config });
     },
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -368,24 +339,14 @@ export function createStrategyService(
       userId: string,
       strategyId: string
     ): Promise<UserPreferenceConfig | undefined> {
-      return configService.get(
-        userPreferenceId(userId, strategyId),
-        UserPreferenceConfigSchema,
-        USER_PREFERENCE_VERSION,
-        USER_PREFERENCE_MIGRATIONS
-      );
+      return configService.get({ id: userPreferenceId(userId, strategyId), config: userPreferenceConfig });
     },
 
     async getUserPreferenceRedacted(
       userId: string,
       strategyId: string
     ): Promise<Partial<UserPreferenceConfig> | undefined> {
-      return configService.getRedacted(
-        userPreferenceId(userId, strategyId),
-        UserPreferenceConfigSchema,
-        USER_PREFERENCE_VERSION,
-        USER_PREFERENCE_MIGRATIONS
-      );
+      return configService.getRedacted({ id: userPreferenceId(userId, strategyId), config: userPreferenceConfig });
     },
 
     async setUserPreference(
@@ -400,12 +361,7 @@ export function createStrategyService(
         ...preference,
       };
 
-      await configService.set(
-        userPreferenceId(userId, strategyId),
-        UserPreferenceConfigSchema,
-        USER_PREFERENCE_VERSION,
-        merged
-      );
+      await configService.set({ id: userPreferenceId(userId, strategyId), config: userPreferenceConfig, data: merged });
     },
 
     async getAllUserPreferences(userId: string): Promise<
@@ -426,12 +382,7 @@ export function createStrategyService(
 
       for (const id of userPrefIds) {
         const strategyId = id.slice(prefix.length);
-        const pref = await configService.get(
-          id,
-          UserPreferenceConfigSchema,
-          USER_PREFERENCE_VERSION,
-          USER_PREFERENCE_MIGRATIONS
-        );
+        const pref = await configService.get({ id: id, config: userPreferenceConfig });
         if (pref) {
           results.push({ strategyId, preference: pref });
         }
@@ -458,12 +409,7 @@ export function createStrategyService(
 
       for (const id of userPrefIds) {
         const strategyId = id.slice(prefix.length);
-        const pref = await configService.getRedacted(
-          id,
-          UserPreferenceConfigSchema,
-          USER_PREFERENCE_VERSION,
-          USER_PREFERENCE_MIGRATIONS
-        );
+        const pref = await configService.getRedacted({ id: id, config: userPreferenceConfig });
         if (pref) {
           results.push({ strategyId, preference: pref });
         }
@@ -478,7 +424,7 @@ export function createStrategyService(
       const userPrefIds = allIds.filter((id) => id.startsWith(prefix));
 
       for (const id of userPrefIds) {
-        await configService.delete(id);
+        await configService.delete({ id: id });
       }
       // Note: Legacy userNotificationPreferences table is deprecated
       // Cleanup of that table can be done as a separate migration task
@@ -552,14 +498,14 @@ export function createStrategyService(
     // ─────────────────────────────────────────────────────────────────────────
 
     async deleteStrategyConfig(strategyId: string): Promise<void> {
-      await configService.delete(strategyConfigId(strategyId));
+      await configService.delete({ id: strategyConfigId(strategyId) });
     },
 
     async deleteAllStrategyConfigs(strategyId: string): Promise<void> {
       // Delete meta-config (enabled state)
-      await configService.delete(strategyMetaId(strategyId));
+      await configService.delete({ id: strategyMetaId(strategyId) });
       // Delete strategy config
-      await configService.delete(strategyConfigId(strategyId));
+      await configService.delete({ id: strategyConfigId(strategyId) });
     },
 
     async deleteAllUserPreferencesForStrategy(
@@ -573,7 +519,7 @@ export function createStrategyService(
       );
 
       for (const id of prefIdsForStrategy) {
-        await configService.delete(id);
+        await configService.delete({ id: id });
       }
     },
   };

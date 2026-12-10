@@ -8,6 +8,7 @@ import {
   secret,
 } from "@checkstack/backend-api";
 import { encrypt, decrypt, isEncrypted } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { ConfigServiceImpl } from "./config-service";
 
 describe("Secret Detection", () => {
@@ -155,7 +156,7 @@ describe("ConfigService fail-loud decrypt (no ciphertext substitution)", () => {
     );
 
     // Fail CLOSED: the whole read throws a typed error.
-    await expect(service.get("c1", schema, 1)).rejects.toBeInstanceOf(
+    await expect(service.get({ id: "c1", config: new Versioned({ version: 1, schema }) })).rejects.toBeInstanceOf(
       DecryptionError
     );
 
@@ -182,7 +183,7 @@ describe("ConfigService fail-loud decrypt (no ciphertext substitution)", () => {
       makeCapturingLogger(logs)
     );
 
-    const result = await service.get("c1", schema, 1);
+    const result = await service.get({ id: "c1", config: new Versioned({ version: 1, schema }) });
     expect(result?.apiKey).toBe("readable-secret");
     // The returned value must be the PLAINTEXT, never the ciphertext.
     expect(result?.apiKey).not.toBe(ciphertext);
@@ -210,7 +211,7 @@ describe("ConfigService tolerates pre-existing over-bound stored configs", () =>
       makeCapturingLogger(logs)
     );
 
-    const config = await service.get("ldap", schema, 1);
+    const config = await service.get({ id: "ldap", config: new Versioned({ version: 1, schema }) });
 
     // Stored values are kept; defaults still apply to the rest.
     expect(config).toEqual({
@@ -233,7 +234,7 @@ describe("ConfigService tolerates pre-existing over-bound stored configs", () =>
       "p1",
       makeReadOnlyDb(stored({ host: 42, retries: 1 }))
     );
-    await expect(service.get("ldap", schema, 1)).rejects.toThrow();
+    await expect(service.get({ id: "ldap", config: new Versioned({ version: 1, schema }) })).rejects.toThrow();
   });
 
   it("does not warn for a conforming config, and writes (schema parse) still reject over-bound input", async () => {
@@ -243,7 +244,7 @@ describe("ConfigService tolerates pre-existing over-bound stored configs", () =>
       makeReadOnlyDb(stored({ host: "ok", retries: 1 })),
       makeCapturingLogger(logs)
     );
-    expect(await service.get("ldap", schema, 1)).toMatchObject({ host: "ok" });
+    expect(await service.get({ id: "ldap", config: new Versioned({ version: 1, schema }) })).toMatchObject({ host: "ok" });
     expect(logs.filter((l) => l.level === "warn")).toHaveLength(0);
     expect(
       schema.safeParse({ host: "a-very-long-hostname", retries: 1 }).success

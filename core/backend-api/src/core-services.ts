@@ -7,7 +7,7 @@ import type {
   CachePluginRegistry,
   CacheManager,
 } from "@checkstack/cache-api";
-import type { ConfigService } from "./config-service";
+import type { ConfigService, SettingsService } from "./config-service";
 import type { SecretsService } from "./secrets-service";
 import type { SignalService } from "@checkstack/signal-common";
 import { SafeDatabase } from "./plugin-system";
@@ -103,6 +103,8 @@ export const coreServices = {
   ),
   queueManager: createServiceRef<QueueManager>("core.queueManager"),
   config: createServiceRef<ConfigService>("core.config"),
+  /** Typed reads/writes of the plugin's `defineSettings` definitions. */
+  settings: createServiceRef<SettingsService>("core.settings"),
   /**
    * The one secrets facade: resolve `${{ secrets.NAME }}` references and a
    * run's secret env, and read or write platform-internal credentials.

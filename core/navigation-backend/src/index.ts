@@ -5,6 +5,7 @@ import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { triageScopeExtensionPoint } from "@checkstack/triage-backend";
 import { extractErrorMessage } from "@checkstack/common";
 import {
+  findabilitySettings,
   findabilitySettingsPage,
   navigationCapabilities,
   navigationContract,
@@ -43,7 +44,7 @@ export default createBackendPlugin({
         database: coreServices.database,
         rpc: coreServices.rpc,
         logger: coreServices.logger,
-        config: coreServices.config,
+        settings: coreServices.settings,
         queueManager: coreServices.queueManager,
         resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
@@ -51,7 +52,7 @@ export default createBackendPlugin({
         database,
         rpc,
         logger,
-        config,
+        settings,
         queueManager,
         resourceResolverRegistry,
       }) => {
@@ -63,13 +64,18 @@ export default createBackendPlugin({
 
         const findability = createFindabilityService({
           store: createDbFindabilityStore({ db: database }),
-          settings: createConfigFindabilitySettingsStore({ config }),
+          settings: createConfigFindabilitySettingsStore({ settings }),
         });
         const router = createNavigationRouter({
           store: createDbNavigationStore({ db: database }),
           findability,
           resourceResolvers: resourceResolverRegistry,
           logger,
+        });
+        // The get / update procedures of the findability settings are served
+        // by the platform; a saved change prunes to the new retention at once.
+        env.registerSettings(findabilitySettings, {
+          onChange: ({ value }) => findability.applySettings({ settings: value }),
         });
         rpc.registerRouter(router, navigationContract);
 

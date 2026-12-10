@@ -2,7 +2,7 @@ import { describe, it, expect } from "bun:test";
 import { InMemoryQueuePlugin } from "./plugin";
 
 describe("in-memory queue config bounds", () => {
-  const schema = new InMemoryQueuePlugin().configSchema;
+  const schema = new InMemoryQueuePlugin().config.schema;
   it("accepts the defaults", () => {
     expect(schema.safeParse({}).success).toBe(true);
   });
@@ -13,6 +13,6 @@ describe("in-memory queue config bounds", () => {
     expect(schema.safeParse({ heartbeatIntervalMs: 3_600_001 }).success).toBe(false);
   });
   it("uses a sentence-case display name", () => {
-    expect(new InMemoryQueuePlugin().displayName).toBe("In-memory queue");
+    expect(new InMemoryQueuePlugin().label).toBe("In-memory queue");
   });
 });

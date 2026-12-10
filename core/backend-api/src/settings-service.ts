@@ -1,0 +1,64 @@
+import type { z } from "zod";
+import type { SettingsStoreDefinition } from "@checkstack/common";
+import type { ConfigService, SettingsService } from "./config-service";
+
+/**
+ * `coreServices.settings`: typed reads and writes of a plugin's
+ * `defineSettings` definitions, over the plugin's {@link ConfigService}.
+ *
+ * - A row that was never saved reads as the definition's `default`.
+ * - A stored row older than the definition's `version` is migrated on read
+ *   (and re-saved), exactly like any other stored config.
+ * - A write validates the WHOLE value (bounds included) before storing, and a
+ *   blank or absent secret keeps the stored one.
+ */
+export function createSettingsService({
+  config,
+}: {
+  config: ConfigService;
+}): SettingsService {
+  const get = async <T extends z.ZodObject>(
+    def: SettingsStoreDefinition<T>,
+  ): Promise<z.infer<T>> => {
+    const stored = await config.get({ id: def.id, config: def.config });
+    if (stored === undefined) return def.default;
+    // Fields a row lacks (added since it was saved) fall back to the default.
+    return { ...def.default, ...stored } as z.infer<T>;
+  };
+
+  const set = async <T extends z.ZodObject>(
+    def: SettingsStoreDefinition<T>,
+    value: z.infer<T>,
+  ): Promise<void> => {
+    const validated = def.config.validate(value);
+    await config.set({ id: def.id, config: def.config, data: validated });
+  };
+
+  return {
+    get,
+    set,
+    async getRedacted(def) {
+      const stored = await config.getRedacted({
+        id: def.id,
+        config: def.config,
+      });
+      if (stored === undefined) {
+        // The default never carries a stored secret, but strip any declared one.
+        const parsed = def.redactedSchema.safeParse(def.default);
+        return parsed.success ? parsed.data : {};
+      }
+      return stored;
+    },
+    async update({ def, patch }) {
+      const current = await get(def);
+      const next = { ...current, ...patch } as z.infer<
+        typeof def.schema
+      >;
+      await set(def, next);
+      return next;
+    },
+    async reset(def) {
+      await config.delete({ id: def.id });
+    },
+  };
+}

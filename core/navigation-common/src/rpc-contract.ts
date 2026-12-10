@@ -2,10 +2,10 @@ import { createClientDefinition, proc } from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 import { navigationAccess } from "./access";
+import { findabilitySettings } from "./findability-settings";
 import {
   FindabilityReportInputSchema,
   FindabilityReportSchema,
-  FindabilitySettingsSchema,
   FindabilityStatusSchema,
   RecordFindabilityInputSchema,
 } from "./findability";
@@ -195,31 +195,7 @@ export const navigationContract = {
     .input(RecordFindabilityInputSchema)
     .output(z.object({ accepted: z.boolean() })),
 
-  getFindabilitySettings: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get the findability telemetry settings: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.",
-    },
-    operationType: "query",
-    userType: "user",
-    access: [navigationAccess.findability],
-    instanceAccess: { by: "global" },
-  }).output(FindabilitySettingsSchema),
-
-  setFindabilitySettings: proc({
-    ai: {
-      effect: "mutate",
-      description:
-        "Turn findability telemetry (aggregate, on-instance usage counters for search, dead ends and time to reach pages) on or off, choose whether normalized search terms are kept, and set the retention in days. Only the fields you pass change.",
-    },
-    operationType: "mutation",
-    userType: "user",
-    access: [navigationAccess.findability],
-    instanceAccess: { by: "global" },
-  })
-    .input(FindabilitySettingsSchema.partial())
-    .output(FindabilitySettingsSchema),
+  ...findabilitySettings.procedures,
 
   getFindabilityReport: proc({
     ai: {

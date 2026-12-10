@@ -1,6 +1,6 @@
-import type { ConfigService } from "@checkstack/backend-api";
+import type { SettingsService } from "@checkstack/backend-api";
 import {
-  DEFAULT_FINDABILITY_SETTINGS,
+  findabilitySettings,
   FindabilitySettingsSchema,
   type FindabilityCounter,
   type FindabilityReport,
@@ -21,32 +21,15 @@ export interface FindabilitySettingsStore {
   set(settings: FindabilitySettings): Promise<void>;
 }
 
-const CONFIG_ID = "findability-settings";
-const CONFIG_VERSION = 1;
-
-/** Settings stored through the plugin-scoped `ConfigService` (Postgres). */
+/** Settings stored through the plugin's `settings` service (Postgres). */
 export function createConfigFindabilitySettingsStore({
-  config,
+  settings,
 }: {
-  config: Pick<ConfigService, "get" | "set">;
+  settings: SettingsService;
 }): FindabilitySettingsStore {
   return {
-    async get() {
-      const stored = await config.get(
-        CONFIG_ID,
-        FindabilitySettingsSchema,
-        CONFIG_VERSION,
-      );
-      return stored ?? DEFAULT_FINDABILITY_SETTINGS;
-    },
-    async set(settings) {
-      await config.set(
-        CONFIG_ID,
-        FindabilitySettingsSchema,
-        CONFIG_VERSION,
-        settings,
-      );
-    },
+    get: () => settings.get(findabilitySettings),
+    set: (value) => settings.set(findabilitySettings, value),
   };
 }
 
@@ -55,6 +38,11 @@ export interface FindabilityService {
   /** Store a client batch; a no-op (accepted: false) while collection is off. */
   record(props: { counters: FindabilityCounter[] }): Promise<{ accepted: boolean }>;
   getSettings(): Promise<FindabilitySettings>;
+  /**
+   * Apply a settings change that was already saved: a shorter retention takes
+   * effect now, not at the next sweep.
+   */
+  applySettings(props: { settings: FindabilitySettings }): Promise<void>;
   setSettings(props: {
     update: Partial<FindabilitySettings>;
   }): Promise<FindabilitySettings>;
@@ -114,9 +102,12 @@ export function createFindabilityService({
         ...stripUndefined(update),
       });
       await settings.set(next);
-      // A shorter retention takes effect now, not at the next sweep.
       await prune(next);
       return next;
+    },
+
+    async applySettings({ settings: saved }) {
+      await prune(saved);
     },
 
     async getReport({ days }) {

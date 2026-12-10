@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { type ConfigService, secret } from "@checkstack/backend-api";
+import {
+  type ConfigService,
+  secret,
+  Versioned,
+} from "@checkstack/backend-api";
 import { vaultAuthMethodSchema } from "@checkstack/secrets-common";
 
 /**
@@ -47,6 +51,11 @@ export const storedBackendConfigSchema = z.object({
     .optional(),
 });
 
+export const backendConfigVersioned = new Versioned({
+  version: BACKEND_CONFIG_VERSION,
+  schema: storedBackendConfigSchema,
+});
+
 export type StoredBackendConfig = z.infer<typeof storedBackendConfigSchema>;
 
 /**
@@ -66,24 +75,14 @@ export function createBackendConfigStore({
   config: ConfigService;
 }): BackendConfigStore {
   return {
-    load: () =>
-      config.get(
-        BACKEND_CONFIG_ID,
-        storedBackendConfigSchema,
-        BACKEND_CONFIG_VERSION,
-      ),
+    load: () => config.get({ id: BACKEND_CONFIG_ID, config: backendConfigVersioned }),
     loadRedacted: () =>
-      config.getRedacted(
-        BACKEND_CONFIG_ID,
-        storedBackendConfigSchema,
-        BACKEND_CONFIG_VERSION,
-      ),
+      config.getRedacted({ id: BACKEND_CONFIG_ID, config: backendConfigVersioned }),
     save: (data) =>
-      config.set(
-        BACKEND_CONFIG_ID,
-        storedBackendConfigSchema,
-        BACKEND_CONFIG_VERSION,
+      config.set({
+        id: BACKEND_CONFIG_ID,
+        config: backendConfigVersioned,
         data,
-      ),
+      }),
   };
 }

@@ -8,11 +8,8 @@
  */
 import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
-import type {
-  ConfigService,
-  Logger,
-  Migration,
-} from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
+import type { ConfigService, Logger } from "@checkstack/backend-api";
 import type { IntegrationProviderRegistry } from "./provider-registry";
 import type {
   ProviderConnection,
@@ -45,6 +42,15 @@ const ConnectionIndexSchema = z.object({
 });
 
 const CONNECTION_STORAGE_VERSION = 1;
+
+const connectionMetadataConfig = new Versioned({
+  version: CONNECTION_STORAGE_VERSION,
+  schema: ConnectionMetadataSchema,
+});
+const connectionIndexConfig = new Versioned({
+  version: CONNECTION_STORAGE_VERSION,
+  schema: ConnectionIndexSchema,
+});
 
 /**
  * Configuration key for a single connection's config.
@@ -168,11 +174,7 @@ export function createConnectionStore(
    */
   async function getConnectionIndex(providerId: string): Promise<string[]> {
     const key = getConnectionIndexKey(providerId);
-    const data = await configService.get(
-      key,
-      ConnectionIndexSchema,
-      CONNECTION_STORAGE_VERSION
-    );
+    const data = await configService.get({ id: key, config: connectionIndexConfig });
     return data?.connectionIds ?? [];
   }
 
@@ -184,12 +186,11 @@ export function createConnectionStore(
     connectionIds: string[]
   ): Promise<void> {
     const key = getConnectionIndexKey(providerId);
-    await configService.set(
-      key,
-      ConnectionIndexSchema,
-      CONNECTION_STORAGE_VERSION,
-      { connectionIds }
-    );
+    await configService.set({
+      id: key,
+      config: connectionIndexConfig,
+      data: { connectionIds },
+    });
   }
 
   /**
@@ -200,11 +201,7 @@ export function createConnectionStore(
     connectionId: string
   ): Promise<z.infer<typeof ConnectionMetadataSchema> | undefined> {
     const key = getConnectionMetadataKey(providerId, connectionId);
-    return configService.get(
-      key,
-      ConnectionMetadataSchema,
-      CONNECTION_STORAGE_VERSION
-    );
+    return configService.get({ id: key, config: connectionMetadataConfig });
   }
 
   /**
@@ -216,12 +213,11 @@ export function createConnectionStore(
     metadata: z.infer<typeof ConnectionMetadataSchema>
   ): Promise<void> {
     const key = getConnectionMetadataKey(providerId, connectionId);
-    await configService.set(
-      key,
-      ConnectionMetadataSchema,
-      CONNECTION_STORAGE_VERSION,
-      metadata
-    );
+    await configService.set({
+      id: key,
+      config: connectionMetadataConfig,
+      data: metadata,
+    });
   }
 
   /**
@@ -232,17 +228,10 @@ export function createConnectionStore(
     connectionId: string
   ): Promise<Record<string, unknown> | undefined> {
     const provider = providerRegistry.getProvider(providerId);
-    if (!provider?.connectionSchema) return undefined;
+    if (!provider?.config) return undefined;
 
     const key = getConnectionConfigKey(providerId, connectionId);
-    const config = await configService.get(
-      key,
-      provider.connectionSchema.schema,
-      provider.connectionSchema.version,
-      provider.connectionSchema.migrations as
-        | Migration<unknown, unknown>[]
-        | undefined
-    );
+    const config = await configService.get({ id: key, config: provider.config });
     return config as Record<string, unknown> | undefined;
   }
 
@@ -254,17 +243,10 @@ export function createConnectionStore(
     connectionId: string
   ): Promise<Record<string, unknown> | undefined> {
     const provider = providerRegistry.getProvider(providerId);
-    if (!provider?.connectionSchema) return undefined;
+    if (!provider?.config) return undefined;
 
     const key = getConnectionConfigKey(providerId, connectionId);
-    const config = await configService.getRedacted(
-      key,
-      provider.connectionSchema.schema,
-      provider.connectionSchema.version,
-      provider.connectionSchema.migrations as
-        | Migration<unknown, unknown>[]
-        | undefined
-    );
+    const config = await configService.getRedacted({ id: key, config: provider.config });
     return config as Record<string, unknown> | undefined;
   }
 
@@ -277,17 +259,12 @@ export function createConnectionStore(
     config: Record<string, unknown>
   ): Promise<void> {
     const provider = providerRegistry.getProvider(providerId);
-    if (!provider?.connectionSchema) {
+    if (!provider?.config) {
       throw new Error(`Provider ${providerId} has no connectionSchema`);
     }
 
     const key = getConnectionConfigKey(providerId, connectionId);
-    await configService.set(
-      key,
-      provider.connectionSchema.schema,
-      provider.connectionSchema.version,
-      config
-    );
+    await configService.set({ id: key, config: provider.config, data: config });
   }
 
   /**
@@ -308,12 +285,12 @@ export function createConnectionStore(
     previousConfig?: Record<string, unknown>
   ): Promise<void> {
     const provider = providerRegistry.getProvider(providerId);
-    if (credentials && provider?.connectionSchema) {
+    if (credentials && provider?.config) {
       const { config: rewritten } = await extractInlineCredentials({
         providerId,
         connectionId,
         config,
-        schema: provider.connectionSchema.schema,
+        schema: provider.config.schema,
         internalSecrets: credentials.internalSecrets,
       });
       await setConnectionConfig(providerId, connectionId, rewritten);
@@ -373,17 +350,17 @@ export function createConnectionStore(
     }
 
     const configKey = getConnectionConfigKey(providerId, connectionId);
-    await configService.delete(configKey);
+    await configService.delete({ id: configKey });
 
     const metaKey = getConnectionMetadataKey(providerId, connectionId);
-    await configService.delete(metaKey);
+    await configService.delete({ id: metaKey });
   }
 
   return {
     async listConnections(providerId) {
       // Validate provider exists and has connectionSchema
       const provider = providerRegistry.getProvider(providerId);
-      if (!provider?.connectionSchema) {
+      if (!provider?.config) {
         return [];
       }
 
@@ -465,12 +442,12 @@ export function createConnectionStore(
       // raw config is used as-is.
       const provider = providerRegistry.getProvider(providerId);
       let resolvedConfig = config;
-      if (credentials && provider?.connectionSchema) {
+      if (credentials && provider?.config) {
         const inflated = await inflateConnectionCredentials({
           providerId,
           connectionId,
           config,
-          schema: provider.connectionSchema.schema,
+          schema: provider.config.schema,
           deps: credentials,
         });
         resolvedConfig = inflated.config;
@@ -598,7 +575,7 @@ export function createConnectionStore(
 
       // Iterate through providers that have connectionSchema
       for (const provider of providerRegistry.getProviders()) {
-        if (!provider.connectionSchema) continue;
+        if (!provider.config) continue;
 
         const connectionIds = await getConnectionIndex(provider.qualifiedId);
         if (connectionIds.includes(connectionId)) {
@@ -644,7 +621,7 @@ export function createConnectionStore(
         loadConnections: async () => {
           const out: ConnectionForMigration[] = [];
           for (const provider of providerRegistry.getProviders()) {
-            if (!provider.connectionSchema) continue;
+            if (!provider.config) continue;
             const ids = await getConnectionIndex(provider.qualifiedId);
             for (const connectionId of ids) {
               const config = await getConnectionConfigRaw(
@@ -655,8 +632,8 @@ export function createConnectionStore(
               out.push({
                 providerId: provider.qualifiedId,
                 connectionId,
-                schema: provider.connectionSchema.schema,
-                schemaVersion: provider.connectionSchema.version,
+                schema: provider.config.schema,
+                schemaVersion: provider.config.version,
                 config,
               });
             }

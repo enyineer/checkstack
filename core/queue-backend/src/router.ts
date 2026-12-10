@@ -1,11 +1,12 @@
 import {
   toJsonSchema,
   ConfigService,
+  SettingsService,
   implementContract,
 } from "@checkstack/backend-api";
 import {
   queueContract,
-  QueueLagThresholdsSchema,
+  queueLagThresholds,
   type QueueLagThresholds,
   type LagSeverity,
 } from "@checkstack/queue-common";
@@ -13,15 +14,6 @@ import { ORPCError } from "@orpc/server";
 import { extractErrorMessage } from "@checkstack/common";
 
 const os = implementContract(queueContract);
-
-// Config key for lag thresholds
-const LAG_THRESHOLDS_KEY = "queue:lag-thresholds";
-
-// Default thresholds
-const DEFAULT_THRESHOLDS: QueueLagThresholds = {
-  warningThreshold: 100,
-  criticalThreshold: 500,
-};
 
 /**
  * Calculate lag severity based on pending count and thresholds
@@ -39,15 +31,21 @@ function calculateSeverity(
   return "none";
 }
 
-export const createQueueRouter = (configService: ConfigService) => {
+export const createQueueRouter = ({
+  configService,
+  settings,
+}: {
+  configService: ConfigService;
+  settings: SettingsService;
+}) => {
   return os.router({
     getPlugins: os.getPlugins.handler(async ({ context }) => {
       const plugins = context.queuePluginRegistry.getPlugins().map((p) => ({
         id: p.id,
-        displayName: p.displayName,
+        displayName: p.label,
         description: p.description,
-        configVersion: p.configVersion,
-        configSchema: toJsonSchema(p.configSchema),
+        configVersion: p.config.version,
+        configSchema: toJsonSchema(p.config.schema),
       }));
       return plugins;
     }),
@@ -61,11 +59,10 @@ export const createQueueRouter = (configService: ConfigService) => {
       }
 
       // Get redacted config from ConfigService using plugin's schema
-      const config = await configService.getRedacted(
-        activePluginId,
-        plugin.configSchema,
-        plugin.configVersion
-      );
+      const config = await configService.getRedacted({
+        id: activePluginId,
+        config: plugin.config,
+      });
 
       return {
         pluginId: activePluginId,
@@ -103,11 +100,7 @@ export const createQueueRouter = (configService: ConfigService) => {
 
       // Load thresholds from config
       const thresholds =
-        (await configService.get<QueueLagThresholds>(
-          LAG_THRESHOLDS_KEY,
-          QueueLagThresholdsSchema,
-          1
-        )) ?? DEFAULT_THRESHOLDS;
+        await settings.get(queueLagThresholds);
 
       const severity = calculateSeverity(stats.pending, thresholds);
 
@@ -147,12 +140,7 @@ export const createQueueRouter = (configService: ConfigService) => {
           });
         }
 
-        await configService.set(
-          LAG_THRESHOLDS_KEY,
-          QueueLagThresholdsSchema,
-          1,
-          input
-        );
+        await settings.set(queueLagThresholds, input);
 
         context.logger.info(
           `Queue lag thresholds updated: warning=${input.warningThreshold}, critical=${input.criticalThreshold}`

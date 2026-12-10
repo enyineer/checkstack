@@ -50,7 +50,7 @@ function build() {
   const router = createNotificationRouter({
     database: {} as never,
     configService: {
-      get: async (id: string) =>
+      get: async ({ id }: { id: string }) =>
         id === `strategy.${SLACK}.meta` ? { enabled: true } : { enabled: false },
     } as never,
     signalService: {} as never,

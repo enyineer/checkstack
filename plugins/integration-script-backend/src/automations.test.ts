@@ -687,14 +687,13 @@ function makeGetServiceWithConfig({
   };
   const resolver = createSecretResolverService({ secretStore });
   const configService: ConfigService = {
-    set: async (configId, _schema, _version, data) => {
-      store.set(configId, data);
+    set: async ({ id, data }) => {
+      store.set(id, data);
     },
-    get: async (configId) =>
-      store.has(configId) ? store.get(configId) : undefined,
+    get: async ({ id }) => (store.has(id) ? store.get(id) : undefined),
     getRedacted: async () => undefined,
-    delete: async (configId) => {
-      store.delete(configId);
+    delete: async ({ id }) => {
+      store.delete(id);
     },
     list: async () => [...store.keys()],
   } as ConfigService;

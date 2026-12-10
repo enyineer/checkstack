@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Versioned } from "@checkstack/common";
 
 /**
  * Plugin-level configuration for notification retention policy.
@@ -28,3 +29,8 @@ export type RetentionConfig = z.infer<typeof retentionConfigV1>;
 
 export const RETENTION_CONFIG_VERSION = 1;
 export const RETENTION_CONFIG_ID = "notification.retention";
+
+export const retentionConfig = new Versioned({
+  version: RETENTION_CONFIG_VERSION,
+  schema: retentionConfigV1,
+});

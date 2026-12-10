@@ -223,6 +223,13 @@ export interface ProcedureMetadataBase {
    * only in the next contract version (see the api-versioning policy).
    */
   deprecated?: ProcedureDeprecation;
+
+  /**
+   * Set by `defineSettings` on the get / update procedures it emits. The host
+   * implements these itself (`env.registerSettings`), so the plugin's router
+   * omits them. Never set it by hand.
+   */
+  settings?: { id: string; kind: "get" | "update" };
 }
 
 /** Who may call a procedure. See {@link ProcedureMetadataBase.userType}. */

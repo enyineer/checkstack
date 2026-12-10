@@ -162,12 +162,12 @@ export const JIRA_RESOLVERS = {
 export function createJiraProvider(): IntegrationProvider<JiraConnectionConfig> {
   return {
     id: JIRA_PROVIDER_LOCAL_ID,
-    displayName: "Jira",
+    label: "Jira",
     description: "Create Jira issues from integration events",
     icon: "Ticket",
 
     // Connection configuration schema for generic connection management
-    connectionSchema: new Versioned({
+    config: new Versioned({
       version: 2,
       schema: JiraConnectionConfigSchema,
       migrations: [connectionConfigV1ToV2],

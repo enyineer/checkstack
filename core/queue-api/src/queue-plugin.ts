@@ -1,4 +1,3 @@
-import { z } from "zod";
 import type {
   Queue,
   QueueStats,
@@ -6,22 +5,14 @@ import type {
   ListJobsOptions,
   ListJobsResult,
 } from "./queue";
-import type { Migration, Logger } from "@checkstack/common";
+import type { Logger, RegistryDefinition } from "@checkstack/common";
 
-export interface QueuePlugin<Config = unknown> {
-  id: string;
-  displayName: string;
-  description?: string;
-
-  /** Current version of the configuration schema */
-  configVersion: number;
-
-  /** Validation schema for the plugin-specific config */
-  configSchema: z.ZodType<Config>;
-
-  /** Optional migrations for backward compatibility */
-  migrations?: Migration<unknown, unknown>[];
-
+/**
+ * A queue backend. `config` is the backend's stored config (schema, version,
+ * migrations); the active backend's config is stored under its `id`.
+ */
+export interface QueuePlugin<Config = unknown>
+  extends RegistryDefinition<Config> {
   createQueue<T>(name: string, config: Config, logger: Logger): Queue<T>;
 }
 

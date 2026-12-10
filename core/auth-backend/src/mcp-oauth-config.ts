@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Versioned } from "@checkstack/common";
 import {
   DEFAULT_MCP_WRITE_TOOLS_POLICY,
   MCP_OAUTH_SETTING_DESCRIPTIONS,
@@ -74,3 +75,8 @@ export type McpOAuthConfig = z.infer<typeof mcpOAuthConfigV1>;
 
 export const MCP_OAUTH_CONFIG_VERSION = 1;
 export const MCP_OAUTH_CONFIG_ID = "ai.mcp-oauth";
+
+export const mcpOAuthVersioned = new Versioned({
+  version: MCP_OAUTH_CONFIG_VERSION,
+  schema: mcpOAuthConfigV1,
+});

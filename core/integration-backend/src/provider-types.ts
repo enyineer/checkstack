@@ -4,7 +4,7 @@
  * Automation engine's `ActionExecutionContext` replaces them.
  */
 import type { Versioned, Logger } from "@checkstack/backend-api";
-import type { LucideIconName } from "@checkstack/common";
+import type { RegistryDefinition } from "@checkstack/common";
 
 /**
  * Result of testing a provider connection.
@@ -72,27 +72,16 @@ export interface GetConnectionOptionsParams {
  *
  * @template TConnection - Site-wide connection configuration type
  */
-export interface IntegrationProvider<TConnection = undefined> {
-  /** Local identifier, namespaced on registration to {pluginId}.{id} */
-  id: string;
-
-  /** Display name for UI */
-  displayName: string;
-
-  /** Description of what this provider does */
-  description?: string;
-
-  /** Lucide icon name in PascalCase (e.g., 'Webhook') */
-  icon?: LucideIconName;
-
+export interface IntegrationProvider<TConnection = undefined>
+  extends Omit<RegistryDefinition<TConnection>, "config"> {
   /**
-   * Optional site-wide connection schema.
+   * Optional site-wide connection config (schema, version, migrations).
    * When provided, the platform will:
    * - Store connections centrally via ConfigService
    * - Show a "Connections" management UI
    * - Make connections selectable in automation action config forms
    */
-  connectionSchema?: Versioned<TConnection>;
+  config?: Versioned<TConnection>;
 
   /**
    * Optional documentation to help users configure connections.
@@ -103,7 +92,7 @@ export interface IntegrationProvider<TConnection = undefined> {
   /**
    * Optional: Test the connection configuration.
    * Called when admin clicks "Test Connection" in the connections UI.
-   * Only applicable when connectionSchema is defined.
+   * Only applicable when `config` is defined.
    */
   testConnection?(config: TConnection): Promise<TestConnectionResult>;
 

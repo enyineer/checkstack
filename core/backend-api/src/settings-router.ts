@@ -1,0 +1,96 @@
+import { implement } from "@orpc/server";
+import type { AnyContractProcedure } from "@orpc/contract";
+import type { z } from "zod";
+import type { SettingsDefinition } from "@checkstack/common";
+import type { SettingsService } from "./config-service";
+import {
+  autoAuthMiddleware,
+  correlationMiddleware,
+  type RpcContext,
+} from "./rpc";
+
+/** What `env.registerSettings` takes besides the definition. */
+export interface RegisterSettingsOptions<T extends z.ZodObject> {
+  /**
+   * Runs after a change was saved through the settings page / API, on the pod
+   * that served the request, with the full new value (secrets decrypted; it
+   * is server-side only). Use it to apply the setting (restart a timer,
+   * refresh a cache). The platform also emits the `core.config.updated` hook
+   * (redacted) so other pods can react.
+   */
+  onChange?: (args: { value: z.infer<T> }) => void | Promise<void>;
+}
+
+/**
+ * The handlers behind the get / update procedures `defineSettings` emitted:
+ * reads are redacted, an update validates the whole value, stores it and fires
+ * `onChange`. Returns an oRPC router fragment keyed by procedure name (empty
+ * for an internal store). The host merges it into the plugin's router.
+ */
+export function createSettingsRouter<
+  T extends z.ZodObject,
+  TGet extends string,
+  TUpdate extends string,
+>({
+  definition,
+  getSettings,
+  onChange,
+  afterChange,
+}: {
+  definition: SettingsDefinition<T, TGet, TUpdate>;
+  getSettings: () => Promise<SettingsService>;
+  onChange?: RegisterSettingsOptions<T>["onChange"];
+  /** Platform-side follow-up (the change hook), given the REDACTED value. */
+  afterChange?: (args: { redacted: Partial<z.infer<T>> }) => Promise<void>;
+}): Record<string, unknown> {
+  const { names } = definition;
+  if (!names) return {};
+  const procedures = definition.procedures as unknown as Record<
+    string,
+    AnyContractProcedure
+  >;
+  const os = implement({
+    [names.get]: procedures[names.get],
+    [names.update]: procedures[names.update],
+  } as Record<string, AnyContractProcedure>)
+    .$context<RpcContext>()
+    .use(correlationMiddleware)
+    .use(autoAuthMiddleware) as unknown as Record<
+    string,
+    { handler: (fn: (args: { input: unknown }) => Promise<unknown>) => unknown }
+  >;
+
+  const redact = async (settings: SettingsService) =>
+    settings.getRedacted(definition);
+
+  return {
+    [names.get]: os[names.get].handler(async () => {
+      return redact(await getSettings());
+    }),
+    [names.update]: os[names.update].handler(async ({ input }) => {
+      const settings = await getSettings();
+      const patch = input as Partial<z.infer<T>>;
+      const value =
+        definition.updateMode === "replace"
+          ? await replace({ settings, definition, value: patch })
+          : await settings.update({ def: definition, patch });
+      await onChange?.({ value });
+      const redacted = await redact(settings);
+      await afterChange?.({ redacted });
+      return redacted;
+    }),
+  };
+}
+
+async function replace<T extends z.ZodObject>({
+  settings,
+  definition,
+  value,
+}: {
+  settings: SettingsService;
+  definition: SettingsDefinition<T>;
+  value: Partial<z.infer<T>>;
+}): Promise<z.infer<T>> {
+  await settings.set(definition, value as z.infer<T>);
+  return settings.get(definition);
+}

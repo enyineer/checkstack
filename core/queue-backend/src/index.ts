@@ -17,12 +17,13 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         rpc: coreServices.rpc,
         config: coreServices.config,
+        settings: coreServices.settings,
       },
-      init: async ({ logger, rpc, config }) => {
+      init: async ({ logger, rpc, config, settings }) => {
         logger.debug("📋 Initializing Queue Settings Backend...");
 
         // 4. Register oRPC router
-        const queueRouter = createQueueRouter(config);
+        const queueRouter = createQueueRouter({ configService: config, settings });
         rpc.registerRouter(queueRouter, queueContract);
         // Settings > Platform > Queue and cache (palette, findSettings).
         env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({

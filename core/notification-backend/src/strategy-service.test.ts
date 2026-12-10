@@ -29,15 +29,15 @@ function createMockConfigService(): ConfigService & {
 
   return {
     storage,
-    async set(_configId, _schema, version, data) {
-      storage.set(_configId, { data, version });
+    async set({ id, config, data }) {
+      storage.set(id, { data, version: config.version });
     },
-    get: (async (configId: string) => {
-      const stored = storage.get(configId);
+    get: (async ({ id }: { id: string }) => {
+      const stored = storage.get(id);
       return stored?.data;
     }) as ConfigService["get"],
-    getRedacted: (async (configId: string) => {
-      const stored = storage.get(configId);
+    getRedacted: (async ({ id }: { id: string }) => {
+      const stored = storage.get(id);
       if (!stored) return undefined;
 
       // Strip fields branded as secret (accessToken, refreshToken)
@@ -47,8 +47,8 @@ function createMockConfigService(): ConfigService & {
       delete redacted.refreshToken;
       return redacted;
     }) as ConfigService["getRedacted"],
-    async delete(configId) {
-      storage.delete(configId);
+    async delete({ id }) {
+      storage.delete(id);
     },
     async list() {
       return [...storage.keys()];

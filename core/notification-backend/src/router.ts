@@ -51,7 +51,7 @@ import {
 } from "./subscription-engine";
 import {
   retentionConfigV1,
-  RETENTION_CONFIG_VERSION,
+  retentionConfig,
   RETENTION_CONFIG_ID,
 } from "./retention-config";
 import {
@@ -689,21 +689,12 @@ export const createNotificationRouter = ({
     }),
 
     getRetentionSettings: os.getRetentionSettings.handler(async () => {
-      const config = await configService.get(
-        RETENTION_CONFIG_ID,
-        retentionConfigV1,
-        RETENTION_CONFIG_VERSION
-      );
+      const config = await configService.get({ id: RETENTION_CONFIG_ID, config: retentionConfig });
       return config ?? { enabled: false, retentionDays: 30 };
     }),
 
     setRetentionSettings: os.setRetentionSettings.handler(async ({ input }) => {
-      await configService.set(
-        RETENTION_CONFIG_ID,
-        retentionConfigV1,
-        RETENTION_CONFIG_VERSION,
-        input
-      );
+      await configService.set({ id: RETENTION_CONFIG_ID, config: retentionConfig, data: input });
     }),
 
     /**

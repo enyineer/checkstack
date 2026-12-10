@@ -99,11 +99,11 @@ async function testWebexConnection(
 
 export const webexProvider: IntegrationProvider<WebexConnectionConfig> = {
   id: WEBEX_PROVIDER_LOCAL_ID,
-  displayName: "Webex",
+  label: "Webex",
   description: "Send automation messages to Webex team spaces",
   icon: "MessageSquare",
 
-  connectionSchema: new Versioned({
+  config: new Versioned({
     version: 1,
     schema: WebexConnectionSchema,
   }),

@@ -1,6 +1,7 @@
 import type { CachePlugin, CacheProvider } from "@checkstack/cache-api";
 import type { Logger } from "@checkstack/backend-api";
 import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
 import { InMemoryCache } from "./memory-cache";
 
 const configSchema = z.object({
@@ -26,11 +27,10 @@ export type InMemoryCacheConfig = z.infer<typeof configSchema>;
 
 export class InMemoryCachePlugin implements CachePlugin<InMemoryCacheConfig> {
   id = "memory";
-  displayName = "In-memory cache";
+  label = "In-memory cache";
   description =
     "Simple in-memory cache for development and single-instance deployments";
-  configVersion = 1;
-  configSchema = configSchema;
+  config = new Versioned({ version: 1, schema: configSchema });
 
   createProvider(config: InMemoryCacheConfig, _logger: Logger): CacheProvider {
     return new InMemoryCache(config);
