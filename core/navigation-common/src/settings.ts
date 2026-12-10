@@ -14,7 +14,8 @@ export const findabilitySettingsPage = defineSettingsPage({
   label: "Findability",
   description:
     "Opt-in, aggregate counters on how people find pages: searches, dead ends and time to reach a page. Stays on this instance.",
-  iconName: "Compass",
+  icon: "Compass",
+  routes: { page: "findability", section: "findabilitySection" },
   keywords: ["telemetry", "usage", "analytics", "dead ends", "navigation"],
   order: 7,
   sections: [

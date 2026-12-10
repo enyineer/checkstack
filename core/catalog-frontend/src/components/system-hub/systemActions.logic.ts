@@ -1,6 +1,7 @@
 import type {
   SystemActionMetadata,
   SystemActionState,
+  SystemTabEmptyState,
 } from "@checkstack/catalog-common";
 
 /** An action's metadata plus the state its hook reported (undefined = not yet). */
@@ -10,6 +11,23 @@ export interface ReportedAction {
   priority: number;
   group?: SystemActionMetadata["group"];
   state: SystemActionState | undefined;
+}
+
+/**
+ * The reported action a tab's empty state borrows as its call to action
+ * (matched by the extension's full id), or undefined when the tab names none
+ * or the action did not report.
+ */
+export function findEmptyStateAction({
+  emptyState,
+  actions,
+}: {
+  emptyState: SystemTabEmptyState;
+  actions: readonly ReportedAction[];
+}): ReportedAction | undefined {
+  const wanted = emptyState.action?.id;
+  if (wanted === undefined) return undefined;
+  return actions.find((action) => action.id === wanted);
 }
 
 /** Group order in the overflow menu, top to bottom. */

@@ -1,13 +1,8 @@
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
-  scriptPackagesRoutes,
-  scriptPackagesAccess,
-  scriptSandboxAccess,
   scriptPackagesSettingsPage,
   pluginMetadata,
 } from "@checkstack/script-packages-common";
-import { isAccessRuleSatisfied } from "@checkstack/common";
-import { Package } from "lucide-react";
 
 const loadLandingPage = () =>
   import("./pages/ScriptPackagesLanding").then((m) => ({
@@ -34,36 +29,23 @@ const loadLandingPage = () =>
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    {
-      // No route-level access rule: the settings shell gates each section
-      // (Packages on `manage`, Sandbox on the sandbox permission), so a
-      // sandbox-only caller reaches the page. The sidebar entry shows for
-      // either permission.
-      route: scriptPackagesRoutes.routes.settings,
-      load: loadLandingPage,
-      nav: {
-        icon: Package,
-        isVisible: ({ accessRules }) =>
-          isAccessRuleSatisfied(accessRules, scriptPackagesAccess.manage) ||
-          isAccessRuleSatisfied(accessRules, scriptSandboxAccess.manage),
-      },
-    },
-    {
-      route: scriptPackagesRoutes.routes.section,
-      load: loadLandingPage,
-    },
-    {
-      route: scriptPackagesRoutes.routes.sandbox,
-      load: () =>
-        import("./pages/SandboxSettingsPage").then((m) => ({
-          default: m.SandboxSettingsPage,
-        })),
-      accessRule: scriptSandboxAccess.manage,
-    },
-  ],
   settings: {
-    pages: [{ descriptor: scriptPackagesSettingsPage, sectionLayout: "tabs" }],
+    pages: [
+      {
+        descriptor: scriptPackagesSettingsPage,
+        sectionLayout: "tabs",
+        // The page route is gated by the union of its sections, so either
+        // permission reaches it; the settings shell then shows each section
+        // only to who may change it.
+        load: loadLandingPage,
+        sectionLoads: {
+          sandbox: () =>
+            import("./pages/SandboxSettingsPage").then((m) => ({
+              default: m.SandboxSettingsPage,
+            })),
+        },
+      },
+    ],
   },
 });
 

@@ -8,6 +8,7 @@ import { TraceCorrelationsSlot } from "@checkstack/tracestream-common";
 import { logstreamSystemHubExtensions } from "./system-hub";
 import {
   logstreamRoutes,
+  logstreamContract,
   pluginMetadata,
   logstreamAccess,
   logstreamResourceTypes,
@@ -98,34 +99,35 @@ export default createFrontendPlugin({
     // volume and top-pattern volume. The query editor is lazy.
     logsDashboardDataSource,
   ],
-  // Settings > Organization > Telemetry > streams: the list route above is
-  // the section's own page, so the contribution has no `load`.
-  settings: { sections: [{ contribution: logstreamSettingsSection }] },
-  routes: [
-    {
-      route: logstreamRoutes.routes.home,
-      load: () =>
+  // Settings > Organization > Telemetry > streams: the section is served on its
+  // own page (`logstreamRoutes.routes.home`), gated by the section's gate. The list
+  // opens for `manage` (or a team owner/editor/creator grant); create, tokens
+  // and settings stay gated per-action inside. Read-only callers use the
+  // stream detail pages and the Signals explorer.
+  settings: {
+    sections: [
+      {
+        contribution: logstreamSettingsSection,
+        load: () =>
         import("./pages/LogStreamListPage").then((m) => ({
           default: m.LogStreamListPage,
         })),
-      // The list is a settings surface: `manage` (or a team owner/editor/creator
-      // grant) opens it; create/tokens/settings stay gated per-action inside.
-      // Read-only callers use the stream detail pages and the Signals explorer.
-      // The objectType MUST be the team-scopable type - the CI guard checks it.
-      accessRule: logstreamAccess.manage,
-      manageCapability: {
-        objectType: logstreamResourceTypes.stream,
       },
-    },
+    ],
+  },
+  routes: [
     {
       route: logstreamRoutes.routes.detail,
       load: () =>
         import("./pages/LogStreamDetailPage").then((m) => ({
           default: m.LogStreamDetailPage,
         })),
-      accessRule: logstreamAccess.read,
-      manageCapability: {
-        objectType: logstreamResourceTypes.stream,
+      // Read, or a team grant on streams (what the detail page needs).
+      gate: {
+        any: [
+          { anyRule: [logstreamAccess.read] },
+          { procedure: logstreamContract.createStream },
+        ],
       },
     },
   ],

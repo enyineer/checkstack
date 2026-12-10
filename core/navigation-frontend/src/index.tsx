@@ -7,11 +7,8 @@ import {
 } from "@checkstack/frontend-api";
 import {
   findabilitySettingsPage,
-  navigationAccess,
-  navigationRoutes,
   pluginMetadata,
 } from "@checkstack/navigation-common";
-import { Compass } from "lucide-react";
 import { StarredRecentBand } from "./components/StarredRecentBand";
 import { StarToggle } from "./components/StarToggle";
 import { RecentPaletteSource } from "./components/RecentPaletteSource";
@@ -39,21 +36,14 @@ const loadFindabilityPage = () =>
  */
 export const navigationPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    {
-      route: navigationRoutes.routes.findability,
-      load: loadFindabilityPage,
-      accessRule: navigationAccess.findability,
-      nav: { icon: Compass },
-    },
-    {
-      route: navigationRoutes.routes.findabilitySection,
-      load: loadFindabilityPage,
-      accessRule: navigationAccess.findability,
-    },
-  ],
   settings: {
-    pages: [{ descriptor: findabilitySettingsPage, sectionLayout: "stack" }],
+    pages: [
+      {
+        descriptor: findabilitySettingsPage,
+        sectionLayout: "stack",
+        load: loadFindabilityPage,
+      },
+    ],
   },
   extensions: [
     ext.slot(SidebarTopBandSlot, {

@@ -2,7 +2,7 @@ import { defineTourContribution, defineTourChapter } from "@checkstack/tips-comm
 import { pluginMetadata } from "./plugin-metadata";
 import { gitopsContract } from "./rpc-contract";
 import { gitopsRoutes } from "./routes";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, IaNodes, navAnchor } from "@checkstack/common";
 
 
 /** Tour chapters this plugin owns (see `@checkstack/tips-common` `defineTourChapter`). */
@@ -26,13 +26,13 @@ export const gitopsTourContribution = defineTourContribution({
         id: "settings",
         title: "Find your settings",
         text: "Settings groups every page by who it is for: Personal for you, Organization for managers, Platform for administrators. Organization and Platform pages appear only when you can change something on them, and the search box finds a setting by name.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
       },
       {
         id: "locked",
         title: "Spot git-managed items",
         text: "Items created from a file are marked as managed by Git. Change the file in the repository instead of editing them in the app.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
       },
       ],
     },
@@ -45,14 +45,14 @@ export const gitopsTourContribution = defineTourContribution({
         id: "providers",
         title: "Open GitOps",
         text: "Settings, GitOps lists the Git repositories Checkstack syncs from and the last result of each sync. It appears for people who can run a sync or change providers.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
         route: gitopsRoutes.routes.home,
       },
 {
         id: "sync",
         title: "Trigger a sync",
         text: "Run a sync after you push a change instead of waiting for the next scheduled one, and read what it created or updated.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
       },
 ],
     },
@@ -65,7 +65,7 @@ export const gitopsTourContribution = defineTourContribution({
         id: "provider",
         title: "Add a provider",
         text: "Point Checkstack at a repository, a branch and a path with your YAML files. Credentials are kept as secrets.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
         route: gitopsRoutes.routes.home,
         action: { label: "Open GitOps", gate: gitopsContract.createProvider, href: resolveRoute(gitopsRoutes.routes.home) },
       },
@@ -73,13 +73,13 @@ export const gitopsTourContribution = defineTourContribution({
         id: "kinds",
         title: "Learn the file format",
         text: "The Kind registry documents every kind of file Checkstack understands and checks a manifest before you commit it.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
       },
 {
         id: "orphans",
         title: "Review removals",
         text: "When a file disappears, Checkstack asks before it deletes what the file created, so a mistake in Git does not wipe your setup.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
       },
 ],
     },

@@ -1,4 +1,5 @@
 import type { Gate } from "./gate";
+import type { IaPlacementSpec } from "./ia";
 import {
   buildRouteDefinition,
   type ExtractParams,
@@ -34,8 +35,11 @@ function camelCase(value: string): string {
 export interface SettingsRouteSet {
   /** `/settings/<id>`. */
   page: RouteDefinition;
-  /** `/settings/<id>/:section`. */
-  section: RouteDefinition<"section">;
+  /**
+   * `/settings/<id>/:section`. Absent when a sub-route is a bare `/:param`
+   * page: it has the same URL shape, so the section route would shadow it.
+   */
+  section?: RouteDefinition<"section">;
   /** Dedicated section pages, by section id (`/settings/<id>/<section>`). */
   sections: Readonly<Record<string, RouteDefinition>>;
   /** Sub-pages, by their declared `path`. */
@@ -44,8 +48,13 @@ export interface SettingsRouteSet {
   all: readonly RouteDefinition[];
 }
 
+/** `/:name` (one bare parameter): the same URL shape as `/:section`. */
+function isBareParamPath(path: string): boolean {
+  return /^\/:[^/]+$/.test(path);
+}
+
 function relativePath(...segments: string[]): string {
-  return `/${segments.map((segment) => segment.replace(/^\/+|\/+$/g, "")).filter(Boolean).join("/")}`;
+  return `/${segments.map((segment) => segment.replaceAll(/^\/+|\/+$/g, "")).filter(Boolean).join("/")}`;
 }
 
 /** The route set of a settings page (pure; no registry needed). */
@@ -58,7 +67,7 @@ export function settingsRoutes(page: SettingsPageDescriptor): SettingsRouteSet {
     spec,
   }: {
     key: string;
-    spec: Pick<RouteSpec, "path" | "legacy"> & { ia: RouteDefinition["ia"] };
+    spec: Pick<RouteSpec, "path" | "legacy"> & { ia: IaPlacementSpec };
   }): RouteDefinition =>
     buildRouteDefinition({
       pluginId: page.pluginId,
@@ -81,13 +90,16 @@ export function settingsRoutes(page: SettingsPageDescriptor): SettingsRouteSet {
       },
     },
   });
-  const sectionRoute = build({
-    key: sectionKey,
-    spec: {
-      path: relativePath(page.id, ":section"),
-      ia: { parent: node, label: page.label, listed: false },
-    },
-  }) as RouteDefinition<"section">;
+  const shadowed = (page.subRoutes ?? []).some((sub) => isBareParamPath(sub.path));
+  const sectionRoute = shadowed
+    ? undefined
+    : (build({
+        key: sectionKey,
+        spec: {
+          path: relativePath(page.id, ":section"),
+          ia: { parent: node, label: page.label, listed: false },
+        },
+      }) as RouteDefinition<"section">);
 
   const sections: Record<string, RouteDefinition> = {};
   for (const section of page.sections) {
@@ -98,7 +110,7 @@ export function settingsRoutes(page: SettingsPageDescriptor): SettingsRouteSet {
         path: relativePath(page.id, section.id),
         legacy: section.route.legacy,
         ia: {
-          parentRoute: pageRoute.id,
+          parentRoute: pageRoute,
           label: section.label,
           ...(section.keywords === undefined ? {} : { keywords: section.keywords }),
         },
@@ -112,7 +124,7 @@ export function settingsRoutes(page: SettingsPageDescriptor): SettingsRouteSet {
       spec: {
         path: relativePath(page.id, sub.path),
         legacy: sub.legacy,
-        ia: { parentRoute: pageRoute.id, label: sub.label },
+        ia: { parentRoute: pageRoute, label: sub.label },
       },
     });
   }
@@ -123,7 +135,7 @@ export function settingsRoutes(page: SettingsPageDescriptor): SettingsRouteSet {
     subRoutes,
     all: [
       pageRoute,
-      sectionRoute,
+      ...(sectionRoute === undefined ? [] : [sectionRoute]),
       ...Object.values(sections),
       ...Object.values(subRoutes),
     ],
@@ -201,12 +213,28 @@ type SubRouteRoutes<P> = P extends { subRoutes: readonly (infer S)[] }
     }
   : Record<never, never>;
 
+type BarePathOf<S> = S extends { path: `/:${infer R}` }
+  ? R extends `${string}/${string}`
+    ? never
+    : S
+  : never;
+
+/** True when a sub-route is a bare `/:param` page (the section route is omitted). */
+type ShadowsSectionRoute<P> = P extends { subRoutes: readonly (infer S)[] }
+  ? [BarePathOf<S>] extends [never]
+    ? false
+    : true
+  : false;
+
+type SectionRouteEntry<P> =
+  ShadowsSectionRoute<P> extends true
+    ? Record<never, never>
+    : { [K in SectionKey<P>]: RouteDefinition<"section"> };
+
 /** The route map of a settings page, keyed by route key with typed params. */
 export type SettingsRouteMap<P> = {
   [K in PageKey<P>]: RouteDefinition<never>;
-} & {
-  [K in SectionKey<P>]: RouteDefinition<"section">;
-} & DedicatedSectionRoutes<P> &
+} & SectionRouteEntry<P> & DedicatedSectionRoutes<P> &
   SubRouteRoutes<P>;
 
 /**

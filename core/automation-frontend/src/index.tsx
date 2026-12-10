@@ -3,9 +3,8 @@ import {
   automationRoutes,
   pluginMetadata,
   automationAccess,
-  automationResourceTypes,
+  automationContract,
 } from "@checkstack/automation-common";
-import { Workflow } from "lucide-react";
 import { automationTourContribution } from "@checkstack/automation-common";
 
 // Run presentation helpers other plugins' automation surfaces reuse (e.g. the
@@ -58,11 +57,9 @@ export default createFrontendPlugin({
         import("./pages/AutomationsIndexPage").then((m) => ({
           default: m.AutomationsPage,
         })),
-      accessRule: automationAccess.read,
       // Team-scoped: a team with any automation grant may reach the list; the
       // backend `listAutomations` post-filters it to their own automations.
-      manageCapability: { objectType: automationResourceTypes.automation },
-      nav: { icon: Workflow },
+      gate: { procedure: automationContract.listAutomations },
     },
     {
       route: automationRoutes.routes.allRuns,
@@ -73,7 +70,7 @@ export default createFrontendPlugin({
       // Every automation's runs: `listRuns` without an automation id needs the
       // GLOBAL read rule (team grants read runs per automation instead), so no
       // manageCapability here.
-      accessRule: automationAccess.read,
+      gate: { anyRule: [automationAccess.read] },
     },
     {
       route: automationRoutes.routes.create,
@@ -81,9 +78,8 @@ export default createFrontendPlugin({
         import("./pages/AutomationsIndexPage").then((m) => ({
           default: m.AutomationTemplatesPage,
         })),
-      accessRule: automationAccess.manage,
       // Team-scoped: a team with an automation creator grant may reach create.
-      manageCapability: { objectType: automationResourceTypes.automation },
+      gate: { procedure: automationContract.createAutomation },
     },
     {
       route: automationRoutes.routes.createBlank,
@@ -91,9 +87,8 @@ export default createFrontendPlugin({
         import("./pages/AutomationEditPage").then((m) => ({
           default: m.AutomationEditPage,
         })),
-      accessRule: automationAccess.manage,
       // Team-scoped: a team with an automation creator grant may reach create.
-      manageCapability: { objectType: automationResourceTypes.automation },
+      gate: { procedure: automationContract.createAutomation },
     },
     {
       route: automationRoutes.routes.edit,
@@ -101,18 +96,16 @@ export default createFrontendPlugin({
         import("./pages/AutomationEditPage").then((m) => ({
           default: m.AutomationEditPage,
         })),
-      accessRule: automationAccess.read,
       // Team-scoped: a team manager of an automation may reach its edit page
       // (the page + backend enforce the per-instance manage grant).
-      manageCapability: { objectType: automationResourceTypes.automation },
+      gate: { procedure: automationContract.getAutomation },
     },
     {
       route: automationRoutes.routes.runs,
       load: () => import("./pages/RunsPage").then((m) => ({ default: m.RunsPage })),
-      accessRule: automationAccess.read,
       // Per-automation runs are authorized on the automation (`parent`),
       // so a team grant on it opens them without the global read rule.
-      manageCapability: { objectType: automationResourceTypes.automation },
+      gate: { procedure: automationContract.listRuns },
     },
     {
       route: automationRoutes.routes.runDetail,
@@ -120,8 +113,7 @@ export default createFrontendPlugin({
         import("./pages/RunDetailPage").then((m) => ({
           default: m.RunDetailPage,
         })),
-      accessRule: automationAccess.read,
-      manageCapability: { objectType: automationResourceTypes.automation },
+      gate: { procedure: automationContract.getRun },
     },
     {
       route: automationRoutes.routes.playground,
@@ -129,10 +121,9 @@ export default createFrontendPlugin({
         import("./pages/AutomationsIndexPage").then((m) => ({
           default: m.AutomationPlaygroundPage,
         })),
-      accessRule: automationAccess.read,
       // `renderTemplate` is type-scoped: any automation grant may use it, so a
       // team-scoped user reaches the tab like the list.
-      manageCapability: { objectType: automationResourceTypes.automation },
+      gate: { procedure: automationContract.listAutomations },
     },
   ],
 });

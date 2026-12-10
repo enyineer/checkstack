@@ -4,17 +4,16 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
-import { CalendarClock, Wrench } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import {
   maintenanceRoutes,
   pluginMetadata,
-  maintenanceAccess,
+  maintenanceContract,
   maintenanceResourceTypes,
   MaintenanceDetailsSlot,
 } from "@checkstack/maintenance-common";
 import {
   SystemStateBadgesSlot,
-  catalogResourceTypes,
 } from "@checkstack/catalog-common";
 import { maintenanceSystemHubExtensions } from "./system-hub";
 import { MaintenanceMentionRegistrar } from "./components/MaintenanceMentionRegistrar";
@@ -35,20 +34,21 @@ export default createFrontendPlugin({
     {
       // The ONE maintenance page. Read-gated, so it shows logged-out
       // (anonymous holds `maintenance.read` by default); the management
-      // controls are layered on per capability (see MaintenancesPage). The
-      // manageCapability lets a team-scoped manager without the read rule
-      // reach it too.
+      // controls are layered on per capability (see MaintenancesPage). A
+      // team-scoped manager without the read rule reaches it too: a grant on
+      // a window (`getMaintenance`) or on a system
+      // (`getBulkMaintenancesForSystems`).
       route: maintenanceRoutes.routes.overview,
       load: () =>
         import("./pages/MaintenancesPage").then((m) => ({
           default: m.MaintenancesPage,
         })),
-      accessRule: maintenanceAccess.maintenance.read,
-      manageCapability: {
-        objectType: maintenanceResourceTypes.maintenance,
-        parentType: catalogResourceTypes.system,
+      gate: {
+        any: [
+          { procedure: maintenanceContract.getMaintenance },
+          { procedure: maintenanceContract.getBulkMaintenancesForSystems },
+        ],
       },
-      nav: { icon: Wrench },
     },
     {
       route: maintenanceRoutes.routes.detail,
@@ -61,10 +61,9 @@ export default createFrontendPlugin({
         idParam: "maintenanceId",
       },
       // Read-gated; anonymous holds this by default (isPublic), admin-revocable.
-      accessRule: maintenanceAccess.maintenance.read,
       // `getMaintenance` is object-scoped: a team grant on THIS window opens it
       // without the global read rule.
-      manageCapability: { objectType: maintenanceResourceTypes.maintenance },
+      gate: { procedure: maintenanceContract.getMaintenance },
     },
   ],
   tour: { contribution: maintenanceTourContribution },

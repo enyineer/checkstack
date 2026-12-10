@@ -29,7 +29,7 @@ import { BrowseSubscriptionStatusFiller } from "./components/BrowseSubscriptionS
 import { BulkScopeToTeamSystems } from "./components/BulkScopeToTeamSystems";
 import { ScopeSystemToTeamAction } from "./components/ScopeSystemToTeamAction";
 
-import { Server, FolderTree, Boxes } from "lucide-react";
+import { Server, FolderTree } from "lucide-react";
 import { SubjectKindSlot } from "@checkstack/notification-frontend";
 import {
   FIRST_STEPS_CHAPTER_ID,
@@ -55,11 +55,8 @@ export const catalogPlugin = createFrontendPlugin({
         import("./components/systems/SystemsPage").then((m) => ({
           default: m.SystemsPage,
         })),
-      nav: {
-        icon: Server,
-        // Visible to anyone who can view systems in the catalog.
-        accessRule: catalogAccess.system.read,
-      },
+      // Visible to anyone who can view systems in the catalog.
+      gate: { anyRule: [catalogAccess.system.read] },
     },
     {
       route: catalogRoutes.routes.groups,
@@ -67,7 +64,7 @@ export const catalogPlugin = createFrontendPlugin({
         import("./components/systems/GroupsPage").then((m) => ({
           default: m.GroupsPage,
         })),
-      nav: { icon: FolderTree, accessRule: catalogAccess.group.read },
+      gate: { anyRule: [catalogAccess.group.read] },
     },
     {
       route: catalogRoutes.routes.environments,
@@ -75,17 +72,21 @@ export const catalogPlugin = createFrontendPlugin({
         import("./components/systems/EnvironmentsPage").then((m) => ({
           default: m.EnvironmentsPage,
         })),
-      nav: { icon: Boxes, accessRule: catalogAccess.environment.read },
+      gate: { anyRule: [catalogAccess.environment.read] },
     },
     {
       route: catalogRoutes.routes.systemDetail,
       load: loadSystemHub,
+      // Open to everyone (as before): the hub's own procedures gate the data
+      // per system (`system.read`, anonymous holds it by default).
+      gate: { public: true },
       // Starrable; visits land in Recent (label follows renames).
       recent: { resourceType: catalogResourceTypes.system, idParam: "systemId" },
     },
     {
       route: catalogRoutes.routes.systemTab,
       load: loadSystemHub,
+      gate: { public: true },
       recent: { resourceType: catalogResourceTypes.system, idParam: "systemId" },
     },
   ],

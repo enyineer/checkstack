@@ -5,18 +5,18 @@ import { buildBreadcrumbs } from "./breadcrumbs.logic";
 
 const tree = buildIaTree({
   routes: [
-    { id: "catalog.home", path: "/systems", ia: { parent: IaNodes.systems, label: "Systems" } },
+    { id: "catalog.home", path: "/systems", ia: { parent: IaNodes.systems, label: "Systems", icon: "Boxes" } },
     { id: "catalog.systemDetail", path: "/systems/:systemId", ia: { parentRoute: "catalog.home", label: "System" } },
     {
       id: "hc.check",
       path: "/systems/:systemId/health-checks/:configurationId",
       ia: { parentRoute: "catalog.systemDetail", label: "Health check" },
     },
-    { id: "secrets.home", path: "/settings/secrets", ia: { parent: IaNodes.settingsOrganization, label: "Secrets" } },
+    { id: "secrets.home", path: "/settings/secrets", ia: { parent: IaNodes.settingsOrganization, label: "Secrets", icon: "KeyRound" } },
     { id: "auth.login", path: "/login", ia: { exempt: "auth-flow", reason: "sign-in" } },
     { id: "bare.page", path: "/bare", ia: { parent: IaNodes.explore } as never },
     { id: "orphan", path: "/x/:other/y", ia: { parentRoute: "needs.param", label: "Y" } },
-    { id: "needs.param", path: "/x/:other", ia: { parent: IaNodes.explore, label: "X" } },
+    { id: "needs.param", path: "/x/:other", ia: { parent: IaNodes.explore, label: "X", icon: "Compass" } },
   ],
 });
 

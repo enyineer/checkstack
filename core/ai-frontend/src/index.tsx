@@ -4,7 +4,6 @@ import {
   ShellRightPanelSlot,
 } from "@checkstack/frontend-api";
 import { aiRoutes, pluginMetadata, aiAccess } from "@checkstack/ai-common";
-import { Brain, Lightbulb } from "lucide-react";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -15,7 +14,7 @@ export default createFrontendPlugin({
       route: aiRoutes.routes.chat,
       load: () =>
         import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })),
-      accessRule: aiAccess.chatUse,
+      gate: { anyRule: [aiAccess.chatUse] },
     },
     {
       route: aiRoutes.routes.memories,
@@ -23,10 +22,7 @@ export default createFrontendPlugin({
         import("./pages/MemoriesPage").then((m) => ({
           default: m.MemoriesPage,
         })),
-      accessRule: aiAccess.memoryRead,
-      nav: {
-        icon: Brain,
-      },
+      gate: { anyRule: [aiAccess.memoryRead] },
     },
     {
       route: aiRoutes.routes.skills,
@@ -34,10 +30,7 @@ export default createFrontendPlugin({
         import("./pages/SkillsPage").then((m) => ({
           default: m.SkillsPage,
         })),
-      accessRule: aiAccess.skillRead,
-      nav: {
-        icon: Lightbulb,
-      },
+      gate: { anyRule: [aiAccess.skillRead] },
     },
   ],
   extensions: [

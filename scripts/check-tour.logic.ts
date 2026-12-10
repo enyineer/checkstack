@@ -15,6 +15,7 @@ import {
 } from "../core/tips-common/src/tour.ts";
 import type { FrontendPlugin } from "../core/frontend-api/src/plugin.ts";
 import { resolveAppRoute } from "../core/frontend-api/src/plugin-registry.ts";
+import { resolvePluginRoutes } from "../core/frontend-api/src/resolve-plugin-routes.ts";
 
 export type TourGapKind =
   | "route-without-chapter"
@@ -103,7 +104,8 @@ function listedRoutes({
   const listed: ListedRoute[] = [];
   const allIds = new Set<string>();
   for (const plugin of plugins) {
-    for (const route of plugin.routes ?? []) {
+    // Hand-written routes plus the ones a settings page synthesizes.
+    for (const route of resolvePluginRoutes({ plugin, plugins })) {
       const app = resolveAppRoute(route);
       allIds.add(app.id);
       const ia = app.ia;

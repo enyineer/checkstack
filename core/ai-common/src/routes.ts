@@ -32,6 +32,7 @@ export const aiRoutes = mergeRoutes(
         ia: {
           parent: IaNodes.automations,
           label: "Assistant memory",
+          icon: "Brain",
           order: 2,
           keywords: ["AI", "memories"],
         },
@@ -42,6 +43,7 @@ export const aiRoutes = mergeRoutes(
         ia: {
           parent: IaNodes.automations,
           label: "Assistant skills",
+          icon: "Lightbulb",
           order: 3,
           keywords: ["AI", "skills"],
         },

@@ -2,7 +2,7 @@ import { defineTourContribution, defineTourChapter } from "@checkstack/tips-comm
 import { pluginMetadata } from "./plugin-metadata";
 import { authContract } from "./rpc-contract";
 import { authRoutes } from "./routes";
-import { resolveRoute } from "@checkstack/common";
+import { IaNodes, navAnchor, resolveRoute } from "@checkstack/common";
 
 
 /** Tour chapters this plugin owns (see `@checkstack/tips-common` `defineTourChapter`). */
@@ -26,14 +26,14 @@ export const authTourContribution = defineTourContribution({
         id: "profile",
         title: "Your profile",
         text: "Settings, Profile holds your name and sessions. API tokens lets you call Checkstack from scripts as yourself.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
         route: authRoutes.routes.profile,
       },
       {
         id: "access",
         title: "Teams and access",
         text: "Your roles decide what you may do and your teams decide which systems it applies to. Settings, Profile lists your teams; Teams and access appears for people who can change teams, users or roles.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
       },
       ],
     },
@@ -46,7 +46,7 @@ export const authTourContribution = defineTourContribution({
         id: "teams",
         title: "Create a team",
         text: "A team owns systems. People on it get a role there, such as Viewer, Responder or Editor, and the things attached to a system follow its team.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
         route: authRoutes.routes.settings,
         action: { label: "Open Teams and access", gate: authContract.createTeam, href: resolveRoute(authRoutes.routes.settings) },
       },
@@ -54,7 +54,7 @@ export const authTourContribution = defineTourContribution({
         id: "members",
         title: "Add people",
         text: "Add members and set their role per team. Their access changes right away, with no new sign-in.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
       },
       ],
     },
@@ -67,7 +67,7 @@ export const authTourContribution = defineTourContribution({
         id: "roles",
         title: "Define roles",
         text: "Roles hold capabilities such as view, operate, edit and admin per feature. Start from a preset and adjust.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
         route: authRoutes.routes.settings,
         action: { label: "Open Teams and access", gate: authContract.createCustomRole, href: resolveRoute(authRoutes.routes.settings) },
       },
@@ -75,7 +75,7 @@ export const authTourContribution = defineTourContribution({
         id: "signin",
         title: "Set up sign-in",
         text: "Settings, Sign-in turns on single sign-on, LDAP or registration for your organization.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
         route: authRoutes.routes.signIn,
       },
       ],

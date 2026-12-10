@@ -2,7 +2,7 @@ import { defineTourContribution, defineTourChapter } from "@checkstack/tips-comm
 import { pluginMetadata } from "./plugin-metadata";
 import { sloContract } from "./rpc-contract";
 import { sloRoutes } from "./routes";
-import { resolveRoute } from "@checkstack/common";
+import { navAnchor, resolveRoute } from "@checkstack/common";
 
 
 /** Tour chapters this plugin owns (see `@checkstack/tips-common` `defineTourChapter`). */
@@ -26,14 +26,14 @@ export const sloTourContribution = defineTourContribution({
         id: "list",
         title: "Open SLOs",
         text: "SLOs lists every objective with its current status and remaining error budget.",
-        anchor: "nav:route:slo.overview",
+        anchor: navAnchor(sloRoutes.routes.overview),
         route: sloRoutes.routes.overview,
       },
       {
         id: "budget",
         title: "Read the error budget",
         text: "The error budget is how much downtime a target still allows in its window. When it runs out, the objective is breached.",
-        anchor: "nav:route:slo.overview",
+        anchor: navAnchor(sloRoutes.routes.overview),
       },
       ],
     },
@@ -46,7 +46,7 @@ export const sloTourContribution = defineTourContribution({
         id: "create",
         title: "Create an SLO",
         text: "Choose the system, the availability you promise and the rolling window to measure it over.",
-        anchor: "nav:route:slo.overview",
+        anchor: navAnchor(sloRoutes.routes.overview),
         route: sloRoutes.routes.overview,
         action: { label: "Open SLOs", gate: sloContract.createObjective, href: resolveRoute(sloRoutes.routes.overview) },
       },

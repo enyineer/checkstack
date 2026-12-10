@@ -8,14 +8,19 @@ const definedRoutes = createRoutes(
     {
       overview: {
         path: "/",
-        ia: { parent: IaNodes.incidents, label: "Incidents", order: 0 },
+        ia: {
+          parent: IaNodes.incidents,
+          icon: "TriangleAlert",
+          label: "Incidents",
+          order: 0,
+        },
         // The former management page folded into the index (the query is
         // kept, so `?action=create&systemId=` still opens the editor).
         legacy: ["/incident", "/incident/config", "/incidents/config"],
       },
       detail: {
         path: "/:incidentId",
-        ia: { parentRoute: "incident.overview", label: "Incident" },
+        ia: { parentRoute: "overview", label: "Incident" },
         legacy: ["/incident/:incidentId"],
       },
     },

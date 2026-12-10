@@ -2,18 +2,15 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
-import { Cable, Radio } from "lucide-react";
 import {
   pluginMetadata,
-  telemetryAccess,
-  telemetryResourceTypes,
   telemetryRoutes,
   telemetrySettingsPage,
   SourceConfigSlot,
   LOG_TO_METRIC_SOURCE_TYPE_ID,
   LOG_TO_TRACE_SOURCE_TYPE_ID,
   TELEMETRY_SOURCE_CHANGED,
-  canSeeSignalsExplorer,
+  SIGNALS_EXPLORER_GATE,
 } from "@checkstack/telemetry-common";
 import { telemetryTourContribution } from "@checkstack/telemetry-common";
 
@@ -27,12 +24,11 @@ const ext = extensionScope(pluginMetadata);
  * embed that owning stream plugins (logstream, metricstream, ...) mount on their
  * detail pages.
  *
- * The Sources route is a settings surface: it opens for `telemetry.manage`
- * (create/edit/rotate/delete are still gated per-action inside the page via
- * `useProcedureAccess` / `useResourceAccess` / `useGatedMutation`). Sources are
- * team-scopable, so `manageCapability` admits a team owner/editor/creator of
- * `telemetry.source` - the objectType MUST be that team-scopable type (the CI
- * guard checks it). A caller who can only read sources sees no settings page.
+ * The Sources page is a settings surface: it opens for whoever may create a
+ * source (`telemetry.manage` or a team owner/editor/creator grant; the gate is
+ * the `createSource` procedure). Create/edit/rotate/delete are still gated
+ * per-action inside the page via `useProcedureAccess` / `useResourceAccess` /
+ * `useGatedMutation`. A caller who can only read sources sees no settings page.
  *
  * `signals` registers the source-changed signal so its `resourceKey` scopes
  * cache invalidation to the changed instance; list queries opt back into
@@ -51,46 +47,34 @@ const loadSignalsPage = () =>
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   settings: {
-    pages: [{ descriptor: telemetrySettingsPage, sectionLayout: "tabs" }],
+    pages: [
+      {
+        descriptor: telemetrySettingsPage,
+        sectionLayout: "tabs",
+        // Sources section. The stream sections are contributed by the stream
+        // plugins on their own routes.
+        load: loadSources,
+      },
+    ],
   },
   signals: [TELEMETRY_SOURCE_CHANGED],
   routes: [
-    {
-      // Settings > Organization > Telemetry, Sources section. The stream
-      // sections are contributed by the stream plugins on their own routes.
-      route: telemetryRoutes.routes.sources,
-      load: loadSources,
-      accessRule: telemetryAccess.manage,
-      manageCapability: {
-        objectType: telemetryResourceTypes.source,
-      },
-      nav: {
-        icon: Cable,
-        accessRule: telemetryAccess.manage,
-      },
-    },
-    // Explore > Signals. No route-level rule: each tab gates itself on its
-    // stream type (global rule OR any team grant), and the page shows an empty
-    // state when no tab is readable. The nav entry only shows to visitors who
-    // could read at least one tab (`canSeeSignalsExplorer`).
+    // Explore > Signals: each tab gates itself on its stream type (global rule
+    // OR any team grant), and the page shows an empty state when no tab is
+    // readable. The entry shows only to visitors who could read at least one
+    // tab (`SIGNALS_EXPLORER_GATE`).
     {
       route: telemetryRoutes.routes.signals,
       load: loadSignalsPage,
       scope: { environment: true, time: true },
-      nav: { icon: Radio, isVisible: canSeeSignalsExplorer },
+      gate: SIGNALS_EXPLORER_GATE,
     },
     {
       route: telemetryRoutes.routes.signalsKind,
       load: loadSignalsPage,
       scope: { environment: true, time: true },
-    },
-    {
-      route: telemetryRoutes.routes.section,
-      load: loadSources,
-      accessRule: telemetryAccess.manage,
-      manageCapability: {
-        objectType: telemetryResourceTypes.source,
-      },
+      // Unlisted deep link: the page itself shows the empty state.
+      gate: { public: true },
     },
   ],
   // Bespoke config editors for the platform's built-in DERIVE source types. Each

@@ -11,8 +11,8 @@ reject. This rule exists so that class of drift cannot ship.
 Two CI guards enforce most of this; the rest is convention:
 
 - `bun run check:manage-capabilities` (frontend ↔ backend): every management
-  route/nav gated on a team-scopable `manage` rule must declare a matching
-  `manageCapability`. See `scripts/check-manage-capabilities.ts`.
+  route or settings gate on a team-scopable `manage` rule must cover that
+  type's team capability (use a `{ procedure }` gate). See `scripts/check-manage-capabilities.ts`.
 - `core/backend/src/plugin-manager/instance-access-contract-conformance.test.ts`
   (backend): every contract is boot-valid and every `parent`/`parentRecord`/`create.parent`
   resourceType is a type some contract actually team-scopes.
@@ -165,47 +165,64 @@ team-scoped creator makes an object they cannot later edit. `authorizeCreate`
 handles this; the frontend `TeamOwnershipPicker` marks the team required when the
 caller lacks the global rule.
 
-## Frontend: gate every write surface on capability, not just the global rule
+## Frontend: one Gate per surface, derived from the contract
 
-Use the `AccessApi` primitives (`@checkstack/frontend-api`), never a bare
-`useAccess(rule)` on a management surface:
+A route, a sidebar entry, a settings section and a palette entry are all gated by
+ONE serializable `Gate` (`@checkstack/common`), evaluated by ONE evaluator
+(`evaluateGate`) against the caller's facts (`useGatePrincipal()`). There is no
+separate `accessRule`, `manageCapability`, `nav.*` or `isVisible`, so the route
+guard and the menu entry cannot disagree.
 
-- Route/nav: declare `manageCapability: { objectType: fooResourceTypes.widget,
-  parentType?: catalogResourceTypes.system }`. The route guard and sidebar then
-  reveal it to team-scoped users. `objectType` MUST be the type the route's
-  `manage` rule resolves to (the CI guard checks this).
-- Create/update buttons and pages: derive the gate from the CONTRACT, not by
-  hand-passing `accessRule`/`objectType`. Prefer the gate-fused client hooks
-  `client.createFoo.useGatedMutation(...)` / `client.updateFoo.useGatedMutation({
-  gateInput: { id } })` - the mutation cannot hand back `mutate` without the
-  `{ allowed, accessLoading }` verdict, so the button gate can never drift from
-  the call it guards. When you need a standalone verdict (no mutation to fuse
-  onto yet), use `accessApi.useProcedureAccess(FooApi.contract.createFoo)`; it
-  resolves the access rule, object type, and any `create.parent` parent type
-  from the procedure's `instanceAccess` metadata.
+```ts
+type Gate =
+  | { procedure: ProcedureWithMeta }   // rule + team capability from the contract
+  | { anyRule: AccessRule[] }          // a global rule only (no team scoping)
+  | { signedIn: true } | { inAnyTeam: true } | { managesAnyTeam: true }
+  | { public: true }
+  | { all: Gate[] } | { any: Gate[] };
+```
+
+- **Management route / page / section:** gate on the contract procedure that
+  WRITES, e.g. `{ procedure: fooContract.createFoo }`. It derives the manage rule,
+  the resource type and any `create.parent` / `alsoAcceptCreatorOf` types from the
+  procedure's `instanceAccess`, so a team-scoped user (a team grant, no global
+  rule) is let in and the gate can never drift from the call it guards. A
+  global-only procedure (`by: "global"`) gives no team access.
+- **Plain global rule:** `{ anyRule: [fooAccess.widget.read] }`. Use it only when
+  the resource is NOT team-scoped; `check:manage-capabilities` flags an
+  `anyRule` on a manage rule of a team-scopable type.
+- Gates have no negation, so a gate already satisfied by partially loaded facts
+  is final (`useGateAccess` relies on it); combine alternatives with `any`.
+- Button and page gating inside a surface stays on the contract-derived verdict:
+  `client.createFoo.useGatedMutation(...)` / `updateFoo.useGatedMutation({
+  gateInput: { id } })` (the mutation cannot hand back `mutate` without the
+  `{ allowed, accessLoading }` verdict), `accessApi.useProcedureAccess(proc)` for
+  a standalone verdict, `accessApi.useGateAccess(gate)` for an arbitrary gate,
+  `useSurfaceAccess` / `useCanAccessType` for the coarse "can reach this
+  surface" gate, and `PageLayout`'s `allowed` prop. Pages consume the verdict
+  compoundly (a `useEffect` dependency, a ternary between two empty states), so
+  there is deliberately no gate-component sugar.
 - Per-row actions and remove chips: `useResourceAccess(...).canAccess(id)`.
-- Resource pickers (Affected Systems, SLO target, dependency source, ...): filter
-  the options to `canAccess(id)` (or all when the user holds the global rule), so
-  the picker only offers what the backend will accept.
+- Resource pickers (Affected Systems, SLO target, dependency source, ...): use
+  `useManageableResources` from `@checkstack/auth-frontend`:
+  `useManageableResources({ items, getId, accessRule, objectType, keepIds?,
+  allowAllOverride? })` returns `{ manageable, ... }`, the exact list to offer.
+  `keepIds` keeps an existing selection visible; `allowAllOverride` is for a
+  HIGHER rule that authorizes any instance.
+- Settings: a section's `gate` follows the same rules; the page gate is the union
+  of its sections (`settingsPageGate`), so the page opens when any section does.
+- Cases a gate cannot express (a function predicate) do not exist: model them as
+  `any` / `all` of the leaves above.
 
-For pickers, use `useManageableResources` from `@checkstack/auth-frontend`
-instead of re-deriving the filter in every editor:
-`useManageableResources({ items, getId, accessRule, objectType, keepIds?,
-allowAllOverride? })` returns `{ manageable, ... }` - the exact list to offer.
-`keepIds` keeps an existing selection visible; `allowAllOverride` is for a HIGHER
-rule that authorizes any instance (a global incident manager may reference any
-system). Used by the incident/maintenance/SLO pickers.
-
-Capability GATING of buttons/pages stays on the contract-derived verdict
-(`useGatedMutation` / `useProcedureAccess` for a single procedure,
-`useSurfaceAccess` / `useCanAccessType` for the coarse "can reach this surface"
-gate) and `PageLayout`'s `allowed` prop: pages consume the verdict compoundly (a
-`useEffect` dependency, a ternary between two empty states, a per-row predicate),
-which a wrapper component cannot express - so there is deliberately no
-gate-component sugar. The removed `useCanCreate` hook is replaced by
-`useProcedureAccess(FooApi.contract.createFoo)` (or the fused
-`useGatedMutation`), which derives the same verdict from the create procedure's
-contract instead of hand-passed args that can drift.
+`bun run check:manage-capabilities` is a type-and-registry assertion over these
+gates: it resolves every route and settings gate, collects the `{ procedure }`
+and `{ anyRule }` leaves, and fails when a leaf gates a manage rule of a resource
+type the backend team-scopes without covering that type (`auditGateCapabilities`)
+or when a "change" level gate is not satisfiable by a team capability
+(`auditChangeLevelGate`). Behaviour is pinned by
+`scripts/gate-visibility-matrix.test.ts` (every route and section gate against
+recorded per-caller verdicts: guest, rule holder, member, manager, team grant,
+admin).
 
 ## Authz a mode can't express: behavioral tests are the drift guard
 
@@ -243,13 +260,13 @@ authorization - it needs neither a mode nor an `accessNote`.
 1. `*-common/access.ts`: `defineResource(pluginMetadata, "<noun>", { label,
    levels })`; export its `.rules` (for contracts) and `.type` (for gates).
 2. `*-common/rpc-contract.ts`: give each write proc the right instanceAccess mode.
-3. `*-frontend`: `manageCapability` on the route/nav; capability hooks on
-   buttons/rows; filter every picker.
+3. `*-frontend`: a `{ procedure }` gate on the route and settings sections;
+   capability hooks on buttons/rows; filter every picker.
 4. `env.registerResource(resource, { inherits? })` in the backend, then
    `registration.provide({ resolver, links? })` in `init`, so Teams can render
    grant names.
 5. Run `bun run check:manage-capabilities` and the backend conformance test.
 
 If a management surface is intentionally GLOBAL-only (no team grants), simply
-declare no instanceAccess (backend) and no `manageCapability` (frontend) - the
+declare no instanceAccess (backend) and gate with `{ anyRule }` (frontend) - the
 guards only fire for types the backend actually team-scopes.

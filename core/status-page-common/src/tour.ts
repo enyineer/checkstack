@@ -2,7 +2,7 @@ import { defineTourContribution, defineTourChapter } from "@checkstack/tips-comm
 import { pluginMetadata } from "./plugin-metadata";
 import { statusPageContract } from "./rpc-contract";
 import { statusPageRoutes } from "./routes";
-import { resolveRoute } from "@checkstack/common";
+import { navAnchor, resolveRoute } from "@checkstack/common";
 
 
 /** Tour chapters this plugin owns (see `@checkstack/tips-common` `defineTourChapter`). */
@@ -26,14 +26,14 @@ export const statusPageTourContribution = defineTourContribution({
         id: "list",
         title: "Open status pages",
         text: "Status pages lists the pages built for your organization and whether each one is published.",
-        anchor: "nav:route:statuspage.list",
+        anchor: navAnchor(statusPageRoutes.routes.list),
         route: statusPageRoutes.routes.list,
       },
       {
         id: "read",
         title: "See what visitors see",
         text: "A published page shows health, incidents and maintenance for the systems it includes, under its own address.",
-        anchor: "nav:route:statuspage.list",
+        anchor: navAnchor(statusPageRoutes.routes.list),
       },
       ],
     },
@@ -46,7 +46,7 @@ export const statusPageTourContribution = defineTourContribution({
         id: "create",
         title: "Create a page",
         text: "Choose a name and a slug, then add widgets for health, incidents, maintenance and announcements.",
-        anchor: "nav:route:statuspage.list",
+        anchor: navAnchor(statusPageRoutes.routes.list),
         route: statusPageRoutes.routes.list,
         action: { label: "Open status pages", gate: statusPageContract.createStatusPage, href: resolveRoute(statusPageRoutes.routes.list) },
       },
@@ -54,7 +54,7 @@ export const statusPageTourContribution = defineTourContribution({
         id: "publish",
         title: "Publish it",
         text: "Publish when the page is ready. It can live under a slug or on your own domain, and you can unpublish it again at any time.",
-        anchor: "nav:route:statuspage.list",
+        anchor: navAnchor(statusPageRoutes.routes.list),
       },
       ],
     },

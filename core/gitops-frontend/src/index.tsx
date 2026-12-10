@@ -1,13 +1,10 @@
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
-  gitopsRoutes,
   pluginMetadata,
-  gitopsAccess,
   gitopsKindRegistrySection,
   gitopsLegacyRedirects,
   gitopsSettingsPage,
 } from "@checkstack/gitops-common";
-import { GitBranch } from "lucide-react";
 import { gitopsTourContribution } from "@checkstack/gitops-common";
 
 const loadGitOpsPage = () =>
@@ -15,37 +12,28 @@ const loadGitOpsPage = () =>
 
 export const gitopsPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    {
-      route: gitopsRoutes.routes.home,
-      load: loadGitOpsPage,
-      accessRule: gitopsAccess.provider.operate,
-      nav: {
-        icon: GitBranch,
-      },
-    },
-    {
-      route: gitopsRoutes.routes.section,
-      load: loadGitOpsPage,
-      accessRule: gitopsAccess.provider.operate,
-    },
-    {
-      // Settings > Developer tools > Kind registry (a section of the api-docs
-      // plugin's page that owns its own route).
-      route: gitopsRoutes.routes.kinds,
-      load: () =>
-        import("./pages/KindRegistryPage").then((m) => ({
-          default: m.KindRegistryPage,
-        })),
-      accessRule: gitopsAccess.kinds.read,
-    },
-  ],
   // `/gitops/<tab>` -> the matching section; the old Secrets tab -> Settings >
   // Secrets filtered to GitOps usage.
   redirects: [...gitopsLegacyRedirects],
   settings: {
-    pages: [{ descriptor: gitopsSettingsPage, sectionLayout: "tabs" }],
-    sections: [{ contribution: gitopsKindRegistrySection }],
+    pages: [
+      {
+        descriptor: gitopsSettingsPage,
+        sectionLayout: "tabs",
+        load: loadGitOpsPage,
+      },
+    ],
+    sections: [
+      {
+        // Settings > Developer tools > Kind registry (a section of the api-docs
+        // plugin's page that owns its own route).
+        contribution: gitopsKindRegistrySection,
+        load: () =>
+          import("./pages/KindRegistryPage").then((m) => ({
+            default: m.KindRegistryPage,
+          })),
+      },
+    ],
   },
   tour: { contribution: gitopsTourContribution },
 });

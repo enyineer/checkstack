@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
+import { extensionScope } from "@checkstack/frontend-api";
+import { SystemActionsSlot } from "@checkstack/catalog-common";
 import {
   buildActionMenu,
+  findEmptyStateAction,
   pickPrimaryAction,
   type ReportedAction,
 } from "./systemActions.logic";
@@ -62,5 +65,41 @@ describe("buildActionMenu", () => {
       ["subscribe", "edit"],
       ["delete"],
     ]);
+  });
+});
+
+describe("findEmptyStateAction", () => {
+  const ext = extensionScope({ pluginId: "healthcheck" });
+  const addCheck = ext.metadata(SystemActionsSlot, {
+    id: "system-action.add-check",
+    metadata: {
+      placement: "menu",
+      priority: 10,
+      useAction: () => ({ visible: true, label: "Add health check" }),
+    },
+  });
+  const emptyState = { title: "No checks", description: "x", action: addCheck };
+
+  it("matches the referenced extension by its persisted full id", () => {
+    expect(addCheck.id).toBe("healthcheck.system-action.add-check");
+    const reported = [
+      action({ id: "incident.system-action.declare" }),
+      action({ id: "healthcheck.system-action.add-check" }),
+    ];
+    expect(findEmptyStateAction({ emptyState, actions: reported })?.id).toBe(
+      "healthcheck.system-action.add-check",
+    );
+  });
+
+  it("returns nothing when the action did not report or none is named", () => {
+    expect(
+      findEmptyStateAction({ emptyState, actions: [action({ id: "other" })] }),
+    ).toBeUndefined();
+    expect(
+      findEmptyStateAction({
+        emptyState: { title: "t", description: "d" },
+        actions: [action({ id: "other" })],
+      }),
+    ).toBeUndefined();
   });
 });

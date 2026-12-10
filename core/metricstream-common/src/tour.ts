@@ -2,7 +2,7 @@ import { defineTourContribution, defineTourChapter } from "@checkstack/tips-comm
 import { pluginMetadata } from "./plugin-metadata";
 import { metricstreamContract } from "./rpc-contract";
 import { telemetryRoutes } from "@checkstack/telemetry-common";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, IaNodes, navAnchor } from "@checkstack/common";
 
 
 /** Tour chapters this plugin owns (see `@checkstack/tips-common` `defineTourChapter`). */
@@ -25,14 +25,14 @@ export const metricstreamTourContribution = defineTourContribution({
         id: "search",
         title: "Search metrics",
         text: "Open Signals and pick the tab for metrics. Filters for environment and time apply to every tab, and the page remembers them in the address.",
-        anchor: "nav:route:telemetry.signals",
+        anchor: navAnchor(telemetryRoutes.routes.signals),
         route: telemetryRoutes.routes.signals,
       },
       {
         id: "streams",
         title: "Know your streams",
         text: "A stream is one source of metrics. You only see the streams you have access to.",
-        anchor: "nav:route:telemetry.signals",
+        anchor: navAnchor(telemetryRoutes.routes.signals),
       },
       ],
     },
@@ -45,7 +45,7 @@ export const metricstreamTourContribution = defineTourContribution({
         id: "create",
         title: "Create a stream",
         text: "Create a stream under Settings, Telemetry, give it a name and an environment, and point your collector at it.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
         route: telemetryRoutes.routes.sources,
         action: { label: "Open telemetry settings", gate: metricstreamContract.createStream, href: resolveRoute(telemetryRoutes.routes.sources) },
       },

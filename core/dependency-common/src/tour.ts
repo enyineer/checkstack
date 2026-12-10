@@ -1,4 +1,5 @@
 import { defineTourContribution, defineTourChapter } from "@checkstack/tips-common";
+import { navAnchor } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { dependencyContract } from "./rpc-contract";
 import { dependencyRoutes } from "./routes";
@@ -25,14 +26,14 @@ export const dependencyTourContribution = defineTourContribution({
         id: "map",
         title: "Open the dependency map",
         text: "The map draws the systems you can see and the links between them, so you can tell who is affected when something upstream fails.",
-        anchor: "nav:route:dependency.map",
+        anchor: navAnchor(dependencyRoutes.routes.map),
         route: dependencyRoutes.routes.map,
       },
       {
         id: "warnings",
         title: "Read the warnings",
         text: "A system whose upstream is unhealthy is flagged, so you can start at the cause instead of the symptom.",
-        anchor: "nav:route:dependency.map",
+        anchor: navAnchor(dependencyRoutes.routes.map),
       },
       ],
     },
@@ -45,7 +46,7 @@ export const dependencyTourContribution = defineTourContribution({
         id: "link",
         title: "Add a dependency",
         text: "Connect a system to the one it relies on. Impact then flows downstream, and SLO attribution can use it.",
-        anchor: "nav:route:dependency.map",
+        anchor: navAnchor(dependencyRoutes.routes.map),
       },
 ],
     },

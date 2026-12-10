@@ -2,7 +2,7 @@ import { defineTourContribution, defineTourChapter } from "@checkstack/tips-comm
 import { pluginMetadata } from "./plugin-metadata";
 import { telemetryContract } from "./rpc-contract";
 import { telemetryRoutes } from "./routes";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, IaNodes, navAnchor } from "@checkstack/common";
 
 
 /** Tour chapters this plugin owns (see `@checkstack/tips-common` `defineTourChapter`). */
@@ -26,20 +26,20 @@ export const telemetryTourContribution = defineTourContribution({
         id: "sources",
         title: "Open telemetry",
         text: "Settings, Telemetry lists the sources feeding your log, metric and trace streams. It appears for people who can change telemetry sources.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
         route: telemetryRoutes.routes.sources,
       },
       {
         id: "streams",
         title: "Find the streams",
         text: "The same page has a section per signal type with the streams each source writes to.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
       },
       {
         id: "create",
         title: "Add a source",
         text: "Choose a source type, fill in its connection and test it before you save. Derived sources can turn logs into metrics or traces.",
-        anchor: "nav:node:settings",
+        anchor: navAnchor(IaNodes.settings),
         action: { label: "Open telemetry settings", gate: telemetryContract.createSource, href: resolveRoute(telemetryRoutes.routes.sources) },
       },
       ],

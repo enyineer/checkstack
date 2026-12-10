@@ -300,8 +300,8 @@ class PluginRegistry {
       return;
     }
 
-    this.validateRoutes(plugin);
     this.validateSettings(plugin);
+    this.validateRoutes(plugin);
 
     console.log(`🔌 Registering frontend plugin: ${pluginId}`);
     this.plugins.push(plugin);

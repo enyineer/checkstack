@@ -1,26 +1,9 @@
-import { createRoutes, IaNodes } from "@checkstack/common";
+import { settingsRouteMap } from "@checkstack/common";
+import { integrationSettingsPage } from "./settings";
 
 /**
- * Route definitions for the integration plugin (Settings > Organization).
+ * Route definitions for the integration plugin (Settings > Organization),
+ * derived from its settings page descriptor: `list` is
+ * `/settings/integrations`, `connections` one provider's connections.
  */
-export const integrationRoutes = createRoutes(
-  "integration",
-  {
-    list: {
-      path: "/integrations",
-      ia: {
-        parent: IaNodes.settingsOrganization,
-        label: "Integrations",
-        order: 4,
-        keywords: ["connections", "providers", "Jira", "Slack", "webhooks"],
-      },
-      legacy: ["/integration"],
-    },
-    connections: {
-      path: "/integrations/:providerId",
-      ia: { parentRoute: "integration.list", label: "Connections" },
-      legacy: ["/integration/connections/:providerId"],
-    },
-  },
-  { mount: "/settings" },
-);
+export const integrationRoutes = settingsRouteMap(integrationSettingsPage);

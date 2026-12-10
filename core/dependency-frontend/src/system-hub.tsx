@@ -71,6 +71,16 @@ function useAddDependencyAction({
   };
 }
 
+const addDependencyAction = ext.metadata(SystemActionsSlot, {
+  id: "system-action.add-dependency",
+  metadata: {
+    placement: "menu",
+    priority: 8,
+    group: "manage",
+    useAction: useAddDependencyAction,
+  },
+});
+
 /** Every system hub contribution of the dependency plugin. */
 export const dependencySystemHubExtensions = [
   ext.slot(SystemTabsSlot, {
@@ -88,7 +98,7 @@ export const dependencySystemHubExtensions = [
         title: "No dependencies yet",
         description:
           "Dependencies say which systems this one relies on, so an outage upstream shows up here and downstream. Add the first one to map its impact.",
-        actionId: "dependency.system-action.add-dependency",
+        action: addDependencyAction,
       },
       useTabState: useDependenciesTabState,
       globalLink: () => ({
@@ -98,15 +108,7 @@ export const dependencySystemHubExtensions = [
       }),
     },
   }),
-  ext.metadata(SystemActionsSlot, {
-    id: "system-action.add-dependency",
-    metadata: {
-      placement: "menu",
-      priority: 8,
-      group: "manage",
-      useAction: useAddDependencyAction,
-    },
-  }),
+  addDependencyAction,
   ext.slot(SystemRailSectionsSlot, {
     id: "system-rail.depends-on",
     load: () =>

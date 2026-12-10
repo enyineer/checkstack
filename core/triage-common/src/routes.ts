@@ -1,28 +1,14 @@
-import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
+import { createRoutes, mergeRoutes, settingsRouteMap } from "@checkstack/common";
+import { wallLinksSettingsPage } from "./settings";
 
 /**
  * Triage routes. Home itself (`/`) belongs to the shell, which renders the
  * triage queue from `HomeViewSlot`, so triage only owns the wall-link pages:
- * the management list under Settings > Organization and the anonymous wall a
- * link opens.
+ * the management list under Settings > Organization (`wallLinks`, derived from
+ * its settings page descriptor) and the anonymous wall a link opens.
  */
 export const triageRoutes = mergeRoutes(
-  createRoutes(
-    "triage",
-    {
-      /** Settings > Organization > Wall links. */
-      wallLinks: {
-        path: "/wall-links",
-        ia: {
-          parent: IaNodes.settingsOrganization,
-          label: "Wall links",
-          order: 7,
-          keywords: ["kiosk", "wall screen", "tv", "anonymous link", "share home"],
-        },
-      },
-    },
-    { mount: "/settings" },
-  ),
+  settingsRouteMap(wallLinksSettingsPage),
   createRoutes("triage", {
     /**
      * The anonymous wall a link opens. The token is in the URL FRAGMENT

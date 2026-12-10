@@ -1,5 +1,4 @@
 import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { Boxes } from "lucide-react";
 import { {{pluginNameCamel}}Routes, pluginMetadata, {{pluginNameCamel}}Access } from "{{scoped pluginBaseName}}-common";
 
 export default createFrontendPlugin({
@@ -17,21 +16,15 @@ export default createFrontendPlugin({
         import("./components/{{pluginNamePascal}}ListPage").then((m) => ({
           default: m.{{pluginNamePascal}}ListPage,
         })),
-      accessRule: {{pluginNameCamel}}Access.read,
-      // If you TEAM-SCOPE this resource (add instanceAccess in the contract),
-      // a management route/nav gated on `{{pluginNameCamel}}Access.manage` MUST
-      // also declare `manageCapability`, or team-scoped users (a team grant, no
-      // global rule) never see it. The objectType is the exported constant:
-      //   manageCapability: { objectType: {{pluginNameCamel}}ResourceTypes.item }
-      // (add `parentType` when the create is authorized via a parent gate). The
-      // CI guard `bun run check:manage-capabilities` enforces this - see
-      // `.claude/rules/rlac.md`. A global-only route needs no manageCapability.
-      // The route's place in the sidebar, its label and order come from `ia`
-      // in the plugin's *-common routes. `nav` only adds presentation: the
-      // entry's icon (and optional visibility overrides).
-      nav: {
-        icon: Boxes,
-      },
+      // ONE gate guards the route AND shows its sidebar entry. A plain rule:
+      // `{ anyRule: [{{pluginNameCamel}}Access.read] }`. For a TEAM-SCOPED resource
+      // (instanceAccess in the contract) name the procedure the page calls:
+      // `{ procedure: {{pluginNamePascal}}Api.contract.listItems }` derives the rule AND the
+      // team capability from the contract, so a team-scoped user (a team
+      // grant, no global rule) is let in too. The route's place in the
+      // sidebar, its label, order and icon come from `ia` in the plugin's
+      // *-common routes. See `.claude/rules/rlac.md`.
+      gate: { anyRule: [{{pluginNameCamel}}Access.read] },
     },
   ],
 });

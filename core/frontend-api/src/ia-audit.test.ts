@@ -214,7 +214,8 @@ describe("auditIaPlacement", () => {
         },
       ],
     });
-    expect(kinds(gaps)).toEqual(["not-sentence-case"]);
+    // The page route and its synthesized `:section` route share the label.
+    expect(kinds(gaps)).toEqual(["not-sentence-case", "not-sentence-case"]);
   });
 });
 

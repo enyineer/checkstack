@@ -27,10 +27,17 @@ interface BaselineRoute {
   listed: boolean;
 }
 
-/** New routes the refactor adds (every settings page gets its `:section` route). */
+/** New routes the refactor adds: every settings page gets a `:section` deep-link route. */
+const SECTION_ROUTE =
+  "The synthesized /settings/<page>/:section route of a settings page that had none before (deep link to one section).";
+
 export const ADDED_ROUTES: Readonly<Record<string, string>> = {
-  // Filled from the first run: each id is a settings page's section route
-  // (`/settings/<page>/:section`) that did not exist as a route before.
+  "announcement.manageSection": SECTION_ROUTE,
+  "auth.apiTokensSection": SECTION_ROUTE,
+  "pluginmanager.installedSection": SECTION_ROUTE,
+  "satellite.listSection": SECTION_ROUTE,
+  "triage.wallLinksSection": SECTION_ROUTE,
+  "usage-reporting.settingsSection": SECTION_ROUTE,
 };
 
 const baseline = (await Bun.file(

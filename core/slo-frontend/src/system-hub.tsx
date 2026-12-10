@@ -55,6 +55,16 @@ const loadSloPanel = () =>
     default: m.SystemSloPanel,
   }));
 
+const addSloAction = ext.metadata(SystemActionsSlot, {
+  id: "system-action.add-slo",
+  metadata: {
+    placement: "menu",
+    priority: 20,
+    group: "monitor",
+    useAction: useAddSloAction,
+  },
+});
+
 /** Every system hub contribution of the SLO plugin. */
 export const sloSystemHubExtensions = [
   ext.slot(SystemTabsSlot, {
@@ -70,7 +80,7 @@ export const sloSystemHubExtensions = [
         title: "No SLOs yet",
         description:
           "An SLO sets a target for this system's availability and tracks how much error budget is left. Add the first one to start tracking it.",
-        actionId: "slo.system-action.add-slo",
+        action: addSloAction,
       },
       useTabState: useSlosTabState,
       globalLink: ({ systemId }) => ({
@@ -91,13 +101,5 @@ export const sloSystemHubExtensions = [
       readAccess: sloAccess.slo.read,
     },
   }),
-  ext.metadata(SystemActionsSlot, {
-    id: "system-action.add-slo",
-    metadata: {
-      placement: "menu",
-      priority: 20,
-      group: "monitor",
-      useAction: useAddSloAction,
-    },
-  }),
+  addSloAction,
 ];

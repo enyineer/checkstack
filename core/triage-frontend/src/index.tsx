@@ -5,8 +5,7 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
-import { IaNodes } from "@checkstack/common";
-import { Tv } from "lucide-react";
+import { IaNodes, PUBLIC_GATE } from "@checkstack/common";
 import {
   pluginMetadata,
   triageAccess,
@@ -31,15 +30,6 @@ export const triagePlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
     {
-      route: triageRoutes.routes.wallLinks,
-      load: () =>
-        import("./pages/WallLinksSettingsPage").then((m) => ({
-          default: m.WallLinksSettingsPage,
-        })),
-      accessRule: triageAccess.wallLinks,
-      nav: { icon: Tv },
-    },
-    {
       // PUBLIC: no access rule, no chrome. The page calls only
       // `getWallLinkSnapshot`, whose trusted reader returns the public-safe
       // wall DTO for the link's frozen scope.
@@ -48,11 +38,21 @@ export const triagePlugin = createFrontendPlugin({
         import("./pages/PublicWallPage").then((m) => ({
           default: m.PublicWallPage,
         })),
+      gate: PUBLIC_GATE,
       chrome: "none",
     },
   ],
   settings: {
-    pages: [{ descriptor: wallLinksSettingsPage, sectionLayout: "stack" }],
+    pages: [
+      {
+        descriptor: wallLinksSettingsPage,
+        sectionLayout: "stack",
+        load: () =>
+          import("./pages/WallLinksSettingsPage").then((m) => ({
+            default: m.WallLinksSettingsPage,
+          })),
+      },
+    ],
   },
   tour: { contribution: triageTourContribution },
   extensions: [

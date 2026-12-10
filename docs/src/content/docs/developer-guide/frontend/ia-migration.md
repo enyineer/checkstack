@@ -1,9 +1,9 @@
 ---
 title: "Migrating a plugin to IA routes"
-description: "Update a frontend plugin written against the old createRoutes and nav.group API to IA placements, mounts and legacy redirects."
+description: "Update a frontend plugin written against the old createRoutes, nav and accessRule API to IA placements, gates, synthesized settings routes and legacy redirects."
 ---
 
-Checkstack's routes moved from per-plugin URL prefixes and plugin-chosen sidebar groups to an information architecture (IA) declared as data. Source that sets `nav.group`, `title` or `standalone` no longer typechecks, and `bun run check:ia` fails until each route declares an IA placement. This guide walks through the update for one plugin.
+Checkstack's routes moved from per-plugin URL prefixes and plugin-chosen sidebar groups to an information architecture (IA) declared as data. Source that sets `nav`, `accessRule`, `manageCapability`, `title` or `standalone` no longer typechecks, and a route without an `ia` placement or a `gate` is a type error. This guide walks through the update for one plugin.
 
 ## What changed
 
@@ -12,6 +12,9 @@ Checkstack's routes moved from per-plugin URL prefixes and plugin-chosen sidebar
 | Every route served under `/<pluginId>/...` | Still the default; core plugins may use a reserved `mount` such as `/systems` or `/settings` |
 | `nav.group`, `nav.label`, `nav.order` picked the sidebar section | `ia.parent`, `ia.label`, `ia.order` on the route spec in the common package |
 | `title` on the frontend route | `ia.label` (`title` was removed) |
+| `nav.icon` | `ia.icon` (a Lucide icon name) on every listed placement |
+| `accessRule`, `manageCapability`, `nav.accessRule`, `nav.isVisible` | One required `gate` on the route |
+| A hand-written route spec for each settings page | The settings descriptor synthesizes it (`settingsRouteMap`) |
 | `standalone: true` | `chrome: "none"` (`standalone` was removed) |
 | `NavGroups` constants | `IaNodes` constants from `@checkstack/common` (`NavGroups` was removed) |
 | Hard-coded `"/my-plugin/..."` strings | `resolveRoute(myPluginRoutes.routes.x)` everywhere, including backends |
@@ -36,30 +39,29 @@ import { createRoutes, IaNodes } from "@checkstack/common";
 export const myPluginRoutes = createRoutes("my-plugin", {
   home: {
     path: "/",
-    ia: { parent: IaNodes.settingsPlatform, label: "My plugin" },
+    ia: { parent: IaNodes.settingsPlatform, label: "My plugin", icon: "Boxes" },
   },
   detail: {
     path: "/item/:itemId",
-    ia: { parentRoute: "my-plugin.home", label: "Item" },
+    ia: { parentRoute: "home", label: "Item" },
   },
 });
 ```
 
-Pick the parent node by what the user does on the page (see [Information architecture](/checkstack/developer-guide/frontend/information-architecture/)). Most third-party plugins belong in `settingsPlatform` or `settingsOrganization`. Use `parentRoute` for detail, create and edit pages, and `{ exempt: "public", reason: "..." }` only for anonymous pages.
+Pick the parent node by what the user does on the page (see [Information architecture](/checkstack/developer-guide/frontend/information-architecture/)). Most third-party plugins belong in `settingsPlatform` or `settingsOrganization`. Use `parentRoute` (a key of the same `createRoutes` call) for detail, create and edit pages, and `{ exempt: "public", reason: "..." }` only for anonymous pages.
 
 Keep your plugin's default mount. Reserved nouns are for core plugins only, and `createRoutes` throws if you claim one.
 
-## Step 2: slim down `nav` in the frontend plugin
+## Step 2: replace `nav`, `accessRule` and `manageCapability` with a gate
 
 ```tsx
 // before
-import { NavGroups } from "@checkstack/frontend-api";
-
 {
   route: myPluginRoutes.routes.home,
   load: () => import("./pages/HomePage").then((m) => ({ default: m.HomePage })),
   title: "My Plugin",
   accessRule: myPluginAccess.read,
+  manageCapability: { objectType: myPluginResourceTypes.item },
   nav: { group: NavGroups.platform, icon: Boxes, order: 3 },
 }
 
@@ -67,15 +69,28 @@ import { NavGroups } from "@checkstack/frontend-api";
 {
   route: myPluginRoutes.routes.home,
   load: () => import("./pages/HomePage").then((m) => ({ default: m.HomePage })),
-  accessRule: myPluginAccess.read,
-  nav: { icon: Boxes },
+  gate: { procedure: MyPluginApi.contract.listItems },
 }
 ```
 
-`nav` now only holds `icon`, `accessRule`, `manageCapability` and `isVisible`. Keep `manageCapability` exactly as it was: `bun run check:manage-capabilities` still checks it against the backend.
+Map the old fields like this:
+
+| Old | New gate |
+| --- | --- |
+| `accessRule: r` | `{ anyRule: [r] }` |
+| `accessRule` + `manageCapability` | `{ procedure: <the procedure the page calls> }`, which derives the rule and the team capability from the contract |
+| `nav.isVisible: ({ isAuthenticated }) => isAuthenticated` | `{ signedIn: true }` |
+| `isVisible` over several rules or teams | `{ any: [...] }` / `{ all: [...] }` of the clauses |
+| No rule, open to everyone | `{ public: true }` |
+
+The icon moved to the common package (`ia.icon`). `group`, `label` and `order` are gone from the frontend route, and so are `title`, `standalone`, `nav`, `accessRule` and `manageCapability`.
 
 > [!IMPORTANT]
-> `group`, `label` and `order` are gone from the `nav` type, and so are `title` and `standalone` on the route. A plugin that still sets `nav.group` and declares no `ia` is not placed in the sidebar and fails `bun run check:ia`.
+> Where the old route guard and the old sidebar entry disagreed, the new gate follows the sidebar entry: what a person is shown is what they can open.
+
+### Settings pages
+
+A route that served a settings page is deleted. Move its keys, legacy paths and sub-pages into the descriptor (`routes`, `section.route`, `subRoutes`, `iconName` becomes `icon`), replace the `SettingsGate` fields with a `Gate`, and expose the routes with `settingsRouteMap`. See [Settings descriptors](/checkstack/developer-guide/frontend/settings/).
 
 ## Step 3: replace hard-coded paths
 
@@ -102,7 +117,7 @@ If you rename a path, list the old one so bookmarks and links in sent notificati
 ```ts
 detail: {
   path: "/items/:itemId",
-  ia: { parentRoute: "my-plugin.home", label: "Item" },
+  ia: { parentRoute: "home", label: "Item" },
   legacy: ["/my-plugin/item/:itemId"],
 },
 ```
@@ -117,4 +132,4 @@ bun run check:manage-capabilities
 bun run typecheck
 ```
 
-`check:ia` lists every gap with the route id and a hint. Common findings are a missing `ia`, a label in title case ("My Plugin" instead of "My plugin") and a `parentRoute` that names a route id that does not exist.
+`check:ia` lists every gap with the route id and a hint. Common findings are a label in title case ("My Plugin" instead of "My plugin") and a duplicate or shadowed path. A missing `ia`, a missing `icon`, a missing `gate` and a `parentRoute` that is not a key of the call are caught by the compiler.

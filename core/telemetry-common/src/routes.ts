@@ -1,42 +1,19 @@
-import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
+import {
+  createRoutes,
+  IaNodes,
+  mergeRoutes,
+  settingsRouteMap,
+} from "@checkstack/common";
+import { telemetrySettingsPage } from "./settings";
 
 /**
- * Route definitions for the telemetry plugin: Settings > Organization >
- * Telemetry. Its first section is Sources (this plugin); the log, metric and
- * trace stream lists are sections contributed by the stream plugins, each on
- * its own route (`/settings/telemetry/<kind>-streams`).
+ * Settings > Organization > Telemetry, derived from the settings page
+ * descriptor: `sources` is `/settings/telemetry` (opens on the Sources
+ * section), `telemetrySection` its `/settings/telemetry/:section`. The log,
+ * metric and trace stream lists are sections contributed by the stream
+ * plugins, each on its own route (`/settings/telemetry/<kind>-streams`).
  */
-const settingsRoutes = createRoutes(
-  "telemetry",
-  {
-    /** The Telemetry page; opens on the Sources section. */
-    sources: {
-      path: "/telemetry",
-      ia: {
-        parent: IaNodes.settingsOrganization,
-        label: "Telemetry",
-        order: 6,
-        keywords: ["sources", "ingest", "scrape", "OTLP", "streams"],
-        sections: [
-          { id: "sources", label: "Sources" },
-          { id: "log-streams", label: "Log streams" },
-          { id: "metric-streams", label: "Metric streams" },
-          { id: "trace-streams", label: "Trace streams" },
-        ],
-      },
-      legacy: ["/telemetry/sources", "/settings/telemetry-sources"],
-    },
-    section: {
-      path: "/telemetry/:section",
-      ia: {
-        parent: IaNodes.settingsOrganization,
-        label: "Telemetry",
-        listed: false,
-      },
-    },
-  },
-  { mount: "/settings" },
-);
+const settingsRoutes = settingsRouteMap(telemetrySettingsPage);
 
 /**
  * The Signals explorer (Explore > Signals). `/signals` opens the first tab;
@@ -51,13 +28,14 @@ const explorerRoutes = createRoutes(
       ia: {
         parent: IaNodes.explore,
         label: "Signals",
+        icon: "Radio",
         order: 10,
         keywords: ["logs", "metrics", "traces", "explore", "search"],
       },
     },
     signalsKind: {
       path: "/:kind",
-      ia: { parentRoute: "telemetry.signals", label: "Signals" },
+      ia: { parentRoute: "signals", label: "Signals" },
     },
   },
   { mount: "/signals" },

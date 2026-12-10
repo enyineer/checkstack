@@ -60,19 +60,23 @@ Any plugin not listed for a noun may only mount at its default `/<pluginId>`. `c
 
 These rules are also in `.claude/rules/ia-placement.md`:
 
-1. Every route declares `ia`: a node parent, a parent route, or an exemption with a reason.
-2. A page users navigate to on its own gets `ia.parent`; detail, create and edit pages get `ia.parentRoute` so breadcrumbs and active state run through their list page.
+1. Every route declares `ia` (it is required by the type): a node parent, a parent route, or an exemption with a reason. A listed node placement names its Lucide `icon`.
+2. A page users navigate to on its own gets `ia.parent`; detail, create and edit pages get `ia.parentRoute` (a local route key, or the route object of another plugin) so breadcrumbs and active state run through their list page.
 3. Labels are sentence-case glossary names. The same thing has the same name in the sidebar, breadcrumbs and page title.
 4. A feature has one listed entry. Management is a mode of the landing page, not a second entry.
 5. Old URLs get a `legacy` entry (or a function redirect) when a path changes; never delete a path without a redirect.
-6. A settings page sits in the section that matches who it is for: Personal for anything every signed-in user can open (including reference pages such as Developer tools), Organization for shared configuration managers change, Platform for instance infrastructure only admins change. Organization and Platform pages follow the rule "settings show only what you can change": a section's gate names the manage-level rule, the contract procedure that writes, or a team capability (never a read rule), so a read-only person never sees the page. Its `defineSettingsPage({ group })` and its route's `ia.parent` must name the same section, because the settings menu reads the group and breadcrumbs read the route.
+6. A settings page sits in the section that matches who it is for: Personal for anything every signed-in user can open (including reference pages such as Developer tools), Organization for shared configuration managers change, Platform for instance infrastructure only admins change. Organization and Platform pages follow the rule "settings show only what you can change": a section's gate names the manage-level rule, the contract procedure that writes, or a team capability (never a read rule), so a read-only person never sees the page. A settings page declares no route spec: its descriptor (`defineSettingsPage({ group })`) produces the routes and places them under the node of its group, so the two cannot disagree.
 
 ```ts
-// api-docs-common: both say "personal"
-defineSettingsPage({ id: "developer", group: "personal", label: "Developer tools", ... });
-createRoutes("api-docs", {
-  docs: { path: "/developer", ia: { parent: IaNodes.settingsPersonal, label: "Developer tools" } },
-}, { mount: "/settings" });
+// api-docs-common: the descriptor is the only declaration
+defineSettingsPage({
+  pluginId: "api-docs",
+  id: "developer",
+  group: "personal",
+  label: "Developer tools",
+  icon: "Code",
+  /* sections ... */
+});
 ```
 
 The user-facing names are collected in the [Glossary](/checkstack/user-guide/reference/glossary/), and the old-to-new URL map users see is [Navigation changes](/checkstack/user-guide/reference/navigation-changes/). When you add a `legacy` entry, add the row to `scripts/ia-redirect-table.test.ts` and, for a user-visible page, to that map. Pages read the shared environment and time range through [Global scope](/checkstack/developer-guide/frontend/global-scope/).

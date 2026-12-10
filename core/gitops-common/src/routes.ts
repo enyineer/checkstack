@@ -1,48 +1,36 @@
-import { createRoutes, IaNodes, resolveRoute } from "@checkstack/common";
+import {
+  mergeRoutes,
+  resolveRoute,
+  settingsRouteMap,
+  settingsSectionRoute,
+  type PluginRoutes,
+  type RouteDefinition,
+} from "@checkstack/common";
+import { gitopsKindRegistrySection, gitopsSettingsPage } from "./settings";
 
 /**
- * Route definitions for the gitops plugin (Settings). The GitOps page has
- * Providers and Sync status sections (`/settings/gitops/<section>`); GitOps
- * secrets are managed on Settings > Secrets. The kind registry is a section
- * of Settings > Developer tools (contributed to the api-docs page).
+ * The kind registry: a section of Settings > Developer tools (contributed to
+ * the api-docs page) served on its own page, derived from the contribution.
  */
-export const gitopsRoutes = createRoutes(
-  "gitops",
-  {
-    home: {
-      path: "/gitops",
-      ia: {
-        parent: IaNodes.settingsOrganization,
-        label: "GitOps",
-        order: 5,
-        keywords: ["git", "repository", "sync", "provenance"],
-        sections: [
-          { id: "providers", label: "Providers" },
-          { id: "status", label: "Sync status" },
-        ],
-      },
-      legacy: ["/gitops"],
-    },
-    section: {
-      path: "/gitops/:section",
-      ia: {
-        parent: IaNodes.settingsOrganization,
-        label: "GitOps",
-        listed: false,
-      },
-    },
-    kinds: {
-      path: "/developer/kind-registry",
-      ia: {
-        parent: IaNodes.settingsPersonal,
-        label: "Kind registry",
-        listed: false,
-        keywords: ["GitOps", "kinds", "schema"],
-      },
-      legacy: ["/gitops/kinds", "/settings/kind-registry"],
-    },
-  },
-  { mount: "/settings" },
+const kindsRoute = settingsSectionRoute(gitopsKindRegistrySection);
+if (kindsRoute === undefined) {
+  throw new Error("gitopsKindRegistrySection must declare its own route");
+}
+const kindRegistryRoutes: PluginRoutes<{ kinds: RouteDefinition<never> }> = {
+  pluginId: kindsRoute.pluginId,
+  // The kind registry page takes no params.
+  routes: { kinds: kindsRoute as RouteDefinition<never> },
+};
+
+/**
+ * Route definitions for the gitops plugin (Settings), derived from the settings
+ * page descriptor. The GitOps page has Providers and Sync status sections
+ * (`/settings/gitops/<section>`); GitOps secrets are managed on Settings >
+ * Secrets.
+ */
+export const gitopsRoutes = mergeRoutes(
+  settingsRouteMap(gitopsSettingsPage),
+  kindRegistryRoutes,
 );
 
 /**

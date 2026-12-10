@@ -12,7 +12,7 @@ Put the descriptor in `<plugin>-common/src/settings.ts` and export it:
 ```ts
 import { defineSettingsPage } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
-import { secretsAccess, secretsResourceTypes } from "./access";
+import { secretsContract } from "./rpc-contract";
 
 export const secretsSettingsPage = defineSettingsPage({
   pluginId: pluginMetadata.pluginId,
@@ -20,7 +20,10 @@ export const secretsSettingsPage = defineSettingsPage({
   group: "organization",
   label: "Secrets",
   description: "One list for health checks, automations, integrations and GitOps.",
-  iconName: "KeyRound",
+  icon: "KeyRound", // any Lucide icon name
+  // Route keys and old URLs of the page (see "Routes are synthesized").
+  routes: { page: "home", legacy: ["/secrets"] },
+  subRoutes: [{ path: "/:name", label: "Secret", key: "detail" }],
   keywords: ["vault", "credentials", "rotate"],
   order: 3,
   sections: [
@@ -28,10 +31,8 @@ export const secretsSettingsPage = defineSettingsPage({
       id: "list", // deep link /settings/secrets/list
       label: "Secrets",
       // Change-level: the manage rule, or a team owner/editor/creator grant.
-      gate: {
-        accessRule: secretsAccess.secret.manage,
-        manageCapability: { objectType: secretsResourceTypes.secret },
-      },
+      // Both come from the contract procedure that creates a secret.
+      gate: { procedure: secretsContract.createSecret },
       fields: [{ id: "rotate-every-days", label: "Rotate every (days)" }],
       aiTools: ["secrets.listSecrets", "secrets.updateSecretPolicy"],
     },
@@ -39,23 +40,68 @@ export const secretsSettingsPage = defineSettingsPage({
 });
 ```
 
-`defineSettingsPage` validates at module load: kebab-case ids, unique section and field ids, at least one gate clause per section, no sub-route that collides with a section id, and `aiTools` in `<pluginId>.<procedure>` form. The form is only a shape check: `bun run check:ai-surface` also builds the real AI tool set and fails when an `aiTools` name does not resolve to a registered tool or alias (a typo, a renamed procedure, or a procedure marked `ai.exclude`).
+`defineSettingsPage` returns the descriptor with its literal types kept (route keys and sub-route params stay typed). It validates at module load: kebab-case ids, unique section and field ids, at least one gate clause per section, no sub-route that collides with a section id, and `aiTools` in `<pluginId>.<procedure>` form. The form is only a shape check: `bun run check:ai-surface` also builds the real AI tool set and fails when an `aiTools` name does not resolve to a registered tool or alias (a typo, a renamed procedure, or a procedure marked `ai.exclude`).
 
 Another plugin can add a section to an existing page with `defineSettingsSection({ pageId, pluginId, section })`.
 
+## Routes are synthesized
+
+You never hand-write a `RouteSpec` for a settings page. The descriptor produces every route, with the IA placement (the node of its `group`), label, icon, order, keywords, legacy paths and gate taken from it:
+
+| Route | Path | Key |
+| --- | --- | --- |
+| Page | `/settings/<id>` | `routes.page`, default the page id in camelCase |
+| Section deep link | `/settings/<id>/:section` | `routes.section`, default `<page key>Section` |
+| Dedicated section page | `/settings/<id>/<section id>` | `section.route.key` |
+| Sub-page | `/settings/<id><path>` | `subRoutes[].key` |
+
+Route ids are stored (starred pages, findability counters), so a page that already shipped keeps its keys through `routes`, `section.route` and `subRoutes[].key`; a new page needs none. `legacy` on `routes`, `section.route` and each sub-route lists the old absolute paths that redirect there.
+
+```ts
+// script-packages-common/src/settings.ts (excerpt)
+routes: { page: "settings", section: "section", legacy: ["/script-packages"] },
+sections: [
+  { id: "packages", label: "Packages", gate: { anyRule: [scriptPackagesAccess.manage] } /* ... */ },
+  {
+    id: "sandbox",
+    label: "Sandbox",
+    gate: { anyRule: [scriptSandboxAccess.manage] },
+    // Served by its own page at /settings/script-packages/sandbox.
+    route: { key: "sandbox", legacy: ["/script-packages/sandbox"] },
+  },
+],
+```
+
+Expose the routes to callers with `settingsRouteMap`, so `resolveRoute(secretsRoutes.routes.detail, { name })` keeps checking its params:
+
+```ts
+// secrets-common/src/routes.ts
+import { settingsRouteMap } from "@checkstack/common";
+import { secretsSettingsPage } from "./settings";
+
+export const secretsRoutes = settingsRouteMap(secretsSettingsPage);
+```
+
+A plugin with other routes combines the two with `mergeRoutes(createRoutes(...), settingsRouteMap(page))`.
+
+> [!NOTE]
+> When a sub-route is a bare `/:param` page (`/:name`, `/:providerId`), it has the same URL shape as `/:section`, so the section deep-link route is not synthesized for that page (`routes.section` does not exist on its route map).
+
+The page route is guarded by the union of its sections' gates (`settingsPageGate`: any section's gate), a dedicated section route by that section's gate, and a sub-route by its own `gate` or, by default, the page's. A settings route therefore always has a gate: a caller who can see no section no longer opens an empty page by URL.
+
 ## Gates
 
-A section is visible when ANY clause of its gate passes (`evaluateSettingsGate`):
+A section's `gate` is the same `Gate` value routes use (see [Access gating](/checkstack/developer-guide/frontend/access-gating/)), evaluated by `evaluateGate`:
 
 | Clause | Visible when |
 | --- | --- |
-| `procedure` | The caller may call this contract procedure (derived from its `access` and `instanceAccess`, the preferred form) |
-| `accessRule` / `anyAccessRule` | The caller holds the global rule |
-| `manageCapability` | The caller can create or manage the type through a team grant |
-| `requiresAuth` | Any signed-in user (personal pages) |
-| `inAnyTeam` | The caller is a member of at least one team (read-only: Personal pages only) |
-| `managesAnyTeam` | The caller manages at least one team (a team manager can change their team's members) |
-| `anonymous` | Everyone |
+| `{ procedure }` | The caller may call this contract procedure: it holds the rule, or a team grant on the type the procedure is scoped to (the preferred form) |
+| `{ anyRule: [rule, ...] }` | The caller holds at least one global rule |
+| `{ signedIn: true }` | Any signed-in user (personal pages) |
+| `{ inAnyTeam: true }` | The caller is a member of at least one team (read-only: Personal pages only) |
+| `{ managesAnyTeam: true }` | The caller manages at least one team (a team manager can change their team's members) |
+| `{ public: true }` | Everyone |
+| `{ all: [...] }` / `{ any: [...] }` | Every / at least one of the nested gates |
 
 A page is visible when at least one of its sections is. The backend still authorizes every call; the gate only decides what is shown.
 
@@ -63,16 +109,16 @@ A page is visible when at least one of its sections is. The backend still author
 
 An Organization or Platform page appears (settings menu, settings search, the command palette, `command.findSettings`, the sidebar entry and the route guard) only when the caller can CHANGE something on it. So a section gate never names a read-level rule:
 
-- Gate on the manage-level `accessRule` (or `operate` when the operate action is itself a change, such as triggering a GitOps sync), or on the contract `procedure` that WRITES (for example `authContract.updateCustomRole`, not `getRoles`).
-- For a team-scopable type add `manageCapability`, so a team owner, editor or creator with no global rule still sees the page. Never drop team-scoped access when you tighten a gate.
-- A section a person can only read is hidden. A page with no changeable section is hidden, and its route renders the standard "Access denied" state when opened by URL, with one line saying who can change it. That line is derived from the gate by `describeWhoCanChange({ gates })` (and `describeWhoCanChangeRoute` for a route guard): the rule's level and resource noun ("Only people who can manage secrets can change this."), plus "or the team that owns it" when a team capability or team-scoped procedure also admits someone. Never write it per page.
+- Gate on the manage-level rule (`{ anyRule: [...] }`; or `operate` when the operate action is itself a change, such as triggering a GitOps sync), or on the contract `procedure` that WRITES (for example `authContract.updateCustomRole`, not `getRoles`).
+- For a team-scopable type use the `{ procedure }` gate of the write procedure instead of a bare rule, so a team owner, editor or creator with no global rule still sees the page. Never drop team-scoped access when you tighten a gate.
+- A section a person can only read is hidden. A page with no changeable section is hidden, and its route renders the standard "Access denied" state when opened by URL, with one line saying who can change it. That line is derived from the gate by `describeWhoCanChange({ gate })` (the settings shell and the route guard use the same entry): the rule's level and resource noun ("Only people who can manage secrets can change this."), plus "or the team that owns it" when a team capability or team-scoped procedure also admits someone. Never write it per page.
 - Read access stays where the data is used: do NOT narrow a read rule or procedure (secret pickers, integration pickers and sync status keep working). Only the settings surfaces change.
 - A plain team member cannot change a team, so there is no `inAnyTeam` gate on an Organization page. Teams and access uses `managesAnyTeam`, and Profile shows a read-only "Your teams" section for members.
 
-`bun run check:manage-capabilities` runs `auditSettingsChangeGates` over every descriptor and contributed section and fails on a read-level rule, a read-level or open procedure, `inAnyTeam`, `requiresAuth` or `anonymous` on an Organization or Platform page. `scripts/settings-visibility.test.ts` evaluates the real descriptors for a global manager, a team-scoped manager, a read-only Viewer, a plain member and an anonymous caller.
+`bun run check:manage-capabilities` runs `auditSettingsChangeGates` over every descriptor and contributed section and fails on a read-level rule, a read-level or open procedure, `inAnyTeam`, `signedIn` or `public` on an Organization or Platform page. `scripts/settings-visibility.test.ts` evaluates the real descriptors for a global manager, a team-scoped manager, a read-only Viewer, a plain member and an anonymous caller, and `scripts/gate-visibility-matrix.test.ts` pins every route and section gate against the verdicts recorded before the Gate refactor.
 
 > [!IMPORTANT]
-> A section gated on a `manage` rule of a team-scopable type MUST also declare a `procedure` gate or a matching `manageCapability`, or team-scoped managers never see it. `bun run check:manage-capabilities` audits every exported descriptor (`auditSettingsCapabilities`) and fails CI on a missing or mismatched capability.
+> A section gated on a bare `{ anyRule }` manage rule of a team-scopable type shows nothing to team-scoped managers. Use a `{ procedure }` gate (or add one to an `any`). `bun run check:manage-capabilities` audits every exported descriptor and route (`auditGateCapabilities`) and fails CI on a team-scopable rule with no procedure gate.
 
 ## Register it
 
@@ -93,34 +139,39 @@ A host-owned core feature without a backend plugin (api-docs, the plugin manager
 
 ## Render it in the frontend
 
-Register the same descriptor on the frontend plugin and give the page a route under the `/settings` mount. Pick a section layout: `tabs` (one section at a time, each with its own URL) or `stack` (all visible sections on one scrolling page).
+Register the same descriptor on the frontend plugin together with the page body. There is no `routes` entry: the routes come from the descriptor. `load` is the page body, rendered at `/settings/<id>` and `/settings/<id>/:section`. Pick a section layout: `tabs` (one section at a time, each with its own URL) or `stack` (all visible sections on one scrolling page).
 
 ```ts
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
   gitopsLegacyRedirects,
-  gitopsRoutes,
   gitopsSettingsPage,
   gitopsKindRegistrySection,
 } from "@checkstack/gitops-common";
 
-const loadPage = () =>
-  import("./pages/GitOpsPage").then((m) => ({ default: m.GitOpsPage }));
-
 export const gitopsPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    { route: gitopsRoutes.routes.home, load: loadPage, nav: { icon: GitBranch } },
-    // `/settings/gitops/:section` renders the same page with that tab active.
-    { route: gitopsRoutes.routes.section, load: loadPage },
-  ],
   redirects: [...gitopsLegacyRedirects],
   settings: {
-    pages: [{ descriptor: gitopsSettingsPage, sectionLayout: "tabs" }],
-    sections: [{ contribution: gitopsKindRegistrySection }],
+    pages: [
+      {
+        descriptor: gitopsSettingsPage,
+        sectionLayout: "tabs",
+        load: () => import("./pages/GitOpsPage").then((m) => ({ default: m.GitOpsPage })),
+      },
+    ],
+    sections: [
+      {
+        contribution: gitopsKindRegistrySection,
+        load: () =>
+          import("./pages/KindRegistryPage").then((m) => ({ default: m.KindRegistryPage })),
+      },
+    ],
   },
 });
 ```
+
+A page registration also takes `sectionLoads` (the body of each section that declares `route`, by section id), `subRouteLoads` (the body of each sub-route, by its `path`) and `scope` (the global scope controls its routes show). Secrets, for example, registers `subRouteLoads: { "/:name": SecretDetailPage }`.
 
 Inside the page, wrap the content in `SettingsPageLayout` (it renders the title, description and section tabs from the descriptor) and render each section only when the shell shows it:
 
@@ -164,14 +215,14 @@ A page may own sub-routes below its path that are not sections, such as `/settin
 
 A contributed section is addressed by the target page id, so the contributor never imports the page owner. Two shapes:
 
-- **With `load`**: the frontend registration carries a lazy component, and the host page renders it through `<SettingsContributedSections pageId="..." />`. Example: the cache plugin's Cache section on Queue and cache, and the Tips section on Appearance.
-- **Without `load`**: the section owns its own route at `/settings/...` (page, then section). The section's page component uses `SettingsPageLayout` with the host page's title, so the tabs stay the same. Example: the stream lists on Telemetry and the kind registry on Developer tools.
+- **With `load` and no route**: the frontend registration carries a lazy component, and the host page renders it through `<SettingsContributedSections pageId="..." />`. Example: the cache plugin's Cache section on Queue and cache, and the Tips section on Appearance.
+- **With `section.route`**: the section owns its own route at `/settings/<page>/<section>`, and its `load` is the body of that page. The route is placed under the host page's route; it is dropped when the host page is not registered. The section's page component uses `SettingsPageLayout` with the host page's title, so the tabs stay the same. Example: the stream lists on Telemetry and the kind registry on Developer tools.
 
 Register the contribution on the backend too (`registerSearchProvider({ settings: { sections: [...] } })`). The registry drops a section whose page is not registered.
 
 ## Old URLs
 
-When a settings page replaces an older page, keep the old path working: list it in the route's `legacy` array, or add a function redirect in `createFrontendPlugin({ redirects })` when the target depends on the query string (for example `/auth/settings?tab=roles` to `/settings/access/roles`). Export shared redirect arrays from the `*-common` package and add a row per path to `scripts/ia-redirect-table.test.ts`. Never put a function redirect on a canonical path; it would loop.
+When a settings page replaces an older page, keep the old path working: list it in `routes.legacy`, `section.route.legacy` or the sub-route's `legacy`, or add a function redirect in `createFrontendPlugin({ redirects })` when the target depends on the query string (for example `/auth/settings?tab=roles` to `/settings/access/roles`). Export shared redirect arrays from the `*-common` package and add a row per path to `scripts/ia-redirect-table.test.ts`. Never put a function redirect on a canonical path; it would loop.
 
 ## Deep links and search
 
@@ -179,22 +230,9 @@ When a settings page replaces an older page, keep the old path working: list it 
 
 ## Pages reachable by one of several permissions
 
-A page whose sections have different gates (Script packages: Packages on `script-packages.manage`, Sandbox on `script-sandbox.manage`) must not put an `accessRule` on its route. The route guard takes one rule, so it would lock out a caller who may only see another section. Leave the rule off, let the settings shell gate each section from the descriptor, and render the body of the section the shell activated (`useSettingsPage().activeSectionId`). Give the sidebar entry an `isVisible` that accepts either permission.
-
-```ts
-{
-  route: scriptPackagesRoutes.routes.settings,
-  load: loadLandingPage, // renders the active section's body
-  nav: {
-    icon: Package,
-    isVisible: ({ accessRules }) =>
-      isAccessRuleSatisfied(accessRules, scriptPackagesAccess.manage) ||
-      isAccessRuleSatisfied(accessRules, scriptSandboxAccess.manage),
-  },
-},
-```
+A page whose sections have different gates (Script packages: Packages on `script-packages.manage`, Sandbox on `script-sandbox.manage`) needs no special route work: the page route's gate is the union of its section gates, so either permission reaches it, and the sidebar entry shows for either. The settings shell then gates each section from the descriptor. Render the body of the section the shell activated (`useSettingsPage().activeSectionId`), or give a section its own `route` and `sectionLoads` entry as Script packages does for Sandbox.
 
 ## Sub-route titles and breadcrumbs
 
-A sub-route of a settings page (`/settings/plugins/install`, `/settings/integrations/:providerId`) is its own page: `SettingsPageLayout` shows the sub-route's own `title` and `description`, not the parent's. The breadcrumb comes from the route's `ia.parentRoute`; call `useBreadcrumbLabel({ routeId, label })` to replace a static crumb label with a runtime name (the integration provider's display name).
+A sub-route of a settings page (`/settings/plugins/install`, `/settings/integrations/:providerId`) is its own page: `SettingsPageLayout` shows the sub-route's own `title` and `description`, not the parent's. The breadcrumb comes from the sub-route's placement, which the descriptor sets to the page route; call `useBreadcrumbLabel({ routeId, label })` to replace a static crumb label with a runtime name (the integration provider's display name).
 

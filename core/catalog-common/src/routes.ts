@@ -19,6 +19,7 @@ export const catalogRoutes = createRoutes(
       path: "/",
       ia: {
         parent: IaNodes.systems,
+        icon: "Server",
         label: "Systems",
         order: 0,
         keywords: ["catalog", "services", "manage systems", "add system"],
@@ -30,6 +31,7 @@ export const catalogRoutes = createRoutes(
       path: "/groups",
       ia: {
         parent: IaNodes.systems,
+        icon: "FolderTree",
         label: "Groups",
         order: 2,
         keywords: ["system groups", "teams", "domains"],
@@ -39,6 +41,7 @@ export const catalogRoutes = createRoutes(
       path: "/environments",
       ia: {
         parent: IaNodes.systems,
+        icon: "Boxes",
         label: "Environments",
         order: 3,
         keywords: ["production", "staging", "regions"],
@@ -46,14 +49,14 @@ export const catalogRoutes = createRoutes(
     },
     systemDetail: {
       path: "/:systemId",
-      ia: { parentRoute: "catalog.home", label: "System" },
+      ia: { parentRoute: "home", label: "System" },
       legacy: ["/catalog/system/:systemId"],
     },
     systemTab: {
       path: "/:systemId/:tab",
       // Tabs are local navigation, not a crumb: the hub labels this crumb
       // with the system's name, like `systemDetail`.
-      ia: { parentRoute: "catalog.home", label: "System" },
+      ia: { parentRoute: "home", label: "System" },
     },
   },
   { mount: "/systems" },

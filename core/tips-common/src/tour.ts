@@ -443,23 +443,12 @@ export function chapterRoutes({
   return routes;
 }
 
-/**
- * Anchors the shell puts on its navigation, so chapters can point at the real
- * sidebar entries without any plugin owning a nav element:
- *  - a level-1 entry (Home, Systems, Monitors, Incidents, Explore, Automations,
- *    Settings): `nav:node:<iaNode>`;
- *  - a listed child page in the sidebar: `nav:route:<routeId>`;
- *  - a page in the Settings navigation: `nav:settings:<pageId>`.
+/*
+ * Anchors the shell puts on its navigation are built with `navAnchor` from
+ * `@checkstack/common`: `navAnchor(IaNodes.systems)` for a level-1 entry,
+ * `navAnchor(fooRoutes.routes.list)` for a listed child page and
+ * `navAnchor(fooSettingsPage)` for a page of the Settings navigation.
  */
-export function tourNodeAnchor({ node }: { node: string }): string {
-  return `nav:node:${node}`;
-}
-export function tourNavAnchor({ route }: { route: RouteDefinition }): string {
-  return `nav:route:${route.id}`;
-}
-export function tourSettingsAnchor({ pageId }: { pageId: string }): string {
-  return `nav:settings:${pageId}`;
-}
 
 /** The DOM attribute the highlight ring looks up. */
 export const TOUR_ANCHOR_ATTRIBUTE = "data-tour";

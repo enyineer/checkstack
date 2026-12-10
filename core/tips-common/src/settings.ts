@@ -13,7 +13,7 @@ export const tipsAppearanceSection = defineSettingsSection({
     label: "Tips",
     description: "Show the in-app tips you dismissed again.",
     keywords: ["onboarding", "help", "show tips again", "coaching"],
-    gate: { requiresAuth: true },
+    gate: { signedIn: true },
     aiTools: ["tips.listDismissed", "tips.reset"],
     order: 3,
   },

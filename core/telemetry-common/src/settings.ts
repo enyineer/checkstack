@@ -1,6 +1,6 @@
 import { defineSettingsPage } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
-import { telemetryAccess, telemetryResourceTypes } from "./access";
+import { telemetryContract } from "./rpc-contract";
 
 /**
  * Settings > Organization > Telemetry (`/settings/telemetry`). Sources are
@@ -14,7 +14,12 @@ export const telemetrySettingsPage = defineSettingsPage({
   label: "Telemetry",
   description:
     "Where logs, metrics and traces come in (sources) and the streams they land in.",
-  iconName: "Cable",
+  icon: "Cable",
+  routes: {
+    page: "sources",
+    section: "section",
+    legacy: ["/telemetry/sources", "/settings/telemetry-sources"],
+  },
   keywords: ["ingest", "otlp", "prometheus", "syslog", "signals"],
   order: 6,
   sections: [
@@ -24,10 +29,7 @@ export const telemetrySettingsPage = defineSettingsPage({
       description:
         "Push endpoints, pollers, webhooks and listeners that ingest telemetry into your streams.",
       keywords: ["scrape", "webhook", "push token", "poller"],
-      gate: {
-        accessRule: telemetryAccess.manage,
-        manageCapability: { objectType: telemetryResourceTypes.source },
-      },
+      gate: { procedure: telemetryContract.createSource },
       aiTools: [
         "telemetry.listSourceTypes",
         "telemetry.listSources",

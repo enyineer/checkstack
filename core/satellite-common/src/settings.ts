@@ -12,7 +12,8 @@ export const satelliteSettingsPage = defineSettingsPage({
   group: "platform",
   label: "Satellites",
   description: "Remote agents that run health checks from other networks.",
-  iconName: "Satellite",
+  icon: "Satellite",
+  routes: { page: "list", legacy: ["/satellite"] },
   keywords: ["agents", "remote probes", "regions", "token"],
   order: 2,
   sections: [
@@ -21,7 +22,7 @@ export const satelliteSettingsPage = defineSettingsPage({
       label: "Registered satellites",
       description: "Registered satellites with their status and region.",
       keywords: ["online", "rotate token", "register"],
-      gate: { accessRule: satelliteAccess.satellite.manage },
+      gate: { anyRule: [satelliteAccess.satellite.manage] },
       aiTools: [
         "satellite.listSatellites",
         "satellite.createSatellite",

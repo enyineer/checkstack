@@ -4,13 +4,11 @@ import {
   TopBarActionsSlot,
 } from "@checkstack/frontend-api";
 import {
-  notificationAccess,
   notificationRoutes,
   notificationRoutingSettingsPage,
   notificationsSettingsPage,
   pluginMetadata,
 } from "@checkstack/notification-common";
-import { Bell, Send } from "lucide-react";
 import { NotificationBell } from "./components/NotificationBell";
 import {
   FIRST_STEPS_CHAPTER_ID,
@@ -67,46 +65,28 @@ export const notificationPlugin = createFrontendPlugin({
   routes: [
     {
       route: notificationRoutes.routes.home,
+      // The personal inbox: a signed-in feature, hidden from guests.
+      gate: { signedIn: true },
       load: () =>
         import("./pages/NotificationsPage").then((m) => ({
           default: m.NotificationsPage,
         })),
     },
-    {
-      // Settings > Personal > Notifications (channels, subscriptions).
-      // Per-user, so meaningless to anonymous visitors.
-      route: notificationRoutes.routes.settings,
-      load: loadPreferences,
-      nav: {
-        icon: Bell,
-        isVisible: ({ isAuthenticated }) => isAuthenticated,
-      },
-    },
-    { route: notificationRoutes.routes.settingsSection, load: loadPreferences },
-    { route: notificationRoutes.routes.subscriptions, load: loadPreferences },
-    {
-      // Settings > Organization > Notification routing (admin only; the
-      // settings shell gates each section from the descriptor).
-      route: notificationRoutes.routes.routing,
-      load: loadRouting,
-      accessRule: notificationAccess.admin,
-      nav: { icon: Send },
-    },
-    {
-      route: notificationRoutes.routes.routingSection,
-      load: loadRouting,
-      accessRule: notificationAccess.admin,
-    },
-    {
-      route: notificationRoutes.routes.deliveryAttempts,
-      load: loadRouting,
-      accessRule: notificationAccess.admin,
-    },
   ],
   settings: {
     pages: [
-      { descriptor: notificationsSettingsPage, sectionLayout: "tabs" },
-      { descriptor: notificationRoutingSettingsPage, sectionLayout: "tabs" },
+      {
+        descriptor: notificationsSettingsPage,
+        sectionLayout: "tabs",
+        load: loadPreferences,
+        sectionLoads: { subscriptions: loadPreferences },
+      },
+      {
+        descriptor: notificationRoutingSettingsPage,
+        sectionLayout: "tabs",
+        load: loadRouting,
+        sectionLoads: { attempts: loadRouting },
+      },
     ],
   },
   tour: {

@@ -54,6 +54,16 @@ function useAddHealthCheckAction({
   };
 }
 
+const addCheckAction = ext.metadata(SystemActionsSlot, {
+  id: "system-action.add-check",
+  metadata: {
+    placement: "menu",
+    priority: 10,
+    group: "monitor",
+    useAction: useAddHealthCheckAction,
+  },
+});
+
 /** Every system hub contribution of the health check plugin. */
 export const healthCheckSystemHubExtensions = [
   ext.slot(SystemTabsSlot, {
@@ -73,7 +83,7 @@ export const healthCheckSystemHubExtensions = [
         title: "No health checks yet",
         description:
           "Health checks probe this system on a schedule and report whether it is up. Add the first one to start monitoring it.",
-        actionId: "healthcheck.system-action.add-check",
+        action: addCheckAction,
       },
       useTabState: useChecksTabState,
       globalLink: ({ systemId }) => ({
@@ -96,13 +106,5 @@ export const healthCheckSystemHubExtensions = [
       readAccess: healthCheckAccess.status,
     },
   }),
-  ext.metadata(SystemActionsSlot, {
-    id: "system-action.add-check",
-    metadata: {
-      placement: "menu",
-      priority: 10,
-      group: "monitor",
-      useAction: useAddHealthCheckAction,
-    },
-  }),
+  addCheckAction,
 ];

@@ -4,7 +4,6 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
-import { GitBranch } from "lucide-react";
 import {
   pluginMetadata,
   dependencyRoutes,
@@ -36,8 +35,7 @@ export default createFrontendPlugin({
         import("./components/DependencyMapPage").then((m) => ({
           default: m.DependencyMapPage,
         })),
-      accessRule: dependencyAccess.dependency.read,
-      nav: { icon: GitBranch },
+      gate: { anyRule: [dependencyAccess.dependency.read] },
     },
   ],
   tour: { contribution: dependencyTourContribution },

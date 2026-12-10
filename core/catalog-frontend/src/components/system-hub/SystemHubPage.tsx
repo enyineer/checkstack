@@ -43,7 +43,11 @@ import {
   buildOutageBanner,
   resolveBannerStatus,
 } from "./outageBanner.logic";
-import { pickPrimaryAction, type ReportedAction } from "./systemActions.logic";
+import {
+  findEmptyStateAction,
+  pickPrimaryAction,
+  type ReportedAction,
+} from "./systemActions.logic";
 import {
   buildSituationSummary,
   groupCrumb,
@@ -388,7 +392,7 @@ const ContributedTab: React.FC<{
     return (
       <SystemTabEmptyState
         emptyState={emptyState}
-        action={actions.find((action) => action.id === emptyState.actionId)}
+        action={findEmptyStateAction({ emptyState, actions })}
         onSelectAction={onSelectAction}
       />
     );

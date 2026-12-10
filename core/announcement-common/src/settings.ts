@@ -12,7 +12,8 @@ export const announcementSettingsPage = defineSettingsPage({
   group: "organization",
   label: "Announcements",
   description: "Banners and messages shown to everyone in your organization.",
-  iconName: "Megaphone",
+  icon: "Megaphone",
+  routes: { page: "manage", legacy: ["/announcement/manage"] },
   keywords: ["banner", "broadcast", "message", "notice"],
   order: 2,
   sections: [
@@ -21,7 +22,7 @@ export const announcementSettingsPage = defineSettingsPage({
       label: "Announcements",
       description: "Create, schedule, order and remove announcements.",
       keywords: ["schedule", "reorder", "severity"],
-      gate: { accessRule: announcementAccess.manage },
+      gate: { anyRule: [announcementAccess.manage] },
       aiTools: [
         "announcement.listAllAnnouncements",
         "announcement.createAnnouncement",

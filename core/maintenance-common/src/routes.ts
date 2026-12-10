@@ -10,13 +10,18 @@ import { createRoutes, IaNodes } from "@checkstack/common";
 export const maintenanceRoutes = createRoutes("maintenance", {
   overview: {
     path: "/",
-    ia: { parent: IaNodes.incidents, label: "Maintenance", order: 1 },
+    ia: {
+      parent: IaNodes.incidents,
+      icon: "Wrench",
+      label: "Maintenance",
+      order: 1,
+    },
     // The former management page folded into the index (the query is kept,
     // so `?action=create&systemId=` still opens the editor).
     legacy: ["/maintenance/config"],
   },
   detail: {
     path: "/:maintenanceId",
-    ia: { parentRoute: "maintenance.overview", label: "Maintenance window" },
+    ia: { parentRoute: "overview", label: "Maintenance window" },
   },
 });

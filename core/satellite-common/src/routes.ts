@@ -1,21 +1,8 @@
-import { createRoutes, IaNodes } from "@checkstack/common";
+import { settingsRouteMap } from "@checkstack/common";
+import { satelliteSettingsPage } from "./settings";
 
 /**
- * Route definitions for the satellite plugin (Settings > Platform).
+ * Route definitions for the satellite plugin (Settings > Platform), derived
+ * from its settings page descriptor: `list` is `/settings/satellites`.
  */
-export const satelliteRoutes = createRoutes(
-  "satellite",
-  {
-    list: {
-      path: "/satellites",
-      ia: {
-        parent: IaNodes.settingsPlatform,
-        label: "Satellites",
-        order: 2,
-        keywords: ["agents", "remote probes", "regions"],
-      },
-      legacy: ["/satellite"],
-    },
-  },
-  { mount: "/settings" },
-);
+export const satelliteRoutes = settingsRouteMap(satelliteSettingsPage);

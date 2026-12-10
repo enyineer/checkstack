@@ -5,7 +5,6 @@ import {
 import {
   announcementRoutes,
   pluginMetadata,
-  announcementAccess,
   announcementSettingsPage,
   ANNOUNCEMENTS_WIDGET_ID,
 } from "@checkstack/announcement-common";
@@ -20,20 +19,16 @@ const ext = extensionScope(pluginMetadata);
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [
-    {
-      route: announcementRoutes.routes.manage,
-      load: () =>
-        import("./pages/AnnouncementManagePage").then((m) => ({
-          default: m.AnnouncementManagePage,
-        })),
-      accessRule: announcementAccess.manage,
-      nav: { icon: Megaphone },
-    },
-  ],
   settings: {
     pages: [
-      { descriptor: announcementSettingsPage, sectionLayout: "stack" },
+      {
+        descriptor: announcementSettingsPage,
+        sectionLayout: "stack",
+        load: () =>
+          import("./pages/AnnouncementManagePage").then((m) => ({
+            default: m.AnnouncementManagePage,
+          })),
+      },
     ],
   },
   extensions: [

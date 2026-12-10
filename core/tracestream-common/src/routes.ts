@@ -1,37 +1,46 @@
-import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
+import {
+  createRoutes,
+  settingsSectionRoute,
+  type PluginRoutes,
+  type RouteDefinition,
+} from "@checkstack/common";
+import { tracestreamSettingsSection } from "./settings";
+
+/**
+ * The stream LIST: the section's own page under Settings > Organization >
+ * Telemetry (`/settings/telemetry/trace-streams`), derived from the section
+ * contribution so its path and legacy URLs are declared once.
+ */
+const sectionRoute = settingsSectionRoute(tracestreamSettingsSection);
+if (sectionRoute === undefined) {
+  throw new Error("tracestreamSettingsSection must declare its own route");
+}
+// The list page takes no params.
+const home = sectionRoute as RouteDefinition<never>;
+const settingsRoutes: PluginRoutes<{ home: RouteDefinition<never> }> = {
+  pluginId: home.pluginId,
+  routes: { home },
+};
 
 /**
  * Route definitions for the tracestream plugin. The stream LIST is a section of
- * Settings > Organization > Telemetry (`/settings/telemetry/trace-streams`,
- * contributed to the telemetry page); a stream's detail page stays under
- * `/signals/traces/streams/:streamId`.
+ * Settings > Organization > Telemetry (contributed to the telemetry page); a
+ * stream's detail page stays under `/signals/traces/streams/:streamId`.
  */
-export const tracestreamRoutes = mergeRoutes(
-  createRoutes(
-    "tracestream",
-    {
-      home: {
-        path: "/telemetry/trace-streams",
-        ia: {
-          parent: IaNodes.settingsOrganization,
-          label: "Trace streams",
-          listed: false,
-          keywords: ["telemetry", "traces", "streams"],
+export const tracestreamRoutes = {
+  pluginId: home.pluginId,
+  routes: {
+    ...settingsRoutes.routes,
+    ...createRoutes(
+      "tracestream",
+      {
+        detail: {
+          path: "/traces/streams/:streamId",
+          ia: { parentRoute: home, label: "Trace stream" },
+          legacy: ["/tracestream/:streamId"],
         },
-        legacy: ["/tracestream", "/signals/traces/streams"],
       },
-    },
-    { mount: "/settings" },
-  ),
-  createRoutes(
-    "tracestream",
-    {
-      detail: {
-        path: "/traces/streams/:streamId",
-        ia: { parentRoute: "tracestream.home", label: "Trace stream" },
-        legacy: ["/tracestream/:streamId"],
-      },
-    },
-    { mount: "/signals" },
-  ),
-);
+      { mount: "/signals" },
+    ).routes,
+  },
+};

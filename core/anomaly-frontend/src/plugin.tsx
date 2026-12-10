@@ -31,7 +31,7 @@ import { CatalogBrowseAnomalyDataFiller } from "./components/CatalogBrowseAnomal
 import { anomalySystemHubExtensions } from "./system-hub";
 import { AnomalyFieldMuteList } from "./components/AnomalyFieldMuteList";
 import { IDETreeNode } from "@checkstack/ui";
-import { Activity, ScanSearch } from "lucide-react";
+import { Activity } from "lucide-react";
 import { AnomalyLandingStat } from "./components/AnomalyLandingStat";
 import { anomalyTourContribution } from "@checkstack/anomaly-common";
 
@@ -63,8 +63,7 @@ export const plugin = createFrontendPlugin({
         })),
       // The feed read is a default rule (not team-scoped); the Rules tab is
       // additionally gated per health check by its own procedure.
-      accessRule: anomalyAccess.feed.read,
-      nav: { icon: ScanSearch },
+      gate: { anyRule: [anomalyAccess.feed.read] },
     },
   ],
   tour: { contribution: anomalyTourContribution },

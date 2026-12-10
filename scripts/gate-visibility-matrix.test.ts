@@ -15,7 +15,7 @@
  * named, intentional tightenings below.
  */
 import { describe, expect, it } from "bun:test";
-import { evaluateGate } from "../core/common/src/index.ts";
+import { evaluateGate, gateProcedures, type Gate } from "../core/common/src/index.ts";
 import {
   resolveAppRoute,
   resolvePluginRoutes,
@@ -37,13 +37,122 @@ interface Baseline {
  * it keeps the SIDEBAR verdict (what a person is shown is what they can open).
  * Each entry names who could open the page by URL before and no longer can.
  */
-export const ROUTE_TIGHTENED_TO_NAV: Readonly<Record<string, string>> = {};
+const SETTINGS_PAGE_TO_NAV =
+  "A settings page had no route guard and a sidebar entry with a visibility predicate (signed in, any section readable); one gate now decides both and keeps the sidebar verdict, so the URL no longer opens a page the entry hid.";
+
+export const ROUTE_TIGHTENED_TO_NAV: Readonly<Record<string, string>> = {
+  "auth.apiTokens": SETTINGS_PAGE_TO_NAV,
+  "auth.profile": SETTINGS_PAGE_TO_NAV,
+  "auth.settings": SETTINGS_PAGE_TO_NAV,
+  "auth.signIn": SETTINGS_PAGE_TO_NAV,
+  "notification.settings": SETTINGS_PAGE_TO_NAV,
+  "queue.settings": SETTINGS_PAGE_TO_NAV,
+  "script-packages.settings": SETTINGS_PAGE_TO_NAV,
+  "theme.appearance": SETTINGS_PAGE_TO_NAV,
+  "telemetry.signals": SETTINGS_PAGE_TO_NAV,
+  "catalog.home":
+    "The Systems page had no route guard, so anyone (guests, signed-in users without catalog.system.read) could open /systems by URL while the sidebar hid it; it is now gated on catalog.system.read like its entry.",
+  "catalog.groups":
+    "Same as catalog.home: /systems/groups was open by URL to callers without catalog.group.read; now gated on that rule like its entry.",
+  "catalog.environments":
+    "Same as catalog.home: /systems/environments was open by URL to callers without catalog.environment.read; now gated on that rule like its entry.",
+};
 
 /**
- * Routes whose verdict differs from BOTH old verdicts by design, with the
- * reason. Empty means every route matches its old route/nav verdict exactly.
+ * Gates whose verdict differs from the old one by design. `may` says which
+ * direction is allowed: "tighten" (only principals lost), "widen" (only
+ * principals gained). Anything else must match exactly.
  */
-export const INTENTIONAL_CHANGES: Readonly<Record<string, string>> = {};
+export interface Allowance {
+  may: "tighten" | "widen";
+  reason: string;
+}
+
+const SETTINGS_ROUTE_TIGHTENED =
+  "The settings route had no guard of its own (the page filtered its sections after opening); it is now guarded by its settings gate, so a caller who could see no section no longer opens an empty page.";
+const tightened = (reason: string): Allowance => ({ may: "tighten", reason });
+
+export const INTENTIONAL_CHANGES: Readonly<Record<string, Allowance>> = {
+  "auth.profileSection": tightened(SETTINGS_ROUTE_TIGHTENED),
+  "auth.changePassword": tightened(SETTINGS_ROUTE_TIGHTENED),
+  "auth.accessSection": tightened(SETTINGS_ROUTE_TIGHTENED),
+  "auth.teams": tightened(SETTINGS_ROUTE_TIGHTENED),
+  "auth.signInSection": tightened(SETTINGS_ROUTE_TIGHTENED),
+  "notification.settingsSection": tightened(SETTINGS_ROUTE_TIGHTENED),
+  "notification.subscriptions": tightened(SETTINGS_ROUTE_TIGHTENED),
+  "queue.settingsSection": tightened(SETTINGS_ROUTE_TIGHTENED),
+  "script-packages.section": tightened(SETTINGS_ROUTE_TIGHTENED),
+  "theme.appearanceSection": tightened(SETTINGS_ROUTE_TIGHTENED),
+  "notification.home": tightened(
+    "The notification inbox is personal; it had no guard and showed an empty inbox to guests. It is now signed-in only.",
+  ),
+  "api-docs.docs": {
+    may: "widen",
+    reason:
+      "The Developer tools page is the union of its sections' gates; the GitOps kind registry section (gitops.kinds.read) is contributed to it, so a caller who can read kinds now sees the page that holds that section.",
+  },
+  "api-docs.section": {
+    may: "widen",
+    reason: "Same as api-docs.docs.",
+  },
+  "dashboards.list": {
+    may: "widen",
+    reason:
+      "The create-dashboard procedure gate admits a global catalog.system.manage holder (the parent rule its backend accepts); the old capability check only knew team grants on the system type.",
+  },
+  "dashboards.explore": { may: "widen", reason: "Same as dashboards.list." },
+  "telemetry.signals": {
+    may: "widen",
+    reason:
+      "The signals explorer needs read on a stream kind; a higher level (operate) implies read, so holders of it are now admitted (the old check listed read and manage only).",
+  },
+  "telemetry.sources": {
+    may: "widen",
+    reason:
+      "createSource is authorized by manage on a stream (its parent); global stream manage holders are admitted like the backend does.",
+  },
+  "telemetry.section": { may: "widen", reason: "Same as telemetry.sources." },
+};
+
+/**
+ * A procedure gate is evaluated against the procedure's userType: a guest
+ * (the Anonymous role holding a rule) cannot call an authenticated-only
+ * procedure, so such a guest no longer sees a gate that used to test the rule
+ * alone. The loss is limited to unauthenticated principals.
+ */
+function guestsLostToProcedure({
+  gate,
+  lost,
+}: {
+  gate: Gate;
+  lost: readonly string[];
+}): boolean {
+  return (
+    gateProcedures({ gate }).length > 0 &&
+    lost.every((name) => name === "guest" || name.startsWith("guest+"))
+  );
+}
+
+function assertVerdict({
+  gate,
+  expected,
+  allowance,
+}: {
+  gate: Gate;
+  expected: readonly number[];
+  allowance?: Allowance;
+}): void {
+  const actual = principals.flatMap((principal, index) =>
+    evaluateGate({ gate, principal }) ? [index] : [],
+  );
+  const { gained, lost } = difference({ actual, expected });
+  const lostOk = guestsLostToProcedure({ gate, lost });
+  const unexplained = {
+    gained: allowance?.may === "widen" ? [] : gained,
+    lost: allowance?.may === "tighten" || lostOk ? [] : lost,
+  };
+  expect(unexplained).toEqual({ gained: [], lost: [] });
+}
 
 const baseline = (await Bun.file(
   new URL("./fixtures/gate-visibility-baseline.json", import.meta.url),
@@ -105,12 +214,13 @@ describe("route gates keep every principal's verdict", () => {
     if (route === undefined) return;
     const old = baseline.routes[id];
     if (old === undefined) return;
-    const actual = verdict(route);
-    if (INTENTIONAL_CHANGES[id] !== undefined) return;
     // A listed route: the sidebar verdict is the visible contract. Its old
     // route-guard verdict may only differ when named in ROUTE_TIGHTENED_TO_NAV.
-    const expected = old.nav ?? old.route;
-    expect(difference({ actual, expected })).toEqual({ gained: [], lost: [] });
+    assertVerdict({
+      gate: route.gate,
+      expected: old.nav ?? old.route,
+      allowance: INTENTIONAL_CHANGES[id],
+    });
     if (old.nav !== undefined) {
       const routeOnly = difference({ actual: old.route, expected: old.nav });
       const differs = routeOnly.gained.length + routeOnly.lost.length > 0;
@@ -127,6 +237,8 @@ describe("route gates keep every principal's verdict", () => {
     }
   });
 });
+
+export const SECTION_CHANGES: Readonly<Record<string, Allowance>> = {};
 
 describe("settings section gates keep every principal's verdict", () => {
   const registered = plugins.flatMap((plugin) => plugin.settings?.pages ?? []);
@@ -152,15 +264,11 @@ describe("settings section gates keep every principal's verdict", () => {
       const section = sections.get(key);
       expect(section).toBeDefined();
       if (section === undefined) return;
-      const actual = principals.flatMap((principal, index) =>
-        evaluateGate({ gate: section.gate, principal }) ? [index] : [],
-      );
-      expect(
-        difference({
-          actual,
-          expected: baseline.settingsSections[key] ?? [],
-        }),
-      ).toEqual({ gained: [], lost: [] });
+      assertVerdict({
+        gate: section.gate,
+        expected: baseline.settingsSections[key] ?? [],
+        allowance: SECTION_CHANGES[key],
+      });
     },
   );
 

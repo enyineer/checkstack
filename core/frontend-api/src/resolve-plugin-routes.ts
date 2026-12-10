@@ -112,7 +112,9 @@ function pageRoutes({
 
   const routes: PluginRoute[] = [
     make({ route: set.page, load: registration.load, gate: pageGate }),
-    make({ route: set.section, load: registration.load, gate: pageGate }),
+    ...(set.section === undefined
+      ? []
+      : [make({ route: set.section, load: registration.load, gate: pageGate })]),
   ];
   for (const section of descriptor.sections) {
     const route = set.sections[section.id];
