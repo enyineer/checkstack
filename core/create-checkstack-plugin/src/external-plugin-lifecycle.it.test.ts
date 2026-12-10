@@ -351,7 +351,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         cwd: backendDir,
         env: packEnv,
       });
-      expect(validate.status, validate.stderr || validate.stdout).toBe(0);
+      expect(validate.status, `${validate.stdout}\n${validate.stderr}`).toBe(0);
 
       const bundle = run({
         command: "bun",
@@ -359,7 +359,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         cwd: backendDir,
         env: packEnv,
       });
-      expect(bundle.status, bundle.stderr || bundle.stdout).toBe(0);
+      expect(bundle.status, `${bundle.stdout}\n${bundle.stderr}`).toBe(0);
 
       const distDir = path.join(backendDir, "dist");
       const bundleTarball = fs

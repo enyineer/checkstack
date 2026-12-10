@@ -304,7 +304,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
         cwd: backendDir,
         env: installEnv,
       });
-      expect(bundle.status, bundle.stderr || bundle.stdout).toBe(0);
+      expect(bundle.status, `${bundle.stdout}\n${bundle.stderr}`).toBe(0);
       if (process.env.CHECKSTACK_E2E_KEEP) {
         console.log("[e2e] bundle pack stdout:\n" + bundle.stdout);
         console.log("[e2e] bundle pack stderr:\n" + bundle.stderr);
