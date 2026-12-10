@@ -7,7 +7,7 @@ import {
   type RpcContext,
 } from "./rpc";
 import { readScopeSql } from "./read-scope-sql";
-import { createMockRpcContext } from "./test-utils";
+import { createMockRpcContext } from "./internal-test-context";
 import {
   defineResource,
   filterIdsByReadScope,

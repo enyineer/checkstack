@@ -1,6 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { BackendPlugin } from "../../core/backend-api/src/plugin-system";
+import {
+  createRecordingProxy as deepProxy,
+  type RegistrationRecorder,
+} from "../../core/test-utils-backend/src/recording-proxy";
 
 /**
  * Loads every backend plugin in the repo against a RECORDING environment and
@@ -16,7 +20,6 @@ import type { BackendPlugin } from "../../core/backend-api/src/plugin-system";
  * that missed registrations is visible.
  */
 
-const REGISTRATION_METHOD = /^(register\w*|add\w*|contribute|defineEntity)$/;
 /** The property that carries a definition's id, in order of preference. */
 const ID_KEYS = ["id", "qualifiedId", "dataSourceId", "widgetId"] as const;
 
@@ -38,37 +41,7 @@ export interface CapturedRegistrations {
   initFailures: Record<string, string>;
 }
 
-type Recorder = (args: { method: string; arg: unknown }) => void;
-
-function deepProxy({
-  record,
-  name = "",
-  settled = false,
-}: { record?: Recorder; name?: string; settled?: boolean } = {}): unknown {
-  return new Proxy(function () {}, {
-    get(_target, prop) {
-      if (typeof prop === "symbol") return;
-      if (prop === "then") {
-        // Awaiting (or `.then`-ing) a proxy yields a settled proxy, which is
-        // not thenable itself, so `await` never loops.
-        if (settled) return;
-        return (resolve?: (value: unknown) => void) => {
-          if (typeof resolve === "function") {
-            resolve(deepProxy({ record, settled: true }));
-          }
-          return deepProxy({ record });
-        };
-      }
-      return deepProxy({ record, name: prop });
-    },
-    apply(_target, _this, args: unknown[]) {
-      if (record && REGISTRATION_METHOD.test(name)) {
-        record({ method: name, arg: args[0] });
-      }
-      return deepProxy({ record });
-    },
-  });
-}
+type Recorder = RegistrationRecorder;
 
 function listBackendPackages({ root }: { root: string }): string[] {
   const dirs: string[] = [];

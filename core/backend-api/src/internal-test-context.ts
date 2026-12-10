@@ -1,3 +1,9 @@
+/**
+ * The `RpcContext` mock for backend-api's OWN tests only. It is not exported
+ * from the package: every other package imports `createMockRpcContext` from
+ * `@checkstack/test-utils-backend`, which depends on backend-api and so cannot
+ * be imported back here without a package cycle. Keep the two in step.
+ */
 import { mock } from "bun:test";
 import { RpcContext, EmitHookFn } from "./rpc";
 import { Logger } from "./types";

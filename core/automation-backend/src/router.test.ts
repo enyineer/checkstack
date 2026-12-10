@@ -17,7 +17,7 @@ import { call } from "@orpc/server";
 import { AuthApi } from "@checkstack/auth-common";
 import { resolveProcedureEmissions } from "@checkstack/backend-api";
 import { defineHook, Versioned, type RpcClient, type RpcContext } from "@checkstack/backend-api";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext, createMockSignalService, type MockSignalService, mockClient } from "@checkstack/test-utils-backend";
 import {
   AUTOMATION_DEFINITION_CHANGED,
   automationContract,
@@ -27,9 +27,6 @@ import {
   type CreateAutomationInput,
   type UpdateAutomationInput,
 } from "@checkstack/automation-common";
-import {
-  createMockSignalService,
-  type MockSignalService, mockClient } from "@checkstack/test-utils-backend";
 
 import {
   createActionRegistry,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { type RealUser } from "@checkstack/backend-api";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { pluginMetadata, USAGE_REPORTING_MANAGE_RULE_ID } from "@checkstack/usage-reporting-common";
 import { canDecideFor, createUsageReportingRouter } from "./router";
 import { createHarness, TEST_FACTS } from "./testing/harness";

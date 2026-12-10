@@ -22,10 +22,15 @@
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/test-dom-setup": "workspace:*",
+    "@checkstack/ui": "workspace:*",
     "@happy-dom/global-registrator": "^21.0.4",
     "@testing-library/react": "^16.0.0",
     "@testing-library/dom": "^10.0.0",
-    "@testing-library/jest-dom": "^6.0.0"
+    "@testing-library/jest-dom": "^6.0.0",
+    "@tanstack/react-query": "^5.100.14",
+    "react-router": "^8.5.1"
   },
   "peerDependencies": {
     "react": "19.2.7",

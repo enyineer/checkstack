@@ -3,7 +3,7 @@ import { call, implement } from "@orpc/server";
 import { z } from "zod";
 import { defineAccessRule, proc, type AccessLevel } from "@checkstack/common";
 import { autoAuthMiddleware, type RpcContext } from "./rpc";
-import { createMockRpcContext } from "./test-utils";
+import { createMockRpcContext } from "./internal-test-context";
 
 const contract = (level: AccessLevel) =>
   proc({

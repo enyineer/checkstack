@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { call } from "@orpc/server";
 import type { AuthUser } from "@checkstack/backend-api";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { GetIssuesOutput } from "@checkstack/triage-common";
 import { createTriageRouter } from "./router";
 import type { TriageService } from "./service";

@@ -6,7 +6,7 @@ import type { PluginMetadata } from "@checkstack/common";
 import { createSettingsRouter } from "./settings-router";
 import { createSettingsService } from "./settings-service";
 import type { ConfigService } from "./config-service";
-import { createMockRpcContext } from "./test-utils";
+import { createMockRpcContext } from "./internal-test-context";
 
 const pluginMetadata: PluginMetadata = { pluginId: "demo" };
 const manageRule = defineAccessRule(pluginMetadata, {

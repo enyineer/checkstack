@@ -1,4 +1,4 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
 import { renderHook } from "@testing-library/react";
 import { activeNowTickerCount, subscribeNow, useNow } from "./useNow";

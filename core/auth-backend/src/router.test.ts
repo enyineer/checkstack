@@ -6,7 +6,7 @@ import {
   ANONYMOUS_ROLE_ID,
   APPLICATIONS_ROLE_ID,
 } from "./role-ids";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { authAccess, pluginMetadata } from "@checkstack/auth-common";
 import { call } from "@orpc/server";
 import { z } from "zod";

@@ -7,7 +7,7 @@ import { RPCLink } from "@orpc/client/fetch";
 import type { ContractRouterClient } from "@orpc/contract";
 import { proc } from "@checkstack/common";
 import { coreServices, implementContract, type AuthService, type AuthUser, type EventBus, type RpcContext } from "@checkstack/backend-api";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { ServiceRegistry } from "../services/service-registry";
 import { createApiRouteHandler, registerApiRoute } from "./api-router";
 

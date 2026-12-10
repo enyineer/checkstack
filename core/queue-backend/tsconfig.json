@@ -18,6 +18,9 @@
     },
     {
       "path": "../queue-common"
+    },
+    {
+      "path": "../test-utils-backend"
     }
   ]
 }

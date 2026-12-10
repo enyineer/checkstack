@@ -1,4 +1,4 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
 import { fireEvent, render, within } from "@testing-library/react";
 import { FieldHelp, LabelWithHelp } from "./FieldHelp";

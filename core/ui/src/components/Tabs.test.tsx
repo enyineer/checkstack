@@ -1,4 +1,4 @@
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { describe, expect, it, mock, jest } from "bun:test";
 import { act, fireEvent, render } from "@testing-library/react";
 import { Tabs } from "./Tabs";

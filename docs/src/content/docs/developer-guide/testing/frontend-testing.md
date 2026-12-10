@@ -1,9 +1,9 @@
 ---
 title: "Frontend testing"
-description: "Playwright end-to-end test setup, fixtures, and how to run the suite locally."
+description: "Render frontend plugin pages as a persona with renderPlugin, plus Playwright end-to-end setup, fixtures, and how to run the suite."
 ---
 
-Frontend plugins use Playwright for end-to-end testing through the shared `@checkstack/test-utils-frontend` package. This page covers configuration, writing tests, and running them against your local dev servers.
+Frontend plugins render pages in unit tests with `renderPlugin` (see the last section) and use Playwright for end-to-end testing through the shared `@checkstack/test-utils-frontend` package. This page covers configuration, writing tests, and running them against your local dev servers.
 
 ## E2E Testing with Playwright
 
@@ -102,3 +102,84 @@ createPlaywrightConfig({
 2. **Test user workflows** - Focus on complete user journeys rather than individual elements
 3. **Keep tests independent** - Each test should be able to run in isolation
 4. **Use page objects** - For complex pages, extract common interactions into helpers
+
+## Component and page tests with renderPlugin
+
+Unit tests for a frontend plugin render its route or extension with `renderPlugin` from `@checkstack/test-utils-frontend`. It mounts the page the way the app shell does: a real query client, router, API registry, `ConfirmProvider`, toasts, the text resolver and the gate evaluators. Only the network and the session are replaced, so queries, mutations, invalidation, loading and error states all run for real.
+
+Import `@checkstack/test-utils-frontend/setup` first (it installs the DOM) and name the file `*.test.tsx`.
+
+```tsx
+import "@checkstack/test-utils-frontend/setup";
+import { describe, it, expect } from "bun:test";
+import {
+  guestPersona,
+  mockApi,
+  renderPlugin,
+  teamPersona,
+} from "@checkstack/test-utils-frontend";
+import { WidgetsApi, widgetResource, widgetsRoutes } from "@acme/widgets-common";
+import widgetsPlugin from "./index";
+
+const widgets = [
+  { id: "w1", name: "Alpha" },
+  { id: "w2", name: "Beta" },
+];
+
+describe("widgets page", () => {
+  it("shows a team member only the rows their grant covers", async () => {
+    const view = await renderPlugin({
+      plugin: widgetsPlugin,
+      route: widgetsRoutes.routes.home,
+      as: teamPersona({
+        rules: [widgetResource.rules.read.qualifiedId],
+        manageableTypes: [widgetResource.type],
+        accessibleIds: { [widgetResource.type]: ["w1"] },
+      }),
+      apis: [mockApi(WidgetsApi, { listWidgets: async () => widgets })],
+    });
+
+    await view.findByText("Alpha");
+    expect(view.queryByText("Delete Alpha")).not.toBeNull();
+    expect(view.queryByText("Delete Beta")).toBeNull();
+  });
+
+  it("shows access denied to a guest without calling the backend", async () => {
+    const view = await renderPlugin({
+      plugin: widgetsPlugin,
+      route: widgetsRoutes.routes.home,
+      as: guestPersona(),
+    });
+
+    expect(view.accessDenied).toBe(true);
+    expect(view.calls).toHaveLength(0);
+  });
+});
+```
+
+### Options
+
+| Option | Meaning |
+| --- | --- |
+| `plugin` + `route` | Mount the page of that route behind its gate. `routeParams` and `search` fill the URL |
+| `plugin` + `extension` | Mount an extension by its full id (`<pluginId>.<id>`) with `extensionProps` as slot context |
+| `ui` | Mount any element under the same providers |
+| `as` | The persona viewing it (default `adminPersona()`) |
+| `apis` | `mockApi(Definition, { procedure })` implementations |
+| `overrides` | `provideApi(ref, impl)` to replace a core API such as `authApiRef` |
+| `text` | A custom text resolver for translatable labels |
+
+Exactly one of `route`, `extension` or `ui` is required. A procedure the page calls but the test did not mock fails with an error naming the plugin and the procedure.
+
+### Personas
+
+A persona is the set of facts the shell derives from the session. Every gate (`useGateAccess`, `useProcedureAccess`, `useSurfaceAccess`, `useResourceAccess`) is answered from the contract metadata by the same evaluators the app uses.
+
+| Builder | Viewer |
+| --- | --- |
+| `adminPersona()` | Signed in, holds every rule |
+| `userPersona({ rules })` | Signed in with these global rules |
+| `teamPersona({ rules, manageableTypes, accessibleIds, canCreate, manager })` | Team-scoped: grants on specific objects and types |
+| `guestPersona()` | Not signed in |
+
+The result adds `calls` (every procedure called, in order), `queryClient`, `persona` and `accessDenied` to the Testing Library result.

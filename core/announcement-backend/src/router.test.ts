@@ -1,7 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { createAnnouncementRouter } from "./router";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
-import { createMockDb } from "@checkstack/test-utils-backend";
+import { createMockRpcContext, createMockDb } from "@checkstack/test-utils-backend";
 import {
   ANNOUNCEMENT_UPDATED,
   announcementContract,

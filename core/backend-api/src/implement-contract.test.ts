@@ -3,7 +3,7 @@ import { call, implement } from "@orpc/server";
 import { z } from "zod";
 import { defineAccessRule, proc } from "@checkstack/common";
 import { implementContract, type RpcContext } from "./rpc";
-import { createMockRpcContext } from "./test-utils";
+import { createMockRpcContext } from "./internal-test-context";
 
 const adminRule = defineAccessRule(
   { pluginId: "test-plugin" },

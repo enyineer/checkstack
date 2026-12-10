@@ -11,7 +11,7 @@
       "path": "../signal-common"
     },
     {
-      "path": "../test-utils-frontend"
+      "path": "../test-dom-setup"
     }
   ]
 }

@@ -1,6 +1,6 @@
 // DOM setup FIRST: the package bunfig preloads this, but the ROOT runner does
 // not - importing it here (idempotent) makes the test pass in both contexts.
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { afterEach, describe, it, expect } from "bun:test";
 import React, { useState } from "react";
 import {

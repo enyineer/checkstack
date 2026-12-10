@@ -11,7 +11,7 @@ import {
   type EventBus,
   type RpcContext,
 } from "@checkstack/backend-api";
-import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { ServiceRegistry } from "../services/service-registry";
 import { ObservableContractMap } from "../services/contract-registry";
 import {

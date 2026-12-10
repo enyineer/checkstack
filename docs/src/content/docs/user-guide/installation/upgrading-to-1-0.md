@@ -106,7 +106,7 @@ Routes, visibility and settings pages now share one model. These breaks affect e
 ### @checkstack/backend-api
 
 - **Plugin** `wrapInEmailLayout` renders a new layout (ink header, flat card, ink call-to-action button). Anything that matches the old HTML or colours must be updated.
-- **Plugin** Removed `RouteOptions`, `getAggregatedFields`, `isChartMeta`, `validateRouter`, `isColorSchema`, `isHiddenSchema`, `isTemplatableSchema` and `getOptionsResolverMetadata`. `createMockRpcContext` is no longer exported from the package root (it pulled `bun:test` into the production entry point); import it from `@checkstack/backend-api/test-utils`.
+- **Plugin** Removed `RouteOptions`, `getAggregatedFields`, `isChartMeta`, `validateRouter`, `isColorSchema`, `isHiddenSchema`, `isTemplatableSchema` and `getOptionsResolverMetadata`. `createMockRpcContext` is no longer exported from the package root (it pulled `bun:test` into the production entry point); import it from `@checkstack/test-utils-backend`.
 - **Plugin** `baseStrategyConfigSchema.timeout` is an integer of 100 to 600000 ms (`MAX_TIMEOUT_MS`); every health-check strategy that extends it, including the log, metric and trace stream strategies, rejects a larger or fractional timeout.
 - **Plugin** New `parseStoredConfig({ schema, data, onBoundViolation })` and `Versioned.parseStoredAssumingV1({ rawData, onBoundViolation })`: bounds are enforced on WRITE, and a READ of a stored config that only violates bound-type issues keeps the stored value and reports the field paths once. Use them when you read your own stored configs so an upgrade never locks anyone out; `ConfigService.get` already does.
 
