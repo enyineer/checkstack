@@ -53,11 +53,13 @@ mock.module("@checkstack/frontend-api", () => ({
     }
     return {
       validateConfiguration: {
-        useMutation: () => ({
+        useMutation: (options: {
+          onSuccess: (result: typeof state.validateResult) => void;
+        }) => ({
           isPending: false,
-          mutateAsync: async (draft: unknown) => {
+          mutate: (draft: unknown) => {
             state.validateCalls.push(draft);
-            return state.validateResult;
+            options.onSuccess(state.validateResult);
           },
         }),
       },
