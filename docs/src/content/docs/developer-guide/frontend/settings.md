@@ -122,20 +122,24 @@ An Organization or Platform page appears (settings menu, settings search, the co
 
 ## Register it
 
-Register the page from the plugin's backend so the palette and agents can find it:
+Register the page from the plugin's backend so the palette and agents can find it. Contribute it through the command plugin's `searchProviderExtensionPoint` in your `init` (an extension point is available from `init`, not from `register`):
 
 ```ts
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 
-registerSearchProvider({
-  pluginMetadata,
-  settings: { pages: [secretsSettingsPage] },
+env.registerInit({
+  deps: {},
+  init: async () => {
+    env.getExtensionPoint(searchProviderExtensionPoint).register({
+      settings: { pages: [secretsSettingsPage] },
+    });
+  },
 });
 ```
 
 The command registry resolves pages per caller: `command.search` appends `type: "setting"` results (category "Settings", subtitle = breadcrumb, route = deep link) and `command.findSettings` returns the visible pages, sections, deep links and `aiTools`, so an agent can answer "where do I change X" and then call the right tool.
 
-A host-owned core feature without a backend plugin (api-docs, the plugin manager) cannot call `registerSearchProvider`. `command-backend` registers those descriptors itself in `host-settings.ts`; add yours there only when the page truly has no backend.
+A host-owned core feature without a backend plugin (api-docs, the plugin manager) cannot contribute through `searchProviderExtensionPoint`. `command-backend` registers those descriptors itself in `host-settings.ts`; add yours there only when the page truly has no backend.
 
 ## Render it in the frontend
 
@@ -218,7 +222,7 @@ A contributed section is addressed by the target page id, so the contributor nev
 - **With `load` and no route**: the frontend registration carries a lazy component, and the host page renders it through `<SettingsContributedSections pageId="..." />`. Example: the cache plugin's Cache section on Queue and cache, and the Tips section on Appearance.
 - **With `section.route`**: the section owns its own route below the page path (for example `/settings/telemetry/log-streams`), and its `load` is the body of that page. The route is placed under the host page's route; it is dropped when the host page is not registered. The section's page component uses `SettingsPageLayout` with the host page's title, so the tabs stay the same. Example: the stream lists on Telemetry and the kind registry on Developer tools.
 
-Register the contribution on the backend too (`registerSearchProvider({ settings: { sections: [...] } })`). The registry drops a section whose page is not registered.
+Register the contribution on the backend too (`env.getExtensionPoint(searchProviderExtensionPoint).register({ settings: { sections: [...] } })`). The registry drops a section whose page is not registered.
 
 ## Old URLs
 
