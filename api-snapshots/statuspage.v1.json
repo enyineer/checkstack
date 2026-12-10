@@ -202,11 +202,13 @@
             "additionalProperties": false,
             "properties": {
               "brandColorHsl": {
+                "maxLength": 32,
                 "pattern": "^\\d{1,3} \\d{1,3}% \\d{1,3}%$",
                 "type": "string"
               },
               "logoUrl": {
                 "format": "uri",
+                "maxLength": 2000,
                 "type": "string"
               },
               "mode": {
@@ -607,11 +609,13 @@
                 "additionalProperties": false,
                 "properties": {
                   "brandColorHsl": {
+                    "maxLength": 32,
                     "pattern": "^\\d{1,3} \\d{1,3}% \\d{1,3}%$",
                     "type": "string"
                   },
                   "logoUrl": {
                     "format": "uri",
+                    "maxLength": 2000,
                     "type": "string"
                   },
                   "mode": {
@@ -835,11 +839,13 @@
                 "additionalProperties": false,
                 "properties": {
                   "brandColorHsl": {
+                    "maxLength": 32,
                     "pattern": "^\\d{1,3} \\d{1,3}% \\d{1,3}%$",
                     "type": "string"
                   },
                   "logoUrl": {
                     "format": "uri",
+                    "maxLength": 2000,
                     "type": "string"
                   },
                   "mode": {
@@ -1358,11 +1364,13 @@
             "additionalProperties": false,
             "properties": {
               "brandColorHsl": {
+                "maxLength": 32,
                 "pattern": "^\\d{1,3} \\d{1,3}% \\d{1,3}%$",
                 "type": "string"
               },
               "logoUrl": {
                 "format": "uri",
+                "maxLength": 2000,
                 "type": "string"
               },
               "mode": {
@@ -1596,11 +1604,13 @@
             "additionalProperties": false,
             "properties": {
               "brandColorHsl": {
+                "maxLength": 32,
                 "pattern": "^\\d{1,3} \\d{1,3}% \\d{1,3}%$",
                 "type": "string"
               },
               "logoUrl": {
                 "format": "uri",
+                "maxLength": 2000,
                 "type": "string"
               },
               "mode": {
@@ -1661,6 +1671,7 @@
                   "type": "string"
                 },
                 "type": {
+                  "maxLength": 100,
                   "type": "string"
                 }
               },
@@ -1906,11 +1917,13 @@
             "additionalProperties": false,
             "properties": {
               "brandColorHsl": {
+                "maxLength": 32,
                 "pattern": "^\\d{1,3} \\d{1,3}% \\d{1,3}%$",
                 "type": "string"
               },
               "logoUrl": {
                 "format": "uri",
+                "maxLength": 2000,
                 "type": "string"
               },
               "mode": {
@@ -2199,11 +2212,13 @@
             "additionalProperties": false,
             "properties": {
               "brandColorHsl": {
+                "maxLength": 32,
                 "pattern": "^\\d{1,3} \\d{1,3}% \\d{1,3}%$",
                 "type": "string"
               },
               "logoUrl": {
                 "format": "uri",
+                "maxLength": 2000,
                 "type": "string"
               },
               "mode": {
@@ -2360,11 +2375,13 @@
           "theme": {
             "properties": {
               "brandColorHsl": {
+                "maxLength": 32,
                 "pattern": "^\\d{1,3} \\d{1,3}% \\d{1,3}%$",
                 "type": "string"
               },
               "logoUrl": {
                 "format": "uri",
+                "maxLength": 2000,
                 "type": "string"
               },
               "mode": {
@@ -2562,11 +2579,13 @@
             "additionalProperties": false,
             "properties": {
               "brandColorHsl": {
+                "maxLength": 32,
                 "pattern": "^\\d{1,3} \\d{1,3}% \\d{1,3}%$",
                 "type": "string"
               },
               "logoUrl": {
                 "format": "uri",
+                "maxLength": 2000,
                 "type": "string"
               },
               "mode": {
@@ -2800,11 +2819,13 @@
             "additionalProperties": false,
             "properties": {
               "brandColorHsl": {
+                "maxLength": 32,
                 "pattern": "^\\d{1,3} \\d{1,3}% \\d{1,3}%$",
                 "type": "string"
               },
               "logoUrl": {
                 "format": "uri",
+                "maxLength": 2000,
                 "type": "string"
               },
               "mode": {

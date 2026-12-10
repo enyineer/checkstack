@@ -233,6 +233,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "baselineWindow": {
+                    "maxLength": 20,
                     "type": "string"
                   },
                   "confirmationWindow": {
@@ -448,6 +449,7 @@
             "additionalProperties": false,
             "properties": {
               "baselineWindow": {
+                "maxLength": 20,
                 "type": "string"
               },
               "enabled": {
@@ -1048,6 +1050,7 @@
           "config": {
             "properties": {
               "baselineWindow": {
+                "maxLength": 20,
                 "type": "string"
               },
               "confirmationWindow": {
@@ -1144,6 +1147,7 @@
             "additionalProperties": false,
             "properties": {
               "baselineWindow": {
+                "maxLength": 20,
                 "type": "string"
               },
               "confirmationWindow": {
@@ -1236,6 +1240,7 @@
           "config": {
             "properties": {
               "baselineWindow": {
+                "maxLength": 20,
                 "type": "string"
               },
               "enabled": {
@@ -1312,6 +1317,7 @@
             "additionalProperties": false,
             "properties": {
               "baselineWindow": {
+                "maxLength": 20,
                 "type": "string"
               },
               "enabled": {

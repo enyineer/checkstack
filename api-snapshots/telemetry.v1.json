@@ -27,6 +27,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 10,
             "minItems": 1,
             "type": "array"
           },
@@ -1040,6 +1041,7 @@
                   ],
                   "type": "object"
                 },
+                "maxItems": 10,
                 "minItems": 1,
                 "type": "array"
               },

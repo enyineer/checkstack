@@ -48,15 +48,15 @@ export const NotificationSubjectSchema = z.object({
    * Plugin-namespaced discriminator: `<pluginId>.<localKind>`.
    * Plugins register icon/label for their kinds in the frontend registry.
    */
-  kind: z.string().regex(NAMESPACED_KIND_PATTERN, {
+  kind: z.string().max(200).regex(NAMESPACED_KIND_PATTERN, {
     message: "Subject kind must be namespaced as '<pluginId>.<localKind>'",
   }),
   /** Stable identifier for the subject within its kind. */
   id: ResourceIdSchema.describe("Stable id of the subject within its kind."),
   /** Human-readable display name. */
-  name: z.string().describe("Display name of the subject."),
+  name: z.string().max(1000).describe("Display name of the subject."),
   /** Optional deep link to the subject. Recipients without UI access (text channels) just show the name. */
-  url: z.string().optional().describe("Deep link to the subject."),
+  url: z.string().max(2000).optional().describe("Deep link to the subject."),
   /**
    * Optional health/status hint, used to color the chip and add an icon.
    * Strategies that cannot render color simply ignore it.
@@ -269,6 +269,7 @@ export type DeliveryMode = z.infer<typeof DeliveryModeSchema>;
 /** `HH:MM`, 24 h. */
 export const TimeOfDaySchema = z
   .string()
+  .max(5)
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24 h HH:MM, e.g. 07:30");
 
 /** An IANA time zone name, e.g. `Europe/Berlin`. */

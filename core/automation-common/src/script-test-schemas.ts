@@ -15,7 +15,7 @@ export type ScriptTestKind = z.infer<typeof ScriptTestKindSchema>;
 export const ScriptTestContextSchema = z.object({
   trigger: z
     .object({
-      event: z.string().optional(),
+      event: z.string().max(200).optional(),
       payload: z.record(z.string(), z.unknown()).optional(),
     })
     .optional(),
@@ -37,7 +37,7 @@ export const ScriptTestInputSchema = z.object({
     "Sample trigger, artifacts and variables the script sees.",
   ),
   env: z
-    .record(z.string(), z.string())
+    .record(z.string().max(200), z.string().max(10_000))
     .optional()
     .describe("Plain environment variables for the run."),
   /**
@@ -49,7 +49,7 @@ export const ScriptTestInputSchema = z.object({
    * reach the test surface (decision 4).
    */
   secretEnv: z
-    .record(z.string(), z.string())
+    .record(z.string().max(200), z.string().max(10_000))
     .optional()
     .describe("Secret to env mapping: { ENV_NAME: \"${{ secrets.NAME }}\" }."),
   /**
@@ -59,7 +59,7 @@ export const ScriptTestInputSchema = z.object({
    * out of the test result so even an override can't round-trip unmasked.
    */
   secretOverrides: z
-    .record(z.string(), z.string())
+    .record(z.string().max(200), z.string().max(10_000))
     .optional()
     .describe("Per-secret-name override values for a realistic test."),
   workingDirectory: z

@@ -33,6 +33,7 @@
     "check:tour": "bun run scripts/check-tour.ts",
     "check:dependency-direction": "bun run scripts/check-dependency-direction.ts",
     "check:ai-exposure": "bun run scripts/check-ai-exposure.ts",
+    "check:input-bounds": "bun run scripts/check-input-bounds.ts",
     "check:api-docs": "bun run scripts/check-api-docs.ts",
     "check:api-stability": "bun run scripts/check-api-stability.ts",
     "generate:api-snapshots": "bun run scripts/check-api-stability.ts --write",

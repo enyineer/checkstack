@@ -173,19 +173,19 @@ const CollectorTestRunContextSchema = z.object({
 
 export const CollectorScriptTestInputSchema = z.object({
   kind: z.enum(["typescript", "shell"]),
-  script: z.string(),
+  script: z.string().max(200_000),
   config: z.record(z.string(), z.unknown()).optional(),
-  env: z.record(z.string(), z.string()).optional(),
+  env: z.record(z.string().max(200), z.string().max(10_000)).optional(),
   /**
    * The collector's declared secret -> env mapping. The test panel NEVER
    * resolves real secret values: each declared env var gets a
    * `__SECRET_<NAME>__` placeholder by default, or the user override below
    * (decision 4).
    */
-  secretEnv: z.record(z.string(), z.string()).optional(),
+  secretEnv: z.record(z.string().max(200), z.string().max(10_000)).optional(),
   /** User-supplied per-secret-NAME override values, masked out of the result. */
-  secretOverrides: z.record(z.string(), z.string()).optional(),
-  workingDirectory: z.string().optional(),
+  secretOverrides: z.record(z.string().max(200), z.string().max(10_000)).optional(),
+  workingDirectory: z.string().max(1000).optional(),
   runContext: CollectorTestRunContextSchema.optional(),
   timeoutMs: z.number().int().min(100).max(300_000).default(30_000),
 });

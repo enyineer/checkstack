@@ -102,8 +102,9 @@ export type GetPackageVersionsOutput = z.infer<
 export const ScopedRegistrySchema = z.object({
   scope: z
     .string()
+    .max(214)
     .regex(/^@[a-z0-9-~][a-z0-9-._~]*$/, "Scope must look like @acme"),
-  registryUrl: z.string().url(),
+  registryUrl: z.string().max(2000).url(),
 });
 export type ScopedRegistry = z.infer<typeof ScopedRegistrySchema>;
 

@@ -236,7 +236,7 @@ export const ErrorFingerprintSchema = z.object({
   /** The error constructor name, e.g. `TypeError`. Never the message. */
   errorClass: ErrorClassSchema,
   /** sha256 of `file:function` of the top in-repo frame, 16 hex chars. */
-  locationHash: z.string().regex(/^[0-9a-f]{16}$/),
+  locationHash: z.string().length(16).regex(/^[0-9a-f]{16}$/),
   /** The owning plugin id, or `unknown`. */
   pluginId: z.string().min(1).max(64).regex(PLUGIN_ID_PATTERN),
   count: CountSchema,

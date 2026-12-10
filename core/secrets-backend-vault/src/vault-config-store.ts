@@ -55,7 +55,10 @@ export function createVaultConfigStore({
   settings: SettingsService;
 }): VaultConfigStore {
   return {
-    load: () => settings.find(vaultConfigSettings),
+    load: async () => {
+      const stored = await settings.find(vaultConfigSettings);
+      return stored;
+    },
     loadRedacted: () => settings.findRedacted(vaultConfigSettings),
     save: (data) => settings.set(vaultConfigSettings, data),
   };

@@ -132,6 +132,7 @@
           },
           "url": {
             "format": "uri",
+            "maxLength": 2000,
             "type": "string"
           }
         },
@@ -2528,6 +2529,7 @@
           },
           "url": {
             "format": "uri",
+            "maxLength": 2000,
             "type": "string"
           }
         },

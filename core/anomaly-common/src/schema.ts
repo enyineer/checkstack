@@ -64,7 +64,7 @@ export type AnomalyFieldConfig = z.infer<typeof AnomalyFieldConfigSchema>;
 
 export const AnomalySettingsSchema = z.object({
   enabled: z.boolean().default(true),
-  baselineWindow: z.string().default("7d"),
+  baselineWindow: z.string().max(20).default("7d"),
   notify: z.boolean().default(true),
   fieldOverrides: z.record(z.string(), AnomalyFieldConfigSchema).optional(),
 });
@@ -80,7 +80,7 @@ export const PartialAnomalySettingsSchema = z.object({
   enabled: z.boolean().optional(),
   sensitivity: z.number().optional(),
   confirmationWindow: z.number().int().optional(),
-  baselineWindow: z.string().optional(),
+  baselineWindow: z.string().max(20).optional(),
   notify: z.boolean().optional(),
   driftEnabled: z.boolean().optional(),
   driftThreshold: z.number().optional(),

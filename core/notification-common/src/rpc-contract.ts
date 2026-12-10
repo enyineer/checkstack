@@ -70,14 +70,14 @@ const NotificationSubjectsInput = z
 // ─── Subscription-spec / target contract types ───────────────────────────────
 
 const SubscriptionDisplaySchema = z.object({
-  title: z.string(),
-  description: z.string(),
-  iconName: z.string().optional(),
+  title: z.string().max(200),
+  description: z.string().max(1000),
+  iconName: z.string().max(100).optional(),
 });
 
 const SubscriptionSpecRecordSchema = z.object({
   specId: ResourceIdSchema,
-  ownerPlugin: z.string(),
+  ownerPlugin: z.string().max(200),
   localId: ResourceIdSchema,
   targetTypeId: ResourceIdSchema,
   display: SubscriptionDisplaySchema,
@@ -85,11 +85,12 @@ const SubscriptionSpecRecordSchema = z.object({
 
 const NotificationTargetRecordSchema = z.object({
   targetTypeId: ResourceIdSchema,
-  ownerPlugin: z.string(),
-  resourceKind: z.string(),
+  ownerPlugin: z.string().max(200),
+  resourceKind: z.string().max(200),
   parentTargetTypeId: ResourceIdSchema.optional(),
   legacyGroupIdTemplate: z
     .string()
+    .max(500)
     .optional()
     .describe(
       "Template like 'catalog.system.{resourceKey}'. Backend substitutes {resourceKey} once per (spec × resource) to seed initial subscribers.",
@@ -97,8 +98,8 @@ const NotificationTargetRecordSchema = z.object({
 });
 
 const NotificationResourceSchema = z.object({
-  resourceKey: z.string(),
-  displayLabel: z.string(),
+  resourceKey: z.string().max(500),
+  displayLabel: z.string().max(500),
 });
 
 // Notification RPC Contract
@@ -495,7 +496,7 @@ export const notificationContract = {
     .input(
       z.object({
         targetTypeId: ResourceIdSchema,
-        resources: z.array(NotificationResourceSchema),
+        resources: z.array(NotificationResourceSchema).max(1000),
       }),
     )
     .output(z.object({ upserted: z.number() })),
@@ -555,12 +556,14 @@ export const notificationContract = {
       z.object({
         childTargetTypeId: ResourceIdSchema,
         childResourceKey: ResourceIdSchema,
-        parents: z.array(
-          z.object({
-            parentTargetTypeId: ResourceIdSchema,
-            parentResourceKey: ResourceIdSchema,
-          }),
-        ),
+        parents: z
+          .array(
+            z.object({
+              parentTargetTypeId: ResourceIdSchema,
+              parentResourceKey: ResourceIdSchema,
+            }),
+          )
+          .max(100),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -806,11 +809,12 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        to: z.string().email().describe("Raw recipient email address"),
+        to: z.string().email().max(320).describe("Raw recipient email address"),
         subject: z.string().min(1).max(300),
         body: z.string().max(100_000).describe("Email body (supports markdown)"),
         unsubscribeUrl: z
           .string()
+          .max(2000)
           .url()
           .describe("Mandatory unsubscribe link appended to the message"),
         importance: z.enum(["info", "warning", "critical"]).optional(),

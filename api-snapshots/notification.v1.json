@@ -442,6 +442,7 @@
               "additionalProperties": false,
               "properties": {
                 "dailyAt": {
+                  "maxLength": 5,
                   "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
                   "type": "string"
                 },
@@ -492,10 +493,12 @@
                 "type": "boolean"
               },
               "end": {
+                "maxLength": 5,
                 "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
                 "type": "string"
               },
               "start": {
+                "maxLength": 5,
                 "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
                 "type": "string"
               },
@@ -639,10 +642,12 @@
                               "type": "string"
                             },
                             "kind": {
+                              "maxLength": 200,
                               "pattern": "^[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$",
                               "type": "string"
                             },
                             "name": {
+                              "maxLength": 1000,
                               "type": "string"
                             },
                             "status": {
@@ -655,6 +660,7 @@
                               "type": "string"
                             },
                             "url": {
+                              "maxLength": 2000,
                               "type": "string"
                             }
                           },
@@ -736,10 +742,12 @@
                             "type": "string"
                           },
                           "kind": {
+                            "maxLength": 200,
                             "pattern": "^[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$",
                             "type": "string"
                           },
                           "name": {
+                            "maxLength": 1000,
                             "type": "string"
                           },
                           "status": {
@@ -752,6 +760,7 @@
                             "type": "string"
                           },
                           "url": {
+                            "maxLength": 2000,
                             "type": "string"
                           }
                         },
@@ -897,10 +906,12 @@
                         "type": "string"
                       },
                       "kind": {
+                        "maxLength": 200,
                         "pattern": "^[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$",
                         "type": "string"
                       },
                       "name": {
+                        "maxLength": 1000,
                         "type": "string"
                       },
                       "status": {
@@ -913,6 +924,7 @@
                         "type": "string"
                       },
                       "url": {
+                        "maxLength": 2000,
                         "type": "string"
                       }
                     },
@@ -967,17 +979,6 @@
         "type": "object"
       }
     },
-    "getRetentionSchema": {
-      "input": null,
-      "operationType": "query",
-      "output": {
-        "additionalProperties": {},
-        "propertyNames": {
-          "type": "string"
-        },
-        "type": "object"
-      }
-    },
     "getRetentionSettings": {
       "input": null,
       "operationType": "query",
@@ -990,12 +991,12 @@
           "retentionDays": {
             "maximum": 365,
             "minimum": 1,
-            "type": "integer"
+            "type": "number"
           }
         },
         "required": [
-          "retentionDays",
-          "enabled"
+          "enabled",
+          "retentionDays"
         ],
         "type": "object"
       }
@@ -1182,9 +1183,11 @@
           "additionalProperties": false,
           "properties": {
             "displayLabel": {
+              "maxLength": 500,
               "type": "string"
             },
             "resourceKey": {
+              "maxLength": 500,
               "type": "string"
             }
           },
@@ -1205,9 +1208,11 @@
           "additionalProperties": false,
           "properties": {
             "legacyGroupIdTemplate": {
+              "maxLength": 500,
               "type": "string"
             },
             "ownerPlugin": {
+              "maxLength": 200,
               "type": "string"
             },
             "parentTargetTypeId": {
@@ -1216,6 +1221,7 @@
               "type": "string"
             },
             "resourceKind": {
+              "maxLength": 200,
               "type": "string"
             },
             "targetTypeId": {
@@ -1245,6 +1251,7 @@
               "additionalProperties": false,
               "properties": {
                 "iconName": {
+                  "maxLength": 100,
                   "type": "string"
                 }
               },
@@ -1260,6 +1267,7 @@
               "type": "string"
             },
             "ownerPlugin": {
+              "maxLength": 200,
               "type": "string"
             },
             "specId": {
@@ -1433,10 +1441,12 @@
                   "type": "string"
                 },
                 "kind": {
+                  "maxLength": 200,
                   "pattern": "^[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$",
                   "type": "string"
                 },
                 "name": {
+                  "maxLength": 1000,
                   "type": "string"
                 },
                 "status": {
@@ -1449,6 +1459,7 @@
                   "type": "string"
                 },
                 "url": {
+                  "maxLength": 2000,
                   "type": "string"
                 }
               },
@@ -1507,9 +1518,11 @@
       "input": {
         "properties": {
           "legacyGroupIdTemplate": {
+            "maxLength": 500,
             "type": "string"
           },
           "ownerPlugin": {
+            "maxLength": 200,
             "type": "string"
           },
           "parentTargetTypeId": {
@@ -1518,6 +1531,7 @@
             "type": "string"
           },
           "resourceKind": {
+            "maxLength": 200,
             "type": "string"
           },
           "targetTypeId": {
@@ -1553,6 +1567,7 @@
           "display": {
             "properties": {
               "iconName": {
+                "maxLength": 100,
                 "type": "string"
               }
             },
@@ -1568,6 +1583,7 @@
             "type": "string"
           },
           "ownerPlugin": {
+            "maxLength": 200,
             "type": "string"
           },
           "specId": {
@@ -1721,11 +1737,13 @@
           },
           "to": {
             "format": "email",
+            "maxLength": 320,
             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
             "type": "string"
           },
           "unsubscribeUrl": {
             "format": "uri",
+            "maxLength": 2000,
             "type": "string"
           }
         },
@@ -1908,6 +1926,7 @@
             "items": {
               "properties": {
                 "dailyAt": {
+                  "maxLength": 5,
                   "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
                   "type": "string"
                 },
@@ -1948,10 +1967,12 @@
                 "type": "boolean"
               },
               "end": {
+                "maxLength": 5,
                 "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
                 "type": "string"
               },
               "start": {
+                "maxLength": 5,
                 "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
                 "type": "string"
               },
@@ -1982,6 +2003,7 @@
               "additionalProperties": false,
               "properties": {
                 "dailyAt": {
+                  "maxLength": 5,
                   "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
                   "type": "string"
                 },
@@ -2032,10 +2054,12 @@
                 "type": "boolean"
               },
               "end": {
+                "maxLength": 5,
                 "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
                 "type": "string"
               },
               "start": {
+                "maxLength": 5,
                 "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
                 "type": "string"
               },
@@ -2095,6 +2119,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -2128,17 +2153,30 @@
           "retentionDays": {
             "maximum": 365,
             "minimum": 1,
-            "type": "integer"
+            "type": "number"
           }
         },
-        "required": [
-          "retentionDays",
-          "enabled"
-        ],
         "type": "object"
       },
       "operationType": "mutation",
-      "output": {}
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "enabled",
+          "retentionDays"
+        ],
+        "type": "object"
+      }
     },
     "setUserDeliveryPreference": {
       "input": {
@@ -2283,9 +2321,11 @@
           "resource": {
             "properties": {
               "displayLabel": {
+                "maxLength": 500,
                 "type": "string"
               },
               "resourceKey": {
+                "maxLength": 500,
                 "type": "string"
               }
             },
@@ -2328,9 +2368,11 @@
             "items": {
               "properties": {
                 "displayLabel": {
+                  "maxLength": 500,
                   "type": "string"
                 },
                 "resourceKey": {
+                  "maxLength": 500,
                   "type": "string"
                 }
               },
@@ -2340,6 +2382,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 1000,
             "type": "array"
           },
           "targetTypeId": {

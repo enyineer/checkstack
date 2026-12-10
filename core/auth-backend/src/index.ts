@@ -585,7 +585,8 @@ export default createBackendPlugin({
 
         /** Live registration flag (never a value closed over at build time). */
         const isRegistrationAllowedLive = async (): Promise<boolean> => {
-          return (await settings.get(registrationSettings)).allowRegistration;
+          const { allowRegistration } = await settings.get(registrationSettings);
+          return allowRegistration;
         };
 
         const trustedProxyHops = trustedProxyHopsFromEnv();

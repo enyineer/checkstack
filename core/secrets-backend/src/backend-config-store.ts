@@ -81,7 +81,10 @@ export function createBackendConfigStore({
   settings: SettingsService;
 }): BackendConfigStore {
   return {
-    load: () => settings.find(backendConfigSettings),
+    load: async () => {
+      const stored = await settings.find(backendConfigSettings);
+      return stored;
+    },
     loadRedacted: () => settings.findRedacted(backendConfigSettings),
     save: (data) => settings.set(backendConfigSettings, data),
   };

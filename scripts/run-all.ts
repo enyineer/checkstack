@@ -28,6 +28,7 @@ const GROUPS = {
     "check:changesets",
     "check:dependency-direction",
     "check:ai-exposure",
+    "check:input-bounds",
     "check:api-docs",
     "check:api-stability",
     "check:ai-surface",

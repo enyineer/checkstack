@@ -194,7 +194,8 @@ async function setStrategyEnabled(
 async function isRegistrationAllowed(
   settings: SettingsService,
 ): Promise<boolean> {
-  return (await settings.get(registrationSettings)).allowRegistration;
+  const { allowRegistration } = await settings.get(registrationSettings);
+  return allowRegistration;
 }
 
 export interface AuthStrategyInfo {

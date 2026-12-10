@@ -14,11 +14,13 @@
               {
                 "properties": {
                   "packageName": {
+                    "maxLength": 214,
                     "minLength": 1,
                     "type": "string"
                   },
                   "registry": {
                     "format": "uri",
+                    "maxLength": 2000,
                     "type": "string"
                   },
                   "type": {
@@ -26,6 +28,7 @@
                     "type": "string"
                   },
                   "version": {
+                    "maxLength": 100,
                     "type": "string"
                   }
                 },
@@ -43,6 +46,7 @@
                     "type": "string"
                   },
                   "filename": {
+                    "maxLength": 500,
                     "type": "string"
                   },
                   "type": {
@@ -60,24 +64,30 @@
                 "properties": {
                   "apiBaseUrl": {
                     "format": "uri",
+                    "maxLength": 2000,
                     "type": "string"
                   },
                   "assetName": {
+                    "maxLength": 500,
                     "type": "string"
                   },
                   "owner": {
+                    "maxLength": 200,
                     "minLength": 1,
                     "type": "string"
                   },
                   "repo": {
+                    "maxLength": 200,
                     "minLength": 1,
                     "type": "string"
                   },
                   "tag": {
+                    "maxLength": 200,
                     "minLength": 1,
                     "type": "string"
                   },
                   "tokenEnvVar": {
+                    "maxLength": 200,
                     "type": "string"
                   },
                   "type": {
@@ -237,11 +247,13 @@
                           "additionalProperties": false,
                           "properties": {
                             "packageName": {
+                              "maxLength": 214,
                               "minLength": 1,
                               "type": "string"
                             },
                             "registry": {
                               "format": "uri",
+                              "maxLength": 2000,
                               "type": "string"
                             },
                             "type": {
@@ -249,6 +261,7 @@
                               "type": "string"
                             },
                             "version": {
+                              "maxLength": 100,
                               "type": "string"
                             }
                           },
@@ -267,6 +280,7 @@
                               "type": "string"
                             },
                             "filename": {
+                              "maxLength": 500,
                               "type": "string"
                             },
                             "type": {
@@ -285,24 +299,30 @@
                           "properties": {
                             "apiBaseUrl": {
                               "format": "uri",
+                              "maxLength": 2000,
                               "type": "string"
                             },
                             "assetName": {
+                              "maxLength": 500,
                               "type": "string"
                             },
                             "owner": {
+                              "maxLength": 200,
                               "minLength": 1,
                               "type": "string"
                             },
                             "repo": {
+                              "maxLength": 200,
                               "minLength": 1,
                               "type": "string"
                             },
                             "tag": {
+                              "maxLength": 200,
                               "minLength": 1,
                               "type": "string"
                             },
                             "tokenEnvVar": {
+                              "maxLength": 200,
                               "type": "string"
                             },
                             "type": {
@@ -455,11 +475,13 @@
                           "additionalProperties": false,
                           "properties": {
                             "packageName": {
+                              "maxLength": 214,
                               "minLength": 1,
                               "type": "string"
                             },
                             "registry": {
                               "format": "uri",
+                              "maxLength": 2000,
                               "type": "string"
                             },
                             "type": {
@@ -467,6 +489,7 @@
                               "type": "string"
                             },
                             "version": {
+                              "maxLength": 100,
                               "type": "string"
                             }
                           },
@@ -485,6 +508,7 @@
                               "type": "string"
                             },
                             "filename": {
+                              "maxLength": 500,
                               "type": "string"
                             },
                             "type": {
@@ -503,24 +527,30 @@
                           "properties": {
                             "apiBaseUrl": {
                               "format": "uri",
+                              "maxLength": 2000,
                               "type": "string"
                             },
                             "assetName": {
+                              "maxLength": 500,
                               "type": "string"
                             },
                             "owner": {
+                              "maxLength": 200,
                               "minLength": 1,
                               "type": "string"
                             },
                             "repo": {
+                              "maxLength": 200,
                               "minLength": 1,
                               "type": "string"
                             },
                             "tag": {
+                              "maxLength": 200,
                               "minLength": 1,
                               "type": "string"
                             },
                             "tokenEnvVar": {
+                              "maxLength": 200,
                               "type": "string"
                             },
                             "type": {
@@ -686,11 +716,13 @@
               {
                 "properties": {
                   "packageName": {
+                    "maxLength": 214,
                     "minLength": 1,
                     "type": "string"
                   },
                   "registry": {
                     "format": "uri",
+                    "maxLength": 2000,
                     "type": "string"
                   },
                   "type": {
@@ -698,6 +730,7 @@
                     "type": "string"
                   },
                   "version": {
+                    "maxLength": 100,
                     "type": "string"
                   }
                 },
@@ -715,6 +748,7 @@
                     "type": "string"
                   },
                   "filename": {
+                    "maxLength": 500,
                     "type": "string"
                   },
                   "type": {
@@ -732,24 +766,30 @@
                 "properties": {
                   "apiBaseUrl": {
                     "format": "uri",
+                    "maxLength": 2000,
                     "type": "string"
                   },
                   "assetName": {
+                    "maxLength": 500,
                     "type": "string"
                   },
                   "owner": {
+                    "maxLength": 200,
                     "minLength": 1,
                     "type": "string"
                   },
                   "repo": {
+                    "maxLength": 200,
                     "minLength": 1,
                     "type": "string"
                   },
                   "tag": {
+                    "maxLength": 200,
                     "minLength": 1,
                     "type": "string"
                   },
                   "tokenEnvVar": {
+                    "maxLength": 200,
                     "type": "string"
                   },
                   "type": {

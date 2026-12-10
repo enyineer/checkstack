@@ -119,22 +119,22 @@ const RegistrationStatusSchema = z.object({
 
 // Service-to-service schemas
 const FindUserByEmailInputSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().max(320),
 });
 
 const FindUserByEmailOutputSchema = z.object({ id: z.string() }).optional();
 
 const UpsertExternalUserInputSchema = z.object({
-  email: z.string().email(),
-  name: z.string(),
+  email: z.string().email().max(320),
+  name: z.string().max(200),
   providerId: ResourceIdSchema,
   accountId: ResourceIdSchema,
-  password: z.string(),
+  password: z.string().max(1024),
   autoUpdateUser: z.boolean().optional(),
   /** Role IDs to assign based on current directory group membership */
-  syncRoles: z.array(z.string()).optional(),
+  syncRoles: z.array(z.string().max(200)).max(500).optional(),
   /** All role IDs that are managed by directory mappings (used to remove roles when user leaves groups) */
-  managedRoleIds: z.array(ResourceIdSchema).optional(),
+  managedRoleIds: z.array(ResourceIdSchema).max(500).optional(),
   /**
    * Whether a login whose email matches an EXISTING user that has no account
    * for this provider may be linked to that user. Strategies expose this as a
@@ -152,8 +152,8 @@ const UpsertExternalUserOutputSchema = z.object({
 
 const CreateSessionInputSchema = z.object({
   userId: ResourceIdSchema,
-  ipAddress: z.string().optional().nullable(),
-  userAgent: z.string().optional().nullable(),
+  ipAddress: z.string().max(100).optional().nullable(),
+  userAgent: z.string().max(1000).optional().nullable(),
 });
 
 const CreateCredentialUserInputSchema = z.object({
@@ -1252,7 +1252,7 @@ export const authContract = {
   })
     .input(
       z.object({
-        userIds: z.array(ResourceIdSchema),
+        userIds: z.array(ResourceIdSchema).max(1000),
         accessRule: ResourceIdSchema,
       }),
     )
@@ -2542,7 +2542,7 @@ export const authContract = {
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
         teamIds: z.array(ResourceIdSchema).max(500),
-        relations: z.array(TeamRoleSchema).min(1),
+        relations: z.array(TeamRoleSchema).min(1).max(20),
         /**
          * Also return children of a type that inherits through a system (the
          * ids reachable through the teams' roles on their systems), resolved at

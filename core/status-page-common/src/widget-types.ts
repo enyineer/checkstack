@@ -7,6 +7,7 @@ import { z } from "zod";
  */
 export const HttpUrlSchema = z
   .string()
+  .max(2000)
   .url()
   .refine((v) => /^https?:\/\//i.test(v), {
     message: "Must be an http(s) URL",

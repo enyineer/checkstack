@@ -56,6 +56,9 @@ function resourceKeyField<T>({
  * When a signal is emitted, it goes through the EventBus (backed by the queue system),
  * ensuring all backend instances receive it and can push to their local WebSocket clients.
  */
+/** Most user ids per `auth.filterUsersByAccessRule` call (the procedure's bound). */
+const AUTH_FILTER_CHUNK = 1000;
+
 export class SignalServiceImpl implements SignalService {
   private authClient?: AuthClientForSignals;
 
@@ -170,10 +173,20 @@ export class SignalServiceImpl implements SignalService {
     // already-committed write.
     let authorizedIds: string[];
     try {
-      authorizedIds = await this.authClient.filterUsersByAccessRule({
-        userIds,
-        accessRule: qualifiedAccessRule,
-      });
+      // The auth procedure bounds its id list, so ask in chunks.
+      const chunks: string[][] = [];
+      for (let index = 0; index < userIds.length; index += AUTH_FILTER_CHUNK) {
+        chunks.push(userIds.slice(index, index + AUTH_FILTER_CHUNK));
+      }
+      const results = await Promise.all(
+        chunks.map((chunk) =>
+          this.authClient!.filterUsersByAccessRule({
+            userIds: chunk,
+            accessRule: qualifiedAccessRule,
+          }),
+        ),
+      );
+      authorizedIds = results.flat();
     } catch (error) {
       this.logger.warn(
         `Signal delivery failed (authz filter for ${signal.id}) - the write succeeded; clients will reconcile on next fetch.`,

@@ -20,6 +20,7 @@ export type StatusPageVisibility = z.infer<typeof StatusPageVisibilitySchema>;
 export const StatusPageThemeSchema = z.object({
   brandColorHsl: z
     .string()
+    .max(32)
     .regex(/^\d{1,3} \d{1,3}% \d{1,3}%$/)
     .describe(
       'Brand colour as an HSL triple, e.g. "226 63% 38%". Used as the page link colour (links and focus ring) only; buttons and status colours are unchanged.',

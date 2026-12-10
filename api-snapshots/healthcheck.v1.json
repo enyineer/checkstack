@@ -4288,7 +4288,18 @@
         "type": "object"
       },
       "operationType": "mutation",
-      "output": {}
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "suppressDeEscalations": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "suppressDeEscalations"
+        ],
+        "type": "object"
+      }
     },
     "testCollectorScript": {
       "input": {
@@ -4302,9 +4313,11 @@
           },
           "env": {
             "additionalProperties": {
+              "maxLength": 10000,
               "type": "string"
             },
             "propertyNames": {
+              "maxLength": 200,
               "type": "string"
             },
             "type": "object"
@@ -4364,22 +4377,27 @@
             "type": "object"
           },
           "script": {
+            "maxLength": 200000,
             "type": "string"
           },
           "secretEnv": {
             "additionalProperties": {
+              "maxLength": 10000,
               "type": "string"
             },
             "propertyNames": {
+              "maxLength": 200,
               "type": "string"
             },
             "type": "object"
           },
           "secretOverrides": {
             "additionalProperties": {
+              "maxLength": 10000,
               "type": "string"
             },
             "propertyNames": {
+              "maxLength": 200,
               "type": "string"
             },
             "type": "object"
@@ -4390,6 +4408,7 @@
             "type": "integer"
           },
           "workingDirectory": {
+            "maxLength": 1000,
             "type": "string"
           }
         },

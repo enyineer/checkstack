@@ -182,6 +182,8 @@
                                   "type": "string"
                                 },
                                 "locationHash": {
+                                  "maxLength": 16,
+                                  "minLength": 16,
                                   "pattern": "^[0-9a-f]{16}$",
                                   "type": "string"
                                 },
@@ -681,6 +683,8 @@
                               "type": "string"
                             },
                             "locationHash": {
+                              "maxLength": 16,
+                              "minLength": 16,
                               "pattern": "^[0-9a-f]{16}$",
                               "type": "string"
                             },
@@ -877,6 +881,8 @@
                   "type": "string"
                 },
                 "locationHash": {
+                  "maxLength": 16,
+                  "minLength": 16,
                   "pattern": "^[0-9a-f]{16}$",
                   "type": "string"
                 },

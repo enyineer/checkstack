@@ -109,7 +109,7 @@ export type EventCheckResult = z.infer<typeof EventCheckResultSchema>;
 export const StepTestContextSchema = z.object({
   trigger: z
     .object({
-      event: z.string().default(""),
+      event: z.string().max(200).default(""),
       payload: z.record(z.string(), z.unknown()).default({}),
     })
     .default({ event: "", payload: {} }),
@@ -127,7 +127,7 @@ export const StepTestInputSchema = z.object({
   automationId: ResourceIdSchema.describe("Automation the step belongs to (its service account runs the test)."),
   action: z
     .object({
-      action: z.string().min(1).describe("Qualified action id, e.g. integration-jira.create_issue."),
+      action: z.string().min(1).max(200).describe("Qualified action id, e.g. integration-jira.create_issue."),
       config: z.record(z.string(), z.unknown()).default({}),
     })
     .describe("The provider action to test, as written in the automation."),

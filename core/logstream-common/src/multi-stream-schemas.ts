@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SEVERITY_BANDS } from "./severity";
 import { ResourceIdSchema } from "@checkstack/common";
 import {
   StreamScopeInputSchema,
@@ -22,7 +23,10 @@ import {
 
 export const SearchEventsAcrossStreamsSchema = StreamScopeInputSchema.extend({
   text: z.string().max(500).optional(),
-  severityBands: z.array(SeverityBandSchema).optional(),
+  severityBands: z
+    .array(SeverityBandSchema)
+    .max(SEVERITY_BANDS.length)
+    .optional(),
   patternId: ResourceIdSchema.optional(),
   traceId: z.string().min(1).max(128).optional(),
   from: z.coerce.date(),
@@ -67,7 +71,7 @@ export type SeverityBucketsAcrossStreamsResult = z.infer<
 
 export const ListPatternsAcrossStreamsSchema = StreamScopeInputSchema.extend({
   limit: z.number().int().min(1).max(200).default(50),
-  bands: z.array(SeverityBandSchema).optional(),
+  bands: z.array(SeverityBandSchema).max(SEVERITY_BANDS.length).optional(),
 });
 export type ListPatternsAcrossStreams = z.infer<
   typeof ListPatternsAcrossStreamsSchema

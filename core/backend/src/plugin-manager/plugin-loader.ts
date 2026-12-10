@@ -23,7 +23,10 @@ import {
   RpcContext,
 } from "@checkstack/backend-api";
 import type { AccessRule, InstanceAccess } from "@checkstack/common";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  auditContractInputBounds,
+  extractErrorMessage,
+} from "@checkstack/common";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import { rootLogger } from "../logger";
 import type { ServiceRegistry } from "../services/service-registry";
@@ -812,6 +815,7 @@ export async function loadPlugins({
       contract,
       validationErrors,
     });
+    validateContractInputBounds({ pluginId, contract, validationErrors });
   }
 
   if (validationErrors.length > 0) {
@@ -1008,6 +1012,30 @@ export function validateContractAccessRules({
         }
       }
     }
+  }
+}
+
+/**
+ * Registration-time input-bounds audit: every string and array in a contract
+ * procedure's input must carry a `.max()` so no endpoint accepts an unbounded
+ * payload. Runs in development and test (`NODE_ENV !== "production"`) like
+ * `enforceConfigBounds`; production skips it because the check is static and
+ * `bun run check:input-bounds` already enforces it in CI.
+ */
+export function validateContractInputBounds({
+  pluginId,
+  contract,
+  validationErrors,
+}: {
+  pluginId: string;
+  contract: AnyContractRouter;
+  validationErrors: string[];
+}): void {
+  if (process.env.NODE_ENV === "production") return;
+  for (const { procedure, issue } of auditContractInputBounds({ contract })) {
+    validationErrors.push(
+      `Plugin '${pluginId}' procedure '${procedure}' input is unbounded: ${issue}`,
+    );
   }
 }
 

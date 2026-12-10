@@ -447,7 +447,7 @@ export const statusPageContract = {
       z.object({
         slug: z.string().max(200),
         refs: z
-          .array(z.object({ type: z.string(), id: ResourceIdSchema }))
+          .array(z.object({ type: z.string().max(100), id: ResourceIdSchema }))
           .max(200),
       }),
     )

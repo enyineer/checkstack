@@ -2275,6 +2275,7 @@
               ],
               "type": "string"
             },
+            "maxItems": 6,
             "type": "array"
           },
           "environmentId": {
@@ -3151,6 +3152,7 @@
               ],
               "type": "string"
             },
+            "maxItems": 6,
             "type": "array"
           },
           "streamIds": {

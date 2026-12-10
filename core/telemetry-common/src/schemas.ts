@@ -67,6 +67,7 @@ export type SourceBinding = z.infer<typeof SourceBindingSchema>;
 export const SourceBindingsSchema = z
   .array(SourceBindingSchema)
   .min(1)
+  .max(10)
   .refine(
     (bindings) =>
       new Set(bindings.map((b) => b.signal)).size === bindings.length,

@@ -27,7 +27,7 @@ const PageNavTargetSchema = z.object({
   /** The route id of the page, e.g. `catalog.config`. */
   routeId: ResourceIdSchema,
   /** Route path params, e.g. `{ systemId: "..." }`. */
-  params: z.record(z.string(), z.string()).optional(),
+  params: z.record(z.string().max(100), z.string().max(500)).optional(),
   /** The page's query string (with or without the leading `?`). */
   search: z.string().max(2000).optional(),
 });

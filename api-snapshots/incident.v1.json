@@ -15,6 +15,7 @@
           },
           "url": {
             "format": "uri",
+            "maxLength": 2000,
             "type": "string"
           },
           "visibility": {
@@ -1801,6 +1802,7 @@
           },
           "url": {
             "format": "uri",
+            "maxLength": 2000,
             "type": "string"
           },
           "visibility": {

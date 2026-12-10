@@ -262,7 +262,7 @@ export const maintenanceContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        systemIds: z.array(ResourceIdSchema),
+        systemIds: z.array(ResourceIdSchema).max(1000),
         from: z.date(),
         to: z.date(),
       }),

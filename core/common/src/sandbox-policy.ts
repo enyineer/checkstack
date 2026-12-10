@@ -131,7 +131,8 @@ export const networkPolicySchema = z
       ),
     /** v1: IP / CIDR only. Domains are a v2 extension. */
     allow: z
-      .array(z.string())
+      .array(z.string().max(100))
+      .max(500)
       .default([])
       .describe(
         "IPv4/IPv6 addresses or CIDR blocks reachable when mode=allowlist.",

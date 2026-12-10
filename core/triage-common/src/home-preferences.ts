@@ -8,6 +8,7 @@ import { TriageScopeSchema, type TriageScope } from "./schemas";
  */
 export const HomeViewIdSchema = z
   .string()
+  .max(32)
   .regex(/^[a-z][a-z0-9-]{0,31}$/, "A lowercase view id such as triage.")
   .describe(
     "Id of a Home view: triage (the queue of problems) or dashboard (the configurable home dashboard).",

@@ -21,6 +21,17 @@ import { collectExpressionDelimiterIssues } from "./expression-validation";
  * `automations.definition` column, also round-tripped from YAML in the UI.
  */
 
+// ─── Input bounds ──────────────────────────────────────────────────────────
+
+/** Longest bare expression or template an automation may carry. */
+const EXPRESSION_MAX = 5000;
+/** Longest free text (description, stop reason). */
+const TEXT_MAX = 5000;
+/** Longest id, event id or entity reference. */
+const REF_MAX = 200;
+/** Most items in one condition / action list. */
+const LIST_MAX = 200;
+
 // ─── Duration ──────────────────────────────────────────────────────────────
 
 /**
@@ -34,7 +45,7 @@ export const DurationSchema = z.union([
   z.object({ minutes: z.number().int().min(1).max(60 * 24 * 30) }),
   z.object({ hours: z.number().int().min(1).max(24 * 30) }),
   z
-    .object({ template: z.string().min(1) })
+    .object({ template: z.string().min(1).max(EXPRESSION_MAX) })
     .describe("Template rendering to a number of seconds."),
 ]);
 
@@ -120,6 +131,7 @@ export const WindowSchema = z.object({
     .string()
     .trim()
     .min(1)
+    .max(EXPRESSION_MAX)
     .optional()
     .describe(
       "Optional bare expression (like `filter`, no `{{ }}`) yielding the partition key the count is bucketed by. Omitted ⇒ the trigger's built-in context key (e.g. systemId). An empty/undefined result or an eval error falls back to that built-in key.",
@@ -141,9 +153,11 @@ export const TriggerSchema = z.object({
   event: z
     .string()
     .min(1)
+    .max(REF_MAX)
     .describe("Fully qualified event id (pluginId.hookId)."),
   filter: z
     .string()
+    .max(EXPRESSION_MAX)
     .optional()
     .describe(
       "Optional bare expression (no {{ }}) returning truthy/falsy. Gates the trigger before the run starts.",
@@ -180,7 +194,7 @@ export const NumericStateConditionSchema = z
   .object({
     numeric_state: z.object({
       value: z
-        .union([z.string().min(1), z.number()])
+        .union([z.string().min(1).max(EXPRESSION_MAX), z.number()])
         .describe("Template/path string or literal number to compare."),
       above: z.number().optional(),
       below: z.number().optional(),
@@ -209,22 +223,26 @@ export const TimeConditionSchema = z
     time: z.object({
       after: z
         .string()
+        .max(5)
         .regex(HHMM, "Expected HH:mm (24h)")
         .optional()
         .describe("Inclusive lower bound, local to `timezone`."),
       before: z
         .string()
+        .max(5)
         .regex(HHMM, "Expected HH:mm (24h)")
         .optional()
         .describe("Exclusive upper bound, local to `timezone`."),
       weekday: z
         .array(z.number().int().min(0).max(6))
         .min(1)
+        .max(7)
         .optional()
         .describe("Allowed weekdays (0 = Sunday … 6 = Saturday)."),
       timezone: z
         .string()
         .min(1)
+        .max(100)
         .optional()
         .describe("IANA timezone (e.g. `Europe/Berlin`). Defaults to UTC."),
     }),
@@ -249,6 +267,7 @@ export const StateConditionSchema = z.object({
     entity: z
       .string()
       .min(1)
+      .max(REF_MAX)
       .describe("System id whose live health state to read."),
     status: z
       .enum(["healthy", "degraded", "unhealthy"])
@@ -285,14 +304,15 @@ export const ConditionSchema: z.ZodType<ConditionInput> = z.lazy(() =>
     z
       .string()
       .min(1)
+      .max(EXPRESSION_MAX)
       .describe(
         "Bare expression returning truthy/falsy. Reference fields directly, e.g. `artifacts.find.issue_search.found != true` — do NOT wrap in {{ }} (that is template syntax and fails at run time).",
       ),
     z.object({
-      and: z.array(ConditionSchema).min(1),
+      and: z.array(ConditionSchema).min(1).max(LIST_MAX),
     }),
     z.object({
-      or: z.array(ConditionSchema).min(1),
+      or: z.array(ConditionSchema).min(1).max(LIST_MAX),
     }),
     z.object({
       not: ConditionSchema,
@@ -325,7 +345,7 @@ const ActionBase = {
       "Action id must be a valid identifier (letters, digits, underscore; no leading digit)",
     )
     .optional(),
-  description: z.string().optional(),
+  description: z.string().max(TEXT_MAX).optional(),
   enabled: z.boolean().default(true),
   continue_on_error: z.boolean().default(false),
 };
@@ -338,6 +358,7 @@ export const ProviderActionSchema = z.object({
   action: z
     .string()
     .min(1)
+    .max(REF_MAX)
     .regex(
       /^[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*$/i,
       "Action id must be namespaced (plugin.action_name)",
@@ -469,11 +490,12 @@ export const ChooseActionSchema: z.ZodType<ChooseInput> = z.lazy(() =>
       .array(
         z.object({
           when: ConditionSchema,
-          sequence: z.array(ActionSchema).min(1),
+          sequence: z.array(ActionSchema).min(1).max(LIST_MAX),
         }),
       )
-      .min(1),
-    else: z.array(ActionSchema).optional(),
+      .min(1)
+      .max(LIST_MAX),
+    else: z.array(ActionSchema).max(LIST_MAX).optional(),
   }),
 );
 
@@ -483,7 +505,7 @@ export const ChooseActionSchema: z.ZodType<ChooseInput> = z.lazy(() =>
 export const ParallelActionSchema: z.ZodType<ParallelInput> = z.lazy(() =>
   z.object({
     ...ActionBase,
-    parallel: z.array(ActionSchema).min(1),
+    parallel: z.array(ActionSchema).min(1).max(LIST_MAX),
   }),
 );
 
@@ -496,7 +518,7 @@ export const DelayActionSchema = z.object({
   ...ActionBase,
   delay: z.union([
     z.object({ seconds: z.number().int().min(0).max(86_400) }),
-    z.object({ template: z.string().min(1) }),
+    z.object({ template: z.string().min(1).max(EXPRESSION_MAX) }),
   ]),
 });
 
@@ -516,21 +538,21 @@ export const RepeatActionSchema: z.ZodType<RepeatInput> = z.lazy(() =>
     repeat: z.union([
       z.object({
         count: z.number().int().min(1).max(10_000),
-        sequence: z.array(ActionSchema).min(1),
+        sequence: z.array(ActionSchema).min(1).max(LIST_MAX),
       }),
       z.object({
-        for_each: z.string().min(1),
-        sequence: z.array(ActionSchema).min(1),
+        for_each: z.string().min(1).max(EXPRESSION_MAX),
+        sequence: z.array(ActionSchema).min(1).max(LIST_MAX),
       }),
       z.object({
-        while: z.string().min(1),
+        while: z.string().min(1).max(EXPRESSION_MAX),
         max_iterations: z.number().int().min(1).max(10_000).optional(),
-        sequence: z.array(ActionSchema).min(1),
+        sequence: z.array(ActionSchema).min(1).max(LIST_MAX),
       }),
       z.object({
-        until: z.string().min(1),
+        until: z.string().min(1).max(EXPRESSION_MAX),
         max_iterations: z.number().int().min(1).max(10_000).optional(),
-        sequence: z.array(ActionSchema).min(1),
+        sequence: z.array(ActionSchema).min(1).max(LIST_MAX),
       }),
     ]),
   }),
@@ -568,7 +590,7 @@ export const ConditionGuardActionSchema: z.ZodType<ConditionGuardInput> = z.lazy
 export const StopActionSchema = z.object({
   ...ActionBase,
   stop: z.object({
-    reason: z.string().optional(),
+    reason: z.string().max(TEXT_MAX).optional(),
     error: z.boolean().default(false),
   }),
 });
@@ -587,7 +609,7 @@ export const StopActionSchema = z.object({
 export const SequenceActionSchema: z.ZodType<SequenceInput> = z.lazy(() =>
   z.object({
     ...ActionBase,
-    sequence: z.array(ActionSchema).min(1),
+    sequence: z.array(ActionSchema).min(1).max(LIST_MAX),
   }),
 );
 
@@ -601,9 +623,10 @@ export const SequenceActionSchema: z.ZodType<SequenceInput> = z.lazy(() =>
 export const WaitForTriggerActionSchema = z.object({
   ...ActionBase,
   wait_for_trigger: z.object({
-    event: z.string().min(1),
+    event: z.string().min(1).max(REF_MAX),
     filter: z
       .string()
+      .max(EXPRESSION_MAX)
       .optional()
       .describe(
         "Optional bare expression (no {{ }}) returning truthy/falsy. Gates which incoming events resume the run.",
@@ -614,7 +637,7 @@ export const WaitForTriggerActionSchema = z.object({
       .min(1)
       .max(60 * 60 * 24 * 30) // 30 days
       .optional(),
-    context_key: z.string().optional(),
+    context_key: z.string().max(REF_MAX).optional(),
   }),
 });
 
@@ -722,13 +745,13 @@ export const AutomationDefinitionSchema = z.object({
   /** Operator-visible name. */
   name: z.string().min(1).max(200),
   /** Optional description for the UI / docs. */
-  description: z.string().optional(),
+  description: z.string().max(TEXT_MAX).optional(),
   /** Entry points. At least one required. */
-  triggers: z.array(TriggerSchema).min(1),
+  triggers: z.array(TriggerSchema).min(1).max(50),
   /** Pre-run gate conditions. All must pass for the actions to run. */
-  conditions: z.array(ConditionSchema).default([]),
+  conditions: z.array(ConditionSchema).max(LIST_MAX).default([]),
   /** Ordered list of actions. */
-  actions: z.array(ActionSchema).default([]),
+  actions: z.array(ActionSchema).max(LIST_MAX).default([]),
   /** Concurrency mode. */
   mode: AutomationModeSchema,
   /** Scope the concurrency mode is evaluated over (per-automation vs per-context-key). */
@@ -752,7 +775,7 @@ export const AutomationDefinitionSchema = z.object({
    * pre-evaluation batch query cheap.
    */
   uses_state: z
-    .array(z.string().min(1))
+    .array(z.string().min(1).max(REF_MAX))
     .max(50)
     .optional()
     .describe(
