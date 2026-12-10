@@ -1110,6 +1110,9 @@
     "core/drizzle-helper": {
       "name": "@checkstack/drizzle-helper",
       "version": "0.0.6",
+      "bin": {
+        "checkstack-migrate-generate": "./src/migrate-generate.ts",
+      },
       "devDependencies": {
         "@checkstack/tsconfig": "workspace:*",
         "typescript": "^5.0.0",
@@ -2289,6 +2292,7 @@
         "zod": "^4.0.0",
       },
       "devDependencies": {
+        "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "drizzle-kit": "^0.31.10",
@@ -2345,6 +2349,7 @@
         "zod": "^4.0.0",
       },
       "devDependencies": {
+        "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "drizzle-kit": "^0.31.10",
@@ -3805,6 +3810,7 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
+        "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",

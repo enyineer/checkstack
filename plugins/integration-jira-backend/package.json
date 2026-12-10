@@ -11,7 +11,7 @@
   },
   "scripts": {
     "typecheck": "tsgo -b",
-    "generate": "drizzle-kit generate",
+    "generate": "checkstack-migrate-generate",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0",
     "test": "bun test",
@@ -31,12 +31,13 @@
     "@checkstack/automation-common": "workspace:*"
   },
   "devDependencies": {
-    "@types/bun": "^1.0.0",
-    "typescript": "^5.0.0",
-    "@checkstack/tsconfig": "workspace:*",
+    "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/scripts": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
-    "drizzle-kit": "^0.31.10"
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.0.0",
+    "drizzle-kit": "^0.31.10",
+    "typescript": "^5.0.0"
   },
   "description": "Checkstack integration-jira-backend plugin",
   "author": {

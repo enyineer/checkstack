@@ -17,6 +17,9 @@
       "path": "../../core/common"
     },
     {
+      "path": "../../core/drizzle-helper"
+    },
+    {
       "path": "../../core/integration-backend"
     },
     {

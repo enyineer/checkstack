@@ -26,7 +26,7 @@
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0",
     "test": "bun test",
-    "generate": "drizzle-kit generate"
+    "generate": "checkstack-migrate-generate"
   },
   "dependencies": {
     "@checkstack/auth-common": "workspace:*",
