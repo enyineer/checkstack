@@ -19,7 +19,7 @@
  *   - CHECKSTACK_DEV_PERSONA: the default persona.
  *
  * The database is, in order: the one you configured (`--db-url` /
- * `DATABASE_URL`, an error if unreachable), a local Postgres on :5432, or an
+ * `DATABASE_URL`, an error if unreachable) or, when none is configured, an
  * embedded Postgres in `.checkstack/dev-db` (see `dev-database.ts`).
  *
  * On every save under the plugin's `src/` (any file), we kill the child
@@ -261,10 +261,10 @@ Options:
   --no-watch              Disable file watching / auto-restart
   --help, -h              Show this message
 
-Database: with no --db-url / DATABASE_URL the dev server uses a Postgres
-listening on localhost:5432 if there is one (for example the docker one
-below), and otherwise starts an embedded Postgres 16 with its data in
-./.checkstack/dev-db (git-ignored). Nothing to install.
+Database: with no --db-url / DATABASE_URL the dev server starts an
+embedded Postgres 16 with its data in ./.checkstack/dev-db (git-ignored).
+Nothing to install. To use a local container instead, start it and pass
+--db-url postgresql://checkstack:checkstack@localhost:5432/checkstack:
 
   docker run --name checkstack-dev-pg -d -p 5432:5432 \
     -e POSTGRES_USER=checkstack -e POSTGRES_PASSWORD=checkstack \

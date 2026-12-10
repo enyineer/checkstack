@@ -41,11 +41,10 @@ in well under a second for a single plugin, so the loop stays tight.
 
 1. **Bun installed locally** (`curl -fsSL https://bun.sh/install | bash`).
 2. **Nothing else for the database.** With no `--db-url` and no
-   `DATABASE_URL`, the dev server uses a Postgres on `localhost:5432` if one
-   answers, and otherwise starts an embedded Postgres 16 with its data in
-   `./.checkstack/dev-db` (it prints the path, and git-ignores the folder).
-   See [Which database it uses](#which-database-it-uses). If you prefer a
-   container, the smallest setup is:
+   `DATABASE_URL`, the dev server starts an embedded Postgres 16 with its
+   data in `./.checkstack/dev-db` (it prints the path, and git-ignores the
+   folder). See [Which database it uses](#which-database-it-uses). If you
+   prefer a container, the smallest setup is:
 
    ```bash
    docker run --name checkstack-dev-pg -d -p 5432:5432 \
@@ -55,8 +54,8 @@ in well under a second for a single plugin, so the loop stays tight.
      postgres:16-alpine
    ```
 
-   To point at a different Postgres, pass `--db-url` or set
-   `DATABASE_URL`.
+   Then point the dev server at it with `--db-url` or `DATABASE_URL`
+   (`postgresql://checkstack:checkstack@localhost:5432/checkstack`).
 
 3. **A valid plugin `package.json`.** The dev server validates the same
    `installPackageMetadataSchema` the runtime install pipeline uses, so
@@ -345,24 +344,26 @@ binary is on the local `node_modules/.bin` path, so `bun run dev --
 
 ## Which database it uses
 
-The dev server picks the database in this order and prints the choice at
+The dev server picks the database like this and prints the choice at
 startup:
 
 1. **Configured** (`--db-url` or `DATABASE_URL`): used as given. If nothing
    answers there, the dev server exits with an error. It never swaps a
    configured database for another one, because you asked for that data.
-2. **Local**: nothing configured, but a Postgres accepts connections on
-   `localhost:5432` (the Docker one-liner above). It is used with the
-   default `checkstack` credentials.
-3. **Embedded**: nothing configured and nothing local. A real Postgres 16
+2. **Embedded**: nothing configured. A real Postgres 16
    (the same major version as the production image) starts inside the dev
    server, bound to `127.0.0.1` on a free port, with its data in
    `./.checkstack/dev-db`. The folder carries its own `.gitignore`. The data
    survives restarts; delete the folder to start fresh.
 
+The dev server never uses a Postgres just because one answers on
+`localhost:5432`: that may be your main Checkstack dev database or another
+project's, and the dev server runs migrations and seeds personas into the
+database it uses. To use a local Postgres, configure it.
+
 ```text
 $ bun run dev
-🗄 Database: embedded Postgres (no DATABASE_URL and no Postgres on localhost:5432), data in /work/widget/.checkstack/dev-db
+🗄 Database: embedded Postgres (no --db-url or DATABASE_URL configured), data in /work/widget/.checkstack/dev-db
 👤 Persona: admin (every access rule (the default))
 ```
 
@@ -499,9 +500,9 @@ Pass `--port 4000` or set `PORT=4000` in your environment.
 
 **Postgres connection refused**
 
-The dev server expects Postgres on `localhost:5432`. Either start the
-Docker container above or pass `--db-url` pointing at a reachable
-instance.
+The Postgres you configured with `--db-url` or `DATABASE_URL` is not
+reachable. Start it (for example the Docker container above), fix the URL,
+or unset both to use the embedded Postgres.
 
 **`Plugin package.json failed install-time validation`**
 

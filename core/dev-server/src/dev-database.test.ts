@@ -1,7 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import net from "node:net";
 import {
-  DEFAULT_LOCAL_DATABASE_URL,
   postgresEndpoint,
   probeTcp,
   redactDatabaseUrl,
@@ -50,23 +49,18 @@ describe("selectDevDatabase", () => {
     expect(selection.kind).toBe("error");
   });
 
-  it("uses the conventional local Postgres when nothing is configured and it answers", async () => {
-    const selection = await selectDevDatabase({
-      configuredUrl: undefined,
-      forceEmbedded: false,
-      probe: async ({ url }) => url === DEFAULT_LOCAL_DATABASE_URL,
-    });
-    expect(selection).toEqual({ kind: "local", url: DEFAULT_LOCAL_DATABASE_URL });
-  });
-
-  it("falls back to the embedded Postgres when nothing is configured and nothing answers", async () => {
+  it("starts the embedded Postgres when nothing is configured, even if a Postgres answers on localhost:5432", async () => {
+    // A Postgres on the default port may be the main dev database or another
+    // project's: never migrate or seed into it unless it is configured.
+    const probe = mock(reachable);
     expect(
       await selectDevDatabase({
         configuredUrl: undefined,
         forceEmbedded: false,
-        probe: unreachable,
+        probe,
       }),
-    ).toEqual({ kind: "embedded", reason: "no-local-postgres" });
+    ).toEqual({ kind: "embedded", reason: "not-configured" });
+    expect(probe).not.toHaveBeenCalled();
   });
 
   it("--embedded-db forces the embedded Postgres without probing", async () => {
@@ -134,7 +128,7 @@ describe("resolveDevDatabase", () => {
   it("starts the embedded Postgres in the data dir and says where the data is", async () => {
     const startEmbedded = mock(async () => handle);
     const resolved = await resolveDevDatabase({
-      selection: { kind: "embedded", reason: "no-local-postgres" },
+      selection: { kind: "embedded", reason: "not-configured" },
       dataDir: "/plugin/.checkstack/dev-db",
       startEmbedded,
     });

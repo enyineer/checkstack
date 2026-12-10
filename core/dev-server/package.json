@@ -1,7 +1,7 @@
 {
   "name": "@checkstack/dev-server",
   "version": "2.2.13",
-  "description": "Local Checkstack dev server for plugin authors. Spawns the platform backend with the cwd plugin loaded, runs Vite for the frontend, and reloads on save. Used as a devDependency in plugin repos (run via `bun run dev` → `checkstack-dev`).",
+  "description": "Local Checkstack dev server for plugin authors. Spawns the platform backend with the cwd plugin loaded, runs Vite for the frontend, and reloads on save. Used as a devDependency in plugin repos (run via `bun run dev` \u2192 `checkstack-dev`).",
   "license": "Elastic-2.0",
   "type": "module",
   "checkstack": {
@@ -32,8 +32,10 @@
   "peerDependencies": {
     "@checkstack/auth-backend": "*",
     "@checkstack/backend": "*",
+    "@checkstack/cache-memory-backend": "*",
     "@checkstack/frontend": "*",
     "@checkstack/notification-backend": "*",
+    "@checkstack/queue-memory-backend": "*",
     "@checkstack/ui": "*"
   },
   "peerDependenciesMeta": {
@@ -43,10 +45,16 @@
     "@checkstack/backend": {
       "optional": true
     },
+    "@checkstack/cache-memory-backend": {
+      "optional": true
+    },
     "@checkstack/frontend": {
       "optional": true
     },
     "@checkstack/notification-backend": {
+      "optional": true
+    },
+    "@checkstack/queue-memory-backend": {
       "optional": true
     },
     "@checkstack/ui": {

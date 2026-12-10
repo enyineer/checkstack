@@ -8,29 +8,29 @@
  *      is unreachable that is an ERROR. A configured database is never
  *      silently swapped for another one, because the author asked for that
  *      exact data.
- *   2. Nothing is configured and the conventional local Postgres
- *      (`localhost:5432`, the docker one from the docs) is reachable: use it.
- *   3. Nothing is configured and nothing is reachable: start an EMBEDDED
- *      Postgres with its data in a project-local directory.
+ *   2. Nothing is configured: start an EMBEDDED Postgres with its data in a
+ *      project-local directory.
  *
- * `--embedded-db` forces case 3 (and conflicts with a configured URL).
+ * There is deliberately NO "use whatever answers on localhost:5432" step: a
+ * Postgres there may be the main Checkstack dev database or another
+ * project's, and the dev server migrates and seeds personas into the
+ * database it runs against. Point it at a local Postgres explicitly with
+ * `--db-url` / `DATABASE_URL`.
+ *
+ * `--embedded-db` makes the choice explicit (and conflicts with a configured
+ * URL).
  */
 import net from "node:net";
 import path from "node:path";
 import fs from "node:fs";
 import { extractErrorMessage } from "@checkstack/common";
 
-/** The URL the docs' `docker run` one-liner serves. */
-export const DEFAULT_LOCAL_DATABASE_URL =
-  "postgresql://checkstack:checkstack@localhost:5432/checkstack";
-
 /** Where the embedded Postgres keeps its data, relative to the plugin. */
 export const EMBEDDED_DB_RELATIVE_DIR = path.join(".checkstack", "dev-db");
 
 export type DevDatabaseSelection =
   | { kind: "configured"; url: string }
-  | { kind: "local"; url: string }
-  | { kind: "embedded"; reason: "forced" | "no-local-postgres" }
+  | { kind: "embedded"; reason: "forced" | "not-configured" }
   | { kind: "error"; message: string };
 
 /** Host and port of a Postgres URL, or `undefined` when it does not parse. */
@@ -102,10 +102,7 @@ export async function selectDevDatabase({
     };
   }
 
-  if (await probe({ url: DEFAULT_LOCAL_DATABASE_URL })) {
-    return { kind: "local", url: DEFAULT_LOCAL_DATABASE_URL };
-  }
-  return { kind: "embedded", reason: "no-local-postgres" };
+  return { kind: "embedded", reason: "not-configured" };
 }
 
 /** TCP probe: does anything accept connections at the URL's host and port? */
@@ -169,18 +166,12 @@ export async function resolveDevDatabase({
         description: `Postgres at ${redactDatabaseUrl({ url: selection.url })}`,
       };
     }
-    case "local": {
-      return {
-        url: selection.url,
-        description: `local Postgres at ${redactDatabaseUrl({ url: selection.url })} (nothing configured)`,
-      };
-    }
     case "embedded": {
       const embedded = await startEmbedded({ dataDir });
       const why =
         selection.reason === "forced"
           ? "--embedded-db"
-          : "no DATABASE_URL and no Postgres on localhost:5432";
+          : "no --db-url or DATABASE_URL configured";
       return {
         url: embedded.url,
         embedded,
