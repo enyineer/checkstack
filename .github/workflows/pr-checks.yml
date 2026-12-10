@@ -417,7 +417,9 @@ jobs:
   storybook:
     name: Storybook
     needs: [security_deps]
-    runs-on: ubuntu-latest
+    # Pinned: Playwright's --with-deps installer does not support Ubuntu 26.04
+    # yet, and ubuntu-latest has started to land jobs there.
+    runs-on: ubuntu-24.04
     env:
       OUT: /tmp/storybook-output.txt
     steps:
@@ -453,7 +455,9 @@ jobs:
   integration:
     name: Integration
     needs: [security_deps]
-    runs-on: ubuntu-latest
+    # Pinned: Playwright's --with-deps installer does not support Ubuntu 26.04
+    # yet, and ubuntu-latest has started to land jobs there.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
@@ -666,7 +670,9 @@ jobs:
   e2e:
     name: E2E
     needs: [e2e_matrix, e2e_build, security_deps]
-    runs-on: ubuntu-latest
+    # Pinned: Playwright's --with-deps installer does not support Ubuntu 26.04
+    # yet, and ubuntu-latest has started to land jobs there.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
