@@ -1,4 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { captureRegistrations } from "./lib/capture-registrations.ts";
+import { captureBuiltins } from "./lib/capture-builtins.ts";
+import baseline from "./registry-id-stability.snapshot.json";
 import { InMemoryCachePlugin } from "../plugins/cache-memory-backend/src/plugin.ts";
 import { RedisCachePlugin } from "../plugins/cache-redis-backend/src/plugin.ts";
 import { InMemoryQueuePlugin } from "../plugins/queue-memory-backend/src/plugin.ts";
@@ -34,5 +39,74 @@ describe("registry and settings id stability", () => {
       update: "setFindabilitySettings",
     });
     expect(queueLagThresholds.id).toBe("queue:lag-thresholds");
+  });
+
+  /**
+   * Every backend plugin, loaded against a recording environment: the ids it
+   * contributes to ANY registry (health-check strategies and collectors,
+   * notification and auth strategies, automation actions and triggers,
+   * integration providers, telemetry sources, status widgets, dashboard data
+   * sources, queue and cache backends, ...) and the config version each carries.
+   * The baseline file was generated from the code BEFORE the registration API
+   * was unified and must never be regenerated to make a failure pass: a
+   * missing id orphans stored rows.
+   */
+  test("every plugin still registers the same ids at the same config versions", async () => {
+    const root = join(import.meta.dir, "..");
+    const captured = await captureRegistrations({ root });
+    if (process.env.REGISTRY_BASELINE_OUT) {
+      writeFileSync(
+        process.env.REGISTRY_BASELINE_OUT,
+        JSON.stringify(
+          {
+            ids: captured.ids,
+            versions: captured.versions,
+            namespaces: captured.namespaces,
+            builtins: await captureBuiltins(),
+          },
+          null,
+          1,
+        ) + "\n",
+      );
+    }
+
+    // Registries the platform seeds itself (no plugin contributes them).
+    expect(await captureBuiltins()).toEqual(baseline.builtins);
+
+    // An explicit `idNamespace` (status-page widgets keep `statuspage.`) is
+    // part of the persisted widget id.
+    expect(captured.namespaces).toEqual(baseline.namespaces);
+
+    for (const [pluginId, ids] of Object.entries(baseline.ids)) {
+      const current = new Set(captured.ids[pluginId] ?? []);
+      const missing = ids.filter((id) => !current.has(id));
+      expect({ pluginId, missing }).toEqual({ pluginId, missing: [] });
+    }
+
+    // A registry that gained `Versioned` ships it at version 1; everything
+    // that already had a version keeps it.
+    const baselineVersions = baseline.versions as Record<
+      string,
+      Record<string, number>
+    >;
+    for (const [pluginId, byId] of Object.entries(captured.versions)) {
+      for (const [id, version] of Object.entries(byId)) {
+        const before = baselineVersions[pluginId]?.[id];
+        expect({ pluginId, id, version }).toEqual({
+          pluginId,
+          id,
+          version: before ?? 1,
+        });
+      }
+    }
+    for (const [pluginId, byId] of Object.entries(baselineVersions)) {
+      for (const [id, version] of Object.entries(byId)) {
+        expect({ pluginId, id, version: captured.versions[pluginId]?.[id] }).toEqual({
+          pluginId,
+          id,
+          version,
+        });
+      }
+    }
   });
 });

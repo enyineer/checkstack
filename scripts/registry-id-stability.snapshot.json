@@ -1,0 +1,563 @@
+{
+ "ids": {
+  "ai": [
+   "openai-compatible"
+  ],
+  "announcement": [
+   "announcement.dashboard.cards",
+   "announcements"
+  ],
+  "anomaly": [
+   "tuning"
+  ],
+  "api-docs": [
+   "building-integrations"
+  ],
+  "auth": [
+   "designing-roles",
+   "explaining-access"
+  ],
+  "automation": [
+   "building",
+   "debugging",
+   "field-reference"
+  ],
+  "cache": [],
+  "catalog": [
+   "created",
+   "deleted",
+   "investigating-a-system",
+   "system_record",
+   "updated"
+  ],
+  "command": [],
+  "dashboards": [
+   "building-dashboards"
+  ],
+  "dependency": [
+   "created",
+   "deleted",
+   "edge",
+   "impact_propagated",
+   "updated"
+  ],
+  "gitops": [
+   "writing-files"
+  ],
+  "healthcheck": [
+   "assignment",
+   "banner",
+   "check_failed",
+   "groupStatus",
+   "healthcheck.metrics",
+   "healthcheck.status",
+   "onboarding",
+   "systemHealth",
+   "system_degraded",
+   "system_health_changed",
+   "system_healthy",
+   "uptime"
+  ],
+  "incident": [
+   "add_update",
+   "create",
+   "created",
+   "incident",
+   "incidents",
+   "resolve",
+   "resolved",
+   "update_status",
+   "updated"
+  ],
+  "integration": [],
+  "logstream": [
+   "log-pattern-alerts",
+   "logstream",
+   "logstream.logs",
+   "pattern-metric",
+   "pattern-occurrence",
+   "push",
+   "signals",
+   "syslog",
+   "window-metrics"
+  ],
+  "maintenance": [
+   "created",
+   "maintenance",
+   "maintenance.dashboard.upcoming",
+   "updated",
+   "window"
+  ],
+  "metricstream": [
+   "metric-checks",
+   "metric-window",
+   "metricstream",
+   "metricstream.metric",
+   "prometheus-scrape",
+   "push"
+  ],
+  "navigation": [
+   "starring"
+  ],
+  "notification": [
+   "delivered",
+   "delivery-schedule",
+   "failed",
+   "send_result"
+  ],
+  "queue": [],
+  "satellite": [
+   "connected",
+   "disconnected",
+   "heartbeat_lost"
+  ],
+  "script-packages": [],
+  "script-packages-store-postgres": [
+   "postgres"
+  ],
+  "script-packages-store-s3": [],
+  "secrets": [],
+  "secrets-backend-local": [
+   "local"
+  ],
+  "secrets-backend-vault": [
+   "vault"
+  ],
+  "slo": [
+   "achievement.unlocked",
+   "slo.objectives",
+   "weekly.digest"
+  ],
+  "statuspage": [],
+  "telemetry": [],
+  "theme": [],
+  "tips": [
+   "welcome-tour"
+  ],
+  "tracestream": [
+   "operation-latency",
+   "push",
+   "trace-window",
+   "tracestream",
+   "tracestream.traces"
+  ],
+  "triage": [
+   "triage",
+   "triage.acknowledge"
+  ],
+  "usage-reporting": [],
+  "auth-credential": [
+   "credential"
+  ],
+  "auth-github": [
+   "github"
+  ],
+  "auth-ldap": [
+   "ldap"
+  ],
+  "auth-saml": [
+   "saml"
+  ],
+  "cache-memory": [
+   "memory"
+  ],
+  "cache-redis": [
+   "redis"
+  ],
+  "collector-hardware": [
+   "cpu",
+   "disk",
+   "memory"
+  ],
+  "healthcheck-container": [
+   "container",
+   "container-stats",
+   "container-status"
+  ],
+  "healthcheck-dns": [
+   "dns",
+   "lookup"
+  ],
+  "healthcheck-grpc": [
+   "grpc",
+   "health"
+  ],
+  "healthcheck-http": [
+   "http",
+   "request"
+  ],
+  "healthcheck-jenkins": [
+   "build-history",
+   "jenkins",
+   "job-status",
+   "node-health",
+   "queue-info",
+   "server-info"
+  ],
+  "healthcheck-mysql": [
+   "mysql",
+   "query"
+  ],
+  "healthcheck-ping": [
+   "ping"
+  ],
+  "healthcheck-postgres": [
+   "postgres",
+   "query"
+  ],
+  "healthcheck-rcon": [
+   "command",
+   "minecraft-players",
+   "minecraft-server",
+   "rcon",
+   "source-players",
+   "source-status"
+  ],
+  "healthcheck-redis": [
+   "command",
+   "redis"
+  ],
+  "healthcheck-script": [
+   "execute",
+   "inline-script",
+   "script"
+  ],
+  "healthcheck-snmp": [
+   "snmp"
+  ],
+  "healthcheck-ssh": [
+   "command",
+   "ssh"
+  ],
+  "healthcheck-tcp": [
+   "banner",
+   "tcp"
+  ],
+  "healthcheck-tls": [
+   "certificate",
+   "tls"
+  ],
+  "integration-jira": [
+   "add_comment",
+   "create_issue",
+   "issue",
+   "issue_created",
+   "issue_deleted",
+   "issue_lifecycle",
+   "issue_matched",
+   "issue_search",
+   "issue_status_changed",
+   "issue_unmatched",
+   "issue_updated",
+   "jira",
+   "mirror-jira-issues-as-incidents",
+   "search_issues",
+   "transition_issue"
+  ],
+  "integration-script": [
+   "run_script",
+   "run_shell",
+   "script_result",
+   "shell_result"
+  ],
+  "integration-teams": [
+   "message",
+   "post_message",
+   "teams"
+  ],
+  "integration-webex": [
+   "message",
+   "post_message",
+   "webex"
+  ],
+  "integration-webhook": [
+   "delivery",
+   "send"
+  ],
+  "k8s-events": [
+   "k8s-events"
+  ],
+  "notification-backstage": [
+   "backstage"
+  ],
+  "notification-discord": [
+   "discord"
+  ],
+  "notification-gotify": [
+   "gotify"
+  ],
+  "notification-pushover": [
+   "pushover"
+  ],
+  "notification-slack": [
+   "slack"
+  ],
+  "notification-smtp": [
+   "smtp"
+  ],
+  "notification-teams": [
+   "teams"
+  ],
+  "notification-telegram": [
+   "telegram"
+  ],
+  "notification-webex": [
+   "webex"
+  ],
+  "notification-webhook": [
+   "webhook"
+  ],
+  "queue-bullmq": [
+   "bullmq"
+  ],
+  "queue-memory": [
+   "memory"
+  ]
+ },
+ "versions": {
+  "ai": {
+   "openai-compatible": 1
+  },
+  "incident": {
+   "create": 1,
+   "resolve": 1,
+   "add_update": 1,
+   "update_status": 1
+  },
+  "logstream": {
+   "logstream": 1,
+   "window-metrics": 1,
+   "pattern-occurrence": 1,
+   "pattern-metric": 1
+  },
+  "metricstream": {
+   "metricstream": 1,
+   "metric-window": 1
+  },
+  "tracestream": {
+   "tracestream": 1,
+   "trace-window": 1,
+   "operation-latency": 1
+  },
+  "cache-memory": {
+   "memory": 1
+  },
+  "cache-redis": {
+   "redis": 1
+  },
+  "collector-hardware": {
+   "cpu": 1,
+   "memory": 1,
+   "disk": 1
+  },
+  "healthcheck-container": {
+   "container": 1,
+   "container-status": 1,
+   "container-stats": 1
+  },
+  "healthcheck-dns": {
+   "dns": 2,
+   "lookup": 1
+  },
+  "healthcheck-grpc": {
+   "grpc": 2,
+   "health": 1
+  },
+  "healthcheck-http": {
+   "http": 3,
+   "request": 1
+  },
+  "healthcheck-jenkins": {
+   "jenkins": 1,
+   "server-info": 1,
+   "job-status": 1,
+   "build-history": 1,
+   "queue-info": 1,
+   "node-health": 1
+  },
+  "healthcheck-mysql": {
+   "mysql": 2,
+   "query": 1
+  },
+  "healthcheck-ping": {
+   "ping": 1
+  },
+  "healthcheck-postgres": {
+   "postgres": 2,
+   "query": 1
+  },
+  "healthcheck-rcon": {
+   "rcon": 1,
+   "command": 1,
+   "minecraft-players": 1,
+   "minecraft-server": 1,
+   "source-status": 1,
+   "source-players": 1
+  },
+  "healthcheck-redis": {
+   "redis": 2,
+   "command": 1
+  },
+  "healthcheck-script": {
+   "script": 2,
+   "execute": 2,
+   "inline-script": 1
+  },
+  "healthcheck-snmp": {
+   "snmp": 1
+  },
+  "healthcheck-ssh": {
+   "ssh": 1,
+   "command": 1
+  },
+  "healthcheck-tcp": {
+   "tcp": 2,
+   "banner": 1
+  },
+  "healthcheck-tls": {
+   "tls": 2,
+   "certificate": 1
+  },
+  "integration-jira": {
+   "issue_lifecycle": 1,
+   "issue_created": 1,
+   "issue_updated": 1,
+   "issue_matched": 1,
+   "issue_unmatched": 1,
+   "issue_status_changed": 1,
+   "issue_deleted": 1,
+   "jira": 2,
+   "create_issue": 1,
+   "transition_issue": 1,
+   "add_comment": 1,
+   "search_issues": 1
+  },
+  "integration-script": {
+   "run_shell": 2,
+   "run_script": 2
+  },
+  "integration-teams": {
+   "teams": 1,
+   "post_message": 1
+  },
+  "integration-webex": {
+   "webex": 1,
+   "post_message": 1
+  },
+  "integration-webhook": {
+   "send": 1
+  },
+  "notification-backstage": {
+   "backstage": 1
+  },
+  "notification-discord": {
+   "discord": 1
+  },
+  "notification-gotify": {
+   "gotify": 1
+  },
+  "notification-pushover": {
+   "pushover": 1
+  },
+  "notification-slack": {
+   "slack": 1
+  },
+  "notification-smtp": {
+   "smtp": 1
+  },
+  "notification-teams": {
+   "teams": 1
+  },
+  "notification-telegram": {
+   "telegram": 1
+  },
+  "notification-webex": {
+   "webex": 1
+  },
+  "notification-webhook": {
+   "webhook": 1
+  },
+  "queue-bullmq": {
+   "bullmq": 1
+  },
+  "queue-memory": {
+   "memory": 1
+  }
+ },
+ "namespaces": {
+  "healthcheck": {
+   "banner": "statuspage",
+   "systemHealth": "statuspage",
+   "groupStatus": "statuspage",
+   "uptime": "statuspage"
+  },
+  "incident": {
+   "incidents": "statuspage"
+  },
+  "maintenance": {
+   "maintenance": "statuspage"
+  }
+ },
+ "builtins": {
+  "statuspage.content-widgets": [
+   {
+    "id": "statuspage.text"
+   },
+   {
+    "id": "statuspage.heading"
+   },
+   {
+    "id": "statuspage.links"
+   },
+   {
+    "id": "statuspage.image"
+   },
+   {
+    "id": "statuspage.divider"
+   }
+  ],
+  "automation.builtin-triggers": [
+   {
+    "id": "cron",
+    "version": 1
+   },
+   {
+    "id": "interval",
+    "version": 1
+   },
+   {
+    "id": "numeric_state",
+    "version": 1
+   }
+  ],
+  "automation.builtin-actions": [
+   {
+    "id": "log",
+    "version": 1
+   },
+   {
+    "id": "notify_user",
+    "version": 1
+   }
+  ],
+  "telemetry.derive-sources": [
+   {
+    "id": "log-to-metric"
+   },
+   {
+    "id": "log-to-trace"
+   }
+  ],
+  "dashboards.core-home-widgets": [
+   {
+    "id": "dashboard.welcome"
+   },
+   {
+    "id": "dashboard.system-health"
+   },
+   {
+    "id": "dashboard.recent-activity"
+   }
+  ]
+ }
+}
