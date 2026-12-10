@@ -16,7 +16,7 @@ import type { BackendPlugin } from "../../core/backend-api/src/plugin-system";
  * that missed registrations is visible.
  */
 
-const REGISTRATION_METHOD = /^(register\w*|add\w*|contribute)$/;
+const REGISTRATION_METHOD = /^(register\w*|add\w*|contribute|defineEntity)$/;
 /** The property that carries a definition's id, in order of preference. */
 const ID_KEYS = ["id", "qualifiedId", "dataSourceId", "widgetId"] as const;
 
@@ -29,6 +29,11 @@ export interface CapturedRegistrations {
   namespaces: Record<string, Record<string, string>>;
   /** Every definition object a plugin handed to a registration call. */
   definitions: Array<{ pluginId: string; id: string; definition: unknown }>;
+  /**
+   * Every registration call with its method name, whatever the definition
+   * carries as an id (GitOps kinds carry `kind`, entities carry `kind`).
+   */
+  calls: Array<{ pluginId: string; method: string; arg: unknown }>;
   /** Plugins whose init threw inside the harness (message only). */
   initFailures: Record<string, string>;
 }
@@ -113,6 +118,7 @@ export async function captureRegistrations({
     versions: {},
     namespaces: {},
     definitions: [],
+    calls: [],
     initFailures: {},
   };
   // A few plugins read required environment variables at init.
@@ -132,8 +138,26 @@ export async function captureRegistrations({
     const versions: Record<string, number> = {};
     const namespaces: Record<string, string> = {};
     // eslint-disable-next-line unicorn/consistent-function-scoping -- closes over the per-plugin accumulators
-    const record: Recorder = ({ arg }) => {
+    const record: Recorder = ({ method, arg }) => {
+      result.calls.push({ pluginId, method, arg });
       const id = definitionIdOf({ arg });
+      // An entity declares the triggers it drives: they register as triggers
+      // whatever the API that carried them.
+      if (method === "defineEntity") {
+        const triggers = (arg as { triggers?: Record<string, unknown> })
+          ?.triggers;
+        if (triggers && typeof triggers === "object") {
+          for (const triggerId of Object.keys(triggers)) {
+            ids.add(triggerId);
+            result.definitions.push({
+              pluginId,
+              id: triggerId,
+              definition: triggers[triggerId],
+            });
+          }
+        }
+        return;
+      }
       if (id === undefined) return;
       ids.add(id);
       result.definitions.push({ pluginId, id, definition: arg });
