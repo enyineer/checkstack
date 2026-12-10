@@ -1,5 +1,12 @@
-import { describe, it, expect } from "bun:test";
+import { afterEach, describe, it, expect, spyOn } from "bun:test";
 import { slotContextEquals } from "./components/ExtensionSlot";
+import {
+  findUnstableContextKeys,
+  resetUnstableContextWarnings,
+  slotContextUnchanged,
+  warnOnUnstableSlotContext,
+} from "./slot-context";
+import { createSlot } from "./slots";
 
 /**
  * Regression guard for the per-row slot re-render storm: `ExtensionSlot`
@@ -52,5 +59,91 @@ describe("slotContextEquals", () => {
   it("treats NaN as equal to itself and distinguishes +0/-0 (Object.is semantics)", () => {
     expect(slotContextEquals({ v: Number.NaN }, { v: Number.NaN })).toBe(true);
     expect(slotContextEquals({ v: 0 }, { v: -0 })).toBe(false);
+  });
+});
+
+describe("slotContextUnchanged with a contextKey (per-row slots)", () => {
+  type Row = { system: { id: string; updatedAt: string }; status?: string };
+  const RowSlot = createSlot<Row>("test.row", {
+    contextKey: ({ system, status }) => [system.id, system.updatedAt, status],
+  });
+
+  it("ignores a rebuilt record object that carries the same key", () => {
+    const prev = { system: { id: "s1", updatedAt: "t1" }, status: "ok" };
+    const next = { system: { id: "s1", updatedAt: "t1" }, status: "ok" };
+    // Shallow equality would call these different (new `system` object)...
+    expect(slotContextEquals(prev, next)).toBe(false);
+    // ...the declared key does not.
+    expect(slotContextUnchanged({ slot: RowSlot, prev, next })).toBe(true);
+  });
+
+  it("re-renders when a key entry changes", () => {
+    const prev = { system: { id: "s1", updatedAt: "t1" }, status: "ok" };
+    expect(
+      slotContextUnchanged({
+        slot: RowSlot,
+        prev,
+        next: { system: { id: "s1", updatedAt: "t2" }, status: "ok" },
+      }),
+    ).toBe(false);
+    expect(
+      slotContextUnchanged({
+        slot: RowSlot,
+        prev,
+        next: { system: prev.system, status: "down" },
+      }),
+    ).toBe(false);
+  });
+
+  it("falls back to shallow equality for a slot without a key", () => {
+    const Plain = createSlot<{ id: string }>("test.plain");
+    expect(
+      slotContextUnchanged({ slot: Plain, prev: { id: "a" }, next: { id: "a" } }),
+    ).toBe(true);
+    expect(
+      slotContextUnchanged({ slot: Plain, prev: { id: "a" }, next: { id: "b" } }),
+    ).toBe(false);
+  });
+});
+
+describe("unstable context detection (development warning)", () => {
+  afterEach(() => resetUnstableContextWarnings());
+
+  it("flags a rebuilt but deeply equal array or object", () => {
+    expect(
+      findUnstableContextKeys({
+        prev: { ids: ["a", "b"], row: { id: "a" }, name: "x" },
+        next: { ids: ["a", "b"], row: { id: "a" }, name: "x" },
+      }),
+    ).toEqual(["ids", "row"]);
+  });
+
+  it("does not flag stable references, changed content, primitives or functions", () => {
+    const ids = ["a"];
+    expect(
+      findUnstableContextKeys({
+        prev: { ids, n: 1, run: () => {} },
+        next: { ids, n: 1, run: () => {} },
+      }),
+    ).toEqual([]);
+    expect(
+      findUnstableContextKeys({ prev: { ids: ["a"] }, next: { ids: ["b"] } }),
+    ).toEqual([]);
+    expect(findUnstableContextKeys({ prev: undefined, next: { a: [1] } })).toEqual([]);
+  });
+
+  it("warns once per slot, and never for a slot with a contextKey", () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    const Slot = createSlot<{ ids: string[] }>("test.unstable");
+    const Keyed = createSlot<{ ids: string[] }>("test.unstable-keyed", {
+      contextKey: ({ ids }) => [ids.length],
+    });
+    for (let render = 0; render < 3; render += 1) {
+      warnOnUnstableSlotContext({ slot: Slot, prev: { ids: ["a"] }, next: { ids: ["a"] } });
+      warnOnUnstableSlotContext({ slot: Keyed, prev: { ids: ["a"] }, next: { ids: ["a"] } });
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain("test.unstable");
+    warn.mockRestore();
   });
 });

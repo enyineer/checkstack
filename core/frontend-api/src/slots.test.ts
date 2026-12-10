@@ -1,7 +1,7 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { createSlot, SlotDefinition } from "./slots";
 import { pluginRegistry } from "./plugin-registry";
-import { createFrontendPlugin } from "./plugin";
+import { createFrontendPlugin, createSlotExtension } from "./plugin";
 
 describe("createSlot", () => {
   test("creates a slot definition with the correct id", () => {
@@ -54,11 +54,10 @@ describe("Cross-Plugin Slot Usage", () => {
     const pluginB = createFrontendPlugin({
       metadata: { pluginId: "plugin-b" },
       extensions: [
-        {
+        createSlotExtension(PluginASlot, {
           id: "plugin-b.extension-for-plugin-a",
-          slot: PluginASlot, // Using the SlotDefinition directly
           component: MockComponent,
-        },
+        }),
       ],
     });
 
@@ -78,22 +77,20 @@ describe("Cross-Plugin Slot Usage", () => {
     const pluginB = createFrontendPlugin({
       metadata: { pluginId: "plugin-b" },
       extensions: [
-        {
+        createSlotExtension(PluginASlot, {
           id: "plugin-b.extension",
-          slot: PluginASlot,
           component: MockComponentB,
-        },
+        }),
       ],
     });
 
     const pluginC = createFrontendPlugin({
       metadata: { pluginId: "plugin-c" },
       extensions: [
-        {
+        createSlotExtension(PluginASlot, {
           id: "plugin-c.extension",
-          slot: PluginASlot,
           component: MockComponentC,
-        },
+        }),
       ],
     });
 
@@ -110,11 +107,10 @@ describe("Cross-Plugin Slot Usage", () => {
     const pluginB = createFrontendPlugin({
       metadata: { pluginId: "plugin-b" },
       extensions: [
-        {
+        createSlotExtension(PluginASlot, {
           id: "plugin-b.extension",
-          slot: PluginASlot,
           component: MockComponent,
-        },
+        }),
       ],
     });
 
@@ -136,22 +132,20 @@ describe("Cross-Plugin Slot Usage", () => {
     const pluginB = createFrontendPlugin({
       metadata: { pluginId: "plugin-b" },
       extensions: [
-        {
+        createSlotExtension(slot1, {
           id: "plugin-b.ext1",
-          slot: slot1,
           component: MockComponent,
-        },
+        }),
       ],
     });
 
     const pluginC = createFrontendPlugin({
       metadata: { pluginId: "plugin-c" },
       extensions: [
-        {
+        createSlotExtension(slot2, {
           id: "plugin-c.ext2",
-          slot: slot2,
           component: MockComponent,
-        },
+        }),
       ],
     });
 
@@ -205,7 +199,9 @@ describe("slot extension list identity", () => {
   const pluginWith = ({ pluginId }: { pluginId: string }) =>
     createFrontendPlugin({
       metadata: { pluginId },
-      extensions: [{ id: `${pluginId}.ext`, slot: IdentitySlot, component: Mock }],
+      extensions: [
+        createSlotExtension(IdentitySlot, { id: `${pluginId}.ext`, component: Mock }),
+      ],
     });
 
   beforeEach(() => pluginRegistry.reset());
