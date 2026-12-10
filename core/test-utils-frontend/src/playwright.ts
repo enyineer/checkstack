@@ -20,8 +20,8 @@
  *
  * ## Personas
  *
- * `test` carries a `persona` option (default `admin`): the browser context is
- * signed in as that dev persona before the first navigation, through the real
+ * `test` carries a `persona` option (unset by default): when set, the browser
+ * context is signed in as that dev persona before the first navigation, through the real
  * dev-auth path (the persona cookie of `checkstack-dev`). Switch mid-test with
  * `asPersona`, and assert who can open which page with `expectRoutePersonas`.
  */
@@ -36,7 +36,6 @@ import {
   type PlaywrightTestConfig,
 } from "@playwright/test";
 import {
-  DEFAULT_DEV_PERSONA,
   DEV_PERSONAS,
   DEV_PERSONA_COOKIE,
   devPersonaSchema,
@@ -185,8 +184,9 @@ export async function asPersona({
 }
 
 /**
- * `test` with a `persona` option: the context is signed in as that persona
- * (default `admin`) before the first navigation.
+ * `test` with a `persona` option: when set, the context is signed in as that
+ * persona before the first navigation. Unset, the context is untouched and
+ * the dev server's own persona applies.
  *
  * ```ts
  * import { test, expect } from "@checkstack/test-utils-frontend/playwright";
@@ -197,12 +197,16 @@ export async function asPersona({
  * });
  * ```
  */
-export const test = baseTest.extend<{ persona: DevPersona }>({
-  persona: [DEFAULT_DEV_PERSONA, { option: true }],
+export const test = baseTest.extend<{ persona: DevPersona | undefined }>({
+  // No persona by default: the context is left as it is, so the dev server's
+  // own persona (`checkstack-dev --as`, admin unless set) applies, and a suite
+  // that signs in for real (the platform's e2e against a production build) is
+  // not touched. Opt in per describe block with `test.use({ persona })`.
+  persona: [undefined, { option: true }],
   // Playwright's fixture callback is named `provide` (not `use`) so the
   // react-hooks lint rule does not mistake it for a React hook.
   context: async ({ context, persona, baseURL }, provide) => {
-    await setPersonaCookie({ context, persona, baseURL });
+    if (persona) await setPersonaCookie({ context, persona, baseURL });
     await provide(context);
   },
 });

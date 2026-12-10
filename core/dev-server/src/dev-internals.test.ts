@@ -410,6 +410,20 @@ describe("buildBackendChildEnv", () => {
     expect(env.HOME).toBe("/home/test");
   });
 
+  it("points BASE_URL at the frontend origin when it serves a frontend", () => {
+    // CORS and the auth trusted origin derive from BASE_URL, so a custom
+    // --frontend-port must be the app origin or the browser is refused.
+    const env = buildBackendChildEnv({
+      args,
+      databaseUrl,
+      parentEnv: {},
+      extraPluginPaths: [],
+      servesFrontend: true,
+    });
+    expect(env.BASE_URL).toBe("http://localhost:5174");
+    expect(env.INTERNAL_URL).toBe("http://localhost:4001");
+  });
+
   it("respects parent BASE_URL / AUTH_SECRET / NODE_ENV when set", () => {
     const env = buildBackendChildEnv({
       args,

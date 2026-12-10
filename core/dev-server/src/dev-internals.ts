@@ -262,12 +262,19 @@ export function buildBackendChildEnv({
   databaseUrl,
   parentEnv,
   extraPluginPaths,
+  servesFrontend = false,
 }: {
   args: DevArgs;
   /** The Postgres URL chosen by `selectDevDatabase` (configured or embedded). */
   databaseUrl: string;
   parentEnv: Record<string, string | undefined>;
   extraPluginPaths: string[];
+  /**
+   * The dev server also runs the Vite frontend. `BASE_URL` is the origin the
+   * user opens (CORS and the auth trusted origin are derived from it), so it
+   * is the frontend's origin then, not the backend's.
+   */
+  servesFrontend?: boolean;
 }): Record<string, string | undefined> {
   return {
     ...parentEnv,
@@ -277,7 +284,9 @@ export function buildBackendChildEnv({
     [DEV_PERSONA_ENV]: args.persona,
     PORT: String(args.port),
     DATABASE_URL: databaseUrl,
-    BASE_URL: parentEnv.BASE_URL ?? `http://localhost:${args.port}`,
+    BASE_URL:
+      parentEnv.BASE_URL ??
+      `http://localhost:${servesFrontend ? args.frontendPort : args.port}`,
     // Backend-to-backend calls (the platform's RPC client, which the auth
     // path of every non-admin persona uses) default to port 3000. Point them
     // at THIS instance so `--port` works and another instance is never hit.

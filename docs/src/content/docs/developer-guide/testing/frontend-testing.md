@@ -171,7 +171,7 @@ The Viewer role of an instance is its `view` capability preset. With the default
 
 ### Playwright fixtures
 
-`@checkstack/test-utils-frontend/playwright` extends Playwright's `test` with a `persona` option (default `admin`). The browser context is signed in as that persona before the first navigation by setting the dev persona cookie, the one the dev server's persona switcher sets, so the request is authorized by the real backend. Playwright is an optional peer dependency and lives in this separate entry point, so unit tests never load it.
+`@checkstack/test-utils-frontend/playwright` extends Playwright's `test` with a `persona` option. When you set it, the browser context is signed in as that persona before the first navigation by setting the dev persona cookie, the one the dev server's persona switcher sets, so the request is authorized by the real backend. Left unset, the context is untouched and the dev server's own persona (`checkstack-dev --as`, admin by default) applies. Playwright is an optional peer dependency and lives in this separate entry point, so unit tests never load it.
 
 ```typescript
 // e2e/personas.e2e.ts

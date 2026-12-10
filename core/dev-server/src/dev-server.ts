@@ -144,6 +144,7 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
     databaseUrl: database.url,
     parentEnv: process.env,
     extraPluginPaths: corePluginDeps.map((d) => d.modulePath),
+    servesFrontend: shouldSpawnFrontend(pkg),
   });
 
   // 5. Wire the backend lifecycle (spawn → restart → shutdown)
