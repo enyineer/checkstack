@@ -50,7 +50,7 @@ Stay on the **Providers** tab.
    - **Target** - either `org` (for an org-wide scan) or `owner/repo` (for a single repository). For the walkthrough, use `owner/repo`, for example `acme/checkstack-gitops`.
    - **Path pattern** - leave the default `.checkstack/**/*.yaml`.
    - **Base URL** - leave empty for github.com or gitlab.com; set it to your enterprise instance's API URL otherwise.
-   - **Auth Token** - paste the token you minted in step 2.
+   - **Auth token** - paste the token you minted in step 2.
    - **Sync interval (seconds)** - how often the reconciler polls for changes. `300` (5 minutes) is a sensible default.
    - **Deletion policy** - `orphan` keeps the entity in Checkstack if its YAML file is deleted (safe default). `auto` deletes it.
 3. Click **Add provider**.

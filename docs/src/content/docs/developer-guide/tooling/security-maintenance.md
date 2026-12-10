@@ -110,8 +110,7 @@ operators. The remediator therefore writes a changeset at
 whose manifest it range-bumped. When a round touches only transitive deps (no
 publishable package declares them), it falls back to bumping a single platform
 package (`@checkstack/backend`) so a release still ships the image rebuild that
-carries the override fixes. Per the beta never-major rule, the changeset is
-always a `patch`.
+carries the override fixes. The changeset is always a `patch`.
 
 ## The override-drift check
 

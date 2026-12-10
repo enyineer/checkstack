@@ -48,7 +48,7 @@ Both cards now show their ID first, for example **id: degraded · healthcheck.sy
 2. Fill in:
    - **Title**: `{{ trigger.payload.systemName }} is degraded`. Inside `{{ }}`, start typing `systemName` and pick the suggestion.
    - **Severity**: `major`.
-   - **Affected systems**: click **Add Item**. The row is a system picker. Click **Use a template** on it and enter `{{ trigger.payload.systemId }}`, so the incident is attached to whichever system degraded. (To always use one fixed system, pick it from the list instead.)
+   - **Affected systems**: click **Add item**. The row is a system picker. Click **Use a template** on it and enter `{{ trigger.payload.systemId }}`, so the incident is attached to whichever system degraded. (To always use one fixed system, pick it from the list instead.)
 3. Open **Advanced** and set the step's **Id** to `open_incident`.
 
 The card now reads **Create incident · create → artifacts.open_incident**. That is where the incident this step creates can be read from, in this run and in later runs for the same system.

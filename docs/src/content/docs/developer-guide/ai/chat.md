@@ -58,7 +58,7 @@ buildDecisionNote({ decision, toolName, summary }); // the ephemeral, server-der
 
 ## The Assistant panel sends the current page
 
-The assistant has two views of the same conversations. The **Assistant panel** is a right-hand panel the top bar's Assistant toggle (or `Ctrl+J` / `Cmd+J`) opens beside any page; it is the `ai-frontend` filler of the shell's `ShellRightPanelSlot`. The **full view** at `/assistant` adds the conversation list. "Open full view" in the panel continues the open conversation there (`/assistant?conversation=<id>`), and the panel remembers its conversation for the browser tab.
+The assistant has two views of the same conversations. The **Assistant panel** is a right-hand panel the top bar's Assistant toggle (or `Ctrl+J` / `Cmd+J`) opens beside any page; it is the `ai-frontend` filler of the shell's `ShellRightPanelSlot`. The **full view** at `/assistant` adds the conversation list. "Open full view" in the panel continues the open conversation there (`/assistant?conversation=<id>`), and the panel remembers its conversation for the browser tab. The panel stays open while the user navigates, until they close it.
 
 Both views render the same `AssistantConversation` component. The panel adds one thing: every user turn carries a `pageContext`, built from the shell's `usePageContext()`, so "is anything wrong here?" works without naming the system. A chip above the composer names the page ("Asking about checkout-api"), and the user can turn the page off for the rest of the session.
 

@@ -7,13 +7,13 @@ The welcome tour shows you what you can do in Checkstack, in a few short chapter
 
 ## Where it appears
 
-- **Home.** The first time you sign in, a **Welcome to Checkstack** card on Home offers three to six chapters picked for you. Choose **Show me** on one, **Take the full tour** for all of them, or **Not now**. The card never blocks the page, and **Not now** tucks the tour into the Help menu.
-- **Help menu.** Open the account menu, then Help, then **Tour: what you can do**. It lists every chapter you can use, with new ones marked.
+- **Home.** The first time you sign in, a **Welcome to Checkstack** card on Home offers three to six chapters picked for you. Choose **Show me** on one, **Take the full tour** for all of them, or **Not now**. The card never blocks the page, and **Not now** tucks the tour into the account menu.
+- **Account menu.** Open the account menu (your avatar), then **Help > Open the tour**. The tour panel lists every chapter you can use, with new ones marked.
 - **The assistant.** Ask "what can I do here?" or "show me how incidents work". The assistant answers from the same chapters and gives you a link that opens the tour at that chapter.
 
 ## The tour panel
 
-A chapter opens in a panel beside the page, not over it, so it stays open while you click around.
+A chapter opens in a panel beside the page, not over it, so it stays open while you click around. It also stays open when you go to another page, until you close it.
 
 1. Each **step** explains one thing in plain words.
 2. **Show me where** puts a ring around the real button or menu entry. The ring is a still outline if your device or system setting prefers reduced motion.
@@ -40,7 +40,7 @@ For each chapter choose **Show me**, **Later** (ask again in about three days) o
 
 ## Starting over
 
-**Show tips again** in the Help menu restores dismissed tips and restarts the tour, so the welcome card and prompts come back. The tips themselves are separate: the small lightbulbs next to buttons explain a feature where you use it, and they follow the same rule. A tip that suggests an action is shown only to people who can do it.
+**Show tips again** on **Settings > Personal > Appearance** (under **Tips**) restores dismissed tips and restarts the tour, so the welcome card and prompts come back. The same section explains the two hints you see in the app: a lightbulb opens a short explanation of a concept, and hovering a control shows a tooltip about what it does. The lightbulbs next to buttons explain a feature where you use it, and they follow the same rule. A tip that suggests an action is shown only to people who can do it.
 
 ## For administrators
 

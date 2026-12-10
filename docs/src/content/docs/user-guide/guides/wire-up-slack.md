@@ -28,7 +28,7 @@ In Slack, mint an incoming webhook for the channel that should receive notificat
 
 Each user configures their own webhook from their notification settings:
 
-1. Open the account menu (your avatar at the right of the top bar) and click **Notification preferences**. This opens **Settings > Personal > Notifications** (`/settings/notifications`).
+1. Open the account menu (your avatar at the right of the top bar), click **Settings** and choose **Notifications** under **Personal** (`/settings/notifications`).
 2. On the **Your channels** tab, find the **Slack** card (it shows a **Setup required** badge until your webhook is saved) and expand it with the chevron button at its right.
 3. Paste the webhook URL into the **Webhook URL** field.
 4. Click **Save settings**.

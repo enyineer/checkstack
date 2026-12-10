@@ -169,7 +169,7 @@ async function callRpc<T>(
 
 // Usage examples
 const systems = await callRpc("catalog", "listSystems");
-const health = await callRpc("healthcheck", "getHealthChecks");
+const health = await callRpc("healthcheck", "getConfigurations");
 ```
 
 ### Batching multiple calls
@@ -223,9 +223,9 @@ Each plugin exposes its procedures at both `/api/{pluginId}/` (oRPC wire format)
 | Plugin | oRPC mount | REST mount | Example procedures |
 |--------|------------|------------|-------------------|
 | `catalog` | `/api/catalog/` | `/rest/catalog/...` | `listSystems`, `listGroups` |
-| `healthcheck` | `/api/healthcheck/` | `/rest/healthcheck/...` | `getHealthChecks`, `getHistory` |
-| `maintenance` | `/api/maintenance/` | `/rest/maintenance/...` | `getWindows`, `scheduleWindow` |
-| `incident` | `/api/incident/` | `/rest/incident/...` | `getIncidents`, `createIncident` |
+| `healthcheck` | `/api/healthcheck/` | `/rest/healthcheck/...` | `getConfigurations`, `getHistory` |
+| `maintenance` | `/api/maintenance/` | `/rest/maintenance/...` | `listMaintenances`, `createMaintenance` |
+| `incident` | `/api/incident/` | `/rest/incident/...` | `listIncidents`, `createIncident` |
 
 > [!NOTE]
 > Available procedures depend on your application's assigned access. Check each plugin's contract definition for the full procedure list and required access.

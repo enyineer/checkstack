@@ -43,7 +43,7 @@ The pairing flow:
 5. The core marks the satellite **online** and starts sending it check execution jobs.
 
 > [!IMPORTANT]
-> Tokens are stored as bcrypt hashes server-side. If a token is lost, you cannot recover it. Rotate the token with the satellite's **Reset token** action in the satellites list; the rotation invalidates the old token and shows a fresh one.
+> Tokens are stored as bcrypt hashes server-side. If a token is lost, you cannot recover it. Rotate the token with the satellite's **Rotate token** action in the satellites list; the rotation invalidates the old token and shows a fresh one.
 
 ## Assigning checks to satellites
 

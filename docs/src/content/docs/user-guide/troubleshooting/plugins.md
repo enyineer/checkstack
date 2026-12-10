@@ -52,20 +52,20 @@ The plugin's `package.json` sets `checkstack.allowInstallScripts: true`. The pla
 
 ### Symptom: "Plugin signature could not be verified"
 
-Reserved for a future signed-plugin flow. Current v1.0 BETA installs do not require signatures, so if you see this you're on a build that has signature enforcement turned on - install from a trusted source that signs releases. There is no signature setting in the settings pages; enforcement comes from the build you run.
+Reserved for a future signed-plugin flow. Current installs do not require signatures, so if you see this you're on a build that has signature enforcement turned on - install from a trusted source that signs releases. There is no signature setting in the settings pages; enforcement comes from the build you run.
 
 ## Version compatibility
 
-Checkstack v1.0 is **BETA**. The platform follows semver and treats every release as potentially containing breaking changes until v1.0 stable.
+Checkstack follows semantic versioning from 1.0. A breaking change to a package is a major bump, and a breaking change to an API contract ships as a new contract version next to the old one.
 
 | Situation | What to do |
 |-----------|------------|
-| Plugin built against a newer core API | Update the core first; plugins generally tolerate newer cores within the same minor. |
+| Plugin built against a newer core API | Update the core first; plugins generally tolerate newer cores within the same major version. |
 | Plugin built against a much older core | Update the plugin. Plugins built for pre-v1.0 cores have no compatibility guarantee. |
 | Bundle install with mixed versions | The pack CLI emits a single bundle manifest with one primary version; if a sibling is mismatched, repack the bundle. |
 
 > [!IMPORTANT]
-> Per the changesets rule, the platform is currently in BETA and only bumps minor versions even for breaking changes (with a BREAKING CHANGES note in the changeset). Treat every minor bump as a potential plugin-compatibility checkpoint and read the changelog before upgrading.
+> A major bump of a package can break plugins built against it. Read the changelog before you upgrade across a major version, and check that your installed plugins list a compatible version.
 
 ## Upgrade behaviour
 

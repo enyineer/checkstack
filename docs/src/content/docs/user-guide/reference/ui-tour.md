@@ -29,7 +29,7 @@ The sidebar is either docked (a list with the open area expanded) or a labelled 
 
 Open **Settings** and the left column shows **Search settings** and the three sections (**Personal**, **Organization**, **Platform**, each labelled with who it is for: you, managers, admins), listing every settings page you can change something on. Organization and Platform pages you can only read are hidden (see [Settings pages](/checkstack/user-guide/reference/settings/)). An **About Checkstack** link sits below the list. Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The search box in the top bar (`Cmd/Ctrl+K`) jumps to any page or command. The user guide opens from **Help > Documentation** in the account menu.
 
-**Starred** and **Recent** sit at the top of the sidebar; systems show their current status before the name, and you can reorder Starred by dragging a row by its handle (or focus the handle, press Space and use the arrow keys). Recent also leads the search palette when you open it. Items you can no longer read disappear from both lists. The top bar holds search, the freshness marker, the **Environment** picker, the time range (on pages that show data over time), the Assistant toggle (only if you may use the assistant; on narrow screens it opens as a sheet), the notification bell and the account menu (Profile, Notification preferences, Appearance, Help, About, Sign out). See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/).
+**Starred** and **Recent** sit at the top of the sidebar; systems show their current status before the name, and you can reorder Starred by dragging a row by its handle (or focus the handle, press Space and use the arrow keys). Recent also leads the search palette when you open it. Items you can no longer read disappear from both lists. The top bar holds search, the freshness marker, the **Environment** picker, the time range (on pages that show data over time), the Assistant toggle (only if you may use the assistant; on narrow screens it opens as a sheet), the notification bell and the account menu (Settings, Help, About Checkstack, Sign out; the header links to your profile). See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/).
 
 Each feature has a single entry and a single page. **Systems**, **Incidents**, **Maintenance** and **SLOs** list everything you may read and add the management controls (create, edit, resolve, bulk actions) when you are allowed to manage them.
 
@@ -142,7 +142,7 @@ The bell in the top bar opens your notifications; the full inbox is at `/notific
 
 ### Your notification settings
 
-**Settings > Personal > Notifications** (`/settings/notifications`, also **Notification preferences** in the account menu): your delivery channels (email, Slack, Teams, ...) and your subscriptions. Each available channel type comes from an installed `notification-*` plugin.
+**Settings > Personal > Notifications** (`/settings/notifications`): your delivery channels (email, Slack, Teams, ...) and your subscriptions. Each available channel type comes from an installed `notification-*` plugin.
 
 ### Delivery attempts
 
@@ -194,7 +194,7 @@ Settings collects everything you configure rather than operate, in three section
 
 ### About
 
-**About** (`/settings/about`, also in the account menu) shows two version numbers and every loaded plugin with its version. Use this when filing bugs - it is the fastest way to confirm what is actually running.
+**About** (`/settings/about`, also **About Checkstack** in the account menu) shows two version numbers and every loaded plugin with its version. Use this when filing bugs - it is the fastest way to confirm what is actually running.
 
 The two numbers are different on purpose:
 

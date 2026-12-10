@@ -671,38 +671,36 @@ button, never as a raw id (`resolveResourceNames` returns the unknown ids in
 
 ### How It Works
 
-The RLAC system uses metadata on RPC procedures to declare access requirements:
+The RLAC system uses metadata on RPC procedures to declare how each one is scoped. A procedure names the access rule it needs (`access`) and exactly one `instanceAccess` mode that says how the endpoint identifies its resource(s):
 
 ```typescript
 // In contract definition (e.g., catalog-common/src/rpc-contract.ts)
-import { createResourceAccess, createResourceAccessList } from "@checkstack/common";
-
-// Resource types are auto-prefixed with pluginId by the middleware
-// Just use the resource name, not the fully qualified type
-const systemAccess = createResourceAccess("system", "systemId");
-const systemListAccess = createResourceAccessList("system", "systems");
+import { catalogAccess } from "./access";
 
 export const catalogContract = {
-  // Single resource with access check
+  // Single resource: the caller needs a grant on THIS system id
   getSystem: _base
     .meta({
-      userType: "user",
-      access: [access.read.id],
-      resourceAccess: [systemAccess],  // Array of resource access configs
+      userType: "public",
+      access: [catalogAccess.system.read],
+      instanceAccess: { idParam: "systemId" },
     })
     .input(z.object({ systemId: z.string() }))
-    .output(SystemSchema.optional()),
+    .output(SystemSchema.nullable()),
 
-  // List with automatic filtering
+  // List with automatic filtering: the response is { systems: [...] },
+  // each item has an `id`
   listSystems: _base
     .meta({
-      userType: "user",
-      access: [access.read.id],
-      resourceAccess: [systemListAccess],
+      userType: "public",
+      access: [catalogAccess.system.read],
+      instanceAccess: { listKey: "systems" },
     })
     .output(z.object({ systems: z.array(SystemSchema) })),
 };
 ```
+
+Resource types are derived from the access rule's `resource` and prefixed with the plugin id by the middleware, so `accessPair("system", ..., { pluginId })` in the catalog plugin scopes `catalog.system`. See the `rlac` rules in the repository for the keying rule and the full checklist.
 
 ### Access Check Modes
 
@@ -714,7 +712,8 @@ export const catalogContract = {
 | `create` | `create` | Pre-handler authorize + post-handler ownership write | Lets a team member with a create-capability grant create a resource owned by their team; writes the owning-team grant for the created id |
 | `parent` | `parentScope` | Scope by access to a PARENT resource type (cross-plugin, single-hop) | Pre-check (idParam) or record-filter (recordKey) against the parent type's grants - "see X for system S iff you can see S" |
 | `bulkManage` | `bulkManage` | Pre-handler partition of an id ARRAY for a bulk WRITE (mass delete / mass resolve) | Splits `input[idsParam]` into the caller's authorized subset and the denied remainder, exposed on `context.bulkAccess`; the handler mutates only authorized ids |
-| `global` | `global` | Explicit opt-out of team scoping | Enforced purely at the global-rule level; no per-resource check |
+| `typeScoped` | `typeScoped` | A no-instance utility or catalog endpoint a team-scoped manager still needs (strategy lists, editor helpers) | Allows the global rule OR any team grant of the rule's resource type |
+| `global` | `global` | Explicit opt-out of team scoping | Enforced purely at the global-rule level; no per-resource check. Do not use it for an endpoint a team-scoped manager needs; use `typeScoped` |
 
 > **Note:** `instanceAccess` for a procedure is a single config object naming EXACTLY ONE mode. Set the field that matches how the endpoint identifies its resource(s).
 
@@ -1106,22 +1105,28 @@ function check(userTeamIds, tuples, action, hasGlobalAccess) {
 
 ### Enabling RLAC for a Plugin
 
-#### Step 1: Add Resource Access Metadata to Contracts
+#### Step 1: Declare the access rule and the instance mode
+
+Name the access rule's `resource` the same noun you use for the resource type, then give every procedure on that type exactly one `instanceAccess` mode:
 
 ```typescript
+// plugins/myplugin-common/src/access.ts
+import { accessPair, resourceType } from "@checkstack/common";
+
+export const myPluginAccess = {
+  item: accessPair("item", { read: { /* ... */ }, manage: { /* ... */ } }, { pluginId }),
+};
+export const myPluginResourceTypes = {
+  item: resourceType(pluginMetadata, "item"),
+};
+
 // plugins/myplugin-common/src/rpc-contract.ts
-import { createResourceAccess, createResourceAccessList } from "@checkstack/common";
-
-// Use simple resource names - the middleware auto-prefixes with "myplugin."
-const itemAccess = createResourceAccess("item", "id");
-const itemListAccess = createResourceAccessList("item", "items");
-
 export const myPluginContract = {
   getItem: _base
     .meta({
       userType: "user",
-      access: [access.itemRead.id],
-      resourceAccess: [itemAccess],  // Must be an array
+      access: [myPluginAccess.item.read],
+      instanceAccess: { idParam: "id" },
     })
     .input(z.object({ id: z.string() }))
     .output(ItemSchema),
@@ -1129,8 +1134,8 @@ export const myPluginContract = {
   listItems: _base
     .meta({
       userType: "user",
-      access: [access.itemRead.id],
-      resourceAccess: [itemListAccess],
+      access: [myPluginAccess.item.read],
+      instanceAccess: { listKey: "items" },
     })
     .output(z.object({ items: z.array(ItemSchema) })),
 };
@@ -1254,7 +1259,7 @@ In **backend contracts**, use simple resource names without the plugin prefix - 
 
 ```typescript
 // ✅ Backend: Use simple name (auto-prefixed to "catalog.system")
-const systemAccess = createResourceAccess("system", "systemId");
+system: accessPair("system", { read: { /* ... */ }, manage: { /* ... */ } }, { pluginId }),
 ```
 
 In **frontend components**, use the fully qualified type since there's no middleware context:
@@ -1314,7 +1319,7 @@ Check that:
 
 Verify:
 1. Response format is `{ keyName: [...] }`, not an array directly
-2. `resultKey` in `createResourceAccessList` matches the response key
+2. `listKey` in the procedure's `instanceAccess` matches the response key
 3. Items in the array have an `id` field
 
 ### Team not appearing in grants

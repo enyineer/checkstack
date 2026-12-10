@@ -153,7 +153,7 @@ Silencing checks happen before subscriber resolution; if a system is silenced, t
 | Where to go | What you do there |
 |-------------|-------------------|
 | **Bell icon** (top bar) | Read in-app notifications, dismiss, jump to subjects. Updates about the same thing are grouped into one thread with a `+N updates` toggle; the count shows the unread number. |
-| **Settings > Personal > Notifications** (`/settings/notifications`, or **Notification preferences** in the account menu) | Link your delivery channels (Slack, email, ...) and manage what you are subscribed to. |
+| **Settings > Personal > Notifications** (`/settings/notifications`) | Link your delivery channels (Slack, email, ...) and manage what you are subscribed to. |
 | **Settings > Personal > Notifications > Subscriptions** (`/settings/notifications/subscriptions`) | Subscribe to systems, groups, and event families. |
 | **Systems page, Grouped view > bell** | Subscribe directly from the Systems page (`/systems?view=grouped`): a bell on each group header covers every system in the group, and a bell on each system row subscribes to that one system (showing when it is already inherited from a group). |
 | **System page > Settings tab > Notifications** | Subscribe to all notification families for one system in one click. |

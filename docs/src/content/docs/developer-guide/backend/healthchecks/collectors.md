@@ -383,7 +383,7 @@ Each transport strategy provides a specific client interface:
 |----------|-------------|-----------------|--------|
 | **SSH** | `SshTransportClient` | `string` (shell command) | `SshCommandResult` |
 | **HTTP** | `HttpTransportClient` | `HttpRequest` | `HttpResponse` |
-| **PostgreSQL** | `SqlTransportClient` | `SqlQueryRequest` | `SqlQueryResult` |
+| **PostgreSQL** | `PostgresTransportClient` | `SqlQueryRequest` | `SqlQueryResult` |
 | **Redis** | `RedisTransportClient` | `RedisCommand` | `RedisCommandResult` |
 
 Collectors declare compatibility via `supportedPlugins`:

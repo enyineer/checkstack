@@ -229,7 +229,7 @@ The tour is an extra on top of the app, so it fails alone:
 
 - Contributions are validated when they are registered. A malformed chapter, a step with no gate or an older contribution shape is skipped with a console warning that names the extension and chapter.
 - `planUsableGate` treats a missing gate as not usable and warns instead of throwing.
-- The tour controller, the Home card, the panel and the Help menu section each sit in their own error boundary that logs and renders nothing, so a failure cannot reach the shell's error page.
+- The tour controller, the Home card, the panel and the account menu's Help entry each sit in their own error boundary that logs and renders nothing, so a failure cannot reach the shell's error page.
 
 ## Done detection
 

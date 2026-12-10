@@ -227,4 +227,4 @@ For Nginx / Traefik examples and TLS handling, see [Installation troubleshooting
 
 - [First-run setup](/checkstack/user-guide/installation/first-run-setup/) walks through the onboarding flow once the stack is up.
 - [Configuration reference](/checkstack/user-guide/reference/) lists every supported environment variable.
-- [Upgrading](/checkstack/user-guide/installation/upgrading/) covers safe upgrade paths and the BETA versioning policy.
+- [Upgrading](/checkstack/user-guide/installation/upgrading/) covers safe upgrade paths and the versioning policy.

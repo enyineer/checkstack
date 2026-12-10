@@ -21,7 +21,7 @@ The sidebar has six areas and **Settings** at the bottom. Settings has three sec
 | **Settings > Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry, Wall links |
 | **Settings > Platform** | Queue and cache, Plugins, Satellites, Script packages, Findability, Usage reporting |
 
-The assistant is not a sidebar entry: open it from the top bar (`Ctrl+J` / `Cmd+J`) or go to `/assistant`. **About** is in the account menu and at `/settings/about`. The user guide opens from **Help > Documentation** in the account menu. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/) for the top bar, Starred and Recent.
+The assistant is not a sidebar entry: open it from the top bar (`Ctrl+J` / `Cmd+J`) or go to `/assistant`. **About Checkstack** is in the account menu and at `/settings/about`. The user guide opens from **Help > Documentation** in the account menu. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/) for the top bar, Starred and Recent.
 
 ## Old sidebar groups
 
@@ -47,7 +47,7 @@ The old sidebar had the groups **Workspace**, **Reliability**, **Automation**, *
 | Platform: GitOps, Integrations | **Settings > Organization > GitOps** and **Integrations** |
 | Platform: Plugin Manager, Infrastructure | **Settings > Platform > Plugins** and **Queue and cache** |
 | Developer: Script packages, Script sandbox, API docs | **Settings > Platform > Script packages** (with its Sandbox section), and **Settings > Personal > Developer tools** (API reference and Kind registry) |
-| User menu: Profile, Theme | **Settings > Personal** (the account menu links to them) |
+| User menu: Profile, Theme | **Settings > Personal** (open **Settings** from the account menu; the menu header links to your profile) |
 
 ## Systems
 

@@ -65,7 +65,7 @@ Two ways to handle this:
 Just like incidents, maintenances have a status timeline. Post updates from the maintenance's page:
 
 1. Open the maintenance (click it in the list).
-2. In the **Status updates** section, click **Add Update**.
+2. In the **Status updates** section, click **Add update**.
 3. Fill in:
    - **Update message** - what is happening or what changed.
    - **Change status** - optional; transition to the next state.

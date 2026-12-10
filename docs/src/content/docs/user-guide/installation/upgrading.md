@@ -1,22 +1,17 @@
 ---
 title: Upgrading
-description: How to pin image tags, plan a safe upgrade, and what the BETA versioning policy means for your operations.
+description: How to pin image tags, plan a safe upgrade, and how Checkstack versions its packages and APIs.
 ---
 
-Checkstack ships a new Docker image on every release. Upgrades are usually one image tag bump away, but the BETA status of the project changes the safety story compared to a v1.x-style stable SemVer. This page covers the policy, the practical steps, and the one footgun (`:latest`) you must avoid.
+Checkstack ships a new Docker image on every release. Upgrades are usually one image tag bump away. This page covers the policy, the practical steps, and the one footgun (`:latest`) you must avoid.
 
 ## The current version policy
 
-Before 1.0 Checkstack was **BETA software**, and the versioning worked as follows:
+From 1.0 on, Checkstack follows standard SemVer:
 
-- All packages follow semantic-ish version numbers, but **breaking changes ship as minor version bumps**, not major. This is the explicit project policy while in BETA.
-- Breaking changes are always called out in the release notes under a "Breaking changes" heading. Read the notes for every minor bump.
-- Patch versions never include breaking changes. They are safe to pick up automatically once you have a green CI run on a representative pre-prod environment.
-
-> [!IMPORTANT]
-> If you run a 0.x version, breaking changes can hide in any minor bump. Read the release notes for every 0.x minor you skip on the way to 1.0.
-
-From 1.0 on, Checkstack follows standard SemVer: a breaking change to a package is a major bump, and a breaking change to an RPC contract ships as a new contract version served next to the old one (see [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/)). The 1.0 release itself is the one big step: read [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/) before you move from a 0.x version.
+- A breaking change to a package is a **major** bump, and the release notes list it under a "Breaking changes" heading.
+- New features are minor bumps; fixes are patch bumps. Patch versions never include breaking changes, so you can pick them up once you have a green run on a representative pre-prod environment.
+- A breaking change to an RPC contract ships as a new contract version served next to the old one (see [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/)). The 1.0 release itself is the one big step: read [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/) before you move from a 0.x version.
 
 ## Pin your image tag
 

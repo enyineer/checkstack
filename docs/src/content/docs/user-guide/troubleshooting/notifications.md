@@ -24,7 +24,7 @@ What to look for:
 
 A user only receives a notification if they (or their team) are subscribed to the event source.
 
-1. Open **Settings > Personal > Notifications** (`/settings/notifications`, or **Notification preferences** in the account menu).
+1. Open **Settings > Personal > Notifications** (`/settings/notifications`).
 2. Confirm the target type you expect (email, Slack, ...) is enabled and the address/channel is correct.
 3. Confirm a subscription exists for the source: a system, system group, or an event type that covers the failing check.
 

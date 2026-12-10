@@ -10,7 +10,7 @@ Every Checkstack page shares the same frame: a sidebar on the left, a top bar ab
 The sidebar lists six areas: **Home**, **Systems**, **Monitors**, **Incidents**, **Explore** and **Automations**. The area you are in expands to show its pages. **Settings** sits at the bottom.
 
 - **Starred** and **Recent** sit at the top. Star a system, incident, maintenance or dashboard with the **Star** button at the end of the breadcrumb row; the pages you opened most recently appear under Recent.
-- On narrower screens the sidebar becomes a slim rail with an icon and a short label per area. Hover or focus an item to see its pages. Use the button at the bottom, or press `[`, to switch between the full list and the rail.
+- Below 1280 px wide the sidebar starts as a slim rail with an icon and a short label per area. Hover or focus an item to see its pages. Use the button at the bottom, or press `[`, to switch between the full list and the rail; Checkstack remembers your choice in this browser.
 - Some areas show a count, for example the number of open incidents. **Home** shows how many systems in your Home scope have problems nobody has acknowledged yet, see [Home](/checkstack/user-guide/concepts/home/).
 
 ## The top bar
@@ -21,8 +21,8 @@ From left to right:
 - **Live / Paused** shows how fresh the data is ("Live · updated 8s ago"). Click it to pause updates and click again to resume.
 - **Environment** limits pages to one environment, such as production. The organization can set a default environment, and you can pick **Make this my default** in the picker to use your own.
 - **Time range** appears on pages that show data over time, such as a dashboard. It includes the auto-refresh interval.
-- **Assistant** opens the AI assistant beside the page (`Ctrl+J` / `Cmd+J`). It knows which page you are on, so you can ask "is anything wrong here?" without naming the system. A line above the message box shows the page it will send; click the cross to stop sending it. **Open full view** continues the conversation at `/assistant`.
-- The **bell** opens your notifications, and your **avatar** opens the account menu: Profile, Notification preferences, Appearance, Help (including the documentation), About and Sign out.
+- **Assistant** opens the AI assistant beside the page (`Ctrl+J` / `Cmd+J`). It knows which page you are on, so you can ask "is anything wrong here?" without naming the system. A line above the message box shows the page it will send; click the cross to stop sending it. **Open full view** continues the conversation at `/assistant`. An open side panel (the Assistant or the tour) stays open as you move between pages, until you close it.
+- The **bell** opens your notifications, and your **avatar** opens the account menu: **Settings**, a **Help** group (**Open the tour** and **Documentation**), **About Checkstack** and **Sign out**. The name and email at the top of the menu link to your profile. Notification preferences and appearance are pages under Settings > Personal.
 
 The environment and time range are part of the page URL, so a link you share opens with the same selection. They also follow you: pick "Last 6 hours" on one dashboard and the next page that uses a time range starts there too.
 

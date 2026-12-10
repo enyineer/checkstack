@@ -136,4 +136,4 @@ Before pointing real production systems at Checkstack:
 - **Hands-on.** [Set up your first health check](/checkstack/user-guide/guides/first-health-check/).
 - **Plain-language tour.** [Overview](/checkstack/user-guide/concepts/overview/) and the rest of the [Concepts](/checkstack/user-guide/concepts/) section.
 - **Reference.** [Configuration reference](/checkstack/user-guide/reference/) for every supported environment variable.
-- **Going to production.** [Upgrading](/checkstack/user-guide/installation/upgrading/) for the BETA versioning policy and safe upgrade flow.
+- **Going to production.** [Upgrading](/checkstack/user-guide/installation/upgrading/) for the versioning policy and safe upgrade flow.

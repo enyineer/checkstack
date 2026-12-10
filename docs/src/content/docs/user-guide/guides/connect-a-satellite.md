@@ -28,7 +28,7 @@ Checkstack creates the satellite record and shows the credentials in a follow-up
 The credentials dialog shows a **Client ID** (a UUID) and a **Token** (the bcrypt-hashed pairing token). Both are required by the satellite at startup.
 
 > [!WARNING]
-> Copy the token now. Checkstack only stores the hashed form; the plaintext value cannot be retrieved later. If you lose it, click the **Reset token** key icon next to the satellite in the list to mint a new one (this invalidates the old token).
+> Copy the token now. Checkstack only stores the hashed form; the plaintext value cannot be retrieved later. If you lose it, click the **Rotate token** key icon next to the satellite in the list to mint a new one (this invalidates the old token).
 
 The dialog also prints the three environment variables the satellite container needs:
 
@@ -190,9 +190,9 @@ and
 
 ## 9. Manage the satellite over time
 
-- **Reset token** - the key icon next to the satellite in the list mints a new token and invalidates the old one. Update the running container's env var and restart.
+- **Rotate token** - the key icon next to the satellite in the list mints a new token and invalidates the old one. Update the running container's env var and restart.
 - **Delete** - the trash icon removes the satellite. Any assignments pointing at it fall back to core execution.
-- **GitOps managed** - if you manage satellites declaratively, see the `kind: Satellite` schema in [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/). The bcrypt token is never expressed in YAML; you still use the **Reset token** button to mint one.
+- **GitOps managed** - if you manage satellites declaratively, see the `kind: Satellite` schema in [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/). The bcrypt token is never expressed in YAML; you still use the **Rotate token** button to mint one.
 
 ## See also
 

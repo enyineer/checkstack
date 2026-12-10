@@ -24,10 +24,15 @@ programming language with the Node/Bun standard library at hand.
 ## Shell scripts
 
 The collector takes one field, `script`, plus optional `cwd`, `env`, and
-`timeout`. Exit code 0 is healthy; anything else is unhealthy. stdout
-and stderr are captured and shown with the run.
+`timeout`. The exit code is recorded as an assertable metric: `exitCode`
+holds the number and `success` is true when it is 0. A non-zero exit is a
+completed run, not a failure by itself, so add an assertion such as
+`success` is true or `exitCode` equals 0 to turn it into an unhealthy
+result (or `exitCode` equals 1 when a non-zero exit is the state you
+want). Only a script that cannot start or that runs past `timeout` fails
+the run outright. stdout and stderr are captured and shown with the run.
 
-### Example - fail when 1-minute load average exceeds 0.60
+### Example - exit non-zero when the 1-minute load average exceeds 0.60
 
 ```sh
 load=$(uptime | sed 's/.*load average[s]*: //' | awk '{ print $1 }' | tr -d ',')

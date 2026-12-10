@@ -63,7 +63,7 @@ The full operator walkthrough is [Schedule a maintenance window](/checkstack/use
 
 The two flags above silence at the system level, for everyone subscribed. If only one person's pager is being noisy:
 
-1. From the account menu, open **Notification preferences** and choose the **Subscriptions** tab.
+1. Open **Settings > Personal > Notifications** (`/settings/notifications`) and choose the **Subscriptions** tab.
 2. Find the subscription that is firing too much.
 3. Click **Unsubscribe**. If the subscription has a **Details** button, open it first to narrow what it notifies you about instead.
 

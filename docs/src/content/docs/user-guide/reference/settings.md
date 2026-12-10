@@ -53,7 +53,7 @@ On **Secrets**, the **Used by** column names the health checks, automations, int
 | Findability | `/settings/findability` | Opt-in, aggregate findability telemetry and its report (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)) |
 | Usage reporting | `/settings/usage-reporting` | What anonymous usage data this instance shares, and a preview of the next report (see [Usage reporting](/checkstack/user-guide/reference/usage-reporting/)) |
 
-**About Checkstack** (`/settings/about`) shows the release and core versions and every loaded plugin. Open it from the link under the settings navigation or from **About** in the account menu.
+**About Checkstack** (`/settings/about`) shows the release and core versions and every loaded plugin. Open it from the link under the settings navigation or from **About Checkstack** in the account menu.
 
 ## Old addresses
 

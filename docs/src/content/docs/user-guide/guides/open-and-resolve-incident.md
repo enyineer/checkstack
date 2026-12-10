@@ -47,10 +47,10 @@ Click **Update** to save.
 Once you have started investigating, post your first update:
 
 1. Open the incident (click it in the list).
-2. In the **Status updates** section, click **Add Update**.
+2. In the **Status updates** section, click **Add update**.
 3. Fill in:
    - **Update message** - what you have learned so far, for example "Saw a spike in 502s starting 14:02. Looking at the load balancer logs."
-   - **Change status (optional)** - leave on `Keep Current` for the first note (still investigating), or transition to a more advanced state as your understanding firms up.
+   - **Change status (optional)** - leave on `Keep current` for the first note (still investigating), or transition to a more advanced state as your understanding firms up.
 4. Click **Post update**.
 
 The update lands in the timeline with a timestamp.

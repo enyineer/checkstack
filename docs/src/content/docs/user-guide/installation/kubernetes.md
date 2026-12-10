@@ -6,7 +6,7 @@ description: Deploy Checkstack on Kubernetes as a Deployment with a managed Post
 Checkstack runs cleanly on Kubernetes as a single Deployment plus a Service. There is no official Helm chart at the time of writing; the manifests below are minimal but production-shaped. Use them as a starting point and adapt to your cluster's conventions.
 
 > [!IMPORTANT]
-> Checkstack does not officially support multi-replica deployments yet. Run with `replicas: 1`. The roadmap covers horizontal scaling, but for the current v1.x line the supported topology is one Checkstack pod plus one Postgres.
+> The manifests below run one pod (`replicas: 1`), the simplest topology. Checkstack also runs as several identical pods sharing one Postgres, but only after you switch the queue to BullMQ and the cache to Redis; see [Can I run multiple replicas?](/checkstack/user-guide/troubleshooting/faq/#can-i-run-multiple-replicas) before you raise the replica count.
 
 ## Prerequisites
 
@@ -275,7 +275,7 @@ For a single-replica deployment, upgrades are a brief outage:
 The new pod runs database migrations on boot (Drizzle migrations per plugin schema). Readiness will stay false until migrations complete, which keeps the Service from sending traffic to a half-migrated instance.
 
 > [!TIP]
-> Pin the image tag to a specific version, never use `:latest`. See [Upgrading](/checkstack/user-guide/installation/upgrading/) for the BETA versioning policy and rolling-restart story.
+> Pin the image tag to a specific version, never use `:latest`. See [Upgrading](/checkstack/user-guide/installation/upgrading/) for the versioning policy and rolling-restart story.
 
 ## Where to go next
 

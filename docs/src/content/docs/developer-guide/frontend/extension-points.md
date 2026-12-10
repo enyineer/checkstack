@@ -786,7 +786,7 @@ export const myPlugin = createFrontendPlugin({
 
 > [!NOTE]
 > Primary **navigation** is NOT a user-menu extension. The account menu is
-> account-only (profile, preferences, help, sign out); to add a page to the left sidebar, give
+> account-only (settings, help, about, sign out); to add a page to the left sidebar, give
 > its route an `ia` placement (the sidebar node and label) and `nav` presentation (icon and
 > visibility) - see
 > [Frontend routing](/checkstack/developer-guide/frontend/routing/#sidebar-navigation).
@@ -995,7 +995,7 @@ export default createFrontendPlugin({
 
 **Ordering menu items**
 
-Extensions render below the profile header, ordered by their optional
+Extensions render below the name and email header, ordered by their optional
 `priority` (ascending, lower first). Extensions that omit it default to `0`
 and keep their registration order, which depends on plugin load order - so
 declare a `priority` whenever position matters. The core contributions leave
@@ -1003,21 +1003,18 @@ gaps for third-party plugins to slot between them:
 
 | Priority | Contribution |
 |---|---|
-| `10` | Profile (`auth-frontend`) |
-| `20` | Notification preferences (`notification-frontend`) |
-| `30` | Appearance, a link to Settings > Appearance (`theme-frontend`) |
-| `40` | Help and Documentation (`tips-frontend`) |
-| `50` | About (`about-frontend`) |
+| `10` | Settings (`auth-frontend`) |
+| `40` | Help: Open the tour and Documentation (`tips-frontend`) |
+| `50` | About Checkstack (`about-frontend`) |
 | `100` | Sign out (`auth-frontend`) |
 
 To render a visual divider above your section, emit a `DropdownMenuSeparator`
 as your component's first child.
 
 > [!NOTE]
-> The desktop user menu is a two-column grid. A menu item that should occupy
-> the full width (a section header, a legend, a separator) needs
-> `col-span-full`. `DropdownMenuLabel` and `DropdownMenuSeparator` already
-> carry it.
+> The account menu is a single narrow column and holds only a few entries.
+> Keep it that way: a page of your own belongs under Settings, not in this
+> menu. The name and email in the menu header link to the profile.
 
 #### Example: Dashboard Widget
 
