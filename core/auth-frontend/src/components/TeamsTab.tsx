@@ -11,7 +11,7 @@ import {
   Button,
   RowActions,
   RowAction,
-  ConfirmationModal,
+  useConfirm,
   useToast,
   Dialog,
   DialogContent,
@@ -53,7 +53,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   const authClient = usePluginClient(AuthApi);
   const toast = useToast();
 
-  const [teamToDelete, setTeamToDelete] = useState<string>();
+  const confirm = useConfirm();
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingTeam, setEditingTeam] = useState<Team | undefined>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -94,7 +94,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   const deleteTeamMutation = authClient.deleteTeam.useMutation({
     toast: { ok: "Team deleted successfully", fail: "Failed to delete team" },
     onSuccess: () => {
-      setTeamToDelete(undefined);
       void refetchTeams();
       void onDataChange();
     },
@@ -143,9 +142,14 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     }
   };
 
-  const handleDeleteTeam = () => {
-    if (!teamToDelete) return;
-    deleteTeamMutation.mutate({ id: teamToDelete });
+  const handleDeleteTeam = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete team",
+      description:
+        "Are you sure you want to delete this team? All resource access grants associated with this team will be removed. This action cannot be undone.",
+      variant: "danger",
+    });
+    if (confirmed) deleteTeamMutation.mutate({ id });
   };
 
   const openTeam = (teamId: string) => {
@@ -241,7 +245,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
           canManageTeams={canManageTeams}
           onManage={openTeam}
           onEdit={handleEditTeam}
-          onDelete={setTeamToDelete}
+          onDelete={(id) => void handleDeleteTeam(id)}
         />
       ),
     },
@@ -328,7 +332,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
                           canManageTeams={canManageTeams}
                           onManage={openTeam}
                           onEdit={handleEditTeam}
-                          onDelete={setTeamToDelete}
+                          onDelete={(id) => void handleDeleteTeam(id)}
                         />
                       </div>
                     </div>
@@ -393,17 +397,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Delete Confirmation Dialog */}
-      <ConfirmationModal
-        isOpen={!!teamToDelete}
-        onClose={() => setTeamToDelete(undefined)}
-        onConfirm={handleDeleteTeam}
-        isLoading={deleteTeamMutation.isPending}
-        title="Delete team"
-        message="Are you sure you want to delete this team? All resource access grants associated with this team will be removed. This action cannot be undone."
-        variant="danger"
-      />
     </>
   );
 };

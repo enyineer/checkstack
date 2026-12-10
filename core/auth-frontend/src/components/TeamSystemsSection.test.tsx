@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 import { render, within } from "@testing-library/react";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
 import { authAccess } from "@checkstack/auth-common";
 import { expectPresent } from "./access/test-dom";
 import type { TeamSystemRow } from "../lib/team-page.logic";
@@ -34,13 +34,15 @@ const rows: TeamSystemRow[] = [
 const renderSection = () =>
   render(
     <ToastProvider>
+<ConfirmProvider>
       <TeamSystemsSection
         teamId="t1"
         parentType="catalog.system"
         systems={rows}
         callerInTeam={false}
       />
-    </ToastProvider>,
+    </ConfirmProvider>
+</ToastProvider>,
   );
 
 describe("TeamSystemsSection: a grant on a deleted system", () => {

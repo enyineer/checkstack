@@ -4,7 +4,7 @@ import { cleanup, render, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
 import { expectPresent } from "./access/test-dom";
 
 const realFrontendApiModule = { ...realFrontendApi };
@@ -42,6 +42,7 @@ function renderEditor({ canShare }: { canShare: boolean }) {
   });
   return render(
     <ToastProvider>
+<ConfirmProvider>
       <MemoryRouter>
         <TeamAccessEditor
           resourceType="catalog.system"
@@ -50,7 +51,8 @@ function renderEditor({ canShare }: { canShare: boolean }) {
           subject="this system"
         />
       </MemoryRouter>
-    </ToastProvider>,
+    </ConfirmProvider>
+</ToastProvider>,
   );
 }
 

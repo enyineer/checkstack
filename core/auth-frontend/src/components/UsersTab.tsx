@@ -13,7 +13,7 @@ import {
   RowAction,
   Alert,
   AlertDescription,
-  ConfirmationModal,
+  useConfirm,
   useToast,
 } from "@checkstack/ui";
 import { MonitorSmartphone, Plus, ShieldCheck, Trash2 } from "lucide-react";
@@ -55,7 +55,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   const authClient = usePluginClient(AuthApi);
   const toast = useToast();
 
-  const [userToDelete, setUserToDelete] = useState<string>();
+  const confirm = useConfirm();
   const [sessionsUser, setSessionsUser] = useState<UserRow>();
   const [accessUser, setAccessUser] = useState<UserRow>();
   const [createUserDialogOpen, setCreateUserDialogOpen] = useState(false);
@@ -67,9 +67,6 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   // Mutations
   const deleteUserMutation = authClient.deleteUser.useGatedMutation({
     toast: { ok: "User deleted successfully", fail: "Failed to delete user" },
-    onSuccess: () => {
-      setUserToDelete(undefined);
-    },
   });
 
   const updateRolesMutation = authClient.updateUserRoles.useGatedMutation({
@@ -89,9 +86,13 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   const canManageUsers = deleteUserMutation.allowed;
   const canManageRoles = updateRolesMutation.allowed;
 
-  const handleDeleteUser = () => {
-    if (!userToDelete) return;
-    deleteUserMutation.mutate({ id: userToDelete });
+  const handleDeleteUser = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete user",
+      description:
+        "Are you sure you want to delete this user? This action cannot be undone.",
+    });
+    if (confirmed) deleteUserMutation.mutate({ id });
   };
 
   const handleToggleRole = (
@@ -187,7 +188,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
           canManageUsers={canManageUsers}
           onAccess={setAccessUser}
           onSessions={setSessionsUser}
-          onDelete={setUserToDelete}
+          onDelete={(id) => void handleDeleteUser(id)}
         />
       ),
     },
@@ -259,7 +260,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                         canManageUsers={canManageUsers}
                         onAccess={setAccessUser}
                         onSessions={setSessionsUser}
-                        onDelete={setUserToDelete}
+                        onDelete={(id) => void handleDeleteUser(id)}
                       />
                     </div>
                     <div className="mt-3 border-t border-border/60 pt-3">
@@ -285,14 +286,6 @@ export const UsersTab: React.FC<UsersTabProps> = ({
           )}
         </CardContent>
       </Card>
-
-      <ConfirmationModal
-        isOpen={!!userToDelete}
-        onClose={() => setUserToDelete(undefined)}
-        onConfirm={handleDeleteUser}
-        title="Delete user"
-        message="Are you sure you want to delete this user? This action cannot be undone."
-      />
 
       <UserAccessSheet
         user={accessUser}
