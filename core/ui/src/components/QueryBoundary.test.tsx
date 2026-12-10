@@ -258,4 +258,17 @@ describe("QueryBoundary: combined, idle and missing", () => {
     );
     expect(fallback.getByText("Could not load runs")).toBeDefined();
   });
+
+  it("a disabled query with isMissing renders the missing state", () => {
+    const view = render(
+      <QueryBoundary
+        query={query<{ id: string }>({ fetchStatus: "idle" })}
+        isMissing={(record) => !record}
+        missing={<p>No record</p>}
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(view.getByText("No record")).toBeDefined();
+  });
 });
