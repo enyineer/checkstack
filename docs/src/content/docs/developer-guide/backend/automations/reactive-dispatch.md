@@ -19,7 +19,7 @@ An entity mutation through an `EntityHandle` emits a single internal `ENTITY_CHA
 **Stage 1 (route, one instance claims).** The `ENTITY_CHANGED` event lands on a work-queue, so exactly one instance per group claims each change. The claimer does only cheap, indexed routing and never executes a run:
 
 - **Waiting runs** - a wake-index intersection lookup finds every `kind: "until"` wait lock whose dependency set includes the changed `${kind}:${id}` ref (or the kind-level wildcard). One Stage-2 `wake` job is enqueued per matching lock.
-- **Fresh-run triggers** - the change is run through the per-kind change-deriver registry to get the qualified trigger event id(s), and each id is fanned out to the enabled automations referencing it (`findEnabledByTriggerEvent`). One Stage-2 `trigger` job is enqueued per matching `(automation, event)` pair.
+- **Fresh-run triggers** - the change is evaluated against the entity kind's declared triggers (`defineEntity({ triggers })`) to get the qualified trigger event id(s), and each id is fanned out to the enabled automations referencing it (`findEnabledByTriggerEvent`). One Stage-2 `trigger` job is enqueued per matching `(automation, event)` pair.
 
 **Stage 2 (dispatch fan-out, any instance runs).** Each per-run job lands on the `automation-dispatch` queue; any instance picks one up. The handler routes on the job's `reason` to `dispatchTrigger` (a fresh run from a trigger match) or `resumeRun` (resume a suspended wait). Spreading per-run execution across the cluster keeps Stage 1 fast.
 

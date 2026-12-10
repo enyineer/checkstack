@@ -27,7 +27,7 @@ export const items = pgTable("items", {
 
 ## Generated Migrations
 
-When you run `bun run generate`, Drizzle produces **schema-agnostic** migrations:
+When you run `bun run generate` (which runs `checkstack-migrate-generate`, one shared drizzle config for every backend, so a package has no `drizzle.config.ts` of its own), Drizzle produces **schema-agnostic** migrations:
 
 ```sql
 CREATE TABLE "items" (

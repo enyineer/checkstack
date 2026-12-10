@@ -193,7 +193,7 @@ Plugins register into these in their `register()` phase:
 - `automationActionExtensionPoint.register(...)`
 - `automationArtifactTypeExtensionPoint.registerArtifactType(...)`
 - `automationFilterExtensionPoint.registerFilter(...)` - pure template filters.
-- `entityExtensionPoint.defineEntity(...)` / `declareNonReactiveState(...)` / `onEntityChanged(...)` / `registerChangeDeriver(...)` - declare reactive entity state and react to cross-plugin changes. See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).
+- `entityExtensionPoint.defineEntity(...)` / `declareNonReactiveState(...)` / `onEntityChanged(...)` / `defineEntityTrigger(...)` - declare reactive entity state, the triggers its changes fire, and react to cross-plugin changes. See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).
 
 The automation backend also exposes read-only service refs (`automationRegistriesRef`, `automationArtifactStoreRef`) for cross-plugin introspection and artifact lookups, and a GitOps `Automation` entity kind so automations can be declared in Git.
 

@@ -380,6 +380,11 @@ The developer guide pages [Plugin settings](/checkstack/developer-guide/backend/
 - **Plugin** `@checkstack/frontend-api`: the `signals:` registry on `createFrontendPlugin` is removed; invalidation is derived from the signal envelope.
 - **Plugin** `@checkstack/test-utils-backend`: new `createMockRpcClient`, `mockApi` and `mockClient`.
 - **Plugin** `@checkstack/automation-backend`: `ActionDefinition.requiredAccessRules` takes access rule objects (not strings) and `connectionProviderId` is typed `<pluginId>.<providerId>`.
+- **Plugin** `@checkstack/common`: `createHook` is removed; use `defineHook({ id, payload })` with a zod payload. `ArtifactTypeId`, `EntityKind` and `ToolName` are branded, so a hand-typed string no longer type-checks. Hook ids, artifact type ids, entity kinds and tool names are unchanged on the wire and in storage.
+- **Plugin** `@checkstack/automation-backend`: mint artifact types with `defineArtifactType` and pass the definition to an action's `produces` / `consumes` (strings are removed). `defineEntity` takes `triggers` (`defineEntityTrigger`) and `toPayload`; `registerChangeDeriver` and hand-written entity trigger setups are removed. Trigger ids (`${pluginId}.${id}`) are unchanged, so stored automations keep firing.
+- **Plugin** `@checkstack/ai-backend`: the tool registry is keyed by `ToolName`; `getTool`, `hasTool` and `unregister` take one, and `registry.findTool(anySpelling)` resolves a name from outside. `registerResource({ inherits: { parent } })` takes the parent resource definition.
+- **Plugin** GitOps: declare `gitops: { kind, idParam }` in a procedure's `meta` and the RPC pipeline refuses a write on a managed object (FORBIDDEN, before the handler). Delete hand-written `enforceNotGitOpsLocked` calls and the `GitOpsApi` client they used. Register kinds in `register()` and hold what `init` builds with `createLateBound`. See [GitOps entity kinds](/checkstack/developer-guide/backend/gitops/entity-kinds/).
+- **Plugin** Every backend generates migrations through the shared drizzle config (`"generate": "checkstack-migrate-generate"`); delete a package's own `drizzle.config.ts`. Existing migration folders are untouched.
 - **Ops** New root commands `bun run generate` and `bun run check` run every generator and check; CI still runs them individually.
 
 ## Where to find the full list

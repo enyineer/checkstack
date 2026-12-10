@@ -177,7 +177,7 @@ actions.register(
       version: 1,
       schema: z.object({ connectionId: z.string(), summary: z.string() }),
     }),
-    produces: "issue", // local artifact-type id (namespaced on registration)
+    produces: issueArtifactType, // a defineArtifactType definition (namespaced on registration)
     execute: async ({ config, consumedArtifacts, logger, rpcClient }) => {
       // `rpcClient` is bound to the automation's `runAs` service account.
       const issue = await jira.create(config);
@@ -277,10 +277,10 @@ CI if one is missing.
 
 ### Consuming an artifact
 
-Declare `consumes: ["issue"]` and read `consumedArtifacts["issue"]`. The convention is config-takes-priority-else-artifact, so an operator can pin a value explicitly or let it flow from upstream:
+Declare `consumes: [issueArtifactType]` and read `consumedArtifacts["issue"]`. The convention is config-takes-priority-else-artifact, so an operator can pin a value explicitly or let it flow from upstream:
 
 ```ts
-consumes: ["issue"],
+consumes: [issueArtifactType],
 execute: async ({ config, consumedArtifacts }) => {
   const upstream = consumedArtifacts["issue"] as { issueKey?: string } | undefined;
   const issueKey = config.issueKey ?? upstream?.issueKey;
@@ -290,20 +290,22 @@ execute: async ({ config, consumedArtifacts }) => {
 
 ## Registering an artifact type
 
-An artifact type gives `produces` / `consumes` a typed schema. Register it in `register()` so the producing action can reference it by local id.
+An artifact type gives `produces` / `consumes` a typed schema. Mint it with `defineArtifactType`, register it in `register()` and pass the SAME object to the action's `produces` / `consumes`: the id is a branded `ArtifactTypeId`, so a hand-typed string does not compile and a rename cannot leave the two out of step.
 
 ```ts
-import { automationArtifactTypeExtensionPoint } from "@checkstack/automation-backend";
+import {
+  automationArtifactTypeExtensionPoint,
+  defineArtifactType,
+} from "@checkstack/automation-backend";
+
+export const issueArtifactType = defineArtifactType({
+  id: "issue", // persisted: stored artifacts reference `{pluginId}.issue`
+  label: "Jira issue",
+  schema: z.object({ issueKey: z.string(), issueUrl: z.string().url() }),
+});
 
 const artifactTypes = env.getExtensionPoint(automationArtifactTypeExtensionPoint);
-artifactTypes.registerArtifactType(
-  {
-    id: "issue",
-    label: "Jira issue",
-    schema: z.object({ issueKey: z.string(), issueUrl: z.string().url() }),
-  },
-  pluginMetadata,
-);
+artifactTypes.registerArtifactType(issueArtifactType, pluginMetadata);
 ```
 
 The artifact's `data` is validated against this schema before persistence; the local id is namespaced to `{pluginId}.{id}` (e.g. `integration-jira.issue`).
@@ -335,7 +337,7 @@ A filter whose name collides with a built-in is skipped with a warning rather th
 
 ## Exposing reactive state
 
-Domain state (an incident's status, a maintenance window, a system's health) is made reactive through the separate `automation.entity` extension point, not as a hand-rolled change hook. `defineEntity` is a reactive wrapper: the plugin keeps owning its state and passes a `read` accessor, and every write goes through `handle.mutate`. Resolve `entityExtensionPoint` and call `defineEntity` to get a typed, reactive entity; use `registerChangeDeriver` to map a change to the trigger event id(s) it fires, and `onEntityChanged` to react to another plugin's changes.
+Domain state (an incident's status, a maintenance window, a system's health) is made reactive through the separate `automation.entity` extension point, not as a hand-rolled change hook. `defineEntity` is a reactive wrapper: the plugin keeps owning its state and passes a `read` accessor, and every write goes through `handle.mutate`. Resolve `entityExtensionPoint` and call `defineEntity` to get a typed, reactive entity; declare `triggers` on the entity to map a change to the trigger event id(s) it fires, and use `onEntityChanged` to react to another plugin's changes.
 
 ```ts
 import { entityExtensionPoint } from "@checkstack/automation-backend";
