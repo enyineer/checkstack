@@ -24,11 +24,11 @@ export default createBackendPlugin({
           .addProvider(webexProvider);
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .registerArtifactType(webexMessageArtifactType);
+          .register(webexMessageArtifactType);
 
         const actions = env.getExtensionPoint(automationActionExtensionPoint);
         for (const action of createWebexActions()) {
-          actions.registerAction(action);
+          actions.register(action);
         }
         logger.debug("✅ Webex automation actions registered");
       },

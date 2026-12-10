@@ -72,14 +72,14 @@ export interface NotificationStrategyExtensionPoint {
    * Register a notification strategy.
    * The strategy will be namespaced by the plugin's ID automatically.
    */
-  addStrategy<TConfig, TUserConfig, TLayoutConfig>(
+  register<TConfig, TUserConfig, TLayoutConfig>(
     strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig>,
   ): void;
 }
 
 export const notificationStrategyExtensionPoint =
   createExtensionPoint<NotificationStrategyExtensionPoint>(
-    "notification.strategyExtensionPoint"
+    "notification.strategy"
   );
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -177,7 +177,7 @@ export default createBackendPlugin({
 
     // Register the extension point
     env.registerExtensionPoint(notificationStrategyExtensionPoint, ({ plugin }) => ({
-      addStrategy: (strategy) => {
+      register: (strategy) => {
         strategyRegistry.register(strategy, plugin);
       },
     }));
@@ -233,11 +233,11 @@ export default createBackendPlugin({
           automationTriggerExtensionPoint,
         );
         for (const trigger of notificationTriggers) {
-          automationTriggers.registerTrigger(trigger);
+          automationTriggers.register(trigger);
         }
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .registerArtifactType(notificationSendArtifactType);
+          .register(notificationSendArtifactType);
 
         logger.debug("🔔 Initializing Notification Backend...");
 
@@ -432,7 +432,7 @@ export default createBackendPlugin({
           automationActionExtensionPoint,
         );
         for (const action of notificationActions) {
-          automationActionsExt.registerAction(action);
+          automationActionsExt.register(action);
         }
 
         // Log registered strategies

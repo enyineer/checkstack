@@ -46,6 +46,7 @@ const outputFieldSchema = z.object({
   key: z
     .string()
     .min(1)
+    .max(100)
     .describe("Artifact field name (a downstream action reads it by this key)"),
   type: z
     .enum(["string", "number", "boolean", "enum"])
@@ -53,9 +54,11 @@ const outputFieldSchema = z.object({
   description: z
     .string()
     .min(1)
+    .max(1000)
     .describe("What this field means - guides the AI"),
   options: z
-    .array(z.string())
+    .array(z.string().max(200).describe("An allowed value"))
+    .max(100)
     .optional()
     .describe("Allowed values when type is 'enum'"),
 });
@@ -68,9 +71,11 @@ const aiActionConfigSchema = z.object({
   // from `listConnections` for that provider.
   connectionId: configString({ "x-options-resolver": "connectionOptions" })
     .min(1)
+    .max(200)
     .describe("AI integration connection (OpenAI-compatible) to use"),
   model: z
     .string()
+    .max(200)
     .optional()
     .describe("Model override; defaults to the connection's default model"),
   /**
@@ -88,16 +93,19 @@ const aiActionConfigSchema = z.object({
     "x-options-resolver": "aiSkillOptions",
     "x-options-style": "catalog",
   })
+    .max(200)
     .optional()
     .describe("Optional AI skill (reusable prompt) to seed this action from"),
   prompt: z
     .string()
+    .max(50_000)
     .optional()
     .describe(
       "What the AI should do. The automation's trigger payload and upstream artifacts are appended automatically. May be left blank when a skill supplies a starter prompt.",
     ),
   systemPrompt: z
     .string()
+    .max(50_000)
     .optional()
     .describe("Optional system-prompt override for the agent"),
   maxSteps: z
@@ -133,7 +141,7 @@ export type AiAnalysisArtifact = z.infer<typeof aiAnalysisArtifactSchema>;
 
 export const aiAnalysisArtifactType = {
   id: "analysis",
-  displayName: "AI analysis",
+  label: "AI analysis",
   description:
     "Result of an `ai_analyze` action: a summary plus the author-defined structured fields and the tools the agent used",
   schema: aiAnalysisArtifactSchema,
@@ -241,7 +249,7 @@ export const aiAnalyzeAction: ActionDefinition<
   AiAnalysisArtifact
 > = {
   id: "ai_analyze",
-  displayName: "AI analysis",
+  label: "AI analysis",
   description:
     "Run an AI agent on the automation context. It can investigate and act through tools as the automation's service account, and optionally produce structured output for later actions.",
   category: "AI",

@@ -1,6 +1,9 @@
 import type { Versioned, VersionedRecord } from "./config-versioning";
 import type { Logger } from "./types";
-import type { PluginMetadata, LucideIconName } from "@checkstack/common";
+import type {
+  PluginMetadata,
+  RegistryDefinition,
+} from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Contact Resolution Types
@@ -463,7 +466,7 @@ export interface StrategyOAuthConfig<TConfig = unknown> {
  * ```typescript
  * const smtpStrategy: NotificationStrategy<SmtpConfig> = {
  *   id: 'smtp',
- *   displayName: 'Email (SMTP)',
+ *   label: 'Email (SMTP)',
  *   icon: 'mail',
  *   config: new Versioned({ version: 1, schema: smtpConfigSchema }),
  *   contactResolution: { type: 'auth-email' },
@@ -478,7 +481,7 @@ export interface NotificationStrategy<
   TConfig = unknown,
   TUserConfig = undefined,
   TLayoutConfig = undefined
-> {
+> extends RegistryDefinition<TConfig> {
   /**
    * Unique identifier within the owning plugin's namespace.
    * Will be qualified as `{pluginId}.{id}` at runtime.
@@ -486,18 +489,9 @@ export interface NotificationStrategy<
    */
   id: string;
 
-  /** Display name shown in UI */
-  displayName: string;
-
-  /** Optional description of the channel */
-  description?: string;
-
-  /** Lucide icon name in PascalCase (e.g., 'Mail', 'MessageCircle') */
-  icon?: LucideIconName;
-
   /**
-   * Global strategy configuration (admin-managed).
-   * Uses Versioned<T> for schema evolution and migration support.
+   * Global strategy configuration (admin-managed): `label`, `description`,
+   * `icon` and the versioned `config` come from {@link RegistryDefinition}.
    */
   config: Versioned<TConfig>;
 

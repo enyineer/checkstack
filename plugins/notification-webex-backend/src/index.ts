@@ -90,7 +90,7 @@ const WEBEX_API_BASE = "https://webexapis.com/v1";
  */
 const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
   id: "webex",
-  displayName: "Webex",
+  label: "Webex",
   description: "Send notifications via Webex direct messages",
   icon: "MessageSquare",
 
@@ -190,7 +190,7 @@ export default createBackendPlugin({
         );
 
         // Register the Webex strategy with our plugin metadata
-        extensionPoint.addStrategy(webexStrategy);
+        extensionPoint.register(webexStrategy);
       },
     });
   },

@@ -86,16 +86,16 @@ function makeProviderAction(opts?: { storeRefId?: string }): {
   return {
     artifactType: {
       id: "issue",
-      displayName: "Issue (fake provider)",
+      label: "Issue (fake provider)",
       schema: z.object({ token: z.string() }),
     },
     definition: {
       id: "create_issue",
-      displayName: "Create Issue (fake provider)",
+      label: "Create Issue (fake provider)",
       produces: "issue",
       config: new Versioned({
         version: 1,
-        schema: z.object({ connectionId: z.string() }),
+        schema: z.object({ connectionId: z.string().max(200).describe("Connection") }),
       }),
       execute: async ({ config, getService }) => {
         const store = await getService(storeRef);

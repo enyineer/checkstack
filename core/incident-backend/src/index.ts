@@ -135,7 +135,7 @@ export default createBackendPlugin({
           automationTriggerExtensionPoint,
         );
         for (const trigger of incidentTriggers) {
-          automationTriggers.registerTrigger(trigger);
+          automationTriggers.register(trigger);
         }
 
         // Register the `incident` artifact type so `incident.create` can
@@ -143,7 +143,7 @@ export default createBackendPlugin({
         const automationArtifactTypes = env.getExtensionPoint(
           automationArtifactTypeExtensionPoint,
         );
-        automationArtifactTypes.registerArtifactType(
+        automationArtifactTypes.register(
           incidentArtifactType,
         );
 
@@ -251,7 +251,7 @@ export default createBackendPlugin({
           getIncidentEntity: () => incidentEntity,
           eventBus,
         })) {
-          automationActions.registerAction(action);
+          automationActions.register(action);
         }
 
         // Register this plugin's AI tools (create/update/delete/addUpdate/

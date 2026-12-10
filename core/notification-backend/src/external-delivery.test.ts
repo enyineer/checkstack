@@ -62,7 +62,7 @@ function harness({
   const digestSends: Harness["digestSends"] = [];
   const strategy = {
     qualifiedId: QID,
-    displayName: "Fake",
+    label: "Fake",
     contactResolution: { type: "auth-email" },
     send: async (ctx: NotificationSendContext<unknown, unknown, unknown>) => {
       sends.push(ctx);

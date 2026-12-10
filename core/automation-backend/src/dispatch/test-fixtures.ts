@@ -826,10 +826,10 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
   return {
     definition: {
       id: "record",
-      displayName: "Record",
+      label: "Record",
       config: new Versioned({
         version: 1,
-        schema: z.object({ value: z.string() }),
+        schema: z.object({ value: z.string().max(1000).describe("Value") }),
       }),
       // Local artifact id — the registry qualifies it to `test.recorded`
       // (pluginId `test`).
@@ -855,10 +855,10 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
 export function makeFailingAction(): ActionDefinition<{ reason: string }> {
   return {
     id: "fail",
-    displayName: "Fail",
+    label: "Fail",
     config: new Versioned({
       version: 1,
-      schema: z.object({ reason: z.string() }),
+      schema: z.object({ reason: z.string().max(1000).describe("Reason") }),
     }),
     execute: async (ctx) => ({
       success: false,

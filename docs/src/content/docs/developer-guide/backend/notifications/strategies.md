@@ -182,7 +182,7 @@ export default createBackendPlugin({
       notificationStrategyExtensionPoint
     );
 
-    extensionPoint.addStrategy(smtpStrategy);
+    extensionPoint.register(smtpStrategy);
   },
 });
 ```

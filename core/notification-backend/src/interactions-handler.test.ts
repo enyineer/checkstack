@@ -28,7 +28,7 @@ type Reply = { outcome: NotificationInteractionOutcome };
 function fakeStrategy(): NotificationStrategy<unknown, unknown, unknown> {
   return {
     qualifiedId: QID,
-    displayName: "Fake chat",
+    label: "Fake chat",
     interactions: {
       isEnabled: () => true,
       handle: async ({ request }: Parameters<NotificationInteractionHandler["handle"]>[0]) => {

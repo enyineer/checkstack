@@ -1,5 +1,5 @@
 import type { PluginMetadata } from "@checkstack/common";
-import { toJsonSchema } from "@checkstack/backend-api";
+import { enforceConfigBounds, toJsonSchema } from "@checkstack/backend-api";
 import type {
   ActionDefinition,
   RegisteredAction,
@@ -37,6 +37,10 @@ export function createActionRegistry(): ActionRegistry {
         );
       }
 
+      enforceConfigBounds({
+        label: `automation-action:${qualifiedId}`,
+        schema: definition.config.schema,
+      });
       const configJsonSchema = toJsonSchema(definition.config.schema);
 
       const registered: RegisteredAction<TConfig, TArtifact> = {

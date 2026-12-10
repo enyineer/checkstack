@@ -476,7 +476,7 @@ function createSlackStrategy({
 
   return {
     id: "slack",
-    displayName: "Slack",
+    label: "Slack",
     description: "Send notifications via Slack incoming webhooks",
     icon: "Hash",
 
@@ -568,7 +568,7 @@ export default createBackendPlugin({
         );
 
         // Register the Slack strategy with our plugin metadata
-        extensionPoint.addStrategy(slackStrategy);
+        extensionPoint.register(slackStrategy);
       },
     });
   },

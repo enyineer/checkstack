@@ -283,8 +283,8 @@ export function createAutomationRouter(deps: RouterDeps) {
   }): string {
     const name =
       kind === "trigger"
-        ? triggerRegistry.getTrigger(id)?.displayName
-        : actionRegistry.getAction(id)?.displayName;
+        ? triggerRegistry.getTrigger(id)?.label
+        : actionRegistry.getAction(id)?.label;
     return name ?? id;
   }
 
@@ -823,7 +823,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         .getTriggers()
         .map((t) => ({
           qualifiedId: t.qualifiedId,
-          displayName: t.displayName,
+          displayName: t.label,
           description: t.description,
           category: t.category ?? "Uncategorized",
           ownerPluginId: t.ownerPluginId,
@@ -838,7 +838,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     listActions: os.listActions.handler(async () => {
       const items = actionRegistry.getActions().map((a) => ({
         qualifiedId: a.qualifiedId,
-        displayName: a.displayName,
+        displayName: a.label,
         description: a.description,
         category: a.category ?? "Uncategorized",
         ownerPluginId: a.ownerPluginId,
@@ -855,7 +855,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     listArtifactTypes: os.listArtifactTypes.handler(async () => {
       const items = artifactTypeRegistry.getArtifactTypes().map((t) => ({
         qualifiedId: t.qualifiedId,
-        displayName: t.displayName,
+        displayName: t.label,
         description: t.description,
         ownerPluginId: t.ownerPluginId,
         schema: t.jsonSchema,

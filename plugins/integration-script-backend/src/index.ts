@@ -30,15 +30,15 @@ export default createBackendPlugin({
       init: async ({ rpcClient }) => {
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .registerArtifactType(shellResultArtifactType);
+          .register(shellResultArtifactType);
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .registerArtifactType(scriptResultArtifactType);
+          .register(scriptResultArtifactType);
         // Shell scripts run via `sh -c` and don't resolve npm modules, so the
         // shell action needs no resolution root.
         env
           .getExtensionPoint(automationActionExtensionPoint)
-          .registerAction(shellRunAction);
+          .register(shellRunAction);
 
         // The GLOBAL sandbox policy is owned by `script-packages` (the single
         // source of truth). It registers the one process-wide policy provider
@@ -66,7 +66,7 @@ export default createBackendPlugin({
         });
         env
           .getExtensionPoint(automationActionExtensionPoint)
-          .registerAction(scriptRunAction);
+          .register(scriptRunAction);
       },
     });
   },

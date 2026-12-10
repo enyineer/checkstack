@@ -210,11 +210,11 @@ export default createBackendPlugin({
           automationTriggerExtensionPoint,
         );
         for (const trigger of healthCheckTriggers) {
-          automationTriggers.registerTrigger(trigger);
+          automationTriggers.register(trigger);
         }
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .registerArtifactType(assignmentArtifactType);
+          .register(assignmentArtifactType);
 
 
         // Declare the notification subscription specs this plugin owns (the
@@ -789,7 +789,7 @@ export default createBackendPlugin({
           catalogClient: reconcileCatalogClient,
           emitHook,
         })) {
-          automationActions.registerAction(action);
+          automationActions.register(action);
         }
 
         // Phase 2: event-driven debounced system-rollup consumer. Under

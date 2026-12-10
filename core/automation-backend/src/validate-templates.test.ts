@@ -16,16 +16,16 @@ import { validateTemplates } from "./validate-templates";
 
 const logAction: ActionDefinition<{ message: string }, void> = {
   id: "log",
-  displayName: "Log",
+  label: "Log",
   category: "Test",
-  config: new Versioned({ version: 1, schema: z.object({ message: z.string() }) }),
+  config: new Versioned({ version: 1, schema: z.object({ message: z.string().max(1000).describe("Message") }) }),
   execute: async () => ({ success: true }),
 };
 
 const degradedHook = createHook<{ systemId: string }>("core.system_degraded");
 const degradedTrigger: TriggerDefinition<{ systemId: string }> = {
   id: "system_degraded",
-  displayName: "System Degraded",
+  label: "System Degraded",
   category: "Test",
   payloadSchema: z.object({ systemId: z.string() }),
   hook: degradedHook,

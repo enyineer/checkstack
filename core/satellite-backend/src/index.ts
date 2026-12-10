@@ -136,7 +136,7 @@ export default createBackendPlugin({
           automationTriggerExtensionPoint,
         );
         for (const trigger of satelliteTriggers) {
-          automationTriggers.registerTrigger(trigger);
+          automationTriggers.register(trigger);
         }
 
         const entity = env.getExtensionPoint(entityExtensionPoint);

@@ -27,6 +27,8 @@ export interface CapturedRegistrations {
   versions: Record<string, Record<string, number>>;
   /** pluginId -> "id" -> explicit `idNamespace` override, when a definition sets one. */
   namespaces: Record<string, Record<string, string>>;
+  /** Every definition object a plugin handed to a registration call. */
+  definitions: Array<{ pluginId: string; id: string; definition: unknown }>;
   /** Plugins whose init threw inside the harness (message only). */
   initFailures: Record<string, string>;
 }
@@ -110,6 +112,7 @@ export async function captureRegistrations({
     ids: {},
     versions: {},
     namespaces: {},
+    definitions: [],
     initFailures: {},
   };
   // A few plugins read required environment variables at init.
@@ -133,6 +136,7 @@ export async function captureRegistrations({
       const id = definitionIdOf({ arg });
       if (id === undefined) return;
       ids.add(id);
+      result.definitions.push({ pluginId, id, definition: arg });
       const namespace = (arg as Record<string, unknown>).idNamespace;
       if (typeof namespace === "string") namespaces[id] = namespace;
       const version = versionOf({ arg });

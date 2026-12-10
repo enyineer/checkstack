@@ -56,12 +56,12 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
     triggerRegistry.register(
       {
         id: "time.cron",
-        displayName: "Cron",
+        label: "Cron",
         description: "Runs on a cron schedule.",
         payloadSchema: z.object({ scheduledAt: z.string() }),
         config: new Versioned({
           version: 1,
-          schema: z.object({ pattern: z.string() }),
+          schema: z.object({ pattern: z.string().max(200).describe("Pattern") }),
         }),
         setup: async () => async () => {},
       },
@@ -71,7 +71,7 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
     triggerRegistry.register(
       {
         id: "incident.created",
-        displayName: "Incident created",
+        label: "Incident created",
         payloadSchema: z.object({ incidentId: z.string() }),
         hook: createHook<{ incidentId: string }>("incident.created"),
       },
@@ -102,11 +102,11 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
   });
 
   it("emits actions[].config docs for each registered provider action", () => {
-    const jiraConfig = z.object({ projectKey: z.string() });
+    const jiraConfig = z.object({ projectKey: z.string().max(100).describe("Project") });
     actionRegistry.register(
       {
         id: "jira.create_issue",
-        displayName: "Create Jira issue",
+        label: "Create Jira issue",
         description: "Creates a Jira issue.",
         config: new Versioned({ version: 1, schema: jiraConfig }),
         execute: async () => ({ success: true }),
@@ -139,7 +139,7 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
     actionRegistry.register(
       {
         id: "noop",
-        displayName: "No-op",
+        label: "No-op",
         config: new Versioned({ version: 1, schema: z.object({}) }),
         execute: async () => ({ success: true }),
       },
@@ -202,7 +202,7 @@ describe("registerAutomationGitOpsDocumentation", () => {
     actionRegistry.register(
       {
         id: "late.action",
-        displayName: "Late Action",
+        label: "Late Action",
         config: new Versioned({ version: 1, schema: z.object({}) }),
         execute: async () => ({ success: true }),
       },

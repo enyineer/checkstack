@@ -1,5 +1,5 @@
 import type { PluginMetadata } from "@checkstack/common";
-import { toJsonSchema } from "@checkstack/backend-api";
+import { enforceConfigBounds, toJsonSchema } from "@checkstack/backend-api";
 import type {
   RegisteredTrigger,
   TriggerDefinition,
@@ -48,6 +48,12 @@ export function createTriggerRegistry(): TriggerRegistry {
         );
       }
 
+      if (definition.config) {
+        enforceConfigBounds({
+          label: `automation-trigger:${qualifiedId}`,
+          schema: definition.config.schema,
+        });
+      }
       const payloadJsonSchema = toJsonSchema(definition.payloadSchema);
       const configJsonSchema = definition.config
         ? toJsonSchema(definition.config.schema)
@@ -55,7 +61,7 @@ export function createTriggerRegistry(): TriggerRegistry {
 
       const registered: RegisteredTrigger<TPayload, TConfig> = {
         id: definition.id,
-        displayName: definition.displayName,
+        label: definition.label,
         description: definition.description,
         category: definition.category ?? "Uncategorized",
         icon: definition.icon,

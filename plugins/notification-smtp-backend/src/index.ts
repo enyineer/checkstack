@@ -212,7 +212,7 @@ function createSmtpStrategy({
 } = {}): NotificationStrategy<SmtpConfig, undefined, SmtpLayoutConfig> {
   return {
     id: "smtp",
-    displayName: "Email (SMTP)",
+    label: "Email (SMTP)",
     description: "Send notifications via email using SMTP",
     icon: "Mail",
 
@@ -297,7 +297,7 @@ export default createBackendPlugin({
         );
 
         // Register the SMTP strategy with our plugin metadata
-        extensionPoint.addStrategy(smtpStrategy);
+        extensionPoint.register(smtpStrategy);
       },
     });
   },

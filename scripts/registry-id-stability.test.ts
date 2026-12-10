@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { captureRegistrations } from "./lib/capture-registrations.ts";
 import { captureBuiltins } from "./lib/capture-builtins.ts";
+import { auditConfigBounds } from "../core/backend-api/src/config-audit.ts";
 import baseline from "./registry-id-stability.snapshot.json";
 import { InMemoryCachePlugin } from "../plugins/cache-memory-backend/src/plugin.ts";
 import { RedisCachePlugin } from "../plugins/cache-redis-backend/src/plugin.ts";
@@ -69,6 +70,20 @@ describe("registry and settings id stability", () => {
         ) + "\n",
       );
     }
+
+    // Every registered definition's stored config satisfies the 1.0 bounds
+    // contract (described, bounded). The framework enforces the same audit at
+    // registration; this reports every offender at once.
+    const boundsViolations: string[] = [];
+    for (const { pluginId, id, definition } of captured.definitions) {
+      const config = (definition as { config?: { schema?: unknown } }).config;
+      if (!config?.schema) continue;
+      const issues = auditConfigBounds({ schema: config.schema as never });
+      for (const issue of issues) {
+        boundsViolations.push(`${pluginId}.${id}: ${issue}`);
+      }
+    }
+    expect(boundsViolations).toEqual([]);
 
     // Registries the platform seeds itself (no plugin contributes them).
     expect(await captureBuiltins()).toEqual(baseline.builtins);

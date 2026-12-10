@@ -28,11 +28,18 @@ function makeDeps() {
   triggerRegistry.register(
     {
       id: "fired",
-      displayName: "Fired",
+      label: "Fired",
       payloadSchema: z.object({ id: z.string() }),
       config: new Versioned({
         version: 1,
-        schema: z.object({ intervalSeconds: z.number().int().min(1) }),
+        schema: z.object({
+          intervalSeconds: z
+            .number()
+            .int()
+            .min(1)
+            .max(1000)
+            .describe("Interval in seconds"),
+        }),
       }),
       // A trigger must be reachable via a hook or setup; this validator
       // only cares about the config schema, so a no-op setup suffices.
@@ -44,12 +51,15 @@ function makeDeps() {
   actionRegistry.register(
     {
       id: "log",
-      displayName: "Log",
+      label: "Log",
       config: new Versioned({
         version: 1,
         schema: z.object({
-          message: z.string().min(1),
-          level: z.enum(["debug", "info", "warn", "error"]).default("info"),
+          message: z.string().min(1).max(1000).describe("Message"),
+          level: z
+            .enum(["debug", "info", "warn", "error"])
+            .default("info")
+            .describe("Level"),
         }),
       }),
       execute: async () => ({ success: true }),
@@ -69,7 +79,7 @@ function makeProducerDeps() {
   actionRegistry.register(
     {
       id: "create",
-      displayName: "Create Thing",
+      label: "Create Thing",
       config: new Versioned({ version: 1, schema: z.object({}) }),
       produces: "thing",
       execute: async () => ({ success: true, artifact: { ok: true } }),
@@ -88,10 +98,12 @@ function makeConnectionDeps() {
   actionRegistry.register(
     {
       id: "create_issue",
-      displayName: "Create Jira issue",
+      label: "Create Jira issue",
       config: new Versioned({
         version: 1,
-        schema: z.object({ connectionId: z.string().min(1) }),
+        schema: z.object({
+          connectionId: z.string().min(1).max(200).describe("Connection"),
+        }),
       }),
       connectionProviderId: "integration-jira.jira",
       produces: "issue",

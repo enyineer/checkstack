@@ -172,11 +172,11 @@ export default createBackendPlugin({
           automationTriggerExtensionPoint,
         );
         for (const trigger of maintenanceTriggers) {
-          automationTriggers.registerTrigger(trigger);
+          automationTriggers.register(trigger);
         }
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .registerArtifactType(maintenanceArtifactType);
+          .register(maintenanceArtifactType);
 
         // Declare the notification subscription specs this plugin owns (the
         // platform persists them once every target is registered).
@@ -375,7 +375,7 @@ export default createBackendPlugin({
           entityHandle: maintenanceEntityHandle,
           onChanged: (change) => onAutomationWrite(change),
         })) {
-          automationActions.registerAction(action);
+          automationActions.register(action);
         }
 
         // Notification subscription specs. Per-resource group lifecycle

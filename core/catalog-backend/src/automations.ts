@@ -68,7 +68,7 @@ export const systemCreatedTrigger: TriggerDefinition<
   z.infer<typeof systemCreatedPayloadSchema>
 > = {
   id: "created",
-  displayName: "System created",
+  label: "System created",
   description: "Fires when a new system is added to the catalog",
   category: "Catalog",
   icon: "Activity",
@@ -83,7 +83,7 @@ export const systemUpdatedTrigger: TriggerDefinition<
   z.infer<typeof systemUpdatedPayloadSchema>
 > = {
   id: "updated",
-  displayName: "System updated",
+  label: "System updated",
   description: "Fires when a system's name, description, or metadata changes",
   category: "Catalog",
   icon: "Activity",
@@ -98,7 +98,7 @@ export const systemDeletedTrigger: TriggerDefinition<
   z.infer<typeof systemDeletedPayloadSchema>
 > = {
   id: "deleted",
-  displayName: "System deleted",
+  label: "System deleted",
   description: "Fires when a system is removed from the catalog",
   category: "Catalog",
   icon: "Activity",
@@ -154,7 +154,7 @@ export type SystemRecordArtifact = z.infer<typeof systemRecordArtifactSchema>;
 
 export const systemRecordArtifactType = {
   id: "system_record",
-  displayName: "System record",
+  label: "System record",
   description: "Snapshot of a system after an automation-driven change",
   schema: systemRecordArtifactSchema,
 } as const;
@@ -195,7 +195,7 @@ export function createCatalogActions(
     SystemRecordArtifact
   > = {
     id: "update_metadata",
-    displayName: "Update system metadata",
+    label: "Update system metadata",
     description:
       "Set or merge metadata keys on a system. Useful for cross-plugin state (e.g. flagging a system from an automation).",
     category: "Catalog",

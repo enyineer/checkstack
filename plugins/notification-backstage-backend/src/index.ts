@@ -145,7 +145,7 @@ function createBackstageStrategy({
 } = {}): NotificationStrategy<BackstageConfig, BackstageUserConfig, undefined> {
   return {
     id: "backstage",
-    displayName: "Backstage",
+    label: "Backstage",
     description: "Send notifications to your Backstage developer portal",
     icon: "LayoutDashboard",
 
@@ -329,7 +329,7 @@ export default createBackendPlugin({
         );
 
         // Register the Backstage strategy with our plugin metadata
-        extensionPoint.addStrategy(backstageStrategy);
+        extensionPoint.register(backstageStrategy);
       },
     });
   },

@@ -231,7 +231,7 @@ export default createBackendPlugin({
     }));
 
     env.registerExtensionPoint(automationTriggerExtensionPoint, ({ plugin }) => ({
-      registerTrigger: <TPayload, TConfig = void>(
+      register: <TPayload, TConfig = void>(
         definition: TriggerDefinition<TPayload, TConfig>,
       ) => {
         triggerRegistry.register(
@@ -242,7 +242,7 @@ export default createBackendPlugin({
     }));
 
     env.registerExtensionPoint(automationActionExtensionPoint, ({ plugin }) => ({
-      registerAction: <TConfig, TArtifact = unknown>(
+      register: <TConfig, TArtifact = unknown>(
         definition: ActionDefinition<TConfig, TArtifact>,
       ) => {
         actionRegistry.register(
@@ -255,7 +255,7 @@ export default createBackendPlugin({
     env.registerExtensionPoint(
       automationArtifactTypeExtensionPoint,
       ({ plugin }) => ({
-        registerArtifactType: <T>(definition: ArtifactTypeDefinition<T>) => {
+        register: <T>(definition: ArtifactTypeDefinition<T>) => {
           artifactTypeRegistry.register(
             definition as ArtifactTypeDefinition<unknown>,
             plugin,
@@ -265,7 +265,7 @@ export default createBackendPlugin({
     );
 
     env.registerExtensionPoint(automationTemplateExtensionPoint, ({ plugin }) => ({
-      registerTemplate: (template) => {
+      register: (template) => {
         templateRegistry.register(template, plugin);
       },
     }));
@@ -298,7 +298,7 @@ export default createBackendPlugin({
       filterRegistry.register(pf.name, pf.filter);
     };
     env.registerExtensionPoint(automationFilterExtensionPoint, ({ plugin }) => ({
-      registerFilter: (definition) => {
+      register: (definition) => {
         const pf = {
           name: definition.name,
           filter: definition.filter,

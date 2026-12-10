@@ -124,7 +124,7 @@ export const systemDegradedTrigger: TriggerDefinition<
   z.infer<typeof systemDegradedPayloadSchema>
 > = {
   id: "system_degraded",
-  displayName: "System health degraded",
+  label: "System health degraded",
   description:
     "Fires when a system's health transitions from healthy to degraded/unhealthy",
   category: "Health",
@@ -144,7 +144,7 @@ export const systemHealthyTrigger: TriggerDefinition<
   z.infer<typeof systemHealthyPayloadSchema>
 > = {
   id: "system_healthy",
-  displayName: "System health restored",
+  label: "System health restored",
   description: "Fires when a system's health recovers to healthy",
   category: "Health",
   icon: "HeartPulse",
@@ -161,7 +161,7 @@ export const systemHealthChangedTrigger: TriggerDefinition<
   z.infer<typeof systemHealthChangedPayloadSchema>
 > = {
   id: "system_health_changed",
-  displayName: "System health changed",
+  label: "System health changed",
   description:
     "Fires on every aggregated-health transition — carries previous + new status",
   category: "Health",
@@ -179,7 +179,7 @@ export const checkFailedTrigger: TriggerDefinition<
   z.infer<typeof checkFailedPayloadSchema>
 > = {
   id: "check_failed",
-  displayName: "Health check failed",
+  label: "Health check failed",
   description:
     "Fires when an individual check run completes with a non-`healthy` status",
   category: "Health",
@@ -250,7 +250,7 @@ export type AssignmentArtifact = z.infer<typeof assignmentArtifactSchema>;
 
 export const assignmentArtifactType = {
   id: "assignment",
-  displayName: "Healthcheck assignment",
+  label: "Healthcheck assignment",
   description:
     "Identifies the system↔configuration assignment touched by an automation action",
   schema: assignmentArtifactSchema,
@@ -328,7 +328,7 @@ export function createHealthCheckActions(
     AssignmentArtifact
   > = {
     id: "run_now",
-    displayName: "Run health check now",
+    label: "Run health check now",
     description:
       "Enqueue a one-off run of the given assignment. Doesn't disturb the recurring schedule.",
     category: "Health",
@@ -395,7 +395,7 @@ export function createHealthCheckActions(
     AssignmentArtifact
   > = {
     id: "enable_assignment",
-    displayName: "Enable health check assignment",
+    label: "Enable health check assignment",
     description:
       "Flip the `enabled` flag on an existing system↔configuration assignment to true.",
     category: "Health",
@@ -440,7 +440,7 @@ export function createHealthCheckActions(
     AssignmentArtifact
   > = {
     id: "disable_assignment",
-    displayName: "Disable health check assignment",
+    label: "Disable health check assignment",
     description:
       "Flip the `enabled` flag on an existing system↔configuration assignment to false.",
     category: "Health",

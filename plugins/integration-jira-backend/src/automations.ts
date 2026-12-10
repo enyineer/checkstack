@@ -55,7 +55,7 @@ export const jiraIssueArtifactType: ArtifactTypeDefinition<
   z.infer<typeof jiraIssueDataSchema>
 > = {
   id: "issue",
-  displayName: "Jira issue",
+  label: "Jira issue",
   description: "A Jira ticket created by an upstream action",
   schema: jiraIssueDataSchema,
 };
@@ -92,7 +92,7 @@ export const jiraIssueSearchArtifactType: ArtifactTypeDefinition<
   z.infer<typeof jiraIssueSearchDataSchema>
 > = {
   id: "issue_search",
-  displayName: "Jira issue search",
+  label: "Jira issue search",
   description: "Result of a read-only Jira issue lookup",
   schema: jiraIssueSearchDataSchema,
 };
@@ -419,7 +419,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     z.infer<typeof jiraIssueDataSchema>
   > = {
     id: "create_issue",
-    displayName: "Create Jira issue",
+    label: "Create Jira issue",
     description: "Create a new issue in a Jira project",
     category: "Jira",
     icon: "Ticket",
@@ -549,7 +549,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     z.infer<typeof jiraIssueDataSchema>
   > = {
     id: "transition_issue",
-    displayName: "Transition Jira issue",
+    label: "Transition Jira issue",
     description: "Apply a workflow transition to an existing Jira issue",
     category: "Jira",
     icon: "ArrowRightLeft",
@@ -647,7 +647,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     { commentId: string; issueKey: string }
   > = {
     id: "add_comment",
-    displayName: "Add Jira comment",
+    label: "Add Jira comment",
     description: "Post a comment on an existing Jira issue",
     category: "Jira",
     icon: "MessageSquare",
@@ -725,7 +725,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     z.infer<typeof jiraIssueSearchDataSchema>
   > = {
     id: "search_issues",
-    displayName: "Search Jira issues",
+    label: "Search Jira issues",
     description:
       "Read-only lookup for matching Jira issues (e.g. check for an existing open ticket before creating one)",
     category: "Jira",

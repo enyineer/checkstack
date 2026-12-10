@@ -44,8 +44,8 @@ function build() {
   const digestStore = createMemoryDigestStore();
   const interactionStore = createMemoryInteractionStore();
   const strategies = [
-    { qualifiedId: SLACK, displayName: "Slack" },
-    { qualifiedId: "notification-off.off", displayName: "Off" },
+    { qualifiedId: SLACK, label: "Slack" },
+    { qualifiedId: "notification-off.off", label: "Off" },
   ];
   const router = createNotificationRouter({
     database: {} as never,

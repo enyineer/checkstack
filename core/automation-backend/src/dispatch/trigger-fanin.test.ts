@@ -27,7 +27,7 @@ import { makeDispatchDeps } from "./test-fixtures";
 function triggerFor(id: string): TriggerDefinition<{ id: string }> {
   return {
     id,
-    displayName: id,
+    label: id,
     payloadSchema: z.object({ id: z.string() }),
     hook: createHook<{ id: string }>(`test.${id}`),
     contextKey: (p) => p.id,

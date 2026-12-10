@@ -112,11 +112,11 @@ export default createBackendPlugin({
           automationTriggerExtensionPoint,
         );
         for (const trigger of dependencyTriggers) {
-          automationTriggers.registerTrigger(trigger);
+          automationTriggers.register(trigger);
         }
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .registerArtifactType(dependencyArtifactType);
+          .register(dependencyArtifactType);
         // Team access inheritance: an edge follows BOTH systems it connects.
         // Configuration kind: anyone with a role on either system may read it,
         // but changing it needs the Editor role on the source AND the target.
@@ -289,7 +289,7 @@ export default createBackendPlugin({
           emitHook,
           getDependencyEntity: () => dependencyEntity,
         })) {
-          automationActions.registerAction(action);
+          automationActions.register(action);
         }
 
         const catalogClient = rpcClient.forPlugin(CatalogApi);

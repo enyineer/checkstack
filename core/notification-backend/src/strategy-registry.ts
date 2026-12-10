@@ -1,5 +1,6 @@
 import { isRuleGranted } from "@checkstack/common";
 import {
+  enforceConfigBounds,
   type NotificationStrategy,
   type RegisteredNotificationStrategy,
   type NotificationStrategyRegistry,
@@ -48,6 +49,16 @@ export function createNotificationStrategyRegistry(): NotificationStrategyRegist
       metadata: PluginMetadata
     ): void {
       const qualifiedId = `${metadata.pluginId}.${strategy.id}`;
+      enforceConfigBounds({
+        label: `notification-strategy:${qualifiedId}`,
+        schema: strategy.config.schema,
+      });
+      if (strategy.userConfig) {
+        enforceConfigBounds({
+          label: `notification-strategy-user-config:${qualifiedId}`,
+          schema: strategy.userConfig.schema,
+        });
+      }
 
       // Single source of truth: the rule emitted for the DB sync and the id
       // checked by `getStrategiesForUser` derive from the same AccessRule, so
@@ -55,7 +66,7 @@ export function createNotificationStrategyRegistry(): NotificationStrategyRegist
       // owner plugin id (`{ownerPluginId}.strategy.{id}.manage`) to match the
       // id shape of every other registered rule - that prefix is also what
       // the plugin-deregistered cleanup sweeps by.
-      const strategyAccessRule = defineAccessRule({ pluginId: metadata.pluginId }, { resource: `strategy.${strategy.id}`, level: "manage", description: `Use ${strategy.displayName} notification channel` });
+      const strategyAccessRule = defineAccessRule({ pluginId: metadata.pluginId }, { resource: `strategy.${strategy.id}`, level: "manage", description: `Use ${strategy.label} notification channel` });
       const accessRuleId = `${metadata.pluginId}.${strategyAccessRule.id}`;
 
       // Cast to unknown for storage - registry stores heterogeneous strategies

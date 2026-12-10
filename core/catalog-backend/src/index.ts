@@ -198,11 +198,11 @@ export default createBackendPlugin({
           automationTriggerExtensionPoint,
         );
         for (const trigger of catalogTriggers) {
-          automationTriggers.registerTrigger(trigger);
+          automationTriggers.register(trigger);
         }
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .registerArtifactType(systemRecordArtifactType);
+          .register(systemRecordArtifactType);
         usageMetrics.registerSizeMetric(
           {
             key: "systems",
@@ -796,7 +796,7 @@ export default createBackendPlugin({
           cache,
           getSystemEntity: () => systemEntity,
         })) {
-          automationActions.registerAction(action);
+          automationActions.register(action);
         }
 
         // Tell subscribers (triage) once per cluster when a system is deleted:

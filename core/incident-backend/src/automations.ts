@@ -89,7 +89,7 @@ export const incidentCreatedTrigger: TriggerDefinition<
   z.infer<typeof incidentCreatedPayloadSchema>
 > = {
   id: "created",
-  displayName: "Incident created",
+  label: "Incident created",
   description: "Fires when a new incident is created",
   category: "Incidents",
   icon: "CircleAlert",
@@ -104,7 +104,7 @@ export const incidentUpdatedTrigger: TriggerDefinition<
   z.infer<typeof incidentUpdatedPayloadSchema>
 > = {
   id: "updated",
-  displayName: "Incident updated",
+  label: "Incident updated",
   description:
     "Fires when an incident's reactive state changes (status, severity, or affected systems). A comment-only update does not fire this trigger.",
   category: "Incidents",
@@ -120,7 +120,7 @@ export const incidentResolvedTrigger: TriggerDefinition<
   z.infer<typeof incidentResolvedPayloadSchema>
 > = {
   id: "resolved",
-  displayName: "Incident resolved",
+  label: "Incident resolved",
   description: "Fires when an incident is marked as resolved",
   category: "Incidents",
   icon: "CircleCheck",
@@ -164,7 +164,7 @@ export const incidentArtifactType: ArtifactTypeDefinition<
   z.infer<typeof incidentDataSchema>
 > = {
   id: "incident",
-  displayName: "Incident",
+  label: "Incident",
   description: "An incident opened by an upstream automation action",
   schema: incidentDataSchema,
 };
@@ -172,21 +172,23 @@ export const incidentArtifactType: ArtifactTypeDefinition<
 // ─── Action configs ────────────────────────────────────────────────────
 
 const incidentCreateConfigSchema = z.object({
-  title: z.string().min(1).describe("Incident title shown on the status page and in notifications"),
-  description: z.string().optional().describe("Longer explanation of what is affected"),
+  title: z.string().min(1).max(200).describe("Incident title shown on the status page and in notifications"),
+  description: z.string().max(10_000).optional().describe("Longer explanation of what is affected"),
   severity: IncidentSeverityEnum.describe("How severe the incident is"),
   systemIds: z
     .array(
       configString({
         "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
         "x-searchable": true,
-      }).describe("An affected system"),
+      }).max(200).describe("An affected system"),
     )
     .min(1)
+    .max(500)
     .describe("The systems this incident affects")
     .meta({ title: "Affected systems" }),
   initialMessage: z
     .string()
+    .max(10_000)
     .optional()
     .describe("First entry of the incident's update timeline"),
   suppressNotifications: z
@@ -214,7 +216,7 @@ const incidentCreateConfigSchema = z.object({
 const targetIncidentId = configString({
   "x-options-resolver": INCIDENT_OPTIONS_RESOLVER,
   "x-searchable": true,
-})
+}).max(200)
   .optional()
   .describe(
     "The incident to act on. Leave empty to use the incident an earlier step of this automation opened for the same context.",
@@ -226,12 +228,12 @@ const targetIncidentId = configString({
 // (config takes priority, else artifact). Mirrors Jira's resolveIssueKey.
 const incidentResolveConfigSchema = z.object({
   incidentId: targetIncidentId,
-  message: z.string().optional().describe("Closing note added to the incident timeline"),
+  message: z.string().max(10_000).optional().describe("Closing note added to the incident timeline"),
 });
 
 const incidentAddUpdateConfigSchema = z.object({
   incidentId: targetIncidentId,
-  message: z.string().min(1).describe("The update to post on the incident timeline"),
+  message: z.string().min(1).max(10_000).describe("The update to post on the incident timeline"),
   statusChange: IncidentStatusEnum.optional().describe(
     "Optionally move the incident to this status with the update",
   ),
@@ -246,6 +248,7 @@ const incidentUpdateStatusConfigSchema = z.object({
    */
   message: z
     .string()
+    .max(10_000)
     .optional()
     .describe("Note added with the status change (a generic note is used if empty)"),
 });
@@ -349,7 +352,7 @@ export function createIncidentActions(
     IncidentArtifact
   > = {
     id: "create",
-    displayName: "Create incident",
+    label: "Create incident",
     description: "Open a new incident affecting one or more systems",
     category: "Incidents",
     icon: "CircleAlert",
@@ -513,7 +516,7 @@ export function createIncidentActions(
     IncidentArtifact
   > = {
     id: "resolve",
-    displayName: "Resolve incident",
+    label: "Resolve incident",
     description: "Mark an existing incident as resolved",
     category: "Incidents",
     icon: "CircleCheck",
@@ -623,7 +626,7 @@ export function createIncidentActions(
     IncidentUpdateArtifact
   > = {
     id: "add_update",
-    displayName: "Add incident update",
+    label: "Add incident update",
     description: "Post a status update to an existing incident",
     category: "Incidents",
     icon: "MessageSquare",
@@ -730,7 +733,7 @@ export function createIncidentActions(
     IncidentUpdateArtifact
   > = {
     id: "update_status",
-    displayName: "Update incident status",
+    label: "Update incident status",
     description: "Change an incident's status and post an audit update",
     category: "Incidents",
     icon: "Activity",

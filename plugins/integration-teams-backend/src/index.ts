@@ -24,11 +24,11 @@ export default createBackendPlugin({
           .addProvider(teamsProvider);
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .registerArtifactType(teamsMessageArtifactType);
+          .register(teamsMessageArtifactType);
 
         const actions = env.getExtensionPoint(automationActionExtensionPoint);
         for (const action of createTeamsActions()) {
-          actions.registerAction(action);
+          actions.register(action);
         }
         logger.debug("✅ Teams automation actions registered");
       },
