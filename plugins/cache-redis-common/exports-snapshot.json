@@ -3,7 +3,7 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "cacheRedisPluginId": "const"
+      "pluginMetadata": "const"
     }
   },
   "patterns": []

@@ -38,6 +38,7 @@
       "GuidanceProblem": "interface",
       "GuidanceRegistry": "interface",
       "HEALTHCHECK_SHELL_ENV": "const",
+      "MAX_TOOL_RESULT_CHARS": "const",
       "OpenAiCompatibleConnectionSchema": "const",
       "PROPOSAL_TTL_MS": "const",
       "PrincipalRpcClients": "interface",

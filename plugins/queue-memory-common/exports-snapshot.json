@@ -3,7 +3,7 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "queueMemoryPluginId": "const"
+      "pluginMetadata": "const"
     }
   },
   "patterns": []
