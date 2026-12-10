@@ -144,3 +144,38 @@ export function hasBackendPart({ type }: { type: string }): boolean {
 export function hasFrontendPart({ type }: { type: string }): boolean {
   return type === "frontend" || type === "plugin";
 }
+
+/** The npm scope of first-party packages: they ship with the host release. */
+export const FIRST_PARTY_SCOPE = "@checkstack/";
+
+/**
+ * Whether a package belongs to the platform itself (`@checkstack/*`). Bundled
+ * first-party plugins are built and released together with the host, so they
+ * are compatible with it by construction and need no `checkstack.engines`;
+ * their `@checkstack/*` dependency ranges are still checked at install time.
+ * Every other package is a third-party plugin and must declare `engines`.
+ */
+export function isFirstPartyPackage({ name }: { name: string }): boolean {
+  return name.startsWith(FIRST_PARTY_SCOPE);
+}
+
+/**
+ * The `checkstack.engines` range a plugin built today should declare: the
+ * current host major, `^<major>.0.0` (`^1.0.0` for host 1.4.2, a prerelease
+ * `1.0.0-rc.2` counts as `1.0.0`). Before 1.0 a caret pins the minor, so host
+ * `0.149.0` gives `^0.149.0`.
+ */
+export function hostEnginesRange({
+  hostVersion,
+}: {
+  hostVersion: string;
+}): string {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)/.exec(hostVersion.trim());
+  if (!match) {
+    throw new Error(
+      `Cannot derive a checkstack.engines range from host version "${hostVersion}".`,
+    );
+  }
+  const [, major, minor] = match;
+  return major === "0" ? `^0.${minor}.0` : `^${major}.0.0`;
+}

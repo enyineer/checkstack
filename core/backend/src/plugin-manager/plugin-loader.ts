@@ -50,6 +50,11 @@ import type { InitCallback, PendingInit } from "./types";
 import { sortPlugins } from "./dependency-sorter";
 import { importBackendModule } from "./backend-module";
 import {
+  findIncompatiblePlugins,
+  findUnsatisfiedPlugins,
+  type IncompatiblePlugin,
+} from "./host-compatibility";
+import {
   createApiRouteHandler,
   createRestRouteHandler,
   registerApiRoute,
@@ -69,7 +74,10 @@ import { createPluginOnHook } from "./plugin-on-hook";
 import { createPluginJobs } from "./plugin-jobs";
 import { createUserDeletedSubscriber } from "./plugin-user-deleted";
 import { collectClientEdges, resolveClients } from "./plugin-clients";
-import { registerVersionedRouter } from "./versioned-router";
+import {
+  deregisterVersionedRouters,
+  registerVersionedRouter,
+} from "./versioned-router";
 
 export interface PluginLoaderDeps {
   registry: ServiceRegistry;
@@ -122,6 +130,17 @@ export interface PluginLoaderDeps {
   }) => void;
   /** Called once the boot-time `accessRulesRegistered` hooks have been emitted. */
   onAccessRulesAnnounced?: () => void;
+  /**
+   * The platform release version the runtime plugins' `checkstack.engines` are
+   * checked against at boot. Omit to skip the check (tests).
+   */
+  hostVersion?: string;
+  /**
+   * Receives the runtime plugins skipped because their `checkstack.engines`
+   * excludes this host (and the plugins that depend on them), so the platform
+   * can report them. Called before any migration runs.
+   */
+  onIncompatiblePlugins?: (plugins: IncompatiblePlugin[]) => Promise<void>;
 }
 
 /**
@@ -416,6 +435,7 @@ export async function loadPlugins({
 
   // 1. Discover local BACKEND plugins from monorepo using package.json metadata
   let allPlugins: Array<{ name: string; path: string; type: string }> = [];
+  let incompatiblePlugins: IncompatiblePlugin[] = [];
 
   if (!skipDiscovery) {
     const workspaceRoot = path.join(__dirname, "..", "..", "..", "..");
@@ -447,16 +467,43 @@ export async function loadPlugins({
     // 2. Sync local plugins to database
     await syncPluginsToDatabase({ localPlugins, db: deps.db });
 
+    // 2.4 Host compatibility, BEFORE anything of a runtime plugin is fetched,
+    // imported, registered, sorted or migrated. Migrations are forward-only: a
+    // plugin refused after its migrations ran would leave a database migrated
+    // for a plugin that never loads. An incompatible plugin is dropped from
+    // the load set entirely (see `findUnsatisfiedPlugins` for its dependents).
+    if (deps.hostVersion) {
+      const runtimeRows = await deps.db
+        .select()
+        .from(plugins)
+        .where(eq(plugins.isUninstallable, true));
+      incompatiblePlugins = findIncompatiblePlugins({
+        rows: runtimeRows,
+        hostVersion: deps.hostVersion,
+      });
+      for (const plugin of incompatiblePlugins) {
+        rootLogger.error(`⛔ Skipping plugin ${plugin.name}: ${plugin.message}`);
+      }
+      if (incompatiblePlugins.length > 0) {
+        await deps.onIncompatiblePlugins?.(incompatiblePlugins);
+      }
+    }
+    const skippedNames = new Set(incompatiblePlugins.map((p) => p.name));
+
     // 2.5 Bootstrap runtime-installed plugins missing from node_modules.
     // For every `is_uninstallable=true` row in `plugins`, ensure the
     // package is installed in the runtime dir. If not, fetch its tarball
     // from `plugin_artifacts` and run `bun install` so the import below
     // resolves. This is what lets a freshly spun replica recover the
     // full plugin set from Postgres alone.
-    await bootstrapRuntimePlugins({ db: deps.db, registry: deps.registry });
+    await bootstrapRuntimePlugins({
+      db: deps.db,
+      registry: deps.registry,
+      skipNames: skippedNames,
+    });
 
     // 3. Load all enabled BACKEND plugins from database
-    allPlugins = await deps.db
+    const enabledRows = await deps.db
       .select()
       .from(plugins)
       .where(
@@ -465,6 +512,7 @@ export async function loadPlugins({
           inArray(plugins.type, [...BACKEND_PLUGIN_TYPES]),
         ),
       );
+    allPlugins = enabledRows.filter((row) => !skippedNames.has(row.name));
 
     rootLogger.debug(
       `   -> ${allPlugins.length} enabled backend plugins in database:`,
@@ -533,6 +581,33 @@ export async function loadPlugins({
       deps,
       queueManager,
     });
+  }
+
+  // Phase 1.6: drop the plugins that need a skipped (incompatible) plugin,
+  // before the sort and the migration pass, so no plugin is migrated into a
+  // platform it cannot run on.
+  if (incompatiblePlugins.length > 0) {
+    const unsatisfied = findUnsatisfiedPlugins({
+      pendingInits,
+      providedBy,
+      isServiceAvailable: (ref) => deps.registry.has(ref),
+      missingPluginIds: new Set(
+        incompatiblePlugins.flatMap((p) => (p.pluginId ? [p.pluginId] : [])),
+      ),
+    });
+    for (const { pluginId, message } of unsatisfied) {
+      rootLogger.error(`⛔ Skipping plugin ${pluginId}: ${message}`);
+      discardRegisteredPlugin({ pluginId, pendingInits, providedBy, deps });
+    }
+    if (unsatisfied.length > 0) {
+      await deps.onIncompatiblePlugins?.(
+        unsatisfied.map(({ pluginId, message }) => ({
+          name: pluginId,
+          pluginId,
+          message,
+        })),
+      );
+    }
   }
 
   // Phase 2: Initialize Plugins (Topological Sort)
@@ -1226,6 +1301,54 @@ function unwrapZodWrappers(schema: unknown): unknown {
 }
 
 /**
+ * Undo what `registerPlugin` recorded for a plugin that will not load, so it
+ * is neither migrated nor initialized and leaves no router, rule or metadata
+ * behind. Memory only.
+ */
+function discardRegisteredPlugin({
+  pluginId,
+  pendingInits,
+  providedBy,
+  deps,
+}: {
+  pluginId: string;
+  pendingInits: PendingInit[];
+  providedBy: Map<string, string>;
+  deps: PluginLoaderDeps;
+}): void {
+  const index = pendingInits.findIndex((p) => p.metadata.pluginId === pluginId);
+  if (index !== -1) pendingInits.splice(index, 1);
+  for (const [serviceId, provider] of providedBy) {
+    if (provider === pluginId) providedBy.delete(serviceId);
+  }
+  deregisterVersionedRouters({
+    routers: deps.pluginRpcRouters,
+    contracts: deps.pluginContractRegistry,
+    pluginId,
+  });
+  deps.pluginHttpHandlers.delete(pluginId);
+  deps.pluginMetadataRegistry.delete(pluginId);
+  deps.cleanupHandlers.delete(pluginId);
+  deps.shutdownHooks.delete(pluginId);
+  const keepRules = deps.registeredAccessRules.filter(
+    (rule) => rule.pluginId !== pluginId,
+  );
+  deps.registeredAccessRules.splice(
+    0,
+    deps.registeredAccessRules.length,
+    ...keepRules,
+  );
+  const keepCapabilities = deps.registeredCapabilities.filter(
+    (capability) => capability.pluginId !== pluginId,
+  );
+  deps.registeredCapabilities.splice(
+    0,
+    deps.registeredCapabilities.length,
+    ...keepCapabilities,
+  );
+}
+
+/**
  * Fresh-instance bootstrap.
  *
  * Walks every `is_uninstallable=true` row in the `plugins` table and ensures
@@ -1237,9 +1360,12 @@ function unwrapZodWrappers(schema: unknown): unknown {
 async function bootstrapRuntimePlugins({
   db,
   registry,
+  skipNames,
 }: {
   db: SafeDatabase<Record<string, unknown>>;
   registry: ServiceRegistry;
+  /** Rows refused for host incompatibility: nothing of them is fetched or installed. */
+  skipNames: ReadonlySet<string>;
 }): Promise<void> {
   const installerRegistry = await registry
     .get(coreServices.pluginInstallerRegistry, { pluginId: "core" })
@@ -1260,7 +1386,7 @@ async function bootstrapRuntimePlugins({
     .where(eq(plugins.isUninstallable, true));
 
   for (const row of remoteRows) {
-    if (!row.path) continue;
+    if (!row.path || skipNames.has(row.name)) continue;
     const pkgJsonPath = path.join(row.path, "package.json");
     if (fs.existsSync(pkgJsonPath)) {
       rootLogger.debug(`   -> ${row.name} already present, skipping bootstrap`);

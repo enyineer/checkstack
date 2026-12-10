@@ -109,6 +109,17 @@ export const pluginAuthorSchema = z.union([
 ]);
 export type PluginAuthor = z.infer<typeof pluginAuthorSchema>;
 
+/** A semver range of the host release a plugin supports (`^1.0.0`, `>=1.2.0 <2`). */
+export const enginesRangeSchema = z
+  .string()
+  .trim()
+  .min(1, "`checkstack.engines` must be a semver range such as \"^1.0.0\"")
+  .max(100)
+  .regex(
+    /^[\w\s.\-+^~<>=|*]+$/,
+    "`checkstack.engines` must be a semver range such as \"^1.0.0\"",
+  );
+
 /**
  * `package.json#checkstack` block schema.
  *
@@ -119,6 +130,15 @@ export type PluginAuthor = z.infer<typeof pluginAuthorSchema>;
  * Optional:
  * - `bundle`: list of sibling package names that must install/uninstall together.
  *   Set on the *primary* package only. A `plugin` package has no siblings.
+ * - `engines`: the Checkstack host versions the plugin works with, a semver
+ *   range of the PLATFORM RELEASE version (`"^1.0.0"`), the same idea as VS Code
+ *   `engines.vscode`. Required of every installable (non-first-party) plugin
+ *   package: the installer refuses a package without it, `doctor` flags it.
+ *   Bundled `@checkstack/*` packages ship with the host and may omit it. Every
+ *   package of the three-package form declares it (each is validated and loaded
+ *   on its own); a single-package plugin declares it once. Range VALIDITY
+ *   (`semver.validRange`) is checked by the installer and `doctor`; this schema
+ *   only bounds the shape so `@checkstack/common` stays dependency-free.
  * - `usageInstructions`: markdown shown in the install UI.
  * - `allowInstallScripts`: opt in to running `postinstall` etc. for this plugin's
  *   `bun install`. Default false (we pass `--ignore-scripts`).
@@ -127,6 +147,7 @@ export const pluginCheckstackBlockSchema = z.object({
   type: pluginPackageTypeSchema,
   pluginId: pluginIdSchema.optional(),
   bundle: z.array(z.string().min(1)).optional(),
+  engines: enginesRangeSchema.optional(),
   usageInstructions: z.string().optional(),
   allowInstallScripts: z.boolean().optional(),
 });
@@ -137,10 +158,11 @@ export type PluginCheckstackBlock = z.infer<typeof pluginCheckstackBlockSchema>;
  *
  * We re-use standard package.json fields (name, version, description, author,
  * license, homepage, repository) and only require what's strictly necessary
- * for displaying + validating an installable plugin. Compatibility is *not*
- * declared explicitly — it's derived from the `dependencies` section at
- * install time (semver.satisfies against the platform's loaded
- * `@checkstack/*` package versions).
+ * for displaying + validating an installable plugin. Compatibility has two
+ * parts: the host range the package declares (`checkstack.engines`, checked
+ * against the platform release version) and the `dependencies` section
+ * (semver.satisfies against the platform's loaded `@checkstack/*` package
+ * versions), both evaluated at install time and again at boot.
  */
 export const installPackageMetadataSchema = z
   .object({

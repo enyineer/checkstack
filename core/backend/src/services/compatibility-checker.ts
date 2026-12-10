@@ -1,7 +1,10 @@
 import path from "node:path";
 import fs from "node:fs";
 import semver from "semver";
-import type { InstallPackageMetadata } from "@checkstack/common";
+import {
+  isFirstPartyPackage,
+  type InstallPackageMetadata,
+} from "@checkstack/common";
 import type { CompatibilityIssue } from "@checkstack/pluginmanager-common";
 import { rootLogger } from "../logger";
 
@@ -53,6 +56,80 @@ export function loadCheckstackPackageVersions({
 }
 
 /**
+ * The host release as a plain `major.minor.patch`: a prerelease of a release
+ * (`1.0.0-rc.2`) is judged as that release, since semver would otherwise rank
+ * every rc below the `^1.0.0` it is a candidate for. `undefined` when the
+ * version is not semver.
+ */
+export function hostReleaseCore({
+  hostVersion,
+}: {
+  hostVersion: string;
+}): string | undefined {
+  const parsed = semver.parse(hostVersion);
+  return parsed ? `${parsed.major}.${parsed.minor}.${parsed.patch}` : undefined;
+}
+
+/**
+ * Whether a package supports the host it is being installed on or loaded by,
+ * judged from `checkstack.engines` against the platform release version.
+ *
+ * - A first-party (`@checkstack/*`) package ships with the host and is always
+ *   compatible.
+ * - A declared range must be valid and include the host release.
+ * - A missing range is an issue when `requireEngines` (install: every new
+ *   third-party package must declare one) and tolerated otherwise (boot: a
+ *   plugin installed before the field existed keeps loading).
+ */
+export function checkHostEngines({
+  pkg,
+  hostVersion,
+  requireEngines,
+}: {
+  pkg: { name: string; checkstack?: { engines?: string } };
+  hostVersion: string;
+  requireEngines: boolean;
+}): CompatibilityIssue | undefined {
+  if (isFirstPartyPackage({ name: pkg.name })) return undefined;
+  const declared = pkg.checkstack?.engines;
+  if (declared === undefined) {
+    return requireEngines
+      ? {
+          pluginName: pkg.name,
+          kind: "platform-version-mismatch",
+          dependency: "checkstack",
+          declared: "(none)",
+          actual: hostVersion,
+          message: `Plugin '${pkg.name}' declares no \`checkstack.engines\`, so its compatibility with this platform (${hostVersion}) is unknown. Add \`"checkstack": { "engines": "^${hostVersion.split(".")[0]}.0.0" }\` to its package.json and re-pack it.`,
+        }
+      : undefined;
+  }
+  if (semver.validRange(declared) === null) {
+    return {
+      pluginName: pkg.name,
+      kind: "platform-version-mismatch",
+      dependency: "checkstack",
+      declared,
+      actual: hostVersion,
+      message: `Plugin '${pkg.name}' declares \`checkstack.engines\` "${declared}", which is not a valid semver range. Use a range such as "^${hostVersion.split(".")[0]}.0.0".`,
+    };
+  }
+  const release = hostReleaseCore({ hostVersion });
+  if (release === undefined) return undefined;
+  if (!semver.satisfies(release, declared)) {
+    return {
+      pluginName: pkg.name,
+      kind: "platform-version-mismatch",
+      dependency: "checkstack",
+      declared,
+      actual: hostVersion,
+      message: `Plugin '${pkg.name}' supports Checkstack ${declared} but this platform is ${hostVersion}. Install a version of the plugin built for Checkstack ${hostVersion.split(".")[0]}.x, or run a Checkstack release the plugin supports.`,
+    };
+  }
+  return undefined;
+}
+
+/**
  * Check that every `@checkstack/*` dep declared by a plugin (and its bundle
  * siblings) is satisfiable from the loaded package set OR from another
  * package in the same install bundle.
@@ -62,11 +139,25 @@ export function loadCheckstackPackageVersions({
 export function checkCompatibility({
   packages,
   loadedVersions,
+  hostVersion,
 }: {
   packages: InstallPackageMetadata[];
   loadedVersions: Map<string, string>;
+  /**
+   * The platform release version. Each package's `checkstack.engines` is
+   * checked against it (and is required, unless first-party).
+   */
+  hostVersion: string;
 }): CompatibilityIssue[] {
   const issues: CompatibilityIssue[] = [];
+  for (const pkg of packages) {
+    const issue = checkHostEngines({
+      pkg,
+      hostVersion,
+      requireEngines: true,
+    });
+    if (issue) issues.push(issue);
+  }
 
   // Bundle-internal deps: plugins in the same install set satisfy each other.
   const bundleVersions = new Map<string, string>();

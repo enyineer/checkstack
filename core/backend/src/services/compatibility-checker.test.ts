@@ -1,6 +1,8 @@
 import { describe, it, expect } from "bun:test";
-import { checkCompatibility } from "./compatibility-checker";
+import { checkCompatibility, checkHostEngines } from "./compatibility-checker";
 import type { InstallPackageMetadata } from "@checkstack/common";
+
+const HOST = "1.4.2";
 
 const minimalPkg = (
   override: Partial<InstallPackageMetadata>,
@@ -10,7 +12,7 @@ const minimalPkg = (
   description: "example",
   author: "test",
   license: "Elastic-2.0",
-  checkstack: { type: "backend", pluginId: "example" },
+  checkstack: { type: "backend", pluginId: "example", engines: "^1.0.0" },
   ...override,
 });
 
@@ -23,6 +25,7 @@ describe("checkCompatibility", () => {
       },
     });
     const issues = checkCompatibility({
+      hostVersion: HOST,
       packages: [pkg],
       loadedVersions: new Map([
         ["@checkstack/backend-api", "1.2.3"],
@@ -37,6 +40,7 @@ describe("checkCompatibility", () => {
       dependencies: { lodash: "^4.0.0", react: "^18.0.0" },
     });
     const issues = checkCompatibility({
+      hostVersion: HOST,
       packages: [pkg],
       loadedVersions: new Map(),
     });
@@ -48,6 +52,7 @@ describe("checkCompatibility", () => {
       dependencies: { "@checkstack/missing-pkg": "^1.0.0" },
     });
     const issues = checkCompatibility({
+      hostVersion: HOST,
       packages: [pkg],
       loadedVersions: new Map(),
     });
@@ -61,6 +66,7 @@ describe("checkCompatibility", () => {
       dependencies: { "@checkstack/backend-api": "^2.0.0" },
     });
     const issues = checkCompatibility({
+      hostVersion: HOST,
       packages: [pkg],
       loadedVersions: new Map([["@checkstack/backend-api", "1.0.0"]]),
     });
@@ -75,6 +81,7 @@ describe("checkCompatibility", () => {
       dependencies: { "@checkstack/backend-api": "workspace:*" },
     });
     const issues = checkCompatibility({
+      hostVersion: HOST,
       packages: [pkg],
       loadedVersions: new Map([["@checkstack/backend-api", "1.0.0"]]),
     });
@@ -96,6 +103,7 @@ describe("checkCompatibility", () => {
     });
 
     const issues = checkCompatibility({
+      hostVersion: HOST,
       packages: [primary, sibling],
       loadedVersions: new Map(), // platform doesn't have @scope/foo-common
     });
@@ -117,6 +125,7 @@ describe("checkCompatibility", () => {
     });
 
     const issues = checkCompatibility({
+      hostVersion: HOST,
       packages: [primary, sibling],
       loadedVersions: new Map(),
     });
@@ -136,11 +145,81 @@ describe("checkCompatibility", () => {
     });
 
     const issues = checkCompatibility({
+      hostVersion: HOST,
       packages: [primary, sibling],
       loadedVersions: new Map(),
     });
     expect(issues).toHaveLength(1);
     expect(issues[0].kind).toBe("version-mismatch");
     expect(issues[0].dependency).toBe("@checkstack/foo-common");
+  });
+});
+
+describe("checkHostEngines / engines in checkCompatibility", () => {
+  const check = (pkg: Partial<InstallPackageMetadata>, requireEngines = true) =>
+    checkHostEngines({
+      pkg: minimalPkg(pkg),
+      hostVersion: HOST,
+      requireEngines,
+    });
+
+  it("accepts a range that includes the host release", () => {
+    expect(check({})).toBeUndefined();
+    expect(
+      check({ checkstack: { type: "backend", engines: ">=1.2.0 <2.0.0" } }),
+    ).toBeUndefined();
+  });
+
+  it("judges a prerelease host as its release", () => {
+    expect(
+      checkHostEngines({
+        pkg: minimalPkg({}),
+        hostVersion: "1.0.0-rc.2",
+        requireEngines: true,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("refuses a range that excludes the host, naming plugin, range and host", () => {
+    const issue = check({ checkstack: { type: "backend", engines: "^2.0.0" } });
+    expect(issue?.kind).toBe("platform-version-mismatch");
+    expect(issue?.message).toContain("@scope/example");
+    expect(issue?.message).toContain("^2.0.0");
+    expect(issue?.message).toContain(HOST);
+  });
+
+  it("refuses an invalid range", () => {
+    const issue = check({ checkstack: { type: "backend", engines: "not a range" } });
+    expect(issue?.message).toContain("not a valid semver range");
+  });
+
+  it("requires engines of a third-party package at install, tolerates it at boot", () => {
+    const bare = { checkstack: { type: "backend" as const } };
+    expect(check(bare)?.message).toContain("declares no `checkstack.engines`");
+    expect(check(bare, false)).toBeUndefined();
+  });
+
+  it("never asks a first-party @checkstack package for engines", () => {
+    expect(
+      check({
+        name: "@checkstack/catalog-backend",
+        checkstack: { type: "backend" },
+      }),
+    ).toBeUndefined();
+  });
+
+  it("is part of checkCompatibility, for every package of a bundle", () => {
+    const issues = checkCompatibility({
+      hostVersion: HOST,
+      packages: [
+        minimalPkg({}),
+        minimalPkg({
+          name: "@scope/example-frontend",
+          checkstack: { type: "frontend", engines: "^2.0.0" },
+        }),
+      ],
+      loadedVersions: new Map(),
+    });
+    expect(issues.map((i) => i.pluginName)).toEqual(["@scope/example-frontend"]);
   });
 });

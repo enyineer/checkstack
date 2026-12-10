@@ -10,6 +10,7 @@ import {
   scopedPackageName,
   type TemplateData,
 } from "../utils/template";
+import { resolveHostEngines } from "./host-engines";
 import {
   rewriteWorkspaceVersions,
   type VersionResolver,
@@ -92,6 +93,12 @@ export interface ScaffoldPluginOptions {
    * keep their `workspace:*` ranges so the workspace resolves them).
    */
   resolveVersion?: VersionResolver;
+  /**
+   * The `checkstack.engines` range to emit. Resolved from the host version
+   * when omitted (see {@link resolveHostEngines}); a caller that scaffolds
+   * several packages resolves it once and passes it down.
+   */
+  hostEngines?: string;
   /** Override the IO seam (tests). Defaults to the real filesystem. */
   io?: Partial<ScaffoldIo>;
 }
@@ -202,11 +209,18 @@ export async function scaffoldPlugin({
   bundledTypes,
   packageScope = "checkstack",
   resolveVersion,
+  hostEngines,
   io,
 }: ScaffoldPluginOptions): Promise<ScaffoldPluginResult> {
   registerHelpers();
 
   const resolvedIo: ScaffoldIo = { ...defaultIo(), ...io };
+  if (mode.kind === "standalone" && !resolveVersion) {
+    throw new Error(
+      "scaffoldPlugin in standalone mode requires a `resolveVersion` " +
+        "resolver to rewrite workspace ranges to concrete versions.",
+    );
+  }
 
   const templateData = prepareTemplateData({
     baseName,
@@ -214,6 +228,12 @@ export async function scaffoldPlugin({
     description,
     packageScope,
     bundledTypes: pluginType === "backend" ? bundledTypes : [],
+    hostEngines:
+      hostEngines ??
+      (await resolveHostEngines({
+        rootDir: mode.kind === "monorepo" ? mode.rootDir : undefined,
+        resolveVersion,
+      })),
   });
 
   const templateDir = path.join(TEMPLATES_DIR, pluginType);
@@ -302,6 +322,10 @@ export async function scaffoldPluginSet({
   io,
 }: ScaffoldPluginSetOptions): Promise<ScaffoldPluginSetResult> {
   const ordered = PACKAGE_TYPES.filter((type) => types.includes(type));
+  const hostEngines = await resolveHostEngines({
+    rootDir: mode.kind === "monorepo" ? mode.rootDir : undefined,
+    resolveVersion,
+  });
   const bundledTypes = (["common", "frontend"] as const).filter(
     (sibling) =>
       ordered.includes(sibling) ||
@@ -319,6 +343,7 @@ export async function scaffoldPluginSet({
         bundledTypes,
         packageScope,
         resolveVersion,
+        hostEngines,
         io,
       }),
     );
@@ -362,6 +387,12 @@ export async function scaffoldSinglePackage({
 }: ScaffoldSinglePackageOptions): Promise<ScaffoldPluginResult> {
   registerHelpers();
   const resolvedIo: ScaffoldIo = { ...defaultIo(), ...io };
+  if (mode.kind === "standalone" && !resolveVersion) {
+    throw new Error(
+      "scaffoldSinglePackage in standalone mode requires a `resolveVersion` " +
+        "resolver to rewrite workspace ranges to concrete versions.",
+    );
+  }
 
   const templateData = prepareTemplateData({
     baseName,
@@ -369,6 +400,10 @@ export async function scaffoldSinglePackage({
     description,
     packageScope,
     layout: "single",
+    hostEngines: await resolveHostEngines({
+      rootDir: mode.kind === "monorepo" ? mode.rootDir : undefined,
+      resolveVersion,
+    }),
   });
   const targetDir = resolveTargetDir({
     mode,

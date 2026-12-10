@@ -1,8 +1,10 @@
+import type { CompatCheck } from "./compat";
 import type { ManifestCheck } from "./manifest";
 
 /** Every check `doctor` runs. A finding names the one that raised it. */
 export type DoctorCheck =
   | ManifestCheck
+  | CompatCheck
   | "import"
   | "ai-exposure"
   | "api-docs"
@@ -44,6 +46,10 @@ export const DOCTOR_CHECK_DESCRIPTIONS: Record<DoctorCheck, string> = {
   manifest: "package.json is valid, its entry points exist, bundle siblings resolve",
   layering: "a single-package plugin's common, backend and frontend parts import in one direction",
   metadata: "the plugin declares its id and display title in code",
+  compatibility:
+    "checkstack.engines is a bounded range that includes the host release the @checkstack/* dependencies belong to",
+  "shared-deps":
+    "a frontend plugin's Module Federation singleton dependencies match what the host shares",
   "plugin-id": "package.json checkstack.pluginId matches the id in code",
   import: "the package's modules load",
   "ai-exposure": "every user-facing procedure declares meta.ai",

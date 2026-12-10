@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import { registerHelpers } from "./utils/template";
 import { scaffoldSinglePackage } from "./scaffold/scaffold-plugin";
-import { installPackageMetadataSchema } from "@checkstack/common";
+import {
+  hostEnginesRange,
+  installPackageMetadataSchema,
+} from "@checkstack/common";
 import { execSync } from "node:child_process";
 import { rmSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -58,6 +61,13 @@ describe("CLI template scaffolding: single-package plugin", () => {
     expect(result.data.name).toBe(PACKAGE_NAME);
     expect(result.data.checkstack.type).toBe("plugin");
     expect(result.data.checkstack.pluginId).toBeUndefined();
+    // The host range is derived from the checkout's release at scaffold time.
+    const release = JSON.parse(
+      readFileSync(path.join(rootDir, "core", "release", "package.json"), "utf8"),
+    ) as { version: string };
+    expect(result.data.checkstack.engines).toBe(
+      hostEnginesRange({ hostVersion: release.version }),
+    );
   });
 
   it("reports zero doctor findings across the three parts", async () => {

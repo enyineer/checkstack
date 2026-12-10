@@ -274,7 +274,8 @@ describe("scaffoldStandaloneWorkspace - single package (the default layout)", ()
   it("declares a plugin package with the three entry points and no bundle", () => {
     const pkg = readPkg(path.join(single, "packages", "widget", "package.json"));
     expect(pkg.name).toBe("@acme/widget");
-    expect(pkg.checkstack).toEqual({ type: "plugin" });
+    // The host range comes from the (stubbed) registry resolution of the SDK.
+    expect(pkg.checkstack).toEqual({ type: "plugin", engines: "^9.0.0" });
     expect(pkg.exports).toEqual({
       "./common": { import: "./src/common/index.ts" },
       "./backend": { import: "./src/backend/index.ts" },

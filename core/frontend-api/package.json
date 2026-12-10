@@ -16,6 +16,10 @@
       "import": "./src/federation.ts",
       "types": "./src/federation.ts"
     },
+    "./federation-shared": {
+      "import": "./src/federation-shared.ts",
+      "types": "./src/federation-shared.ts"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

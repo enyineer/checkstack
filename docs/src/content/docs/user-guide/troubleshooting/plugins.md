@@ -60,6 +60,8 @@ Checkstack follows semantic versioning from 1.0. A breaking change to a package 
 
 | Situation | What to do |
 |-----------|------------|
+| Install is refused with "supports Checkstack ^X but this platform is Y" | The plugin declares (`checkstack.engines`) the Checkstack releases it works with and yours is outside them. Install a version of the plugin built for your release, or upgrade Checkstack. Nothing of the plugin was installed or migrated. |
+| An installed plugin is missing after an upgrade, with a failed load event on the plugin manager's Events page | The upgrade moved the platform outside the plugin's `checkstack.engines` range. The platform skipped the plugin (and any plugin that needs it) before running its migrations and kept booting. Update the plugin to a version that supports the new release. |
 | Plugin built against a newer core API | Update the core first; plugins generally tolerate newer cores within the same major version. |
 | Plugin built against a much older core | Update the plugin. Plugins built for pre-v1.0 cores have no compatibility guarantee. |
 | Bundle install with mixed versions | The pack CLI emits a single bundle manifest with one primary version; if a sibling is mismatched, repack the bundle. |

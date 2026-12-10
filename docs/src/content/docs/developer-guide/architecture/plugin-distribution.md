@@ -41,6 +41,7 @@ a `checkstack` block. The platform's install pipeline validates this block
 | `author`                  | standard              | String (`"Jane <jane@example.com>"`) or object (`{ name, email?, url? }`).                  |
 | `license`                 | standard              | Any SPDX identifier (or `SEE LICENSE IN ...`).                                              |
 | `checkstack.type`         | Checkstack            | One of `"backend"`, `"frontend"`, `"common"`, or `"plugin"` (one package with all three parts, see [Single-package plugins](#single-package-plugins)). |
+| `checkstack.engines`      | Checkstack            | The Checkstack host versions the plugin supports, a semver range of the platform release: `"^1.0.0"`. Required of every plugin that is not a first-party `@checkstack/*` package. See [Host compatibility](#host-compatibility-checkstackengines). |
 | `checkstack.pluginId`     | Checkstack            | Optional in your source. The code (`pluginId` in `plugin-metadata.ts`) is the source of truth: `plugin-pack` writes it into the packed `package.json`. If you do set it, `doctor` fails when it differs from the code. |
 
 ### Optional fields
@@ -184,7 +185,8 @@ Options:
 1. Runs [`doctor`](/checkstack/developer-guide/tooling/plugin-doctor/) on the
    package (and, in bundle mode, every sibling). It validates `package.json`
    against `installPackageMetadataSchema` - the same Zod schema the runtime
-   install pipeline uses - checks the entry points and the plugin id, and
+   install pipeline uses - checks the entry points, the plugin id, the host
+   range (`checkstack.engines`) and the shared frontend dependencies, and
    audits the contract, routes and config schemas. Any finding stops the pack.
 2. Runs `bun run typecheck` and `bun run lint` if those scripts exist, for
    every package of a bundle. Pass `--skip-checks` when CI already ran them.
@@ -314,11 +316,86 @@ my-org-widget-backend-1.2.3-bundle.tgz
 Attach this single tarball to your GitHub release; the platform unpacks
 all siblings on install.
 
-## Compatibility (no manual declaration needed)
+## Compatibility
 
-You do **not** declare a "compatible Checkstack version" anywhere. The
-platform reads the semver ranges in your plugin's `dependencies` block and
-checks each `@checkstack/*` entry with `semver.satisfies` against the
+Two checks decide whether the platform accepts a plugin: the host range it
+declares (`checkstack.engines`) and the `@checkstack/*` dependency ranges in
+its `dependencies` block. Both run when the plugin is installed and again
+every time the platform boots.
+
+### Host compatibility (`checkstack.engines`)
+
+A plugin declares the Checkstack releases it works with, the way a VS Code
+extension declares `engines.vscode`:
+
+```json
+{
+  "name": "@my-org/widget",
+  "checkstack": {
+    "type": "plugin",
+    "engines": "^1.0.0"
+  }
+}
+```
+
+The range is checked against the platform release version (the version of the
+GitHub release and the Docker image, shown on the About page). A pre-release
+such as `1.0.0-rc.2` counts as `1.0.0`. Rules:
+
+- **Required for installable plugins.** Every package that is not a first-party
+  `@checkstack/*` package must declare `engines`; the installer refuses one
+  that does not. Bundled core plugins ship with the host and are compatible
+  with it by construction, so they omit the field.
+- **Every package declares it.** In the three-package form each of `common`,
+  `backend` and `frontend` carries the same range, because each is validated
+  and loaded on its own. A single-package plugin (`checkstack.type: "plugin"`)
+  declares it once. If any package of a bundle is incompatible, the whole bundle
+  is refused.
+- **Scaffolds set it for you.** `bun run create` and `create-checkstack-plugin`
+  write `^<host major>.0.0`, derived from the host version at scaffold time. Before
+  1.0 a caret pins the minor (`^0.149.0`).
+- **Bound it.** `doctor` flags a range with no upper bound (`>=1.0.0`, `*`) and
+  one that excludes the host release your `@checkstack/*` dependencies belong
+  to.
+
+An incompatible plugin is refused with a message naming the plugin, its range
+and the host version:
+
+```text
+Plugin '@my-org/widget' supports Checkstack ^2.0.0 but this platform is 1.4.2.
+Install a version of the plugin built for Checkstack 1.x, or run a Checkstack
+release the plugin supports.
+```
+
+#### Ordering: the check runs before any migration
+
+Migrations are forward-only, so a plugin that is refused after it migrated
+would leave the database changed for a plugin that never loads. The check
+therefore runs first:
+
+- **Install.** `engines` is read from the fetched package manifest in the
+  validate step of the install, before the artifact is stored, the `plugins`
+  row is written or the install is broadcast. Migrations only run when an
+  instance loads the plugin after that broadcast.
+- **Boot.** `engines` is evaluated for every runtime-installed plugin from its
+  stored install-time `package.json`, before anything is fetched, imported,
+  registered, sorted or migrated. An incompatible plugin leaves the load set
+  entirely: its migrations never run and it is never imported. A plugin that
+  needs it (it consumes a service the skipped plugin provides, or a required
+  client of it) is dropped from the load set too, before the migration pass, so
+  nothing is migrated into a platform it cannot run on. The packages of a
+  bundle are skipped together.
+
+At boot an incompatible plugin never crashes the host. It is logged as an error
+and recorded as a failed `in-process-load` event on the plugin manager's Events
+page, and its frontend remote is left out of the plugins the browser loads. A
+plugin installed before `engines` existed and still without it keeps loading;
+only a declared range that excludes the host stops one.
+
+### Dependency ranges
+
+The platform also reads the semver ranges in your plugin's `dependencies`
+block and checks each `@checkstack/*` entry with `semver.satisfies` against the
 loaded core packages.
 
 ```jsonc

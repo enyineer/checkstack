@@ -260,6 +260,10 @@
       "federationRemoteName": "function",
       "hostShared": "function",
       "remoteShared": "function"
+    },
+    "./federation-shared": {
+      "FEDERATION_SHARED": "const",
+      "FederationShare": "interface"
     }
   },
   "patterns": []
