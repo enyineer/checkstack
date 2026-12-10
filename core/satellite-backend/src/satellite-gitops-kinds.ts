@@ -5,7 +5,6 @@ import {
   type EntityKindRegistry,
   type ReconcileContext,
 } from "@checkstack/gitops-common";
-import { pluginMetadata } from "@checkstack/satellite-common";
 import type { SatelliteService } from "./service";
 import { satelliteKindDocs } from "./satellite-gitops-docs";
 
@@ -118,5 +117,5 @@ export function registerSatelliteGitOpsKinds({
 }: SatelliteGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKind(buildSatelliteKind(deps), pluginMetadata);
+  kindRegistry.registerKind(buildSatelliteKind(deps));
 }

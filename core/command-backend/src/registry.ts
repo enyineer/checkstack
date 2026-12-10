@@ -1,3 +1,4 @@
+import { createExtensionPoint } from "@checkstack/backend-api";
 import type { SearchResult } from "@checkstack/command-common";
 import type { FilterAccessibleIds } from "./search-access";
 import {
@@ -83,12 +84,11 @@ export interface BackendSearchProvider {
 }
 
 /**
- * Options for registering a search provider.
+ * What a plugin contributes to the command palette. The contributing plugin is
+ * known from the extension point handle, so ids and access rules are qualified
+ * with it automatically.
  */
 export interface RegisterSearchProviderOptions {
-  /** The plugin's metadata - used to qualify access rule IDs */
-  pluginMetadata: PluginMetadata;
-
   /**
    * Simple command definitions. These will be automatically:
    * - Converted to a search provider
@@ -122,21 +122,36 @@ export interface RegisterSearchProviderOptions {
 }
 
 // =============================================================================
+// EXTENSION POINT
+// =============================================================================
+
+/**
+ * The command palette's extension point. Contribute from `init`:
+ * `env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({...})`.
+ */
+export interface SearchProviderExtensionPoint {
+  registerSearchProvider(contribution: RegisterSearchProviderOptions): void;
+}
+
+export const searchProviderExtensionPoint =
+  createExtensionPoint<SearchProviderExtensionPoint>(
+    "command.searchProviderExtensionPoint",
+  );
+
+// =============================================================================
 // INTERNAL REGISTRY
 // =============================================================================
 
 const searchProviders = new Map<string, BackendSearchProvider>();
 
 /**
- * Register a search provider with the command palette.
+ * Register a search provider with the command palette on behalf of `plugin`.
+ * Plugins do not call this directly; they use
+ * `env.getExtensionPoint(searchProviderExtensionPoint)`.
  *
- * This is the main API for plugins to contribute to command palette search.
- * Access rules are automatically qualified with the plugin's ID.
- *
- * @example Simple command registration:
+ * @example Simple command registration (in `init`):
  * ```ts
- * registerSearchProvider({
- *   pluginMetadata,
+ * env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
  *   commands: [
  *     {
  *       id: "create",
@@ -153,8 +168,7 @@ const searchProviders = new Map<string, BackendSearchProvider>();
  *
  * @example Custom entity provider:
  * ```ts
- * registerSearchProvider({
- *   pluginMetadata,
+ * env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
  *   provider: {
  *     id: "systems",
  *     name: "Systems",
@@ -180,10 +194,14 @@ const searchProviders = new Map<string, BackendSearchProvider>();
  * });
  * ```
  */
-export function registerSearchProvider(
-  options: RegisterSearchProviderOptions
-): void {
-  const { pluginMetadata, commands, provider, settings } = options;
+export function registerSearchProviderFor({
+  plugin: pluginMetadata,
+  contribution,
+}: {
+  plugin: PluginMetadata;
+  contribution: RegisterSearchProviderOptions;
+}): void {
+  const { commands, provider, settings } = contribution;
 
   if (settings) {
     registerSettings({

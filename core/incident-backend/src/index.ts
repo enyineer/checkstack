@@ -1,3 +1,4 @@
+import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
 import { incidentsOpenedCounter } from "./usage-counter";
 import * as schema from "./schema";
@@ -35,7 +36,6 @@ import {
 } from "@checkstack/automation-backend";
 import {
   NotificationApi,
-  specToRegistration,
 } from "@checkstack/notification-common";
 import { IncidentService } from "./service";
 import { createRouter } from "./router";
@@ -54,7 +54,7 @@ import {
   incidentChangeToPayload,
   type IncidentEntityState,
 } from "./incident-entity";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { resolveRoute } from "@checkstack/common";
 import { createIncidentCache } from "./cache";
 import {
@@ -74,27 +74,9 @@ import { incidentTourContribution } from "@checkstack/incident-common";
 // Plugin Definition
 // =============================================================================
 
-// Reactive `incident` entity handle (§10.1). Defined in register(); mutated
-// from the router onward.
-let incidentEntity: EntityHandle<IncidentEntityState> | undefined;
-
-// The incident service is created in init() (it needs the resolved database),
-// but the PLUGIN-BACKED entity `read` accessor must be supplied at
-// `defineEntity` time in register(). This holder bridges the two: the `read`
-// closure resolves the service lazily, and init() sets it before any mutation
-// runs (the registry only mutates from init() onward).
-let incidentServiceRef: IncidentService | undefined;
-
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(incidentTourContribution);
-    // Opt-in anonymous usage reporting (see usage-reporting-backend).
-    incidentsOpenedCounter.current = env
-      .getExtensionPoint(usageMetricsExtensionPoint)
-      .registerFeatureCounter({ name: "incidents_opened" }, pluginMetadata);
-
     env.registerAccessRules([incidentInternalRule]);
     // Team access inheritance: an incident follows the system(s) it is
     // attached to. Operational: a Responder (or higher) on ANY attached
@@ -105,65 +87,6 @@ export default createBackendPlugin({
       inherits: { parent: catalogSystemResource.type, kind: "operational" },
     });
     env.registerCapabilities(Object.values(incidentCapabilities));
-    env.registerSubscriptionSpecs([
-      incidentSystemSubscription,
-      incidentGroupSubscription,
-    ]);
-
-    // Status-page "Incidents" widget, owned by incident-backend (it owns
-    // incidents + their public-safe projection). Buffered behind the
-    // status-page extension point — status-page never depends on incident.
-    registerIncidentStatusWidgets(
-      env.getExtensionPoint(statusWidgetTypeExtensionPoint),
-    );
-
-    // Register triggers — buffered until the automation plugin's
-    // `register()` runs and the extension point resolves. Triggers expose
-    // `contextKey` so wait_for_trigger can match resume events back to the
-    // originating incident.
-    const automationTriggers = env.getExtensionPoint(
-      automationTriggerExtensionPoint,
-    );
-    for (const trigger of incidentTriggers) {
-      automationTriggers.registerTrigger(trigger, pluginMetadata);
-    }
-
-    // ─── Reactive `incident` entity (§10.1) ────────────────────────────
-    // PLUGIN-BACKED (Model B): the `incidents` + `incident_systems` tables ARE
-    // the current-state storage. `read` routes straight to the service's
-    // batched authoritative read — no framework `entity_state` row, so no
-    // `indexes` (those only apply to store-backed kinds). The `read` closure
-    // resolves the service set by init() (mutations only happen from init on).
-    const entityPoint = env.getExtensionPoint(entityExtensionPoint);
-    incidentEntity = entityPoint.defineEntity<IncidentEntityState>({
-      kind: INCIDENT_ENTITY_KIND,
-      state: IncidentEntityStateSchema,
-      read: (ids) => {
-        const svc = incidentServiceRef;
-        if (!svc) {
-          throw new Error(
-            "incident entity read before init: service not yet resolved",
-          );
-        }
-        return createIncidentEntityRead(svc)(ids);
-      },
-    });
-    entityPoint.registerChangeDeriver({
-      kind: INCIDENT_ENTITY_KIND,
-      derive: deriveIncidentTriggerEvents,
-      toPayload: incidentChangeToPayload,
-    });
-    const onEntityChanged = entityPoint.onEntityChanged;
-
-    // Register the `incident` artifact type so `incident.create` can
-    // `produces` it and the close/update actions can `consumes` it.
-    const automationArtifactTypes = env.getExtensionPoint(
-      automationArtifactTypeExtensionPoint,
-    );
-    automationArtifactTypes.registerArtifactType(
-      incidentArtifactType,
-      pluginMetadata,
-    );
 
     let incidentCache:
       | ReturnType<typeof createIncidentCache>
@@ -190,6 +113,48 @@ export default createBackendPlugin({
         cacheManager,
         advisoryLock,
       }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(incidentTourContribution);
+        // Opt-in anonymous usage reporting (see usage-reporting-backend).
+        incidentsOpenedCounter.current = env
+          .getExtensionPoint(usageMetricsExtensionPoint)
+          .registerFeatureCounter({ name: "incidents_opened" });
+
+        // Status-page "Incidents" widget, owned by incident-backend (it owns
+        // incidents + their public-safe projection). Buffered behind the
+        // status-page extension point — status-page never depends on incident.
+        registerIncidentStatusWidgets(
+          env.getExtensionPoint(statusWidgetTypeExtensionPoint),
+        );
+
+        // Register triggers — buffered until the automation plugin's
+        // `register()` runs and the extension point resolves. Triggers expose
+        // `contextKey` so wait_for_trigger can match resume events back to the
+        // originating incident.
+        const automationTriggers = env.getExtensionPoint(
+          automationTriggerExtensionPoint,
+        );
+        for (const trigger of incidentTriggers) {
+          automationTriggers.registerTrigger(trigger);
+        }
+
+        // Register the `incident` artifact type so `incident.create` can
+        // `produces` it and the close/update actions can `consumes` it.
+        const automationArtifactTypes = env.getExtensionPoint(
+          automationArtifactTypeExtensionPoint,
+        );
+        automationArtifactTypes.registerArtifactType(
+          incidentArtifactType,
+        );
+
+        // Declare the notification subscription specs this plugin owns (the
+        // platform persists them once every target is registered).
+        const subscriptionSpecs = env.getExtensionPoint(
+          notificationSubscriptionExtensionPoint,
+        );
+        subscriptionSpecs.registerSubscriptionSpec(incidentSystemSubscription);
+        subscriptionSpecs.registerSubscriptionSpec(incidentGroupSubscription);
+
         logger.debug("🔧 Initializing Incident Backend...");
 
         // Every INCIDENT_UPDATED broadcast also tells triage its incident
@@ -207,9 +172,23 @@ export default createBackendPlugin({
 
         const typedDb = database as SafeDatabase<typeof schema>;
         const service = new IncidentService(typedDb, advisoryLock);
-        // Publish the service for the PLUGIN-BACKED entity `read` accessor
-        // (defined in register()). Mutations only run from here onward.
-        incidentServiceRef = service;
+        // ─── Reactive `incident` entity (§10.1) ────────────────────────────
+        // PLUGIN-BACKED (Model B): the `incidents` + `incident_systems` tables ARE
+        // the current-state storage. `read` routes straight to the service's
+        // batched authoritative read — no framework `entity_state` row, so no
+        // `indexes` (those only apply to store-backed kinds).
+        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
+        const incidentEntity: EntityHandle<IncidentEntityState> =
+          entityPoint.defineEntity<IncidentEntityState>({
+          kind: INCIDENT_ENTITY_KIND,
+          state: IncidentEntityStateSchema,
+          read: (ids) => createIncidentEntityRead(service)(ids),
+        });
+        entityPoint.registerChangeDeriver({
+          kind: INCIDENT_ENTITY_KIND,
+          derive: deriveIncidentTriggerEvents,
+          toPayload: incidentChangeToPayload,
+        });
 
         // Resolve/search incidents by name for the Teams admin UI (team grants
         // are stored as opaque incident.incident:<id> rows) and expose the
@@ -272,7 +251,7 @@ export default createBackendPlugin({
           getIncidentEntity: () => incidentEntity,
           eventBus,
         })) {
-          automationActions.registerAction(action, pluginMetadata);
+          automationActions.registerAction(action);
         }
 
         // Register this plugin's AI tools (create/update/delete/addUpdate/
@@ -280,7 +259,7 @@ export default createBackendPlugin({
         // point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildIncidentAiTools()) {
-          aiToolExt.registerTool(tool, pluginMetadata);
+          aiToolExt.registerTool(tool);
         }
 
 
@@ -290,7 +269,6 @@ export default createBackendPlugin({
         // deriver as the dashboard filler. Triage gates it on `incident.read`.
         env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
           createIncidentTriageSource({ service, notifier: triageNotifier }),
-          pluginMetadata,
         );
         // "My tasks": open incidents waiting for an update, for managers.
         env.getExtensionPoint(triageTasksExtensionPoint).contribute(
@@ -298,7 +276,6 @@ export default createBackendPlugin({
             service,
             resolver: createSystemAccessResolver(rpcClient),
           }),
-          pluginMetadata,
         );
 
         // System hub: open incidents + incident activity for one system,
@@ -311,12 +288,10 @@ export default createBackendPlugin({
                 service.getIncidentsForSystem(systemId),
               ),
           }),
-          pluginMetadata,
         );
 
         // Register "Create incident" command in the command palette
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           commands: [
             {
               id: "create",
@@ -354,21 +329,11 @@ export default createBackendPlugin({
       afterPluginsReady: async ({
         database,
         logger,
-        rpcClient,
         advisoryLock,
       }) => {
+        const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const typedDb = database as SafeDatabase<typeof schema>;
         const service = new IncidentService(typedDb, advisoryLock);
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
-
-        await Promise.all([
-          notificationClient.registerSubscriptionSpec(
-            specToRegistration(incidentSystemSubscription),
-          ),
-          notificationClient.registerSubscriptionSpec(
-            specToRegistration(incidentGroupSubscription),
-          ),
-        ]);
 
         // React to catalog system deletion (tombstone) via the reactive
         // `catalog-system` entity instead of the (being-removed)

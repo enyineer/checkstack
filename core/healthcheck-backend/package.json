@@ -32,6 +32,7 @@
     "@checkstack/incident-backend": "workspace:*",
     "@checkstack/incident-common": "workspace:*",
     "@checkstack/maintenance-common": "workspace:*",
+    "@checkstack/notification-backend": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/queue-api": "workspace:*",
     "@checkstack/satellite-backend": "workspace:*",

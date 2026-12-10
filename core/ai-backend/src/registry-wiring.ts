@@ -1,4 +1,4 @@
-import type { PluginMetadata } from "@checkstack/common";
+import type { ExtensionPointFactory } from "@checkstack/backend-api";
 import type {
   AiGuidanceExtensionPoint,
   AiToolExtensionPoint,
@@ -22,16 +22,18 @@ export function createRegistryExtensionPoints({
 }: {
   registry: AiToolRegistry;
 }): {
-  toolExtensionPoint: AiToolExtensionPoint;
+  toolExtensionPoint: ExtensionPointFactory<AiToolExtensionPoint>;
 } {
-  const toolExtensionPoint: AiToolExtensionPoint = {
-    registerTool: (tool, metadata: PluginMetadata) => {
+  const toolExtensionPoint: ExtensionPointFactory<AiToolExtensionPoint> = ({
+    plugin,
+  }) => ({
+    registerTool: (tool) => {
       const qualifiedName = tool.name.includes(".")
         ? tool.name
-        : `${metadata.pluginId}.${tool.name}`;
+        : `${plugin.pluginId}.${tool.name}`;
       registry.register({ ...tool, name: qualifiedName });
     },
-  };
+  });
   return { toolExtensionPoint };
 }
 
@@ -44,15 +46,15 @@ export function createGuidanceExtensionPoint({
   guidance,
 }: {
   guidance: GuidanceRegistry;
-}): AiGuidanceExtensionPoint {
-  return {
-    contribute: (section, metadata: PluginMetadata) => {
+}): ExtensionPointFactory<AiGuidanceExtensionPoint> {
+  return ({ plugin }) => ({
+    contribute: (section) => {
       guidance.contribute({
         ...section,
         id: section.id.includes(".")
           ? section.id
-          : `${metadata.pluginId}.${section.id}`,
+          : `${plugin.pluginId}.${section.id}`,
       });
     },
-  };
+  });
 }

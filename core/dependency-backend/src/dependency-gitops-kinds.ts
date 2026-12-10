@@ -5,7 +5,7 @@ import {
   type EntityKindRegistry,
   type ReconcileContext,
 } from "@checkstack/gitops-common";
-import { ImpactTypeSchema, pluginMetadata } from "@checkstack/dependency-common";
+import { ImpactTypeSchema} from "@checkstack/dependency-common";
 import type { DependencyService } from "./services/dependency-service";
 import { systemDependenciesExtensionDocs } from "./dependency-gitops-docs";
 
@@ -198,6 +198,5 @@ export function registerDependencyGitOpsKinds({
 }): void {
   kindRegistry.registerKindExtension(
     buildSystemDependenciesExtension(deps),
-    pluginMetadata,
   );
 }

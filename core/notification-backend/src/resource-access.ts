@@ -1,5 +1,5 @@
 import { createExtensionPoint, type AuthUser } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
+import type { ExtensionPointFactory } from "@checkstack/backend-api";
 
 /**
  * Resource read-access for notification groups.
@@ -53,12 +53,11 @@ export interface NotificationResourceAccessResolver {
 export interface NotificationResourceAccessExtensionPoint {
   registerResourceAccessResolver(
     resolver: NotificationResourceAccessResolver,
-    pluginMetadata: PluginMetadata,
   ): void;
 }
 
 export interface NotificationResourceAccessRegistry {
-  extensionPoint: NotificationResourceAccessExtensionPoint;
+  extensionPoint: ExtensionPointFactory<NotificationResourceAccessExtensionPoint>;
   /** The resolver governing a target type, if any. */
   get(targetTypeId: string): NotificationResourceAccessResolver | undefined;
 }
@@ -67,12 +66,12 @@ export interface NotificationResourceAccessRegistry {
 export function createNotificationResourceAccessRegistry(): NotificationResourceAccessRegistry {
   const byTarget = new Map<string, NotificationResourceAccessResolver>();
   return {
-    extensionPoint: {
-      registerResourceAccessResolver: (resolver, pluginMetadata) => {
+    extensionPoint: ({ plugin }) => ({
+      registerResourceAccessResolver: (resolver) => {
         for (const targetTypeId of resolver.targetTypeIds) {
-          if (!targetTypeId.startsWith(`${pluginMetadata.pluginId}.`)) {
+          if (!targetTypeId.startsWith(`${plugin.pluginId}.`)) {
             throw new Error(
-              `Plugin ${pluginMetadata.pluginId} cannot register a notification access resolver for target ${targetTypeId} (not its own target type)`,
+              `Plugin ${plugin.pluginId} cannot register a notification access resolver for target ${targetTypeId} (not its own target type)`,
             );
           }
           if (byTarget.has(targetTypeId)) {
@@ -83,7 +82,7 @@ export function createNotificationResourceAccessRegistry(): NotificationResource
           byTarget.set(targetTypeId, resolver);
         }
       },
-    },
+    }),
     get: (targetTypeId) => byTarget.get(targetTypeId),
   };
 }

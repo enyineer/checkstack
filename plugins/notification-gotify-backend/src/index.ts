@@ -223,13 +223,18 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the Gotify strategy with our plugin metadata
-    extensionPoint.addStrategy(gotifyStrategy, pluginMetadata);
+        // Register the Gotify strategy with our plugin metadata
+        extensionPoint.addStrategy(gotifyStrategy);
+      },
+    });
   },
 });
 

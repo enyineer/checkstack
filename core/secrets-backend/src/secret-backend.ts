@@ -1,5 +1,4 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
 import type {
   SecretMetadata,
   SetBackendConfigInput,
@@ -85,7 +84,7 @@ export function isBackendWritable({
  * the registered backend by id.
  */
 export interface SecretBackendExtensionPoint {
-  registerSecretBackend(backend: SecretBackend, metadata: PluginMetadata): void;
+  registerSecretBackend(backend: SecretBackend): void;
 }
 
 export const secretBackendExtensionPoint =

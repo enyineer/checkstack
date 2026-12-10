@@ -319,13 +319,18 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the Backstage strategy with our plugin metadata
-    extensionPoint.addStrategy(backstageStrategy, pluginMetadata);
+        // Register the Backstage strategy with our plugin metadata
+        extensionPoint.addStrategy(backstageStrategy);
+      },
+    });
   },
 });
 

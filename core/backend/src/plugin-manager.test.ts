@@ -50,42 +50,65 @@ describe("PluginManager", () => {
     interface TestExtensionPoint {
       addThing(name: string): void;
     }
+    const contributor = { pluginId: "contributor" };
+    const otherContributor = { pluginId: "other" };
 
-    it("should allow registering and getting an extension point", () => {
+    it("should bind the handle to the calling plugin", () => {
       const testEPRef = createExtensionPoint<TestExtensionPoint>("test.ep");
-      const mockImpl: TestExtensionPoint = {
-        addThing: mock(),
-      };
+      const seen: string[] = [];
 
-      // In the real flow, a plugin calls registerExtensionPoint
-      // which sets the implementation on the proxy
-      // We can simulate this by mocking the environment passed to register
-      pluginManager["registerExtensionPoint"](testEPRef, mockImpl);
+      pluginManager.registerExtensionPoint(testEPRef, ({ plugin }) => ({
+        addThing: (name) => {
+          seen.push(`${plugin.pluginId}:${name}`);
+        },
+      }));
 
-      const ep = pluginManager.getExtensionPoint(testEPRef);
-      ep.addThing("hello");
+      pluginManager
+        .getExtensionPoint({ ref: testEPRef, plugin: contributor })
+        .addThing("a");
+      pluginManager
+        .getExtensionPoint({ ref: testEPRef, plugin: otherContributor })
+        .addThing("b");
 
-      expect(mockImpl.addThing).toHaveBeenCalledWith("hello");
+      expect(seen).toEqual(["contributor:a", "other:b"]);
     });
 
-    it("should buffer calls to extension points before they are registered", () => {
+    it("should buffer calls made before the owner registers and replay them in order", () => {
       const testEPRef = createExtensionPoint<TestExtensionPoint>("test.ep");
+      const seen: string[] = [];
 
-      // 1. Get the proxy before implementation is registered
-      const ep = pluginManager.getExtensionPoint(testEPRef);
+      // 1. A contributor (initialised first) takes its handle and uses it.
+      const ep = pluginManager.getExtensionPoint({
+        ref: testEPRef,
+        plugin: contributor,
+      });
+      ep.addThing("first");
+      ep.addThing("second");
+      pluginManager
+        .getExtensionPoint({ ref: testEPRef, plugin: otherContributor })
+        .addThing("third");
+      expect(seen).toEqual([]);
 
-      // 2. Call a method on the proxy
-      ep.addThing("buffered-call");
+      // 2. The owner registers later: buffered calls are replayed per caller.
+      pluginManager.registerExtensionPoint(testEPRef, ({ plugin }) => ({
+        addThing: (name) => {
+          seen.push(`${plugin.pluginId}:${name}`);
+        },
+      }));
+      expect(seen).toEqual(["contributor:first", "contributor:second", "other:third"]);
 
-      const mockImpl: TestExtensionPoint = {
-        addThing: mock(),
-      };
+      // 3. Later calls on the same handle go straight through.
+      ep.addThing("fourth");
+      expect(seen.at(-1)).toBe("contributor:fourth");
+    });
 
-      // 3. Register the implementation
-      pluginManager["registerExtensionPoint"](testEPRef, mockImpl);
-
-      // 4. Verify the buffered call was replayed
-      expect(mockImpl.addThing).toHaveBeenCalledWith("buffered-call");
+    it("should hand the same handle to the same plugin", () => {
+      const testEPRef = createExtensionPoint<TestExtensionPoint>("test.ep");
+      expect(
+        pluginManager.getExtensionPoint({ ref: testEPRef, plugin: contributor }),
+      ).toBe(
+        pluginManager.getExtensionPoint({ ref: testEPRef, plugin: contributor }),
+      );
     });
   });
 

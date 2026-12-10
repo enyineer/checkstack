@@ -13,7 +13,6 @@ import {
   integrationSettingsPage,
 } from "@checkstack/integration-common";
 import { resolveRoute } from "@checkstack/common";
-import type { PluginMetadata } from "@checkstack/common";
 import type { IntegrationProvider } from "./provider-types";
 
 import * as schema from "./schema";
@@ -23,7 +22,7 @@ import {
   type ConnectionStore,
 } from "./connection-store";
 import { createIntegrationRouter } from "./router";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
   secretResolverRef,
   internalSecretsRef,
@@ -56,7 +55,6 @@ export const connectionStoreRef = createServiceRef<ConnectionStore>(
 export interface IntegrationProviderExtensionPoint {
   addProvider<TConnection = undefined>(
     provider: IntegrationProvider<TConnection>,
-    pluginMetadata: PluginMetadata,
   ): void;
 }
 
@@ -83,14 +81,14 @@ export default createBackendPlugin({
 
     env.registerCapabilities(Object.values(integrationCapabilities));
 
-    env.registerExtensionPoint(integrationProviderExtensionPoint, {
-      addProvider: (provider, metadata) => {
+    env.registerExtensionPoint(integrationProviderExtensionPoint, ({ plugin }) => ({
+      addProvider: (provider) => {
         providerRegistry.register(
           provider as IntegrationProvider<unknown>,
-          metadata,
+          plugin,
         );
       },
-    });
+    }));
 
     env.registerInit({
       schema,
@@ -141,8 +139,7 @@ export default createBackendPlugin({
         });
         rpc.registerRouter(router, integrationContract);
 
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { pages: [integrationSettingsPage] },
           commands: [
             {

@@ -1,5 +1,5 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
-import type { PluginMetadata, AccessRule } from "@checkstack/common";
+import type { AccessRule } from "@checkstack/common";
 
 /**
  * The access rules that gate acting on a "system" (the unit a `system`-scoped
@@ -18,7 +18,7 @@ export interface AiSystemScope {
 }
 
 export interface AiSystemScopeExtensionPoint {
-  registerSystemScope(scope: AiSystemScope, pluginMetadata: PluginMetadata): void;
+  registerSystemScope(scope: AiSystemScope): void;
 }
 
 export const aiSystemScopeExtensionPoint =

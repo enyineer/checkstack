@@ -19,6 +19,7 @@ import {
   BackendPlugin,
   ServiceRef,
   ExtensionPoint,
+  type ExtensionPointFactory,
   coreServices,
   coreHooks,
   HookUnsubscribe,
@@ -395,12 +396,24 @@ export class PluginManager {
     return this.wsStore;
   }
 
-  registerExtensionPoint<T>(ref: ExtensionPoint<T>, impl: T) {
-    this.extensionPointManager.registerExtensionPoint(ref, impl);
+  /**
+   * Offer a HOST-owned extension point (one the platform itself owns, e.g. the
+   * public-host resolver registry). `create` builds the handle for one
+   * contributing plugin.
+   */
+  registerExtensionPoint<T>(ref: ExtensionPoint<T>, create: ExtensionPointFactory<T>) {
+    this.extensionPointManager.registerExtensionPoint({ ref, create });
   }
 
-  getExtensionPoint<T>(ref: ExtensionPoint<T>): T {
-    return this.extensionPointManager.getExtensionPoint(ref);
+  /** The handle of `ref` bound to `plugin` (what `env.getExtensionPoint` returns inside a plugin). */
+  getExtensionPoint<T>({
+    ref,
+    plugin,
+  }: {
+    ref: ExtensionPoint<T>;
+    plugin: PluginMetadata;
+  }): T {
+    return this.extensionPointManager.getExtensionPoint({ ref, plugin });
   }
 
   /**
@@ -1072,6 +1085,7 @@ export class PluginManager {
           }),
       });
 
+      let registering = true;
       backendPlugin.register({
         registerInit: (args) => {
           pendingInits.push({
@@ -1121,8 +1135,8 @@ export class PluginManager {
         // throws clearly on a missing ref (never silently undefined).
         getService: <T>(ref: ServiceRef<T>) =>
           this.registry.get(ref, backendPlugin.metadata),
-        registerExtensionPoint: (ref, impl) => {
-          this.extensionPointManager.registerExtensionPoint(ref, impl);
+        registerExtensionPoint: (ref, create) => {
+          this.extensionPointManager.registerExtensionPoint({ ref, create });
         },
         registerCleanup: (cleanup) => {
           const handlers = this.cleanupHandlers.get(metaPluginId) || [];
@@ -1134,12 +1148,17 @@ export class PluginManager {
           hooks.push(hook);
           this.shutdownHooks.set(metaPluginId, hooks);
         },
-        registerSubscriptionSpecs: () => {
-          // No-op in this single-plugin registration path; ordering
-          // only matters during full-system load (plugin-loader).
+        getExtensionPoint: <T>(ref: ExtensionPoint<T>) => {
+          if (registering) {
+            throw new Error(
+              `Plugin ${metaPluginId} called env.getExtensionPoint('${ref.id}') from register(); contribute from init.`,
+            );
+          }
+          return this.extensionPointManager.getExtensionPoint({
+            ref,
+            plugin: backendPlugin.metadata,
+          });
         },
-        getExtensionPoint: <T>(ref: ExtensionPoint<T>) =>
-          this.extensionPointManager.getExtensionPoint(ref),
         registerRouter: (
           router: unknown,
           contract: AnyContractRouter,
@@ -1166,6 +1185,7 @@ export class PluginManager {
           getResourceKinds: () => this.getResourceKinds(),
         },
       });
+      registering = false;
       resources.finalize();
 
       // 2.5. Run this plugin's Drizzle migrations into its isolated schema

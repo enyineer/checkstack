@@ -10,7 +10,6 @@ import {
   DependencyExclusionModeSchema,
   BurnRateThresholdsSchema,
   SloWindowDaysSchema,
-  pluginMetadata,
 } from "@checkstack/slo-common";
 import type { SloService } from "./service";
 import { sloKindDocs } from "./slo-gitops-docs";
@@ -211,5 +210,5 @@ export function registerSloGitOpsKinds({
 }: SloGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKind(buildSloKind(deps), pluginMetadata);
+  kindRegistry.registerKind(buildSloKind(deps));
 }

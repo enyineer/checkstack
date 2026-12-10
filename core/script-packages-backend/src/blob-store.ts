@@ -1,5 +1,4 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
 
 /**
  * Pluggable, content-addressed blob persistence for script-package
@@ -42,7 +41,7 @@ export interface BlobStore {
  * backend resolves the registered store by id.
  */
 export interface BlobStoreExtensionPoint {
-  registerBlobStore(store: BlobStore, metadata: PluginMetadata): void;
+  registerBlobStore(store: BlobStore): void;
 }
 
 export const blobStoreExtensionPoint =

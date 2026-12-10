@@ -57,6 +57,16 @@ export const coreHooks = {
   }>("core.plugin.initialized"),
 
   /**
+   * INSTANCE-LOCAL: Emitted once on THIS instance after every plugin's
+   * `afterPluginsReady` has completed at boot. Use it for work that needs the
+   * whole platform settled (every plugin's own `afterPluginsReady` setup done)
+   * but must still finish before the instance reports ready. Emitted via
+   * emitLocal(); subscribe with `{ mode: "instance-local" }`. Not emitted for a
+   * plugin installed at runtime (nothing is settling then).
+   */
+  pluginsReady: createHook<Record<string, never>>("core.plugins.ready"),
+
+  /**
    * Distributed request to deregister a plugin.
    * All instances receive this and should perform local cleanup.
    * Emitted via broadcast mode.

@@ -198,10 +198,7 @@ export function createWidgetTypeRegistry(): WidgetTypeRegistry {
 
 /** Extension point so any plugin can contribute a widget type. */
 export interface StatusWidgetTypeExtensionPoint {
-  registerWidgetType(
-    definition: WidgetTypeDefinition,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerWidgetType(definition: WidgetTypeDefinition): void;
 }
 
 export const statusWidgetTypeExtensionPoint =

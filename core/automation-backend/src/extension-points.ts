@@ -2,7 +2,6 @@ import {
   createExtensionPoint,
   createServiceRef,
 } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
 import type { AutomationTemplateInput } from "@checkstack/automation-common";
 import type { Filter } from "@checkstack/template-engine";
 import type {
@@ -23,7 +22,6 @@ import type { AutomationTriggerConfigReader } from "./trigger-config-reader";
 export interface AutomationTriggerExtensionPoint {
   registerTrigger<TPayload, TConfig = void>(
     definition: TriggerDefinition<TPayload, TConfig>,
-    pluginMetadata: PluginMetadata,
   ): void;
 }
 
@@ -39,7 +37,6 @@ export const automationTriggerExtensionPoint =
 export interface AutomationActionExtensionPoint {
   registerAction<TConfig, TArtifact = unknown>(
     definition: ActionDefinition<TConfig, TArtifact>,
-    pluginMetadata: PluginMetadata,
   ): void;
 }
 
@@ -53,10 +50,7 @@ export const automationActionExtensionPoint =
  * produced and consumed by actions.
  */
 export interface AutomationArtifactTypeExtensionPoint {
-  registerArtifactType<T>(
-    definition: ArtifactTypeDefinition<T>,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerArtifactType<T>(definition: ArtifactTypeDefinition<T>): void;
 }
 
 export const automationArtifactTypeExtensionPoint =
@@ -87,10 +81,7 @@ export interface FilterDefinition {
  * without forking the template engine's default registry.
  */
 export interface AutomationFilterExtensionPoint {
-  registerFilter(
-    definition: FilterDefinition,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerFilter(definition: FilterDefinition): void;
 }
 
 export const automationFilterExtensionPoint =
@@ -112,10 +103,7 @@ export const automationFilterExtensionPoint =
  * a drifted action/trigger/artifact interface is logged loudly and withheld.
  */
 export interface AutomationTemplateExtensionPoint {
-  registerTemplate(
-    template: AutomationTemplateInput,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerTemplate(template: AutomationTemplateInput): void;
 }
 
 export const automationTemplateExtensionPoint =

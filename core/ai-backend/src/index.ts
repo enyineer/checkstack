@@ -119,20 +119,6 @@ export default createBackendPlugin({
       run: stopProposalSweep,
     });
     env.registerCleanup(stopProposalSweep);
-
-    // Opt-in anonymous usage reporting (see usage-reporting-backend).
-    aiToolCallsCounter.current = env
-      .getExtensionPoint(usageMetricsExtensionPoint)
-      .registerFeatureCounter(
-        {
-          name: "tool_calls",
-          // Labels are tool names that start with the owning plugin id; a
-          // third-party plugin's tool is reported as `third_party`.
-          pluginScopedLabels: { foldInto: "third_party" },
-        },
-        pluginMetadata,
-      );
-
     const registry = createAiToolRegistry();
     // The auth service resolves in init; the resolver reads it lazily so team
     // grants can offer a tool to a caller who lacks the global rule.
@@ -174,16 +160,16 @@ export default createBackendPlugin({
     // contributed by the plugin that owns systems, so ai-backend imports no
     // domain package. Buffered here; read lazily when a memory is accessed.
     const systemScope = new AiSystemScopeRegistry();
-    env.registerExtensionPoint(aiSystemScopeExtensionPoint, systemScope);
+    env.registerExtensionPoint(aiSystemScopeExtensionPoint, () => systemScope);
 
     // Builtin AI skills (reusable prompt templates). The registry is created in
     // register() so plugins can contribute via the extension point during their
     // own register/init; the DB-backed user-skill store + resolver are bound in
     // init() (after migrations).
     const skillRegistry = createAiSkillRegistry();
-    env.registerExtensionPoint(aiSkillExtensionPoint, {
-      registerSkill: (skill, metadata) => skillRegistry.register(skill, metadata),
-    });
+    env.registerExtensionPoint(aiSkillExtensionPoint, ({ plugin }) => ({
+      registerSkill: (skill) => skillRegistry.register(skill, plugin),
+    }));
     for (const skill of builtinAiSkills) {
       skillRegistry.register(skill, pluginMetadata);
     }
@@ -212,6 +198,18 @@ export default createBackendPlugin({
         eventBus,
         contractRegistry,
       }) => {
+        // Opt-in anonymous usage reporting (see usage-reporting-backend).
+        aiToolCallsCounter.current = env
+          .getExtensionPoint(usageMetricsExtensionPoint)
+          .registerFeatureCounter(
+            {
+              name: "tool_calls",
+              // Labels are tool names that start with the owning plugin id; a
+              // third-party plugin's tool is reported as `third_party`.
+              pluginScopedLabels: { foldInto: "third_party" },
+            },
+          );
+
         logger.debug("🔌 Initializing AI Backend...");
 
         teamGrants = {
@@ -313,7 +311,7 @@ export default createBackendPlugin({
         // re-check (composite read tools) are the authorization authority.
         const toolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildCompositeTools()) {
-          toolExt.registerTool(tool, pluginMetadata);
+          toolExt.registerTool(tool);
         }
 
         // Tool discovery: only core tools are offered to chat / headless agents
@@ -326,7 +324,6 @@ export default createBackendPlugin({
             getCandidates: ({ principal, transport }) =>
               resolver.resolveToolsAsync(principal, { transport }),
           }),
-          pluginMetadata,
         );
 
         // Projects every procedure with `ai` exposure into the registry. Run in
@@ -346,7 +343,7 @@ export default createBackendPlugin({
           store: memoryStore,
           resolver: systemAccessResolver,
         })) {
-          toolExt.registerTool(tool, pluginMetadata);
+          toolExt.registerTool(tool);
         }
 
 
@@ -360,7 +357,6 @@ export default createBackendPlugin({
           createOpenAiCompatibleProvider({
             skillResolver,
           }) as IntegrationProvider<unknown>,
-          pluginMetadata,
         );
 
         // Expose the AI introspection + propose/apply + conversation contract.

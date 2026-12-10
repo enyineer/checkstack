@@ -19,7 +19,7 @@ import {
   pluginMetadata,
   telemetrySettingsPage } from "@checkstack/telemetry-common";
 import { ilike, inArray } from "drizzle-orm";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import * as schema from "./schema";
 import {
   createTelemetrySinkRegistry,
@@ -87,37 +87,36 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(telemetryTourContribution);
     const sourceRegistration = env.registerResource(telemetrySourceResource);
     env.registerCapabilities(Object.values(telemetryCapabilities));
 
     // The plugin owns both registries; contributions are buffered behind the
     // extension points, so load order does not matter.
     const sinkRegistry = createTelemetrySinkRegistry();
-    env.registerExtensionPoint(telemetrySinkExtensionPoint, {
-      registerSink: (contribution, meta) =>
-        sinkRegistry.register(contribution, meta),
-    });
+    env.registerExtensionPoint(telemetrySinkExtensionPoint, ({ plugin }) => ({
+      registerSink: (contribution) => sinkRegistry.register(contribution, plugin),
+    }));
 
     const sourceRegistry = createTelemetrySourceRegistry();
-    env.registerExtensionPoint(telemetrySourceExtensionPoint, {
-      registerSourceType: (def, meta) => sourceRegistry.register(def, meta),
-    });
+    env.registerExtensionPoint(telemetrySourceExtensionPoint, ({ plugin }) => ({
+      registerSourceType: (def) => sourceRegistry.register(def, plugin),
+    }));
 
     // Built-in signal-to-signal DERIVE source types (log-to-metric,
     // log-to-trace) - platform-generic, so the platform registers them itself.
     registerBuiltinDeriveSourceTypes({
       point: {
-        registerSourceType: (def, meta) => sourceRegistry.register(def, meta),
+        registerSourceType: (def) => sourceRegistry.register(def, pluginMetadata),
       },
-      pluginMetadata,
     });
 
     // The derive TAP point: sink-owning plugins connect their post-flush
     // batches here (buffered); setup() activates it with the dispatcher.
     const deriveTapPoint = createDeriveTapPoint();
-    env.registerExtensionPoint(telemetryDeriveTapExtensionPoint, deriveTapPoint.point);
+    env.registerExtensionPoint(
+      telemetryDeriveTapExtensionPoint,
+      () => deriveTapPoint.point,
+    );
 
     // The push-token verifier needs the db, which only exists in init(). Register
     // a bridge now (register phase, where registerService lives) that delegates
@@ -153,17 +152,6 @@ export default createBackendPlugin({
         await sourceLifecycle.handleStreamDeleted(input);
       },
     });
-
-    // satellite-backend's capability registry (dependency inversion: telemetry,
-    // a DOMAIN platform, CONTRIBUTES its pull handler; satellite-backend never
-    // imports telemetry). The handle is captured here; the handler is registered
-    // in init() once the db / service exist (registration is buffered behind the
-    // point, so this is load-order safe). `notifyCapabilityConfigChanged` re-pushes
-    // a satellite's pull config on source CRUD.
-    const satelliteCapabilities = env.getExtensionPoint(
-      satelliteCapabilityExtensionPoint,
-    );
-
     // Captured in init() so afterPluginsReady() can run the initial reconcile
     // once every plugin's source types / sinks are registered.
     let telemetry: TelemetryTeardown | null = null;
@@ -198,10 +186,22 @@ export default createBackendPlugin({
         secretResolver,
         resourceResolverRegistry,
       }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(telemetryTourContribution);
+
+        // satellite-backend's capability registry (dependency inversion: telemetry,
+        // a DOMAIN platform, CONTRIBUTES its pull handler; satellite-backend never
+        // imports telemetry). The handle is captured here; the handler is registered
+        // in init() once the db / service exist (registration is buffered behind the
+        // point, so this is load-order safe). `notifyCapabilityConfigChanged` re-pushes
+        // a satellite's pull config on source CRUD.
+        const satelliteCapabilities = env.getExtensionPoint(
+          satelliteCapabilityExtensionPoint,
+        );
+
         inheritance = resourceResolverRegistry.inheritance;
         // Settings > Organization > Telemetry (palette, findSettings).
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { pages: [telemetrySettingsPage] },
         });
         // The runtime injects the plugin's schema-scoped db typed generically;

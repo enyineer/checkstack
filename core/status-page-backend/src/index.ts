@@ -15,7 +15,7 @@ import {
   statusPageAccess,
   statusPageRoutes } from "@checkstack/status-page-common";
 import { resolveRoute } from "@checkstack/common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { notificationAudienceExtensionPoint } from "@checkstack/notification-backend";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
 import { count as usageCount } from "drizzle-orm";
@@ -40,12 +40,6 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(statusPageTourContribution);
-    // Opt-in anonymous usage reporting: contribute bucketed sizes (see
-    // usage-reporting-backend). Inert unless an admin opted in.
-    const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
-
     // Team access inheritance: a status page follows the systems its
     // widgets show. Configuration kind: a role on ANY shown system reads the
     // page, changing it needs the Editor role on EVERY shown system, a page
@@ -62,10 +56,9 @@ export default createBackendPlugin({
     // the extension point during its own register/init.
     const registry = createWidgetTypeRegistry();
     registerContentWidgets(registry);
-    env.registerExtensionPoint(statusWidgetTypeExtensionPoint, {
-      registerWidgetType: (definition, meta) =>
-        registry.register(definition, meta),
-    });
+    env.registerExtensionPoint(statusWidgetTypeExtensionPoint, ({ plugin }) => ({
+      registerWidgetType: (definition) => registry.register(definition, plugin),
+    }));
 
     // Wired in afterPluginsReady (pod-local setup handle, not state).
     let emitHookRef: EmitHookFn | undefined;
@@ -85,6 +78,12 @@ export default createBackendPlugin({
         rpcClient,
         cacheManager,
       }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(statusPageTourContribution);
+        // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+        // usage-reporting-backend). Inert unless an admin opted in.
+        const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+
         usageMetrics.registerSizeMetric(
           {
             key: "status_pages",
@@ -95,7 +94,6 @@ export default createBackendPlugin({
               return Number(row?.n ?? 0);
             },
           },
-          pluginMetadata,
         );
         const db = database as SafeDatabase<typeof schema>;
 
@@ -165,7 +163,6 @@ export default createBackendPlugin({
                 });
               },
             },
-            pluginMetadata,
           );
 
         // Contribute the public-host resolver so a published page with a
@@ -205,7 +202,6 @@ export default createBackendPlugin({
                 };
               },
             },
-            pluginMetadata,
           );
 
         // Declare the same-origin public path prefix so the SPA serves
@@ -217,7 +213,6 @@ export default createBackendPlugin({
           .getExtensionPoint(publicPathExtensionPoint)
           .registerPublicPath(
             { pathPrefix: `/${pluginMetadata.pluginId}/view` },
-            pluginMetadata,
           );
 
         // Let the Teams admin resolve `statuspage.page` grants by name + search,
@@ -251,8 +246,7 @@ export default createBackendPlugin({
 
         // Register the "Status pages" navigation command in the command
         // palette so the sidebar destination is reachable from Cmd+K.
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           commands: [
             {
               id: "list",

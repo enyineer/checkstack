@@ -118,15 +118,11 @@ import {
   type AcknowledgeActionRegistry,
 } from "./acknowledge-actions";
 import { extractErrorMessage } from "@checkstack/common";
-
-/**
- * Substitute `{resourceKey}` in a stored legacy template to get the
- * actual legacy groupId to seed from.
- */
-function makeLegacyResolver(template: string): (resourceKey: string) => string {
-  return (resourceKey: string) =>
-    template.replaceAll('{resourceKey}', resourceKey);
-}
+import { makeLegacyResolver } from "./legacy-resolver";
+import {
+  persistSubscriptionSpec,
+  SubscriptionTargetNotRegisteredError,
+} from "./subscription-spec-contributions";
 
 /**
  * Look up a target type and ensure the calling plugin owns it.
@@ -1110,62 +1106,13 @@ export const createNotificationRouter = ({
           });
         }
 
-        // The target's owner plugin is guaranteed to have completed
-        // its init + afterPluginsReady before this point because the
-        // plugin loader derives an init-order edge from each declared
-        // subscription spec (`spec.target.ownerPlugin`) to the
-        // emitting plugin. If the target is missing here, the
-        // emitting plugin failed to declare the spec at register
-        // time — surfacing a clear error is the right behavior.
-        const [target] = await database
-          .select()
-          .from(schema.notificationTargets)
-          .where(
-            eq(schema.notificationTargets.targetTypeId, input.targetTypeId),
-          )
-          .limit(1);
-        if (!target) {
-          throw new ORPCError("NOT_FOUND", {
-            message: `Target type ${input.targetTypeId} is not registered. Did the emitting plugin declare this spec via env.registerSubscriptionSpecs(...) in its register() block?`,
-          });
-        }
-
-        await database
-          .insert(schema.subscriptionSpecs)
-          .values({
-            specId: input.specId,
-            ownerPlugin: input.ownerPlugin,
-            localId: input.localId,
-            targetTypeId: input.targetTypeId,
-            displayTitle: input.display.title,
-            displayDescription: input.display.description,
-            displayIconName: input.display.iconName,
-          })
-          .onConflictDoUpdate({
-            target: [schema.subscriptionSpecs.specId],
-            set: {
-              ownerPlugin: input.ownerPlugin,
-              localId: input.localId,
-              targetTypeId: input.targetTypeId,
-              displayTitle: input.display.title,
-              displayDescription: input.display.description,
-              displayIconName: input.display.iconName,
-            },
-          });
-
-        const [spec] = await database
-          .select()
-          .from(schema.subscriptionSpecs)
-          .where(eq(schema.subscriptionSpecs.specId, input.specId))
-          .limit(1);
-        if (spec) {
-          await provisionGroupsForSpec({
-            db: database,
-            spec,
-            legacyGroupIdFor: target.legacyGroupIdTemplate
-              ? makeLegacyResolver(target.legacyGroupIdTemplate)
-              : undefined,
-          });
+        try {
+          await persistSubscriptionSpec({ database, input });
+        } catch (error) {
+          if (error instanceof SubscriptionTargetNotRegisteredError) {
+            throw new ORPCError("NOT_FOUND", { message: error.message });
+          }
+          throw error;
         }
         return { success: true };
       },

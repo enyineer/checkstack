@@ -33,9 +33,7 @@ let base: string;
 beforeAll(() => {
   const registry = createPublicHostRegistry();
   registry.extensionPoint.registerResolver(
-    { resolve: async (host) => (host === PUBLIC ? MATCH : null) },
-    META,
-  );
+    { resolve: async (host) => (host === PUBLIC ? MATCH : null) });
 
   // Mirrors core/backend's matchPublicHost: honors X-Forwarded-Host (so a
   // Host-rewriting edge proxy still routes the custom domain), primary/unknown

@@ -1,5 +1,4 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
 
 /**
  * The live health state of one system, as the automation sensing layer reads it
@@ -48,10 +47,7 @@ export interface AutomationHealthStateProvider {
 }
 
 export interface AutomationHealthStateExtensionPoint {
-  registerHealthStateProvider(
-    provider: AutomationHealthStateProvider,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerHealthStateProvider(provider: AutomationHealthStateProvider): void;
 }
 
 export const automationHealthStateExtensionPoint =

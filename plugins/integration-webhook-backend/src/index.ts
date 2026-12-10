@@ -12,11 +12,16 @@ import {
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env
-      .getExtensionPoint(automationArtifactTypeExtensionPoint)
-      .registerArtifactType(webhookDeliveryArtifactType, pluginMetadata);
-    env
-      .getExtensionPoint(automationActionExtensionPoint)
-      .registerAction(webhookSendAction, pluginMetadata);
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        env
+          .getExtensionPoint(automationArtifactTypeExtensionPoint)
+          .registerArtifactType(webhookDeliveryArtifactType);
+        env
+          .getExtensionPoint(automationActionExtensionPoint)
+          .registerAction(webhookSendAction);
+      },
+    });
   },
 });

@@ -1,4 +1,4 @@
-import type { PluginMetadata } from "@checkstack/common";
+import type { ExtensionPointFactory } from "@checkstack/backend-api";
 import type {
   SystemHubContributor,
   SystemHubExtensionPoint,
@@ -16,26 +16,26 @@ export interface RegisteredSystemHubContributor {
  * so it is identical on every pod by construction.
  */
 export interface SystemHubRegistry {
-  extensionPoint: SystemHubExtensionPoint;
+  extensionPoint: ExtensionPointFactory<SystemHubExtensionPoint>;
   list(): RegisteredSystemHubContributor[];
 }
 
 export function createSystemHubRegistry(): SystemHubRegistry {
   const contributors = new Map<string, RegisteredSystemHubContributor>();
   return {
-    extensionPoint: {
-      contribute(contributor: SystemHubContributor, meta: PluginMetadata) {
+    extensionPoint: ({ plugin }) => ({
+      contribute(contributor: SystemHubContributor) {
         if (contributors.has(contributor.sourceId)) {
           throw new Error(
-            `System hub source "${contributor.sourceId}" is already contributed (by ${contributors.get(contributor.sourceId)?.pluginId}); plugin ${meta.pluginId} tried again`,
+            `System hub source "${contributor.sourceId}" is already contributed (by ${contributors.get(contributor.sourceId)?.pluginId}); plugin ${plugin.pluginId} tried again`,
           );
         }
         contributors.set(contributor.sourceId, {
           contributor,
-          pluginId: meta.pluginId,
+          pluginId: plugin.pluginId,
         });
       },
-    },
+    }),
     list: () => [...contributors.values()],
   };
 }

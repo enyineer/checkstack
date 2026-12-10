@@ -39,48 +39,6 @@ export const jiraPlugin = createBackendPlugin({
     env.registerAccessRules(flattenAccessRules(jiraAccess));
     env.registerCapabilities(Object.values(jiraCapabilities));
 
-    // Register the jira.issue artifact type early so downstream
-    // plugins / the editor can see it. Safe in `register()` since the
-    // extension point is buffered.
-    const artifactTypes = env.getExtensionPoint(
-      automationArtifactTypeExtensionPoint,
-    );
-    artifactTypes.registerArtifactType(jiraIssueArtifactType, pluginMetadata);
-    artifactTypes.registerArtifactType(
-      jiraIssueSearchArtifactType,
-      pluginMetadata,
-    );
-
-    // Issue-lifecycle triggers (created / updated / started matching /
-    // stopped matching / status changed). All back onto one hook the poller
-    // emits; registered here so the editor catalog sees them early.
-    const automationTriggers = env.getExtensionPoint(
-      automationTriggerExtensionPoint,
-    );
-    for (const trigger of createJiraIssueTriggers()) {
-      automationTriggers.registerTrigger(trigger, pluginMetadata);
-    }
-
-    // Ready-made "Mirror Jira issues as incidents" automation in the editor's
-    // template gallery (skipped at boot when the incident plugin is absent).
-    env
-      .getExtensionPoint(automationTemplateExtensionPoint)
-      .registerTemplate(mirrorJiraIssuesAsIncidents, pluginMetadata);
-
-    // The poller's tables are a diff baseline / cursor for an EXTERNAL
-    // system (Jira is the source of truth), not reactive Checkstack state.
-    const entityPoint = env.getExtensionPoint(entityExtensionPoint);
-    entityPoint.declareNonReactiveState({
-      table: "jira_issue_snapshots",
-      reason: "externally-owned",
-      note: "Last observed state of watched Jira issues; the diff baseline for the issue-lifecycle triggers. Jira owns the real state.",
-    });
-    entityPoint.declareNonReactiveState({
-      table: "jira_poll_cursors",
-      reason: "bookkeeping",
-      note: "Per-watch poll cursor of the Jira issue-lifecycle poller.",
-    });
-
     env.registerInit({
       schema,
       deps: {
@@ -110,6 +68,47 @@ export const jiraPlugin = createBackendPlugin({
         });
       },
       init: async ({ logger }) => {
+        // Register the jira.issue artifact type early so downstream
+        // plugins / the editor can see it. Safe in `register()` since the
+        // extension point is buffered.
+        const artifactTypes = env.getExtensionPoint(
+          automationArtifactTypeExtensionPoint,
+        );
+        artifactTypes.registerArtifactType(jiraIssueArtifactType);
+        artifactTypes.registerArtifactType(
+          jiraIssueSearchArtifactType,
+        );
+
+        // Issue-lifecycle triggers (created / updated / started matching /
+        // stopped matching / status changed). All back onto one hook the poller
+        // emits; registered here so the editor catalog sees them early.
+        const automationTriggers = env.getExtensionPoint(
+          automationTriggerExtensionPoint,
+        );
+        for (const trigger of createJiraIssueTriggers()) {
+          automationTriggers.registerTrigger(trigger);
+        }
+
+        // Ready-made "Mirror Jira issues as incidents" automation in the editor's
+        // template gallery (skipped at boot when the incident plugin is absent).
+        env
+          .getExtensionPoint(automationTemplateExtensionPoint)
+          .registerTemplate(mirrorJiraIssuesAsIncidents);
+
+        // The poller's tables are a diff baseline / cursor for an EXTERNAL
+        // system (Jira is the source of truth), not reactive Checkstack state.
+        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
+        entityPoint.declareNonReactiveState({
+          table: "jira_issue_snapshots",
+          reason: "externally-owned",
+          note: "Last observed state of watched Jira issues; the diff baseline for the issue-lifecycle triggers. Jira owns the real state.",
+        });
+        entityPoint.declareNonReactiveState({
+          table: "jira_poll_cursors",
+          reason: "bookkeeping",
+          note: "Per-watch poll cursor of the Jira issue-lifecycle poller.",
+        });
+
         logger.debug("🔌 Registering Jira Integration Provider...");
 
         // Integration provider: connection test and option resolvers for
@@ -118,7 +117,7 @@ export const jiraPlugin = createBackendPlugin({
         const integrationExt = env.getExtensionPoint(
           integrationProviderExtensionPoint,
         );
-        integrationExt.addProvider(jiraProvider, pluginMetadata);
+        integrationExt.addProvider(jiraProvider);
 
         // Actions fetch the connection store lazily inside `execute`
         // via `getService(connectionStoreRef)`. Doing it at execute
@@ -132,7 +131,7 @@ export const jiraPlugin = createBackendPlugin({
           automationActionExtensionPoint,
         );
         for (const action of createJiraActions()) {
-          automationActions.registerAction(action, pluginMetadata);
+          automationActions.registerAction(action);
         }
 
         logger.info("✅ Jira Integration Plugin registered");

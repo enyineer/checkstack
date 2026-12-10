@@ -1,10 +1,11 @@
 import {
+  type ExtensionPointFactory,
   type NotificationAcknowledgeAction,
   type NotificationAcknowledgeActionExtensionPoint,
 } from "@checkstack/backend-api";
 
 export interface AcknowledgeActionRegistry {
-  extensionPoint: NotificationAcknowledgeActionExtensionPoint;
+  extensionPoint: ExtensionPointFactory<NotificationAcknowledgeActionExtensionPoint>;
   get(id: string): NotificationAcknowledgeAction | undefined;
   list(): NotificationAcknowledgeAction[];
 }
@@ -12,11 +13,11 @@ export interface AcknowledgeActionRegistry {
 export function createAcknowledgeActionRegistry(): AcknowledgeActionRegistry {
   const actions = new Map<string, NotificationAcknowledgeAction>();
   return {
-    extensionPoint: {
-      registerAction: (action, pluginMetadata) => {
-        if (!action.id.startsWith(`${pluginMetadata.pluginId}.`)) {
+    extensionPoint: ({ plugin }) => ({
+      registerAction: (action) => {
+        if (!action.id.startsWith(`${plugin.pluginId}.`)) {
           throw new Error(
-            `Acknowledge action "${action.id}" must be namespaced "${pluginMetadata.pluginId}.<name>"`,
+            `Acknowledge action "${action.id}" must be namespaced "${plugin.pluginId}.<name>"`,
           );
         }
         if (actions.has(action.id)) {
@@ -24,7 +25,7 @@ export function createAcknowledgeActionRegistry(): AcknowledgeActionRegistry {
         }
         actions.set(action.id, action as NotificationAcknowledgeAction);
       },
-    },
+    }),
     get: (id) => actions.get(id),
     list: () => [...actions.values()],
   };

@@ -13,8 +13,8 @@ import {
   secretsSettingsPage,
 } from "@checkstack/secrets-common";
 import { AuthApi } from "@checkstack/auth-common";
-import { extractErrorMessage, type PluginMetadata } from "@checkstack/common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { extractErrorMessage} from "@checkstack/common";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import * as schema from "./schema";
 import {
   createSecretPolicyStore,
@@ -110,23 +110,17 @@ export default createBackendPlugin({
     // Owning plugins (health checks, automations, integrations, GitOps,
     // telemetry) report where they reference secrets; buffered behind the
     // extension point so load order does not matter.
-    env.registerExtensionPoint(secretReferenceExtensionPoint, {
-      contribute: (
-        contributor: SecretReferenceContributor,
-        _metadata: PluginMetadata,
-      ) => {
+    env.registerExtensionPoint(secretReferenceExtensionPoint, () => ({
+      contribute: (contributor: SecretReferenceContributor) => {
         referenceRegistry.contribute(contributor);
       },
-    });
+    }));
 
-    env.registerExtensionPoint(secretBackendExtensionPoint, {
-      registerSecretBackend: (
-        backend: SecretBackend,
-        _metadata: PluginMetadata,
-      ) => {
+    env.registerExtensionPoint(secretBackendExtensionPoint, () => ({
+      registerSecretBackend: (backend: SecretBackend) => {
         backends.register(backend);
       },
-    });
+    }));
 
     // The active backend id is config-selected (persisted via the config
     // store, set in `init`). Falls back to the local backend when no choice
@@ -286,8 +280,7 @@ export default createBackendPlugin({
 
         // Settings > Organization > Secrets: palette results + the
         // `command.findSettings` agent tool, gated by the descriptor's gates.
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { pages: [secretsSettingsPage] },
         });
 

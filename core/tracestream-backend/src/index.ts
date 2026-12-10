@@ -23,7 +23,7 @@ import {
   tracestreamSettingsSection,
 } from "@checkstack/tracestream-common";
 import { tracesSnapshotReader } from "./dashboard-snapshot-readers";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
   telemetrySinkExtensionPoint,
   telemetrySourceExtensionPoint,
@@ -64,18 +64,6 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(tracestreamTourContribution);
-    // Describe this plugin's dashboard building blocks to AI agents.
-    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-    dashboardBlocks.registerDataSource(tracesDataSourceSpec, pluginMetadata);
-    // ... and let a dashboard wall link show it. SUMMARY ONLY (rates, error
-    // ratios, latency, top operations): no trace id or span attribute reaches
-    // a wall screen.
-    env
-      .getExtensionPoint(dashboardSnapshotExtensionPoint)
-      .registerSnapshotReader(tracesSnapshotReader, pluginMetadata);
-
     // Team access inheritance: a stream follows the system(s) it is linked to.
     // Configuration kind: a role on ANY linked system reads it; changing it (and
     // its links) needs the Editor role on EVERY linked system; a stream linked
@@ -84,27 +72,12 @@ export default createBackendPlugin({
       inherits: { parent: catalogSystemResource.type, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(tracestreamCapabilities));
-
-    // The traces SINK for the telemetry platform (registration is buffered
-    // behind the extension point, so load order does not matter).
-    const telemetrySink = env.getExtensionPoint(telemetrySinkExtensionPoint);
-
-    // Contribute the PUSH source type: a `tracestream.push` instance is a
-    // platform-minted bearer token bound to a traces stream, and the OTLP /
-    // native ingest endpoints (served in init) verify presented tokens through
-    // the platform's push-token verifier. Buffered, so load order is irrelevant.
-    env
-      .getExtensionPoint(telemetrySourceExtensionPoint)
-      .registerSourceType(tracestreamPushSourceType, pluginMetadata);
-
     // Bridges init() -> afterPluginsReady(): a deleted catalog system takes its
     // stream links with it (a stream must not keep inheriting through a system
     // that no longer exists). Set once the API is registered.
     let removeSystemLinks:
       | ((args: { systemId: string }) => Promise<number>)
       | null = null;
-    const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
-
     env.registerInit({
       schema,
       deps: {
@@ -140,9 +113,32 @@ export default createBackendPlugin({
         pushTokenVerifier,
         sourceLifecycle,
       }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(tracestreamTourContribution);
+        // Describe this plugin's dashboard building blocks to AI agents.
+        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
+        dashboardBlocks.registerDataSource(tracesDataSourceSpec);
+        // ... and let a dashboard wall link show it. SUMMARY ONLY (rates, error
+        // ratios, latency, top operations): no trace id or span attribute reaches
+        // a wall screen.
+        env
+          .getExtensionPoint(dashboardSnapshotExtensionPoint)
+          .registerSnapshotReader(tracesSnapshotReader);
+
+        // The traces SINK for the telemetry platform (registration is buffered
+        // behind the extension point, so load order does not matter).
+        const telemetrySink = env.getExtensionPoint(telemetrySinkExtensionPoint);
+
+        // Contribute the PUSH source type: a `tracestream.push` instance is a
+        // platform-minted bearer token bound to a traces stream, and the OTLP /
+        // native ingest endpoints (served in init) verify presented tokens through
+        // the platform's push-token verifier. Buffered, so load order is irrelevant.
+        env
+          .getExtensionPoint(telemetrySourceExtensionPoint)
+          .registerSourceType(tracestreamPushSourceType);
+
         // Settings > Organization > Telemetry (palette, findSettings).
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { sections: [tracestreamSettingsSection] },
         });
         // The runtime injects the plugin's schema-scoped db typed as
@@ -168,7 +164,6 @@ export default createBackendPlugin({
         // (Home + the AI `system.issues` tool), gated per stream id.
         env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
           createTracestreamTriageSource({ db, notifier: triageNotifier }),
-          pluginMetadata,
         );
 
         // Health integration (strategy + collectors + fast-path) BEFORE ingest,
@@ -213,7 +208,7 @@ export default createBackendPlugin({
         // the implementation (dependency inversion - see dependencies.md).
         env
           .getExtensionPoint(satelliteCapabilityExtensionPoint)
-          .registerCapability(ingest.satelliteCapabilityHandler, pluginMetadata);
+          .registerCapability(ingest.satelliteCapabilityHandler);
 
         telemetrySink.registerSink(
           createTracestreamTelemetrySink({
@@ -236,7 +231,6 @@ export default createBackendPlugin({
             auth,
             logger,
           }),
-          pluginMetadata,
         );
 
         ({ removeSystemLinks } = registerApi({
@@ -266,6 +260,8 @@ export default createBackendPlugin({
       },
 
       afterPluginsReady: async ({ database, logger, onHook }) => {
+        const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
+
         const db = database as SafeDatabase<typeof schema>;
         // A deleted system takes its stream links with it. Work-queue delivery:
         // exactly one pod cleans per event.

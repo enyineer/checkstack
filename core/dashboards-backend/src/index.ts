@@ -8,7 +8,7 @@ import {
 } from "@checkstack/backend-api";
 import { entityExtensionPoint } from "@checkstack/automation-backend";
 import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import { createCachedScope } from "@checkstack/cache-utils";
@@ -63,12 +63,6 @@ import { dashboardsTourContribution } from "@checkstack/dashboards-common";
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(dashboardsTourContribution);
-    // Opt-in anonymous usage reporting: contribute bucketed sizes (see
-    // usage-reporting-backend). Inert unless an admin opted in.
-    const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
-
     // Team access inheritance: a dashboard follows its system. Read needs a
     // role on the system; editing it needs the Editor role on the system; a
     // dashboard of a private system is hidden from global readers who have
@@ -77,13 +71,11 @@ export default createBackendPlugin({
       inherits: { parent: catalogSystemResource.type, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(dashboardsCapabilities));
-    const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
-
     // Data sources and widgets, contributed by their owning plugins, so AI
     // agents can discover them and drafted dashboards are validated.
     const buildingBlocks = createBuildingBlocksRegistry();
     for (const widget of CORE_HOME_WIDGETS) buildingBlocks.registerWidget(widget);
-    env.registerExtensionPoint(dashboardBuildingBlocksExtensionPoint, {
+    env.registerExtensionPoint(dashboardBuildingBlocksExtensionPoint, () => ({
       registerDataSource: (spec) =>
         buildingBlocks.registerDataSource({
           ...spec,
@@ -92,68 +84,30 @@ export default createBackendPlugin({
           requiredFields: [...spec.requiredFields],
         }),
       registerWidget: (spec) => buildingBlocks.registerWidget(spec),
-    });
+    }));
 
     // Server-side widget snapshot readers, contributed by the data source
     // plugins, so a wall link to a dashboard can serve their panels.
     const snapshotReaders = createSnapshotReaderRegistry();
-    env.registerExtensionPoint(dashboardSnapshotExtensionPoint, {
+    env.registerExtensionPoint(dashboardSnapshotExtensionPoint, () => ({
       registerSnapshotReader: (reader) =>
         // Erase the query type: the wall view parses each query with the
         // data source spec's own schema before calling the reader.
         snapshotReaders.register(reader as unknown as DashboardSnapshotReader),
-    });
+    }));
 
     // Server-side snapshot readers of WIDGET panels (home sections placed on a
     // dashboard). The core system-health widget is read here; plugins that own
     // a widget contribute theirs.
     const widgetReaders = createWidgetSnapshotReaderRegistry();
     widgetReaders.register(systemHealthWidgetReader);
-    env.registerExtensionPoint(dashboardWidgetSnapshotExtensionPoint, {
+    env.registerExtensionPoint(dashboardWidgetSnapshotExtensionPoint, () => ({
       registerWidgetSnapshotReader: (reader) => widgetReaders.register(reader),
-    });
+    }));
 
     // The `dashboard` view of triage's wall links. The provider is bound to
     // the plugin's services at init (buffered registration cannot see them).
     let wallView: TriageWallViewProvider | undefined;
-    env.getExtensionPoint(triageWallViewExtensionPoint).registerWallView(
-      {
-        view: "dashboard",
-        authorizeCreate: (args) =>
-          wallView
-            ? wallView.authorizeCreate(args)
-            : Promise.resolve({
-                ok: false as const,
-                problems: ["Dashboards are still starting. Try again in a moment."],
-              }),
-        read: (args) =>
-          wallView
-            ? wallView.read(args)
-            : Promise.resolve({ state: "unavailable" as const, revoke: false }),
-      },
-      pluginMetadata,
-    );
-
-    const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
-    aiToolExt.registerTool(
-      createGetBuildingBlocksTool({
-        registry: buildingBlocks,
-        getCapabilities: () => env.pluginManager.getAllCapabilities(),
-      }),
-      pluginMetadata,
-    );
-    aiToolExt.registerTool(
-      createDashboardsProposeTool({ registry: buildingBlocks }),
-      pluginMetadata,
-    );
-    aiToolExt.registerTool(
-      createInspectDashboardTool({ baseUrl: () => appBaseUrl() }),
-      pluginMetadata,
-    );
-    const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
-    for (const section of buildDashboardsGuidance()) {
-      aiGuidanceExt.contribute(section, pluginMetadata);
-    }
 
     env.registerInit({
       schema,
@@ -172,6 +126,46 @@ export default createBackendPlugin({
         rpcClient,
         cacheManager,
       }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(dashboardsTourContribution);
+        // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+        // usage-reporting-backend). Inert unless an admin opted in.
+        const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+        env.getExtensionPoint(triageWallViewExtensionPoint).registerWallView(
+          {
+            view: "dashboard",
+            authorizeCreate: (args) =>
+              wallView
+                ? wallView.authorizeCreate(args)
+                : Promise.resolve({
+                    ok: false as const,
+                    problems: ["Dashboards are still starting. Try again in a moment."],
+                  }),
+            read: (args) =>
+              wallView
+                ? wallView.read(args)
+                : Promise.resolve({ state: "unavailable" as const, revoke: false }),
+          },
+        );
+
+        const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
+        aiToolExt.registerTool(
+          createGetBuildingBlocksTool({
+            registry: buildingBlocks,
+            getCapabilities: () => env.pluginManager.getAllCapabilities(),
+          }),
+        );
+        aiToolExt.registerTool(
+          createDashboardsProposeTool({ registry: buildingBlocks }),
+        );
+        aiToolExt.registerTool(
+          createInspectDashboardTool({ baseUrl: () => appBaseUrl() }),
+        );
+        const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildDashboardsGuidance()) {
+          aiGuidanceExt.contribute(section);
+        }
+
         usageMetrics.registerSizeMetric(
           {
             key: "dashboards",
@@ -182,7 +176,6 @@ export default createBackendPlugin({
               return Number(row?.n ?? 0);
             },
           },
-          pluginMetadata,
         );
         const announceLinksChanged = () =>
 dashboardRegistration.linksChanged();
@@ -266,8 +259,7 @@ dashboardRegistration.linksChanged();
           },
         });
 
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           commands: [
             {
               id: "dashboards",
@@ -287,6 +279,8 @@ dashboardRegistration.linksChanged();
         logger,
         rpcClient,
       }) => {
+        const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
+
         const service = new DashboardService(
           database as SafeDatabase<typeof schema>,
           {

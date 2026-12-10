@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { PluginMetadata } from "@checkstack/common";
 import type { EntityEnvelope } from "./entity-envelope";
 import type { KindDocs, KindExtensionDocs } from "./kind-docs";
 
@@ -231,21 +230,17 @@ export type SpecSchemaDocumentationProvider = () => Array<
  */
 export interface EntityKindRegistry {
   /**
-   * Register a new entity kind (e.g., catalog registers "System"). Pass the
-   * owning plugin's metadata so the registry can group kinds by plugin.
+   * Register a new entity kind (e.g., catalog registers "System"). The
+   * registry groups kinds by the registering plugin.
    */
-  registerKind<TSpec>(
-    definition: EntityKindDefinition<TSpec>,
-    pluginMetadata?: PluginMetadata,
-  ): void;
+  registerKind<TSpec>(definition: EntityKindDefinition<TSpec>): void;
 
   /**
-   * Extend an existing kind's spec (e.g., healthcheck extends "System").
-   * Pass the extending plugin's metadata to credit it on the kind's page.
+   * Extend an existing kind's spec (e.g., healthcheck extends "System"). The
+   * extending plugin is credited on the kind's page.
    */
   registerKindExtension<TExtensionSpec>(
     definition: EntityKindExtensionDefinition<TExtensionSpec>,
-    pluginMetadata?: PluginMetadata,
   ): void;
 
   /** Register documentation for a specific field variant within a kind's spec. */

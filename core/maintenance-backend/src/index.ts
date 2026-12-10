@@ -1,3 +1,4 @@
+import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
 import {
   dashboardBuildingBlocksExtensionPoint,
   dashboardWidgetSnapshotExtensionPoint,
@@ -48,7 +49,6 @@ import {
 } from "@checkstack/automation-backend";
 import {
   NotificationApi,
-  specToRegistration,
 } from "@checkstack/notification-common";
 import { MaintenanceService } from "./service";
 import {
@@ -58,11 +58,8 @@ import {
 import { createRouter } from "./router";
 import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
-import { registerSearchProvider } from "@checkstack/command-backend";
-import {
-  resolveRoute,
-  type InferClient,
-} from "@checkstack/common";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { resolveRoute } from "@checkstack/common";
 import { createMaintenanceCache } from "./cache";
 import {
   createMaintenanceActions,
@@ -92,30 +89,10 @@ const WORKER_GROUP = "maintenance-status-worker";
 type AutomationWriteFollowUp = NonNullable<
   Parameters<typeof createMaintenanceActions>[0]["onChanged"]
 >;
-const noopAutomationWrite: AutomationWriteFollowUp = async () => {};
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Welcome-tour chapters (shown in the UI and listed by the assistant).
-    env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(maintenanceTourContribution);
-    // Describe this plugin's dashboard building blocks to AI agents.
-    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-    dashboardBlocks.registerWidget(
-      {
-        widgetId: "maintenance.dashboard.upcoming",
-        title: "Upcoming maintenance",
-        description:
-          "Scheduled maintenance windows coming up. Renders nothing when none are scheduled.",
-        defaultSize: { w: 24, h: 6 },
-      },
-      pluginMetadata,
-    );
-    // ... and let a dashboard wall link show it (server-side snapshots).
-    env
-      .getExtensionPoint(dashboardWidgetSnapshotExtensionPoint)
-      .registerWidgetSnapshotReader(upcomingMaintenanceWidgetReader, pluginMetadata);
-
     env.registerAccessRules([maintenanceInternalRule]);
     // Team access inheritance: a maintenance follows the system(s) it is
     // attached to. Operational: a Responder (or higher) on ANY attached
@@ -127,86 +104,6 @@ export default createBackendPlugin({
       inherits: { parent: catalogSystemResource.type, kind: "operational" },
     });
     env.registerCapabilities(Object.values(maintenanceCapabilities));
-    env.registerSubscriptionSpecs([
-      maintenanceSystemSubscription,
-      maintenanceGroupSubscription,
-    ]);
-
-    // Status-page "Scheduled maintenance" widget, owned by maintenance-backend.
-    // Buffered behind the status-page extension point — status-page never
-    // depends on maintenance.
-    registerMaintenanceStatusWidgets(
-      env.getExtensionPoint(statusWidgetTypeExtensionPoint),
-    );
-
-    // ─── Automation Platform: entity + artifact type ───────────────────
-    // Buffered behind the extension point until automation-backend's
-    // register() runs. Actions are wired in afterPluginsReady so the entity
-    // handle is available on the service — see below.
-    //
-    // Reactive entity (reactive automation engine §10.2): the
-    // `maintenance.created` / `maintenance.updated` trigger events are now
-    // DERIVED from `maintenance` entity changes. The triggers stay registered
-    // (ENTITY-DRIVEN, no hook) so they remain in the editor's trigger catalog +
-    // payload-introspectable; a `toPayload` mapper makes the runtime
-    // `trigger.payload` match their `payloadSchema` (mirroring incident /
-    // catalog / dependency / healthcheck).
-    //
-    // PLUGIN-BACKED (Model B): the `maintenances` + `maintenance_systems`
-    // tables ARE the current-state storage. `read` routes straight to the
-    // service's batched authoritative read — no framework `entity_state` row,
-    // so no `indexes` (those only apply to store-backed kinds). The `read`
-    // closure resolves the service set by init() (mutations only happen from
-    // init onward).
-    const entity = env.getExtensionPoint(entityExtensionPoint);
-
-    // The maintenance service is created in init() (it needs the resolved
-    // database), but the PLUGIN-BACKED entity `read` accessor must be supplied
-    // at `defineEntity` time in register(). This holder bridges the two: the
-    // `read` closure resolves the service lazily, and init() sets it before
-    // any mutation runs (the registry only mutates from init() onward).
-    let maintenanceServiceRef: MaintenanceService | undefined;
-
-    const maintenanceEntityHandle: EntityHandle<MaintenanceEntityState> =
-      entity.defineEntity<MaintenanceEntityState>({
-        kind: MAINTENANCE_ENTITY_KIND,
-        state: maintenanceEntityStateSchema,
-        read: (ids) => {
-          const svc = maintenanceServiceRef;
-          if (!svc) {
-            throw new Error(
-              "maintenance entity read before init: service not yet resolved",
-            );
-          }
-          return createMaintenanceEntityRead(svc)(ids);
-        },
-      });
-    entity.registerChangeDeriver({
-      kind: MAINTENANCE_ENTITY_KIND,
-      derive: deriveMaintenanceEvents,
-      toPayload: maintenanceChangeToPayload,
-    });
-    const automationTriggers = env.getExtensionPoint(
-      automationTriggerExtensionPoint,
-    );
-    for (const trigger of maintenanceTriggers) {
-      automationTriggers.registerTrigger(trigger, pluginMetadata);
-    }
-    env
-      .getExtensionPoint(automationArtifactTypeExtensionPoint)
-      .registerArtifactType(maintenanceArtifactType, pluginMetadata);
-
-    // Store service reference for afterPluginsReady
-    let maintenanceService: MaintenanceService;
-    // Follow-ups of a write that bypassed the router (automation actions):
-    // cache invalidation + the maintenance.updated signal (which also
-    // re-announces the hub situation and notifies triage). Set in init().
-    let onAutomationWrite: AutomationWriteFollowUp = noopAutomationWrite;
-    // Store clients for afterPluginsReady
-    let catalogClient: InferClient<typeof CatalogApi>;
-    let maintenanceClient: InferClient<typeof MaintenanceApi>;
-    let notificationClient: InferClient<typeof NotificationApi>;
-
     env.registerInit({
       schema,
       deps: {
@@ -225,6 +122,70 @@ export default createBackendPlugin({
         signalService: rawSignalService,
         cacheManager,
       }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(maintenanceTourContribution);
+        // Describe this plugin's dashboard building blocks to AI agents.
+        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
+        dashboardBlocks.registerWidget(
+          {
+            widgetId: "maintenance.dashboard.upcoming",
+            title: "Upcoming maintenance",
+            description:
+              "Scheduled maintenance windows coming up. Renders nothing when none are scheduled.",
+            defaultSize: { w: 24, h: 6 },
+          },
+        );
+        // ... and let a dashboard wall link show it (server-side snapshots).
+        env
+          .getExtensionPoint(dashboardWidgetSnapshotExtensionPoint)
+          .registerWidgetSnapshotReader(upcomingMaintenanceWidgetReader);
+
+        // Status-page "Scheduled maintenance" widget, owned by maintenance-backend.
+        // Buffered behind the status-page extension point — status-page never
+        // depends on maintenance.
+        registerMaintenanceStatusWidgets(
+          env.getExtensionPoint(statusWidgetTypeExtensionPoint),
+        );
+
+        // ─── Automation Platform: entity + artifact type ───────────────────
+        // Buffered behind the extension point until automation-backend's
+        // register() runs. Actions are wired in afterPluginsReady so the entity
+        // handle is available on the service — see below.
+        //
+        // Reactive entity (reactive automation engine §10.2): the
+        // `maintenance.created` / `maintenance.updated` trigger events are now
+        // DERIVED from `maintenance` entity changes. The triggers stay registered
+        // (ENTITY-DRIVEN, no hook) so they remain in the editor's trigger catalog +
+        // payload-introspectable; a `toPayload` mapper makes the runtime
+        // `trigger.payload` match their `payloadSchema` (mirroring incident /
+        // catalog / dependency / healthcheck).
+        //
+        // PLUGIN-BACKED (Model B): the `maintenances` + `maintenance_systems`
+        // tables ARE the current-state storage. `read` routes straight to the
+        // service's batched authoritative read — no framework `entity_state` row,
+        // so no `indexes` (those only apply to store-backed kinds). The `read`
+        // closure resolves the service set by init() (mutations only happen from
+        // init onward).
+        const entity = env.getExtensionPoint(entityExtensionPoint);
+
+        const automationTriggers = env.getExtensionPoint(
+          automationTriggerExtensionPoint,
+        );
+        for (const trigger of maintenanceTriggers) {
+          automationTriggers.registerTrigger(trigger);
+        }
+        env
+          .getExtensionPoint(automationArtifactTypeExtensionPoint)
+          .registerArtifactType(maintenanceArtifactType);
+
+        // Declare the notification subscription specs this plugin owns (the
+        // platform persists them once every target is registered).
+        const subscriptionSpecs = env.getExtensionPoint(
+          notificationSubscriptionExtensionPoint,
+        );
+        subscriptionSpecs.registerSubscriptionSpec(maintenanceSystemSubscription);
+        subscriptionSpecs.registerSubscriptionSpec(maintenanceGroupSubscription);
+
         logger.debug("🔧 Initializing Maintenance Backend...");
 
         // Every MAINTENANCE_UPDATED broadcast (including the automatic
@@ -237,17 +198,26 @@ export default createBackendPlugin({
           notifier: triageNotifier,
         });
 
-        catalogClient = rpcClient.forPlugin(CatalogApi);
-        maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
-        notificationClient = rpcClient.forPlugin(NotificationApi);
+        const catalogClient = rpcClient.forPlugin(CatalogApi);
+        const maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
+        const notificationClient = rpcClient.forPlugin(NotificationApi);
         const authClient = rpcClient.forPlugin(AuthApi);
 
         const typedDb = database as SafeDatabase<typeof schema>;
 
-        maintenanceService = new MaintenanceService(typedDb);
-        // Publish the service for the PLUGIN-BACKED entity `read` accessor
-        // (defined in register()). Mutations only run from here onward.
-        maintenanceServiceRef = maintenanceService;
+        const maintenanceService = new MaintenanceService(typedDb);
+        const maintenanceEntityHandle: EntityHandle<MaintenanceEntityState> =
+          entity.defineEntity<MaintenanceEntityState>({
+            kind: MAINTENANCE_ENTITY_KIND,
+            state: maintenanceEntityStateSchema,
+            read: (ids) => createMaintenanceEntityRead(maintenanceService)(ids),
+          });
+        entity.registerChangeDeriver({
+          kind: MAINTENANCE_ENTITY_KIND,
+          derive: deriveMaintenanceEvents,
+          toPayload: maintenanceChangeToPayload,
+        });
+
 
         // Resolve/search maintenances by title for cross-plugin grant display
         // (e.g. Teams admin UI rendering maintenance.maintenance:<id> grants).
@@ -298,7 +268,7 @@ export default createBackendPlugin({
         rpc.registerRouter(router, maintenanceContract);
 
         const hubSignals = relaySystemSituationChanges(signalService);
-        onAutomationWrite = async (change) => {
+        const onAutomationWrite: AutomationWriteFollowUp = async (change) => {
           // Same invariant as the router: write -> invalidate -> signal.
           await cache.invalidateForMutation(change);
           await hubSignals.broadcast(MAINTENANCE_UPDATED, change);
@@ -309,7 +279,7 @@ export default createBackendPlugin({
         // point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildMaintenanceAiTools()) {
-          aiToolExt.registerTool(tool, pluginMetadata);
+          aiToolExt.registerTool(tool);
         }
 
         // Contribute in-progress maintenance windows to triage (Home + the AI
@@ -322,12 +292,10 @@ export default createBackendPlugin({
             service: maintenanceService,
             notifier: triageNotifier,
           }),
-          pluginMetadata,
         );
         // The wall screen: hatched buckets and "Maintenance in 2 h".
         env.getExtensionPoint(triageTimelineExtensionPoint).contribute(
           createMaintenanceTimelineProvider({ service: maintenanceService }),
-          pluginMetadata,
         );
         // "My tasks": windows starting within 24 h, for their managers.
         env.getExtensionPoint(triageTasksExtensionPoint).contribute(
@@ -335,7 +303,6 @@ export default createBackendPlugin({
             service: maintenanceService,
             resolver: createSystemAccessResolver(rpcClient),
           }),
-          pluginMetadata,
         );
 
         // System hub: scheduled/running windows + maintenance activity for
@@ -348,12 +315,10 @@ export default createBackendPlugin({
                 maintenanceService.getMaintenancesForSystem(systemId),
               ),
           }),
-          pluginMetadata,
         );
 
         // Register "Create maintenance" command in the command palette
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           commands: [
             {
               id: "create",
@@ -384,8 +349,21 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Maintenance Backend initialized.");
+        return {
+          maintenanceEntityHandle,
+          maintenanceService,
+          maintenanceClient,
+          onAutomationWrite,
+        };
       },
-      afterPluginsReady: async ({ queueManager, logger }) => {
+      afterPluginsReady: async ({ queueManager, logger, initResult }) => {
+        const {
+          maintenanceEntityHandle,
+          maintenanceService,
+          maintenanceClient,
+          onAutomationWrite,
+        } = initResult;
+
         // Register automation actions. Mutation actions mirror window state
         // through the `maintenance` entity handle (created in init) rather
         // than emitting the removed hooks.
@@ -397,20 +375,12 @@ export default createBackendPlugin({
           entityHandle: maintenanceEntityHandle,
           onChanged: (change) => onAutomationWrite(change),
         })) {
-          automationActions.registerAction(action, pluginMetadata);
+          automationActions.registerAction(action);
         }
 
         // Notification subscription specs. Per-resource group lifecycle
         // is platform-managed by notification-backend — maintenance just
         // declares the specs.
-        await Promise.all([
-          notificationClient.registerSubscriptionSpec(
-            specToRegistration(maintenanceSystemSubscription),
-          ),
-          notificationClient.registerSubscriptionSpec(
-            specToRegistration(maintenanceGroupSubscription),
-          ),
-        ]);
 
         // Schedule the recurring status transition check job
         const queue = queueManager.getQueue<Record<string, never>>(

@@ -165,10 +165,7 @@ export function createTelemetrySinkRegistry(): TelemetrySinkRegistry {
 
 /** Extension point: a signal-owning plugin contributes its sink. */
 export interface TelemetrySinkExtensionPoint {
-  registerSink(
-    contribution: TelemetrySinkContribution,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerSink(contribution: TelemetrySinkContribution): void;
 }
 
 export const telemetrySinkExtensionPoint =
@@ -497,14 +494,11 @@ export type TelemetryDeriveDispatch = (input: {
  * sources over its signal - the seam is opt-in per signal.
  */
 export interface TelemetryDeriveTapExtensionPoint {
-  connectTap(
-    input: {
-      /** The signal whose flushed batches the caller will dispatch. */
-      signal: TelemetrySignal;
-      onReady(dispatch: TelemetryDeriveDispatch): void;
-    },
-    meta: PluginMetadata,
-  ): void;
+  connectTap(input: {
+    /** The signal whose flushed batches the caller will dispatch. */
+    signal: TelemetrySignal;
+    onReady(dispatch: TelemetryDeriveDispatch): void;
+  }): void;
 }
 
 export const telemetryDeriveTapExtensionPoint =
@@ -633,10 +627,7 @@ export function createTelemetrySourceRegistry(): TelemetrySourceRegistry {
 
 /** Extension point: any plugin contributes a source type. */
 export interface TelemetrySourceExtensionPoint {
-  registerSourceType(
-    def: TelemetrySourceTypeDefinition,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerSourceType(def: TelemetrySourceTypeDefinition): void;
 }
 
 export const telemetrySourceExtensionPoint =

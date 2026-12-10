@@ -68,8 +68,9 @@ function setup({
   const interactions = createMemoryInteractionStore();
   const acknowledgeActions = createAcknowledgeActionRegistry();
   const executed: Array<{ userId: string; params: unknown; clientUser: string }> = [];
-  acknowledgeActions.extensionPoint.registerAction(
-    {
+  acknowledgeActions.extensionPoint({
+    plugin: { pluginId: "triage" } as never,
+  }).registerAction({
       id: "triage.acknowledge",
       paramsSchema: z.object({ systemIds: z.array(z.string()).min(1) }),
       execute: async ({ params, userId, rpcClient }) => {
@@ -81,9 +82,7 @@ function setup({
         if (execute) return execute({ userId });
         return { status: "done", message: "Acknowledged 1 system." };
       },
-    },
-    { pluginId: "triage" } as never,
-  );
+    });
   const strategy = fakeStrategy();
   const registry = {
     getStrategy: (id: string) => (id === QID ? strategy : undefined),

@@ -1,4 +1,3 @@
-import type { PluginMetadata } from "@checkstack/common";
 import { createExtensionPoint } from "./extension-point";
 
 /**
@@ -56,10 +55,7 @@ export interface PublicHostResolver {
  * never imports the contributing plugin.
  */
 export interface PublicHostResolverExtensionPoint {
-  registerResolver(
-    resolver: PublicHostResolver,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerResolver(resolver: PublicHostResolver): void;
 }
 
 export const publicHostResolverExtensionPoint =

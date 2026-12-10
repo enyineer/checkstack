@@ -18,12 +18,11 @@ import {
   type BlobGcSummary,
   scriptPackagesSettingsPage,
 } from "@checkstack/script-packages-common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { resolveRoute } from "@checkstack/common";
 import type { SandboxPolicy } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import { NotificationApi } from "@checkstack/notification-common";
-import type { PluginMetadata } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 import { blobStoreExtensionPoint, type BlobStore } from "./blob-store";
 import { createBlobStoreRegistry } from "./blob-store-registry";
@@ -112,11 +111,11 @@ export default createBackendPlugin({
 
     env.registerCapabilities(Object.values(scriptPackagesCapabilities));
 
-    env.registerExtensionPoint(blobStoreExtensionPoint, {
-      registerBlobStore: (store: BlobStore, _metadata: PluginMetadata) => {
+    env.registerExtensionPoint(blobStoreExtensionPoint, () => ({
+      registerBlobStore: (store: BlobStore) => {
         blobStores.register(store);
       },
-    });
+    }));
 
     env.registerInit({
       schema,
@@ -462,8 +461,7 @@ export default createBackendPlugin({
         // Register the "Script packages" and "Script sandbox" navigation
         // commands in the command palette so both sidebar destinations are
         // reachable from Cmd+K.
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { pages: [scriptPackagesSettingsPage] },
           commands: [
             {

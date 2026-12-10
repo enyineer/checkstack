@@ -1,5 +1,4 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
 
 /**
  * External-audience fan-out for `notifyForSubscription`.
@@ -51,10 +50,7 @@ export interface NotificationAudienceSink {
 }
 
 export interface NotificationAudienceExtensionPoint {
-  registerAudienceSink(
-    sink: NotificationAudienceSink,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  registerAudienceSink(sink: NotificationAudienceSink): void;
 }
 
 export interface NotificationAudienceRegistry {

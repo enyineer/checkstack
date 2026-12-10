@@ -80,10 +80,7 @@ export interface SatelliteCapabilityHandler {
  * changes (e.g. a scrape-target CRUD mutation).
  */
 export interface SatelliteCapabilityRegistry {
-  registerCapability(
-    handler: SatelliteCapabilityHandler,
-    meta: PluginMetadata,
-  ): void;
+  registerCapability(handler: SatelliteCapabilityHandler): void;
   /**
    * Ask the core to rebuild + push `capability_config` for `kind` to the given
    * satellite (or to all connected satellites when `satelliteId` is omitted).
@@ -112,7 +109,7 @@ export interface SatelliteCapabilityRouter {
  * `afterPluginsReady` (before which no satellite can be connected anyway).
  */
 export class SatelliteCapabilityRegistryImpl
-  implements SatelliteCapabilityRegistry, SatelliteCapabilityRouter
+  implements SatelliteCapabilityRouter
 {
   private readonly handlers = new Map<string, SatelliteCapabilityHandler>();
   private emitConfigChanged?: (input: {
@@ -122,20 +119,23 @@ export class SatelliteCapabilityRegistryImpl
 
   constructor(private readonly logger?: Logger) {}
 
-  registerCapability(
-    handler: SatelliteCapabilityHandler,
-    meta: PluginMetadata,
-  ): void {
+  registerCapability({
+    handler,
+    plugin,
+  }: {
+    handler: SatelliteCapabilityHandler;
+    plugin: PluginMetadata;
+  }): void {
     if (this.handlers.has(handler.kind)) {
       this.logger?.warn(
         `Satellite capability kind "${handler.kind}" is already registered; ` +
-          `ignoring duplicate from plugin ${meta.pluginId}`,
+          `ignoring duplicate from plugin ${plugin.pluginId}`,
       );
       return;
     }
     this.handlers.set(handler.kind, handler);
     this.logger?.debug(
-      `Registered satellite capability "${handler.kind}" (plugin ${meta.pluginId})`,
+      `Registered satellite capability "${handler.kind}" (plugin ${plugin.pluginId})`,
     );
   }
 

@@ -8,7 +8,6 @@
  */
 
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
-import { pluginMetadata } from "@checkstack/telemetry-common";
 import type { SatelliteCapabilityRegistry } from "@checkstack/satellite-backend";
 import * as schema from "../schema";
 import type { SourceSecretStore } from "../secrets";
@@ -45,7 +44,6 @@ export function registerSatellitePullCapability({
       secretResolver,
       logger,
     }),
-    pluginMetadata,
   );
   logger.debug("telemetry: registered satellite capability (telemetry-pull)");
 }

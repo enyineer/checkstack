@@ -9,6 +9,7 @@ import {
   BackendPlugin,
   AfterPluginsReadyContext,
   DatabaseDeps,
+  InitResultContext,
   ServiceRef,
   Deps,
   ResolvedDeps,
@@ -178,12 +179,10 @@ export function registerPlugin({
   // Store metadata for request-time context injection
   deps.pluginMetadataRegistry.set(pluginId, backendPlugin.metadata);
 
-  // Plugin dependencies derived from declared subscription specs.
-  // Populated by `registerSubscriptionSpecs` below; attached to the
-  // PendingInit when registerInit fires (a plugin's register block
-  // calls registerInit at most once, so timing is deterministic
-  // regardless of registration order within register()).
-  const pluginDependencies = new Set<string>();
+  // `register` DECLARES (init, services, extension points offered, rules); it
+  // never contributes. Contributions happen in `init`, where the services they
+  // need exist, so `getExtensionPoint` is refused until `register` has returned.
+  let registering = true;
 
   const registerAccessRulesFor = (accessRules: AccessRule[]) => {
     // Store access rules with pluginId prefix to namespace them
@@ -216,12 +215,16 @@ export function registerPlugin({
     registerInit: <
       D extends Deps,
       S extends Record<string, unknown> | undefined = undefined,
+      R = void,
     >(args: {
       deps: D;
       schema?: S;
-      init: (deps: ResolvedDeps<D> & DatabaseDeps<S>) => Promise<void>;
+      init: (deps: ResolvedDeps<D> & DatabaseDeps<S>) => Promise<R>;
       afterPluginsReady?: (
-        deps: ResolvedDeps<D> & DatabaseDeps<S> & AfterPluginsReadyContext,
+        deps: ResolvedDeps<D> &
+          DatabaseDeps<S> &
+          AfterPluginsReadyContext &
+          InitResultContext<R>,
       ) => Promise<void>;
     }) => {
       pendingInits.push({
@@ -231,21 +234,7 @@ export function registerPlugin({
         init: resources.wrapInit(args.init as InitCallback),
         afterPluginsReady: args.afterPluginsReady as InitCallback | undefined,
         schema: args.schema,
-        pluginDependencies,
       });
-    },
-    registerSubscriptionSpecs: (specs) => {
-      for (const spec of specs) {
-        if (spec.ownerPlugin !== pluginId) {
-          throw new Error(
-            `Plugin ${pluginId} declared a subscription spec it does not own (ownerPlugin=${spec.ownerPlugin})`,
-          );
-        }
-        const targetOwner = spec.target.ownerPlugin;
-        if (targetOwner && targetOwner !== pluginId) {
-          pluginDependencies.add(targetOwner);
-        }
-      }
     },
     registerService: (ref: ServiceRef<unknown>, impl: unknown) => {
       deps.registry.register(ref, impl);
@@ -260,11 +249,22 @@ export function registerPlugin({
     // rather than silently resolving `undefined`.
     getService: <T>(ref: ServiceRef<T>): Promise<T> =>
       deps.registry.get(ref, { pluginId }),
-    registerExtensionPoint: (ref, impl) => {
-      deps.extensionPointManager.registerExtensionPoint(ref, impl);
+    registerExtensionPoint: (ref, create) => {
+      deps.extensionPointManager.registerExtensionPoint({ ref, create });
     },
     getExtensionPoint: (ref) => {
-      return deps.extensionPointManager.getExtensionPoint(ref);
+      if (registering) {
+        throw new Error(
+          `Plugin ${pluginId} called env.getExtensionPoint('${ref.id}') from register(). ` +
+            `register() only declares (registerInit, registerService, registerExtensionPoint, ` +
+            `registerResource, registerCapabilities); contribute from init, where the services ` +
+            `your contribution needs exist. Contributions made before the owner is up are buffered.`,
+        );
+      }
+      return deps.extensionPointManager.getExtensionPoint({
+        ref,
+        plugin: backendPlugin.metadata,
+      });
     },
     registerAccessRules: registerAccessRulesFor,
     registerResource: (resource, options) =>
@@ -315,6 +315,8 @@ export function registerPlugin({
       getResourceKinds: () => deps.getResourceKinds(),
     },
   });
+
+  registering = false;
 
   // Resources whose rules no declared capability claims get derived defaults.
   resources.finalize();
@@ -636,7 +638,7 @@ export async function loadPlugins({
       }
 
       try {
-        await p.init(resolvedDeps);
+        p.initResult = await p.init(resolvedDeps);
         rootLogger.debug(`   -> Initialized ${p.metadata.pluginId}`);
       } catch (error) {
         rootLogger.error(
@@ -790,11 +792,8 @@ export async function loadPlugins({
   }
   // Run afterPluginsReady in topologically-sorted order, matching Phase
   // 2 init order. Iterating `pendingInits` directly would use registration
-  // order, which races dependency chains: e.g. catalog's
-  // afterPluginsReady registers `catalog.group` as a notification target,
-  // and emitting plugins' afterPluginsReady call `registerSubscriptionSpec`
-  // against it — so the emitters MUST run after catalog. Topo order
-  // already encodes this dependency (via spec.target.ownerPlugin).
+  // order, which races dependency chains: a plugin's afterPluginsReady may
+  // call RPCs of the plugins it depends on, which must already be ready.
   for (const id of sortedIds) {
     const p = pendingInits.find((x) => x.metadata.pluginId === id)!;
     if (p.afterPluginsReady) {
@@ -831,6 +830,8 @@ export async function loadPlugins({
           await eventBus.emit(hook, payload);
         };
 
+        resolvedDeps["initResult"] = p.initResult;
+
         await p.afterPluginsReady(resolvedDeps);
         rootLogger.debug(
           `   -> ${p.metadata.pluginId} afterPluginsReady complete`,
@@ -850,6 +851,14 @@ export async function loadPlugins({
     }
   }
   rootLogger.debug("✅ All afterPluginsReady callbacks complete");
+
+  // Every plugin is settled: tell the subscribers that were waiting for that.
+  try {
+    await eventBus.emitLocal(coreHooks.pluginsReady, {});
+  } catch (error) {
+    rootLogger.error("❌ pluginsReady hook subscriber threw:", error);
+    throw new Error("Failed pluginsReady hook", { cause: error });
+  }
 }
 
 /**

@@ -8,7 +8,7 @@ import {
   tipsContract,
   tipsTourContribution,
 } from "@checkstack/tips-common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { AuthApi, authTourContribution } from "@checkstack/auth-common";
 import { eq } from "drizzle-orm";
@@ -30,19 +30,15 @@ export default createBackendPlugin({
     // Chapters are contributed by the plugins that own the features, during
     // their own register(); the registry is static code-built config.
     const tourRegistry = createTourRegistry();
-    env.registerExtensionPoint(tourChapterExtensionPoint, {
+    env.registerExtensionPoint(tourChapterExtensionPoint, () => ({
       registerChapters: (contribution) => tourRegistry.register(contribution),
-    });
+    }));
     // The auth chapter ("Teams and access") is registered here, not by
     // auth-backend: tips-backend already depends on auth-backend (the
     // userDeleted hook), so the reverse edge would be a package cycle.
     tourRegistry.register(authTourContribution);
     // The platform-owned "First steps" chapter; feature plugins add its steps.
     tourRegistry.register(tipsTourContribution);
-    const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
-    for (const section of buildTourGuidance()) {
-      aiGuidance.contribute(section, pluginMetadata);
-    }
 
     env.registerInit({
       schema,
@@ -53,6 +49,11 @@ export default createBackendPlugin({
         rpcClientAsUser: coreServices.rpcClientAsUser,
       },
       init: async ({ database, rpc, rpcClientAsUser }) => {
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildTourGuidance()) {
+          aiGuidance.contribute(section);
+        }
+
         const router = createTipsRouter(database, {
           registry: tourRegistry,
           // Team access is asked of auth AS the user, so a team-scoped manager
@@ -74,8 +75,7 @@ export default createBackendPlugin({
         });
         rpc.registerRouter(router, tipsContract);
         // Settings > Appearance > Tips: palette + command.findSettings.
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { sections: [tipsAppearanceSection] },
         });
       },
