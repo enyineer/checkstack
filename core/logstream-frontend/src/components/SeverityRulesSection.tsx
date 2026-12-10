@@ -9,8 +9,6 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-  useToast,
-  toastError,
   useInitOnceForKey,
   SettingsSection,
 } from "@checkstack/ui";
@@ -91,7 +89,6 @@ export function SeverityRulesSection({
   canManage,
 }: SeverityRulesSectionProps) {
   const client = usePluginClient(LogstreamApi);
-  const toast = useToast();
   const [form, setForm] = useState<SeverityRulesFormState>(() =>
     severityRulesToForm(stream.config.severityRules),
   );
@@ -109,10 +106,8 @@ export function SeverityRulesSection({
   });
 
   const updateMutation = client.updateStream.useGatedMutation({
+    toast: { ok: "Severity rules saved", fail: "Failed to save severity rules" },
     gateInput: { id: stream.id },
-    onSuccess: () => toast.success("Severity rules saved"),
-    onError: (error) =>
-      toastError(toast, "Failed to save severity rules", error),
   });
 
   const disabled = !canManage || updateMutation.isPending;

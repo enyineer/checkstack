@@ -22,8 +22,6 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  useToast,
-  toastError,
 } from "@checkstack/ui";
 import { parseFieldPath } from "../components/fieldPath.logic";
 import {
@@ -38,16 +36,14 @@ import {
 /** Suppress / unsuppress control for one row, gated on the contract. */
 const SuppressAction: React.FC<{ anomaly: AnomalyDto }> = ({ anomaly }) => {
   const client = usePluginClient(AnomalyApi);
-  const toast = useToast();
   const gateInput = { systemId: anomaly.systemId };
   const suppress = client.suppressAnomaly.useGatedMutation({
+    toast: { fail: "Failed to suppress anomaly" },
     gateInput,
-    onError: (error) => toastError(toast, "Failed to suppress anomaly", error),
   });
   const unsuppress = client.unsuppressAnomaly.useGatedMutation({
+    toast: { fail: "Failed to unsuppress anomaly" },
     gateInput,
-    onError: (error) =>
-      toastError(toast, "Failed to unsuppress anomaly", error),
   });
 
   if (anomaly.suppressedAt !== null && anomaly.state !== "recovered") {

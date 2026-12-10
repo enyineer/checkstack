@@ -294,11 +294,10 @@ const AutomationEditContent: React.FC = () => {
   // write - nothing to fuse a per-instance verdict onto.
   // eslint-disable-next-line checkstack/prefer-gated-mutation -- validation dry-run, not a gated write
   const validateMutation = client.validateDefinition.useMutation({
+    toast: { fail: "Failed to validate automation" },
     onSuccess: (result) => {
       setValidationErrors(result.valid ? [] : result.errors);
     },
-    onError: (error) =>
-      toastError(toast, "Failed to validate automation", error),
   });
 
   // Live validation — separate mutation instance from the save-path one
@@ -348,12 +347,12 @@ const AutomationEditContent: React.FC = () => {
   // Gate-fused create: `createMutation.allowed` is the create capability derived
   // from `createAutomation`'s own contract - you cannot get `mutate` without it.
   const createMutation = client.createAutomation.useGatedMutation({
+    toast: { ok: (data) => `Created ${data.name}`, fail: "Failed to create automation" },
     onSuccess: (data) => {
       // Saved: clear the dirty flag, then redirect on the next tick so the
       // unsaved-changes guard has committed `isDirty = false` and doesn't
       // block the post-create navigation.
       setIsDirty(false);
-      toast.success(`Created ${data.name}`);
       setTimeout(() => {
         navigate(
           resolveRoute(automationRoutes.routes.edit, { automationId: data.id }),
@@ -366,7 +365,6 @@ const AutomationEditContent: React.FC = () => {
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create automation", error);
     },
   });
 
@@ -374,12 +372,11 @@ const AutomationEditContent: React.FC = () => {
   // on THIS automation, derived from `updateAutomation`'s `idParam` contract and
   // the id passed as `gateInput` - the same id `mutate` will send.
   const updateMutation = client.updateAutomation.useGatedMutation({
+    toast: { ok: (data) => `Saved ${data.name}`, fail: "Failed to save automation" },
     gateInput: !isNew && automationId ? { id: automationId } : undefined,
-    onSuccess: (data) => {
+    onSuccess: () => {
       setIsDirty(false);
-      toast.success(`Saved ${data.name}`);
     },
-    onError: (error) => toastError(toast, "Failed to save automation", error),
   });
 
   // Effective edit permission, derived from the FUSED mutation gates (create for
@@ -396,10 +393,10 @@ const AutomationEditContent: React.FC = () => {
   // edit the automation can still run it. The verdict comes from `manualRun`'s
   // own contract (per-instance on this automation id).
   const manualRunMutation = client.manualRun.useGatedMutation({
+    toast: { ok: `Manual run queued`, fail: "Failed to queue manual run" },
     gateInput: !isNew && automationId ? { automationId } : undefined,
     onSuccess: (data) => {
       setRunNowTriggers(undefined);
-      toast.success(`Manual run queued`);
       if (automationId) {
         navigate(
           resolveRoute(automationRoutes.routes.runDetail, {
@@ -409,7 +406,6 @@ const AutomationEditContent: React.FC = () => {
         );
       }
     },
-    onError: (error) => toastError(toast, "Failed to queue manual run", error),
   });
 
   /**

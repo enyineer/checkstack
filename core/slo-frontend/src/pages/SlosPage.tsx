@@ -31,9 +31,6 @@ import {
   SloScale,
   StatusGlyph,
   type DataTableColumn,
-  toastError,
-  toastSuccess,
-  useToast,
   HIDDEN_SYSTEM_LABEL,
   resolveSystemLabel,
 } from "@checkstack/ui";
@@ -66,7 +63,6 @@ const SlosPageContent: React.FC = () => {
   const sloClient = usePluginClient(SloApi);
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const systemFilter = systemFilterFromSearch({ searchParams });
 
@@ -123,11 +119,10 @@ const SlosPageContent: React.FC = () => {
   }, [searchParams, canCreate, setSearchParams]);
 
   const deleteMutation = sloClient.deleteObjective.useMutation({
+    toast: { ok: "SLO deleted", fail: "Failed to delete SLO" },
     onSuccess: () => {
-      toastSuccess(toast, "SLO deleted");
       setDeleteId(undefined);
     },
-    onError: (error) => toastError(toast, "Failed to delete SLO", error),
   });
 
   const openCreate = () => {

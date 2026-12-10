@@ -10,9 +10,6 @@ import {
   ListEmptyState,
   QueryErrorState,
   Skeleton,
-  useToast,
-  toastError,
-  toastSuccess,
   formatRelativeTime,
   Popover,
   PopoverContent,
@@ -49,7 +46,6 @@ type NotificationsQueryData = Awaited<
 export const NotificationsPage = () => {
   const notificationClient = usePluginClient(NotificationApi);
   const queryClient = useQueryClient();
-  const toast = useToast();
   const { isLowPower } = usePerformance();
 
   const [filter, setFilter] = useState<"all" | "unread">("all");
@@ -127,6 +123,7 @@ export const NotificationsPage = () => {
   //    with server truth on both branches.
   // 4. No success toast — the row fades; that IS the feedback.
   const markAsReadMutation = notificationClient.markAsRead.useMutation({
+    toast: { fail: "Failed to mark as read" },
     onMutate: async ({ threadKey }) => {
       await queryClient.cancelQueries({ queryKey: notificationsQueryKey });
       const previous =
@@ -142,11 +139,10 @@ export const NotificationsPage = () => {
       }
       return { previous };
     },
-    onError: (error, _vars, ctx) => {
+    onError: (_error, _vars, ctx) => {
       if (ctx?.previous) {
         queryClient.setQueryData(notificationsQueryKey, ctx.previous);
       }
-      toastError(toast, "Failed to mark as read", error);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: notificationsQueryKey });
@@ -155,23 +151,17 @@ export const NotificationsPage = () => {
 
   // Mutation: Delete notification
   const deleteMutation = notificationClient.deleteNotificationThread.useMutation({
+    toast: { ok: "Notification deleted", fail: "Failed to delete notification" },
     onSuccess: () => {
       void refetch();
-      toastSuccess(toast, "Notification deleted");
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete notification", error);
     },
   });
 
   // Mutation: Mark all as read
   const markAllAsReadMutation = notificationClient.markAsRead.useMutation({
+    toast: { ok: "All notifications marked as read", fail: "Failed to mark all as read" },
     onSuccess: () => {
       void refetch();
-      toastSuccess(toast, "All notifications marked as read");
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to mark all as read", error);
     },
   });
 

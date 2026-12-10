@@ -20,7 +20,6 @@ import {
   AccessDenied,
   useToast,
   toastSuccess,
-  toastError,
 } from "@checkstack/ui";
 import { ExternalLink } from "lucide-react";
 
@@ -241,25 +240,19 @@ export const CatalogManagement = ({
   });
 
   const updateSystemMutation = catalogClient.updateSystem.useMutation({
+    toast: { ok: "System updated successfully", fail: "Failed to update system" },
     onSuccess: () => {
-      toastSuccess(toast, "System updated successfully");
       setIsSystemEditorOpen(false);
       setEditingSystem(undefined);
       void refetchSystems();
     },
-    onError: (error) => {
-      toastError(toast, "Failed to update system", error);
-    },
   });
 
   const deleteSystemMutation = catalogClient.deleteSystem.useMutation({
+    toast: { ok: "System deleted successfully", fail: "Failed to delete system" },
     onSuccess: () => {
-      toastSuccess(toast, "System deleted successfully");
       setConfirmModal((prev) => ({ ...prev, isOpen: false }));
       void refetchSystems();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete system", error);
     },
   });
 
@@ -276,55 +269,41 @@ export const CatalogManagement = ({
   });
 
   const deleteGroupMutation = catalogClient.deleteGroup.useMutation({
+    toast: { ok: "Group deleted successfully", fail: "Failed to delete group" },
     onSuccess: () => {
-      toastSuccess(toast, "Group deleted successfully");
       setConfirmModal((prev) => ({ ...prev, isOpen: false }));
       void refetchGroups();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete group", error);
     },
   });
 
   const reorderGroupsMutation = catalogClient.reorderGroups.useMutation({
+    toast: { fail: "Failed to reorder groups" },
     onSuccess: () => {
       void refetchGroups();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to reorder groups", error);
     },
   });
 
   const updateGroupMutation = catalogClient.updateGroup.useMutation({
+    toast: { ok: "Group updated successfully", fail: "Failed to update group" },
     onSuccess: () => {
-      toastSuccess(toast, "Group updated successfully");
       setIsGroupEditorOpen(false);
       setEditingGroup(undefined);
       void refetchGroups();
     },
-    onError: (error) => {
-      toastError(toast, "Failed to update group", error);
-    },
   });
 
   const addSystemToGroupMutation = catalogClient.addSystemToGroup.useMutation({
+    toast: { ok: "System added to group successfully", fail: "Failed to add system to group" },
     onSuccess: () => {
-      toastSuccess(toast, "System added to group successfully");
       void refetchGroups();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to add system to group", error);
     },
   });
 
   const removeSystemFromGroupMutation =
     catalogClient.removeSystemFromGroup.useMutation({
+      toast: { ok: "System removed from group successfully", fail: "Failed to remove system from group" },
       onSuccess: () => {
-        toastSuccess(toast, "System removed from group successfully");
         void refetchGroups();
-      },
-      onError: (error) => {
-        toastError(toast, "Failed to remove system from group", error);
       },
     });
 
@@ -340,23 +319,17 @@ export const CatalogManagement = ({
   });
 
   const updateEnvironmentMutation = catalogClient.updateEnvironment.useMutation({
+    toast: { ok: "Environment updated successfully", fail: "Failed to update environment" },
     onSuccess: () => {
-      toastSuccess(toast, "Environment updated successfully");
       setIsEnvironmentEditorOpen(false);
       setEditingEnvironment(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update environment", error);
     },
   });
 
   const deleteEnvironmentMutation = catalogClient.deleteEnvironment.useMutation({
+    toast: { ok: "Environment deleted successfully", fail: "Failed to delete environment" },
     onSuccess: () => {
-      toastSuccess(toast, "Environment deleted successfully");
       setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete environment", error);
     },
   });
 
@@ -364,11 +337,9 @@ export const CatalogManagement = ({
   // helpers below recompute the set from `systemEnvMap`.
   const setSystemEnvironmentsMutation =
     catalogClient.setSystemEnvironments.useMutation({
+      toast: { fail: "Failed to update system environments" },
       onSuccess: () => {
         void refetchEnvironments();
-      },
-      onError: (error) => {
-        toastError(toast, "Failed to update system environments", error);
       },
     });
 

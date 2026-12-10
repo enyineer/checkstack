@@ -41,8 +41,6 @@ import {
   AccordionItem,
   AccordionTrigger,
   AccordionContent,
-  useToast,
-  toastError,
   cn,
   Button,
 } from "@checkstack/ui";
@@ -106,7 +104,6 @@ const AutomationListContent: React.FC = () => {
   const names = useRunNames();
   const accessApi = useApi(accessApiRef);
   const queryClient = useQueryClient();
-  const toast = useToast();
   const navigate = useNavigate();
 
   // Create/page gate: whether the user may create a new automation at all
@@ -174,6 +171,7 @@ const AutomationListContent: React.FC = () => {
   const toggleMutation = client.toggleAutomation.useMutation<{
     previous: AutomationsQueryData | undefined;
   }>({
+    toast: { fail: "Failed to toggle automation" },
     onMutate: async ({ id, enabled }) => {
       await queryClient.cancelQueries({ queryKey: automationsQueryKey });
       const previous =
@@ -190,11 +188,10 @@ const AutomationListContent: React.FC = () => {
       }
       return { previous };
     },
-    onError: (error, _vars, ctx) => {
+    onError: (_error, _vars, ctx) => {
       if (ctx?.previous) {
         queryClient.setQueryData(automationsQueryKey, ctx.previous);
       }
-      toastError(toast, "Failed to toggle automation", error);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: automationsQueryKey });
@@ -206,11 +203,10 @@ const AutomationListContent: React.FC = () => {
   // id to fuse onto (the array-gated exception the rule documents).
   // eslint-disable-next-line checkstack/prefer-gated-mutation -- per-row, gated via useResourceAccess().canAccess(id)
   const deleteMutation = client.deleteAutomation.useMutation({
+    toast: { ok: "Automation deleted", fail: "Failed to delete automation" },
     onSuccess: () => {
-      toast.success("Automation deleted");
       setDeleteId(undefined);
     },
-    onError: (error) => toastError(toast, "Failed to delete automation", error),
   });
 
   const items = query.data?.items;

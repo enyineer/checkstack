@@ -35,11 +35,9 @@ import {
   RowActions,
   RowAction,
   Checkbox,
-  useToast,
   ConfirmationModal,
   PageLayout,
   StatusGlyph,
-  toastError,
   resolveSystemLabel,
 } from "@checkstack/ui";
 import {
@@ -148,7 +146,6 @@ const IncidentsPageContent: React.FC = () => {
   const accessApi = useApi(accessApiRef);
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const toast = useToast();
 
   // Deleting or resolving incidents can lift a health override they forced,
   // which is healthcheck's derived data (a different plugin) - invalidate it
@@ -289,60 +286,44 @@ const IncidentsPageContent: React.FC = () => {
   }, [searchParams, canCreate, setSearchParams]);
 
   const deleteMutation = incidentClient.deleteIncident.useMutation({
+    toast: { ok: "Incident deleted", fail: "Failed to delete" },
     onSuccess: () => {
       invalidateSystemHealth();
-      toast.success("Incident deleted");
       setDeleteId(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete", error);
     },
   });
 
   const resolveMutation = incidentClient.resolveIncident.useMutation({
+    toast: { ok: "Incident resolved", fail: "Failed to resolve" },
     onSuccess: () => {
       invalidateSystemHealth();
-      toast.success("Incident resolved");
       setResolveId(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to resolve", error);
     },
   });
 
   const bulkDeleteMutation = incidentClient.bulkDeleteIncidents.useMutation({
-    onSuccess: (data) => {
-      toast.success(
-        summarizeBulkOutcome({
+    toast: { ok: (data) => summarizeBulkOutcome({
           results: data.results,
           successStatus: "deleted",
           successLabel: "deleted",
-        }),
-      );
+        }), fail: "Mass delete failed" },
+    onSuccess: () => {
       invalidateSystemHealth();
       setSelectedIds(new Set());
       setBulkDeleteOpen(false);
     },
-    onError: (error) => {
-      toastError(toast, "Mass delete failed", error);
-    },
   });
 
   const bulkResolveMutation = incidentClient.bulkResolveIncidents.useMutation({
-    onSuccess: (data) => {
-      toast.success(
-        summarizeBulkOutcome({
+    toast: { ok: (data) => summarizeBulkOutcome({
           results: data.results,
           successStatus: "resolved",
           successLabel: "resolved",
-        }),
-      );
+        }), fail: "Mass resolve failed" },
+    onSuccess: () => {
       invalidateSystemHealth();
       setSelectedIds(new Set());
       setBulkResolveOpen(false);
-    },
-    onError: (error) => {
-      toastError(toast, "Mass resolve failed", error);
     },
   });
 

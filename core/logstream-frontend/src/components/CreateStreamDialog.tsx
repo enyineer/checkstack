@@ -13,8 +13,6 @@ import {
   Label,
   Textarea,
   FormError,
-  useToast,
-  toastError,
 } from "@checkstack/ui";
 import {
   TeamOwnershipPicker,
@@ -40,7 +38,6 @@ export function CreateStreamDialog({
 }: CreateStreamDialogProps) {
   const client = usePluginClient(LogstreamApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const navigate = useNavigate();
 
   const [name, setName] = useState("");
@@ -54,8 +51,8 @@ export function CreateStreamDialog({
   const { allowed: allowGlobal } = accessApi.useAccess(logstreamAccess.manage);
 
   const createMutation = client.createStream.useGatedMutation({
+    toast: { ok: (stream) => `Created ${stream.name}`, fail: "Failed to create stream" },
     onSuccess: (stream) => {
-      toast.success(`Created ${stream.name}`);
       reset();
       onOpenChange(false);
       navigate(resolveRoute(logstreamRoutes.routes.detail, { streamId: stream.id }));
@@ -66,7 +63,6 @@ export function CreateStreamDialog({
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create stream", error);
     },
   });
 

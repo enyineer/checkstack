@@ -4,8 +4,6 @@ import {
   Input,
   Label,
   useToast,
-  toastSuccess,
-  toastError,
   LoadingSpinner,
   Select,
   SelectContent,
@@ -72,26 +70,20 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
 
   // Add contact mutation
   const addContactMutation = catalogClient.addSystemContact.useMutation({
+    toast: { ok: "Contact added successfully", fail: "Failed to add contact" },
     onSuccess: () => {
-      toastSuccess(toast, "Contact added successfully");
       setSelectedUserId("");
       setMailboxEmail("");
       setLabel("");
       void refetchContacts();
     },
-    onError: (error) => {
-      toastError(toast, "Failed to add contact", error);
-    },
   });
 
   // Remove contact mutation
   const removeContactMutation = catalogClient.removeSystemContact.useMutation({
+    toast: { ok: "Contact removed", fail: "Failed to remove contact" },
     onSuccess: () => {
-      toastSuccess(toast, "Contact removed");
       void refetchContacts();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to remove contact", error);
     },
   });
 

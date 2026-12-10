@@ -36,7 +36,6 @@ import {
   EmptyState,
   ConfirmationModal,
   useToast,
-  toastError,
   cn,
 } from "@checkstack/ui";
 
@@ -94,26 +93,23 @@ const SkillsContent: React.FC = () => {
   const [viewing, setViewing] = React.useState<AiSkill | undefined>();
 
   const createMutation = client.createSkill.useMutation({
+    toast: { ok: "Skill created", fail: "Failed to create skill" },
     onSuccess: () => {
-      toast.success("Skill created");
       setForm(undefined);
     },
-    onError: (e) => toastError(toast, "Failed to create skill", e),
   });
   const updateMutation = client.updateSkill.useMutation({
+    toast: { ok: "Skill updated", fail: "Failed to update skill" },
     onSuccess: () => {
-      toast.success("Skill updated");
       setForm(undefined);
       setEditingId(undefined);
     },
-    onError: (e) => toastError(toast, "Failed to update skill", e),
   });
   const deleteMutation = client.deleteSkill.useMutation({
+    toast: { ok: "Skill deleted", fail: "Failed to delete skill" },
     onSuccess: () => {
-      toast.success("Skill deleted");
       setPendingDelete(undefined);
     },
-    onError: (e) => toastError(toast, "Failed to delete skill", e),
   });
 
   const startCreate = () => {

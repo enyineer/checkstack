@@ -8,9 +8,6 @@ import {
   AlertContent,
   Badge,
   ConfirmationModal,
-  useToast,
-  toastError,
-  toastSuccess,
   formatBytes,
 } from "@checkstack/ui";
 import {
@@ -33,7 +30,6 @@ import { SourceForm } from "../components/SourceForm";
 const InstallPluginPageContent: React.FC = () => {
   const client = usePluginClient(PluginManagerApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const navigate = useNavigate();
   const { allowed, loading: accessLoading } = accessApi.useAccess(
     pluginManagerAccess.manage,
@@ -57,19 +53,15 @@ const InstallPluginPageContent: React.FC = () => {
   });
 
   const installMutation = client.install.useMutation({
-    onSuccess: ({ installedPackages }) => {
-      toastSuccess(
-        toast,
-        `Installed ${installedPackages.length} package${
+    toast: { ok: ({ installedPackages }) => `Installed ${installedPackages.length} package${
           installedPackages.length === 1 ? "" : "s"
-        }`,
-      );
+        }`, fail: "Failed to install plugin" },
+    onSuccess: () => {
       setConfirmOpen(false);
       setPreview(undefined);
       setPendingSource(undefined);
       navigate(resolveRoute(pluginManagerRoutes.routes.installed));
     },
-    onError: (error) => toastError(toast, "Failed to install plugin", error),
   });
 
   const handleSourceSubmit = (source: PluginSource) => {

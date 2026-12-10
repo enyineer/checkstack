@@ -22,11 +22,9 @@ import {
   type DataTableColumn,
   RowActions,
   RowAction,
-  useToast,
   ConfirmationModal,
   SettingsPageLayout,
   SettingsSection,
-  toastError,
   formatRelativeTime,
 } from "@checkstack/ui";
 import { Plus, Satellite, Trash2, MapPin, KeyRound, Pencil } from "lucide-react";
@@ -45,7 +43,6 @@ import {
 const SatelliteListPageContent: React.FC = () => {
   const satelliteClient = usePluginClient(SatelliteApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   // The page is a READ surface (list + status); create / edit / reset token /
   // delete are manage actions. The read verdict gates the page, the manage
@@ -74,13 +71,10 @@ const SatelliteListPageContent: React.FC = () => {
   const { data: satellites, isLoading, refetch } = satellitesQuery;
 
   const deleteMutation = satelliteClient.deleteSatellite.useMutation({
+    toast: { ok: "Satellite deleted", fail: "Failed to delete satellite" },
     onSuccess: () => {
-      toast.success("Satellite deleted");
       void refetch();
       setDeleteTarget(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete satellite", error);
     },
   });
 

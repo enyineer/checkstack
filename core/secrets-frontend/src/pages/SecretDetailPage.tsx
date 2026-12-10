@@ -29,8 +29,6 @@ import {
   StatusPill,
   formatDate,
   formatRelativeTime,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import {
   ResourceOwnerBadge,
@@ -87,7 +85,6 @@ const DetailContent: React.FC = () => {
   const { name = "" } = useParams<{ name: string }>();
   const client = usePluginClient(SecretsApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const navigate = useNavigate();
 
   const secretsQuery = client.listSecrets.useQuery();
@@ -121,24 +118,22 @@ const DetailContent: React.FC = () => {
   const [conflict, setConflict] = React.useState<string | null>(null);
 
   const setMutation = client.setSecret.useMutation({
+    toast: { ok: `Rotated ${name}`, fail: "Failed to rotate secret" },
     onSuccess: () => {
       setRotateOpen(false);
-      toast.success(`Rotated ${name}`);
     },
-    onError: (error) => toastError(toast, "Failed to rotate secret", error),
   });
   const markRotated = client.markSecretRotated.useMutation({
-    onSuccess: () => toast.success("Marked as rotated"),
-    onError: (error) => toastError(toast, "Failed to mark rotated", error),
+    toast: { ok: "Marked as rotated", fail: "Failed to mark rotated" },
   });
   const policyMutation = client.updateSecretPolicy.useMutation({
+    toast: { fail: "Failed to save policy" },
     onSuccess: () => setPolicyOpen(false),
-    onError: (error) => toastError(toast, "Failed to save policy", error),
   });
   const deleteMutation = client.deleteSecret.useMutation({
+    toast: { ok: `Deleted ${name}`, fail: "Failed to delete secret" },
     onSuccess: () => {
       setDeleteOpen(false);
-      toast.success(`Deleted ${name}`);
       navigate(resolveRoute(secretsRoutes.routes.home));
     },
     onError: (error) => {
@@ -146,7 +141,6 @@ const DetailContent: React.FC = () => {
         setConflict(extractErrorMessage(error));
         return;
       }
-      toastError(toast, "Failed to delete secret", error);
     },
   });
 

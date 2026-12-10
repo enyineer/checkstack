@@ -24,7 +24,6 @@ import {
   DialogTitle,
   DialogFooter,
   useToast,
-  toastError,
   formatDate,
 } from "@checkstack/ui";
 import { Plus, Trash2, RotateCcw, Copy } from "lucide-react";
@@ -78,6 +77,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
 
   // Mutations
   const createApplicationMutation = authClient.createApplication.useMutation({
+    toast: { fail: "Failed to create application" },
     onSuccess: (result) => {
       setCreateAppDialogOpen(false);
       setNewAppName("");
@@ -89,33 +89,26 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
       });
       void refetchApplications();
     },
-    onError: (error) => {
-      toastError(toast, "Failed to create application", error);
-    },
   });
 
   const updateApplicationMutation = authClient.updateApplication.useMutation({
+    toast: { fail: "Failed to update application" },
     onSuccess: () => {
       void refetchApplications();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update application", error);
     },
   });
 
   const deleteApplicationMutation = authClient.deleteApplication.useMutation({
+    toast: { ok: "Application deleted successfully", fail: "Failed to delete application" },
     onSuccess: () => {
-      toast.success("Application deleted successfully");
       setApplicationToDelete(undefined);
       void refetchApplications();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete application", error);
     },
   });
 
   const regenerateSecretMutation =
     authClient.regenerateApplicationSecret.useMutation({
+      toast: { fail: "Failed to regenerate secret" },
       onSuccess: (result) => {
         setNewSecretDialog({
           open: true,
@@ -123,9 +116,6 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           applicationName: applicationToRegenerateSecret?.name ?? "",
         });
         setApplicationToRegenerateSecret(undefined);
-      },
-      onError: (error) => {
-        toastError(toast, "Failed to regenerate secret", error);
       },
     });
 

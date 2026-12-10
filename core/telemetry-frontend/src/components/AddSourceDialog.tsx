@@ -12,7 +12,6 @@ import {
   Stepper,
   useStepper,
   useToast,
-  toastError,
 } from "@checkstack/ui";
 import {
   TeamOwnershipPicker,
@@ -113,6 +112,7 @@ export function AddSourceDialog({
   const { allowed: allowGlobal } = accessApi.useAccess(telemetryAccess.manage);
 
   const createMutation = client.createSource.useGatedMutation({
+    toast: { ok: (source) => `Created ${source.name}`, fail: "Failed to create source" },
     onSuccess: (source) => {
       if (source.webhook) {
         dispatchReveal({
@@ -130,7 +130,6 @@ export function AddSourceDialog({
         toast.success(`Created ${source.name}`);
         return;
       }
-      toast.success(`Created ${source.name}`);
       onOpenChange(false);
     },
     onError: (error) => {
@@ -139,7 +138,6 @@ export function AddSourceDialog({
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create source", error);
     },
   });
 

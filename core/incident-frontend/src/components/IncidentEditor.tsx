@@ -36,13 +36,11 @@ import {
   Label,
   MarkdownEditor,
   Checkbox,
-  useToast,
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
   SelectItem,
-  toastError,
   FormError,
   ConfirmationModal,
   SystemMultiSelect,
@@ -84,7 +82,6 @@ export const IncidentEditor: React.FC<Props> = ({
   const incidentClient = usePluginClient(IncidentApi);
   const accessApi = useApi(accessApiRef);
   const queryClient = useQueryClient();
-  const toast = useToast();
   // The description is authored markdown exactly like an update message, so it
   // gets the same `#` picker. Its mentions were already RESOLVED on the detail
   // page (the description is one of the documents fed to `useMentionResolution`)
@@ -154,9 +151,9 @@ export const IncidentEditor: React.FC<Props> = ({
 
   // Mutations
   const createMutation = incidentClient.createIncident.useMutation({
+    toast: { ok: "Incident created", fail: "Failed to create incident" },
     onSuccess: () => {
       invalidateSystemHealth();
-      toast.success("Incident created");
       onSave();
     },
     onError: (error) => {
@@ -165,18 +162,14 @@ export const IncidentEditor: React.FC<Props> = ({
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create incident", error);
     },
   });
 
   const updateMutation = incidentClient.updateIncident.useMutation({
+    toast: { ok: "Incident updated", fail: "Failed to update incident" },
     onSuccess: () => {
       invalidateSystemHealth();
-      toast.success("Incident updated");
       onSave();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update incident", error);
     },
   });
 

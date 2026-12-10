@@ -48,7 +48,6 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-  useToast,
   useDataTableFilters,
   ConfirmationModal,
   Dialog,
@@ -60,7 +59,6 @@ import {
   Input,
   Label,
   MarkdownEditor,
-  toastError,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
 import {
@@ -98,7 +96,6 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
   onSave,
 }) => {
   const announcementClient = usePluginClient(AnnouncementApi);
-  const toast = useToast();
   const isEdit = !!announcement;
 
   const [title, setTitle] = useState(announcement?.title ?? "");
@@ -147,24 +144,18 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
   });
 
   const createMutation = announcementClient.createAnnouncement.useMutation({
+    toast: { ok: "Announcement created", fail: "Failed to create announcement" },
     onSuccess: () => {
-      toast.success("Announcement created");
       onOpenChange(false);
       onSave();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to create announcement", error);
     },
   });
 
   const updateMutation = announcementClient.updateAnnouncement.useMutation({
+    toast: { ok: "Announcement updated", fail: "Failed to update announcement" },
     onSuccess: () => {
-      toast.success("Announcement updated");
       onOpenChange(false);
       onSave();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update announcement", error);
     },
   });
 
@@ -501,7 +492,6 @@ function ReorderControls({
 const AnnouncementManageContent: React.FC = () => {
   const announcementClient = usePluginClient(AnnouncementApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const { allowed: canManage, loading: accessLoading } = accessApi.useAccess(
     announcementAccess.manage,
@@ -517,19 +507,16 @@ const AnnouncementManageContent: React.FC = () => {
   const { data: announcementsData, isLoading, refetch } = announcementsQuery;
 
   const deleteMutation = announcementClient.deleteAnnouncement.useMutation({
+    toast: { ok: "Announcement deleted", fail: "Failed to delete announcement" },
     onSuccess: () => {
-      toast.success("Announcement deleted");
       void refetch();
       setDeleteId(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete announcement", error);
     },
   });
 
   const reorderMutation = announcementClient.reorderAnnouncements.useMutation({
-    onError: (error) => {
-      toastError(toast, "Failed to reorder announcements", error);
+    toast: { fail: "Failed to reorder announcements" },
+    onError: () => {
       // Revert the optimistic order back to the server's source of truth.
       void refetch();
     },

@@ -4,8 +4,6 @@ import {
   Input,
   Label,
   Button,
-  useToast,
-  toastError,
   useInitOnceForKey,
   SettingsSection,
 } from "@checkstack/ui";
@@ -162,7 +160,6 @@ export function TraceExtractionSection({
   canManage,
 }: TraceExtractionSectionProps) {
   const client = usePluginClient(LogstreamApi);
-  const toast = useToast();
   const [form, setForm] = useState<TraceExtractionFormState>(() =>
     traceExtractionToForm(stream.config.traceExtraction),
   );
@@ -175,10 +172,8 @@ export function TraceExtractionSection({
   );
 
   const updateMutation = client.updateStream.useGatedMutation({
+    toast: { ok: "Trace extraction rules saved", fail: "Failed to save trace extraction rules" },
     gateInput: { id: stream.id },
-    onSuccess: () => toast.success("Trace extraction rules saved"),
-    onError: (error) =>
-      toastError(toast, "Failed to save trace extraction rules", error),
   });
 
   const disabled = !canManage || updateMutation.isPending;

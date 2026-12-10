@@ -6,8 +6,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import { Crown, UserMinus, Users } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -40,24 +38,18 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
   canManageThisTeam,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
 
   const addMember = authClient.addUserToTeam.useMutation({
-    onSuccess: () => toast.success("Member added successfully"),
-    onError: (error) => toastError(toast, "Failed to add member", error),
+    toast: { ok: "Member added successfully", fail: "Failed to add member" },
   });
   const removeMember = authClient.removeUserFromTeam.useMutation({
-    onSuccess: () => toast.success("Member removed"),
-    onError: (error) => toastError(toast, "Failed to remove member", error),
+    toast: { ok: "Member removed", fail: "Failed to remove member" },
   });
   const addManager = authClient.addTeamManager.useMutation({
-    onSuccess: () => toast.success("Member promoted to manager"),
-    onError: (error) => toastError(toast, "Failed to promote to manager", error),
+    toast: { ok: "Member promoted to manager", fail: "Failed to promote to manager" },
   });
   const removeManager = authClient.removeTeamManager.useMutation({
-    onSuccess: () => toast.success("Manager role removed"),
-    onError: (error) =>
-      toastError(toast, "Failed to remove manager role", error),
+    toast: { ok: "Manager role removed", fail: "Failed to remove manager role" },
   });
 
   const toggleManager = ({

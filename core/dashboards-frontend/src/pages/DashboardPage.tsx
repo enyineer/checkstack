@@ -19,7 +19,7 @@ import {
   dashboardsRoutes,
   type Dashboard,
 } from "@checkstack/dashboards-common";
-import { EmptyState, PageLayout, toastError, toastSuccess, useToast } from "@checkstack/ui";
+import { EmptyState, PageLayout } from "@checkstack/ui";
 import { DashboardView, type DashboardViewProps } from "../components/DashboardView";
 import { HomeMenu } from "../components/HomeMenu";
 
@@ -36,19 +36,16 @@ export const StoredDashboardView: React.FC<
   }
 > = ({ dashboard, systemName, variant, titleBadge, onDeleted, leadingActions }) => {
   const client = usePluginClient(DashboardsApi);
-  const toast = useToast();
   const updateMutation = client.updateDashboard.useGatedMutation({
+    toast: { ok: "Dashboard saved", fail: "Failed to save dashboard" },
     gateInput: { id: dashboard.id },
-    onSuccess: () => toastSuccess(toast, "Dashboard saved"),
-    onError: (error) => toastError(toast, "Failed to save dashboard", error),
   });
   const deleteMutation = client.deleteDashboard.useGatedMutation({
+    toast: { ok: "Dashboard deleted", fail: "Failed to delete dashboard" },
     gateInput: { id: dashboard.id },
     onSuccess: () => {
-      toastSuccess(toast, "Dashboard deleted");
       onDeleted?.();
     },
-    onError: (error) => toastError(toast, "Failed to delete dashboard", error),
   });
   const save = async (draft: Dashboard) => {
     await updateMutation.mutateAsync({

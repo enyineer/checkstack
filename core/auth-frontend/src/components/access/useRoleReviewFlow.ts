@@ -51,10 +51,10 @@ export function useRoleReviewFlow({
   // `useGatedMutation` fuses the access verdict: `allowed` is false without
   // `auth.roles.manage`, and `review` refuses to open the dialog then.
   const create = authClient.createCustomRole.useGatedMutation({
-    onError: (error) => toastError(toast, "Failed to create role", error),
+    toast: { fail: "Failed to create role" },
   });
   const update = authClient.updateCustomRole.useGatedMutation({
-    onError: (error) => toastError(toast, "Failed to update role", error),
+    toast: { fail: "Failed to update role" },
   });
   const saving = create.isPending || update.isPending;
   const allowed = create.allowed && update.allowed;

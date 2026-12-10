@@ -10,8 +10,6 @@ import {
   LoadingSpinner,
   RowAction,
   RowActions,
-  toastError,
-  useToast,
   type DataTableColumn,
 } from "@checkstack/ui";
 import { Plug, Trash2 } from "lucide-react";
@@ -27,18 +25,16 @@ import { formatRelativeTime } from "./sessions.logic";
  */
 export const OAuthClientsCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   const [pending, setPending] = useState<OAuthClientSummary>();
 
   const { data, isLoading } = authClient.listOAuthClients.useQuery({});
 
   const deleteMutation = authClient.deleteOAuthClient.useMutation({
+    toast: { ok: "Client deleted", fail: "Failed to delete client" },
     onSuccess: () => {
-      toast.success("Client deleted");
       setPending(undefined);
     },
-    onError: (error) => {
-      toastError(toast, "Failed to delete client", error);
+    onError: () => {
       setPending(undefined);
     },
   });

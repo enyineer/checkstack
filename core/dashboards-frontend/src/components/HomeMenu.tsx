@@ -18,9 +18,6 @@ import {
   PopoverContent,
   PopoverTrigger,
   cn,
-  toastError,
-  toastSuccess,
-  useToast,
 } from "@checkstack/ui";
 
 type Scope = "user" | "global";
@@ -28,23 +25,31 @@ type Scope = "user" | "global";
 /** Writes the home choice for a scope; resolves once saved. */
 function useSetHome() {
   const client = usePluginClient(DashboardsApi);
-  const toast = useToast();
-  const onError = (error: Error) => toastError(toast, "Failed to change the home dashboard", error);
-  const setMine = client.setMyHomeDashboard.useMutation({ onError });
-  const resetMine = client.resetMyHomeDashboard.useMutation({ onError });
-  const setGlobal = client.setGlobalHomeDashboard.useMutation({ onError });
+  const fail = "Failed to change the home dashboard";
+  const setMine = client.setMyHomeDashboard.useMutation({
+    toast: { ok: "This is now your home dashboard", fail },
+  });
+  const resetMine = client.resetMyHomeDashboard.useMutation({
+    toast: { ok: "Your home follows the organization default again", fail },
+  });
+  const setGlobal = client.setGlobalHomeDashboard.useMutation({
+    toast: {
+      ok: (_result, { dashboardId }) =>
+        dashboardId
+          ? "Home dashboard set for everyone"
+          : "Everyone's home is back to the built-in layout",
+      fail,
+    },
+  });
   return {
     pending: setMine.isPending || resetMine.isPending || setGlobal.isPending,
     set: async ({ scope, dashboardId }: { scope: Scope; dashboardId: string | null }) => {
       if (scope === "global") {
         await setGlobal.mutateAsync({ dashboardId });
-        toastSuccess(toast, dashboardId ? "Home dashboard set for everyone" : "Everyone's home is back to the built-in layout");
       } else if (dashboardId) {
         await setMine.mutateAsync({ dashboardId });
-        toastSuccess(toast, "This is now your home dashboard");
       } else {
         await resetMine.mutateAsync({});
-        toastSuccess(toast, "Your home follows the organization default again");
       }
     },
   };

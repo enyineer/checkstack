@@ -2,8 +2,6 @@ import React from "react";
 import {
   SettingsForm,
   SettingsSection,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, registrationSettings } from "@checkstack/auth-common";
@@ -15,15 +13,13 @@ import { AuthApi, registrationSettings } from "@checkstack/auth-common";
  */
 export function RegistrationSection(): React.ReactElement {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
   const { data: settings } = authClient.getRegistrationSettings.useQuery(
     {},
     { gcTime: 0 },
   );
   const saveMutation = authClient.setRegistrationStatus.useMutation({
-    onSuccess: () => toast.success("Registration settings saved"),
-    onError: (error) => toastError(toast, "Could not save registration", error),
+    toast: { ok: "Registration settings saved", fail: "Could not save registration" },
   });
 
   return (

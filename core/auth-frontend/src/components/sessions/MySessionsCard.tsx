@@ -7,8 +7,6 @@ import {
   CardHeader,
   CardTitle,
   ConfirmationModal,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import { LogOut, ShieldCheck } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -29,40 +27,33 @@ import { revokeConfirmationMessage } from "./sessions.logic";
  */
 export const MySessionsCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   const [pending, setPending] = useState<AccountSession>();
   const [confirmAll, setConfirmAll] = useState(false);
 
   const { data, isLoading } = authClient.listMySessions.useQuery({});
 
   const revokeMutation = authClient.revokeMySession.useMutation({
-    onSuccess: (result, input) => {
+    toast: { ok: (result) => result.revoked ? "Access revoked" : "That sign-in had already ended", fail: "Failed to revoke access" },
+    onSuccess: (_result, input) => {
       if (input.kind === "browser" && pending?.current) {
         // This browser's own session is gone: leave via a full reload so no
         // cached signed-in state survives.
         globalThis.location.assign(resolveRoute(authRoutes.routes.login));
         return;
       }
-      toast.success(
-        result.revoked ? "Access revoked" : "That sign-in had already ended",
-      );
       setPending(undefined);
     },
-    onError: (error) => {
-      toastError(toast, "Failed to revoke access", error);
+    onError: () => {
       setPending(undefined);
     },
   });
 
   const revokeAllMutation = authClient.revokeAllMyOtherSessions.useMutation({
-    onSuccess: ({ revokedBrowserSessions, revokedOAuthClients }) => {
-      toast.success(
-        `Signed out of ${revokedBrowserSessions} other session(s) and ${revokedOAuthClients} app(s)`,
-      );
+    toast: { ok: ({ revokedBrowserSessions, revokedOAuthClients }) => `Signed out of ${revokedBrowserSessions} other session(s) and ${revokedOAuthClients} app(s)`, fail: "Failed to sign out other sessions" },
+    onSuccess: () => {
       setConfirmAll(false);
     },
-    onError: (error) => {
-      toastError(toast, "Failed to sign out other sessions", error);
+    onError: () => {
       setConfirmAll(false);
     },
   });

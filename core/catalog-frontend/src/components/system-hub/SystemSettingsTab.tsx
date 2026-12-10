@@ -22,9 +22,6 @@ import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
   Button,
   ConfirmationModal,
-  toastError,
-  toastSuccess,
-  useToast,
 } from "@checkstack/ui";
 import { formatDate } from "../../utils/formatDate.logic";
 import { normalizeMetadata } from "../../utils/normalizeMetadata.logic";
@@ -123,27 +120,24 @@ export const SystemSettingsTab: React.FC<{
   const client = usePluginClient(CatalogApi);
   const authApi = useApi(authApiRef);
   const { data: session } = authApi.useSession();
-  const toast = useToast();
   const navigate = useNavigate();
   const [editorOpen, setEditorOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const canEdit = canManageSystem && !isGitOpsLocked;
 
   const updateSystem = client.updateSystem.useGatedMutation({
+    toast: { ok: "System updated", fail: "Failed to update system" },
     gateInput: { id: system.id },
     onSuccess: () => {
-      toastSuccess(toast, "System updated");
       setEditorOpen(false);
     },
-    onError: (error) => toastError(toast, "Failed to update system", error),
   });
   const deleteSystem = client.deleteSystem.useGatedMutation({
+    toast: { ok: "System deleted", fail: "Failed to delete system" },
     gateInput: { id: system.id },
     onSuccess: () => {
-      toastSuccess(toast, "System deleted");
       void navigate(resolveRoute(catalogRoutes.routes.home));
     },
-    onError: (error) => toastError(toast, "Failed to delete system", error),
   });
 
   const { data: contacts } = client.listSystemContacts.useQuery(

@@ -39,8 +39,6 @@ import {
   TabPanel,
   Tabs,
   useDataTableFilters,
-  useToast,
-  toastError,
 } from "@checkstack/ui";
 import { Plus, ExternalLink, Sparkles } from "lucide-react";
 import { resolveRoute, APP_DOC_SLUGS, docsPath } from "@checkstack/common";
@@ -102,7 +100,6 @@ const HealthChecksPageContent = ({
   const catalogClient = usePluginClient(CatalogApi);
   const queryClient = useQueryClient();
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   // Filter state lives in the URL, so a filtered view is shareable and comes
@@ -303,12 +300,10 @@ const HealthChecksPageContent = ({
 
   // Mutations
   const deleteMutation = healthCheckClient.deleteConfiguration.useMutation({
+    toast: { fail: "Failed to delete health check" },
     onSuccess: () => {
       setIsDeleteModalOpen(false);
       setIdToDelete(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete health check", error);
     },
   });
 
@@ -323,6 +318,7 @@ const HealthChecksPageContent = ({
   const pauseMutation = healthCheckClient.pauseConfiguration.useMutation<{
     previous: ConfigurationsQueryData | undefined;
   }>({
+    toast: { fail: "Failed to pause health check" },
     onMutate: async ({ id: configId }) => {
       await queryClient.cancelQueries({ queryKey: configurationsQueryKey });
       const previous = queryClient.getQueryData<ConfigurationsQueryData>(
@@ -341,11 +337,10 @@ const HealthChecksPageContent = ({
       }
       return { previous };
     },
-    onError: (error, _vars, ctx) => {
+    onError: (_error, _vars, ctx) => {
       if (ctx?.previous) {
         queryClient.setQueryData(configurationsQueryKey, ctx.previous);
       }
-      toastError(toast, "Failed to pause health check", error);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({
@@ -359,6 +354,7 @@ const HealthChecksPageContent = ({
   const resumeMutation = healthCheckClient.resumeConfiguration.useMutation<{
     previous: ConfigurationsQueryData | undefined;
   }>({
+    toast: { fail: "Failed to resume health check" },
     onMutate: async ({ id: configId }) => {
       await queryClient.cancelQueries({ queryKey: configurationsQueryKey });
       const previous = queryClient.getQueryData<ConfigurationsQueryData>(
@@ -377,11 +373,10 @@ const HealthChecksPageContent = ({
       }
       return { previous };
     },
-    onError: (error, _vars, ctx) => {
+    onError: (_error, _vars, ctx) => {
       if (ctx?.previous) {
         queryClient.setQueryData(configurationsQueryKey, ctx.previous);
       }
-      toastError(toast, "Failed to resume health check", error);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({

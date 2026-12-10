@@ -27,8 +27,6 @@ import {
   TableHeader,
   TableRow,
   Toggle,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import { useRoutes } from "../hooks";
 import {
@@ -56,15 +54,12 @@ export function FindabilitySettingsPage(): React.ReactElement {
 
 function CollectionSection(): React.ReactElement {
   const client = usePluginClient(NavigationApi);
-  const toast = useToast();
   const settings = client.getFindabilitySettings.useQuery();
   const update = client.setFindabilitySettings.useMutation({
-    onError: (error) => toastError(toast, "Could not save the setting", error),
+    toast: { fail: "Could not save the setting" },
   });
   const clear = client.clearFindabilityData.useMutation({
-    onSuccess: (result) =>
-      toast.success(`Deleted ${result.deletedRows} counter row(s)`),
-    onError: (error) => toastError(toast, "Could not delete the data", error),
+    toast: { ok: (result) => `Deleted ${result.deletedRows} counter row(s)`, fail: "Could not delete the data" },
   });
   const [confirmClear, setConfirmClear] = useState(false);
 

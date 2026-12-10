@@ -30,9 +30,7 @@ import {
   Label,
   MarkdownEditor,
   Checkbox,
-  useToast,
   DateTimePicker,
-  toastError,
   FormError,
   ConfirmationModal,
   SystemMultiSelect,
@@ -74,7 +72,6 @@ export const MaintenanceEditor: React.FC<Props> = ({
 }) => {
   const maintenanceClient = usePluginClient(MaintenanceApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   // The description is authored markdown exactly like an update message, so it
   // gets the same `#` picker. Its mentions were already RESOLVED on the detail
   // page (the description is one of the documents fed to `useMentionResolution`)
@@ -133,8 +130,8 @@ export const MaintenanceEditor: React.FC<Props> = ({
 
   // Mutations
   const createMutation = maintenanceClient.createMaintenance.useMutation({
+    toast: { ok: "Maintenance created", fail: "Failed to create maintenance" },
     onSuccess: () => {
-      toast.success("Maintenance created");
       onSave();
     },
     onError: (error) => {
@@ -143,17 +140,13 @@ export const MaintenanceEditor: React.FC<Props> = ({
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create maintenance", error);
     },
   });
 
   const updateMutation = maintenanceClient.updateMaintenance.useMutation({
+    toast: { ok: "Maintenance updated", fail: "Failed to update maintenance" },
     onSuccess: () => {
-      toast.success("Maintenance updated");
       onSave();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update maintenance", error);
     },
   });
 

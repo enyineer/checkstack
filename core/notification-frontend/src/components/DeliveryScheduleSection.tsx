@@ -14,9 +14,6 @@ import {
   TimeOfDayInput,
   Toggle,
   useInitOnceForKey,
-  toastError,
-  toastSuccess,
-  useToast,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -45,7 +42,6 @@ const MODES: DeliveryMode[] = ["instant", "hourly", "daily"];
  */
 export function DeliveryScheduleSection() {
   const client = usePluginClient(NotificationApi);
-  const toast = useToast();
   const { data: saved, isLoading } = client.getMyDeliverySchedule.useQuery(
     {},
     { gcTime: 0 },
@@ -59,12 +55,7 @@ export function DeliveryScheduleSection() {
   });
 
   const save = client.setMyDeliverySchedule.useMutation({
-    onSuccess: () => {
-      toastSuccess(toast, "Delivery schedule saved");
-    },
-    onError: (error) => {
-      toastError(toast, "Could not save the delivery schedule", error);
-    },
+    toast: { ok: "Delivery schedule saved", fail: "Could not save the delivery schedule" },
   });
 
   const zones = useMemo(

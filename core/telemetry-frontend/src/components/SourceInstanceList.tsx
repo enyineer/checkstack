@@ -7,8 +7,6 @@ import {
   StatusBadge,
   ConfirmationModal,
   DynamicIcon,
-  useToast,
-  toastError,
   formatRelativeTime,
   type LucideIconName,
 } from "@checkstack/ui";
@@ -67,7 +65,6 @@ export function SourceInstanceList({
   const { allowed: canRotateWebhook } = accessApi.useProcedureAccess(
     TelemetryApi.contract.rotateWebhookSecret,
   );
-  const toast = useToast();
 
   const [editState, setEditState] = useState<{
     source: TelemetrySource;
@@ -80,15 +77,14 @@ export function SourceInstanceList({
   const [deleteSource, setDeleteSource] = useState<TelemetrySource | null>(null);
 
   const toggleMutation = client.updateSource.useMutation({
-    onError: (e) => toastError(toast, "Failed to update source", e),
+    toast: { fail: "Failed to update source" },
   });
 
   const deleteMutation = client.deleteSource.useMutation({
+    toast: { ok: "Source deleted", fail: "Failed to delete source" },
     onSuccess: () => {
-      toast.success("Source deleted");
       setDeleteSource(null);
     },
-    onError: (e) => toastError(toast, "Failed to delete source", e),
   });
 
   return (

@@ -12,9 +12,6 @@ import {
   DialogTitle,
   DialogDescription,
   LoadingSpinner,
-  useToast,
-  toastError,
-  toastSuccess,
 } from "@checkstack/ui";
 import { NotificationsPanel } from "./NotificationsPanel";
 
@@ -38,7 +35,6 @@ export const PlatformDefaultsDialog: React.FC<PlatformDefaultsDialogProps> = ({
   onOpenChange,
 }) => {
   const client = usePluginClient(HealthCheckApi);
-  const toast = useToast();
 
   const { data, isLoading, refetch } =
     client.getPlatformNotificationDefaults.useQuery(undefined, {
@@ -46,12 +42,11 @@ export const PlatformDefaultsDialog: React.FC<PlatformDefaultsDialogProps> = ({
     });
 
   const setMutation = client.setPlatformNotificationDefaults.useMutation({
+    toast: { ok: "Platform notification defaults saved", fail: "Failed to save defaults" },
     onSuccess: () => {
-      toastSuccess(toast, "Platform notification defaults saved");
       void refetch();
       onOpenChange(false);
     },
-    onError: (error) => toastError(toast, "Failed to save defaults", error),
   });
 
   const [draft, setDraft] = useState<NotificationPolicy>(

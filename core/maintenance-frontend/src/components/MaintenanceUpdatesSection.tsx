@@ -21,8 +21,6 @@ import {
   TimelineDot,
   statusKindStyles,
   ConfirmationModal,
-  useToast,
-  toastError,
 } from "@checkstack/ui";
 import { Plus, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { MaintenanceUpdateForm } from "./MaintenanceUpdateForm";
@@ -70,7 +68,6 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
 }) => {
   const maintenanceClient = usePluginClient(MaintenanceApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   // Resolved over the updates this section renders, so a `#` reference becomes
   // a link only when the viewer may actually open its target.
   const mentionDocuments = useMemo(
@@ -112,13 +109,10 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
     (canRespond && !!currentUserId && update.createdBy === currentUserId);
 
   const deleteUpdateMutation = maintenanceClient.deleteUpdate.useMutation({
+    toast: { ok: "Update deleted", fail: "Failed to delete update" },
     onSuccess: () => {
-      toast.success("Update deleted");
       setDeletingUpdate(null);
       onChanged();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete update", error);
     },
   });
 

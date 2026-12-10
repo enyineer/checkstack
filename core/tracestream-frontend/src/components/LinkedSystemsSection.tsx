@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
-import { useToast, toastError } from "@checkstack/ui";
 import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
 import { TracestreamApi, tracestreamAccess, tracestreamResourceTypes } from "@checkstack/tracestream-common";
 
@@ -23,7 +22,6 @@ export function LinkedSystemsSection({ streamId }: LinkedSystemsSectionProps) {
   // The global stream manage rule may link any readable system; a team editor
   // may only add systems they can manage (the stream inherits through each).
   const { allowed: allowAnyReadable } = accessApi.useAccess(tracestreamAccess.manage);
-  const toast = useToast();
 
   const { data: linksData } = client.listSystemLinks.useQuery(
     { streamId },
@@ -38,10 +36,8 @@ export function LinkedSystemsSection({ streamId }: LinkedSystemsSectionProps) {
     );
 
   const saveMutation = client.setSystemLinks.useGatedMutation({
+    toast: { ok: "Linked systems saved", fail: "Failed to save linked systems" },
     gateInput: { streamId },
-    onSuccess: () => toast.success("Linked systems saved"),
-    onError: (error) =>
-      toastError(toast, "Failed to save linked systems", error),
   });
 
   const suggestions = useMemo(

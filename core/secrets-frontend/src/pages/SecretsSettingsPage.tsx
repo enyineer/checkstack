@@ -25,7 +25,6 @@ import {
   SettingsSection,
   cn,
   useToast,
-  toastError,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -117,21 +116,20 @@ const SettingsContent: React.FC = () => {
     },
   });
   const setMutation = client.setSecret.useMutation({
-    onSuccess: ({ name }) => {
+    toast: { ok: ({ name }) => `Rotated ${name}`, fail: "Failed to rotate secret" },
+    onSuccess: () => {
       setRotateName(null);
-      toast.success(`Rotated ${name}`);
     },
-    onError: (error) => toastError(toast, "Failed to rotate secret", error),
   });
   const markRotated = client.markSecretRotated.useMutation({
-    onSuccess: () => toast.success("Marked as rotated"),
-    onError: (error) => toastError(toast, "Failed to mark rotated", error),
+    toast: { ok: "Marked as rotated", fail: "Failed to mark rotated" },
   });
   const policyMutation = client.updateSecretPolicy.useMutation({
+    toast: { fail: "Failed to save policy" },
     onSuccess: () => setPolicyTarget(null),
-    onError: (error) => toastError(toast, "Failed to save policy", error),
   });
   const deleteMutation = client.deleteSecret.useMutation({
+    toast: { fail: "Failed to delete secret" },
     onSuccess: () => {
       setDeleteName(null);
       setConflict(null);
@@ -141,7 +139,6 @@ const SettingsContent: React.FC = () => {
         setConflict(extractErrorMessage(error));
         return;
       }
-      toastError(toast, "Failed to delete secret", error);
     },
   });
 

@@ -1,6 +1,6 @@
 import React from "react";
 import { Bell, BellOff } from "lucide-react";
-import { Button, useToast, toastError } from "@checkstack/ui";
+import { Button } from "@checkstack/ui";
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { AnomalyApi } from "@checkstack/anomaly-common";
 
@@ -20,7 +20,6 @@ export const AnomalyFieldMuteList: React.FC<{
 }> = ({ resource }) => {
   const { systemId } = resource;
   const anomalyClient = usePluginClient(AnomalyApi);
-  const toast = useToast();
   // Muting is a per-user preference for logged-in users only; anonymous
   // visitors (e.g. reaching this via a direct link) get no mute controls.
   const accessApi = useApi(accessApiRef);
@@ -47,14 +46,12 @@ export const AnomalyFieldMuteList: React.FC<{
   const isSystemMuted = mutedFields.has("");
 
   const muteMutation = anomalyClient.muteAnomalyNotification.useMutation({
+    toast: { fail: "Failed to mute notifications" },
     onSuccess: () => void refetchMutes(),
-    onError: (error) =>
-      toastError(toast, "Failed to mute notifications", error),
   });
   const unmuteMutation = anomalyClient.unmuteAnomalyNotification.useMutation({
+    toast: { fail: "Failed to unmute notifications" },
     onSuccess: () => void refetchMutes(),
-    onError: (error) =>
-      toastError(toast, "Failed to unmute notifications", error),
   });
 
   const isPending = muteMutation.isPending || unmuteMutation.isPending;

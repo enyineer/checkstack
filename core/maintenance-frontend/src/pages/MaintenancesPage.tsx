@@ -33,11 +33,9 @@ import {
   RowActions,
   RowAction,
   Checkbox,
-  useToast,
   ConfirmationModal,
   PageLayout,
   StatusGlyph,
-  toastError,
   resolveSystemLabel,
 } from "@checkstack/ui";
 import { Plus, Wrench, Trash2, Edit2, CheckCircle2 } from "lucide-react";
@@ -102,7 +100,6 @@ const MaintenancesPageContent: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
   const [searchParams, setSearchParams] = useSearchParams();
-  const toast = useToast();
 
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     MaintenanceApi.contract.createMaintenance,
@@ -235,58 +232,42 @@ const MaintenancesPageContent: React.FC = () => {
   }, [searchParams, canCreate, setSearchParams]);
 
   const deleteMutation = maintenanceClient.deleteMaintenance.useMutation({
+    toast: { ok: "Maintenance deleted", fail: "Failed to delete" },
     onSuccess: () => {
-      toast.success("Maintenance deleted");
       setDeleteId(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete", error);
     },
   });
 
   const completeMutation = maintenanceClient.closeMaintenance.useMutation({
+    toast: { ok: "Maintenance completed", fail: "Failed to complete" },
     onSuccess: () => {
-      toast.success("Maintenance completed");
       setCompleteId(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to complete", error);
     },
   });
 
   const bulkDeleteMutation =
     maintenanceClient.bulkDeleteMaintenances.useMutation({
-      onSuccess: (data) => {
-        toast.success(
-          summarizeBulkOutcome({
+      toast: { ok: (data) => summarizeBulkOutcome({
             results: data.results,
             successStatus: "deleted",
             successLabel: "deleted",
-          }),
-        );
+          }), fail: "Mass delete failed" },
+      onSuccess: () => {
         setSelectedIds(new Set());
         setBulkDeleteOpen(false);
-      },
-      onError: (error) => {
-        toastError(toast, "Mass delete failed", error);
       },
     });
 
   const bulkCompleteMutation =
     maintenanceClient.bulkCloseMaintenances.useMutation({
-      onSuccess: (data) => {
-        toast.success(
-          summarizeBulkOutcome({
+      toast: { ok: (data) => summarizeBulkOutcome({
             results: data.results,
             successStatus: "completed",
             successLabel: "completed",
-          }),
-        );
+          }), fail: "Mass complete failed" },
+      onSuccess: () => {
         setSelectedIds(new Set());
         setBulkCompleteOpen(false);
-      },
-      onError: (error) => {
-        toastError(toast, "Mass complete failed", error);
       },
     });
 

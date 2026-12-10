@@ -19,7 +19,6 @@ import {
   DateTimePicker,
   useToast,
   Spinner,
-  toastError,
 } from "@checkstack/ui";
 import { validateIncidentUpdate } from "../utils/incident.logic";
 import { presentIncidentStatus } from "../utils/badges";
@@ -76,25 +75,19 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   const isEditing = Boolean(editing);
 
   const addUpdateMutation = incidentClient.addUpdate.useMutation({
+    toast: { ok: "Update posted", fail: "Failed to post update" },
     onSuccess: () => {
-      toast.success("Update posted");
       setMessage("");
       setStatusChange("");
       setVisibility("public");
       onSuccess();
     },
-    onError: (error) => {
-      toastError(toast, "Failed to post update", error);
-    },
   });
 
   const editUpdateMutation = incidentClient.editUpdate.useMutation({
+    toast: { ok: "Update saved", fail: "Failed to save update" },
     onSuccess: () => {
-      toast.success("Update saved");
       onSuccess();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to save update", error);
     },
   });
 

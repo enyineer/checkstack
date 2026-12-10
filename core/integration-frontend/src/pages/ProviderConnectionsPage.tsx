@@ -174,18 +174,16 @@ export const ProviderConnectionsPage = () => {
   });
 
   const deleteMutation = client.deleteConnection.useGatedMutation({
+    toast: { ok: "Connection deleted", fail: "Failed to delete connection" },
     onSuccess: () => {
       void refetchConnections();
       setDeleteConfirmOpen(false);
       setSelectedConnection(undefined);
-      toast.success("Connection deleted");
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete connection", error);
     },
   });
 
   const testMutation = client.testConnection.useGatedMutation({
+    toast: { fail: "Connection test failed" },
     onSuccess: (result, variables) => {
       setTestResults((prev) => ({
         ...prev,
@@ -198,12 +196,11 @@ export const ProviderConnectionsPage = () => {
       }
       setTestingId(undefined);
     },
-    onError: (error, variables) => {
+    onError: (_error, variables) => {
       setTestResults((prev) => ({
         ...prev,
         [variables.id]: { success: false, message: "Test failed" },
       }));
-      toastError(toast, "Connection test failed", error);
       setTestingId(undefined);
     },
   });

@@ -15,9 +15,6 @@ import {
   Button,
   EmptyState,
   ConfirmationModal,
-  useToast,
-  toastError,
-  toastSuccess,
   usePerformance,
   cn,
   KpiValue,
@@ -109,7 +106,6 @@ const ListPager = ({
 export const ProvenanceStatus = () => {
   const client = usePluginClient(GitOpsApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const { isLowPower } = usePerformance();
 
@@ -152,23 +148,17 @@ export const ProvenanceStatus = () => {
   };
 
   const confirmDeleteMutation = client.confirmOrphanDeletion.useMutation({
+    toast: { ok: "Orphan deleted successfully", fail: "Failed to delete orphan" },
     onSuccess: () => {
-      toastSuccess(toast, "Orphan deleted successfully");
       setConfirmModal({ isOpen: false, provenanceId: "", entityName: "" });
       refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete orphan", error);
     },
   });
 
   const dismissMutation = client.dismissOrphan.useMutation({
+    toast: { ok: "Orphan dismissed - entity is no longer tracked by GitOps", fail: "Failed to dismiss orphan" },
     onSuccess: () => {
-      toastSuccess(toast, "Orphan dismissed - entity is no longer tracked by GitOps");
       refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to dismiss orphan", error);
     },
   });
 

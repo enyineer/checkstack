@@ -1,5 +1,4 @@
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
-import { useToast, toastError } from "@checkstack/ui";
 import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
 import { logstreamAccess, logstreamResourceTypes, LogstreamApi, type LogStream } from "@checkstack/logstream-common";
 
@@ -21,7 +20,6 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
   // The global stream manage rule may link any readable system; a team editor
   // may only add systems they can manage (the stream inherits through each).
   const { allowed: allowAnyReadable } = accessApi.useAccess(logstreamAccess.manage);
-  const toast = useToast();
 
   // `gcTime: 0` so a stale-while-revalidate entry cannot race the card's
   // one-shot seed (see query-invalidation.md).
@@ -39,9 +37,8 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
     );
 
   const saveMutation = client.setSystemLinks.useGatedMutation({
+    toast: { ok: "Linked systems saved", fail: "Failed to save linked systems" },
     gateInput: { streamId: stream.id },
-    onSuccess: () => toast.success("Linked systems saved"),
-    onError: (error) => toastError(toast, "Failed to save linked systems", error),
   });
 
   return (

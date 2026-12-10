@@ -83,7 +83,7 @@ export interface QueryBoundaryProps<TData> {
 
 /** Whether `empty` is a `{ description, actions, icon }` preset, not a node. */
 function isEmptyPreset(
-  empty: NonNullable<QueryBoundaryProps<unknown>["empty"]>,
+  empty: QueryBoundaryProps<unknown>["empty"],
 ): empty is {
   description?: React.ReactNode;
   actions?: React.ReactNode;

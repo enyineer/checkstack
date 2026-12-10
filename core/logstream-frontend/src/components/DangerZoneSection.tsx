@@ -5,8 +5,6 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   ConfirmationModal,
-  useToast,
-  toastError,
   SettingsSection,
 } from "@checkstack/ui";
 import { Trash2 } from "lucide-react";
@@ -31,16 +29,14 @@ export interface DangerZoneSectionProps {
 export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
   const client = usePluginClient(LogstreamApi);
   const navigate = useNavigate();
-  const toast = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const deleteMutation = client.deleteStream.useGatedMutation({
+    toast: { ok: "Stream deleted", fail: "Failed to delete stream" },
     gateInput: { id: stream.id },
     onSuccess: () => {
-      toast.success("Stream deleted");
       navigate(resolveRoute(logstreamRoutes.routes.home));
     },
-    onError: (error) => toastError(toast, "Failed to delete stream", error),
   });
 
   // Hide the whole section from anyone who cannot delete this stream.

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { useToast, toastError, toastSuccess } from "@checkstack/ui";
+import { useToast, toastSuccess } from "@checkstack/ui";
 import { HealthCheckApi } from "../api";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -144,28 +144,24 @@ export function useAssignmentEditor({
   // --- Mutations ---
 
   const associateMutation = healthCheckClient.associateSystem.useMutation({
+    toast: { fail: "Failed to update" },
     onSuccess: () => {
       void refetchAssignments();
     },
-    onError: (error) => toastError(toast, "Failed to update", error),
   });
 
   const disassociateMutation = healthCheckClient.disassociateSystem.useMutation(
     {
+      toast: { ok: "Health check unassigned", fail: "Failed to update" },
       onSuccess: () => {
-        toastSuccess(toast, "Health check unassigned");
         void refetchAssignments();
       },
-      onError: (error) => toastError(toast, "Failed to update", error),
     },
   );
 
   const updateRetentionMutation =
     healthCheckClient.updateRetentionConfig.useMutation({
-      onSuccess: () => {
-        toastSuccess(toast, "Retention settings saved");
-      },
-      onError: (error) => toastError(toast, "Failed to save", error),
+      toast: { ok: "Retention settings saved", fail: "Failed to save" },
     });
 
   const saving =

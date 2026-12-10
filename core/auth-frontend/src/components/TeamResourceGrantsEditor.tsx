@@ -8,8 +8,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  useToast,
-  toastError,
 } from "@checkstack/ui";
 import { ShieldCheck, AlertCircle, Trash2 } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -58,7 +56,6 @@ const GrantTypeGroup: React.FC<{
   onChanged: () => void;
 }> = ({ teamId, resourceType, label, grants, canManage, onChanged }) => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
 
   const { data: nameData } = authClient.resolveResourceNames.useQuery({
     resourceType,
@@ -68,12 +65,12 @@ const GrantTypeGroup: React.FC<{
   const missing = new Set(nameData?.missing);
 
   const setAccess = authClient.writeRelation.useMutation({
+    toast: { fail: "Failed to update" },
     onSuccess: onChanged,
-    onError: (e) => toastError(toast, "Failed to update", e),
   });
   const removeAccess = authClient.removeRelation.useMutation({
+    toast: { fail: "Failed to revoke" },
     onSuccess: onChanged,
-    onError: (e) => toastError(toast, "Failed to revoke", e),
   });
 
   const nameFor = (id: string) =>
@@ -151,7 +148,6 @@ export const TeamResourceGrantsEditor: React.FC<
   TeamResourceGrantsEditorProps
 > = ({ teamId, canManage, excludeTypes = [] }) => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   const [addType, setAddType] = useState<string>("");
   const [addRole, setAddRole] = useState<TeamRole>("editor");
 
@@ -164,11 +160,10 @@ export const TeamResourceGrantsEditor: React.FC<
   const { data: kindsData } = authClient.getResourceKinds.useQuery({});
 
   const addGrant = authClient.writeRelation.useMutation({
+    toast: { ok: "Access granted", fail: "Failed to grant access" },
     onSuccess: () => {
-      toast.success("Access granted");
       void refetch();
     },
-    onError: (e) => toastError(toast, "Failed to grant access", e),
   });
 
   const header = (

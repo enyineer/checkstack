@@ -15,7 +15,6 @@ import {
   AlertDescription,
   ConfirmationModal,
   useToast,
-  toastError,
 } from "@checkstack/ui";
 import { MonitorSmartphone, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -67,25 +66,20 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 
   // Mutations
   const deleteUserMutation = authClient.deleteUser.useGatedMutation({
+    toast: { ok: "User deleted successfully", fail: "Failed to delete user" },
     onSuccess: () => {
-      toast.success("User deleted successfully");
       setUserToDelete(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete user", error);
     },
   });
 
   const updateRolesMutation = authClient.updateUserRoles.useGatedMutation({
+    toast: { fail: "Failed to update roles" },
     onSuccess: () => {},
-    onError: (error) => {
-      toastError(toast, "Failed to update roles", error);
-    },
   });
 
   const createUserMutation = authClient.createCredentialUser.useGatedMutation({
+    toast: { fail: "Failed to create user" },
     onError: (error) => {
-      toastError(toast, "Failed to create user", error);
       throw error;
     },
   });

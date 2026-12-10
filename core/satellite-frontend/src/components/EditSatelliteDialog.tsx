@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
   useToast,
-  toastError,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
 import { CapabilityExplainer } from "./CapabilityExplainer";
@@ -67,13 +66,10 @@ export const EditSatelliteDialog: React.FC<Props> = ({
   });
 
   const updateMutation = satelliteClient.updateSatellite.useMutation({
+    toast: { ok: "Satellite updated", fail: "Failed to update satellite" },
     onSuccess: () => {
-      toast.success("Satellite updated");
       onUpdated();
       onClose();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update satellite", error);
     },
   });
 

@@ -7,8 +7,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import { LogOut } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -32,7 +30,6 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
   onClose,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   const [pending, setPending] = useState<AccountSession>();
   const [confirmAll, setConfirmAll] = useState(false);
 
@@ -42,25 +39,21 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
   );
 
   const revokeMutation = authClient.revokeUserSession.useMutation({
+    toast: { ok: "Access revoked", fail: "Failed to revoke access" },
     onSuccess: () => {
-      toast.success("Access revoked");
       setPending(undefined);
     },
-    onError: (error) => {
-      toastError(toast, "Failed to revoke access", error);
+    onError: () => {
       setPending(undefined);
     },
   });
 
   const revokeAllMutation = authClient.revokeAllUserSessions.useMutation({
-    onSuccess: ({ revokedBrowserSessions, revokedOAuthClients }) => {
-      toast.success(
-        `Revoked ${revokedBrowserSessions} session(s) and ${revokedOAuthClients} app(s)`,
-      );
+    toast: { ok: ({ revokedBrowserSessions, revokedOAuthClients }) => `Revoked ${revokedBrowserSessions} session(s) and ${revokedOAuthClients} app(s)`, fail: "Failed to sign the user out" },
+    onSuccess: () => {
       setConfirmAll(false);
     },
-    onError: (error) => {
-      toastError(toast, "Failed to sign the user out", error);
+    onError: () => {
       setConfirmAll(false);
     },
   });

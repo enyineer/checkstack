@@ -25,7 +25,6 @@ import {
   PageLayout,
   Button,
   useToast,
-  toastError,
   toastSuccess,
   IDELayout,
   useInitOnceForKey,
@@ -597,6 +596,7 @@ const HealthCheckIDEPageContent = () => {
   const associateMutation = healthCheckClient.associateSystem.useMutation();
 
   const createMutation = healthCheckClient.createConfiguration.useMutation({
+    toast: { fail: "Failed to create" },
     onSuccess: async (created) => {
       setIsDirty(false);
 
@@ -649,20 +649,16 @@ const HealthCheckIDEPageContent = () => {
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create", error);
     },
   });
 
   const updateMutation = healthCheckClient.updateConfiguration.useMutation({
+    toast: { ok: "Health check updated", fail: "Failed to update" },
     onSuccess: () => {
       // Clear dirty first, then navigate next tick so the unsaved-changes guard
       // (now a router blocker) doesn't intercept the post-save redirect.
       setIsDirty(false);
-      toastSuccess(toast, "Health check updated");
       setTimeout(() => navigate(resolveRoute(healthcheckRoutes.routes.config)), 0);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update", error);
     },
   });
 

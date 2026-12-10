@@ -21,9 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
   Toggle,
-  toastError,
   useInitOnceForKey,
-  useToast,
 } from "@checkstack/ui";
 import { AlertTriangle, Bot } from "lucide-react";
 import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
@@ -124,7 +122,6 @@ const NumberRow: React.FC<{
  */
 export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   const { baseUrl } = useRuntimeConfig();
 
   // gcTime 0: the editable draft is seeded once from this query, so a cached
@@ -140,12 +137,7 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
   // The mutation invalidates the auth plugin's queries on success, so `saved`
   // (and the status badge derived from it) refreshes without a page reload.
   const saveMutation = authClient.setMcpOAuthSettings.useMutation({
-    onSuccess: () => {
-      toast.success("MCP server settings saved");
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to save MCP server settings", error);
-    },
+    toast: { ok: "MCP server settings saved", fail: "Failed to save MCP server settings" },
   });
 
   if (!canManage) {

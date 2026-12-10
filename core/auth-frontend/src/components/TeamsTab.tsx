@@ -13,7 +13,6 @@ import {
   RowAction,
   ConfirmationModal,
   useToast,
-  toastError,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -75,38 +74,29 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
 
   // Mutations
   const createTeamMutation = authClient.createTeam.useMutation({
+    toast: { ok: "Team created successfully", fail: "Failed to create team" },
     onSuccess: () => {
-      toast.success("Team created successfully");
       setEditDialogOpen(false);
       void refetchTeams();
       void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to create team", error);
     },
   });
 
   const updateTeamMutation = authClient.updateTeam.useMutation({
+    toast: { ok: "Team updated successfully", fail: "Failed to update team" },
     onSuccess: () => {
-      toast.success("Team updated successfully");
       setEditDialogOpen(false);
       void refetchTeams();
       void onDataChange();
     },
-    onError: (error) => {
-      toastError(toast, "Failed to update team", error);
-    },
   });
 
   const deleteTeamMutation = authClient.deleteTeam.useMutation({
+    toast: { ok: "Team deleted successfully", fail: "Failed to delete team" },
     onSuccess: () => {
-      toast.success("Team deleted successfully");
       setTeamToDelete(undefined);
       void refetchTeams();
       void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete team", error);
     },
   });
 

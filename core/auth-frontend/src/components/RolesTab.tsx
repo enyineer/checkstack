@@ -13,8 +13,6 @@ import {
   DataTable,
   RowAction,
   RowActions,
-  toastError,
-  useToast,
   type DataTableColumn,
 } from "@checkstack/ui";
 import {
@@ -56,7 +54,6 @@ export const RolesTab: React.FC<RolesTabProps> = ({
 }) => {
   const authClient = usePluginClient(AuthApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const { accessRules, loading: rulesLoading } = useAccessRules();
   const { data: catalog } = useCapabilityCatalog({ enabled: canReadRoles });
 
@@ -68,11 +65,10 @@ export const RolesTab: React.FC<RolesTabProps> = ({
     AuthApi.contract.updateCustomRole,
   );
   const deleteRole = authClient.deleteRole.useGatedMutation({
+    toast: { ok: "Role deleted", fail: "Failed to delete role" },
     onSuccess: () => {
-      toast.success("Role deleted");
       setRoleToDelete(undefined);
     },
-    onError: (error) => toastError(toast, "Failed to delete role", error),
   });
 
   const [roleToDelete, setRoleToDelete] = useState<string>();

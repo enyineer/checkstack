@@ -13,8 +13,6 @@ import {
   Button,
   Label,
   Textarea,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import { useAutomationRegistry } from "./registry-context";
 import {
@@ -33,15 +31,14 @@ export const StepTestPanel: React.FC<{
   supportsDryRun: boolean;
 }> = ({ action, supportsDryRun }) => {
   const client = usePluginClient(AutomationApi);
-  const toast = useToast();
   const { automationId, exampleScope } = useAutomationRegistry();
   const [contextText, setContextText] = React.useState<string | undefined>();
   const [result, setResult] = React.useState<StepTestResult | undefined>();
   const [confirming, setConfirming] = React.useState(false);
 
   const mutation = client.testStep.useMutation({
+    toast: { fail: "Could not test the step" },
     onSuccess: (data) => setResult(data),
-    onError: (error) => toastError(toast, "Could not test the step", error),
   });
 
   if (!automationId) {

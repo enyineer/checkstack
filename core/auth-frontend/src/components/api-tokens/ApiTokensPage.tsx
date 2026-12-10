@@ -34,8 +34,6 @@ import {
   TableRow,
   formatDate,
   formatRelativeTime,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import {
   EXPIRY_CHOICES,
@@ -52,14 +50,13 @@ function CreateTokenDialog({
   onOpenChange: (open: boolean) => void;
 }): React.ReactElement {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   const [name, setName] = useState("");
   const [days, setDays] = useState(DEFAULT_PERSONAL_ACCESS_TOKEN_DAYS);
   const [touched, setTouched] = useState(false);
   const [created, setCreated] = useState<string>();
   const createMutation = authClient.createPersonalAccessToken.useMutation({
+    toast: { fail: "Could not create the token" },
     onSuccess: (result) => setCreated(result.token),
-    onError: (error) => toastError(toast, "Could not create the token", error),
   });
   const nameError = validateTokenName(name);
 
@@ -231,16 +228,14 @@ function TokenTable({
  */
 export function ApiTokensPage(): React.ReactElement {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<PersonalAccessToken>();
   const { data, isLoading } = authClient.listPersonalAccessTokens.useQuery({});
   const revokeMutation = authClient.revokePersonalAccessToken.useMutation({
+    toast: { ok: "Token revoked", fail: "Could not revoke the token" },
     onSuccess: () => {
-      toast.success("Token revoked");
       setRevoking(undefined);
     },
-    onError: (error) => toastError(toast, "Could not revoke the token", error),
   });
   const tokens = useMemo(() => sortTokens(data?.tokens ?? []), [data]);
 

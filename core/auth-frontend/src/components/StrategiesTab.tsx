@@ -7,7 +7,6 @@ import {
   AlertTitle,
   AlertDescription,
   useToast,
-  toastError,
   usePerformance,
   useInitOnceForKey,
 } from "@checkstack/ui";
@@ -56,23 +55,19 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
 
   // Mutations
   const updateStrategyMutation = authClient.updateStrategy.useMutation({
+    toast: { ok: "Strategy updated", fail: "Failed to update strategy" },
     onSuccess: () => {
-      toast.success("Strategy updated");
       void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update strategy", error);
     },
   });
 
   const reloadAuthMutation = authClient.reloadAuth.useMutation({
+    toast: { ok: "Authentication system reloaded", fail: "Failed to reload auth" },
     onSuccess: () => {
-      toast.success("Authentication system reloaded");
       void onDataChange();
       setReloading(false);
     },
-    onError: (error) => {
-      toastError(toast, "Failed to reload auth", error);
+    onError: () => {
       setReloading(false);
     },
   });

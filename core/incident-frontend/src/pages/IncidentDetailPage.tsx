@@ -34,9 +34,7 @@ import {
   Badge,
   LoadingSpinner,
   BackLink,
-  useToast,
   PageLayout,
-  toastError,
   MarkdownBlock,
   ReferencedItems,
   LinksEditor,
@@ -68,7 +66,6 @@ const IncidentDetailPageContent: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
   const queryClient = useQueryClient();
-  const toast = useToast();
 
   // Fetch incident with useQuery
   const {
@@ -131,42 +128,33 @@ const IncidentDetailPageContent: React.FC = () => {
   };
 
   const resolveMutation = incidentClient.resolveIncident.useMutation({
+    toast: { ok: "Incident resolved", fail: "Failed to resolve" },
     onSuccess: () => {
       invalidateSystemHealth();
-      toast.success("Incident resolved");
       void refetchIncident();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to resolve", error);
     },
   });
 
   // Hotlink mutations - self-persisting on this detail page (moved off the edit
   // dialog). Each refetches the incident so the links list reflects the change.
   const addLinkMutation = incidentClient.addLink.useMutation({
+    toast: { fail: "Failed to add link" },
     onSuccess: () => {
       void refetchIncident();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to add link", error);
     },
   });
 
   const updateLinkMutation = incidentClient.updateLink.useMutation({
+    toast: { fail: "Failed to update link" },
     onSuccess: () => {
       void refetchIncident();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update link", error);
     },
   });
 
   const removeLinkMutation = incidentClient.removeLink.useMutation({
+    toast: { fail: "Failed to remove link" },
     onSuccess: () => {
       void refetchIncident();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to remove link", error);
     },
   });
 

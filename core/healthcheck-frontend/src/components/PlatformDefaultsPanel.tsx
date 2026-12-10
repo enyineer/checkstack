@@ -7,9 +7,6 @@ import {
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   LoadingSpinner,
-  useToast,
-  toastError,
-  toastSuccess,
 } from "@checkstack/ui";
 import { NotificationsPanel } from "./assignments/NotificationsPanel";
 
@@ -24,16 +21,12 @@ import { NotificationsPanel } from "./assignments/NotificationsPanel";
  */
 export const PlatformDefaultsPanel: React.FC = () => {
   const client = usePluginClient(HealthCheckApi);
-  const toast = useToast();
 
   const { data, isLoading } =
     client.getPlatformNotificationDefaults.useQuery();
 
   const setMutation = client.setPlatformNotificationDefaults.useMutation({
-    onSuccess: () => {
-      toastSuccess(toast, "Notification defaults saved");
-    },
-    onError: (error) => toastError(toast, "Failed to save defaults", error),
+    toast: { ok: "Notification defaults saved", fail: "Failed to save defaults" },
   });
 
   const [draft, setDraft] = useState<NotificationPolicy>(

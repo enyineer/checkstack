@@ -26,9 +26,6 @@ import {
   Label,
   FormError,
   ConfirmationModal,
-  useToast,
-  toastError,
-  toastSuccess,
   useUnsavedChanges,
   useSeedFormOnOpen,
   Select,
@@ -73,7 +70,6 @@ export const SloEditor: React.FC<Props> = ({
   const sloClient = usePluginClient(SloApi);
   const hcClient = usePluginClient(HealthCheckApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const fieldIds = useId();
 
   const { allowed: allowGlobal } = accessApi.useAccess(sloAccess.slo.manage);
@@ -195,8 +191,8 @@ export const SloEditor: React.FC<Props> = ({
 
   // Mutations
   const createMutation = sloClient.createObjective.useMutation({
+    toast: { ok: "SLO objective created", fail: "Failed to create" },
     onSuccess: () => {
-      toastSuccess(toast, "SLO objective created");
       onSave();
     },
     onError: (error) => {
@@ -205,17 +201,13 @@ export const SloEditor: React.FC<Props> = ({
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create", error);
     },
   });
 
   const updateMutation = sloClient.updateObjective.useMutation({
+    toast: { ok: "SLO objective updated", fail: "Failed to update" },
     onSuccess: () => {
-      toastSuccess(toast, "SLO objective updated");
       onSave();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update", error);
     },
   });
 

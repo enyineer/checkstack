@@ -18,9 +18,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  useToast,
-  toastSuccess,
-  toastError,
   ConfirmationModal,
 } from "@checkstack/ui";
 import { Plus, ExternalLink, Trash2, Pencil } from "lucide-react";
@@ -44,7 +41,6 @@ import { slugify } from "../utils/slugify";
 export const StatusPagesListPage: React.FC = () => {
   const client = usePluginClient(StatusPageApi);
   const navigate = useNavigate();
-  const toast = useToast();
   const accessApi = useApi(accessApiRef);
   // `allowGlobal` on the ownership picker needs the true global-manage grant,
   // so keep the raw access check for it.
@@ -90,11 +86,10 @@ export const StatusPagesListPage: React.FC = () => {
     onError: (e) => setCreateError(extractErrorMessage(e, "Couldn't create page")),
   });
   const deleteMutation = client.deleteStatusPage.useMutation({
+    toast: { ok: "Status page deleted", fail: "Couldn't delete status page" },
     onSuccess: () => {
-      toastSuccess(toast, "Status page deleted");
       setDeleteId(null);
     },
-    onError: (e) => toastError(toast, "Couldn't delete status page", e),
   });
 
   const publicHref = (page: StatusPageSummary) =>

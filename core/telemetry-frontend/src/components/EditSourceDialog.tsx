@@ -9,8 +9,6 @@ import {
   DialogFooter,
   Button,
   FormError,
-  useToast,
-  toastError,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
 import {
@@ -70,7 +68,6 @@ export function EditSourceDialog({
   onOpenChange,
 }: EditSourceDialogProps) {
   const client = usePluginClient(TelemetryApi);
-  const toast = useToast();
 
   const [values, setValues] = useState<SourceEditorValues>(() =>
     valuesFromSource({ descriptor, source }),
@@ -86,12 +83,11 @@ export function EditSourceDialog({
   });
 
   const updateMutation = client.updateSource.useGatedMutation({
+    toast: { ok: "Source updated", fail: "Failed to update source" },
     gateInput: { id: source.id },
     onSuccess: () => {
-      toast.success("Source updated");
       onOpenChange(false);
     },
-    onError: (error) => toastError(toast, "Failed to update source", error),
   });
 
   const patchValues = (patch: Partial<SourceEditorValues>) =>

@@ -12,8 +12,6 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-  useToast,
-  toastError,
   useInitOnceForKey,
   formatNumber,
   SettingsSection,
@@ -66,15 +64,13 @@ export function StreamSettingsForm({
   canManage,
 }: StreamSettingsFormProps) {
   const client = usePluginClient(LogstreamApi);
-  const toast = useToast();
   const [form, setForm] = useState<FormState>(() => fromStream(stream));
 
   useInitOnceForKey(stream, stream.id, (s) => setForm(fromStream(s)));
 
   const updateMutation = client.updateStream.useGatedMutation({
+    toast: { ok: "Settings saved", fail: "Failed to save settings" },
     gateInput: { id: stream.id },
-    onSuccess: () => toast.success("Settings saved"),
-    onError: (error) => toastError(toast, "Failed to save settings", error),
   });
 
   const setConfig = (patch: Partial<LogStreamConfig>) =>

@@ -16,8 +16,6 @@ import {
   Skeleton,
   QueryErrorState,
   formatRelativeTime,
-  useToast,
-  toastError,
   type DataTableColumn,
   type LucideIconName,
 } from "@checkstack/ui";
@@ -56,7 +54,6 @@ import { RotateSecretDialog } from "../components/RotateSecretDialog";
 export function SourcesPage() {
   const client = usePluginClient(TelemetryApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const [addOpen, setAddOpen] = useState(false);
   const [editState, setEditState] = useState<{
@@ -96,14 +93,13 @@ export function SourcesPage() {
   });
 
   const toggleMutation = client.updateSource.useMutation({
-    onError: (e) => toastError(toast, "Failed to update source", e),
+    toast: { fail: "Failed to update source" },
   });
   const deleteMutation = client.deleteSource.useMutation({
+    toast: { ok: "Source deleted", fail: "Failed to delete source" },
     onSuccess: () => {
-      toast.success("Source deleted");
       setDeleteTarget(null);
     },
-    onError: (e) => toastError(toast, "Failed to delete source", e),
   });
 
   const createButton = canCreate ? (

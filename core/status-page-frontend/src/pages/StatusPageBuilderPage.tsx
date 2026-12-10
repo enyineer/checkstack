@@ -706,12 +706,24 @@ const CustomDomainSection: React.FC<{
   customDomain: CustomDomainInfo | null;
 }> = ({ pageId, published, customDomain }) => {
   const client = usePluginClient(StatusPageApi);
-  const toast = useToast();
   const [input, setInput] = useState(customDomain?.domain ?? "");
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
-  const setMutation = client.setCustomDomain.useMutation();
-  const verifyMutation = client.verifyCustomDomain.useMutation();
-  const removeMutation = client.removeCustomDomain.useMutation();
+  const setMutation = client.setCustomDomain.useMutation({
+    toast: {
+      ok: "Domain saved. Add the DNS TXT record, then verify.",
+      fail: "Couldn't save the domain",
+    },
+  });
+  const verifyMutation = client.verifyCustomDomain.useMutation({
+    toast: { ok: "Domain verified.", fail: "Verification failed" },
+  });
+  const removeMutation = client.removeCustomDomain.useMutation({
+    toast: { ok: "Custom domain removed.", fail: "Couldn't remove the domain" },
+    onSuccess: () => {
+      setInput("");
+      setConfirmRemoveOpen(false);
+    },
+  });
   const busy =
     setMutation.isPending ||
     verifyMutation.isPending ||
@@ -720,32 +732,9 @@ const CustomDomainSection: React.FC<{
   const trimmed = input.trim();
   const unchanged = trimmed === (customDomain?.domain ?? "");
 
-  const onSet = async () => {
-    try {
-      await setMutation.mutateAsync({ id: pageId, domain: trimmed });
-      toastSuccess(toast, "Domain saved. Add the DNS TXT record, then verify.");
-    } catch (error) {
-      toastError(toast, "Couldn't save the domain", error);
-    }
-  };
-  const onVerify = async () => {
-    try {
-      await verifyMutation.mutateAsync({ id: pageId });
-      toastSuccess(toast, "Domain verified.");
-    } catch (error) {
-      toastError(toast, "Verification failed", error);
-    }
-  };
-  const performRemove = async () => {
-    try {
-      await removeMutation.mutateAsync({ id: pageId });
-      setInput("");
-      setConfirmRemoveOpen(false);
-      toastSuccess(toast, "Custom domain removed.");
-    } catch (error) {
-      toastError(toast, "Couldn't remove the domain", error);
-    }
-  };
+  const onSet = () => setMutation.mutate({ id: pageId, domain: trimmed });
+  const onVerify = () => verifyMutation.mutate({ id: pageId });
+  const performRemove = () => removeMutation.mutate({ id: pageId });
   const onRemove = () => {
     // A verified domain may be serving real visitors; confirm before pulling
     // it. An unverified domain serves nothing, so remove it without a prompt.
@@ -753,7 +742,7 @@ const CustomDomainSection: React.FC<{
       setConfirmRemoveOpen(true);
       return;
     }
-    void performRemove();
+    performRemove();
   };
 
   return (
@@ -890,7 +879,7 @@ const CustomDomainSection: React.FC<{
       <ConfirmationModal
         isOpen={confirmRemoveOpen}
         onClose={() => setConfirmRemoveOpen(false)}
-        onConfirm={() => void performRemove()}
+        onConfirm={performRemove}
         title="Remove custom domain?"
         message={
           customDomain
@@ -941,7 +930,9 @@ const SubscribersSection: React.FC<{
   const { data } = client.listStatusPageSubscribers.useQuery({
     statusPageId: pageId,
   });
-  const removeMutation = client.deleteStatusPageSubscriber.useMutation();
+  const removeMutation = client.deleteStatusPageSubscriber.useMutation({
+    toast: { ok: "Subscriber removed.", fail: "Couldn't remove the subscriber" },
+  });
   const updateMutation = client.updateStatusPage.useMutation();
   const subscribers = data?.subscribers ?? [];
 
@@ -956,14 +947,8 @@ const SubscribersSection: React.FC<{
     setQuotaDraft(quota === null ? "" : String(quota));
   });
 
-  const onRemove = async (id: string) => {
-    try {
-      await removeMutation.mutateAsync({ statusPageId: pageId, id });
-      toastSuccess(toast, "Subscriber removed.");
-    } catch (error) {
-      toastError(toast, "Couldn't remove the subscriber", error);
-    }
-  };
+  const onRemove = (id: string) =>
+    removeMutation.mutate({ statusPageId: pageId, id });
 
   const onToggle = async (value: boolean) => {
     try {
@@ -1130,7 +1115,7 @@ const SubscribersSection: React.FC<{
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => void onRemove(s.id)}
+                onClick={() => onRemove(s.id)}
                 disabled={removeMutation.isPending}
                 aria-label={`Remove ${s.email}`}
               >

@@ -8,7 +8,6 @@ import {
   Button,
   Badge,
   useToast,
-  toastError,
   LoadingSpinner,
   Select,
   SelectContent,
@@ -207,35 +206,27 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
 
   // Mutations
   const setAccessMutation = authClient.writeRelation.useMutation({
+    toast: { ok: "Team access updated", fail: "Failed to update access" },
     onSuccess: () => {
-      toast.success("Team access updated");
       setSelectedTeamId("");
       void refetchRelations();
       onChange?.();
     },
-    onError: (error) => {
-      toastError(toast, "Failed to update access", error);
-    },
   });
 
   const removeAccessMutation = authClient.removeRelation.useMutation({
+    toast: { ok: "Team access removed", fail: "Failed to remove access" },
     onSuccess: () => {
-      toast.success("Team access removed");
       void refetchRelations();
       onChange?.();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to remove access", error);
     },
   });
 
   const setSettingsMutation = authClient.setObjectPublic.useMutation({
+    toast: { fail: "Failed to update settings" },
     onSuccess: () => {
       void refetchRelations();
       onChange?.();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update settings", error);
     },
   });
 

@@ -24,11 +24,8 @@ import {
   EmptyState,
   ConfirmationModal,
   Badge,
-  useToast,
-  toastError,
   formatDateTime,
   StatusBadge,
-  // Brand marks were removed from lucide v1; use the vendored ones.
   GithubIcon as Github,
   GitlabIcon,
 } from "@checkstack/ui";
@@ -50,7 +47,6 @@ const formatLastSync = (date: Date | null) => {
 export const ProviderList = () => {
   const client = usePluginClient(GitOpsApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const { allowed: canManage } = accessApi.useProcedureAccess(
     gitopsContract.createProvider,
@@ -79,48 +75,36 @@ export const ProviderList = () => {
   } = client.listProviders.useQuery({});
 
   const createMutation = client.createProvider.useMutation({
+    toast: { ok: "Provider created successfully", fail: "Failed to create provider" },
     onSuccess: () => {
-      toast.success("Provider created successfully");
       setIsEditorOpen(false);
       void refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to create provider", error);
     },
   });
 
   const updateMutation = client.updateProvider.useMutation({
+    toast: { ok: "Provider updated successfully", fail: "Failed to update provider" },
     onSuccess: () => {
-      toast.success("Provider updated successfully");
       setIsEditorOpen(false);
       setEditingProvider(undefined);
       void refetch();
     },
-    onError: (error) => {
-      toastError(toast, "Failed to update provider", error);
-    },
   });
 
   const deleteMutation = client.deleteProvider.useMutation({
+    toast: { ok: "Provider deleted successfully", fail: "Failed to delete provider" },
     onSuccess: () => {
-      toast.success("Provider deleted successfully");
       setConfirmModal({ isOpen: false, providerId: "", providerTarget: "" });
       void refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete provider", error);
     },
   });
 
   // Gate-fused: "sync now" is the operate level, so a responder can sync a
   // provider they cannot edit.
   const syncMutation = client.triggerSync.useGatedMutation({
+    toast: { ok: "Sync triggered successfully", fail: "Failed to trigger sync" },
     onSuccess: () => {
-      toast.success("Sync triggered successfully");
       void refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to trigger sync", error);
     },
   });
 
