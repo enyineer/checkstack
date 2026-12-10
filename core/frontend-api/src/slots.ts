@@ -198,6 +198,12 @@ export interface ShellRightPanelMetadata {
    */
   hideToggle?: boolean;
   /**
+   * Other URL params the panel owns (e.g. the tour's `chapter`). The shell
+   * keeps an open panel open across navigation and carries these along with
+   * `?panel=`, so a link that leaves them out does not reset the panel.
+   */
+  keepParams?: readonly string[];
+  /**
    * Access rule the panel needs. The shell shows the toggle, registers the
    * shortcut and mounts the panel only for users who hold it (through the
    * AccessApi), so nobody gets a button that opens a "no access" screen.

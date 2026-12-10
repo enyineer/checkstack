@@ -4,7 +4,10 @@ import {
   PANEL_PARAM,
   closePanelParams,
   matchesShortcut,
+  panelParamsToCarry,
+  pickPanelParams,
   togglePanelParams,
+  withPanelParams,
 } from "./right-panel.logic";
 
 const key = (
@@ -80,5 +83,64 @@ describe("DOCKED_PANEL_CLASS", () => {
     expect(DOCKED_PANEL_CLASS).toContain("max-sm:w-full");
     expect(DOCKED_PANEL_CLASS).toContain("max-sm:inset-0");
     expect(DOCKED_PANEL_CLASS).toContain("max-w-full");
+  });
+});
+
+describe("closing a panel", () => {
+  it("drops the panel and the params it owns, and keeps the page's own", () => {
+    expect(
+      closePanelParams({
+        params: new URLSearchParams("panel=tour&chapter=systems&view=list"),
+        keepParams: ["chapter"],
+      }).toString(),
+    ).toBe("view=list");
+  });
+});
+
+describe("keeping a panel open across navigation", () => {
+  const sp = (query: string) => new URLSearchParams(query);
+
+  it("picks the panel and the params it owns, nothing else", () => {
+    expect(
+      pickPanelParams({
+        params: sp("panel=tour&chapter=systems&filter=down"),
+        keepParams: ["chapter"],
+      }),
+    ).toBe("panel=tour&chapter=systems");
+    expect(pickPanelParams({ params: sp("panel=assistant&q=x") })).toBe(
+      "panel=assistant",
+    );
+    expect(pickPanelParams({ params: sp("chapter=systems") })).toBeUndefined();
+  });
+
+  it("carries the open panel onto a page a link opened without it", () => {
+    // Clicking the sidebar entry the tour highlights: /systems has no ?panel=.
+    const open = "panel=tour&chapter=systems";
+    for (const navigationType of ["PUSH", "REPLACE"] as const) {
+      expect(
+        panelParamsToCarry({ params: sp(""), navigationType, open }),
+      ).toBe(open);
+    }
+    expect(
+      withPanelParams({ params: sp("view=list"), carried: open }).toString(),
+    ).toBe("view=list&panel=tour&chapter=systems");
+  });
+
+  it("does not carry after Back/Forward, a close, or when the URL names a panel", () => {
+    const open = "panel=tour&chapter=systems";
+    expect(
+      panelParamsToCarry({ params: sp(""), navigationType: "POP", open }),
+    ).toBeUndefined();
+    // close() clears the remembered panel before it drops ?panel=.
+    expect(
+      panelParamsToCarry({ params: sp(""), navigationType: "REPLACE", open: undefined }),
+    ).toBeUndefined();
+    expect(
+      panelParamsToCarry({
+        params: sp("panel=assistant"),
+        navigationType: "PUSH",
+        open,
+      }),
+    ).toBeUndefined();
   });
 });

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect } from "react";
-import { useSearchParams } from "react-router";
+import React, { useCallback, useEffect, useState } from "react";
+import { useLocation, useNavigationType, useSearchParams } from "react-router";
 import { X } from "lucide-react";
 import {
   ExtensionComponent,
@@ -23,7 +23,10 @@ import {
   PANEL_PARAM,
   closePanelParams,
   matchesShortcut,
+  panelParamsToCarry,
+  pickPanelParams,
   togglePanelParams,
+  withPanelParams,
   DOCKED_PANEL_CLASS,
 } from "./right-panel.logic";
 
@@ -74,24 +77,50 @@ export function useRightPanels(): {
 } {
   const panels = useSlotExtensions(ShellRightPanelSlot);
   const [params, setParams] = useSearchParams();
-  const requested = params.get(PANEL_PARAM) ?? undefined;
-  const openId = panels.some((panel) => panel.metadata?.id === requested)
-    ? requested
-    : undefined;
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  // The panel params of the last URL with an open panel: the panel stays open
+  // across navigation until it is closed (see `panelParamsToCarry`).
+  const [open, setOpen] = useState<string | undefined>();
+  const carried = panelParamsToCarry({ params, navigationType, open });
+  const requested =
+    params.get(PANEL_PARAM) ??
+    (carried === undefined
+      ? undefined
+      : (new URLSearchParams(carried).get(PANEL_PARAM) ?? undefined));
+  const openPanel = panels.find((panel) => panel.metadata?.id === requested);
+  const openId = openPanel ? requested : undefined;
+  const keepParams = openPanel?.metadata?.keepParams;
+
+  // Mirrors the URL's open panel into state after each navigation, so the
+  // NEXT navigation can carry it. The URL stays the source of truth.
+  useEffect(() => {
+    if (carried !== undefined) {
+      // Put the panel back on the new page (the render above already shows it).
+      setParams((prev) => withPanelParams({ params: prev, carried }), {
+        replace: true,
+      });
+      return;
+    }
+    setOpen(pickPanelParams({ params, keepParams }));
+    // `location.key` changes on every navigation, `params` when the query does.
+  }, [location.key, params, carried, keepParams, setParams]);
+
   const toggle = useCallback(
-    (id: string) =>
+    (id: string) => {
+      setOpen(undefined);
       setParams((prev) => togglePanelParams({ params: prev, id }), {
         replace: true,
-      }),
+      });
+    },
     [setParams],
   );
-  const close = useCallback(
-    () =>
-      setParams((prev) => closePanelParams({ params: prev }), {
-        replace: true,
-      }),
-    [setParams],
-  );
+  const close = useCallback(() => {
+    setOpen(undefined);
+    setParams((prev) => closePanelParams({ params: prev, keepParams }), {
+      replace: true,
+    });
+  }, [setParams, keepParams]);
   return { panels, openId, toggle, close };
 }
 

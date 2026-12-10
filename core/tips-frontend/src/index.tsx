@@ -7,6 +7,7 @@ import {
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
 import {
+  TOUR_CHAPTER_PARAM,
   pluginMetadata,
   tipsAppearanceSection,
   tipsTourContribution,
@@ -75,7 +76,12 @@ export const tipsPlugin = createFrontendPlugin({
     // (`?panel=tour&chapter=<id>`), so it has no top bar toggle.
     createSlotExtension(ShellRightPanelSlot, {
       id: "tips.shell.tour-panel",
-      metadata: { id: "tour", label: "Tour", hideToggle: true },
+      metadata: {
+        id: "tour",
+        label: "Tour",
+        hideToggle: true,
+        keepParams: [TOUR_CHAPTER_PARAM],
+      },
       load: () =>
         import("./tour/TourPanel").then((m) => ({
           default: guardTour({ Component: m.TourPanel, label: "panel" }),
@@ -83,8 +89,7 @@ export const tipsPlugin = createFrontendPlugin({
     }),
     {
       // Account menu order (fixed priorities, independent of plugin load
-      // order): Profile 10, Notification preferences 20, Appearance 30,
-      // Help 40, About 50, Sign out 100.
+      // order): Settings 10, Help 40, About 50, Sign out 100.
       id: "tips.user-menu.help",
       slot: UserMenuItemsSlot,
       metadata: { priority: 40 },

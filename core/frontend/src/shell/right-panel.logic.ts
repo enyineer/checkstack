@@ -15,14 +15,74 @@ export function togglePanelParams({
   return next;
 }
 
-/** Search params with the panel closed. */
+/** Search params with the panel closed, and the params it owns removed. */
 export function closePanelParams({
   params,
+  keepParams = [],
 }: {
   params: URLSearchParams;
+  keepParams?: readonly string[];
 }): URLSearchParams {
   const next = new URLSearchParams(params);
   next.delete(PANEL_PARAM);
+  for (const key of keepParams) next.delete(key);
+  return next;
+}
+
+/**
+ * The open panel's own URL params (`panel` plus the ones it declares in
+ * `keepParams`), serialized, so they can be carried to the next page.
+ * `undefined` while no panel is open.
+ */
+export function pickPanelParams({
+  params,
+  keepParams = [],
+}: {
+  params: URLSearchParams;
+  keepParams?: readonly string[];
+}): string | undefined {
+  const id = params.get(PANEL_PARAM);
+  if (id === null) return undefined;
+  const picked = new URLSearchParams({ [PANEL_PARAM]: id });
+  for (const key of keepParams) {
+    const value = params.get(key);
+    if (value !== null) picked.set(key, value);
+  }
+  return picked.toString();
+}
+
+/**
+ * The panel params to carry onto the current URL, if any. A docked panel
+ * stays open while the person moves around: a link to another page leaves
+ * `?panel=` out, so the shell puts the panel that was open back. Not after
+ * Back/Forward (POP): that restores a history entry as it was. An explicit
+ * close clears `open` first, so it is never undone.
+ */
+export function panelParamsToCarry({
+  params,
+  navigationType,
+  open,
+}: {
+  params: URLSearchParams;
+  navigationType: "POP" | "PUSH" | "REPLACE";
+  /** The panel params of the last URL with an open panel. */
+  open: string | undefined;
+}): string | undefined {
+  if (open === undefined || navigationType === "POP") return undefined;
+  if (params.has(PANEL_PARAM)) return undefined;
+  return open;
+}
+
+/** `params` with the carried panel params added. */
+export function withPanelParams({
+  params,
+  carried,
+}: {
+  params: URLSearchParams;
+  carried: string;
+}): URLSearchParams {
+  const next = new URLSearchParams(params);
+  for (const [key, value] of new URLSearchParams(carried)) next.set(key, value);
   return next;
 }
 
