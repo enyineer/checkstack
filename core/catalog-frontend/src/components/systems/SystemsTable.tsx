@@ -1,10 +1,13 @@
 import React, { useMemo } from "react";
 import { Link } from "react-router";
-import { ExtensionSlot } from "@checkstack/frontend-api";
+import { ExtensionSlot, useApi } from "@checkstack/frontend-api";
+import { authApiRef } from "@checkstack/auth-frontend/api";
+import { NotificationSubscriptionsManager } from "@checkstack/notification-frontend";
 import { resolveRoute } from "@checkstack/common";
 import {
   catalogResourceTypes,
   catalogRoutes,
+  catalogSystemTarget,
   SystemStateBadgesSlot,
 } from "@checkstack/catalog-common";
 import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
@@ -25,6 +28,8 @@ import type { SystemsTableRow } from "./systemsTable.logic";
  * team (with its role) and the plugin state badges (`SystemStateBadgesSlot`, fed by the
  * bulk providers of `CatalogBrowseDataBoundarySlot`, so rows issue no
  * per-row request). "Preview" opens the drawer without leaving the list.
+ * Signed-in users get the same per-system notification bell as the grouped
+ * view, so a system can be subscribed to from either layout.
  */
 export const SystemsTable: React.FC<{
   rows: readonly SystemsTableRow[];
@@ -34,6 +39,10 @@ export const SystemsTable: React.FC<{
 }> = ({ rows, showStatus, onPreview }) => {
   // Owner of every visible row in ONE batched read.
   const resourceIds = useMemo(() => rows.map((row) => row.system.id), [rows]);
+  // Read the session once for the table, not once per row.
+  const authApi = useApi(authApiRef);
+  const { data: session } = authApi.useSession();
+  const canSubscribe = !!session;
   const ownership = useResourcesManagedBy({
     resourceType: catalogResourceTypes.system,
     resourceIds,
@@ -56,8 +65,8 @@ export const SystemsTable: React.FC<{
             <TableHead>Groups</TableHead>
             {ownership.canReadTeams && <TableHead>Team</TableHead>}
             <TableHead>Signals</TableHead>
-            <TableHead className="w-24">
-              <span className="sr-only">Preview</span>
+            <TableHead className={canSubscribe ? "w-36" : "w-24"}>
+              <span className="sr-only">Actions</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -100,15 +109,24 @@ export const SystemsTable: React.FC<{
                   />
                 </div>
               </TableCell>
-              <TableCell className="text-right">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onPreview(system.id)}
-                  aria-label={`Preview ${system.name}`}
-                >
-                  Preview
-                </Button>
+              <TableCell>
+                <div className="flex items-center justify-end gap-1">
+                  {canSubscribe && (
+                    <NotificationSubscriptionsManager
+                      target={catalogSystemTarget}
+                      resource={{ systemId: system.id, systemName: system.name }}
+                      triggerClassName="h-8 w-8"
+                    />
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onPreview(system.id)}
+                    aria-label={`Preview ${system.name}`}
+                  >
+                    Preview
+                  </Button>
+                </div>
               </TableCell>
             </TableRow>
           ))}

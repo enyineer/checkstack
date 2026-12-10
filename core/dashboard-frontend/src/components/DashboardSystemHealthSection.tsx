@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { useAccessRules } from "@checkstack/auth-frontend";
 import { TriageApi, triageAccess } from "@checkstack/triage-common";
@@ -7,27 +7,19 @@ import {
   useCatalogEntryActions,
   catalogManageHref,
 } from "@checkstack/catalog-frontend";
-import {
-  catalogAccess,
-  catalogRoutes,
-  type SystemSignalTone,
-} from "@checkstack/catalog-common";
-import { resolveRoute } from "@checkstack/common";
+import { type SystemSignalTone } from "@checkstack/catalog-common";
 import {
   SectionHeader,
   EmptyState,
   ErrorState,
   Button,
   Skeleton,
-  cn,
   usePerformance,
 } from "@checkstack/ui";
 import {
   LayoutGrid,
   Server,
   Activity,
-  ArrowRight,
-  Pencil,
   ShieldCheck,
 } from "lucide-react";
 import { FleetHealthHeader } from "./FleetHealthHeader";
@@ -74,10 +66,7 @@ export const DashboardSystemHealthSection: React.FC = () => {
   const { accessRules } = useAccessRules();
   // Team-aware: a team that manages (or may create) systems sees the catalog
   // edit entry points too, not only holders of the global manage rule.
-  const { showManage, showCreate } = useCatalogEntryActions();
-  const { allowed: canViewCatalog } = accessApi.useAccess(
-    catalogAccess.system.read,
-  );
+  const { showCreate } = useCatalogEntryActions();
   const { allowed: canViewIssues, loading: issuesAccessLoading } =
     accessApi.useAccess(triageAccess.issues);
 
@@ -109,7 +98,6 @@ export const DashboardSystemHealthSection: React.FC = () => {
       healthyCount: data?.healthy.count ?? null,
     }) ?? problems.length;
   const healthyCount = Math.max(systemsCount - problems.length, 0);
-  const catalogHref = resolveRoute(catalogRoutes.routes.home);
 
   const access = sectionAccess({
     allowed: canViewIssues,
@@ -216,32 +204,6 @@ export const DashboardSystemHealthSection: React.FC = () => {
       <SectionHeader
         title="System health"
         icon={<Activity className="h-5 w-5" />}
-        actions={
-          systemsCount > 0 && (canViewCatalog || showManage) ? (
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              {canViewCatalog && (
-                <Link
-                  to={catalogHref}
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline",
-                    !isLowPower && "transition-colors",
-                  )}
-                >
-                  View catalog
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              )}
-              {showManage && (
-                <Button asChild size="sm" variant="outline">
-                  <Link to={catalogManageHref()}>
-                    <Pencil className="h-4 w-4 mr-2" />
-                    Manage catalog
-                  </Link>
-                </Button>
-              )}
-            </div>
-          ) : undefined
-        }
       />
       {renderOverview()}
     </section>

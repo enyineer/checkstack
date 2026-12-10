@@ -96,7 +96,7 @@ test.describe("dashboard overview & tips banner", () => {
     ).toHaveCount(1);
   });
 
-  test("with no systems, the empty state suppresses the activity feed and catalog link", async ({
+  test("with no systems, the empty state suppresses the activity feed", async ({
     page,
   }) => {
     await page.goto("/?view=dashboard");
@@ -105,16 +105,10 @@ test.describe("dashboard overview & tips banner", () => {
       page.getByText("Nothing to show on the dashboard yet", { exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // "Recent activity" and the in-section "View catalog" link only render when
-    // there is at least one system - on a fresh DB they must be absent.
+    // "Recent activity" only renders when there is at least one system - on a
+    // fresh DB it must be absent.
     await expect(
       page.getByRole("heading", { name: "Recent activity" }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole("link", { name: "View catalog" }),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole("link", { name: "Manage catalog" }),
     ).toHaveCount(0);
   });
 
