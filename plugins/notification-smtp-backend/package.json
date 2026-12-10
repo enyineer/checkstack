@@ -16,13 +16,13 @@
   },
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/notification-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/notification-backend": "workspace:*",
+    "@types/nodemailer": "^8.0.0",
     "nodemailer": "^10.0.14",
     "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@types/nodemailer": "^8.0.0",
     "@checkstack/tsconfig": "workspace:*",
     "typescript": "^5.9.3"
   },

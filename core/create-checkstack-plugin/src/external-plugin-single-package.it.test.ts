@@ -163,12 +163,12 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
 
     it("installs from the local registry", () => {
       const install = run({ command: "bun", args: ["install"], cwd: workspaceDir, env: env() });
-      expect(install.status, install.stderr).toBe(0);
+      expect(install.status, `${install.stdout}\n${install.stderr}`).toBe(0);
     }, 600_000);
 
     it("packs ONE tarball (doctor, typecheck, lint, remote build) holding all three parts", () => {
       const pack = run({ command: "bun", args: ["run", "pack"], cwd: pluginDir, env: env() });
-      expect(pack.status, pack.stderr || pack.stdout).toBe(0);
+      expect(pack.status, `${pack.stdout}\n${pack.stderr}`).toBe(0);
 
       const packDir = path.join(pluginDir, ".checkstack", "pack");
       const tarballs = fs.readdirSync(packDir).filter((f) => f.endsWith(".tgz"));
@@ -179,7 +179,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         args: ["-tzf", path.join(packDir, tarballs[0])],
         cwd: packDir,
       });
-      expect(listing.status, listing.stderr).toBe(0);
+      expect(listing.status, `${listing.stdout}\n${listing.stderr}`).toBe(0);
       for (const entry of [
         "package/package.json",
         "package/src/common/index.ts",

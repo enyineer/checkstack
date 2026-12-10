@@ -264,7 +264,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
           `if (typeof document !== "undefined") {\n` +
           `  const __el = document.createElement("div");\n` +
           `  __el.id = "__e2e_monaco__";\n` +
-          `  __el.style.cssText = "position:fixed;bottom:0;right:0;width:480px;height:260px;z-index:99999;background:#fff";\n` +
+          `  __el.style.cssText = "position:fixed;bottom:0;right:0;width:480px;height:260px;z-index:99999;background:hsl(var(--card))";\n` +
           `  document.body.appendChild(__el);\n` +
           `  const __E2EEditor = () => {\n` +
           `    const [v, setV] = __e2eUseState("interface H { status: \\"ok\\" | \\"down\\" }\\nconst p: H = { status: \\"ok\\" }\\n");\n` +

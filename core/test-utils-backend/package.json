@@ -27,6 +27,7 @@
     "@checkstack/signal-common": "workspace:*",
     "@orpc/contract": "^1.15.7",
     "@orpc/server": "1.15.0",
+    "@types/pg": "^8.20.0",
     "drizzle-orm": "^0.45.0",
     "pg": "^8.21.0",
     "zod": "^4.0.0"
@@ -34,7 +35,6 @@
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@types/bun": "latest",
-    "@types/pg": "^8.20.0"
+    "@types/bun": "latest"
   }
 }

@@ -31,6 +31,8 @@
     "@checkstack/frontend-api": "workspace:*",
     "@opentui/core": "0.4.2",
     "@opentui/react": "0.4.2",
+    "@types/handlebars": "^4.1.0",
+    "@types/inquirer": "^8.2.10",
     "ansi-escapes": "^7.3.0",
     "handlebars": "^4.7.8",
     "inquirer": "^13.4.1",
@@ -40,8 +42,6 @@
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",
-    "@types/handlebars": "^4.1.0",
-    "@types/inquirer": "^8.2.10",
     "@types/react": "^19.0.0",
     "typescript": "^5.0.0"
   }
