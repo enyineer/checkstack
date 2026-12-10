@@ -30,6 +30,7 @@ import {
 import {
   canonicalize,
   compareAllSnapshots,
+  findDeprecatedInFirstRelease,
   snapshotFileName,
   type ContractSnapshot,
   type ProcedureSnapshot,
@@ -129,8 +130,27 @@ function printBreaking(report: ReturnType<typeof compareAllSnapshots>): void {
   );
 }
 
+function readReleaseVersion(): string {
+  const raw = JSON.parse(
+    readFileSync(path.join(ROOT, "core", "release", "package.json"), "utf8"),
+  ) as { version?: unknown };
+  if (typeof raw.version !== "string") {
+    throw new TypeError("core/release/package.json has no version");
+  }
+  return raw.version;
+}
+
 async function main(): Promise<void> {
   const live = await buildLiveSnapshots();
+  const deprecatedInV1 = findDeprecatedInFirstRelease({
+    snapshots: live,
+    releaseVersion: readReleaseVersion(),
+  });
+  if (deprecatedInV1.length > 0) {
+    console.error("Deprecated procedures in a v1 contract (1.0.0 must ship none):");
+    for (const message of deprecatedInV1) console.error(`  - ${message}`);
+    process.exit(1);
+  }
   const committed = readCommitted();
   const report = compareAllSnapshots({ committed, live });
 

@@ -149,7 +149,7 @@ export interface CheckstackClient {
      */
     searchEndpoints: InferClient<typeof ApiDocsApi>["searchEndpoints"];
   };
-  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createPersonalAccessToken" | "createRole" | "createSession" | "createTeam" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getRegistrationSchema" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isTeamManager" | "listAccessibleObjectIds" | "listMyAccessibleResources" | "listMySessions" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserSessions" | "myAccessibleTypes" | "myManageableTypes" | "previewRoleChange" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
+  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createPersonalAccessToken" | "createSession" | "createTeam" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getRegistrationSchema" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isTeamManager" | "listAccessibleObjectIds" | "listMyAccessibleResources" | "listMySessions" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserSessions" | "myAccessibleTypes" | "myManageableTypes" | "previewRoleChange" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
     /**
      * Make a user a manager of a team.
      * Side effects: Adds the user as a team manager, who can then manage the team's membership.
@@ -210,12 +210,6 @@ export interface CheckstackClient {
      * Side effects: Creates a token for the caller; the plaintext is returned once and cannot be read again.
      */
     createPersonalAccessToken: InferClient<typeof AuthApi>["createPersonalAccessToken"];
-    /**
-     * Create a custom role from a list of access rule ids.
-     * Side effects: Stores the role; rule ids that are not active on this instance are dropped.
-     * @deprecated Deprecated since 1.0.0. Use auth.createCustomRole instead.
-     */
-    createRole: InferClient<typeof AuthApi>["createRole"];
     /**
      * Mint a login session for a user (auth strategies only).
      * Side effects: Creates a session and returns the cookies to set.
@@ -567,12 +561,6 @@ export interface CheckstackClient {
      * Side effects: Merges the capability changes into the role definition; users holding the role get the new rules.
      */
     updateCustomRole: InferClient<typeof AuthApi>["updateCustomRole"];
-    /**
-     * Replace a role's access rules, name or description.
-     * Side effects: Overwrites the role definition; users holding the role get the new rules.
-     * @deprecated Deprecated since 1.0.0. Use auth.updateCustomRole instead.
-     */
-    updateRole: InferClient<typeof AuthApi>["updateRole"];
     /**
      * Enable, disable or configure a sign-in strategy.
      * Side effects: Saves the strategy configuration (when provided) and its enabled flag, then reloads the authentication stack.

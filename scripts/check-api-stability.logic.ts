@@ -453,3 +453,43 @@ export function canonicalizeSnapshot(snapshot: ContractSnapshot): string {
   };
   return JSON.stringify(sort(snapshot));
 }
+
+/**
+ * True while the platform is on the way to (or at) 1.0.0: any 0.x release and
+ * every 1.0.x release including its candidates. From 1.1.0 on, deprecating a v1
+ * procedure is the normal post-1.0 policy.
+ */
+export function isPreOneOneRelease({ releaseVersion }: { releaseVersion: string }): boolean {
+  const [core = ""] = releaseVersion.split("-");
+  const [major, minor] = core.split(".").map(Number);
+  if (major === undefined || minor === undefined) return false;
+  if (Number.isNaN(major) || Number.isNaN(minor)) return false;
+  return major === 0 || (major === 1 && minor === 0);
+}
+
+/**
+ * Version 1 of a contract is what 1.0.0 freezes, so it must ship with no
+ * deprecated procedure: a deprecation is removed (with its callers) before the
+ * release, never carried into it. Returns one message per offending procedure;
+ * empty once the release is past 1.0.x.
+ */
+export function findDeprecatedInFirstRelease({
+  snapshots,
+  releaseVersion,
+}: {
+  snapshots: ContractSnapshot[];
+  releaseVersion: string;
+}): string[] {
+  if (!isPreOneOneRelease({ releaseVersion })) return [];
+  const out: string[] = [];
+  for (const snapshot of snapshots) {
+    if (snapshot.version !== 1) continue;
+    for (const [name, def] of Object.entries(snapshot.procedures)) {
+      if (!def.deprecated) continue;
+      out.push(
+        `${snapshot.pluginId} v1.${name} is deprecated${def.deprecated.use ? ` (use ${def.deprecated.use})` : ""}; remove it and migrate its callers before 1.0.0`,
+      );
+    }
+  }
+  return out;
+}

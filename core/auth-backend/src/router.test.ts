@@ -1110,15 +1110,18 @@ describe("Auth Router", () => {
   // ROLE CRUD ENDPOINT TESTS
   // ==========================================================================
 
-  it("createRole creates role with access rules", async () => {
+  it("createCustomRole creates role with access rules", async () => {
     const context = createMockRpcContext({ user: mockUser });
 
     const result = await call(
-      router.createRole,
+      router.createCustomRole,
       {
         name: "Custom Role",
         description: "A custom role",
-        accessRules: ["auth.users.read"],
+        basePreset: "none",
+        addedCapabilities: [],
+        removedCapabilities: [],
+        extraRules: ["auth.users.read"],
       },
       { context },
     );
@@ -1445,17 +1448,6 @@ describe("Auth Router", () => {
   });
 
   describe("role model (capabilities, presets, lockout)", () => {
-    it("updateRole refuses a built-in preset", async () => {
-      const context = createMockRpcContext({ user: mockUser });
-      selectOnce([{ id: "viewer", name: "Viewer", isSystem: true, basePreset: "none" }]);
-      selectOnce([]);
-      selectOnce([]);
-
-      await expect(
-        call(router.updateRole, { id: "viewer", name: "Hacked", accessRules: [] }, { context }),
-      ).rejects.toThrow("built in");
-    });
-
     it("updateCustomRole refuses a built-in preset", async () => {
       const context = createMockRpcContext({ user: mockUser });
       selectOnce([{ id: "editor", name: "Editor", isSystem: true, basePreset: "none" }]);
@@ -1592,32 +1584,33 @@ describe("Auth Router", () => {
       );
     });
 
-    it("createRole: a delegated role creator cannot grant rules they lack", async () => {
+    it("createCustomRole: a delegated role creator cannot grant rules they lack", async () => {
       const context = createMockRpcContext({ user: delegate([rolesCreate]) });
       await expect(
         call(
-          router.createRole,
+          router.createCustomRole,
           {
             name: "Escalated",
-            accessRules: ["auth.users.manage"],
+            basePreset: "none",
+            extraRules: ["auth.users.manage"],
           },
           { context },
         ),
       ).rejects.toThrow("do not hold");
     });
 
-    it("createRole: a delegated role creator may grant a subset of their rules", async () => {
+    it("createCustomRole: a delegated role creator may grant a subset of their rules", async () => {
       const context = createMockRpcContext({
         user: delegate([rolesCreate, "auth.users.read"]),
       });
       await call(
-        router.createRole,
-        { name: "Readers", accessRules: ["auth.users.read"] },
+        router.createCustomRole,
+        { name: "Readers", basePreset: "none", extraRules: ["auth.users.read"] },
         { context },
       );
     });
 
-    it("updateRole: a delegated role editor cannot ADD rules they lack", async () => {
+    it("updateCustomRole: a delegated role editor cannot ADD rules they lack", async () => {
       const context = createMockRpcContext({ user: delegate([rolesUpdate]) });
       // role exists, with no capabilities and no rules
       selectOnce([{ id: "ops", name: "Ops", isSystem: false, basePreset: "none" }]);
@@ -1626,29 +1619,29 @@ describe("Auth Router", () => {
 
       await expect(
         call(
-          router.updateRole,
+          router.updateCustomRole,
           {
             id: "ops",
             name: "Ops",
-            accessRules: ["auth.users.manage"],
+            extraRules: ["auth.users.manage"],
           },
           { context },
         ),
       ).rejects.toThrow("do not hold");
     });
 
-    it("updateRole: a delegated role editor may keep rules already on the role", async () => {
+    it("updateCustomRole: a delegated role editor may keep rules already on the role", async () => {
       const context = createMockRpcContext({ user: delegate([rolesUpdate]) });
       selectOnce([{ id: "ops", name: "Ops", isSystem: false, basePreset: "none" }]);
       selectOnce([]);
       selectOnce([{ roleId: "ops", accessRuleId: "auth.users.manage" }]);
 
       await call(
-        router.updateRole,
+        router.updateCustomRole,
         {
           id: "ops",
           name: "Ops renamed",
-          accessRules: ["auth.users.manage"],
+          extraRules: ["auth.users.manage"],
         },
         { context },
       );

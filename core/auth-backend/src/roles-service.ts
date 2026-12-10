@@ -25,7 +25,6 @@ import {
   type RoleDto,
 } from "@checkstack/auth-common";
 import { ADMIN_ROLE_ID, ANONYMOUS_ROLE_ID } from "./role-ids";
-import { coverRulesWithCapabilities } from "./role-conversion";
 import { presetRoleRules } from "./role-rules";
 import type { RoleRecord, RoleRepository } from "./role-repository";
 import type { RoleDefinitionWrite } from "./role-membership-store";
@@ -484,32 +483,6 @@ export function assertCallerMayGrant({
       `You cannot grant ${what.join(" and ")}: you do not hold them yourself ` +
       `(a role manager may only hand out access they have).`,
   });
-}
-
-/**
- * Express a legacy flat rule list as a stored definition: capabilities the rules
- * fully cover plus leftover raw rules, so the role grants exactly those rules.
- */
-export function definitionFromLegacyRules({
-  rules,
-  kind,
-  registry,
-}: {
-  rules: readonly string[];
-  kind: "custom" | "anonymous";
-  registry: readonly CapabilityDefinition[];
-}): RoleDefinitionDraft {
-  const cover = coverRulesWithCapabilities({
-    rules,
-    registry,
-    publicSafeOnly: kind === "anonymous",
-  });
-  return {
-    basePreset: "none",
-    added: cover.capabilityIds,
-    removed: [],
-    extraRules: cover.leftoverRules,
-  };
 }
 
 /** The rule ids a draft grants (capabilities and extra rules). */

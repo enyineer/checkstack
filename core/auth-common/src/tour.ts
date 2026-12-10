@@ -60,7 +60,7 @@ export const authTourContribution = defineTourContribution({
     },
     {
       level: "admin",
-      gate: authContract.createRole,
+      gate: authContract.createCustomRole,
       promise: "Understand your access, manage who has it, and define roles and sign-in.",
       steps: [
       {
@@ -69,7 +69,7 @@ export const authTourContribution = defineTourContribution({
         text: "Roles hold capabilities such as view, operate, edit and admin per feature. Start from a preset and adjust.",
         anchor: "nav:node:settings",
         route: authRoutes.routes.settings,
-        action: { label: "Open Teams and access", gate: authContract.createRole, href: resolveRoute(authRoutes.routes.settings) },
+        action: { label: "Open Teams and access", gate: authContract.createCustomRole, href: resolveRoute(authRoutes.routes.settings) },
       },
       {
         id: "signin",

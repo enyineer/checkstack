@@ -125,7 +125,6 @@ import {
   assertCallerMayGrant,
   assertValidDraft,
   buildCapabilityCatalog,
-  definitionFromLegacyRules,
   describeRole,
   draftOfRecord,
   mergeDraft,
@@ -737,7 +736,6 @@ export const createAuthRouter = (
     description,
     nextDraft,
     caller,
-    lenientOwnRole,
   }: {
     id: string;
     name?: string;
@@ -745,12 +743,6 @@ export const createAuthRouter = (
     /** Computes the new definition from the stored one (omitted = unchanged). */
     nextDraft: (current: RoleDefinitionDraft) => RoleDefinitionDraft | undefined;
     caller: AuthUser | undefined;
-    /**
-     * Legacy API semantics: the definition is the complete flat rule list
-     * (compared by effective rules), and a caller who holds the role silently
-     * keeps its definition instead of getting an error.
-     */
-    lenientOwnRole: boolean;
   }): Promise<void> => {
     const record = await roleRepository.getRole({ roleId: id });
     if (!record) {
@@ -773,21 +765,14 @@ export const createAuthRouter = (
     let effectiveAfter: string[] | undefined;
 
     if (requested) {
-      // The legacy API sends the complete flat rule list, which is the role's
-      // EFFECTIVE rules: an unchanged list must not restructure a role that
-      // starts from a preset. The new API compares the definitions.
-      const changed = lenientOwnRole
-        ? JSON.stringify(rulesOfDraft({ draft: requested, registry })) !==
-          JSON.stringify(rulesOfDraft({ draft: current, registry }))
-        : JSON.stringify(toDefinitionWrite({ draft: requested, registry })) !==
-          JSON.stringify(toDefinitionWrite({ draft: current, registry }));
+      const changed =
+        JSON.stringify(toDefinitionWrite({ draft: requested, registry })) !==
+        JSON.stringify(toDefinitionWrite({ draft: current, registry }));
       if (changed && callerHoldsRoleWithoutWildcard({ caller, roleId: id })) {
         // Prevent self-elevation: a non-admin cannot change a role they hold.
-        if (!lenientOwnRole) {
-          throw new ORPCError("FORBIDDEN", {
-            message: "You cannot change the access of a role you currently have.",
-          });
-        }
+        throw new ORPCError("FORBIDDEN", {
+          message: "You cannot change the access of a role you currently have.",
+        });
       } else if (changed) {
         assertValidDraft({
           issues: validateDefinitionDraft({
@@ -829,24 +814,6 @@ export const createAuthRouter = (
     });
   };
 
-  const createRole = os.createRole.handler(async ({ input, context }) => {
-    const registry = getCapabilities();
-    const active = new Set(accessRuleRegistry.getAccessRules().map((p) => p.id));
-    // Legacy API: keep only active rules, then express them as capabilities
-    // plus leftover raw rules (exactly the same grants).
-    const draft = definitionFromLegacyRules({
-      rules: input.accessRules.filter((rule) => active.has(rule)),
-      kind: "custom",
-      registry,
-    });
-    await createRoleFromDraft({
-      name: input.name,
-      description: input.description,
-      draft,
-      caller: context.user,
-    });
-  });
-
   const createCustomRole = os.createCustomRole.handler(
     async ({ input, context }) => {
       const id = await createRoleFromDraft({
@@ -864,30 +831,6 @@ export const createAuthRouter = (
     },
   );
 
-  const updateRole = os.updateRole.handler(async ({ input, context }) => {
-    const registry = getCapabilities();
-    const active = new Set(accessRuleRegistry.getAccessRules().map((p) => p.id));
-    await updateRoleFromDraft({
-      id: input.id,
-      name: input.name,
-      description: input.description,
-      caller: context.user,
-      lenientOwnRole: true,
-      nextDraft: () => {
-        const kind = roleKindOf({ roleId: input.id });
-        // Legacy API: the complete rule list replaces the definition. Inert
-        // rules the Anonymous role already held are grandfathered, exactly
-        // like before.
-        const rules = input.accessRules.filter((rule) => active.has(rule));
-        return definitionFromLegacyRules({
-          rules,
-          kind: kind === "anonymous" ? "anonymous" : "custom",
-          registry,
-        });
-      },
-    });
-  });
-
   const updateCustomRole = os.updateCustomRole.handler(
     async ({ input, context }) => {
       const touchesDefinition =
@@ -900,7 +843,6 @@ export const createAuthRouter = (
         name: input.name,
         description: input.description,
         caller: context.user,
-        lenientOwnRole: false,
         nextDraft: (current) =>
           touchesDefinition
             ? mergeDraft({
@@ -3685,9 +3627,7 @@ export const createAuthRouter = (
     previewRoleChange,
     getAccessRules,
     getReplacedRoles,
-    createRole,
     createCustomRole,
-    updateRole,
     updateCustomRole,
     deleteRole,
     updateUserRoles,

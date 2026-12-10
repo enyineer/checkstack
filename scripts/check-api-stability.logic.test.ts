@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   compareAllSnapshots,
   findBreakingChanges,
+  findDeprecatedInFirstRelease,
+  isPreOneOneRelease,
   type ContractSnapshot,
   type ProcedureSnapshot,
 } from "./check-api-stability.logic";
@@ -221,5 +223,32 @@ describe("compareAllSnapshots", () => {
     const other = snapshot({ pluginId: "other", procedures: {} });
     const report = compareAllSnapshots({ committed: [base], live: [base, other] });
     expect(report.missing).toEqual(["other.v1.json"]);
+  });
+});
+
+describe("findDeprecatedInFirstRelease", () => {
+  const deprecated = { since: "1.0.0", use: "{{tool:x.b}}" };
+  const snapshots = [
+    snapshot({ procedures: { a: procedure({ deprecated }), b: procedure() } }),
+    snapshot({ version: 2, procedures: { c: procedure({ deprecated }) } }),
+  ];
+
+  test("flags a deprecated v1 procedure before 1.0.0 ships", () => {
+    for (const releaseVersion of ["0.136.0", "1.0.0-rc.1", "1.0.0", "1.0.3"]) {
+      const found = findDeprecatedInFirstRelease({ snapshots, releaseVersion });
+      expect(found).toHaveLength(1);
+      expect(found[0]).toContain("v1.a");
+    }
+  });
+
+  test("ignores v2 and non-deprecated procedures", () => {
+    const clean = [snapshot({ procedures: { b: procedure() } })];
+    expect(findDeprecatedInFirstRelease({ snapshots: clean, releaseVersion: "1.0.0" })).toEqual([]);
+  });
+
+  test("allows post-1.0 deprecations from 1.1.0", () => {
+    expect(findDeprecatedInFirstRelease({ snapshots, releaseVersion: "1.1.0" })).toEqual([]);
+    expect(isPreOneOneRelease({ releaseVersion: "2.0.0" })).toBe(false);
+    expect(isPreOneOneRelease({ releaseVersion: "garbage" })).toBe(false);
   });
 });

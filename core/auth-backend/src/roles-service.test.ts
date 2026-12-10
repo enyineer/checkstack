@@ -4,7 +4,6 @@ import {
   assertCallerMayGrant,
   assertValidDraft,
   buildCapabilityCatalog,
-  definitionFromLegacyRules,
   describeRole,
   previewRoleChange,
   validateDefinitionDraft,
@@ -176,17 +175,7 @@ describe("assertCallerMayGrant", () => {
   });
 });
 
-describe("definitionFromLegacyRules and assertValidDraft", () => {
-  it("expresses a flat rule list as capabilities plus leftovers", () => {
-    const draft = definitionFromLegacyRules({
-      rules: ["blog.post.read", "blog.post.operate", "blog.zzz.read"],
-      kind: "custom",
-      registry,
-    });
-    expect(draft.added).toEqual(["blog.respond"]);
-    expect(draft.extraRules).toEqual(["blog.zzz.read"]);
-  });
-
+describe("assertValidDraft", () => {
   it("throws BAD_REQUEST listing all issues", () => {
     const issues = validateDefinitionDraft({
       kind: "custom",

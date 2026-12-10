@@ -221,4 +221,4 @@ Applying one sets exactly those capabilities (plus their `requires`) on Anonymou
 
 ### Agents and the API
 
-`auth.getCapabilities` returns the registry grouped by feature with the presets and guest presets, `auth.previewRoleChange` is the dry run (issues, capability diff, affected users, warnings), and `auth.proposeRole` is the AI mutate tool that wraps it. `auth.createRole` and `auth.updateRole` (flat rule lists) are deprecated: the rule list is re-expressed as capabilities plus extra rules without changing what it grants.
+`auth.getCapabilities` returns the registry grouped by feature with the presets and guest presets, `auth.previewRoleChange` is the dry run (issues, capability diff, affected users, warnings), and `auth.proposeRole` is the AI mutate tool that wraps it. Roles are created and updated with `auth.createCustomRole` and `auth.updateCustomRole` only; the former flat-rule-list `createRole` and `updateRole` are removed.
