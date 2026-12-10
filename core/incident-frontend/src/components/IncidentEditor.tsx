@@ -42,9 +42,8 @@ import {
   SelectContent,
   SelectItem,
   FormError,
-  ConfirmationModal,
   SystemMultiSelect,
-  useUnsavedChanges,
+  useUnsavedChangesGuard,
 } from "@checkstack/ui";
 import {
   TeamOwnershipPicker,
@@ -147,7 +146,6 @@ export const IncidentEditor: React.FC<Props> = ({
   // Dirty tracking for the unsaved-changes guard. We snapshot the editor's
   // fields and compare against the live values; the snapshot is reset whenever
   // the dialog (re)opens for a given incident.
-  const [discardOpen, setDiscardOpen] = useState(false);
 
   // Mutations
   const createMutation = incidentClient.createIncident.useMutation({
@@ -177,7 +175,6 @@ export const IncidentEditor: React.FC<Props> = ({
   useEffect(() => {
     setTouched({});
     setSubmitAttempted(false);
-    setDiscardOpen(false);
     if (incident) {
       setTitle(incident.title);
       setDescription(incident.description ?? "");
@@ -241,38 +238,22 @@ export const IncidentEditor: React.FC<Props> = ({
     );
   })();
 
-  const { confirmDiscard, cancelDiscard, isBlocked } = useUnsavedChanges({
-    isDirty: isDirty && open,
+  const guard = useUnsavedChangesGuard({
+    dirty: isDirty && open,
+    prompt: {
+      title: "Discard changes?",
+      description:
+        "You have unsaved changes. Are you sure you want to discard them?",
+      confirmLabel: "Discard",
+      cancelLabel: "Keep editing",
+      variant: "warning",
+    },
   });
 
-  // Resolve a react-router-blocked navigation through the discard modal so the
-  // in-app guard and the close-button guard share one confirmation surface.
-  useEffect(() => {
-    if (isBlocked) setDiscardOpen(true);
-  }, [isBlocked]);
-
-  // Close the dialog, guarding against discarding unsaved edits. A dirty form
-  // opens the confirm modal instead of closing immediately.
-  const requestClose = () => {
-    if (isDirty) {
-      setDiscardOpen(true);
-      return;
-    }
-    onOpenChange(false);
-  };
-
-  const handleDiscardConfirm = () => {
-    setDiscardOpen(false);
-    if (isBlocked) {
-      confirmDiscard();
-      return;
-    }
-    onOpenChange(false);
-  };
-
-  const handleDiscardCancel = () => {
-    setDiscardOpen(false);
-    if (isBlocked) cancelDiscard();
+  // Close the dialog, guarding against discarding unsaved edits: a dirty form
+  // asks for confirmation first.
+  const requestClose = async () => {
+    if (await guard.confirmDiscard()) onOpenChange(false);
   };
 
   const handleSystemChange = (ids: string[]) => {
@@ -513,16 +494,6 @@ export const IncidentEditor: React.FC<Props> = ({
         </form>
       </DialogContent>
 
-      <ConfirmationModal
-        isOpen={discardOpen}
-        onClose={handleDiscardCancel}
-        onConfirm={handleDiscardConfirm}
-        title="Discard changes?"
-        message="You have unsaved changes. Are you sure you want to discard them?"
-        confirmText="Discard"
-        cancelText="Keep editing"
-        variant="warning"
-      />
     </Dialog>
   );
 };
