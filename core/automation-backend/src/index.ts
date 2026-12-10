@@ -113,9 +113,11 @@ import {
 import { validateTemplates } from "./validate-templates";
 import { builtinAutomationTemplates } from "./builtin-templates";
 import {
-  registerBuiltinTriggerConsumer,
+  runBuiltinTriggerTick,
   registerBuiltinTriggers,
+  type BuiltinTriggerTickPayload,
 } from "./builtin-triggers";
+import { builtinTriggerWorker } from "./jobs";
 import {
   createChangeDeriverRegistry,
   createChangeEmitter,
@@ -498,7 +500,10 @@ export default createBackendPlugin({
           aiAnalysisArtifactType as ArtifactTypeDefinition<unknown>,
           pluginMetadata,
         );
-        await registerBuiltinTriggerConsumer({ queueManager, logger });
+        env.registerWorker<BuiltinTriggerTickPayload>({
+          ...builtinTriggerWorker,
+          handler: (data) => runBuiltinTriggerTick({ data, logger }),
+        });
 
         // Register this plugin's AI tools (propose/update/delete) into the AI
         // registry via the extension point - owned here, not in ai-backend.

@@ -40,3 +40,16 @@ export const dispatchRunWorker = {
   retries: 3,
   names: { queue: "automation-dispatch", group: "automation-dispatch-run" },
 } satisfies WorkerSpec;
+
+/**
+ * Fires the built-in `time.cron` / `time.interval` / `time.template` triggers.
+ * The per-automation recurring schedules are dynamic and created by each
+ * trigger's `setup()` on this queue; this worker is the one consumer. The
+ * default naming already yields the historic queue `automation-builtin-triggers`
+ * and group `automation-builtin-triggers-worker`. No retries: a missed fire is
+ * preferable to a duplicate one.
+ */
+export const builtinTriggerWorker = {
+  id: "builtin-triggers",
+  retries: 0,
+} satisfies WorkerSpec;

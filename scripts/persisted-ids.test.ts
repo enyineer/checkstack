@@ -32,6 +32,7 @@ import { metricstreamMaintenanceJobs } from "../core/metricstream-backend/src/jo
 import { retentionJob } from "../core/healthcheck-backend/src/jobs";
 import { baselineAnalyzerJob } from "../core/anomaly-backend/src/jobs";
 import {
+  builtinTriggerWorker,
   delayResumeWorker,
   dispatchRunWorker,
   dwellFireWorker,
@@ -256,6 +257,14 @@ const EXPECTED_JOBS: ExpectedJob[] = [
     group: "automation-dispatch-run",
     jobId: "automation-dispatch",
     retries: 3,
+  },
+  {
+    pluginId: "automation",
+    spec: builtinTriggerWorker,
+    queue: "automation-builtin-triggers",
+    group: "automation-builtin-triggers-worker",
+    jobId: "automation-builtin-triggers",
+    retries: 0,
   },
   {
     pluginId: "gitops",
