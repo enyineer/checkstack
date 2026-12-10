@@ -122,12 +122,12 @@ test("a team member managing a check can open its editor and manage its anomaly 
     await createTeamAndOpen({ page, teamName: TEAM_NAME });
     await addMemberToOpenTeam({ page, member: MEMBER });
 
-    // Grant MANAGE on the check: pick the "Healthcheck" resource type (the
+    // Grant MANAGE on the check: pick the "Health check" resource type (the
     // health-check config type is humanized from its access-rule resource
     // "healthcheck"), then search + pick the check. A new grant defaults to
     // Manage (relation "editor").
     await page.getByRole("combobox", { name: "Resource type" }).click();
-    await page.getByRole("option", { name: "Healthcheck", exact: true }).click();
+    await page.getByRole("option", { name: "Health check", exact: true }).click();
     const resourceSearch = page.getByPlaceholder("Search resources by name");
     await resourceSearch.click();
     await resourceSearch.pressSequentially(CHECK, { delay: 30 });
