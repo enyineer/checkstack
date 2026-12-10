@@ -2,19 +2,29 @@ import { describe, expect, it } from "bun:test";
 import { sourceTitle, sourceTitles } from "./source-labels.logic";
 
 describe("sourceTitle", () => {
-  it("maps known source ids to readable titles", () => {
-    expect(sourceTitle({ sourceId: "slo" })).toBe("SLOs");
-    expect(sourceTitle({ sourceId: "status-page" })).toBe("Status pages");
+  it("uses the label the backend sent for the source", () => {
+    expect(
+      sourceTitle({
+        sourceId: "acme.widgets",
+        labels: { "acme.widgets": "Widgets" },
+      }),
+    ).toBe("Widgets");
   });
-  it("humanizes an unmapped id instead of printing it raw", () => {
-    expect(sourceTitle({ sourceId: "my-new_source" })).toBe("My new source");
+  it("humanizes the id when the backend sent no label", () => {
+    expect(sourceTitle({ sourceId: "my-new_source", labels: {} })).toBe(
+      "My new source",
+    );
+    expect(sourceTitle({ sourceId: "status-page" })).toBe("Status page");
   });
 });
 
 describe("sourceTitles", () => {
   it("joins titles in order", () => {
-    expect(sourceTitles({ sourceIds: ["incident", "healthcheck"] })).toBe(
-      "Incidents, Health checks",
-    );
+    expect(
+      sourceTitles({
+        sourceIds: ["incident", "healthcheck"],
+        labels: { incident: "Incidents", healthcheck: "Health checks" },
+      }),
+    ).toBe("Incidents, Health checks");
   });
 });
