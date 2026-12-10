@@ -1170,7 +1170,6 @@
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@module-federation/runtime": "2.7.0",
-        "@module-federation/vite": "1.16.15",
         "@orpc/client": "1.15.0",
         "@tailwindcss/container-queries": "^0.1.1",
         "@tanstack/react-query": "^5.100.14",
@@ -1186,6 +1185,7 @@
         "tailwind-merge": "^2.2.0",
         "tailwindcss": "^3.4.1",
         "tailwindcss-animate": "^1.0.7",
+        "zod": "^4.4.3",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -1196,7 +1196,6 @@
         "postcss": "^8.5.23",
         "rollup-plugin-visualizer": "^7.0.1",
         "vite": "^8.0.16",
-        "zod": "^4.4.3",
       },
     },
     "core/frontend-api": {
@@ -1220,8 +1219,16 @@
         "typescript": "^5.0.0",
       },
       "peerDependencies": {
+        "@module-federation/vite": "1.16.15",
+        "@vitejs/plugin-react": "^6.0.2",
         "react": "19.2.7",
+        "vite": "^8.0.16",
       },
+      "optionalPeers": [
+        "@module-federation/vite",
+        "@vitejs/plugin-react",
+        "vite",
+      ],
     },
     "core/gitops-backend": {
       "name": "@checkstack/gitops-backend",
@@ -2379,7 +2386,9 @@
         "checkstack-scripts": "./src/cli.ts",
       },
       "dependencies": {
+        "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
         "@opentui/core": "0.4.2",
         "@opentui/react": "0.4.2",
         "ansi-escapes": "^7.3.0",

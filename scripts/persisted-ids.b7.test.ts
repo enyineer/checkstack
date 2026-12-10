@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "bun:test";
-import { captureRegistrations } from "./lib/capture-registrations.ts";
+import { captureRegistrations } from "../core/scripts/src/doctor/capture-registrations.ts";
 import baseline from "./persisted-ids.b7.snapshot.json";
 import { createCatalogActions } from "../core/catalog-backend/src/automations";
 import { createDependencyActions } from "../core/dependency-backend/src/automations";

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { captureRegistrations } from "./lib/capture-registrations.ts";
+import { captureRegistrations } from "../core/scripts/src/doctor/capture-registrations.ts";
 import { captureBuiltins } from "./lib/capture-builtins.ts";
 import { auditConfigBounds } from "../core/backend-api/src/config-audit.ts";
 import baseline from "./registry-id-stability.snapshot.json";

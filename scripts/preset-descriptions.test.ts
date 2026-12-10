@@ -6,7 +6,7 @@ import {
   type CapabilityDefinition,
 } from "../core/common/src/index.ts";
 import { GUEST_ACCESS_PRESETS } from "../core/auth-common/src/guest-presets.ts";
-import { collectCapabilities } from "./check-capabilities.logic.ts";
+import { collectCapabilities } from "../core/scripts/src/doctor/capabilities.logic.ts";
 
 /**
  * The preset descriptions are shown to admins choosing a role, so every claim

@@ -194,10 +194,17 @@ export function auditIaPlacement({
   plugins,
   sentenceCaseAllowlist = DEFAULT_SENTENCE_CASE_ALLOWLIST,
   configPathAllowlist = [],
+  externalRouteIds = [],
 }: {
   plugins: readonly FrontendPlugin[];
   sentenceCaseAllowlist?: readonly string[];
   configPathAllowlist?: readonly string[];
+  /**
+   * Route ids registered by plugins OUTSIDE the audited set (the host app,
+   * another plugin), so a `parentRoute` naming one is not reported unknown.
+   * `checkstack-scripts doctor` audits one plugin at a time and passes these.
+   */
+  externalRouteIds?: Iterable<string>;
 }): IaGap[] {
   const gaps: IaGap[] = [];
   const registered: AppRoute[] = [];
@@ -217,7 +224,10 @@ export function auditIaPlacement({
     entries.push(...incoming);
   }
 
-  const knownRouteIds = new Set(registered.map((route) => route.id));
+  const knownRouteIds = new Set([
+    ...registered.map((route) => route.id),
+    ...externalRouteIds,
+  ]);
   const configAllowed = new Set(configPathAllowlist);
   for (const entry of entries) {
     gaps.push(

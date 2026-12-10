@@ -26,7 +26,9 @@
     "typecheck": "tsgo -b"
   },
   "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
     "@opentui/core": "0.4.2",
     "@opentui/react": "0.4.2",
     "ansi-escapes": "^7.3.0",

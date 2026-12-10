@@ -28,10 +28,12 @@ import {
   isContributedSettingsSection,
   isSettingsPageDescriptor,
   type ContributedSettingsSection,
-  qualifyResourceType,
-  type AccessRule,
   type SettingsPageDescriptor,
 } from "../core/common/src/index.ts";
+import {
+  deriveTeamScopableTypes as deriveTypes,
+  type LoadedModule,
+} from "../core/scripts/src/doctor/contracts.ts";
 import { auditManageCapabilities } from "../core/frontend-api/src/manage-capability-audit.ts";
 import { loadFrontendPlugins, scanFiles } from "./lib/load-frontend-plugins.ts";
 
@@ -70,73 +72,20 @@ async function loadSettingsPages(): Promise<{
   return { pages, contributions, errors };
 }
 
-/** Minimal shape of a proc's oRPC metadata we read (access + instanceAccess). */
-interface InstanceAccess {
-  by: string;
-  /** `parent` / `parentRecord`: the parent resource type. */
-  type?: string;
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null;
-}
-
-/** Read `proc["~orpc"].meta` without trusting the shape. */
-function procMeta(
-  proc: unknown,
-): { access?: AccessRule[]; instanceAccess?: InstanceAccess } | undefined {
-  if (!isRecord(proc)) return undefined;
-  const orpc = proc["~orpc"];
-  if (!isRecord(orpc)) return undefined;
-  const meta = orpc.meta;
-  if (!isRecord(meta)) return undefined;
-  const access = Array.isArray(meta.access)
-    ? (meta.access as AccessRule[])
-    : undefined;
-  const instanceAccess = isRecord(meta.instanceAccess)
-    ? (meta.instanceAccess as InstanceAccess)
-    : undefined;
-  return { access, instanceAccess };
-}
-
-/** A contract module export is a plain object whose values are procs. */
-function contractProcs(value: unknown): unknown[] {
-  if (!isRecord(value) || Array.isArray(value)) return [];
-  const procs = Object.values(value);
-  return procs.some((p) => procMeta(p)) ? procs : [];
-}
-
 async function deriveTeamScopableTypes(): Promise<{
   types: Set<string>;
   errors: string[];
 }> {
-  const types = new Set<string>();
+  const modules: LoadedModule[] = [];
   const errors: string[] = [];
   for (const file of await scanFiles(CONTRACT_GLOBS)) {
-    let mod: Record<string, unknown>;
     try {
-      mod = (await import(`../${file}`)) as Record<string, unknown>;
+      modules.push((await import(`../${file}`)) as LoadedModule);
     } catch (error) {
       errors.push(`${file}: ${(error as Error).message.split("\n")[0]}`);
-      continue;
-    }
-    for (const exported of Object.values(mod)) {
-      for (const proc of contractProcs(exported)) {
-        const meta = procMeta(proc);
-        const ia = meta?.instanceAccess;
-        if (!ia || ia.by === "global") continue;
-        if ((ia.by === "parent" || ia.by === "parentRecord") && ia.type) {
-          types.add(ia.type);
-          continue;
-        }
-        // id / listFilter / record / create / bulk / type: the OWN type of each rule.
-        for (const rule of meta?.access ?? []) {
-          types.add(qualifyResourceType(rule.pluginId, rule.resource));
-        }
-      }
     }
   }
-  return { types, errors };
+  return { types: deriveTypes({ modules }), errors };
 }
 
 interface PrintableGap {

@@ -13,6 +13,11 @@ export interface TemplateData {
   pluginBaseName: string;
   pluginNamePascal: string;
   pluginNameCamel: string;
+  /**
+   * The display name in sentence case ("Widget", "My widget"). The plugin's
+   * `title` in `definePluginMetadata` and the label of its listed page.
+   */
+  pluginTitle: string;
   pluginDescription: string;
   pluginId: string;
   pluginType: string;
@@ -200,11 +205,17 @@ export function prepareTemplateData({
   const pluginNameCamel =
     pluginNamePascal.charAt(0).toLowerCase() + pluginNamePascal.slice(1);
 
+  const pluginTitle = baseName
+    .split("-")
+    .map((word, index) => (index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+    .join(" ");
+
   return {
     pluginName,
     pluginBaseName: baseName,
     pluginNamePascal,
     pluginNameCamel,
+    pluginTitle,
     pluginDescription: description,
     pluginId: pluginName,
     pluginType,

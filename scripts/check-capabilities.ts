@@ -32,7 +32,7 @@ import {
   exitCodeFor,
   formatAudit,
   type LoadedModule,
-} from "./check-capabilities.logic.ts";
+} from "../core/scripts/src/doctor/capabilities.logic.ts";
 
 const CAPABILITY_GLOBS = [
   "core/*-common/src/capabilities.ts",

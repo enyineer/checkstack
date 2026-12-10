@@ -22,7 +22,7 @@ import {
   type SettingsPageDescriptor,
   type GatePrincipal,
 } from "../core/common/src/index.ts";
-import { collectCapabilities } from "./check-capabilities.logic.ts";
+import { collectCapabilities } from "../core/scripts/src/doctor/capabilities.logic.ts";
 import { secretsContract } from "../core/secrets-common/src/rpc-contract.ts";
 import { secretsResourceTypes } from "../core/secrets-common/src/access.ts";
 import { logstreamResourceTypes } from "../core/logstream-common/src/access.ts";

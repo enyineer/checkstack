@@ -413,7 +413,7 @@ instance.
 **`Plugin package.json failed install-time validation`**
 
 Add the missing field. The error lists the exact path
-(`checkstack.pluginId`, `description`, etc.). The validator is the same
+(`checkstack.type`, `description`, etc.). The validator is the same
 Zod schema the runtime install uses - see the
 [required fields table](/checkstack/developer-guide/architecture/plugin-distribution/#required-packagejson-fields).
 

@@ -1,9 +1,11 @@
 import {
   FrontendPlugin,
+  mfRemoteName,
   pluginRegistry,
+  remoteEntryFor,
 } from "@checkstack/frontend-api";
 import { loadRemote, registerRemotes } from "@module-federation/runtime";
-import { mfRemoteName, remoteEntryFor } from "./mf-remote";
+import { warnOnSharedVersionMismatch } from "./shared-version-check";
 
 /**
  * Register a runtime plugin as a Module Federation remote (manifest served by
@@ -12,23 +14,24 @@ import { mfRemoteName, remoteEntryFor } from "./mf-remote";
  * Router / QueryClient / framework-api instances, and injects the remote's CSS.
  */
 async function loadRemotePluginModule(packageName: string): Promise<unknown> {
-  const name = mfRemoteName(packageName);
-  registerRemotes([{ name, entry: remoteEntryFor(packageName) }]);
+  const name = mfRemoteName({ packageName });
+  registerRemotes([{ name, entry: remoteEntryFor({ packageName }) }]);
   return loadRemote(`${name}/plugin`);
 }
 
-function registerFromModule(mod: unknown, label: string): boolean {
-  if (typeof mod !== "object" || mod === null) return false;
+/** Registers the module's plugin; returns its id, or `undefined` when it exports none. */
+function registerFromModule(mod: unknown, label: string): string | undefined {
+  if (typeof mod !== "object" || mod === null) return undefined;
   const pluginExport = Object.values(mod as Record<string, unknown>).find(
     (exp): exp is FrontendPlugin => isFrontendPlugin(exp),
   );
   if (!pluginExport) {
     console.warn(`⚠️  No valid FrontendPlugin export found in ${label}`);
-    return false;
+    return undefined;
   }
   console.log(`🔌 Registering plugin: ${pluginExport.metadata.pluginId}`);
   pluginRegistry.register(pluginExport);
-  return true;
+  return pluginExport.metadata.pluginId;
 }
 
 /**
@@ -125,8 +128,11 @@ export async function loadRemotePlugins({
     console.log(`🔌 Loading remote plugin: ${plugin.name}`);
     try {
       const mod = await loadRemotePluginModule(plugin.name);
-      if (registerFromModule(mod, `remote plugin ${plugin.name}`)) {
+      const pluginId = registerFromModule(mod, `remote plugin ${plugin.name}`);
+      if (pluginId) {
         loaded.add(plugin.name);
+        // Fire and forget: diagnostics must not delay the next plugin.
+        void warnOnSharedVersionMismatch({ packageName: plugin.name, pluginId });
       }
     } catch (error) {
       console.error(`❌ Failed to load remote plugin ${plugin.name}:`, error);
@@ -185,7 +191,10 @@ export async function loadSinglePlugin(packageName: string): Promise<void> {
   console.log(`🔌 Loading single plugin: ${packageName}`);
   try {
     const mod = await loadRemotePluginModule(packageName);
-    registerFromModule(mod, packageName);
+    const pluginId = registerFromModule(mod, packageName);
+    if (pluginId) {
+      void warnOnSharedVersionMismatch({ packageName, pluginId });
+    }
   } catch (error) {
     console.error(`❌ Failed to load plugin ${packageName}:`, error);
     throw error;

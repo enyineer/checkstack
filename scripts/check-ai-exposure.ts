@@ -20,54 +20,16 @@ import { Glob } from "bun";
 import {
   auditContractAiExposure,
   type AiExposureGap,
-  type ProcedureMetadata,
 } from "../core/common/src/index.ts";
+import {
+  collectContractProcedures,
+  isAiExposable,
+} from "../core/scripts/src/doctor/contracts.ts";
 
 const CONTRACT_GLOBS = [
   "core/*-common/src/rpc-contract.ts",
   "plugins/*-common/src/rpc-contract.ts",
 ];
-
-type ProcMeta = Pick<ProcedureMetadata, "userType" | "ai" | "operationType">;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-/** Read `proc["~orpc"].meta` when it looks like a procedure's metadata. */
-function procMeta(proc: unknown): ProcMeta | undefined {
-  if (!isRecord(proc)) return undefined;
-  const orpc = proc["~orpc"];
-  if (!isRecord(orpc) || !isRecord(orpc.meta)) return undefined;
-  const meta = orpc.meta;
-  if (typeof meta.userType !== "string") return undefined;
-  return meta as unknown as ProcMeta;
-}
-
-/** Collect `key -> meta` for every procedure in a (possibly nested) contract. */
-function collectProcedures({
-  value,
-  prefix,
-  into,
-}: {
-  value: unknown;
-  prefix: string;
-  into: Map<string, ProcMeta>;
-}): void {
-  const meta = procMeta(value);
-  if (meta) {
-    into.set(prefix, meta);
-    return;
-  }
-  if (!isRecord(value) || Array.isArray(value)) return;
-  for (const [key, child] of Object.entries(value)) {
-    collectProcedures({
-      value: child,
-      prefix: prefix ? `${prefix}.${key}` : key,
-      into,
-    });
-  }
-}
 
 function pluginName(file: string): string {
   const match = /(?:core|plugins)\/([^/]+)\/src\//.exec(file);
@@ -94,30 +56,11 @@ async function main(): Promise<void> {
       importErrors.push(`${file}: ${(error as Error).message.split("\n")[0]}`);
       continue;
     }
-    const procedures = new Map<string, ProcMeta>();
-    // The same contract is often re-exported (e.g. inside a client definition);
-    // audit each procedure once, keyed by its metadata object identity.
-    const seen = new Set<ProcMeta>();
-    for (const [exportName, exported] of Object.entries(mod)) {
-      const found = new Map<string, ProcMeta>();
-      collectProcedures({ value: exported, prefix: "", into: found });
-      // Only treat the export as a contract when it holds named procedures.
-      for (const [key, meta] of found) {
-        if (key === "" || seen.has(meta)) continue;
-        seen.add(meta);
-        procedures.set(`${exportName}.${key}`, meta);
-      }
-    }
+    const procedures = collectContractProcedures({ module: mod });
     totalProcedures += procedures.size;
     const gaps = auditContractAiExposure({ procedures });
     for (const meta of procedures.values()) {
-      if (
-        meta.userType === "public" ||
-        meta.userType === "authenticated" ||
-        meta.userType === "user"
-      ) {
-        requiredProcedures++;
-      }
+      if (isAiExposable({ meta })) requiredProcedures++;
     }
     if (gaps.length > 0) gapsByPlugin.set(pluginName(file), gaps);
   }

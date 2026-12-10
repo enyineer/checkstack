@@ -41,7 +41,7 @@ a `checkstack` block. The platform's install pipeline validates this block
 | `author`                  | standard              | String (`"Jane <jane@example.com>"`) or object (`{ name, email?, url? }`).                  |
 | `license`                 | standard              | Any SPDX identifier (or `SEE LICENSE IN ...`).                                              |
 | `checkstack.type`         | Checkstack            | One of `"backend"`, `"frontend"`, `"common"`.                                                |
-| `checkstack.pluginId`     | Checkstack            | Stable runtime id (e.g. `"healthcheck-http"`). Must match `pluginId` in `plugin-metadata.ts`.|
+| `checkstack.pluginId`     | Checkstack            | Optional in your source. The code (`pluginId` in `plugin-metadata.ts`) is the source of truth: `plugin-pack` writes it into the packed `package.json`. If you do set it, `doctor` fails when it differs from the code. |
 
 ### Optional fields
 
@@ -63,8 +63,7 @@ A minimal valid package.json:
   "author": "ACME Corp",
   "license": "MIT",
   "checkstack": {
-    "type": "backend",
-    "pluginId": "widget"
+    "type": "backend"
   },
   "devDependencies": {
     "@checkstack/scripts": "^0.4.0"
@@ -79,7 +78,7 @@ The `pack` script is the single supported entrypoint. It calls the
 `checkstack-scripts` bin from the `@checkstack/scripts` devDependency (resolved
 from `node_modules/.bin`), so a committed script always runs the pinned version
 - not a cache-resolved "latest". Do not call `bun pm pack` directly -
-`plugin-pack` validates metadata before packing, catching issues at build time
+`plugin-pack` runs [`doctor`](/checkstack/developer-guide/tooling/plugin-doctor/) before packing, catching issues at build time
 instead of install time.
 
 ## The `plugin-pack` CLI
@@ -99,19 +98,21 @@ Options:
                      package.json#checkstack.bundle into a single outer
                      tarball with a bundle.json manifest.
   --out-dir <dir>    Output directory (default: ./dist)
-  --validate-only    Only validate metadata; do not pack.
+  --validate-only    Run doctor only; do not pack.
+  --skip-checks      Skip the typecheck and lint scripts (for CI that ran them).
   --cwd <dir>        Run as if invoked from <dir> (default: process.cwd())
   --help, -h         Show this message.
 ```
 
 ### What it does (in order)
 
-1. Reads `<cwd>/package.json` and validates it against
-   `installPackageMetadataSchema` - the same Zod schema the runtime install
-   pipeline uses. Failures are reported with the specific field path so you
-   know exactly what to fix.
-2. Runs `bun run typecheck` and `bun run lint` if those scripts exist.
-   Mirrors what CI does - catches type/lint regressions before packing.
+1. Runs [`doctor`](/checkstack/developer-guide/tooling/plugin-doctor/) on the
+   package (and, in bundle mode, every sibling). It validates `package.json`
+   against `installPackageMetadataSchema` - the same Zod schema the runtime
+   install pipeline uses - checks the entry points and the plugin id, and
+   audits the contract, routes and config schemas. Any finding stops the pack.
+2. Runs `bun run typecheck` and `bun run lint` if those scripts exist, for
+   every package of a bundle. Pass `--skip-checks` when CI already ran them.
 3. Resolves any `workspace:*` dependency ranges to concrete versions read
    from sibling `package.json`s. If you publish from a workspace, **never**
    ship `workspace:*` to npm - `plugin-pack` rewrites them at pack time and
@@ -161,7 +162,6 @@ Pick one package as the **primary** (typically `-backend`) and add a
   "version": "1.2.3",
   "checkstack": {
     "type": "backend",
-    "pluginId": "widget",
     "bundle": [
       "@my-org/widget-common",
       "@my-org/widget-frontend"
@@ -171,8 +171,8 @@ Pick one package as the **primary** (typically `-backend`) and add a
 ```
 
 Siblings should NOT carry `checkstack.bundle` - only the primary does.
-Siblings can still ship the same `pluginId` if they're part of the same
-logical plugin.
+Every sibling of one logical plugin resolves to the same plugin id from its
+code, so none of them needs to declare it.
 
 ### Versioning rule
 
@@ -356,14 +356,13 @@ won't accept it.
 
 ## CI-friendly metadata validation
 
-Lint your `package.json` against the install-time schema in your own CI,
-without pack:
+Run the same checks `plugin-pack` runs first, in your own CI, without packing:
 
 ```bash
 bunx @checkstack/scripts@latest plugin-pack --validate-only
 ```
 
-Returns non-zero on any schema violation with a per-field error list. We
+Returns non-zero on any finding, with a per-check list. We
 run this in our own publish script before each `bun publish` - 
 [`scripts/publish-packages.ts`](https://github.com/enyineer/checkstack/blob/main/scripts/publish-packages.ts)
 is a working reference if you want to mirror the pattern.

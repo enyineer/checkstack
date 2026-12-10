@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { defineAccessRule, defineCapabilities } from "../core/common/src/index.ts";
+import { defineAccessRule, defineCapabilities } from "@checkstack/common";
 import {
   auditCapabilities,
   collectCapabilities,
   collectQualifiedRuleIds,
   exitCodeFor,
   formatAudit,
-} from "./check-capabilities.logic.ts";
+} from "./capabilities.logic";
 
 const read = defineAccessRule({ pluginId: "w" }, { resource: "widget", level: "read", description: "See" });
 const manage = defineAccessRule({ pluginId: "w" }, { resource: "widget", level: "manage", description: "Change" });
