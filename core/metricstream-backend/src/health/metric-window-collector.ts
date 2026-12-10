@@ -196,6 +196,7 @@ const metricWindowConfigSchema = z.object({
     ),
   minDenominator: configNumber({ "x-hidden-when": HIDDEN_WITHOUT_DENOMINATOR })
     .min(0)
+    .max(1_000_000_000_000)
     .optional()
     .describe(
       "Skip the ratio while the denominator is below this value (e.g. 20 " +

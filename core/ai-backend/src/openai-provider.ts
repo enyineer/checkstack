@@ -57,19 +57,23 @@ function normalizeSpendCap(value: unknown): unknown {
 export const OpenAiCompatibleConnectionSchema = z.object({
   baseUrl: configString({})
     .url()
+    .max(2048)
     .default(OPENAI_COMPATIBLE_DEFAULT_BASE_URL)
     .describe("OpenAI-compatible base URL (e.g. https://api.openai.com/v1)"),
-  apiKey: secret({ id: "apiKey" }).describe("API key"),
+  apiKey: secret({ id: "apiKey" }).max(4096).describe("API key"),
   defaultModel: configString({})
     .min(1)
+    .max(200)
     .describe("Default model id (e.g. gpt-4o-mini)"),
   availableModels: z
-    .array(z.string().min(1))
+    .array(z.string().min(1).max(200).describe("Model id"))
+    .max(500)
     .optional()
     .describe("Optional allowlist of selectable model ids"),
   contextWindowTokens: configNumber({})
     .int()
-    .positive()
+    .min(1)
+    .max(100_000_000)
     .optional()
     .describe(
       "Model context window in tokens (e.g. 128000). When set, the chat compacts old turns before they overflow it. Blank uses a conservative default.",
@@ -92,13 +96,15 @@ export const OpenAiCompatibleConnectionSchema = z.object({
         .object({
           tokenBudget: configNumber({})
             .int()
-            .positive()
+            .min(1)
+            .max(1_000_000_000_000)
             .describe(
               "Max total tokens (input + output) per user per window before chat is refused",
             ),
           windowMinutes: configNumber({})
             .int()
-            .positive()
+            .min(1)
+            .max(525_600)
             .describe(
               "Rolling window length in minutes the token budget resets over",
             ),
