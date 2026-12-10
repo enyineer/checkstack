@@ -340,17 +340,17 @@ export default createBackendPlugin({
         advisoryLock,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(automationTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(automationTourContribution);
         // Opt-in anonymous usage reporting (see usage-reporting-backend).
         automationRunsCounter.current = env
           .getExtensionPoint(usageMetricsExtensionPoint)
-          .registerFeatureCounter({ name: "runs_started" });
+          .register({ kind: "counter", name: "runs_started" });
 
         const typedDb = database as SafeDatabase<typeof schema>;
 
         // GitOps `Automation` kind.
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-        kindRegistry.registerKind({
+        kindRegistry.register({
           apiVersion: CHECKSTACK_API_VERSION,
           kind: "Automation",
           specSchema: AutomationDefinitionSchema,
@@ -389,7 +389,7 @@ export default createBackendPlugin({
 
 
         // Report `${{ secrets.NAME }}` references to the secrets platform.
-        env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
+        env.getExtensionPoint(secretReferenceExtensionPoint).register(
           createAutomationSecretReferenceContributor({ db: typedDb }),
         );
 
@@ -519,12 +519,12 @@ export default createBackendPlugin({
         // registry via the extension point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildAutomationAiTools()) {
-          aiToolExt.registerTool(tool);
+          aiToolExt.register(tool);
         }
         // The automation-building playbook lives with the plugin that owns it.
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildAutomationGuidance()) {
-          aiGuidanceExt.contribute(section);
+          aiGuidanceExt.register(section);
         }
 
         // Flush the filters contributed before init; later ones apply directly.
@@ -616,20 +616,20 @@ export default createBackendPlugin({
         // run's system (gated on `automation.read` per automation) and a
         // "My tasks" item for the automation's managers.
         const triageRunReader = createAutomationRunReader({ db: typedDb });
-        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createAutomationTriageSource({
             reader: triageRunReader,
             notifier: triageRunNotifier,
           }),
         );
-        env.getExtensionPoint(triageTasksExtensionPoint).contribute(
+        env.getExtensionPoint(triageTasksExtensionPoint).register(
           createAutomationTaskSource({
             reader: triageRunReader,
             resolver: createSystemAccessResolver(rpcClient),
           }),
         );
 
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "list",

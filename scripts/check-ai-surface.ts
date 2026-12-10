@@ -286,7 +286,7 @@ function registerHandAuthored({
   }): void => {
     for (const tool of tools) {
       try {
-        toolExtensionPoint({ plugin: metadata }).registerTool(tool);
+        toolExtensionPoint({ plugin: metadata }).register(tool);
       } catch (error) {
         problems.push({
           kind: "registration",
@@ -390,9 +390,9 @@ async function findRegisteringPackages(): Promise<string[]> {
       if (!pkg || pkg === "ai-backend") continue;
       const text = await Bun.file(file).text();
       const registersTool =
-        text.includes("aiToolExtensionPoint") && text.includes("registerTool(");
+        text.includes("aiToolExtensionPoint") && text.includes("register(");
       const registersGuidance =
-        text.includes("aiGuidanceExtensionPoint") && text.includes("contribute(");
+        text.includes("aiGuidanceExtensionPoint") && text.includes("register(");
       if (registersTool || registersGuidance) found.add(pkg);
     }
   }

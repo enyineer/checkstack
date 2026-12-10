@@ -105,7 +105,7 @@ export default createBackendPlugin({
         sourceLifecycle,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(tracestreamTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(tracestreamTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.
         // ... with its wall-screen snapshot reader. SUMMARY ONLY (rates, error
         // ratios, latency, top operations): no trace id or span attribute reaches
@@ -128,7 +128,7 @@ export default createBackendPlugin({
           .register(tracestreamPushSourceType);
 
         // Settings > Organization > Telemetry (palette, findSettings).
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { sections: [tracestreamSettingsSection] },
         });
         // The runtime injects the plugin's schema-scoped db typed as
@@ -152,7 +152,7 @@ export default createBackendPlugin({
         });
         // Contribute streams with a recent signal-worthy event to triage
         // (Home + the AI `system.issues` tool), gated per stream id.
-        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createTracestreamTriageSource({ db, notifier: triageNotifier }),
         );
 
@@ -198,9 +198,9 @@ export default createBackendPlugin({
         // the implementation (dependency inversion - see dependencies.md).
         env
           .getExtensionPoint(satelliteCapabilityExtensionPoint)
-          .registerCapability(ingest.satelliteCapabilityHandler);
+          .register(ingest.satelliteCapabilityHandler);
 
-        telemetrySink.registerSink(
+        telemetrySink.register(
           createTracestreamTelemetrySink({
             resolveStream: async (id) => {
               const stream = await storage.streams.get({ id });

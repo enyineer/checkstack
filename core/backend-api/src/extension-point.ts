@@ -12,7 +12,7 @@ export interface ExtensionPoint<T> {
   id: string;
   /**
    * Set by {@link createSingleOwnerExtensionPoint}: exactly ONE plugin may
-   * contribute (a slot such as "the storage backend"); a second contributor
+   * register (a slot such as "the storage backend"); a second contributor
    * fails its plugin's boot naming both plugins.
    */
   singleContributor?: boolean;

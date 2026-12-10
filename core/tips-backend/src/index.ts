@@ -31,7 +31,7 @@ export default createBackendPlugin({
     // their own register(); the registry is static code-built config.
     const tourRegistry = createTourRegistry();
     env.registerExtensionPoint(tourChapterExtensionPoint, () => ({
-      registerChapters: (contribution) => tourRegistry.register(contribution),
+      register: (contribution) => tourRegistry.register(contribution),
     }));
     // The auth chapter ("Teams and access") is registered here, not by
     // auth-backend: tips-backend already depends on auth-backend (the
@@ -51,7 +51,7 @@ export default createBackendPlugin({
       init: async ({ database, rpc, rpcClientAsUser }) => {
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildTourGuidance()) {
-          aiGuidance.contribute(section);
+          aiGuidance.register(section);
         }
 
         const router = createTipsRouter(database, {
@@ -75,7 +75,7 @@ export default createBackendPlugin({
         });
         rpc.registerRouter(router, tipsContract);
         // Settings > Appearance > Tips: palette + command.findSettings.
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { sections: [tipsAppearanceSection] },
         });
       },

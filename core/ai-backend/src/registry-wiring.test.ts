@@ -27,7 +27,7 @@ describe("createRegistryExtensionPoints (end-to-end registration)", () => {
     const registry = createAiToolRegistry();
     const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
 
-    createTool({ plugin: definePluginMetadata({ pluginId: "automation" }) }).registerTool(handAuthoredTool());
+    createTool({ plugin: definePluginMetadata({ pluginId: "automation" }) }).register(handAuthoredTool());
 
     // Qualified to `automation.propose`, then normalized to the provider-safe
     // name set (the "." the provider rejects becomes "_").
@@ -41,7 +41,7 @@ describe("createRegistryExtensionPoints (end-to-end registration)", () => {
     const registry = createAiToolRegistry();
     const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
 
-    createTool({ plugin: definePluginMetadata({ pluginId: "different" }) }).registerTool({ ...handAuthoredTool(), name: "automation.propose" });
+    createTool({ plugin: definePluginMetadata({ pluginId: "different" }) }).register({ ...handAuthoredTool(), name: "automation.propose" });
 
     expect(registry.hasTool("automation_propose")).toBe(true);
     expect(registry.hasTool("different_automation_propose")).toBe(false);
@@ -52,7 +52,7 @@ describe("createRegistryExtensionPoints (end-to-end registration)", () => {
   test("every registered tool has a valid effect", () => {
     const registry = createAiToolRegistry();
     const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
-    createTool({ plugin: definePluginMetadata({ pluginId: "automation" }) }).registerTool(handAuthoredTool());
+    createTool({ plugin: definePluginMetadata({ pluginId: "automation" }) }).register(handAuthoredTool());
     for (const tool of registry.getTools()) {
       expect(AiToolEffectSchema.safeParse(tool.effect).success).toBe(true);
     }
@@ -64,7 +64,7 @@ describe("createGuidanceExtensionPoint", () => {
     const guidance = createGuidanceRegistry({ resolveName: (name) => name });
     const createPoint = createGuidanceExtensionPoint({ guidance });
 
-    createPoint({ plugin: definePluginMetadata({ pluginId: "healthcheck" }) }).contribute({ id: "onboarding", title: "Onboarding", body: "text", tools: [] });
+    createPoint({ plugin: definePluginMetadata({ pluginId: "healthcheck" }) }).register({ id: "onboarding", title: "Onboarding", body: "text", tools: [] });
 
     expect(guidance.getSections().map((s) => s.id)).toEqual([
       "healthcheck.onboarding",

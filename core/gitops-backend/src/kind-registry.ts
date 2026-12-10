@@ -172,7 +172,7 @@ export function createEntityKindRegistry() {
     "registerKind" | "registerKindExtension"
   > & {
     /** Register a kind; the owning plugin groups it on the kind's page. */
-    registerKind<TSpec>(
+    register<TSpec>(
       definition: EntityKindDefinition<TSpec>,
       pluginMetadata?: PluginMetadata,
     ): void;
@@ -206,7 +206,7 @@ export function createEntityKindRegistry() {
       apiVersion?: string;
     }) => KindDescription | undefined;
   } = {
-    registerKind<TSpec>(
+    register<TSpec>(
       definition: EntityKindDefinition<TSpec>,
       pluginMetadata?: PluginMetadata,
     ) {

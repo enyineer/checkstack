@@ -112,7 +112,7 @@ export default createBackendPlugin({
         env.registerService(connectionStoreRef, connectionStore);
 
         // Report `${{ secrets.NAME }}` references to the secrets platform.
-        env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
+        env.getExtensionPoint(secretReferenceExtensionPoint).register(
           createIntegrationSecretReferenceContributor({
             listRawConnectionConfigs: () =>
               connectionStore.listRawConnectionConfigs(),
@@ -127,7 +127,7 @@ export default createBackendPlugin({
         });
         rpc.registerRouter(router, integrationContract);
 
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [integrationSettingsPage] },
           commands: [
             {

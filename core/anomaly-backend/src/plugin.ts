@@ -87,11 +87,11 @@ export const plugin = createBackendPlugin({
       },
       init: async ({ db, logger, queueManager, cacheManager, rpc, signalService: rawSignalService, rpcClient, collectorRegistry }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(anomalyTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(anomalyTourContribution);
         // How to investigate and tune anomaly detection (discover -> read -> update).
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildAnomalyGuidance()) {
-          aiGuidance.contribute(section);
+          aiGuidance.register(section);
         }
 
         // Declare the notification subscription specs this plugin owns (the
@@ -99,8 +99,8 @@ export const plugin = createBackendPlugin({
         const subscriptionSpecs = env.getExtensionPoint(
           notificationSubscriptionExtensionPoint,
         );
-        subscriptionSpecs.registerSubscriptionSpec(anomalySystemSubscription);
-        subscriptionSpecs.registerSubscriptionSpec(anomalyGroupSubscription);
+        subscriptionSpecs.register(anomalySystemSubscription);
+        subscriptionSpecs.register(anomalyGroupSubscription);
 
         logger.debug("Initializing Anomaly Detection Backend...");
         const signalService = notifyingSignals(rawSignalService);
@@ -141,13 +141,13 @@ export const plugin = createBackendPlugin({
         // Contribute active anomalies to triage (Home + the AI
         // `system.issues` tool), read globally from shared Postgres. Triage
         // gates them on `anomaly_feed.read`.
-        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createAnomalyTriageSource({ service, notifier: triageNotifier }),
         );
 
         // System hub: active (confirmed, unsuppressed) anomalies of one
         // system; environment-scoped when the hub asks for one environment.
-        env.getExtensionPoint(systemHubExtensionPoint).contribute(
+        env.getExtensionPoint(systemHubExtensionPoint).register(
           createAnomalyHubContributor({
             listActiveAnomalies: ({ systemId, environmentId }) =>
               service.getAnomalies({

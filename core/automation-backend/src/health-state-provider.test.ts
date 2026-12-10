@@ -28,7 +28,7 @@ describe("AutomationHealthStateRegistry", () => {
   it("serves the contributed provider", async () => {
     const registry = new AutomationHealthStateRegistry();
     const provider = makeProvider();
-    registry.registerHealthStateProvider(provider);
+    registry.register(provider);
     expect(registry.current()).toBe(provider);
     await registry.current()?.getHealthState({ systemId: "s" });
     expect(provider.getHealthState).toHaveBeenCalledWith({ systemId: "s" });

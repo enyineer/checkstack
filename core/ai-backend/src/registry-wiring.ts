@@ -27,7 +27,7 @@ export function createRegistryExtensionPoints({
   const toolExtensionPoint: ExtensionPointFactory<AiToolExtensionPoint> = ({
     plugin,
   }) => ({
-    registerTool: (tool) => {
+    register: (tool) => {
       const qualifiedName = tool.name.includes(".")
         ? tool.name
         : `${plugin.pluginId}.${tool.name}`;
@@ -48,8 +48,8 @@ export function createGuidanceExtensionPoint({
   guidance: GuidanceRegistry;
 }): ExtensionPointFactory<AiGuidanceExtensionPoint> {
   return ({ plugin }) => ({
-    contribute: (section) => {
-      guidance.contribute({
+    register: (section) => {
+      guidance.register({
         ...section,
         id: section.id.includes(".")
           ? section.id

@@ -20,7 +20,7 @@ describe("usage metrics registry", () => {
     const counter = handleFor({
       registry,
       pluginId: meta.pluginId,
-    }).registerFeatureCounter({ name: "incidents_opened" });
+    }).register({ kind: "counter", name: "incidents_opened" });
     expect(() => counter.increment()).not.toThrow();
     const seen: Array<{ key: string; by: number }> = [];
     registry.attachSink((event) => seen.push(event));
@@ -37,7 +37,7 @@ describe("usage metrics registry", () => {
     const counter = handleFor({
       registry,
       pluginId: "ai",
-    }).registerFeatureCounter({ name: "tool_calls" });
+    }).register({ kind: "counter", name: "tool_calls" });
     const seen: string[] = [];
     registry.attachSink(({ key }) => seen.push(key));
     counter.increment({ label: "a user typed this sentence" });
@@ -51,7 +51,7 @@ describe("usage metrics registry", () => {
     const counter = handleFor({
       registry,
       pluginId: meta.pluginId,
-    }).registerFeatureCounter({ name: "x" });
+    }).register({ kind: "counter", name: "x" });
     registry.attachSink(() => {
       throw new Error("db down");
     });
@@ -61,8 +61,8 @@ describe("usage metrics registry", () => {
   it("prefixes sizes and gauges with the plugin id and rejects duplicates", () => {
     const registry = createUsageMetricsRegistry();
     const catalog = handleFor({ registry, pluginId: "catalog" });
-    catalog.registerSizeMetric({ key: "systems", collect: async () => 1 });
-    handleFor({ registry, pluginId: "healthcheck" }).registerFeatureGauge({
+    catalog.register({ kind: "size", key: "systems", collect: async () => 1 });
+    handleFor({ registry, pluginId: "healthcheck" }).register({ kind: "gauge",
       name: "by_strategy",
       collect: async () => ({}),
     });
@@ -71,7 +71,7 @@ describe("usage metrics registry", () => {
       "healthcheck.by_strategy",
     ]);
     expect(() =>
-      catalog.registerSizeMetric({ key: "systems", collect: async () => 1 }),
+      catalog.register({ kind: "size", key: "systems", collect: async () => 1 }),
     ).toThrow();
   });
 
@@ -81,29 +81,29 @@ describe("usage metrics registry", () => {
       handleFor({
         registry,
         pluginId: meta.pluginId,
-      }).registerSizeMetric({ key: "my systems!", collect: async () => 1 }),
+      }).register({ kind: "size", key: "my systems!", collect: async () => 1 }),
     ).toThrow();
   });
 
   it("records which labelled metrics fold third-party labels, and where", () => {
     const registry = createUsageMetricsRegistry();
     const ai = handleFor({ registry, pluginId: "ai" });
-    ai.registerFeatureCounter({
+    ai.register({ kind: "counter",
       name: "tool_calls",
       pluginScopedLabels: { foldInto: "third_party" },
     });
-    handleFor({ registry, pluginId: "healthcheck" }).registerFeatureGauge({
+    handleFor({ registry, pluginId: "healthcheck" }).register({ kind: "gauge",
       name: "by_strategy",
       collect: async () => ({}),
       pluginScopedLabels: { foldInto: "other" },
     });
-    ai.registerFeatureCounter({ name: "plain" });
+    ai.register({ kind: "counter", name: "plain" });
     expect(Object.fromEntries(registry.labelFolds())).toEqual({
       "ai.tool_calls": "third_party",
       "healthcheck.by_strategy": "other",
     });
     expect(() =>
-      ai.registerFeatureCounter({
+      ai.register({ kind: "counter",
         name: "bad",
         pluginScopedLabels: { foldInto: "not valid!" },
       }),

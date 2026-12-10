@@ -40,7 +40,7 @@ Register a `TriageIssueSource` through `triageIssuesExtensionPoint` from `@check
 ```ts
 import { triageIssuesExtensionPoint } from "@checkstack/triage-backend";
 
-env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+env.getExtensionPoint(triageIssuesExtensionPoint).register(
   {
     sourceId: "incident",
     kind: "incident",

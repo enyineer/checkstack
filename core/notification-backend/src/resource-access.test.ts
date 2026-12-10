@@ -159,11 +159,11 @@ describe("resource access registry", () => {
     const resolver = catalogLikeResolver([]);
     expect(() =>
       registry.extensionPoint({ plugin: { pluginId: "evil" } as never })
-        .registerResourceAccessResolver(resolver),
+        .register(resolver),
     ).toThrow(/not its own target type/);
     registry
       .extensionPoint({ plugin: { pluginId: "catalog" } as never })
-      .registerResourceAccessResolver(resolver);
+      .register(resolver);
     expect(registry.get("catalog.system")).toBe(resolver);
   });
 });

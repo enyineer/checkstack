@@ -81,8 +81,8 @@ export default createBackendPlugin({
     // afterPluginsReady. See capability-registry.ts.
     const capabilityRegistry = new SatelliteCapabilityRegistryImpl();
     env.registerExtensionPoint(satelliteCapabilityExtensionPoint, ({ plugin }) => ({
-      registerCapability: (handler) =>
-        capabilityRegistry.registerCapability({ handler, plugin }),
+      register: (handler) =>
+        capabilityRegistry.register({ handler, plugin }),
       notifyCapabilityConfigChanged: (input) =>
         capabilityRegistry.notifyCapabilityConfigChanged(input),
     }));
@@ -189,7 +189,7 @@ export default createBackendPlugin({
         // Register the "Satellites" navigation command in the command palette
         // so the sidebar destination is reachable from Cmd+K. Gated on manage
         // (the page is entirely manage-gated, mirroring the nav entry).
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [satelliteSettingsPage] },
           commands: [
             {

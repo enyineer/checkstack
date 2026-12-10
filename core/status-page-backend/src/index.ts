@@ -79,13 +79,12 @@ export default createBackendPlugin({
         cacheManager,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(statusPageTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(statusPageTourContribution);
         // Opt-in anonymous usage reporting: contribute bucketed sizes (see
         // usage-reporting-backend). Inert unless an admin opted in.
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
-        usageMetrics.registerSizeMetric(
-          {
+        usageMetrics.register({ kind: "size",
             key: "status_pages",
             collect: async () => {
               const [row] = await database
@@ -148,7 +147,7 @@ export default createBackendPlugin({
         // dependency flows status-page -> notification-backend (both platform).
         env
           .getExtensionPoint(notificationAudienceExtensionPoint)
-          .registerAudienceSink(
+          .register(
             {
               deliver: async (audienceEvent) => {
                 await subscriberService.notifyForSystems({
@@ -176,7 +175,7 @@ export default createBackendPlugin({
         });
         env
           .getExtensionPoint(publicHostResolverExtensionPoint)
-          .registerResolver(
+          .register(
             {
               resolve: async (host) => {
                 const found = await service.resolveByHost(host);
@@ -211,7 +210,7 @@ export default createBackendPlugin({
         // server-side by `getPublishedStatusPage` regardless.
         env
           .getExtensionPoint(publicPathExtensionPoint)
-          .registerPublicPath(
+          .register(
             { pathPrefix: `/${pluginMetadata.pluginId}/view` },
           );
 
@@ -246,7 +245,7 @@ export default createBackendPlugin({
 
         // Register the "Status pages" navigation command in the command
         // palette so the sidebar destination is reachable from Cmd+K.
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "list",

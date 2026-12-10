@@ -83,7 +83,7 @@ export default createBackendPlugin({
         // Register kinds from init, on the handle bound to this plugin.
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
 
-        kindRegistry.registerKind({
+        kindRegistry.register({
           apiVersion: CHECKSTACK_API_VERSION,
           kind: "System",
           specSchema: z.object({
@@ -123,7 +123,7 @@ export default createBackendPlugin({
 | `docs` | `KindDocs` | Self-documentation shown in the Kind registry, the docs and to AI agents (see [Documenting a kind](#documenting-a-kind)) |
 | `validate` | `(params) => KindSpecIssue[]` | Optional semantic checks that need live data; shared by sync and the validator |
 
-`registerKind(definition)` takes only the definition. The handle from `env.getExtensionPoint(entityKindExtensionPoint)` is bound to your plugin, so the registry groups kinds by the plugin's `title` and links each kind to its owner without you passing metadata.
+`register(definition)` takes only the definition. The handle from `env.getExtensionPoint(entityKindExtensionPoint)` is bound to your plugin, so the registry groups kinds by the plugin's `title` and links each kind to its owner without you passing metadata.
 
 ### Reconcile Parameters
 
@@ -401,7 +401,7 @@ export const widgetDocs: KindDocs = {
   notes: ["Gotchas worth knowing."],
 };
 
-kindRegistry.registerKind({
+kindRegistry.register({
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "Widget",
   specSchema,
@@ -464,7 +464,7 @@ Here is a complete real-world example showing how the catalog and healthcheck pl
 
 ```typescript
 // catalog-backend/src/index.ts
-kindRegistry.registerKind({
+kindRegistry.register({
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "System",
   specSchema: z.object({}),
@@ -489,7 +489,7 @@ kindRegistry.registerKind({
 
 ```typescript
 // healthcheck-backend/src/healthcheck-gitops-kinds.ts
-kindRegistry.registerKind({
+kindRegistry.register({
   apiVersion: CHECKSTACK_API_VERSION,
   kind: "Healthcheck",
   specSchema: z.object({
@@ -638,7 +638,7 @@ ready-to-copy YAML examples, see
 
 1. Verify your plugin is loaded (check Admin → Plugins)
 2. Ensure `entityKindExtensionPoint` is imported from `@checkstack/gitops-backend`
-3. Check that `registerKind()` is called in `init()` (calling `getExtensionPoint` in `register()` throws)
+3. Check that `register()` is called in `init()` (calling `getExtensionPoint` in `register()` throws)
 
 ### Extension Not Merging
 

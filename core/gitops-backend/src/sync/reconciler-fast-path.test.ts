@@ -43,7 +43,7 @@ describe("GitOps reconciler fast-path retry logic", () => {
 
     const kindRegistry = createEntityKindRegistry();
     const reconcileMock = mock(async () => ({ entityId: "new-id" }));
-    kindRegistry.registerKind({
+    kindRegistry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "TestKind",
       specSchema: z.object({}),
@@ -108,7 +108,7 @@ describe("GitOps reconciler fast-path retry logic", () => {
 
     const kindRegistry = createEntityKindRegistry();
     const reconcileMock = mock(async () => ({ entityId: "new-id" }));
-    kindRegistry.registerKind({
+    kindRegistry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "TestKind",
       specSchema: z.object({}),

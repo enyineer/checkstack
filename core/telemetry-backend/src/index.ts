@@ -95,7 +95,7 @@ export default createBackendPlugin({
     // extension points, so load order does not matter.
     const sinkRegistry = createTelemetrySinkRegistry();
     env.registerExtensionPoint(telemetrySinkExtensionPoint, ({ plugin }) => ({
-      registerSink: (contribution) => sinkRegistry.register(contribution, plugin),
+      register: (contribution) => sinkRegistry.register(contribution, plugin),
     }));
 
     const sourceRegistry = createTelemetrySourceRegistry();
@@ -182,7 +182,7 @@ export default createBackendPlugin({
       }) => {
         const { resolver: secretResolver, internal: internalSecrets } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(telemetryTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(telemetryTourContribution);
 
         // satellite-backend's capability registry (dependency inversion: telemetry,
         // a DOMAIN platform, CONTRIBUTES its pull handler; satellite-backend never
@@ -196,7 +196,7 @@ export default createBackendPlugin({
 
         const inheritance = resourceResolverRegistry.inheritance;
         // Settings > Organization > Telemetry (palette, findSettings).
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [telemetrySettingsPage] },
         });
         // The runtime injects the plugin's schema-scoped db typed generically;
@@ -226,7 +226,7 @@ export default createBackendPlugin({
         } });
 
         // Report `${{ secrets.NAME }}` references to the secrets platform.
-        env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
+        env.getExtensionPoint(secretReferenceExtensionPoint).register(
           createTelemetrySecretReferenceContributor({ db }),
         );
 

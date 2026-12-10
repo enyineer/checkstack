@@ -154,7 +154,7 @@ const instanceNamespace = parseInstanceNamespace(
 );
 
 pluginManager.registerExtensionPoint(publicPathExtensionPoint, () => ({
-  registerPublicPath: ({ pathPrefix }) => {
+  register: ({ pathPrefix }) => {
     if (!publicPathPrefixes.includes(pathPrefix)) {
       publicPathPrefixes.push(pathPrefix);
     }

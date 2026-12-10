@@ -112,8 +112,8 @@ import { notificationSubscriptionExtensionPoint } from "@checkstack/notification
 
 init: async () => {
   const specs = env.getExtensionPoint(notificationSubscriptionExtensionPoint);
-  specs.registerSubscriptionSpec(anomalySystemSubscription);
-  specs.registerSubscriptionSpec(anomalyGroupSubscription);
+  specs.register(anomalySystemSubscription);
+  specs.register(anomalyGroupSubscription);
 },
 ```
 
@@ -206,7 +206,7 @@ the same global-rule plus team-grant decision as its own read endpoints
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
 
 env.getExtensionPoint(notificationResourceAccessExtensionPoint)
-  .registerResourceAccessResolver(
+  .register(
     {
       targetTypeIds: ["my-plugin.widget"],
       // principal.accessRules is set on the request path and undefined at

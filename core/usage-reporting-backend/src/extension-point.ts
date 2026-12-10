@@ -58,15 +58,17 @@ export interface FeatureCounterDefinition {
  * - gauges and counters: usage level (an increment while off is a no-op).
  */
 export interface UsageMetricsExtensionPoint {
-  registerSizeMetric(definition: SizeMetricDefinition): void;
-  registerFeatureGauge(definition: FeatureGaugeDefinition): void;
-  /** Returns the handle to call `increment` on at runtime. */
-  registerFeatureCounter(definition: FeatureCounterDefinition): UsageCounter;
+  /** A size metric: the exact current count, bucketed by the platform. */
+  register(definition: { kind: "size" } & SizeMetricDefinition): void;
+  /** A gauge: current counts by id label, read when a report is built. */
+  register(definition: { kind: "gauge" } & FeatureGaugeDefinition): void;
+  /** A counter. Returns the handle to call `increment` on at runtime. */
+  register(definition: { kind: "counter" } & FeatureCounterDefinition): UsageCounter;
 }
 
 export const usageMetricsExtensionPoint =
   createExtensionPoint<UsageMetricsExtensionPoint>(
-    "usage-reporting.usageMetricsExtensionPoint",
+    "usage-reporting.metric",
   );
 
 export const LABEL_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_:.-]{0,63}$/;
@@ -126,21 +128,21 @@ export function createUsageMetricsRegistry() {
 
   const extensionPoint: ExtensionPointFactory<UsageMetricsExtensionPoint> = ({
     plugin: meta,
-  }) => ({
-    registerSizeMetric(definition) {
+  }) => {
+    const registerSize = (definition: SizeMetricDefinition): void => {
       const key = claim({ pluginId: meta.pluginId, name: definition.key, kind: "size" });
       if (sizes.has(key)) throw new Error(`size metric "${key}" is already registered`);
       sizes.set(key, { key, collect: definition.collect });
-    },
-    registerFeatureGauge(definition) {
+    };
+    const registerGauge = (definition: FeatureGaugeDefinition): void => {
       const prefix = claim({ pluginId: meta.pluginId, name: definition.name, kind: "gauge" });
       if (gauges.has(prefix)) throw new Error(`gauge "${prefix}" is already registered`);
       gauges.set(prefix, { prefix, collect: definition.collect });
       if (definition.pluginScopedLabels) {
         labelFolds.set(prefix, validFold({ fold: definition.pluginScopedLabels.foldInto }));
       }
-    },
-    registerFeatureCounter(definition) {
+    };
+    const registerCounter = (definition: FeatureCounterDefinition): UsageCounter => {
       const base = claim({ pluginId: meta.pluginId, name: definition.name, kind: "counter" });
       if (counterKeys.has(base)) throw new Error(`counter "${base}" is already registered`);
       counterKeys.add(base);
@@ -161,8 +163,30 @@ export function createUsageMetricsRegistry() {
           }
         },
       };
-    },
-  });
+    };
+    function register(definition: { kind: "size" } & SizeMetricDefinition): void;
+    function register(definition: { kind: "gauge" } & FeatureGaugeDefinition): void;
+    function register(definition: { kind: "counter" } & FeatureCounterDefinition): UsageCounter;
+    function register(
+      definition:
+        | ({ kind: "size" } & SizeMetricDefinition)
+        | ({ kind: "gauge" } & FeatureGaugeDefinition)
+        | ({ kind: "counter" } & FeatureCounterDefinition),
+    ): UsageCounter | void {
+      switch (definition.kind) {
+        case "size": {
+          return registerSize(definition);
+        }
+        case "gauge": {
+          return registerGauge(definition);
+        }
+        case "counter": {
+          return registerCounter(definition);
+        }
+      }
+    }
+    return { register };
+  };
 
   return {
     extensionPoint,

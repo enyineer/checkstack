@@ -828,7 +828,7 @@ describe("SatelliteWsHandler", () => {
       handlerDef: Partial<SatelliteCapabilityHandler> & { kind: string },
     ) {
       const registry = new SatelliteCapabilityRegistryImpl();
-      registry.registerCapability({
+      registry.register({
         handler: handlerDef,
         plugin: { pluginId: "test" } as never,
       });

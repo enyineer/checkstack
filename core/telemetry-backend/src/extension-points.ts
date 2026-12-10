@@ -166,7 +166,7 @@ export function createTelemetrySinkRegistry(): TelemetrySinkRegistry {
 
 /** Extension point: a signal-owning plugin contributes its sink. */
 export interface TelemetrySinkExtensionPoint {
-  registerSink(contribution: TelemetrySinkContribution): void;
+  register(contribution: TelemetrySinkContribution): void;
 }
 
 export const telemetrySinkExtensionPoint =
@@ -498,7 +498,7 @@ export type TelemetryDeriveDispatch = (input: {
  * sources over its signal - the seam is opt-in per signal.
  */
 export interface TelemetryDeriveTapExtensionPoint {
-  connectTap(input: {
+  register(input: {
     /** The signal whose flushed batches the caller will dispatch. */
     signal: TelemetrySignal;
     onReady(dispatch: TelemetryDeriveDispatch): void;

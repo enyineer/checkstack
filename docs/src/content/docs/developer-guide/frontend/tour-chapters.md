@@ -158,7 +158,7 @@ import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { incidentTourContribution } from "@checkstack/incident-common";
 
 register(env) {
-  env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(incidentTourContribution);
+  env.getExtensionPoint(tourChapterExtensionPoint).register(incidentTourContribution);
   // ...
 }
 ```

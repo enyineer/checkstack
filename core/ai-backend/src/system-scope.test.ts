@@ -16,7 +16,7 @@ describe("AiSystemScopeRegistry", () => {
 
   it("returns the contributed rule per action", () => {
     const registry = new AiSystemScopeRegistry();
-    registry.registerSystemScope(scope);
+    registry.register(scope);
     expect(registry.ruleFor({ action: "read" })).toBe(scope.read);
     expect(registry.ruleFor({ action: "manage" })).toBe(scope.manage);
   });

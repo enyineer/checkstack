@@ -106,7 +106,7 @@ export default createBackendPlugin({
       }) => {
         logger.debug("🔧 Initializing Dependency Backend...");
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(dependencyTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(dependencyTourContribution);
         // ─── Automation Platform: triggers + artifact type ─────────────────
         const automationTriggers = env.getExtensionPoint(
           automationTriggerExtensionPoint,
@@ -189,7 +189,7 @@ export default createBackendPlugin({
         // `system.issues` tool): one issue per affected upstream, evaluated
         // globally from the shared `dependencies` table (identical on every
         // pod). Triage gates them on `dependency.read`.
-        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createDependencyTriageSource({
             service,
             warningService,
@@ -203,7 +203,7 @@ export default createBackendPlugin({
         // System hub: who depends on this system, transitively, and how they
         // are doing. Names and statuses are trusted lookups for the walked ids
         // only; the contributor filters them to the caller's readable systems.
-        env.getExtensionPoint(systemHubExtensionPoint).contribute(
+        env.getExtensionPoint(systemHubExtensionPoint).register(
           createDependencyHubContributor({
             db: database as SafeDatabase<typeof schema>,
             resolveNames: async (systemIds) => {
@@ -233,7 +233,7 @@ export default createBackendPlugin({
 
         // Register the "Dependency map" navigation command in the command
         // palette so the sidebar destination is reachable from Cmd+K.
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "map",

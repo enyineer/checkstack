@@ -61,9 +61,9 @@ describe("resolveRequestHost", () => {
 describe("createPublicHostRegistry", () => {
   it("returns the first matching resolver's result", async () => {
     const reg = createPublicHostRegistry();
-    reg.extensionPoint.registerResolver(
+    reg.extensionPoint.register(
       { resolve: async () => null });
-    reg.extensionPoint.registerResolver(
+    reg.extensionPoint.register(
       { resolve: async (h) => (h === "status.acme.com" ? match("acme") : null) },
     );
     expect(await reg.resolve("status.acme.com")).toEqual(match("acme"));
@@ -74,7 +74,7 @@ describe("createPublicHostRegistry", () => {
     let t = 1000;
     const resolve = mock(async () => match("acme"));
     const reg = createPublicHostRegistry({ ttlMs: 100, now: () => t });
-    reg.extensionPoint.registerResolver({ resolve });
+    reg.extensionPoint.register({ resolve });
 
     await reg.resolve("status.acme.com");
     await reg.resolve("status.acme.com");
@@ -85,7 +85,7 @@ describe("createPublicHostRegistry", () => {
     let t = 1000;
     const resolve = mock(async () => null);
     const reg = createPublicHostRegistry({ ttlMs: 100, now: () => t });
-    reg.extensionPoint.registerResolver({ resolve });
+    reg.extensionPoint.register({ resolve });
 
     await reg.resolve("evil.example.com");
     await reg.resolve("evil.example.com");
@@ -96,7 +96,7 @@ describe("createPublicHostRegistry", () => {
     let t = 1000;
     const resolve = mock(async () => match("acme"));
     const reg = createPublicHostRegistry({ ttlMs: 100, now: () => t });
-    reg.extensionPoint.registerResolver({ resolve });
+    reg.extensionPoint.register({ resolve });
 
     await reg.resolve("status.acme.com");
     t += 150;
@@ -109,7 +109,7 @@ describe("createPublicHostRegistry", () => {
       () => new Promise<PublicHostMatch | null>((r) => setTimeout(() => r(match("acme")), 5)),
     );
     const reg = createPublicHostRegistry();
-    reg.extensionPoint.registerResolver({ resolve });
+    reg.extensionPoint.register({ resolve });
 
     const [a, b] = await Promise.all([
       reg.resolve("status.acme.com"),
@@ -122,13 +122,13 @@ describe("createPublicHostRegistry", () => {
 
   it("skips a throwing resolver and tries the next", async () => {
     const reg = createPublicHostRegistry();
-    reg.extensionPoint.registerResolver(
+    reg.extensionPoint.register(
       {
         resolve: async () => {
           throw new Error("boom");
         },
       });
-    reg.extensionPoint.registerResolver(
+    reg.extensionPoint.register(
       { resolve: async () => match("acme") });
     expect(await reg.resolve("status.acme.com")).toEqual(match("acme"));
   });
@@ -138,7 +138,7 @@ describe("createPublicHostRegistry", () => {
       h === "a.com" ? match("a") : null,
     );
     const reg = createPublicHostRegistry({ ttlMs: 10_000, maxEntries: 2 });
-    reg.extensionPoint.registerResolver({ resolve });
+    reg.extensionPoint.register({ resolve });
 
     await reg.resolve("a.com"); // oldest
     await reg.resolve("b.com");
@@ -152,7 +152,7 @@ describe("createPublicHostRegistry", () => {
     let t = 1000;
     const resolve = mock(async () => match("acme"));
     const reg = createPublicHostRegistry({ ttlMs: 10_000, now: () => t });
-    reg.extensionPoint.registerResolver({ resolve });
+    reg.extensionPoint.register({ resolve });
 
     await reg.resolve("status.acme.com");
     reg.invalidate("status.acme.com");

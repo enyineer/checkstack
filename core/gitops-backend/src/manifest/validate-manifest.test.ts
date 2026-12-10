@@ -49,7 +49,7 @@ spec:
 function buildRegistry({ badDocs = false }: { badDocs?: boolean } = {}) {
   const registry = createEntityKindRegistry();
   const noop = async () => ({ entityId: "x" });
-  registry.registerKind(
+  registry.register(
     {
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "Owner",
@@ -70,7 +70,7 @@ function buildRegistry({ badDocs = false }: { badDocs?: boolean } = {}) {
     },
     pluginMetadata,
   );
-  registry.registerKind(
+  registry.register(
     {
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "Widget",
@@ -291,7 +291,7 @@ describe("zod issue formatting", () => {
 describe("runKindValidation", () => {
   it("turns a throwing hook into an issue", async () => {
     const registry = createEntityKindRegistry();
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "Boom",
       specSchema: z.object({}),
@@ -367,7 +367,7 @@ describe("AI projections and guidance", () => {
 describe("validateManifest completeness and lines", () => {
   const probeRegistry = () => {
     const registry = createEntityKindRegistry();
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "Probe",
       specSchema: z.object({

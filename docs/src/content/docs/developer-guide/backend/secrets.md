@@ -335,7 +335,7 @@ import {
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend";
 
-env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
+env.getExtensionPoint(secretReferenceExtensionPoint).register(
   {
     sourceId: "automation",
     kindLabel: "Automation",

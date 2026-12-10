@@ -500,16 +500,15 @@ export default createBackendPlugin({
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
         // Role design for agents: the propose tool (dry run + apply) and its guide.
-        env.getExtensionPoint(aiToolExtensionPoint).registerTool(
+        env.getExtensionPoint(aiToolExtensionPoint).register(
           createProposeRoleTool(),
         );
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildAuthGuidance()) {
-          aiGuidance.contribute(section);
+          aiGuidance.register(section);
         }
 
-        usageMetrics.registerSizeMetric(
-          {
+        usageMetrics.register({ kind: "size",
             key: "users",
             collect: async () => {
               const [row] = await database
@@ -519,8 +518,7 @@ export default createBackendPlugin({
             },
           },
         );
-        usageMetrics.registerSizeMetric(
-          {
+        usageMetrics.register({ kind: "size",
             key: "teams",
             collect: async () => {
               const [row] = await database
@@ -1097,7 +1095,7 @@ export default createBackendPlugin({
         // Note: Admin user seeding removed - handled via onboarding flow
 
         // Register command palette commands
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           // Auth settings pages (palette + command.findSettings).
           settings: {
             pages: [

@@ -244,7 +244,7 @@ export default createBackendPlugin({
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env
           .getExtensionPoint(tourChapterExtensionPoint)
-          .registerChapters(notificationTourContribution);
+          .register(notificationTourContribution);
 
         // Late-bound hook sink. `afterPluginsReady` populates it once
         // `emitHook` is available; the router reads it lazily on every
@@ -368,7 +368,7 @@ export default createBackendPlugin({
 
         const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildNotificationGuidance()) {
-          guidance.contribute(section);
+          guidance.register(section);
         }
 
         // Register OAuth callback handler for strategy OAuth flows
@@ -388,7 +388,7 @@ export default createBackendPlugin({
         // Settings > Notifications and Settings > Notification routing
         // (palette results + command.findSettings, gated by the descriptors),
         // plus the "Notification settings" navigation command.
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: {
             pages: [notificationsSettingsPage, notificationRoutingSettingsPage],
           },

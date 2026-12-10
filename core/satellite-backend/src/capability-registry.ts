@@ -80,7 +80,7 @@ export interface SatelliteCapabilityHandler {
  * changes (e.g. a scrape-target CRUD mutation).
  */
 export interface SatelliteCapabilityRegistry {
-  registerCapability(handler: SatelliteCapabilityHandler): void;
+  register(handler: SatelliteCapabilityHandler): void;
   /**
    * Ask the core to rebuild + push `capability_config` for `kind` to the given
    * satellite (or to all connected satellites when `satelliteId` is omitted).
@@ -119,7 +119,7 @@ export class SatelliteCapabilityRegistryImpl
 
   constructor(private readonly logger?: Logger) {}
 
-  registerCapability({
+  register({
     handler,
     plugin,
   }: {

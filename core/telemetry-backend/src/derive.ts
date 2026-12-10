@@ -107,7 +107,7 @@ interface DeriveEntry {
 export interface DeriveDispatcher {
   /**
    * Build the dispatch bound to one input signal. Pass this to the derive tap
-   * point's `activate(...)` so a sink-owning plugin's `connectTap({ signal })`
+   * point's `activate(...)` so a sink-owning plugin's `register({ signal })`
    * receives its signal-bound {@link TelemetryDeriveDispatch}.
    */
   dispatchForSignal(signal: TelemetrySignal): TelemetryDeriveDispatch;
@@ -136,7 +136,7 @@ export function createDeriveTapPoint(): {
 
   return {
     point: {
-      connectTap({ signal, onReady }) {
+      register({ signal, onReady }) {
         if (resolveDispatch) {
           onReady(resolveDispatch(signal));
           return;

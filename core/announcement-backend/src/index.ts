@@ -65,7 +65,7 @@ export default createBackendPlugin({
         rpc.registerRouter(router, announcementContract);
 
         // Register commands in the command palette
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [announcementSettingsPage] },
           commands: [
             {

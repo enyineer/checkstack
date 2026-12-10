@@ -70,7 +70,7 @@ function setup({
   const executed: Array<{ userId: string; params: unknown; clientUser: string }> = [];
   acknowledgeActions.extensionPoint({
     plugin: { pluginId: "triage" } as never,
-  }).registerAction({
+  }).register({
       id: "triage.acknowledge",
       paramsSchema: z.object({ systemIds: z.array(z.string()).min(1) }),
       execute: async ({ params, userId, rpcClient }) => {

@@ -35,7 +35,7 @@ export function registerSatellitePullCapability({
   secretResolver: SecretResolverService;
   logger: Logger;
 }): void {
-  registry.registerCapability(
+  registry.register(
     createTelemetryPullCapabilityHandler({
       db,
       sourceRegistry,

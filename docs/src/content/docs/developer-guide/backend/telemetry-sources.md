@@ -237,7 +237,7 @@ A derive source can only consume a signal whose owning plugin connects a tap. Th
 
 ```ts
 export interface TelemetryDeriveTapExtensionPoint {
-  connectTap(
+  register(
     input: {
       /** The signal whose flushed batches the caller will dispatch. */
       signal: TelemetrySignal;
@@ -260,7 +260,7 @@ Call `connectTap` in `register()` or `init()`, keep the dispatch function in a h
 
 ```ts
 const deriveTap = createLogDeriveTap();
-env.getExtensionPoint(telemetryDeriveTapExtensionPoint).connectTap(
+env.getExtensionPoint(telemetryDeriveTapExtensionPoint).register(
   { signal: "logs", onReady: (dispatch) => deriveTap.connect(dispatch) },
   pluginMetadata,
 );
@@ -283,7 +283,7 @@ The two satellite-capable pull types below are the reference implementations for
 ```ts
 import { telemetrySinkExtensionPoint } from "@checkstack/telemetry-backend";
 
-env.getExtensionPoint(telemetrySinkExtensionPoint).registerSink(
+env.getExtensionPoint(telemetrySinkExtensionPoint).register(
   {
     signal: "logs",
     // Required: the qualified ReBAC type of this signal's streams. The

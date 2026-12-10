@@ -55,7 +55,7 @@ Register a purpose-built tool through `aiToolExtensionPoint.registerTool` when t
 import { aiToolExtensionPoint } from "@checkstack/ai-backend";
 import { z } from "zod";
 
-env.getExtensionPoint(aiToolExtensionPoint).registerTool(
+env.getExtensionPoint(aiToolExtensionPoint).register(
   {
     name: "incident.summarize",
     description: "Summarize open incidents for a system.",
@@ -139,7 +139,7 @@ const { output, modelOutput } = await executeTool({
 ## Guidance sections
 
 ```ts
-env.getExtensionPoint(aiGuidanceExtensionPoint).contribute({
+env.getExtensionPoint(aiGuidanceExtensionPoint).register({
   id: "incidents",
   title: "Working with incidents",
   body: "Resolve the system with {{tool:catalog.listSystems}} before filing an incident.",

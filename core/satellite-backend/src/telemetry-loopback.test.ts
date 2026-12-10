@@ -61,7 +61,7 @@ function makeLoopback(
   };
 
   const coreRegistry = new SatelliteCapabilityRegistryImpl();
-  coreRegistry.registerCapability({
+  coreRegistry.register({
     handler: handlerDef,
     plugin: { pluginId: "test" } as never,
   });

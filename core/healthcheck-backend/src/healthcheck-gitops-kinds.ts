@@ -214,7 +214,7 @@ type SystemHealthcheckExtension = z.infer<
  * Build the ``kind: Healthcheck`` definition.
  *
  * Exported for isolated unit testing — the register() phase calls this
- * and passes the result to `kindRegistry.registerKind()`.
+ * and passes the result to `kindRegistry.register()`.
  */
 export function buildHealthcheckKind(
   deps: HealthcheckGitOpsKindsDeps,
@@ -687,7 +687,7 @@ export function registerHealthcheckGitOpsKinds({
 }: HealthcheckGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKind(buildHealthcheckKind(deps));
+  kindRegistry.register(buildHealthcheckKind(deps));
   kindRegistry.registerKindExtension(
     buildSystemHealthcheckExtension(deps),
   );

@@ -22,7 +22,7 @@ function createCapturingKindRegistry() {
   return {
     providers,
     registry: {
-      registerKind: () => {
+      register: () => {
         throw new Error("registerKind should not be called by docs");
       },
       registerKindExtension: () => {

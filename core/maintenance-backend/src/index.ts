@@ -122,7 +122,7 @@ export default createBackendPlugin({
         cacheManager,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(maintenanceTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(maintenanceTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
           widgetId: "maintenance.dashboard.upcoming",
@@ -177,8 +177,8 @@ export default createBackendPlugin({
         const subscriptionSpecs = env.getExtensionPoint(
           notificationSubscriptionExtensionPoint,
         );
-        subscriptionSpecs.registerSubscriptionSpec(maintenanceSystemSubscription);
-        subscriptionSpecs.registerSubscriptionSpec(maintenanceGroupSubscription);
+        subscriptionSpecs.register(maintenanceSystemSubscription);
+        subscriptionSpecs.register(maintenanceGroupSubscription);
 
         logger.debug("🔧 Initializing Maintenance Backend...");
 
@@ -273,7 +273,7 @@ export default createBackendPlugin({
         // point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildMaintenanceAiTools()) {
-          aiToolExt.registerTool(tool);
+          aiToolExt.register(tool);
         }
 
         // Contribute in-progress maintenance windows to triage (Home + the AI
@@ -281,18 +281,18 @@ export default createBackendPlugin({
         // tables with the SAME deriver the dashboard filler uses; triage gates
         // them on `maintenance.read` and marks the system's failing checks as
         // expected during the window.
-        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createMaintenanceTriageSource({
             service: maintenanceService,
             notifier: triageNotifier,
           }),
         );
         // The wall screen: hatched buckets and "Maintenance in 2 h".
-        env.getExtensionPoint(triageTimelineExtensionPoint).contribute(
+        env.getExtensionPoint(triageTimelineExtensionPoint).register(
           createMaintenanceTimelineProvider({ service: maintenanceService }),
         );
         // "My tasks": windows starting within 24 h, for their managers.
-        env.getExtensionPoint(triageTasksExtensionPoint).contribute(
+        env.getExtensionPoint(triageTasksExtensionPoint).register(
           createMaintenanceTaskSource({
             service: maintenanceService,
             resolver: createSystemAccessResolver(rpcClient),
@@ -301,7 +301,7 @@ export default createBackendPlugin({
 
         // System hub: scheduled/running windows + maintenance activity for
         // one system, through the same cached per-system read as the API.
-        env.getExtensionPoint(systemHubExtensionPoint).contribute(
+        env.getExtensionPoint(systemHubExtensionPoint).register(
           createMaintenanceHubContributor({
             db: typedDb,
             getMaintenancesForSystem: (systemId) =>
@@ -312,7 +312,7 @@ export default createBackendPlugin({
         );
 
         // Register "Create maintenance" command in the command palette
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "create",

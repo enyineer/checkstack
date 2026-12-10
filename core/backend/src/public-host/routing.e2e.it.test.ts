@@ -32,7 +32,7 @@ let base: string;
 
 beforeAll(() => {
   const registry = createPublicHostRegistry();
-  registry.extensionPoint.registerResolver(
+  registry.extensionPoint.register(
     { resolve: async (host) => (host === PUBLIC ? MATCH : null) });
 
   // Mirrors core/backend's matchPublicHost: honors X-Forwarded-Host (so a

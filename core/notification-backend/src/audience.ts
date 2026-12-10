@@ -50,7 +50,7 @@ export interface NotificationAudienceSink {
 }
 
 export interface NotificationAudienceExtensionPoint {
-  registerAudienceSink(sink: NotificationAudienceSink): void;
+  register(sink: NotificationAudienceSink): void;
 }
 
 export interface NotificationAudienceRegistry {
@@ -64,7 +64,7 @@ export function createNotificationAudienceRegistry(): NotificationAudienceRegist
   const sinks: NotificationAudienceSink[] = [];
   return {
     extensionPoint: {
-      registerAudienceSink: (sink) => {
+      register: (sink) => {
         sinks.push(sink);
       },
     },
@@ -74,5 +74,5 @@ export function createNotificationAudienceRegistry(): NotificationAudienceRegist
 
 export const notificationAudienceExtensionPoint =
   createExtensionPoint<NotificationAudienceExtensionPoint>(
-    "notification.audienceExtensionPoint",
+    "notification.audience",
   );

@@ -168,7 +168,7 @@ import { automationActionExtensionPoint } from "@checkstack/automation-backend";
 import { Versioned } from "@checkstack/backend-api";
 
 const actions = env.getExtensionPoint(automationActionExtensionPoint);
-actions.registerAction(
+actions.register(
   {
     id: "create_issue",
     displayName: "Create Jira issue",

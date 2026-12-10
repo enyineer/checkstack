@@ -124,7 +124,7 @@ export default createBackendPlugin({
       }) => {
         const { resolver: secretResolver, internal: internalSecrets } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(metricstreamTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(metricstreamTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.
         // ... with its wall-screen snapshot reader, so a dashboard wall link can show it.
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
@@ -135,7 +135,7 @@ export default createBackendPlugin({
         // How to build a metric health check well (ratios, the no-data trap).
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildMetricstreamGuidance()) {
-          aiGuidance.contribute(section);
+          aiGuidance.register(section);
         }
 
         // Satellite capability contribution (dependency inversion: metricstream, a
@@ -161,7 +161,7 @@ export default createBackendPlugin({
         const telemetrySink = env.getExtensionPoint(telemetrySinkExtensionPoint);
 
         // Settings > Organization > Telemetry (palette, findSettings).
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { sections: [metricstreamSettingsSection] },
         });
         // The runtime injects the plugin's schema-scoped db typed as
@@ -185,7 +185,7 @@ export default createBackendPlugin({
         });
         // Contribute streams with a recent signal-worthy event to triage
         // (Home + the AI `system.issues` tool), gated per stream id.
-        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createMetricstreamTriageSource({ db, notifier: triageNotifier }),
         );
 
@@ -263,7 +263,7 @@ export default createBackendPlugin({
         // uniformly). Existence + display name resolve straight off the streams
         // table (the push path relies on the source token instead; there is no
         // shared "get stream by id" helper to reuse).
-        telemetrySink.registerSink(
+        telemetrySink.register(
           createMetricstreamTelemetrySink({
             resolveStream: async (streamId) => {
               const [row] = await db

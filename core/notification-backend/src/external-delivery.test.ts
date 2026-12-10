@@ -108,7 +108,7 @@ function harness({
   const acknowledgeActions = createAcknowledgeActionRegistry();
   acknowledgeActions.extensionPoint({
     plugin: { pluginId: "triage" } as never,
-  }).registerAction({
+  }).register({
       id: "triage.acknowledge",
       label: "Acknowledge",
       paramsSchema: z.object({ systemIds: z.array(z.string()).min(1) }),

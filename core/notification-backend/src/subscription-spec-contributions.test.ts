@@ -34,7 +34,7 @@ const handle = ({ pluginId }: { pluginId: string }) => {
 describe("subscription spec contributions", () => {
   it("holds specs until the platform flushes them, then persists them", async () => {
     const { contributions, point } = handle({ pluginId: "demo" });
-    point.registerSubscriptionSpec(specOf({ pluginId: "demo" }));
+    point.register(specOf({ pluginId: "demo" }));
 
     const persisted: string[] = [];
     await contributions.flush({
@@ -57,7 +57,7 @@ describe("subscription spec contributions", () => {
       logger: createMockLogger(),
     });
 
-    point.registerSubscriptionSpec(specOf({ pluginId: "late" }));
+    point.register(specOf({ pluginId: "late" }));
     await Promise.resolve();
 
     expect(persisted).toEqual(["late.system"]);
@@ -66,7 +66,7 @@ describe("subscription spec contributions", () => {
   it("rejects a spec whose owner is not the calling plugin", () => {
     const { point } = handle({ pluginId: "demo" });
     expect(() =>
-      point.registerSubscriptionSpec(specOf({ pluginId: "someone-else" })),
+      point.register(specOf({ pluginId: "someone-else" })),
     ).toThrow(/does not own/);
   });
 });

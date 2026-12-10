@@ -47,12 +47,12 @@ export interface AutomationHealthStateProvider {
 }
 
 export interface AutomationHealthStateExtensionPoint {
-  registerHealthStateProvider(provider: AutomationHealthStateProvider): void;
+  register(provider: AutomationHealthStateProvider): void;
 }
 
 export const automationHealthStateExtensionPoint =
   createExtensionPoint<AutomationHealthStateExtensionPoint>(
-    "automation.healthStateExtensionPoint",
+    "automation.healthState",
   );
 
 /**
@@ -65,7 +65,7 @@ export class AutomationHealthStateRegistry
 {
   private provider: AutomationHealthStateProvider | undefined;
 
-  registerHealthStateProvider(provider: AutomationHealthStateProvider): void {
+  register(provider: AutomationHealthStateProvider): void {
     this.provider = provider;
   }
 

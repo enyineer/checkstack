@@ -55,10 +55,10 @@ export interface PublicHostResolver {
  * never imports the contributing plugin.
  */
 export interface PublicHostResolverExtensionPoint {
-  registerResolver(resolver: PublicHostResolver): void;
+  register(resolver: PublicHostResolver): void;
 }
 
 export const publicHostResolverExtensionPoint =
   createExtensionPoint<PublicHostResolverExtensionPoint>(
-    "core.publicHostResolver",
+    "core.publicHost",
   );

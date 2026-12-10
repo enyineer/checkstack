@@ -55,7 +55,7 @@ import { gitopsTourContribution } from "@checkstack/gitops-common";
  *
  * // In your plugin's register() function:
  * const registry = env.getExtensionPoint(entityKindExtensionPoint);
- * registry.registerKind({
+ * registry.register({
  *   apiVersion: "checkstack.io/v1alpha1",
  *   kind: "System",
  *   specSchema: z.object({ description: z.string().optional() }),
@@ -64,7 +64,7 @@ import { gitopsTourContribution } from "@checkstack/gitops-common";
  * ```
  */
 export const entityKindExtensionPoint =
-  createExtensionPoint<EntityKindRegistry>("gitops.entity-kind-registry");
+  createExtensionPoint<EntityKindRegistry>("gitops.entityKind");
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Plugin Definition
@@ -82,8 +82,8 @@ export default createBackendPlugin({
     // Register the Entity Kind Extension Point
     // Other plugins call this to register their entity kinds and extensions
     env.registerExtensionPoint(entityKindExtensionPoint, ({ plugin }) => ({
-      registerKind<TSpec>(definition: EntityKindDefinition<TSpec>) {
-        kindRegistry.registerKind(definition, plugin);
+      register<TSpec>(definition: EntityKindDefinition<TSpec>) {
+        kindRegistry.register(definition, plugin);
       },
       registerKindExtension<TExtensionSpec>(
         definition: EntityKindExtensionDefinition<TExtensionSpec>,
@@ -115,12 +115,12 @@ export default createBackendPlugin({
       }) => {
         const { resolver: secretResolver } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(gitopsTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(gitopsTourContribution);
 
         // How to write GitOps files well (discover -> read -> draft -> validate).
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildGitopsGuidance()) {
-          aiGuidance.contribute(section);
+          aiGuidance.register(section);
         }
 
         logger.debug("🔄 Initializing GitOps Backend...");
@@ -131,7 +131,7 @@ export default createBackendPlugin({
         // Secrets platform's "Used by" view (secrets.getSecretUsage).
         env
           .getExtensionPoint(secretReferenceExtensionPoint)
-          .contribute(
+          .register(
             createGitOpsSecretReferenceContributor({ getDb: () => db }),
           );
 
@@ -151,7 +151,7 @@ export default createBackendPlugin({
 
         // Register the "GitOps" and "Kind Registry" navigation commands in the
         // command palette so both sidebar destinations are reachable from Cmd+K.
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: {
             pages: [gitopsSettingsPage],
             sections: [gitopsKindRegistrySection],

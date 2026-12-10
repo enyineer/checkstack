@@ -129,31 +129,30 @@ export default createBackendPlugin({
         cacheManager,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(dashboardsTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(dashboardsTourContribution);
         // Opt-in anonymous usage reporting: contribute bucketed sizes (see
         // usage-reporting-backend). Inert unless an admin opted in.
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
-        aiToolExt.registerTool(
+        aiToolExt.register(
           createGetBuildingBlocksTool({
             registry: buildingBlocks,
             getCapabilities: () => env.pluginManager.getAllCapabilities(),
           }),
         );
-        aiToolExt.registerTool(
+        aiToolExt.register(
           createDashboardsProposeTool({ registry: buildingBlocks }),
         );
-        aiToolExt.registerTool(
+        aiToolExt.register(
           createInspectDashboardTool({ baseUrl: () => appBaseUrl() }),
         );
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildDashboardsGuidance()) {
-          aiGuidanceExt.contribute(section);
+          aiGuidanceExt.register(section);
         }
 
-        usageMetrics.registerSizeMetric(
-          {
+        usageMetrics.register({ kind: "size",
             key: "dashboards",
             collect: async () => {
               const [row] = await database
@@ -234,7 +233,7 @@ dashboardRegistration.linksChanged();
         // plugin's services.
         env
           .getExtensionPoint(triageWallViewExtensionPoint)
-          .registerWallView({
+          .register({
             view: "dashboard",
             authorizeCreate: (args) => wallView.authorizeCreate(args),
             read: (args) => wallView.read(args),
@@ -254,7 +253,7 @@ dashboardRegistration.linksChanged();
           },
         });
 
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "dashboards",

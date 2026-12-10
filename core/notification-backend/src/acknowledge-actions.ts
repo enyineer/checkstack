@@ -14,7 +14,7 @@ export function createAcknowledgeActionRegistry(): AcknowledgeActionRegistry {
   const actions = new Map<string, NotificationAcknowledgeAction>();
   return {
     extensionPoint: ({ plugin }) => ({
-      registerAction: (action) => {
+      register: (action) => {
         if (!action.id.startsWith(`${plugin.pluginId}.`)) {
           throw new Error(
             `Acknowledge action "${action.id}" must be namespaced "${plugin.pluginId}.<name>"`,

@@ -171,7 +171,7 @@ buildChatSystemPrompt({
 The generic sections (access scope, untrusted data, discovery, investigation, ids, dates) live in `prompt-sections.ts` and are shared by the chat prompt, the headless agent prompt and the MCP server's `initialize.instructions`, so the surfaces cannot drift. Domain prose is **not** in `ai-backend`: the plugin that owns a domain contributes it as a guidance section through `aiGuidanceExtensionPoint` (the health-check plugin contributes the monitoring onboarding playbook, the automation plugin the automation-building rules). The chat loop appends the sections relevant to the principal's tools after the base prompt. The per-turn volatile preambles (always-inject memory, active skill, running summary) follow, so a caching-capable gateway can reuse the byte-stable prefix across turns.
 
 ```ts
-aiGuidanceExtensionPoint.contribute(
+aiGuidanceExtensionPoint.register(
   {
     id: "building",
     title: "Building automations",

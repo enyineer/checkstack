@@ -112,7 +112,7 @@ export function createPublicHostRegistry(
 
   return {
     extensionPoint: {
-      registerResolver: (resolver) => {
+      register: (resolver) => {
         resolvers.push(resolver);
       },
     },

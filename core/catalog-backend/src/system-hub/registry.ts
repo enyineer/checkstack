@@ -24,7 +24,7 @@ export function createSystemHubRegistry(): SystemHubRegistry {
   const contributors = new Map<string, RegisteredSystemHubContributor>();
   return {
     extensionPoint: ({ plugin }) => ({
-      contribute(contributor: SystemHubContributor) {
+      register(contributor: SystemHubContributor) {
         if (contributors.has(contributor.sourceId)) {
           throw new Error(
             `System hub source "${contributor.sourceId}" is already contributed (by ${contributors.get(contributor.sourceId)?.pluginId}); plugin ${plugin.pluginId} tried again`,

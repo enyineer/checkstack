@@ -330,7 +330,7 @@ describe("createDeriveTapPoint", () => {
     const tap = createDeriveTapPoint();
     const received: TelemetrySignal[] = [];
     // Registered BEFORE activation -> buffered.
-    tap.point.connectTap(
+    tap.point.register(
       { signal: "logs", onReady: () => received.push("logs") },
     );
     expect(received).toHaveLength(0);
@@ -343,7 +343,7 @@ describe("createDeriveTapPoint", () => {
     expect(received).toEqual(["logs"]);
 
     // Registered AFTER activation -> resolves immediately.
-    tap.point.connectTap(
+    tap.point.register(
       { signal: "metrics", onReady: () => received.push("metrics") },
     );
     expect(received).toEqual(["logs", "metrics"]);
