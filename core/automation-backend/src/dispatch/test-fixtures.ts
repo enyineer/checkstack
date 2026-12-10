@@ -776,7 +776,7 @@ export function makeDispatchDeps(opts?: {
       throw new Error("getService not stubbed for this test");
     },
     rpcClientForApplication: async () =>
-      ({ forPlugin: () => ({}) as never }) as unknown as RpcClient,
+      ({ forPlugin: () => ({}) as never }) satisfies RpcClient,
   };
   if (opts?.withConcurrencyLock) {
     // A faithful keyed async mutex: a second caller for the same key awaits

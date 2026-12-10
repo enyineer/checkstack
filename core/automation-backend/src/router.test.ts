@@ -25,8 +25,7 @@ import {
 } from "@checkstack/automation-common";
 import {
   createMockSignalService,
-  type MockSignalService,
-} from "@checkstack/test-utils-backend";
+  type MockSignalService, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   createActionRegistry,
@@ -323,7 +322,7 @@ function makeRouter({
     // Trusted client used only by the bind-authority check: returns a
     // service account whose access rules are a subset of the caller's (the
     // mock RPC context has no access rules), so binding `runAs` is allowed.
-    rpcClient: {
+    rpcClient: stubRpcClient({
       forPlugin: () => ({
         enrichApplicationPrincipal: async ({
           applicationId,
@@ -331,7 +330,7 @@ function makeRouter({
           applicationId: string;
         }) => ({ name: applicationId, accessRules: appAccessRules }),
       }),
-    } as unknown as RpcClient,
+    }),
   });
 
   const context = createMockRpcContext();

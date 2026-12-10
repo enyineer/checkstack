@@ -6,6 +6,7 @@ import type {
   StatusWidgetTypeExtensionPoint,
 } from "@checkstack/status-page-backend";
 import { registerHealthcheckStatusWidgets } from "./widgets";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * Widget-level regression coverage for status-page environment filtering (the
@@ -161,7 +162,7 @@ function makeCtx(args: {
     },
   };
   return {
-    rpcClient: { forPlugin: () => api } as unknown as RpcClient,
+    rpcClient: stubRpcClient({ forPlugin: () => api }),
     cache: <T,>(key: string, loader: () => Promise<T>): Promise<T> => {
       const existing = memo.get(key);
       if (existing) return existing as Promise<T>;

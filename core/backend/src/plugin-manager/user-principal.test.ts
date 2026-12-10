@@ -4,6 +4,7 @@ import {
   createRpcClientAsUser,
   resolveUserPrincipal,
 } from "./user-principal";
+import { createMockRpcClient } from "@checkstack/test-utils-backend";
 
 type AuthClient = Parameters<typeof resolveUserPrincipal>[0]["authClient"];
 
@@ -90,7 +91,7 @@ describe("createRpcClientAsUser", () => {
       createClient: (args) => {
         baseUrl = args.baseUrl;
         clientFetch = args.fetch;
-        return {} as RpcClient;
+        return createMockRpcClient();
       },
     });
     await asUser("ada");
@@ -117,7 +118,7 @@ describe("createRpcClientAsUser", () => {
       sign: async () => "mine",
       createClient: (args) => {
         clientFetch = args.fetch;
-        return {} as RpcClient;
+        return createMockRpcClient();
       },
     })("ada");
     await clientFetch!("http://x/api", { headers: { authorization: "Bearer other" } });

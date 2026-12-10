@@ -22,6 +22,7 @@ import { createGetDocTool } from "../tools/docs-tools";
 import { shapeResultForModel } from "../tool-executor";
 import { ToolValidationError } from "../propose-apply/validation-error";
 import { MAX_TOOL_RESULT_CHARS } from "../chat/result-clamp.logic";
+import { createMockRpcClient } from "@checkstack/test-utils-backend";
 
 /** The JSON body of a single `<untrusted_data>` text block, tags unescaped. */
 function unwrapUntrustedText(text: string): string {
@@ -153,7 +154,7 @@ function createFakeStore(): AiToolCallStore & {
   };
 }
 
-const rpcClientStub = {} as RpcClient;
+const rpcClientStub = createMockRpcClient();
 
 const skills: AiSkill[] = [
   {

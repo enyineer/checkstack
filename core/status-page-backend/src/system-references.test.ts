@@ -21,6 +21,7 @@ import type {
 } from "./widget-registry";
 import { StatusPageService } from "./service";
 import type * as schema from "./schema";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const logger = { warn: () => {} };
 
@@ -293,7 +294,7 @@ describe("StatusPageService invalidates the index on page writes", () => {
     const service = new StatusPageService({
       db: writeDb(row),
       registry: registryOf([]),
-      rpcClient: { forPlugin: () => ({}) as never } as RpcClient,
+      rpcClient: stubRpcClient({ forPlugin: () => ({}) as never }),
       logger: { warn: () => {} } as unknown as Logger,
       txtResolver: async () => [],
       primaryHost: null,
@@ -411,7 +412,7 @@ describe("StatusPageService announces system reference changes", () => {
     return new StatusPageService({
       db: writeDb(),
       registry: registryOf([]),
-      rpcClient: { forPlugin: () => ({}) as never } as RpcClient,
+      rpcClient: stubRpcClient({ forPlugin: () => ({}) as never }),
       logger: { warn: (m: string) => warnings.push(m) } as unknown as Logger,
       txtResolver: async () => [],
       primaryHost: null,

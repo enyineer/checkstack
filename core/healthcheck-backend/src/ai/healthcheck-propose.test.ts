@@ -4,6 +4,7 @@ import {
   createHealthcheckProposeTool,
   extractCollectorScriptSource,
 } from "./healthcheck-propose";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "user",
@@ -52,7 +53,7 @@ function fakeRpcClient({
   createAndAssign?: ReturnType<typeof mock>;
   validateConfiguration?: ReturnType<typeof mock>;
 }): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       getStrategies,
       getCollectors,
@@ -60,7 +61,7 @@ function fakeRpcClient({
       createAndAssign: createAndAssign ?? mock(() => Promise.resolve({})),
       validateConfiguration: validateConfiguration ?? okValidate(),
     }),
-  } as unknown as RpcClient;
+  });
 }
 
 const validInput = {

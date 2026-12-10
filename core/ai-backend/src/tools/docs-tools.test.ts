@@ -19,6 +19,7 @@ import {
   createListDocsTool,
   createSearchDocsTool,
 } from "./docs-tools";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const FIXTURE_INDEX: DocsIndexEntry[] = [
   {
@@ -47,11 +48,11 @@ const PRINCIPAL = userWith(["ai.chat.read"]);
 
 // The docs tools read the bundled docs index, never the RPC client, so a
 // never-called stub satisfies the user-scoped `rpcClient` arg of `execute`.
-const rpcClient = {
+const rpcClient = stubRpcClient({
   forPlugin: () => {
     throw new Error("docs tools must not call the RPC client");
   },
-} as unknown as RpcClient;
+});
 
 describe("ai.searchDocs tool", () => {
   test("returns DocHit[] validating the wire schema", async () => {

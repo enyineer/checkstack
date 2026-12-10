@@ -5,6 +5,7 @@ import type {
   WidgetTypeDefinition,
 } from "@checkstack/status-page-backend";
 import { registerMaintenanceStatusWidgets } from "./status-page-widget";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 function capture(): WidgetTypeDefinition {
   let captured: WidgetTypeDefinition | undefined;
@@ -18,11 +19,11 @@ function capture(): WidgetTypeDefinition {
 }
 
 const noReadCtx: WidgetResolveContext = {
-  rpcClient: {
+  rpcClient: stubRpcClient({
     forPlugin: () => {
       throw new Error("must not read");
     },
-  } as unknown as RpcClient,
+  }),
   cache: () => {
     throw new Error("must not read");
   },
@@ -113,9 +114,9 @@ function makeCtx(args: {
     },
   };
   return {
-    rpcClient: {
+    rpcClient: stubRpcClient({
       forPlugin: () => api,
-    } as unknown as RpcClient,
+    }),
     cache: <T,>(key: string, loader: () => Promise<T>): Promise<T> => {
       const existing = memo.get(key);
       if (existing) return existing as Promise<T>;

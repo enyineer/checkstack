@@ -5,6 +5,7 @@ import type {
   WidgetTypeDefinition,
 } from "@checkstack/status-page-backend";
 import { registerAnnouncementStatusWidgets } from "./status-page-widget";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 function capture(): WidgetTypeDefinition {
   let captured: WidgetTypeDefinition | undefined;
@@ -24,11 +25,11 @@ function ctxWith(
   announcements: Array<Record<string, unknown>>,
 ): WidgetResolveContext {
   return {
-    rpcClient: {
+    rpcClient: stubRpcClient({
       forPlugin: () => ({
         getActiveAnnouncements: async () => ({ announcements }),
       }),
-    } as unknown as RpcClient,
+    }),
     cache: async (_key, loader) => loader(),
   };
 }

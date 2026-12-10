@@ -12,6 +12,7 @@ import {
   executeTool,
   ToolExecutionError,
 } from "./tool-executor";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
 
@@ -47,7 +48,7 @@ function taggedClient({
   calls: Call[];
   result: unknown;
 }): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: (def: { pluginId: string }) =>
       new Proxy(
         {},
@@ -64,7 +65,7 @@ function taggedClient({
             },
         },
       ),
-  } as unknown as RpcClient;
+  });
 }
 
 function projected(

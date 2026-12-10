@@ -13,7 +13,7 @@ import type {
   EntityHandle,
   EntityMutationOpts,
 } from "@checkstack/automation-backend";
-import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   createMaintenanceActions,
@@ -472,14 +472,14 @@ describe("onChanged (signal + cache follow-ups for automation writes)", () => {
 
 describe("maintenance dry runs", () => {
   const known = (ids: string[]) =>
-    ({
+    stubRpcClient({
       forPlugin: () => ({
         getSystem: async ({ systemId }: { systemId: string }) => {
           if (!ids.includes(systemId)) throw new Error("nope");
           return { id: systemId };
         },
       }),
-    }) as unknown as RpcClient;
+    });
 
   const setup = (args: Parameters<typeof makeService>[0]) => {
     const service = makeService(args);

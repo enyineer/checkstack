@@ -4,8 +4,7 @@ import {
   withTestDb,
   isIntegrationEnabled,
   createMockLogger,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
+  type TestDb, stubRpcClient } from "@checkstack/test-utils-backend";
 import type { RpcClient } from "@checkstack/backend-api";
 import { DEFAULT_METRIC_STREAM_CONFIG } from "@checkstack/metricstream-common";
 import { eq } from "drizzle-orm";
@@ -161,7 +160,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
     });
 
     let grantCleanup: { objectType: string; objectId: string } | undefined;
-    const rpcClient = {
+    const rpcClient = stubRpcClient({
       forPlugin: () => ({
         deleteObjectRelations: async (arg: {
           objectType: string;
@@ -170,7 +169,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
           grantCleanup = arg;
         },
       }),
-    } as unknown as RpcClient;
+    });
 
     const service = buildService({ rpcClient });
 

@@ -4,6 +4,7 @@ import { optional } from "@checkstack/backend-api";
 import { createClientDefinition } from "@checkstack/common";
 import { collectClientEdges, resolveClients } from "./plugin-clients";
 import { sortPlugins } from "./dependency-sorter";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const CatalogApi = createClientDefinition({}, { pluginId: "clients-catalog" });
 const NotifyApi = createClientDefinition({}, { pluginId: "clients-notify" });
@@ -57,11 +58,11 @@ describe("collectClientEdges", () => {
 });
 
 describe("resolveClients", () => {
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: (definition: { pluginId: string }) => ({
       calledFor: definition.pluginId,
     }),
-  } as unknown as RpcClient;
+  });
 
   it("builds a client per entry and leaves a missing optional one undefined", () => {
     const resolved = resolveClients({

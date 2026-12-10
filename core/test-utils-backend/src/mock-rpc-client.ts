@@ -47,17 +47,50 @@ function withUnmockedProcedures({
   });
 }
 
+/** One procedure call a mock client received, in call order. */
+export interface MockRpcCall {
+  pluginId: string;
+  procedure: string;
+  args: unknown[];
+}
+
+function recordCalls({
+  pluginId,
+  implementation,
+  calls,
+}: {
+  pluginId: string;
+  implementation: object;
+  calls: MockRpcCall[] | undefined;
+}): object {
+  if (!calls) return implementation;
+  const recorded: Record<string, unknown> = {};
+  for (const [procedure, value] of Object.entries(implementation)) {
+    recorded[procedure] =
+      typeof value === "function"
+        ? (...args: unknown[]) => {
+            calls.push({ pluginId, procedure, args });
+            return value(...args);
+          }
+        : value;
+  }
+  return recorded;
+}
+
 /**
  * A typed `RpcClient` for tests: `forPlugin(Api)` returns what you mocked for
  * that API. Replaces a hand-rolled `{ forPlugin: ... } as unknown as RpcClient`.
  *
  * @example
- * const rpcClient = createMockRpcClient([
- *   mockApi(CatalogApi, { getSystem: async () => system }),
- * ]);
+ * const calls: MockRpcCall[] = [];
+ * const rpcClient = createMockRpcClient(
+ *   [mockApi(CatalogApi, { getSystem: async () => system })],
+ *   { calls }, // every call lands in `calls` as { pluginId, procedure, args }
+ * );
  */
 export function createMockRpcClient(
   apis: ReadonlyArray<MockApi> = [],
+  options: { calls?: MockRpcCall[] } = {},
 ): RpcClient {
   const byPluginId = new Map(
     apis.map((api) => [api.definition.pluginId, api] as const),
@@ -69,7 +102,11 @@ export function createMockRpcClient(
       // typed `forPlugin` promises callers.
       return withUnmockedProcedures({
         pluginId: definition.pluginId,
-        implementation: api?.implementation ?? {},
+        implementation: recordCalls({
+          pluginId: definition.pluginId,
+          implementation: api?.implementation ?? {},
+          calls: options.calls,
+        }),
       }) as InferClient<T>;
     },
   };
@@ -90,4 +127,20 @@ export function mockClient<TDefinition extends ClientDefinition>(
   return createMockRpcClient([mockApi(definition, implementation)]).forPlugin(
     definition,
   );
+}
+
+/**
+ * An `RpcClient` whose `forPlugin` you write yourself, for a test that hands
+ * back one fake whatever API is asked for, or that needs extra members on the
+ * client (a spy to assert on). The ONE place a test client is cast to
+ * `RpcClient`; prefer {@link createMockRpcClient} when the test knows which
+ * API it calls.
+ *
+ * @example
+ * const rpcClient = stubRpcClient({ forPlugin: () => ({ createSystem }) });
+ */
+export function stubRpcClient<TExtra extends object = object>(
+  fake: TExtra & { forPlugin: (definition: ClientDefinition) => unknown },
+): RpcClient & TExtra {
+  return fake as unknown as RpcClient & TExtra;
 }

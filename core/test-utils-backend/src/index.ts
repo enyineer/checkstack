@@ -33,5 +33,7 @@ export {
   createMockRpcClient,
   mockApi,
   mockClient,
+  stubRpcClient,
   type MockApi,
+  type MockRpcCall,
 } from "./mock-rpc-client";

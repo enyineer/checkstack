@@ -1,6 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { createClientDefinition } from "@checkstack/common";
-import { createMockRpcClient, mockApi, mockClient } from "./mock-rpc-client";
+import {
+  createMockRpcClient,
+  mockApi,
+  mockClient,
+  stubRpcClient,
+  type MockRpcCall,
+} from "./mock-rpc-client";
 
 const AlphaApi = createClientDefinition({}, { pluginId: "alpha" });
 const BetaApi = createClientDefinition({}, { pluginId: "beta" });
@@ -61,5 +67,40 @@ describe("mockClient", () => {
       looseApi({ ping: () => "pong" }),
     ) as unknown as { ping: () => string };
     expect(client.ping()).toBe("pong");
+  });
+});
+
+describe("call capture", () => {
+  it("logs every call across APIs in order, with its arguments", async () => {
+    const calls: MockRpcCall[] = [];
+    const rpcClient = createMockRpcClient(
+      [
+        mockApi(AlphaApi, looseApi({ ping: async (n: number) => n + 1 })),
+        mockApi(BetaApi, looseApi({ pong: () => "p" })),
+      ],
+      { calls },
+    );
+    const alpha = rpcClient.forPlugin(AlphaApi) as unknown as {
+      ping: (n: number) => Promise<number>;
+    };
+    const beta = rpcClient.forPlugin(BetaApi) as unknown as {
+      pong: () => string;
+    };
+    expect(await alpha.ping(1)).toBe(2);
+    expect(beta.pong()).toBe("p");
+    expect(calls).toEqual([
+      { pluginId: "alpha", procedure: "ping", args: [1] },
+      { pluginId: "beta", procedure: "pong", args: [] },
+    ]);
+  });
+});
+
+describe("stubRpcClient", () => {
+  it("hands back its own fake for any API and keeps extra members", () => {
+    const fake = { id: "x" };
+    const client = stubRpcClient({ forPlugin: () => fake, spy: 1 });
+    expect(client.forPlugin(AlphaApi)).toBe(fake as never);
+    expect(client.forPlugin(BetaApi)).toBe(fake as never);
+    expect(client.spy).toBe(1);
   });
 });

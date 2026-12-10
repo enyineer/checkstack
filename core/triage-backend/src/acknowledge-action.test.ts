@@ -3,6 +3,7 @@ import { ORPCError } from "@orpc/server";
 import type { RpcClient } from "@checkstack/backend-api";
 import { TriageApi } from "@checkstack/triage-common";
 import { createTriageAcknowledgeAction } from "./acknowledge-action";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const SYS_A = "11111111-1111-4111-8111-111111111111";
 const SYS_B = "22222222-2222-4222-8222-222222222222";
@@ -12,12 +13,12 @@ function clientWith({
 }: {
   acknowledgeSystem: (input: { systemId: string }) => Promise<unknown>;
 }): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: (api: unknown) => {
       expect(api).toBe(TriageApi);
       return { acknowledgeSystem };
     },
-  } as unknown as RpcClient;
+  });
 }
 
 const logger = {} as never;

@@ -1,6 +1,7 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createSetPatternMutedTool } from "./set-pattern-muted-tool";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "user",
@@ -10,7 +11,7 @@ const principal: AuthUser = {
 const NOW = new Date("2026-12-05T12:00:00Z");
 
 function fakeRpcClient(setPatternMuted: ReturnType<typeof mock>): RpcClient {
-  return { forPlugin: () => ({ setPatternMuted }) } as unknown as RpcClient;
+  return stubRpcClient({ forPlugin: () => ({ setPatternMuted }) });
 }
 
 const result = { patternId: "p1", mute: null, referencingChecks: [] };

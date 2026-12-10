@@ -10,7 +10,7 @@ import { buildProjectedTool } from "./projection";
 import { defineAccessRule, proc } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
 import type { RegisteredAiTool } from "./tool-registry";
-import { createMockRpcClient } from "@checkstack/test-utils-backend";
+import { createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * Unit coverage for the headless agent runner. The model is injected, so this
@@ -182,7 +182,7 @@ describe("createAgentRunner", () => {
     const resolver = createAiToolResolver({ registry });
 
     const procCalls: unknown[] = [];
-    const routedClient = {
+    const routedClient = stubRpcClient({
       forPlugin: (def: { pluginId: string }) => {
         expect(def.pluginId).toBe("incident");
         return {
@@ -192,7 +192,7 @@ describe("createAgentRunner", () => {
           },
         };
       },
-    } as unknown as RpcClient;
+    });
 
     let offered: string[] = [];
     const generateText = mock(async (args: { tools?: Record<string, unknown> }) => {

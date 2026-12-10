@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
 import type { TriageCreatorIssueReader } from "@checkstack/triage-backend";
 import { healthStatusSnapshotReader } from "./dashboard-snapshot-readers";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const checkStatus = {
   configurationId: "c",
@@ -20,10 +21,10 @@ function fakeRpc(): RpcClient {
       }),
     },
   };
-  return {
+  return stubRpcClient({
     forPlugin: (api: { pluginId: string }) =>
       clients[api.pluginId as keyof typeof clients],
-  } as unknown as RpcClient;
+  });
 }
 
 /** An issue reader bound to a creator who may (or may not) read the incident source. */

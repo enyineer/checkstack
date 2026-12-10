@@ -7,7 +7,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
 import { SYSTEM_ACTOR } from "@checkstack/common";
-import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import { createIncidentActions } from "./automations";
 import {
@@ -596,14 +596,14 @@ describe("incident automation actions", () => {
   describe("dry runs", () => {
     const withTitle = { ...DEFAULT_INCIDENT, title: "DB down" };
     const catalogClient = (known: string[]) =>
-      ({
+      stubRpcClient({
         forPlugin: () => ({
           getSystem: async ({ systemId }: { systemId: string }) => {
             if (!known.includes(systemId)) throw new Error("not found");
             return { id: systemId };
           },
         }),
-      }) as unknown as RpcClient;
+      });
     const find = (service: IncidentService, id: string) => {
       const action = createIncidentActions({ service }).find((a) => a.id === id)!;
       expect(typeof action.dryRun).toBe("function");

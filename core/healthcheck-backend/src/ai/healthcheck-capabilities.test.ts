@@ -8,6 +8,7 @@ import {
   createHealthcheckListCapabilitiesTool,
   createHealthcheckGetCapabilitySchemaTool,
 } from "./healthcheck-capabilities";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "user",
@@ -55,12 +56,12 @@ const HTTP_COLLECTOR = {
 };
 
 function fakeHealthcheckRpcClient(): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       getStrategies: mock(() => Promise.resolve([HTTP_STRATEGY])),
       getCollectors: mock(() => Promise.resolve([HTTP_COLLECTOR])),
     }),
-  } as unknown as RpcClient;
+  });
 }
 
 describe("healthcheck.listCapabilities tool", () => {

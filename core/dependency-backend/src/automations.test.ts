@@ -3,7 +3,7 @@
  */
 import { describe, expect, it, mock } from "bun:test";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
-import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   createDependencyActions,
@@ -383,9 +383,9 @@ function dryRunDeps(args: {
   const getSystem = mock(async ({ systemId }: { systemId: string }) =>
     args.knownSystems.includes(systemId) ? { id: systemId } : undefined,
   );
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: () => ({ getSystem }),
-  } as unknown as RpcClient;
+  });
   const actions = createDependencyActions({
     service,
     emitHook: (async () => {}) as never,

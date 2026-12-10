@@ -8,7 +8,7 @@ import { dispatchTrigger } from "./engine";
 import { defineAccessRule, definePluginMetadata } from "@checkstack/common";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import type { DispatchDeps, LoadedAutomation } from "./types";
-import { createMockRpcClient } from "@checkstack/test-utils-backend";
+import { createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * The automation `runAs` service-account threading.
@@ -74,9 +74,9 @@ describe("automation runs as its `runAs` service account", () => {
       ...deps,
       rpcClientForApplication: async (applicationId: string) => {
         builtFor.push(applicationId);
-        return {
+        return stubRpcClient({
           forPlugin: () => ({ __appId: applicationId }),
-        } as unknown as RpcClient;
+        });
       },
     };
 
