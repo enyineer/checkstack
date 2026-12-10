@@ -103,6 +103,7 @@ const cronConfigSchema = z.object({
   cronPattern: z
     .string()
     .min(1)
+    .max(200)
     .describe("Cron expression — fires on each match (e.g. `*/5 * * * *`)"),
 });
 
@@ -122,7 +123,7 @@ export function createTimeCronTrigger(
 ): TriggerDefinition<TimeTickPayload, TimeCronConfig> {
   return {
     id: "cron",
-    displayName: "Cron schedule",
+    label: "Cron schedule",
     description:
       "Fires on a recurring cron pattern. Use for daily reports, periodic reconciliation, etc.",
     category: "Time",
@@ -174,7 +175,7 @@ export function createTimeIntervalTrigger(
 ): TriggerDefinition<TimeTickPayload, TimeIntervalConfig> {
   return {
     id: "interval",
-    displayName: "Interval",
+    label: "Interval",
     description: "Fires on a fixed time interval (seconds).",
     category: "Time",
     icon: "Timer",
@@ -237,15 +238,20 @@ const numericStateConfigSchema = z
     field: z
       .string()
       .min(1)
+      .max(500)
       .describe(
         "Numeric field to watch: `latencyMs`, `p95LatencyMs`, or a collector path like `collectors.http.responseTimeMs`.",
       ),
     above: z
       .number()
+      .min(-1e12)
+      .max(1e12)
       .optional()
       .describe("Fire when the field is strictly greater than this."),
     below: z
       .number()
+      .min(-1e12)
+      .max(1e12)
       .optional()
       .describe("Fire when the field is strictly less than this."),
   })
@@ -283,7 +289,7 @@ export function createNumericStateTrigger(): TriggerDefinition<
 > {
   return {
     id: "numeric_state",
-    displayName: "Numeric threshold",
+    label: "Numeric threshold",
     description:
       "Fires when a health-check numeric field (latency, p95, a collector metric) crosses an above/below threshold. Pair with `for:` for sustained thresholds.",
     category: "Health",

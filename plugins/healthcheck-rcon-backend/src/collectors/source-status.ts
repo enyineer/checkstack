@@ -117,7 +117,7 @@ export class SourceStatusCollector implements CollectorStrategy<
   SourceStatusAggregatedResult
 > {
   id = "source-status";
-  displayName = "Source server status";
+  label = "Source server status";
   description =
     "Get server status from Source engine games (CS:GO, CS2, etc.) via RCON";
 

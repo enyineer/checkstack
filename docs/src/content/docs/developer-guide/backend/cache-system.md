@@ -135,10 +135,15 @@ The `InMemoryCachePlugin` ([plugins/cache-memory-backend/src/plugin.ts](../../pl
 > [!NOTE]
 > A Redis backend already ships as `plugins/cache-redis-backend` - select it in the Infrastructure Configuration UI rather than writing your own. The example below is the general recipe for any other distributed store (Memcached, a managed KV, ...). For a real distributed provider, read [plugins/cache-redis-backend/src/redis-cache.ts](../../plugins/cache-redis-backend/src/redis-cache.ts): note that it serializes values with `v8.serialize` rather than JSON so `Date`/`Map`/`Set` survive the round trip (several cached payloads carry `Date`s that JSON would flatten to strings), and reports `scope: "cluster"` from `getStats` so the UI can flag which caches are shared.
 
-A new cache plugin is a regular backend plugin that registers itself with `cachePluginRegistry`:
+A new cache plugin is a regular backend plugin that registers itself on `cacheBackendExtensionPoint`:
 
 ```typescript
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  cacheBackendExtensionPoint,
+  Versioned,
+} from "@checkstack/backend-api";
 import { z } from "zod";
 import type { CachePlugin, CacheProvider } from "@checkstack/cache-api";
 import { pluginMetadata } from "./plugin-metadata";
@@ -163,9 +168,13 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerInit({
-      deps: { cachePluginRegistry: coreServices.cachePluginRegistry },
-      init: ({ cachePluginRegistry }) => {
-        cachePluginRegistry.register(new RedisCachePlugin());
+      // The cache manager needs the backends registered: initialize first.
+      contributes: [cacheBackendExtensionPoint],
+      deps: {},
+      init: async () => {
+        env.getExtensionPoint(cacheBackendExtensionPoint).register(
+          new RedisCachePlugin(),
+        );
       },
     });
   },
@@ -188,7 +197,7 @@ Implementation requirements for the provider class:
 | `getProvider()` | Returns the currently active `CacheProvider`. |
 | `getActivePlugin()` | Returns the active plugin id (e.g., `"memory"`). |
 | `getActiveConfig()` | Returns the persisted config object for the active plugin. |
-| `setActiveBackend(pluginId, config)` | Validates config against the plugin's `configSchema`, smoke-tests the provider, persists the choice, then atomically replaces the active reference. Throws if the connection test fails. |
+| `setActiveBackend(pluginId, config)` | Validates config against the plugin's `config`, smoke-tests the provider, persists the choice, then atomically replaces the active reference. Throws if the connection test fails. |
 | `shutdown()` | Gracefully stops the active provider on application shutdown. |
 
 Unlike `QueueManager`, the `CacheManager` does **not** use a Proxy pattern. The active provider reference is replaced atomically on backend switch. Callers always see a real provider, not a forwarding wrapper.
@@ -205,8 +214,8 @@ The cache backend exposes three RPC endpoints used by the Infrastructure Configu
 
 ## Boot Sequence
 
-1. `CachePluginRegistryImpl` and `CacheManagerImpl` are created in `core/backend/src/index.ts`.
-2. They are registered as core services (`coreServices.cachePluginRegistry`, `coreServices.cacheManager`).
+1. The cache backend registry and `CacheManagerImpl` are created in `core/backend/src/index.ts`.
+2. The registry is offered as `cacheBackendExtensionPoint` and the manager is registered as a core service (`coreServices.cacheManager`).
 3. Cache plugins (e.g., `cache-memory-backend`) register themselves during `init`.
 4. After plugins have loaded, `cacheManager.loadConfiguration()` reads the persisted backend choice and instantiates the active provider.
 5. Plugins that depend on the cache resolve `cacheManager.getProvider()` when they need it (typically inside `init` or `afterPluginsReady`).

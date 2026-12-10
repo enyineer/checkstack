@@ -221,6 +221,14 @@ export type BackendPluginRegistry = {
     clients?: C;
     schema?: S;
     /**
+     * Extension points this plugin's `init` contributes to, for the ones that
+     * need ordering (an extension point created with `initBeforeConsumersOf`,
+     * such as the queue and cache backends): the host initializes this plugin
+     * before every plugin that depends on the services that point names.
+     * Omit it for every other extension point.
+     */
+    contributes?: ExtensionPoint<unknown>[];
+    /**
      * The one place a plugin builds things: create services, register
      * routers, contribute to extension points
      * (`env.getExtensionPoint(x).registerY(def)`), start workers. Runs after

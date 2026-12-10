@@ -29,7 +29,7 @@ type Reply = { outcome: NotificationInteractionOutcome };
 function fakeStrategy(): NotificationStrategy<unknown, unknown, unknown> {
   return {
     qualifiedId: QID,
-    displayName: "Fake chat",
+    label: "Fake chat",
     interactions: {
       isEnabled: () => true,
       handle: async ({ request }: Parameters<NotificationInteractionHandler["handle"]>[0]) => {
@@ -71,7 +71,7 @@ function setup({
   const executed: Array<{ userId: string; params: unknown; clientUser: string }> = [];
   acknowledgeActions.extensionPoint({
     plugin: { pluginId: "triage" } as never,
-  }).registerAction({
+  }).register({
       id: "triage.acknowledge",
       paramsSchema: z.object({ systemIds: z.array(z.string()).min(1) }),
       execute: async ({ params, userId, rpcClient }) => {

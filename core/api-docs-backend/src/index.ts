@@ -29,7 +29,7 @@ export default createBackendPlugin({
       init: async ({ rpc, contractRegistry }) => {
         const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildApiDocsGuidance()) {
-          guidance.contribute(section);
+          guidance.register(section);
         }
 
         const service = createApiDocsService({

@@ -286,7 +286,7 @@ function registerHandAuthored({
   }): void => {
     for (const tool of tools) {
       try {
-        toolExtensionPoint({ plugin: metadata }).registerTool(tool);
+        toolExtensionPoint({ plugin: metadata }).register(tool);
       } catch (error) {
         problems.push({
           kind: "registration",
@@ -364,7 +364,7 @@ function registerHandAuthored({
   ] as const) {
     for (const section of sections) {
       try {
-        guidanceFactory({ plugin: metadata }).contribute(section);
+        guidanceFactory({ plugin: metadata }).register(section);
       } catch (error) {
         problems.push({
           kind: "registration",
@@ -390,9 +390,9 @@ async function findRegisteringPackages(): Promise<string[]> {
       if (!pkg || pkg === "ai-backend") continue;
       const text = await Bun.file(file).text();
       const registersTool =
-        text.includes("aiToolExtensionPoint") && text.includes("registerTool(");
+        text.includes("aiToolExtensionPoint") && text.includes("register(");
       const registersGuidance =
-        text.includes("aiGuidanceExtensionPoint") && text.includes("contribute(");
+        text.includes("aiGuidanceExtensionPoint") && text.includes("register(");
       if (registersTool || registersGuidance) found.add(pkg);
     }
   }
@@ -423,7 +423,7 @@ async function main(): Promise<void> {
   });
   // ai-backend's own platform guidance (settings, secrets), as in its init.
   for (const section of PLATFORM_GUIDANCE_SECTIONS) {
-    guidance.contribute(section);
+    guidance.register(section);
   }
   registerHandAuthored({ registry, guidance, problems });
   const handAuthoredCount = registry.getTools().length;

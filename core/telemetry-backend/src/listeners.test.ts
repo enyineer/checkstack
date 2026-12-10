@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger } from "@checkstack/test-utils-backend";
@@ -45,10 +46,10 @@ function registryWith(
   registry.register(
     defineTelemetrySourceType({
       id: "syslog",
-      displayName: "Syslog",
+      label: "Syslog",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({}),
+      config: new Versioned({ version: 1, schema: z.object({}) }),
       listener: {
         start: async (ctx) => {
           onStart?.(ctx);
@@ -65,10 +66,10 @@ function registryWith(
   registry.register(
     defineTelemetrySourceType({
       id: "poller",
-      displayName: "Poller",
+      label: "Poller",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({}),
+      config: new Versioned({ version: 1, schema: z.object({}) }),
       pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
     }),
     { pluginId: "p" },

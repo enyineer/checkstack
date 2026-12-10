@@ -1,6 +1,5 @@
 import {
-  dashboardBuildingBlocksExtensionPoint,
-  dashboardSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
 import { sloObjectivesSnapshotReader } from "./dashboard-snapshot-readers";
 import * as schema from "./schema";
@@ -186,23 +185,22 @@ export default createBackendPlugin({
       }) => {
         logger.debug("🔧 Initializing SLO Backend...");
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(sloTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(sloTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.
-        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-        dashboardBlocks.registerDataSource(sloObjectivesDataSourceSpec);
-        // ... and let a dashboard wall link show it (server-side snapshots).
-        env
-          .getExtensionPoint(dashboardSnapshotExtensionPoint)
-          .registerSnapshotReader(sloObjectivesSnapshotReader);
+        // ... with its wall-screen snapshot reader, so a dashboard wall link can show it.
+        env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          ...sloObjectivesDataSourceSpec,
+          snapshot: sloObjectivesSnapshotReader,
+        });
 
         const automationTriggers = env.getExtensionPoint(
           automationTriggerExtensionPoint,
         );
 
-        automationTriggers.registerTrigger(
+        automationTriggers.register(
           {
             id: "achievement.unlocked",
-            displayName: "SLO achievement unlocked",
+            label: "SLO achievement unlocked",
             description:
               "Fired when a system unlocks a new reliability achievement",
             category: "SLO",
@@ -212,10 +210,10 @@ export default createBackendPlugin({
           },
         );
 
-        automationTriggers.registerTrigger(
+        automationTriggers.register(
           {
             id: "weekly.digest",
-            displayName: "SLO weekly digest",
+            label: "SLO weekly digest",
             description:
               "Weekly summary of SLO performance across all systems (Monday 09:00 UTC)",
             category: "SLO",
@@ -348,7 +346,7 @@ export default createBackendPlugin({
         // them on `slo.read` (global rule or a team grant on the objective),
         // reads every objective globally from `slo_objectives`, and derives
         // issues via the same shared deriver the frontend filler uses.
-        triageIssuesExt.contribute(
+        triageIssuesExt.register(
           createSloTriageSource({ service, engine, notifier: triageNotifier }),
         );
 
@@ -357,7 +355,7 @@ export default createBackendPlugin({
         // trusted self-call; the hub already enforced system readability,
         // which is exactly that endpoint's parent gate).
         const sloSelfClient = rpcClient.forPlugin(SloApi);
-        env.getExtensionPoint(systemHubExtensionPoint).contribute(
+        env.getExtensionPoint(systemHubExtensionPoint).register(
           createSloHubContributor({
             getObjectivesForSystem: (systemId) =>
               sloSelfClient.getObjectivesForSystem({ systemId }),
@@ -365,7 +363,7 @@ export default createBackendPlugin({
         );
 
         // Register command palette entries
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "create-slo",

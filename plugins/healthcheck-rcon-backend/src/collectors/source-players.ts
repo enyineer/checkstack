@@ -93,7 +93,7 @@ export class SourcePlayersCollector implements CollectorStrategy<
   SourcePlayersAggregatedResult
 > {
   id = "source-players";
-  displayName = "Source player list";
+  label = "Source player list";
   description =
     "Get player list from Source engine games (CS:GO, CS2, etc.) via RCON status";
 

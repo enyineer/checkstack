@@ -124,7 +124,7 @@ export interface BlobStore {
 }
 
 export interface BlobStoreExtensionPoint {
-  registerBlobStore(store: BlobStore, metadata: PluginMetadata): void;
+  register(store: BlobStore, metadata: PluginMetadata): void;
 }
 ```
 
@@ -143,7 +143,7 @@ export default createBackendPlugin({
       init: async ({ logger }) => {
         env
           .getExtensionPoint(blobStoreExtensionPoint)
-          .registerBlobStore(createGcsBlobStore());
+          .register(createGcsBlobStore());
         logger.debug("Registered the GCS script-package blob store.");
       },
     });

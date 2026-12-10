@@ -44,7 +44,7 @@ export function registerSatelliteCapabilities({
       );
     });
   };
-  registry.registerCapability(
+  registry.register(
     createMetricstreamForwardHandler({ db, sink, auth, recordPushSeen, logger }),
   );
   logger.debug("metricstream: registered satellite capability (metricstream)");

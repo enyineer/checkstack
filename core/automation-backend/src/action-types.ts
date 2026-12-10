@@ -15,7 +15,11 @@ import type {
   ServiceRef,
   Versioned,
 } from "@checkstack/backend-api";
-import type { AccessRule, Actor, LucideIconName } from "@checkstack/common";
+import type {
+  AccessRule,
+  Actor,
+  RegistryDefinition,
+} from "@checkstack/common";
 
 // ─── Artifact types ────────────────────────────────────────────────────────
 
@@ -44,8 +48,8 @@ export type ArtifactTypeRef = string;
 export interface ArtifactTypeDefinition<T = unknown> {
   /** Local id; namespaced on registration to `{pluginId}.{id}`. */
   id: string;
-  /** Display name for UI listings. */
-  displayName: string;
+  /** Name for UI listings. */
+  label: string;
   description?: string;
   /** Zod schema for the artifact's `data` payload. */
   schema: z.ZodType<T>;
@@ -104,17 +108,12 @@ export type TriggerTeardown = () => Promise<void>;
  * Exactly one of `hook` / `setup` should be set. Setting neither means
  * the trigger can only be fired through `manualRun`.
  */
-export interface TriggerDefinition<
-  TPayload = unknown,
-  TConfig = void,
-> {
+export interface TriggerDefinition<TPayload = unknown, TConfig = void>
+  extends Omit<RegistryDefinition<TConfig>, "config"> {
   /** Local id; namespaced on registration to `{pluginId}.{id}`. */
   id: string;
-  displayName: string;
-  description?: string;
   /** UI grouping. Defaults to "Uncategorized". */
   category?: string;
-  icon?: LucideIconName;
 
   /** Zod schema for the trigger's payload. */
   payloadSchema: z.ZodType<TPayload>;
@@ -359,17 +358,12 @@ export interface ActionExecutionContext<TConfig = unknown> {
  */
 export type QualifiedProviderId = `${string}.${string}`;
 
-export interface ActionDefinition<
-  TConfig = unknown,
-  TArtifact = unknown,
-> {
+export interface ActionDefinition<TConfig = unknown, TArtifact = unknown>
+  extends RegistryDefinition<TConfig> {
   /** Local id; namespaced on registration to `{pluginId}.{id}`. */
   id: string;
-  displayName: string;
-  description?: string;
   /** UI grouping. Defaults to "Uncategorized". */
   category?: string;
-  icon?: LucideIconName;
 
   /** Per-invocation configuration schema. Versioned for safe migration. */
   config: Versioned<TConfig>;

@@ -122,7 +122,7 @@ export class BannerCollector implements CollectorStrategy<
   BannerAggregatedResult
 > {
   id = "banner";
-  displayName = "TCP banner";
+  label = "TCP banner";
   description = "Read the initial banner/greeting from the server";
 
   supportedPlugins = [pluginMetadata];

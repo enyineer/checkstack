@@ -41,7 +41,7 @@ interface MockData {
 function widgetsById(): Map<string, WidgetTypeDefinition> {
   const map = new Map<string, WidgetTypeDefinition>();
   const ext: StatusWidgetTypeExtensionPoint = {
-    registerWidgetType: (def) => map.set(def.id, def),
+    register: (def) => map.set(def.id, def),
   };
   registerHealthcheckStatusWidgets(ext);
   return map;

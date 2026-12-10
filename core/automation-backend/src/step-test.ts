@@ -99,7 +99,7 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
     return failure(args, {
       ...base,
       renderedConfig: rendered,
-      error: `"${registered.displayName}" has no dry run. Preview its inputs, or execute it after confirming.`,
+      error: `"${registered.label}" has no dry run. Preview its inputs, or execute it after confirming.`,
     });
   }
 

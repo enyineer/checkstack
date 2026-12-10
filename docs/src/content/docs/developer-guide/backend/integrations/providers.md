@@ -257,7 +257,7 @@ export default createBackendPlugin({
         );
 
         // Register the provider
-        extensionPoint.addProvider(myServiceProvider);
+        extensionPoint.register(myServiceProvider);
 
         logger.debug("My Service Integration Provider registered.");
       },
@@ -602,7 +602,7 @@ export const MYSERVICE_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${MYS
 
 const postMessage: ActionDefinition<Config, Artifact> = {
   id: "post_message",
-  displayName: "Post Message",
+  label: "Post Message",
   // Tells the automation editor which provider backs this action's
   // `x-options-resolver` dropdowns.
   connectionProviderId: MYSERVICE_PROVIDER_QUALIFIED_ID,

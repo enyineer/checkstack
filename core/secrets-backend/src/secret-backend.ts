@@ -84,10 +84,10 @@ export function isBackendWritable({
  * the registered backend by id.
  */
 export interface SecretBackendExtensionPoint {
-  registerSecretBackend(backend: SecretBackend): void;
+  register(backend: SecretBackend): void;
 }
 
 export const secretBackendExtensionPoint =
   createExtensionPoint<SecretBackendExtensionPoint>(
-    "secrets.secretBackendExtensionPoint",
+    "secrets.backend",
   );

@@ -208,7 +208,7 @@ function createTelegramStrategy({
 } = {}): NotificationStrategy<TelegramConfig, TelegramUserConfig> {
   return {
     id: "telegram",
-    displayName: "Telegram",
+    label: "Telegram",
     description: "Send notifications via Telegram bot messages",
     icon: "Send",
 
@@ -318,7 +318,7 @@ export default createBackendPlugin({
         );
 
         // Register the Telegram strategy with our plugin metadata
-        extensionPoint.addStrategy(telegramStrategy);
+        extensionPoint.register(telegramStrategy);
       },
     });
   },

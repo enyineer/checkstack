@@ -218,7 +218,7 @@ export class OperationLatencyCollector
     >
 {
   id = OPERATION_LATENCY_COLLECTOR_ID;
-  displayName = "Operation latency";
+  label = "Operation latency";
   description =
     "Windowed p95/avg latency + error rate for one service/operation (assertable)";
 

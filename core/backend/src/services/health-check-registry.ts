@@ -91,16 +91,14 @@ export class CoreHealthCheckRegistry {
 }
 
 /**
- * Creates a scoped HealthCheckRegistry that auto-prefixes strategy IDs with plugin ID.
+ * Creates the read-only HealthCheckRegistry service handed to plugins. Lookups
+ * accept a qualified id, or an id relative to the asking plugin.
  */
 export function createScopedHealthCheckRegistry(
   globalRegistry: CoreHealthCheckRegistry,
   ownerPlugin: PluginMetadata,
 ): HealthCheckRegistry {
   return {
-    register<S extends HealthCheckStrategy>(strategy: S) {
-      globalRegistry.registerWithOwner(strategy, ownerPlugin);
-    },
     getStrategy(id: string) {
       // Support both qualified and unqualified lookups
       return (

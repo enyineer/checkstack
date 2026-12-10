@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { isSecretSchema } from "@checkstack/backend-api";
+import { enforceConfigBounds, isSecretSchema } from "@checkstack/backend-api";
 import { ldapConfigV4 } from "./index";
 
 describe("ldap config bounds", () => {
@@ -35,5 +35,11 @@ describe("ldap config bounds", () => {
     expect(
       ldapConfigV4.safeParse({ bindPassword: "x".repeat(4097) }).success,
     ).toBe(false);
+  });
+
+  it("passes the registration-time bounds audit", () => {
+    expect(() =>
+      enforceConfigBounds({ label: "auth strategy ldap", schema: ldapConfigV4 }),
+    ).not.toThrow();
   });
 });

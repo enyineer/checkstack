@@ -4,11 +4,8 @@ import { Logger } from "./types";
 import { SafeDatabase } from "./plugin-system";
 import { HealthCheckRegistry } from "./health-check";
 import { CollectorRegistry } from "./collector-registry";
-import { QueuePluginRegistry, QueueManager } from "@checkstack/queue-api";
-import {
-  CachePluginRegistry,
-  CacheManager,
-} from "@checkstack/cache-api";
+import { QueueManager } from "@checkstack/queue-api";
+import { CacheManager } from "@checkstack/cache-api";
 
 /**
  * Build a mock `Logger` whose `.child(...)` returns another mock logger
@@ -79,25 +76,20 @@ export function createMockRpcContext(
       deleteObjectRelations: mock(() => Promise.resolve()),
     },
     healthCheckRegistry: {
-      register: mock(),
       getStrategies: mock().mockReturnValue([]),
       getStrategy: mock(),
       getStrategiesWithMeta: mock().mockReturnValue([]),
     } as unknown as HealthCheckRegistry,
     collectorRegistry: {
-      register: mock(),
       getCollector: mock(),
       getCollectors: mock().mockReturnValue([]),
       getCollectorsForPlugin: mock().mockReturnValue([]),
     } as unknown as CollectorRegistry,
-    queuePluginRegistry: {
-      register: mock(),
-      getPlugin: mock(),
-      getPlugins: mock().mockReturnValue([]),
-    } as unknown as QueuePluginRegistry,
     queueManager: {
       getQueue: mock(),
       getActivePlugin: mock(),
+      getPlugins: mock().mockReturnValue([]),
+      getPlugin: mock(),
       getActiveConfig: mock(),
       setActiveBackend: mock(),
       getInFlightJobCount: mock(),
@@ -105,14 +97,11 @@ export function createMockRpcContext(
       startPolling: mock(),
       shutdown: mock(),
     } as unknown as QueueManager,
-    cachePluginRegistry: {
-      register: mock(),
-      getPlugin: mock(),
-      getPlugins: mock().mockReturnValue([]),
-    } as unknown as CachePluginRegistry,
     cacheManager: {
       getProvider: mock(),
       getActivePlugin: mock().mockReturnValue("memory"),
+      getPlugins: mock().mockReturnValue([]),
+      getPlugin: mock(),
       getActiveConfig: mock(),
       setActiveBackend: mock(),
       shutdown: mock(),

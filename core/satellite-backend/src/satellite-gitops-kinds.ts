@@ -117,5 +117,5 @@ export function registerSatelliteGitOpsKinds({
 }: SatelliteGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKind(buildSatelliteKind(deps));
+  kindRegistry.register(buildSatelliteKind(deps));
 }

@@ -112,8 +112,8 @@ import { notificationSubscriptionExtensionPoint } from "@checkstack/notification
 
 init: async () => {
   const specs = env.getExtensionPoint(notificationSubscriptionExtensionPoint);
-  specs.registerSubscriptionSpec(anomalySystemSubscription);
-  specs.registerSubscriptionSpec(anomalyGroupSubscription);
+  specs.register(anomalySystemSubscription);
+  specs.register(anomalyGroupSubscription);
 },
 ```
 
@@ -206,7 +206,7 @@ the same global-rule plus team-grant decision as its own read endpoints
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend";
 
 env.getExtensionPoint(notificationResourceAccessExtensionPoint)
-  .registerResourceAccessResolver(
+  .register(
     {
       targetTypeIds: ["my-plugin.widget"],
       // principal.accessRules is set on the request path and undefined at
@@ -241,7 +241,7 @@ Inside, the dialog calls `notificationClient.listSubscriptionSpecs`,
 filters by `target.targetTypeId`, and renders one row per registered
 spec using the spec's `display` metadata (title, description,
 iconName). The spec registry - populated server-side from each
-plugin's `registerSubscriptionSpec` call on the extension point - is the **single source of
+plugin's `register` call on the extension point - is the **single source of
 truth** for which notification types exist. A plugin that registers a
 backend spec automatically gets a row in every host surface; no
 frontend extension to remember.

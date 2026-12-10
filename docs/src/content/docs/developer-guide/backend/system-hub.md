@@ -56,7 +56,7 @@ A domain backend imports `systemHubExtensionPoint` from `@checkstack/catalog-bac
 ```ts
 import { systemHubExtensionPoint, systemHubChangeHook } from "@checkstack/catalog-backend";
 
-env.getExtensionPoint(systemHubExtensionPoint).contribute(
+env.getExtensionPoint(systemHubExtensionPoint).register(
   {
     sourceId: "incident",
     // { kind: "system", rule }: the caller needs system read AND `rule` globally

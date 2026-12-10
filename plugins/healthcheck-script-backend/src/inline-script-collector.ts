@@ -308,7 +308,7 @@ export class InlineScriptCollector implements CollectorStrategy<
   InlineScriptAggregatedResult
 > {
   id = "inline-script";
-  displayName = "Inline script";
+  label = "Inline script";
   description = "Execute TypeScript/JavaScript code for health checking";
 
   supportedPlugins = [pluginMetadata];

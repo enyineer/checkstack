@@ -122,7 +122,7 @@ export class ContainerStatusCollector
     >
 {
   id = "container-status";
-  displayName = "Container status";
+  label = "Container status";
   description =
     "State, health, exit code and restart count of the container (all assertable)";
 

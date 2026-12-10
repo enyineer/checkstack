@@ -44,7 +44,7 @@ export default createBackendPlugin({
     // Plugins contribute commands and search providers from their own `init`;
     // the handle knows the contributing plugin, so ids are qualified for it.
     env.registerExtensionPoint(searchProviderExtensionPoint, ({ plugin }) => ({
-      registerSearchProvider: (contribution) =>
+      register: (contribution) =>
         registerSearchProviderFor({ plugin, contribution }),
     }));
 

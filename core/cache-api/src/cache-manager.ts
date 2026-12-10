@@ -1,4 +1,5 @@
 import type { CacheProvider } from "./cache-provider";
+import type { CachePlugin } from "./cache-plugin";
 
 /**
  * CacheManager handles cache provider lifecycle and backend switching.
@@ -17,6 +18,12 @@ export interface CacheManager {
    * Get the currently active cache plugin ID.
    */
   getActivePlugin(): string;
+
+  /** Every cache backend registered on this instance. */
+  getPlugins(): CachePlugin<unknown>[];
+
+  /** One registered cache backend by its id. */
+  getPlugin(id: string): CachePlugin<unknown> | undefined;
 
   /**
    * Get the currently active cache plugin configuration.

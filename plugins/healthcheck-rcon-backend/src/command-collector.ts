@@ -112,7 +112,7 @@ export class CommandCollector implements CollectorStrategy<
   CommandAggregatedResult
 > {
   id = "command";
-  displayName = "RCON command";
+  label = "RCON command";
   description = "Execute an arbitrary RCON command and check the result";
 
   supportedPlugins = [pluginMetadata];

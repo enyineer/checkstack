@@ -56,7 +56,6 @@ export function buildAnnouncementsFrame({
 }
 
 export const announcementsWidgetReader: DashboardWidgetSnapshotReader = {
-  widgetId: ANNOUNCEMENTS_WIDGET_ID,
   async read({ rpcClient }) {
     const { announcements } = await rpcClient
       .forPlugin(AnnouncementApi)

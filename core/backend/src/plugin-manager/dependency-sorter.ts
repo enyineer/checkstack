@@ -1,6 +1,9 @@
-import type { ServiceRef, Logger } from "@checkstack/backend-api";
+import type {
+  ExtensionPoint,
+  ServiceRef,
+  Logger,
+} from "@checkstack/backend-api";
 import type { PluginMetadata } from "@checkstack/common";
-import { coreServices } from "@checkstack/backend-api";
 
 /**
  * Topologically sorts plugins based on their dependencies.
@@ -15,6 +18,8 @@ export function sortPlugins({
   pendingInits: {
     metadata: PluginMetadata;
     deps: Record<string, ServiceRef<unknown>>;
+    /** Extension points the plugin declared it contributes to. */
+    contributes?: ExtensionPoint<unknown>[];
   }[];
   providedBy: Map<string, string>;
   logger: Logger;
@@ -35,20 +40,26 @@ export function sortPlugins({
     graph.set(p.metadata.pluginId, []);
   }
 
-  // Track queue plugin providers (plugins that depend on queuePluginRegistry)
-  const queuePluginProviders = new Set<string>();
-  // Track cache plugin providers (plugins that depend on cachePluginRegistry)
-  const cachePluginProviders = new Set<string>();
+  // Contributors of an extension point that must settle before the consumers
+  // of the services it names (queue and cache backends before the managers'
+  // consumers): serviceId -> plugin ids that declared `contributes`.
+  const contributorsByService = new Map<string, Set<string>>();
   for (const p of pendingInits) {
-    for (const [, ref] of Object.entries(p.deps)) {
-      if (ref.id === coreServices.queuePluginRegistry.id) {
-        queuePluginProviders.add(p.metadata.pluginId);
-      }
-      if (ref.id === coreServices.cachePluginRegistry.id) {
-        cachePluginProviders.add(p.metadata.pluginId);
+    for (const point of p.contributes ?? []) {
+      for (const service of point.initBeforeConsumersOf ?? []) {
+        const set = contributorsByService.get(service.id) ?? new Set<string>();
+        set.add(p.metadata.pluginId);
+        contributorsByService.set(service.id, set);
       }
     }
   }
+
+  const addEdge = ({ from, to }: { from: string; to: string }) => {
+    if (!graph.has(from)) graph.set(from, []);
+    if (graph.get(from)!.includes(to)) return;
+    graph.get(from)!.push(to);
+    inDegree.set(to, (inDegree.get(to) || 0) + 1);
+  };
 
   // Build dependency graph
   for (const p of pendingInits) {
@@ -64,42 +75,12 @@ export function sortPlugins({
         graph.get(providerId)!.push(consumerId);
         inDegree.set(consumerId, (inDegree.get(consumerId) || 0) + 1);
       }
-    }
 
-    // Special handling: if this plugin uses queueManager, it must wait for all queue plugin providers
-    const usesQueueManager = Object.values(p.deps).some(
-      (ref) => ref.id === coreServices.queueManager.id
-    );
-    if (usesQueueManager) {
-      for (const qpp of queuePluginProviders) {
-        if (qpp !== consumerId) {
-          if (!graph.has(qpp)) {
-            graph.set(qpp, []);
-          }
-          // Add edge: queue plugin provider -> queue consumer
-          if (!graph.get(qpp)!.includes(consumerId)) {
-            graph.get(qpp)!.push(consumerId);
-            inDegree.set(consumerId, (inDegree.get(consumerId) || 0) + 1);
-          }
-        }
-      }
-    }
-
-    // Special handling: if this plugin uses cacheManager, it must wait for all cache plugin providers
-    const usesCacheManager = Object.values(p.deps).some(
-      (ref) => ref.id === coreServices.cacheManager.id
-    );
-    if (usesCacheManager) {
-      for (const cpp of cachePluginProviders) {
-        if (cpp !== consumerId) {
-          if (!graph.has(cpp)) {
-            graph.set(cpp, []);
-          }
-          // Add edge: cache plugin provider -> cache consumer
-          if (!graph.get(cpp)!.includes(consumerId)) {
-            graph.get(cpp)!.push(consumerId);
-            inDegree.set(consumerId, (inDegree.get(consumerId) || 0) + 1);
-          }
+      // A consumer of a service waits for everything contributed to an
+      // extension point that settles before that service's consumers.
+      for (const contributorId of contributorsByService.get(serviceId) ?? []) {
+        if (contributorId !== consumerId) {
+          addEdge({ from: contributorId, to: consumerId });
         }
       }
     }

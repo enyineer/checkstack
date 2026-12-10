@@ -462,7 +462,7 @@ export const createNotificationRouter = ({
           });
           return {
             strategyId: strategy.qualifiedId,
-            displayName: strategy.displayName,
+            displayName: strategy.label,
             mode: prefs.mode,
             dailyAt: prefs.dailyAt,
             respectQuietHours: prefs.respectQuietHours,
@@ -1724,7 +1724,7 @@ export const createNotificationRouter = ({
 
           return {
             qualifiedId: strategy.qualifiedId,
-            displayName: strategy.displayName,
+            displayName: strategy.label,
             description: strategy.description,
             icon: strategy.icon,
             ownerPluginId: strategy.ownerPluginId,
@@ -1842,7 +1842,7 @@ export const createNotificationRouter = ({
 
             return {
               strategyId: strategy.qualifiedId,
-              displayName: strategy.displayName,
+              displayName: strategy.label,
               description: strategy.description,
               icon: strategy.icon,
               contactResolution: {
@@ -2025,7 +2025,7 @@ export const createNotificationRouter = ({
         strategyId: identity.strategyQualifiedId,
         channelName:
           strategyRegistry.getStrategy(identity.strategyQualifiedId)
-            ?.displayName ?? identity.strategyQualifiedId,
+            ?.label ?? identity.strategyQualifiedId,
         externalUserId: identity.externalUserId,
         displayName: identity.displayName,
         linkedAt: identity.linkedAt,
@@ -2051,7 +2051,7 @@ export const createNotificationRouter = ({
         strategyId: request.strategyQualifiedId,
         channelName:
           strategyRegistry.getStrategy(request.strategyQualifiedId)
-            ?.displayName ?? request.strategyQualifiedId,
+            ?.label ?? request.strategyQualifiedId,
         externalUserId: request.externalUserId,
         displayName: request.displayName,
         expiresAt: request.expiresAt,
@@ -2139,7 +2139,7 @@ export const createNotificationRouter = ({
         const settingsPath = resolveRoute(notificationRoutes.routes.settings);
         const testNotification: NotificationPayload = {
           title: "🧪 Test Notification",
-          body: `This is a **test notification** from Checkstack!\n\nIf you're seeing this, your *${strategy.displayName}* channel is working correctly.\n\n✅ Markdown formatting\n✅ Emoji support\n✅ Action buttons (below)`,
+          body: `This is a **test notification** from Checkstack!\n\nIf you're seeing this, your *${strategy.label}* channel is working correctly.\n\n✅ Markdown formatting\n✅ Emoji support\n✅ Action buttons (below)`,
           importance: "info",
           action: {
             label: "Open notification settings",
@@ -2148,7 +2148,7 @@ export const createNotificationRouter = ({
               : settingsPath,
           },
           fields: [
-            { name: "Channel", value: strategy.displayName, inline: true },
+            { name: "Channel", value: strategy.label, inline: true },
             { name: "Status", value: "Working", inline: true },
           ],
           source: "Test notification",

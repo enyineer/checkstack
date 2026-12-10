@@ -2,8 +2,8 @@ import type {
   SafeDatabase,
   Logger,
   InstanceRuntime,
-  HealthCheckRegistry,
-  CollectorRegistry,
+  HealthCheckStrategyExtensionPoint,
+  HealthCheckCollectorExtensionPoint,
   RpcService,
   RpcClient,
   JobDefinition,
@@ -98,8 +98,8 @@ export function registerHealthIntegration({
   queueManager,
   cacheManager,
   logger,
-  healthCheckRegistry,
-  collectorRegistry,
+  strategies,
+  collectors,
   rpcClient,
 }: {
   rpc: RpcService;
@@ -111,22 +111,22 @@ export function registerHealthIntegration({
   signalService: SignalService;
   logger: Logger;
   instanceRuntime: InstanceRuntime;
-  healthCheckRegistry: HealthCheckRegistry;
-  collectorRegistry: CollectorRegistry;
+  strategies: HealthCheckStrategyExtensionPoint;
+  collectors: HealthCheckCollectorExtensionPoint;
   rpcClient?: RpcClient;
 }): HealthIntegration {
   // 1. Strategy + collectors (immediate).
-  healthCheckRegistry.register(new LogStreamHealthStrategy({ db, storage }));
-  collectorRegistry.register(new WindowMetricsCollector());
+  strategies.register(new LogStreamHealthStrategy({ db, storage }));
+  collectors.register(new WindowMetricsCollector());
   // The duplicate guard reads existing alerts over the cross-plugin RPC client;
   // without one the guard is off (see PatternOccurrenceCollector).
-  collectorRegistry.register(
+  collectors.register(
     new PatternOccurrenceCollector(
       undefined,
       rpcClient ? createPatternAlertCounter({ rpcClient }) : undefined,
     ),
   );
-  collectorRegistry.register(new PatternMetricCollector());
+  collectors.register(new PatternMetricCollector());
 
   // The referenced-pattern resolver requires the cross-plugin RPC client (it
   // enumerates health-check configs). Without it, referenced-pattern protection

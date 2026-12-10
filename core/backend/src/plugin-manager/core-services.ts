@@ -91,6 +91,7 @@ export function registerCoreServices({
     contract: AnyContractRouter;
   }) => void;
 }): {
+  healthCheckRegistry: CoreHealthCheckRegistry;
   collectorRegistry: CoreCollectorRegistry;
   wsStore: WebSocketRouteStoreImpl;
   readinessRegistry: CoreReadinessRegistry;
@@ -608,8 +609,8 @@ export function registerCoreServices({
 
   // 6b. Collector Registry (Scoped Factory - injects ownerPlugin automatically)
   const globalCollectorRegistry = new CoreCollectorRegistry();
-  registry.registerFactory(coreServices.collectorRegistry, (metadata) =>
-    createScopedCollectorRegistry(globalCollectorRegistry, metadata),
+  registry.registerFactory(coreServices.collectorRegistry, () =>
+    createScopedCollectorRegistry(globalCollectorRegistry),
   );
 
   // 6c. Resource Resolver Registry (in-process singleton). Owning plugins
@@ -730,6 +731,7 @@ export function registerCoreServices({
 
   // Return global registries for lifecycle cleanup
   return {
+    healthCheckRegistry: globalHealthCheckRegistry,
     collectorRegistry: globalCollectorRegistry,
     wsStore: globalWsStore,
     readinessRegistry: globalReadinessRegistry,

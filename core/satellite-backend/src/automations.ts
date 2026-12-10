@@ -53,7 +53,7 @@ export const satelliteConnectedTrigger: TriggerDefinition<
   z.infer<typeof satelliteConnectedPayloadSchema>
 > = {
   id: "connected",
-  displayName: "Satellite connected",
+  label: "Satellite connected",
   description: "Fires when a satellite establishes a connection",
   category: "Satellites",
   icon: "SatelliteDish",
@@ -68,7 +68,7 @@ export const satelliteDisconnectedTrigger: TriggerDefinition<
   z.infer<typeof satelliteDisconnectedPayloadSchema>
 > = {
   id: "disconnected",
-  displayName: "Satellite disconnected",
+  label: "Satellite disconnected",
   description: "Fires when a satellite's connection is closed",
   category: "Satellites",
   icon: "SatelliteDish",
@@ -83,7 +83,7 @@ export const satelliteHeartbeatLostTrigger: TriggerDefinition<
   z.infer<typeof satelliteHeartbeatLostPayloadSchema>
 > = {
   id: "heartbeat_lost",
-  displayName: "Satellite heartbeat lost",
+  label: "Satellite heartbeat lost",
   description:
     "Fires when a connected satellite stops sending heartbeats and ages out to offline",
   category: "Satellites",

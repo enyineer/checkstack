@@ -216,7 +216,7 @@ export function createTelemetryPullCapabilityHandler({
       // x-secret fields holding a `${{ secrets.NAME }}` REFERENCE (rather than
       // a stored marker) are secrets too: never push the template to the edge -
       // list the field so the agent fetches the resolved value JIT.
-      for (const field of listSecretFields(type.configSchema)) {
+      for (const field of listSecretFields(type.config.schema)) {
         const value = config[field];
         if (typeof value === "string" && isSecretReference(value)) {
           delete config[field];
@@ -291,8 +291,8 @@ export function createTelemetryPullCapabilityHandler({
       typeof rawValue === "string" &&
       isSecretReference(rawValue) &&
       type !== undefined &&
-      listSecretFields(type.configSchema).includes(field)
-        ? { raw: rawValue, schema: type.configSchema }
+      listSecretFields(type.config.schema).includes(field)
+        ? { raw: rawValue, schema: type.config.schema }
         : null;
     if (!isStoredMarker && !referenceValue) {
       return { error: "field is not a stored secret" };

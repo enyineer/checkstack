@@ -12,7 +12,7 @@ const os = implementContract(cacheContract);
 export const createCacheRouter = (configService: ConfigService) => {
   return os.router({
     getPlugins: os.getPlugins.handler(async ({ context }) => {
-      const plugins = context.cachePluginRegistry.getPlugins().map((p) => ({
+      const plugins = context.cacheManager.getPlugins().map((p) => ({
         id: p.id,
         displayName: p.label,
         description: p.description,
@@ -24,7 +24,7 @@ export const createCacheRouter = (configService: ConfigService) => {
 
     getConfiguration: os.getConfiguration.handler(async ({ context }) => {
       const activePluginId = context.cacheManager.getActivePlugin();
-      const plugin = context.cachePluginRegistry.getPlugin(activePluginId);
+      const plugin = context.cacheManager.getPlugin(activePluginId);
 
       if (!plugin) {
         throw new Error("Active cache plugin not found");

@@ -23,9 +23,9 @@ function setup({ project }: { project: TriggerDefinition<Payload, { threshold: n
   triggers.register<Payload, { threshold: number }>(
     {
       id: "measured",
-      displayName: "Measured",
+      label: "Measured",
       payloadSchema: z.object({ value: z.number(), band: z.string().optional() }),
-      config: new Versioned({ version: 1, schema: z.object({ threshold: z.number() }) }),
+      config: new Versioned({ version: 1, schema: z.object({ threshold: z.number().min(0).max(1000).describe("Threshold") }) }),
       hook: createHook<Payload>("test.measured"),
       evaluateConfig: (p) => p.value >= 0,
       projectPayload: project,

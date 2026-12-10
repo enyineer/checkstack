@@ -214,7 +214,7 @@ export class TraceWindowCollector
     >
 {
   id = TRACE_WINDOW_COLLECTOR_ID;
-  displayName = "Window metrics";
+  label = "Window metrics";
   description =
     "Windowed trace span + error metrics for a stream (assertable)";
 

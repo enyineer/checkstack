@@ -30,7 +30,7 @@ import { resolveRoute } from "@checkstack/common";
 import { myRoutes } from "./routes";
 
 // In your plugin's init phase
-env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+env.getExtensionPoint(searchProviderExtensionPoint).register({
   commands: [
     {
       id: "create",
@@ -90,7 +90,7 @@ import { pluginMetadata, myAccess } from "@checkstack/my-plugin-common";
 import { resolveRoute } from "@checkstack/common";
 import * as schema from "./schema";
 
-env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+env.getExtensionPoint(searchProviderExtensionPoint).register({
   provider: {
     id: "items",
     name: "Items",
@@ -232,7 +232,7 @@ export default createBackendPlugin({
         // ... other initialization ...
 
         // Register command palette entries
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "create",
@@ -255,7 +255,7 @@ export default createBackendPlugin({
 
 ### Backend Flow
 
-1. Plugins call `registerSearchProvider()` on the `searchProviderExtensionPoint` handle during `init`
+1. Plugins call `register()` on the `searchProviderExtensionPoint` handle during `init`
 2. The command backend aggregates all providers
 3. When a search query comes in:
    - All providers are queried in parallel

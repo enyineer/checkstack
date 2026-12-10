@@ -61,7 +61,7 @@ interface HealthCheckStrategy<TConfig, TResult, TAggregatedResult> {
 ```typescript
 const httpCheckStrategy: HealthCheckStrategy<HttpConfig, HttpResult, HttpAggregatedResult> = {
   id: "http-check",
-  displayName: "HTTP Health Check",
+  label: "HTTP Health Check",
   
   aggregatedResult: {
     version: 1,

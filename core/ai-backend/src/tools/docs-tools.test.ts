@@ -238,7 +238,7 @@ describe("docs tools registration + resolution", () => {
     const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
     const toolExtensionPoint = createTool({ plugin: aiPluginMetadata });
     for (const tool of createDocsTools({ index: FIXTURE_INDEX })) {
-      toolExtensionPoint.registerTool(tool);
+      toolExtensionPoint.register(tool);
     }
     const resolver = createAiToolResolver({ registry });
 
@@ -254,7 +254,7 @@ describe("docs tools registration + resolution", () => {
     const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
     const toolExtensionPoint = createTool({ plugin: aiPluginMetadata });
     for (const tool of createDocsTools({ index: FIXTURE_INDEX })) {
-      toolExtensionPoint.registerTool(tool);
+      toolExtensionPoint.register(tool);
     }
     const resolver = createAiToolResolver({ registry });
 

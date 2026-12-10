@@ -210,5 +210,5 @@ export function registerSloGitOpsKinds({
 }: SloGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKind(buildSloKind(deps));
+  kindRegistry.register(buildSloKind(deps));
 }

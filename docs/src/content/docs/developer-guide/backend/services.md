@@ -110,9 +110,9 @@ Every key of `coreServices` is a dependency a backend plugin can request in `reg
 | `eventBus` | `EventBus` | Emit and subscribe to hooks across pods (see [Integration events](/checkstack/developer-guide/backend/integrations/events/)). |
 | `signalService` | `SignalService` | Push realtime signals to connected browsers (see [Signals](/checkstack/developer-guide/backend/signals/)). |
 | `wsRegistry` | `WebSocketRouteRegistry` | Register a WebSocket route; the connection lives on the pod that accepted it. |
-| `queuePluginRegistry`, `queueManager` | `QueuePluginRegistry`, `QueueManager` | Register queue backends; create queues (see [Queue system](/checkstack/developer-guide/backend/queue-system/)). |
-| `cachePluginRegistry`, `cacheManager` | `CachePluginRegistry`, `CacheManager` | Register cache backends; the shared platform cache (see [Cache system](/checkstack/developer-guide/backend/cache-system/)). |
-| `healthCheckRegistry`, `collectorRegistry` | registries | Register health-check strategies and collectors. |
+| `queueManager` | `QueueManager` | Create queues (see [Queue system](/checkstack/developer-guide/backend/queue-system/)). Queue backends register on `queueBackendExtensionPoint`. |
+| `cacheManager` | `CacheManager` | The shared platform cache (see [Cache system](/checkstack/developer-guide/backend/cache-system/)). Cache backends register on `cacheBackendExtensionPoint`. |
+| `healthCheckRegistry`, `collectorRegistry` | read-only registries | Look up registered health-check strategies and collectors. Contribute through `healthCheckStrategyExtensionPoint` and `healthCheckCollectorExtensionPoint`. |
 | `resourceResolverRegistry` | `ResourceResolverRegistry` | Register a name/search resolver for each team-scopable resource type so Teams can render grants. |
 | `contractRegistry` | `ContractRegistry` | Live map of every plugin contract. |
 | `pluginInstallerRegistry`, `pluginArtifactStore` | installer registry, artifact store | Runtime plugin installation: per-source installers and the shared tarball store. |

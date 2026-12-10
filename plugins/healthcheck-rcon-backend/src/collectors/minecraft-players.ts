@@ -102,7 +102,7 @@ export class MinecraftPlayersCollector implements CollectorStrategy<
   MinecraftPlayersAggregatedResult
 > {
   id = "minecraft-players";
-  displayName = "Minecraft players";
+  label = "Minecraft players";
   description =
     "Get player count and list from Minecraft server via RCON list command";
 

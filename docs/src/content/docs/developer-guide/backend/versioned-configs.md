@@ -365,7 +365,7 @@ blob could fabricate junk (e.g. shell-quoting a missing `command` into
 > `{ configVersion, configSchema, migrations }` and read config through the
 > `ConfigService` chokepoint (`configService.get(id, schema, configVersion,
 > migrations)`), which migrates-then-validates. To get the same fail-fast
-> behaviour, the auth-backend's `betterAuthExtensionPoint.addStrategy`
+> behaviour, the auth-backend's `authStrategyExtensionPoint.register`
 > registration chokepoint calls the standalone, exported pure helper
 > `assertMigrationChainFromV1({ version, migrations })` (the single shared
 > implementation behind the `Versioned` constructor guard and

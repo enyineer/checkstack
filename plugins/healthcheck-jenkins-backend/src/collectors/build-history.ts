@@ -194,7 +194,7 @@ export class BuildHistoryCollector implements CollectorStrategy<
   BuildHistoryAggregatedResult
 > {
   id = "build-history";
-  displayName = "Build history";
+  label = "Build history";
   description = "Analyze recent build trends for a Jenkins job";
 
   supportedPlugins = [pluginMetadata];

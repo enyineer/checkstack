@@ -2,8 +2,8 @@ import type {
   Logger,
   RpcService,
   SafeDatabase,
-  HealthCheckRegistry,
-  CollectorRegistry,
+  HealthCheckStrategyExtensionPoint,
+  HealthCheckCollectorExtensionPoint,
   RpcClient,
 } from "@checkstack/backend-api";
 import type { CacheManager } from "@checkstack/cache-api";
@@ -48,8 +48,8 @@ export function registerHealthIntegration({
   cacheManager,
   rpcClient,
   logger,
-  healthCheckRegistry,
-  collectorRegistry,
+  strategies,
+  collectors,
 }: {
   rpc: RpcService;
   db: SafeDatabase<typeof schema>;
@@ -57,11 +57,11 @@ export function registerHealthIntegration({
   cacheManager: CacheManager;
   rpcClient?: RpcClient;
   logger: Logger;
-  healthCheckRegistry: HealthCheckRegistry;
-  collectorRegistry: CollectorRegistry;
+  strategies: HealthCheckStrategyExtensionPoint;
+  collectors: HealthCheckCollectorExtensionPoint;
 }): HealthIntegration {
-  healthCheckRegistry.register(new MetricStreamHealthStrategy({ db, storage }));
-  collectorRegistry.register(
+  strategies.register(new MetricStreamHealthStrategy({ db, storage }));
+  collectors.register(
     new MetricWindowCollector({
       lookupMetricType: ({ streamId, metricName }) =>
         loadMetricType({ db, streamId, metricName }),

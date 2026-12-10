@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger } from "@checkstack/test-utils-backend";
@@ -38,13 +39,13 @@ function registry(): TelemetrySourceRegistry {
   reg.register(
     defineTelemetrySourceType({
       id: "echo",
-      displayName: "Echo",
+      label: "Echo",
       description: "",
       signals: ["metrics"],
-      configSchema: z.object({
-        inputStreamId: z.string(),
-        shouldThrow: z.boolean().optional(),
-      }),
+      config: new Versioned({ version: 1, schema: z.object({
+        inputStreamId: z.string().max(100).describe("Input stream"),
+        shouldThrow: z.boolean().optional().describe("Fail"),
+      }) }),
       derive: {
         fromSignal: "logs",
         getInputStreamId: (c) => c.inputStreamId,
@@ -329,7 +330,7 @@ describe("createDeriveTapPoint", () => {
     const tap = createDeriveTapPoint();
     const received: TelemetrySignal[] = [];
     // Registered BEFORE activation -> buffered.
-    tap.point.connectTap(
+    tap.point.register(
       { signal: "logs", onReady: () => received.push("logs") },
     );
     expect(received).toHaveLength(0);
@@ -342,7 +343,7 @@ describe("createDeriveTapPoint", () => {
     expect(received).toEqual(["logs"]);
 
     // Registered AFTER activation -> resolves immediately.
-    tap.point.connectTap(
+    tap.point.register(
       { signal: "metrics", onReady: () => received.push("metrics") },
     );
     expect(received).toEqual(["logs", "metrics"]);

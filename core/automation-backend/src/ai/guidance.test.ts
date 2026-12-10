@@ -43,7 +43,7 @@ function buildGuidance() {
   const guidance = createGuidanceRegistry({
     resolveName: (name) => registry.resolveName(name),
   });
-  for (const section of buildAutomationGuidance()) guidance.contribute(section);
+  for (const section of buildAutomationGuidance()) guidance.register(section);
   return guidance;
 }
 

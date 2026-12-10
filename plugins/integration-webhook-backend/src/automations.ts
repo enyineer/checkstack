@@ -97,7 +97,13 @@ export const webhookSendConfigSchema = z.object({
     .describe("Request body — already rendered when this action runs"),
   timeout: requestTimeoutMs().describe("Request timeout in milliseconds"),
   retryOnStatus: z
-    .array(configNumber({}).int().min(100).max(599))
+    .array(
+      configNumber({})
+        .int()
+        .min(100)
+        .max(599)
+        .describe("An HTTP status code"),
+    )
     .max(20)
     .optional()
     .describe("Retryable HTTP status codes (e.g., 429, 503)"),
@@ -173,7 +179,7 @@ export function createWebhookSendAction({
 } = {}): ActionDefinition<WebhookSendConfig, WebhookDeliveryArtifact> {
   return {
     id: "send",
-    displayName: "Send webhook",
+    label: "Send webhook",
     description: "Deliver a payload to an HTTP endpoint",
     category: "Webhook",
     icon: "Webhook",
@@ -313,7 +319,7 @@ export const webhookSendAction: ActionDefinition<
 
 export const webhookDeliveryArtifactType = {
   id: "delivery",
-  displayName: "Webhook delivery",
+  label: "Webhook delivery",
   description: "Result of an HTTP delivery attempt",
   schema: z.object({
     url: z.string(),

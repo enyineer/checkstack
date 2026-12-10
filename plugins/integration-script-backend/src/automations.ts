@@ -171,7 +171,7 @@ export type ShellResultArtifact = z.infer<typeof shellResultDataSchema>;
 
 export const shellResultArtifactType = {
   id: "shell_result",
-  displayName: "Shell script result",
+  label: "Shell script result",
   description: "Exit code + stdout + stderr from a `sh -c` run",
   schema: shellResultDataSchema,
 } as const;
@@ -196,7 +196,7 @@ export function createShellRunAction(
     // editor (`hasCodeEditor` in automation-frontend's action-leaf-cards.tsx).
     // These steps have their own sandboxed test panel (`testScript`), which
     // runs the code against a fake context and shows its output.
-    displayName: "Run shell script",
+    label: "Run shell script",
     description: "Execute a bash script and capture its output",
     category: "Script",
     icon: "Terminal",
@@ -349,7 +349,7 @@ export type ScriptResultArtifact = z.infer<typeof scriptResultDataSchema>;
 
 export const scriptResultArtifactType = {
   id: "script_result",
-  displayName: "Script result",
+  label: "Script result",
   description:
     "Return value + stdout + stderr from a Bun-subprocess ESM script run",
   schema: scriptResultDataSchema,
@@ -441,7 +441,7 @@ export function createScriptRunAction(
     // editor (`hasCodeEditor` in automation-frontend's action-leaf-cards.tsx).
     // These steps have their own sandboxed test panel (`testScript`), which
     // runs the code against a fake context and shows its output.
-    displayName: "Run script (TypeScript)",
+    label: "Run script (TypeScript)",
     description:
       "Execute a TypeScript/JavaScript module in a sandboxed Bun subprocess",
     category: "Script",

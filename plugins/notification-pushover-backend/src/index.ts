@@ -92,7 +92,7 @@ const pushoverStrategy: NotificationStrategy<
   PushoverUserConfig
 > = {
   id: "pushover",
-  displayName: "Pushover",
+  label: "Pushover",
   description: "Send notifications via Pushover mobile app",
   icon: "Smartphone",
 
@@ -195,7 +195,7 @@ export default createBackendPlugin({
         );
 
         // Register the Pushover strategy with our plugin metadata
-        extensionPoint.addStrategy(pushoverStrategy);
+        extensionPoint.register(pushoverStrategy);
       },
     });
   },

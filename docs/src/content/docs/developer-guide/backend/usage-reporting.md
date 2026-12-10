@@ -14,14 +14,14 @@ The pieces are:
 
 ## Contribute a metric from a plugin
 
-A domain plugin imports the extension point from `@checkstack/usage-reporting-backend` and registers metrics in `register()` or `init()`. The usage reporting plugin imports no domain plugin, and registration is buffered, so load order does not matter.
+A domain plugin imports the extension point from `@checkstack/usage-reporting-backend` and registers metrics in `init`. The usage reporting plugin imports no domain plugin, and registration is buffered, so load order does not matter.
 
 ```ts
 interface UsageMetricsExtensionPoint {
-  registerSizeMetric(definition: SizeMetricDefinition, pluginMetadata: PluginMetadata): void;
-  registerFeatureGauge(definition: FeatureGaugeDefinition, pluginMetadata: PluginMetadata): void;
+  register(definition: { kind: "size" } & SizeMetricDefinition): void;
+  register(definition: { kind: "gauge" } & FeatureGaugeDefinition): void;
   /** Returns the handle to call `increment` on at runtime. */
-  registerFeatureCounter(definition: FeatureCounterDefinition, pluginMetadata: PluginMetadata): UsageCounter;
+  register(definition: { kind: "counter" } & FeatureCounterDefinition): UsageCounter;
 }
 
 interface SizeMetricDefinition {
@@ -65,10 +65,10 @@ import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend"
 
 // register(env)
 const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
-const incidentsOpened = usageMetrics.registerFeatureCounter(
-  { name: "incidents_opened" },
-  pluginMetadata,
-);
+const incidentsOpened = usageMetrics.register({
+  kind: "counter",
+  name: "incidents_opened",
+});
 
 // Where the event happens:
 incidentsOpened.increment();
@@ -94,10 +94,11 @@ Third-party plugins are a count in the report, never a name. `buildUsageReport` 
 A labelled metric whose labels are plugin-owned ids (a health check strategy id such as `healthcheck-http.http`, an AI tool name such as `catalog_listSystems`) declares `pluginScopedLabels: { foldInto }`. A label whose leading segment is not a first-party plugin is reported as `<metric>.<foldInto>` instead, for example `healthcheck.configurations_by_strategy.other` and `ai.tool_calls.third_party`.
 
 ```ts
-usageMetrics.registerFeatureCounter(
-  { name: "tool_calls", pluginScopedLabels: { foldInto: "third_party" } },
-  pluginMetadata,
-);
+usageMetrics.register({
+  kind: "counter",
+  name: "tool_calls",
+  pluginScopedLabels: { foldInto: "third_party" },
+});
 ```
 
 ### Add a new category

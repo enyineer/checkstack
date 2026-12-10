@@ -41,10 +41,10 @@ export interface BlobStore {
  * backend resolves the registered store by id.
  */
 export interface BlobStoreExtensionPoint {
-  registerBlobStore(store: BlobStore): void;
+  register(store: BlobStore): void;
 }
 
 export const blobStoreExtensionPoint =
   createExtensionPoint<BlobStoreExtensionPoint>(
-    "script-packages.blobStoreExtensionPoint",
+    "script-packages.blobStore",
   );

@@ -1,7 +1,11 @@
 import { enforceConfigBounds } from "@checkstack/backend-api";
-import { QueuePlugin, QueuePluginRegistry } from "@checkstack/queue-api";
+import type { QueuePlugin } from "@checkstack/queue-api";
 
-export class QueuePluginRegistryImpl implements QueuePluginRegistry {
+/**
+ * The queue backends registered on this instance. Plugins contribute through
+ * `queueBackendExtensionPoint`; readers go through `QueueManager`.
+ */
+export class QueuePluginRegistryImpl {
   private plugins = new Map<string, QueuePlugin<unknown>>();
 
   register(plugin: QueuePlugin<unknown>): void {

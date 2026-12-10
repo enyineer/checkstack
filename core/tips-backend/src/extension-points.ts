@@ -8,7 +8,7 @@ import type { TourContribution } from "@checkstack/tips-common";
  * for UI and AI, owned by the feature's plugin (see `.claude/rules/ai-parity.md`).
  */
 export interface TourChapterExtensionPoint {
-  registerChapters(contribution: TourContribution): void;
+  register(contribution: TourContribution): void;
 }
 
 export const tourChapterExtensionPoint =

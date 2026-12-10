@@ -283,7 +283,7 @@ export class ScriptHealthCheckStrategy implements HealthCheckStrategy<
   typeof scriptAggregatedFields
 > {
   id = "script";
-  displayName = "Script health check";
+  label = "Script health check";
   description = "Execute local scripts or commands for health checking";
   category = StrategyCategory.INFRASTRUCTURE;
 

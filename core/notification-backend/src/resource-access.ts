@@ -51,7 +51,7 @@ export interface NotificationResourceAccessResolver {
 }
 
 export interface NotificationResourceAccessExtensionPoint {
-  registerResourceAccessResolver(
+  register(
     resolver: NotificationResourceAccessResolver,
   ): void;
 }
@@ -67,7 +67,7 @@ export function createNotificationResourceAccessRegistry(): NotificationResource
   const byTarget = new Map<string, NotificationResourceAccessResolver>();
   return {
     extensionPoint: ({ plugin }) => ({
-      registerResourceAccessResolver: (resolver) => {
+      register: (resolver) => {
         for (const targetTypeId of resolver.targetTypeIds) {
           if (!targetTypeId.startsWith(`${plugin.pluginId}.`)) {
             throw new Error(
@@ -89,7 +89,7 @@ export function createNotificationResourceAccessRegistry(): NotificationResource
 
 export const notificationResourceAccessExtensionPoint =
   createExtensionPoint<NotificationResourceAccessExtensionPoint>(
-    "notification.resourceAccessExtensionPoint",
+    "notification.resourceAccess",
   );
 
 /**

@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 /**
  * Integration tests for status-page subscriber flows against a REAL Postgres:
  * reconcile-on-deletion, the per-page hourly quota, and the email-verification
@@ -64,7 +65,7 @@ function scopeRegistry(scope: string[]): WidgetTypeRegistry {
     id: "feed",
     qualifiedId: "test.feed",
     ownerPluginId: "test",
-    displayName: "Feed",
+    label: "Feed",
     description: "",
     category: "Events",
     // Stands in for an incident event feed: the fan-out per-category gate only
@@ -72,7 +73,7 @@ function scopeRegistry(scope: string[]): WidgetTypeRegistry {
     // source category, and the sole notifyForSystems test fans out an incident.
     subscriptionCategory: "incident",
     binding: "systems",
-    configSchema: z.unknown(),
+    config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: z.object({}),
     boundResources: () => [],
     resolvePublic: async () => ({}),

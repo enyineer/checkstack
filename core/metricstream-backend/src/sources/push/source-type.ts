@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 /**
  * The "push" telemetry SOURCE TYPE - metricstream's contribution to the telemetry
  * platform's PUSH source mode. A push instance has no poller: the OWNING PLUGIN
@@ -40,14 +41,14 @@ export function createMetricstreamPushSourceType(): TelemetrySourceTypeDefinitio
 > {
   return defineTelemetrySourceType({
     id: METRICSTREAM_PUSH_LOCAL_ID,
-    displayName: "Push (OTLP / native)",
+    label: "Push (OTLP / native)",
     description:
       "Ship metrics to Checkstack over HTTP: OTLP/HTTP (`/api/metricstream/v1/metrics`) " +
       "or native JSON (`/api/metricstream/ingest`), authenticating with this " +
       "instance's bearer token. No poller - your shipper pushes on its own cadence.",
     icon: "Upload",
     signals: ["metrics"],
-    configSchema: z.object({}),
+    config: new Versioned({ version: 1, schema: z.object({}) }),
     push: {
       tokenPrefix: METRICSTREAM_TOKEN_PREFIX,
       endpoints: [

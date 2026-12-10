@@ -210,19 +210,24 @@ The chat assistant and MCP clients build dashboards with the same building block
 
 Links are built from `BASE_URL`. `signInUrl` is `/auth/login?returnTo=<dashboard path>`: the user signs in in the agent's browser themselves and lands on the dashboard. The sign-in page only follows a same-origin path (`safeReturnPath`), so `returnTo` cannot be used as an open redirect. Agents are told never to ask for or type a password.
 
-Register your data source spec and any widget from your backend's `register()`:
+Register your data source spec and any widget from your backend's `init`:
 
 ```ts
-import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import { dashboardBlockExtensionPoint } from "@checkstack/dashboards-backend";
 import { fooDataSourceSpec } from "@checkstack/foo-common";
+import { fooSnapshotReader } from "./dashboard-snapshot-readers";
 
-register(env) {
-  const blocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-  blocks.registerDataSource(fooDataSourceSpec, pluginMetadata);
-  blocks.registerWidget(
-    { widgetId: "foo.dashboard.queues", title: "Queues", description: "Backlog of every queue", defaultSize: { w: 24, h: 6 } },
-    pluginMetadata,
-  );
+init: async () => {
+  const blocks = env.getExtensionPoint(dashboardBlockExtensionPoint);
+  // A data source and its wall-screen snapshot reader register in ONE call.
+  blocks.register({ ...fooDataSourceSpec, snapshot: fooSnapshotReader });
+  // A widget registers the same way (the snapshot reader is optional).
+  blocks.register({
+    widgetId: "foo.dashboard.queues",
+    title: "Queues",
+    description: "Backlog of every queue",
+    defaultSize: { w: 24, h: 6 },
+  });
 }
 ```
 

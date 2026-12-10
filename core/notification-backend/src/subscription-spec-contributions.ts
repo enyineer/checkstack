@@ -20,7 +20,7 @@ import { makeLegacyResolver } from "./legacy-resolver";
  * ```ts
  * env
  *   .getExtensionPoint(notificationSubscriptionExtensionPoint)
- *   .registerSubscriptionSpec(incidentSystemSubscription);
+ *   .register(incidentSystemSubscription);
  * ```
  *
  * The owning plugin is the caller (a spec naming another owner is rejected).
@@ -29,14 +29,14 @@ import { makeLegacyResolver } from "./legacy-resolver";
  * in its own `afterPluginsReady`) is guaranteed to exist.
  */
 export interface NotificationSubscriptionExtensionPoint {
-  registerSubscriptionSpec<TResource>(
+  register<TResource>(
     spec: NotificationSubscriptionSpec<TResource>,
   ): void;
 }
 
 export const notificationSubscriptionExtensionPoint =
   createExtensionPoint<NotificationSubscriptionExtensionPoint>(
-    "notification.subscriptionExtensionPoint",
+    "notification.subscription",
   );
 
 /** Thrown when a spec points at a target type nobody registered. */
@@ -123,7 +123,7 @@ export function createSubscriptionSpecContributions() {
 
   const extensionPoint: ExtensionPointFactory<NotificationSubscriptionExtensionPoint> =
     ({ plugin }) => ({
-      registerSubscriptionSpec: (spec) => {
+      register: (spec) => {
         if (spec.ownerPlugin !== plugin.pluginId) {
           throw new Error(
             `Plugin ${plugin.pluginId} declared a subscription spec it does not own (ownerPlugin=${spec.ownerPlugin})`,

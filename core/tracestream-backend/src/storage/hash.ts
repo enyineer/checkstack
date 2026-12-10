@@ -19,7 +19,7 @@ export function fnv1a32(value: string): number {
     const code = value.codePointAt(i) ?? 0;
     hash ^= code & 0xFF;
     // A code point can exceed a byte for non-ASCII; fold the high byte in too so
-    // multi-byte units still contribute (trace ids are hex, but keep it total
+    // multi-byte units still register (trace ids are hex, but keep it total
     // for any input).
     const high = code >> 8;
     if (high) hash ^= high;

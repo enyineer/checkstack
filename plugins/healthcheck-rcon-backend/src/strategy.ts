@@ -210,7 +210,7 @@ export class RconHealthCheckStrategy implements HealthCheckStrategy<
   typeof rconAggregatedFields
 > {
   id = "rcon";
-  displayName = "RCON health check";
+  label = "RCON health check";
   description =
     "Game server connectivity via RCON protocol (Minecraft, CS:GO, etc.)";
   category = StrategyCategory.GAMING;

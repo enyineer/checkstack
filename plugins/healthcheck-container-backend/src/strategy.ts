@@ -158,7 +158,7 @@ export class ContainerHealthCheckStrategy
     >
 {
   id = "container";
-  displayName = "Container";
+  label = "Container";
   description =
     "Monitor a Docker or Podman container via a read-only socket-proxy (no raw socket exposure)";
   category = StrategyCategory.CONTAINERIZATION;

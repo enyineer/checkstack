@@ -14,13 +14,13 @@ import type { AiGuidanceSection } from "./guidance";
  * metadata (see `contract-tools.ts`); there is no per-plugin projection call.
  */
 export interface AiToolExtensionPoint {
-  registerTool<TInput, TOutput>(
+  register<TInput, TOutput>(
     tool: RegisteredAiTool<TInput, TOutput>,
   ): void;
 }
 
 export const aiToolExtensionPoint = createExtensionPoint<AiToolExtensionPoint>(
-  "ai.toolExtensionPoint",
+  "ai.tool",
 );
 
 /**
@@ -31,11 +31,11 @@ export const aiToolExtensionPoint = createExtensionPoint<AiToolExtensionPoint>(
  * read-only (operators author their own GLOBAL skills via the `ai_skill` table).
  */
 export interface AiSkillExtensionPoint {
-  registerSkill(skill: AiSkillDefinitionInput): void;
+  register(skill: AiSkillDefinitionInput): void;
 }
 
 export const aiSkillExtensionPoint = createExtensionPoint<AiSkillExtensionPoint>(
-  "ai.skillExtensionPoint",
+  "ai.skill",
 );
 
 /**
@@ -48,11 +48,11 @@ export const aiSkillExtensionPoint = createExtensionPoint<AiSkillExtensionPoint>
  * domain knows how its tools are meant to be used together.
  */
 export interface AiGuidanceExtensionPoint {
-  contribute(section: AiGuidanceSection): void;
+  register(section: AiGuidanceSection): void;
 }
 
 export const aiGuidanceExtensionPoint =
-  createExtensionPoint<AiGuidanceExtensionPoint>("ai.guidanceExtensionPoint");
+  createExtensionPoint<AiGuidanceExtensionPoint>("ai.guidance");
 
 /**
  * The access-rule ids a principal holds, for a per-source gate. Pass the result to `isAccessRuleSatisfied`.

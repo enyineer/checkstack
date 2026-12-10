@@ -64,12 +64,12 @@ export interface TriageIssueSource {
 }
 
 export interface TriageIssuesExtensionPoint {
-  contribute(source: TriageIssueSource): void;
+  register(source: TriageIssueSource): void;
 }
 
 export const triageIssuesExtensionPoint =
   createExtensionPoint<TriageIssuesExtensionPoint>(
-    "triage.issuesExtensionPoint",
+    "triage.issues",
   );
 
 // ─── Scopes and system directory ─────────────────────────────────────────────
@@ -144,12 +144,12 @@ export interface TriageSystemDirectory {
 }
 
 export interface TriageScopeExtensionPoint {
-  registerScope(provider: TriageScopeProvider): void;
+  register(provider: TriageScopeProvider): void;
   provideDirectory(directory: TriageSystemDirectory): void;
 }
 
 export const triageScopeExtensionPoint =
-  createExtensionPoint<TriageScopeExtensionPoint>("triage.scopeExtensionPoint");
+  createExtensionPoint<TriageScopeExtensionPoint>("triage.scope");
 
 // ─── Wall timelines ──────────────────────────────────────────────────────────
 
@@ -190,12 +190,12 @@ export interface TriageTimelineProvider {
 }
 
 export interface TriageTimelineExtensionPoint {
-  contribute(provider: TriageTimelineProvider): void;
+  register(provider: TriageTimelineProvider): void;
 }
 
 export const triageTimelineExtensionPoint =
   createExtensionPoint<TriageTimelineExtensionPoint>(
-    "triage.timelineExtensionPoint",
+    "triage.timeline",
   );
 
 // ─── My tasks ────────────────────────────────────────────────────────────────
@@ -234,11 +234,11 @@ export interface TriageTaskSource {
 }
 
 export interface TriageTasksExtensionPoint {
-  contribute(source: TriageTaskSource): void;
+  register(source: TriageTaskSource): void;
 }
 
 export const triageTasksExtensionPoint =
-  createExtensionPoint<TriageTasksExtensionPoint>("triage.tasksExtensionPoint");
+  createExtensionPoint<TriageTasksExtensionPoint>("triage.tasks");
 
 // ─── Wall-link views ─────────────────────────────────────────────────────────
 
@@ -319,12 +319,12 @@ export interface TriageWallViewProvider {
 }
 
 export interface TriageWallViewExtensionPoint {
-  registerWallView(provider: TriageWallViewProvider): void;
+  register(provider: TriageWallViewProvider): void;
 }
 
 export const triageWallViewExtensionPoint =
   createExtensionPoint<TriageWallViewExtensionPoint>(
-    "triage.wallViewExtensionPoint",
+    "triage.wallView",
   );
 
 // ─── Change notifier helper ──────────────────────────────────────────────────

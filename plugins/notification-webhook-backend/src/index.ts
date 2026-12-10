@@ -99,7 +99,7 @@ function createWebhookStrategy({
 } = {}): NotificationStrategy<WebhookConfig, WebhookUserConfig> {
   return {
     id: "webhook",
-    displayName: "Webhook",
+    label: "Webhook",
     description: "POST notifications as JSON to a user-supplied URL",
     icon: "Webhook",
 
@@ -195,7 +195,7 @@ export default createBackendPlugin({
         const extensionPoint = env.getExtensionPoint(
           notificationStrategyExtensionPoint,
         );
-        extensionPoint.addStrategy(webhookStrategy);
+        extensionPoint.register(webhookStrategy);
       },
     });
   },

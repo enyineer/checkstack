@@ -146,7 +146,7 @@ export class CpuCollector implements CollectorStrategy<
   CpuAggregatedResult
 > {
   id = "cpu";
-  displayName = "CPU metrics";
+  label = "CPU metrics";
   description = "Collects CPU usage, load averages, and core count via SSH";
 
   supportedPlugins = [sshPluginMetadata];

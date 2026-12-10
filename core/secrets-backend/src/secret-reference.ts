@@ -46,12 +46,12 @@ export interface SecretReferenceContributor {
 }
 
 export interface SecretReferenceExtensionPoint {
-  contribute(contributor: SecretReferenceContributor): void;
+  register(contributor: SecretReferenceContributor): void;
 }
 
 export const secretReferenceExtensionPoint =
   createExtensionPoint<SecretReferenceExtensionPoint>(
-    "secrets.secretReferenceExtensionPoint",
+    "secrets.reference",
   );
 
 /** Narrow object ids to the ones the CALLER may read (see command-backend). */
@@ -151,7 +151,7 @@ export async function aggregateSecretUsage({
 export function createSecretReferenceRegistry() {
   const contributors = new Map<string, SecretReferenceContributor>();
   return {
-    contribute(contributor: SecretReferenceContributor): void {
+    register(contributor: SecretReferenceContributor): void {
       if (contributors.has(contributor.sourceId)) {
         throw new Error(
           `Secret reference source "${contributor.sourceId}" is already registered.`,

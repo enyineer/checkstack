@@ -46,7 +46,7 @@ export default createBackendPlugin({
         // How agents should use the user's Starred / Recent items.
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildNavigationGuidance()) {
-          aiGuidance.contribute(section);
+          aiGuidance.register(section);
         }
 
         const findability = createFindabilityService({
@@ -67,7 +67,7 @@ export default createBackendPlugin({
         rpc.registerRouter(router, navigationContract);
 
         // Settings > Platform > Findability (palette, findSettings).
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [findabilitySettingsPage] },
         });
 
@@ -76,7 +76,7 @@ export default createBackendPlugin({
         // so triage imports no navigation package.
         env
           .getExtensionPoint(triageScopeExtensionPoint)
-          .registerScope(
+          .register(
             createStarredTriageScope({
               store: createDbNavigationStore({ db: database }),
             }),

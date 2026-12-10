@@ -99,7 +99,6 @@ function createMockCollectorRegistry(): CollectorRegistry {
     ownerPlugin: { id: "healthcheck-http", name: "HTTP" },
   } as unknown as RegisteredCollector;
   return {
-    register: mock(() => {}),
     getCollector: mock(() => registered),
     getCollectorsForPlugin: mock(() => [registered]),
     getCollectors: mock(() => [registered]),

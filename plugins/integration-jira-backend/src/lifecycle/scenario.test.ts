@@ -60,16 +60,20 @@ function createIncidentPlugin() {
     { incidentId: string; status: string; severity: string; systemIds: string[] }
   > = {
     id: "create",
-    displayName: "Create incident",
+    label: "Create incident",
     produces: "incident",
     config: new Versioned({
       version: 1,
       schema: z.object({
-        title: z.string().min(1),
-        description: z.string().optional(),
-        severity: z.enum(["minor", "major", "critical"]),
-        systemIds: z.array(z.string()).min(1),
-        initialMessage: z.string().optional(),
+        title: z.string().min(1).max(200).describe("Title"),
+        description: z.string().max(1000).optional().describe("Description"),
+        severity: z.enum(["minor", "major", "critical"]).describe("Severity"),
+        systemIds: z
+          .array(z.string().max(100).describe("A system"))
+          .min(1)
+          .max(100)
+          .describe("Systems"),
+        initialMessage: z.string().max(1000).optional().describe("Message"),
       }),
     }),
     execute: async ({ config }) => {
@@ -94,11 +98,14 @@ function createIncidentPlugin() {
 
   const addUpdate: ActionDefinition<{ incidentId?: string; message: string }> = {
     id: "add_update",
-    displayName: "Add incident update",
+    label: "Add incident update",
     consumes: ["incident"],
     config: new Versioned({
       version: 1,
-      schema: z.object({ incidentId: z.string().optional(), message: z.string().min(1) }),
+      schema: z.object({
+        incidentId: z.string().max(100).optional().describe("Incident"),
+        message: z.string().min(1).max(1000).describe("Message"),
+      }),
     }),
     execute: async ({ config }) => {
       const incident = byId(config.incidentId);
@@ -110,11 +117,14 @@ function createIncidentPlugin() {
 
   const resolve: ActionDefinition<{ incidentId?: string; message?: string }> = {
     id: "resolve",
-    displayName: "Resolve incident",
+    label: "Resolve incident",
     consumes: ["incident"],
     config: new Versioned({
       version: 1,
-      schema: z.object({ incidentId: z.string().optional(), message: z.string().optional() }),
+      schema: z.object({
+        incidentId: z.string().max(100).optional().describe("Incident"),
+        message: z.string().max(1000).optional().describe("Message"),
+      }),
     }),
     execute: async ({ config }) => {
       const incident = byId(config.incidentId);

@@ -118,7 +118,7 @@ import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend
 
 env
   .getExtensionPoint(satelliteCapabilityExtensionPoint)
-  .registerCapability(ingest.satelliteCapabilityHandler);
+  .register(ingest.satelliteCapabilityHandler);
 ```
 
 The registry also exposes `notifyCapabilityConfigChanged({ kind, satelliteId? })`

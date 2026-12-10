@@ -1,4 +1,9 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
+} from "@checkstack/backend-api";
 import { ContainerHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -11,15 +16,15 @@ export default createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         logger: coreServices.logger,
       },
-      init: async ({ healthCheckRegistry, collectorRegistry, logger }) => {
+      init: async ({ logger }) => {
+        const strategies = env.getExtensionPoint(healthCheckStrategyExtensionPoint);
+        const collectors = env.getExtensionPoint(healthCheckCollectorExtensionPoint);
         logger.debug("🔌 Registering Container Health Check Strategy...");
-        healthCheckRegistry.register(new ContainerHealthCheckStrategy());
-        collectorRegistry.register(new ContainerStatusCollector());
-        collectorRegistry.register(new ContainerStatsCollector());
+        strategies.register(new ContainerHealthCheckStrategy());
+        collectors.register(new ContainerStatusCollector());
+        collectors.register(new ContainerStatsCollector());
       },
     });
   },

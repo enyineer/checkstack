@@ -1,10 +1,11 @@
 import { enforceConfigBounds } from "@checkstack/backend-api";
-import type {
-  CachePlugin,
-  CachePluginRegistry,
-} from "@checkstack/cache-api";
+import type { CachePlugin } from "@checkstack/cache-api";
 
-export class CachePluginRegistryImpl implements CachePluginRegistry {
+/**
+ * The cache backends registered on this instance. Plugins contribute through
+ * `cacheBackendExtensionPoint`; readers go through `CacheManager`.
+ */
+export class CachePluginRegistryImpl {
   private plugins = new Map<string, CachePlugin<unknown>>();
 
   register(plugin: CachePlugin<unknown>): void {

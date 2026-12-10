@@ -10,7 +10,7 @@ import { stubRpcClient } from "@checkstack/test-utils-backend";
 function capture(): WidgetTypeDefinition {
   let captured: WidgetTypeDefinition | undefined;
   registerAnnouncementStatusWidgets({
-    registerWidgetType: (def) => {
+    register: (def) => {
       captured = def;
     },
   });

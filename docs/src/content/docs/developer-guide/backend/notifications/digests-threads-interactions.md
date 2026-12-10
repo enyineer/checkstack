@@ -80,7 +80,7 @@ import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/backend
 
 env
   .getExtensionPoint(notificationAcknowledgeActionExtensionPoint)
-  .registerAction(
+  .register(
     {
       id: "triage.acknowledge", // must be "<pluginId>.<name>"
       paramsSchema: z.object({ systemIds: z.array(z.string()).min(1) }),

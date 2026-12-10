@@ -110,7 +110,7 @@ https:// {
 
 ### Contributing another public-host surface
 
-Custom-domain routing is a platform mechanism, not status-page-specific. Any plugin can own public hosts by contributing a resolver to `publicHostResolverExtensionPoint` (in `@checkstack/backend-api`). The platform consults registered resolvers per request; the resolver returns the host's bootstrap hint and the exhaustive list of `/api` paths the surface may call. The platform stays ignorant of the surface and enforces that allow-list.
+Custom-domain routing is a platform mechanism, not status-page-specific. Any plugin can own public hosts by registering a resolver on `publicHostResolverExtensionPoint` (in `@checkstack/backend-api`). The platform consults registered resolvers per request; the resolver returns the host's bootstrap hint and the exhaustive list of `/api` paths the surface may call. The platform stays ignorant of the surface and enforces that allow-list.
 
 ## Contributing a widget type
 
@@ -123,14 +123,14 @@ Widget types live in an extension-point registry, so any plugin can add one:
 ```ts
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 
-env.getExtensionPoint(statusWidgetTypeExtensionPoint).registerWidgetType(
+env.getExtensionPoint(statusWidgetTypeExtensionPoint).register(
   {
     id: "latency",
-    displayName: "Latency",
+    label: "Latency",
     description: "p95 latency for a system.",
     category: "Status",
     binding: "system",
-    configSchema: LatencyConfigSchema,
+    config: new Versioned({ version: 1, schema: LatencyConfigSchema }),
     dtoSchema: LatencyDtoSchema, // the public allow-list
     boundResources: (config) => [
       { resourceType: "catalog.system", resourceId: LatencyConfigSchema.parse(config).systemId },
@@ -141,7 +141,6 @@ env.getExtensionPoint(statusWidgetTypeExtensionPoint).registerWidgetType(
       return LatencyDtoSchema.parse({ p95: stats.total.p95LatencyMs ?? 0 });
     },
   },
-  pluginMetadata,
 );
 ```
 
@@ -234,7 +233,7 @@ export default createFrontendPlugin({
 });
 ```
 
-Pass the LOCAL id and your plugin metadata; the qualified id (`${pluginId}.latency`) is computed for you, exactly like the backend `registerWidgetType`, so the renderer always matches the block type. The status-page frontend resolves each block's renderer by that id, merging built-ins with plugin-contributed ones (built-ins win on a clash, so the `statuspage.*` namespace cannot be shadowed). A block whose type has no registered renderer simply does not draw.
+Pass the LOCAL id and your plugin metadata; the qualified id (`${pluginId}.latency`) is computed for you, exactly like the backend `register`, so the renderer always matches the block type. The status-page frontend resolves each block's renderer by that id, merging built-ins with plugin-contributed ones (built-ins win on a clash, so the `statuspage.*` namespace cannot be shadowed). A block whose type has no registered renderer simply does not draw.
 
 > [!IMPORTANT]
 > A renderer MUST be a PURE, prop-only component: it receives the resolved DTO and has no RPC client or `fetch`. That is what keeps third-party widgets unable to leak - a renderer can only draw the DTO it is handed.
@@ -242,10 +241,11 @@ Pass the LOCAL id and your plugin metadata; the qualified id (`${pluginId}.laten
 Plugin-contributed renderers load on the admin builder preview. The public status page - whether on a **custom domain** OR the same-origin **`/status/<slug>`** path - is rendered by the lean public bundle, which loads NO plugins; it loads a widget's renderer on demand as a Module Federation remote. Declare the renderer's frontend package as `rendererRemote` on the backend widget type so the page knows which remote to fetch:
 
 ```ts
-env.getExtensionPoint(statusWidgetTypeExtensionPoint).registerWidgetType(
-  { id: "latency", /* ... */ rendererRemote: "@acme/widgets-frontend" },
-  pluginMetadata,
-);
+env.getExtensionPoint(statusWidgetTypeExtensionPoint).register({
+  id: "latency",
+  /* ... */
+  rendererRemote: "@acme/widgets-frontend",
+});
 ```
 
 Built-in widgets omit `rendererRemote` (they are bundled into the public bundle). A `rendererRemote` package MUST actually be built and SERVED as a remote:

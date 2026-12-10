@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
@@ -256,11 +257,11 @@ const assertSystems =
 
 const banner: WidgetTypeDefinition = {
   id: "banner",
-  displayName: "Status banner",
+  label: "Status banner",
   description: "Overall status rolled up from the selected systems.",
   category: "Status",
   binding: "systems",
-  configSchema: BannerConfigSchema,
+  config: new Versioned({ version: 1, schema: BannerConfigSchema }),
   dtoSchema: BannerDtoSchema,
   boundResources: (config) =>
     BannerConfigSchema.parse(config).systemIds.map((id) => ({
@@ -296,11 +297,11 @@ const banner: WidgetTypeDefinition = {
 
 const systemHealth: WidgetTypeDefinition = {
   id: "systemHealth",
-  displayName: "System health",
+  label: "System health",
   description: "A status row per selected system.",
   category: "Status",
   binding: "systems",
-  configSchema: SystemHealthConfigSchema,
+  config: new Versioned({ version: 1, schema: SystemHealthConfigSchema }),
   dtoSchema: SystemHealthDtoSchema,
   boundResources: (config) =>
     SystemHealthConfigSchema.parse(config).items.map((i) => ({
@@ -381,11 +382,11 @@ async function uptimeMap(
 
 const groupStatus: WidgetTypeDefinition = {
   id: "groupStatus",
-  displayName: "Group status",
+  label: "Group status",
   description: "Rolled-up status of every system in a catalog group.",
   category: "Status",
   binding: "group",
-  configSchema: GroupStatusConfigSchema,
+  config: new Versioned({ version: 1, schema: GroupStatusConfigSchema }),
   dtoSchema: GroupStatusDtoSchema,
   boundResources: (config) => [
     { resourceType: GROUP_TYPE, resourceId: GroupStatusConfigSchema.parse(config).groupId },
@@ -425,11 +426,11 @@ const groupStatus: WidgetTypeDefinition = {
 
 const uptime: WidgetTypeDefinition = {
   id: "uptime",
-  displayName: "Uptime history",
+  label: "Uptime history",
   description: "A daily uptime bar chart for one system.",
   category: "Status",
   binding: "system",
-  configSchema: UptimeConfigSchema,
+  config: new Versioned({ version: 1, schema: UptimeConfigSchema }),
   dtoSchema: UptimeDtoSchema,
   boundResources: (config) => [
     { resourceType: SYSTEM_TYPE, resourceId: UptimeConfigSchema.parse(config).systemId },
@@ -493,7 +494,7 @@ export function registerHealthcheckStatusWidgets(
 ): void {
   for (const w of [banner, systemHealth, groupStatus, uptime]) {
     // Persisted page configs reference `statuspage.<id>`.
-    ext.registerWidgetType({
+    ext.register({
       ...w,
       idNamespace: statusPagePluginMetadata.pluginId,
     });

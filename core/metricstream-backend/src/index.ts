@@ -1,6 +1,5 @@
 import {
-  dashboardBuildingBlocksExtensionPoint,
-  dashboardSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
 import {
   catalogHooks,
@@ -14,6 +13,8 @@ import {
   createBackendPlugin,
   coreServices,
   type SafeDatabase,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
 } from "@checkstack/backend-api";
 import { eq, inArray } from "drizzle-orm";
 import {
@@ -96,8 +97,6 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         eventBus: coreServices.eventBus,
         auth: coreServices.auth,
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         instanceRuntime: coreServices.instanceRuntime,
         advisoryLock: coreServices.advisoryLock,
         secrets: coreServices.secrets,
@@ -115,8 +114,6 @@ export default createBackendPlugin({
         rpcClient,
         eventBus,
         auth,
-        healthCheckRegistry,
-        collectorRegistry,
         instanceRuntime,
         advisoryLock,
         pushTokenVerifier,
@@ -125,19 +122,18 @@ export default createBackendPlugin({
       }) => {
         const { resolver: secretResolver, internal: internalSecrets } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(metricstreamTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(metricstreamTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.
-        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-        dashboardBlocks.registerDataSource(metricDataSourceSpec);
-        // ... and let a dashboard wall link show it (server-side snapshots).
-        env
-          .getExtensionPoint(dashboardSnapshotExtensionPoint)
-          .registerSnapshotReader(metricSnapshotReader);
+        // ... with its wall-screen snapshot reader, so a dashboard wall link can show it.
+        env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          ...metricDataSourceSpec,
+          snapshot: metricSnapshotReader,
+        });
 
         // How to build a metric health check well (ratios, the no-data trap).
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildMetricstreamGuidance()) {
-          aiGuidance.contribute(section);
+          aiGuidance.register(section);
         }
 
         // Satellite capability contribution (dependency inversion: metricstream, a
@@ -163,7 +159,7 @@ export default createBackendPlugin({
         const telemetrySink = env.getExtensionPoint(telemetrySinkExtensionPoint);
 
         // Settings > Organization > Telemetry (palette, findSettings).
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { sections: [metricstreamSettingsSection] },
         });
         // The runtime injects the plugin's schema-scoped db typed as
@@ -187,7 +183,7 @@ export default createBackendPlugin({
         });
         // Contribute streams with a recent signal-worthy event to triage
         // (Home + the AI `system.issues` tool), gated per stream id.
-        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createMetricstreamTriageSource({ db, notifier: triageNotifier }),
         );
 
@@ -229,7 +225,7 @@ export default createBackendPlugin({
         // endpoints and verifies presented tokens through the push verifier. The
         // qualified id `metricstream.push` matches the telemetry migration that
         // promoted the legacy token rows into push source instances.
-        telemetrySource.registerSourceType(
+        telemetrySource.register(
           createMetricstreamPushSourceType(),
         );
 
@@ -237,7 +233,7 @@ export default createBackendPlugin({
         // owns its scheduling (core reconciler) and satellite dispatch (generic
         // telemetry-pull capability); the execute closes over `secretResolver` so
         // a `${{ secrets.NAME }}` bearer reference resolves at run time.
-        telemetrySource.registerSourceType(
+        telemetrySource.register(
           createPrometheusScrapeSourceType({ secretResolver, recorder }),
         );
 
@@ -265,7 +261,7 @@ export default createBackendPlugin({
         // uniformly). Existence + display name resolve straight off the streams
         // table (the push path relies on the source token instead; there is no
         // shared "get stream by id" helper to reuse).
-        telemetrySink.registerSink(
+        telemetrySink.register(
           createMetricstreamTelemetrySink({
             resolveStream: async (streamId) => {
               const [row] = await db
@@ -332,8 +328,8 @@ export default createBackendPlugin({
           cacheManager,
           rpcClient,
           logger,
-          healthCheckRegistry,
-          collectorRegistry,
+          strategies: env.getExtensionPoint(healthCheckStrategyExtensionPoint),
+          collectors: env.getExtensionPoint(healthCheckCollectorExtensionPoint),
         });
 
         // Registered from afterPluginsReady (cross-plugin RPC in the retention

@@ -23,8 +23,8 @@ export function registerBuiltinDeriveSourceTypes({
 }: {
   point: TelemetrySourceExtensionPoint;
 }): void {
-  point.registerSourceType(createLogToMetricSourceType());
-  point.registerSourceType(createLogToTraceSourceType());
+  point.register(createLogToMetricSourceType());
+  point.register(createLogToTraceSourceType());
 }
 
 export {

@@ -189,8 +189,8 @@ These guarantees keep suspended runs from being re-run or resurrected:
 
 Plugins register into these in their `register()` phase:
 
-- `automationTriggerExtensionPoint.registerTrigger(...)`
-- `automationActionExtensionPoint.registerAction(...)`
+- `automationTriggerExtensionPoint.register(...)`
+- `automationActionExtensionPoint.register(...)`
 - `automationArtifactTypeExtensionPoint.registerArtifactType(...)`
 - `automationFilterExtensionPoint.registerFilter(...)` - pure template filters.
 - `entityExtensionPoint.defineEntity(...)` / `declareNonReactiveState(...)` / `onEntityChanged(...)` / `registerChangeDeriver(...)` - declare reactive entity state and react to cross-plugin changes. See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).

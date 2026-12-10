@@ -185,7 +185,7 @@ export default createBackendPlugin({
         signalService,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(catalogTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(catalogTourContribution);
         // Opt-in anonymous usage reporting: contribute bucketed sizes (see
         // usage-reporting-backend). Inert unless an admin opted in.
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
@@ -198,13 +198,12 @@ export default createBackendPlugin({
           automationTriggerExtensionPoint,
         );
         for (const trigger of catalogTriggers) {
-          automationTriggers.registerTrigger(trigger);
+          automationTriggers.register(trigger);
         }
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .registerArtifactType(systemRecordArtifactType);
-        usageMetrics.registerSizeMetric(
-          {
+          .register(systemRecordArtifactType);
+        usageMetrics.register({ kind: "size",
             key: "systems",
             collect: async () => {
               const [row] = await database
@@ -254,7 +253,7 @@ export default createBackendPlugin({
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
 
         // Register kind: System
-        kindRegistry.registerKind({
+        kindRegistry.register({
           // Free-form custom fields (mirror "Environment"): `spec.fields` surface to
           // health-check config templating as `{{ system.metadata.<key> }}`.
           // Schema + docs live in catalog-gitops-kinds.ts.
@@ -347,7 +346,7 @@ export default createBackendPlugin({
         });
 
         // Register kind: Group
-        kindRegistry.registerKind({
+        kindRegistry.register({
           ...groupKindStatic,
           reconcile: async ({ entity, existingEntityId, context }) => {
             const entityService = new EntityService(typedDb);
@@ -380,7 +379,7 @@ export default createBackendPlugin({
         });
 
         // Register kind: Environment (mirror "Group")
-        kindRegistry.registerKind({
+        kindRegistry.register({
           ...environmentKindStatic,
           reconcile: async ({ entity, existingEntityId, context }) => {
             const entityService = new EntityService(typedDb);
@@ -551,7 +550,7 @@ export default createBackendPlugin({
         // (names, links, owner teams, readable-system count). Triage is a
         // platform plugin and imports no catalog package; we contribute.
         const triageScopes = env.getExtensionPoint(triageScopeExtensionPoint);
-        triageScopes.registerScope(
+        triageScopes.register(
           createTeamsTriageScope({ authClient }),
         );
         triageScopes.provideDirectory(
@@ -613,7 +612,7 @@ export default createBackendPlugin({
         );
 
         // "My tasks" on Home: the systems whose on-call contact is the user.
-        env.getExtensionPoint(triageTasksExtensionPoint).contribute(
+        env.getExtensionPoint(triageTasksExtensionPoint).register(
           createOnCallTaskSource({
             resolver: createSystemAccessResolver(rpcClient),
             reader: {
@@ -681,19 +680,19 @@ export default createBackendPlugin({
         // to them (listing, subscribing, and dispatch fan-out).
         env
           .getExtensionPoint(notificationResourceAccessExtensionPoint)
-          .registerResourceAccessResolver(
+          .register(
             createCatalogNotificationAccessResolver({ authClient }),
           );
 
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildCatalogAiTools()) {
-          aiToolExt.registerTool(tool);
+          aiToolExt.register(tool);
         }
         // The access rules that gate a catalog system, so the AI platform can
         // authorize `system`-scoped memories without importing catalog.
         env
           .getExtensionPoint(aiSystemScopeExtensionPoint)
-          .registerSystemScope(
+          .register(
             {
               read: catalogAccess.system.read,
               manage: catalogAccess.system.manage,
@@ -702,11 +701,11 @@ export default createBackendPlugin({
         // "Investigating one system": the hub read chain for agents.
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildCatalogGuidance()) {
-          aiGuidanceExt.contribute(section);
+          aiGuidanceExt.register(section);
         }
 
         // Register catalog systems as searchable in the command palette
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           provider: {
             id: "systems",
             name: "Systems",
@@ -791,7 +790,7 @@ export default createBackendPlugin({
           cache,
           getSystemEntity: () => systemEntity,
         })) {
-          automationActions.registerAction(action);
+          automationActions.register(action);
         }
 
         // Tell subscribers (triage) once per cluster when a system is deleted:

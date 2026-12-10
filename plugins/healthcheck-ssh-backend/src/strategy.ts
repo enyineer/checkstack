@@ -199,7 +199,7 @@ export class SshHealthCheckStrategy implements HealthCheckStrategy<
   typeof sshAggregatedFields
 > {
   id = "ssh";
-  displayName = "SSH health check";
+  label = "SSH health check";
   description = "SSH server connectivity and command execution health check";
   category = StrategyCategory.INFRASTRUCTURE;
 

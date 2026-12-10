@@ -29,7 +29,7 @@ export default createBackendPlugin({
         const router = createThemeRouter(database);
         rpc.registerRouter(router, themeContract);
         // Settings > Personal > Appearance: palette + command.findSettings.
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [appearanceSettingsPage] },
         });
       },

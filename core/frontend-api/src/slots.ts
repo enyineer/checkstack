@@ -168,7 +168,7 @@ export interface AppStatusSlotContext {
  * component that renders nothing and reports "the worst status across what
  * this user can see"; the shell combines the reports with `worstStatus` and
  * drives the live favicon from them. The shell stays ignorant of which
- * domains contribute (dependency direction: the platform defines the slot,
+ * domains register (dependency direction: the platform defines the slot,
  * the owning plugin supplies the data).
  */
 export const AppStatusSlot = createSlot<AppStatusSlotContext>(

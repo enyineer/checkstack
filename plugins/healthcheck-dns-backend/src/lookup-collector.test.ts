@@ -156,7 +156,7 @@ describe("LookupCollector", () => {
       const collector = new LookupCollector();
 
       expect(collector.id).toBe("lookup");
-      expect(collector.displayName).toBe("DNS lookup");
+      expect(collector.label).toBe("DNS lookup");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

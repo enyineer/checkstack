@@ -44,7 +44,7 @@ function makeProbeAction(): {
     seen,
     definition: {
       id: "probe",
-      displayName: "Probe",
+      label: "Probe",
       config: new Versioned({ version: 1, schema: z.object({}) }),
       execute: async ({ rpcClient }) => {
         // forPlugin returns a tagged marker carrying the app id (see the spy
@@ -160,7 +160,7 @@ describe("action requiredAccessRules enforced against runAs", () => {
       ran,
       definition: {
         id: "gated",
-        displayName: "Gated",
+        label: "Gated",
         config: new Versioned({ version: 1, schema: z.object({}) }),
         requiredAccessRules: [thingManageRule],
         execute: async () => {

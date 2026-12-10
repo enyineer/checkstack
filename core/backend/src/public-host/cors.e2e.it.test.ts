@@ -43,7 +43,7 @@ let base: string;
 
 beforeAll(() => {
   const registry = createPublicHostRegistry();
-  registry.extensionPoint.registerResolver(
+  registry.extensionPoint.register(
     { resolve: async (host) => (host === PUBLIC ? MATCH : null) });
 
   // Mirror index.ts: static allow-list (admin BASE_URL + Vite dev origin).

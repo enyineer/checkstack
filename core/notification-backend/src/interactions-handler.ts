@@ -235,7 +235,7 @@ export function createInteractionsHandler(
         const linkUrl = buildLinkUrl({ baseUrl: getBaseUrl(), requestId });
         return finish({
           status: "unlinked",
-          message: `Link your ${strategy.displayName} account to Checkstack first: open ${linkUrl} while signed in to Checkstack, confirm, then click the button again. The link works for 15 minutes.`,
+          message: `Link your ${strategy.label} account to Checkstack first: open ${linkUrl} while signed in to Checkstack, confirm, then click the button again. The link works for 15 minutes.`,
           linkUrl,
         });
       }

@@ -48,7 +48,7 @@ const teamsMessageDataSchema = z.object({
 
 export const teamsMessageArtifactType = {
   id: "message",
-  displayName: "Teams message",
+  label: "Teams message",
   description: "A message posted to a Teams channel",
   schema: teamsMessageDataSchema,
 } as const;
@@ -203,7 +203,7 @@ export function createTeamsActions(): ActionDefinition<unknown, unknown>[] {
     z.infer<typeof teamsMessageDataSchema>
   > = {
     id: "post_message",
-    displayName: "Post Teams message",
+    label: "Post Teams message",
     description: "Send a message to a Teams channel",
     category: "Microsoft Teams",
     icon: "MessageSquareMore",

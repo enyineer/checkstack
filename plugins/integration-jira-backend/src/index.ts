@@ -72,8 +72,8 @@ export const jiraPlugin = createBackendPlugin({
         const artifactTypes = env.getExtensionPoint(
           automationArtifactTypeExtensionPoint,
         );
-        artifactTypes.registerArtifactType(jiraIssueArtifactType);
-        artifactTypes.registerArtifactType(
+        artifactTypes.register(jiraIssueArtifactType);
+        artifactTypes.register(
           jiraIssueSearchArtifactType,
         );
 
@@ -84,14 +84,14 @@ export const jiraPlugin = createBackendPlugin({
           automationTriggerExtensionPoint,
         );
         for (const trigger of createJiraIssueTriggers()) {
-          automationTriggers.registerTrigger(trigger);
+          automationTriggers.register(trigger);
         }
 
         // Ready-made "Mirror Jira issues as incidents" automation in the editor's
         // template gallery (skipped at boot when the incident plugin is absent).
         env
           .getExtensionPoint(automationTemplateExtensionPoint)
-          .registerTemplate(mirrorJiraIssuesAsIncidents);
+          .register(mirrorJiraIssuesAsIncidents);
 
         // The poller's tables are a diff baseline / cursor for an EXTERNAL
         // system (Jira is the source of truth), not reactive Checkstack state.
@@ -115,7 +115,7 @@ export const jiraPlugin = createBackendPlugin({
         const integrationExt = env.getExtensionPoint(
           integrationProviderExtensionPoint,
         );
-        integrationExt.addProvider(jiraProvider);
+        integrationExt.register(jiraProvider);
 
         // Actions fetch the connection store lazily inside `execute`
         // via `getService(connectionStoreRef)`. Doing it at execute
@@ -129,7 +129,7 @@ export const jiraPlugin = createBackendPlugin({
           automationActionExtensionPoint,
         );
         for (const action of createJiraActions()) {
-          automationActions.registerAction(action);
+          automationActions.register(action);
         }
 
         logger.info("✅ Jira Integration Plugin registered");

@@ -1,5 +1,5 @@
 import { type ResolvedTimeRange } from "@checkstack/common";
-import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
 import type { AccessRule} from "@checkstack/common";
 import type { TriageCreatorIssueReader } from "@checkstack/triage-backend";
 import type { DataFrame, DataSourceQuery } from "@checkstack/dashboards-common";
@@ -81,8 +81,6 @@ export type DashboardSnapshotResult =
 export interface DashboardSnapshotReader<
   Q extends DataSourceQuery = DataSourceQuery,
 > {
-  /** The qualified data source id this reader serves, e.g. `slo.objectives`. */
-  dataSourceId: string;
   /**
    * Resolve the query. Return frames in the same shape the data source's
    * frontend emits (share the mapping code through your `*-common` package),
@@ -91,20 +89,12 @@ export interface DashboardSnapshotReader<
   read(args: DashboardSnapshotReadArgs<Q>): Promise<DashboardSnapshotResult>;
 }
 
-export interface DashboardSnapshotExtensionPoint {
-  registerSnapshotReader<Q extends DataSourceQuery>(
-    reader: DashboardSnapshotReader<Q>,
-  ): void;
-}
-
-export const dashboardSnapshotExtensionPoint =
-  createExtensionPoint<DashboardSnapshotExtensionPoint>(
-    "dashboards.snapshotReaders",
-  );
-
 /** The snapshot readers registered on this instance, by data source id. */
 export interface SnapshotReaderRegistry {
-  register(reader: DashboardSnapshotReader): void;
+  register(args: {
+    dataSourceId: string;
+    reader: DashboardSnapshotReader;
+  }): void;
   get(dataSourceId: string): DashboardSnapshotReader | undefined;
   /** The data source ids that have a reader (what a wall screen can show). */
   dataSourceIds(): string[];
@@ -113,13 +103,13 @@ export interface SnapshotReaderRegistry {
 export function createSnapshotReaderRegistry(): SnapshotReaderRegistry {
   const readers = new Map<string, DashboardSnapshotReader>();
   return {
-    register(reader) {
-      if (readers.has(reader.dataSourceId)) {
+    register({ dataSourceId, reader }) {
+      if (readers.has(dataSourceId)) {
         throw new Error(
-          `Dashboard snapshot reader for ${reader.dataSourceId} is already registered`,
+          `Dashboard snapshot reader for ${dataSourceId} is already registered`,
         );
       }
-      readers.set(reader.dataSourceId, reader);
+      readers.set(dataSourceId, reader);
     },
     get: (dataSourceId) => readers.get(dataSourceId),
     dataSourceIds: () => [...readers.keys()].toSorted(),
@@ -170,22 +160,14 @@ export type DashboardWidgetSnapshotResult =
   | { status: "restricted" };
 
 export interface DashboardWidgetSnapshotReader {
-  /** The `DashboardSlot` extension id this reader serves. */
-  widgetId: string;
   read(args: DashboardWidgetSnapshotReadArgs): Promise<DashboardWidgetSnapshotResult>;
 }
 
-export interface DashboardWidgetSnapshotExtensionPoint {
-  registerWidgetSnapshotReader(reader: DashboardWidgetSnapshotReader): void;
-}
-
-export const dashboardWidgetSnapshotExtensionPoint =
-  createExtensionPoint<DashboardWidgetSnapshotExtensionPoint>(
-    "dashboards.widgetSnapshotReaders",
-  );
-
 export interface WidgetSnapshotReaderRegistry {
-  register(reader: DashboardWidgetSnapshotReader): void;
+  register(args: {
+    widgetId: string;
+    reader: DashboardWidgetSnapshotReader;
+  }): void;
   get(widgetId: string): DashboardWidgetSnapshotReader | undefined;
   widgetIds(): string[];
 }
@@ -193,13 +175,13 @@ export interface WidgetSnapshotReaderRegistry {
 export function createWidgetSnapshotReaderRegistry(): WidgetSnapshotReaderRegistry {
   const readers = new Map<string, DashboardWidgetSnapshotReader>();
   return {
-    register(reader) {
-      if (readers.has(reader.widgetId)) {
+    register({ widgetId, reader }) {
+      if (readers.has(widgetId)) {
         throw new Error(
-          `Dashboard widget snapshot reader for ${reader.widgetId} is already registered`,
+          `Dashboard widget snapshot reader for ${widgetId} is already registered`,
         );
       }
-      readers.set(reader.widgetId, reader);
+      readers.set(widgetId, reader);
     },
     get: (widgetId) => readers.get(widgetId),
     widgetIds: () => [...readers.keys()].toSorted(),

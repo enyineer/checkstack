@@ -48,7 +48,7 @@ function scopedTo({
 }): KindRegistry {
   return {
     ...registry,
-    registerKind: (definition) => registry.registerKind(definition, plugin),
+    register: (definition) => registry.register(definition, plugin),
     registerKindExtension: (definition) =>
       registry.registerKindExtension(definition, plugin),
   };
@@ -59,15 +59,15 @@ function buildRegistry() {
   const noop = async () => ({ entityId: "stub" });
   const noDelete = async () => {};
 
-  kindRegistry.registerKind(
+  kindRegistry.register(
     { ...systemKindStatic, reconcile: noop, delete: noDelete },
     catalogMetadata,
   );
-  kindRegistry.registerKind(
+  kindRegistry.register(
     { ...groupKindStatic, reconcile: noop, delete: noDelete },
     catalogMetadata,
   );
-  kindRegistry.registerKind(
+  kindRegistry.register(
     { ...environmentKindStatic, reconcile: noop, delete: noDelete },
     catalogMetadata,
   );
@@ -79,7 +79,7 @@ function buildRegistry() {
     { ...systemEnvironmentsExtensionStatic, reconcile: async () => {} },
     catalogMetadata,
   );
-  kindRegistry.registerKind(
+  kindRegistry.register(
     {
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "Automation",

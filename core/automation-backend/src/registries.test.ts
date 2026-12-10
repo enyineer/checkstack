@@ -36,8 +36,8 @@ const incidentHook = createHook<z.infer<typeof incidentPayload>>(
 );
 
 const jiraConfig = z.object({
-  projectKey: z.string(),
-  summary: z.string(),
+  projectKey: z.string().max(100).describe("Project"),
+  summary: z.string().max(500).describe("Summary"),
 });
 
 const jiraIssueData = z.object({
@@ -56,7 +56,7 @@ describe("TriggerRegistry", () => {
   it("registers a hook-backed trigger with fully qualified id", () => {
     const def: TriggerDefinition<z.infer<typeof incidentPayload>> = {
       id: "incident.created",
-      displayName: "Incident created",
+      label: "Incident created",
       category: "Incidents",
       payloadSchema: incidentPayload,
       hook: incidentHook,
@@ -76,7 +76,7 @@ describe("TriggerRegistry", () => {
     registry.register(
       {
         id: "x",
-        displayName: "X",
+        label: "X",
         payloadSchema: incidentPayload,
         hook: incidentHook,
       },
@@ -89,7 +89,7 @@ describe("TriggerRegistry", () => {
     registry.register(
       {
         id: "x",
-        displayName: "X",
+        label: "X",
         payloadSchema: incidentPayload,
         hook: incidentHook,
       },
@@ -104,7 +104,7 @@ describe("TriggerRegistry", () => {
     registry.register(
       {
         id: "x",
-        displayName: "X",
+        label: "X",
         payloadSchema: incidentPayload,
         hook: incidentHook,
         contextKey: (p) => p.incidentId,
@@ -122,7 +122,7 @@ describe("TriggerRegistry", () => {
       registry.register(
         {
           id: "broken",
-          displayName: "Broken",
+          label: "Broken",
           payloadSchema: incidentPayload,
         },
         testPlugin,
@@ -133,7 +133,7 @@ describe("TriggerRegistry", () => {
   it("rejects duplicate registrations", () => {
     const def: TriggerDefinition<z.infer<typeof incidentPayload>> = {
       id: "dup",
-      displayName: "D",
+      label: "D",
       payloadSchema: incidentPayload,
       hook: incidentHook,
     };
@@ -144,7 +144,7 @@ describe("TriggerRegistry", () => {
   it("namespaces by plugin id (no collision across plugins)", () => {
     const def: TriggerDefinition<z.infer<typeof incidentPayload>> = {
       id: "x",
-      displayName: "X",
+      label: "X",
       payloadSchema: incidentPayload,
       hook: incidentHook,
     };
@@ -160,7 +160,7 @@ describe("TriggerRegistry", () => {
     registry.register(
       {
         id: "a",
-        displayName: "A",
+        label: "A",
         category: "Incidents",
         payloadSchema: incidentPayload,
         hook: incidentHook,
@@ -170,7 +170,7 @@ describe("TriggerRegistry", () => {
     registry.register(
       {
         id: "b",
-        displayName: "B",
+        label: "B",
         category: "Time",
         payloadSchema: incidentPayload,
         hook: incidentHook,
@@ -188,11 +188,11 @@ describe("TriggerRegistry", () => {
     registry.register(
       {
         id: "time.cron",
-        displayName: "Cron",
+        label: "Cron",
         payloadSchema: z.object({ scheduledAt: z.string() }),
         config: new Versioned({
           version: 1,
-          schema: z.object({ pattern: z.string() }),
+          schema: z.object({ pattern: z.string().max(200).describe("Pattern") }),
         }),
         setup: async () => async () => {
           cleanupCalled = true;
@@ -218,7 +218,7 @@ describe("ActionRegistry", () => {
 
   const jiraCreate: ActionDefinition<z.infer<typeof jiraConfig>, { issueKey: string; url: string }> = {
     id: "jira.create_issue",
-    displayName: "Create Jira issue",
+    label: "Create Jira issue",
     category: "Jira",
     config: new Versioned({ version: 1, schema: jiraConfig }),
     // Local artifact id — the registry qualifies it with the plugin id.
@@ -256,7 +256,7 @@ describe("ActionRegistry", () => {
     registry.register(
       {
         id: "incident.create",
-        displayName: "Create incident",
+        label: "Create incident",
         category: "Incident",
         config: new Versioned({ version: 1, schema: z.object({}) }),
         execute: async () => ({ success: true }),
@@ -275,7 +275,7 @@ describe("ActionRegistry", () => {
     registry.register(
       {
         id: "captured",
-        displayName: "Captured",
+        label: "Captured",
         config: new Versioned({ version: 1, schema: jiraConfig }),
         execute: async (ctx) => {
           captured = ctx;
@@ -319,7 +319,7 @@ describe("ArtifactTypeRegistry", () => {
 
   const jiraIssue: ArtifactTypeDefinition<z.infer<typeof jiraIssueData>> = {
     id: "issue",
-    displayName: "Jira issue",
+    label: "Jira issue",
     schema: jiraIssueData,
   };
 
@@ -350,7 +350,7 @@ describe("ArtifactTypeRegistry", () => {
     registry.register(
       {
         id: "message",
-        displayName: "Teams message",
+        label: "Teams message",
         schema: z.object({ messageId: z.string() }),
       },
       { pluginId: "teams" },

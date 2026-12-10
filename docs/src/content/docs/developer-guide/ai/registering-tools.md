@@ -45,7 +45,7 @@ function buildMyAiTools(): RegisteredAiTool[] {
 // in registerInit({ init }):
 const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
 for (const tool of buildMyAiTools()) {
-  aiToolExt.registerTool(tool);
+  aiToolExt.register(tool);
 }
 ```
 
@@ -140,9 +140,9 @@ Keep one definition for UI and AI: put the schema and its AI guide in your `*-co
 
 ```ts
 // dashboards-backend register(): discovery + validated proposals + guidance
-aiToolExt.registerTool(createGetBuildingBlocksTool({ registry }));
-aiToolExt.registerTool(createDashboardsProposeTool({ registry }));
-for (const section of buildDashboardsGuidance()) aiGuidanceExt.contribute(section);
+aiToolExt.register(createGetBuildingBlocksTool({ registry }));
+aiToolExt.register(createDashboardsProposeTool({ registry }));
+for (const section of buildDashboardsGuidance()) aiGuidanceExt.register(section);
 ```
 
 ## Why ai-backend stays plugin-agnostic

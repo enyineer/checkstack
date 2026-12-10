@@ -16,6 +16,7 @@ export const issueFilterFields = {
   connectionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
   })
+    .max(200)
     .describe("The Jira connection to watch through")
     .meta({ title: "Jira connection" }),
   projectKey: configString({
@@ -23,6 +24,7 @@ export const issueFilterFields = {
     "x-depends-on": ["connectionId"],
     "x-searchable": true,
   })
+    .max(200)
     .describe("The project whose issues are watched")
     .meta({ title: "Project" }),
   components: z
@@ -33,10 +35,12 @@ export const issueFilterFields = {
           "x-depends-on": ["connectionId", "projectKey"],
           "x-searchable": true,
         })
+          .max(200)
           .describe("A component of the project")
           .meta({ title: "Component" }),
       }),
     )
+    .max(100)
     .optional()
     .describe(
       "Only issues with at least one of these components. Leave empty to match any component.",
@@ -48,10 +52,12 @@ export const issueFilterFields = {
         label: z
           .string()
           .min(1)
+          .max(255)
           .describe("A Jira label, e.g. checkstack")
           .meta({ title: "Label" }),
       }),
     )
+    .max(100)
     .optional()
     .describe(
       "Only issues carrying these labels (German Jira UI: Stichwörter). Leave empty to match any labels.",

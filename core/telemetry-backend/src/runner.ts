@@ -15,7 +15,6 @@ import type { Logger } from "@checkstack/backend-api";
 import { createBoundSink } from "./bound-sink";
 import {
   createGuardedFetch,
-  parseStoredConfig,
   type GuardedLookupFn,
 } from "@checkstack/backend-api";
 import type {
@@ -144,9 +143,8 @@ export function createPullRunner({
           config: row.config,
           sourceId: row.id,
         });
-        config = parseStoredConfig({
-          schema: type.configSchema,
-          data: resolved,
+        config = await type.config.parseStoredAssumingV1({
+          rawData: resolved,
           onBoundViolation: ({ paths }) =>
             logger.warn(
               `telemetry: source ${row.id} config exceeds the 1.0 limit at: ${paths.join(", ")}. Running with stored values; save the source to fix.`,

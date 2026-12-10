@@ -18,7 +18,7 @@ export interface AiSystemScope {
 }
 
 export interface AiSystemScopeExtensionPoint {
-  registerSystemScope(scope: AiSystemScope): void;
+  register(scope: AiSystemScope): void;
 }
 
 export const aiSystemScopeExtensionPoint =
@@ -32,7 +32,7 @@ export const aiSystemScopeExtensionPoint =
 export class AiSystemScopeRegistry implements AiSystemScopeExtensionPoint {
   private scope: AiSystemScope | undefined;
 
-  registerSystemScope(scope: AiSystemScope): void {
+  register(scope: AiSystemScope): void {
     this.scope = scope;
   }
 

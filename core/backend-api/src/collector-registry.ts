@@ -1,6 +1,7 @@
 import type { PluginMetadata } from "@checkstack/common";
 import type { CollectorStrategy } from "./collector-strategy";
 import type { TransportClient } from "./transport-client";
+import { createExtensionPoint } from "./extension-point";
 
 /**
  * A registered collector with its owning plugin metadata.
@@ -15,18 +16,10 @@ export interface RegisteredCollector {
 }
 
 /**
- * Scoped collector registry interface.
- * The owning plugin metadata is automatically injected via factory.
+ * Read side of the registered collectors. Contribute a collector with
+ * {@link healthCheckCollectorExtensionPoint}, never through this service.
  */
 export interface CollectorRegistry {
-  /**
-   * Register a collector strategy.
-   * The owning plugin metadata is automatically captured from the scoped context.
-   */
-  register(
-    collector: CollectorStrategy<TransportClient<unknown, unknown>>
-  ): void;
-
   /**
    * Get a collector by ID.
    */
@@ -42,3 +35,19 @@ export interface CollectorRegistry {
    */
   getCollectors(): RegisteredCollector[];
 }
+
+/**
+ * Contribute a collector: `register(collector)`. Its qualified id is
+ * `<contributing plugin id>.<collector id>` and is stored in every health check
+ * that uses it, so a registered id never changes.
+ */
+export interface HealthCheckCollectorExtensionPoint {
+  register(
+    collector: CollectorStrategy<TransportClient<unknown, unknown>>,
+  ): void;
+}
+
+export const healthCheckCollectorExtensionPoint =
+  createExtensionPoint<HealthCheckCollectorExtensionPoint>(
+    "healthcheck.collector",
+  );

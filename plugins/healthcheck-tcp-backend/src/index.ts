@@ -1,4 +1,9 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
+} from "@checkstack/backend-api";
 import { TcpHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
 import { BannerCollector } from "./banner-collector";
@@ -8,15 +13,15 @@ export default createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         logger: coreServices.logger,
       },
-      init: async ({ healthCheckRegistry, collectorRegistry, logger }) => {
+      init: async ({ logger }) => {
+        const strategies = env.getExtensionPoint(healthCheckStrategyExtensionPoint);
+        const collectors = env.getExtensionPoint(healthCheckCollectorExtensionPoint);
         logger.debug("🔌 Registering TCP Health Check Strategy...");
         const strategy = new TcpHealthCheckStrategy();
-        healthCheckRegistry.register(strategy);
-        collectorRegistry.register(new BannerCollector());
+        strategies.register(strategy);
+        collectors.register(new BannerCollector());
       },
     });
   },

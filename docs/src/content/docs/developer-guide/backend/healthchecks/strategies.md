@@ -93,7 +93,7 @@ export interface HealthCheckStrategy<
   TAggregatedResult
 > {
   id: string;
-  displayName: string;
+  label: string;
   description?: string;
   /** Strategy category for UI grouping in the picker */
   category?: string;
@@ -461,7 +461,7 @@ export class SshHealthCheckStrategy
   implements HealthCheckStrategy<SshConfig, SshTransportClient, SshResult, SshAggregatedResult>
 {
   id = "ssh";
-  displayName = "SSH health check";
+  label = "SSH health check";
   description = "SSH server connectivity";
 
   config = new Versioned({ version: 1, schema: sshConfigSchema });
@@ -563,7 +563,11 @@ interface SshConnection {
 Register strategies in your plugin's `init` phase:
 
 ```typescript
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  healthCheckStrategyExtensionPoint,
+} from "@checkstack/backend-api";
 import { SshHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -572,11 +576,12 @@ export default createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
-        healthCheckRegistry: coreServices.healthCheckRegistry,
         logger: coreServices.logger,
       },
-      init: async ({ healthCheckRegistry, logger }) => {
-        healthCheckRegistry.register(new SshHealthCheckStrategy());
+      init: async ({ logger }) => {
+        env
+          .getExtensionPoint(healthCheckStrategyExtensionPoint)
+          .register(new SshHealthCheckStrategy());
         logger.info("✅ SSH health check strategy registered");
       },
     });

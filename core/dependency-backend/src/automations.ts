@@ -94,7 +94,7 @@ export const dependencyCreatedTrigger: TriggerDefinition<
   z.infer<typeof dependencyCreatedPayloadSchema>
 > = {
   id: "created",
-  displayName: "Dependency created",
+  label: "Dependency created",
   description: "Fires when a new dependency edge is added between two systems",
   category: "Dependencies",
   icon: "Network",
@@ -109,7 +109,7 @@ export const dependencyUpdatedTrigger: TriggerDefinition<
   z.infer<typeof dependencyUpdatedPayloadSchema>
 > = {
   id: "updated",
-  displayName: "Dependency updated",
+  label: "Dependency updated",
   description:
     "Fires when an existing dependency's reactive state changes (impact type, source, target, or transitivity). A label-only edit does not fire this trigger.",
   category: "Dependencies",
@@ -125,7 +125,7 @@ export const dependencyDeletedTrigger: TriggerDefinition<
   z.infer<typeof dependencyDeletedPayloadSchema>
 > = {
   id: "deleted",
-  displayName: "Dependency deleted",
+  label: "Dependency deleted",
   description: "Fires when a dependency edge is removed",
   category: "Dependencies",
   icon: "Network",
@@ -140,7 +140,7 @@ export const dependencyImpactPropagatedTrigger: TriggerDefinition<
   z.infer<typeof dependencyImpactPropagatedPayloadSchema>
 > = {
   id: "impact_propagated",
-  displayName: "Dependency impact propagated",
+  label: "Dependency impact propagated",
   description:
     "Fires once per upstream health change with the list of downstream systems whose derived state actually moved",
   category: "Dependencies",
@@ -169,6 +169,7 @@ const dependencyCreateConfigSchema = z.object({
     "x-searchable": true,
   })
     .min(1)
+    .max(200)
     .describe("The upstream system the target depends on")
     .meta({ title: "Source system" }),
   targetSystemId: configString({
@@ -176,6 +177,7 @@ const dependencyCreateConfigSchema = z.object({
     "x-searchable": true,
   })
     .min(1)
+    .max(200)
     .describe("The downstream system that depends on the source")
     .meta({ title: "Target system" }),
   impactType: impactTypeSchema,
@@ -184,7 +186,11 @@ const dependencyCreateConfigSchema = z.object({
     .optional()
     .default(false)
     .describe("Also propagate impact through the source's own dependencies"),
-  label: z.string().optional().describe("Optional label shown on the dependency map"),
+  label: z
+    .string()
+    .max(200)
+    .optional()
+    .describe("Optional label shown on the dependency map"),
 });
 
 export type DependencyCreateConfig = z.infer<
@@ -197,6 +203,7 @@ const dependencyRemoveConfigSchema = z.object({
     "x-searchable": true,
   })
     .min(1)
+    .max(200)
     .describe("The dependency to remove")
     .meta({ title: "Dependency" }),
 });
@@ -218,7 +225,7 @@ export type DependencyArtifact = z.infer<typeof dependencyArtifactSchema>;
 
 export const dependencyArtifactType = {
   id: "edge",
-  displayName: "Dependency edge",
+  label: "Dependency edge",
   description: "Source → target edge produced or removed by an automation",
   schema: dependencyArtifactSchema,
 } as const;
@@ -259,7 +266,7 @@ export function createDependencyActions(
     DependencyArtifact
   > = {
     id: "create",
-    displayName: "Create dependency",
+    label: "Create dependency",
     description: "Add a dependency edge between two systems",
     category: "Dependencies",
     icon: "Network",
@@ -362,7 +369,7 @@ export function createDependencyActions(
     DependencyArtifact
   > = {
     id: "remove",
-    displayName: "Remove dependency",
+    label: "Remove dependency",
     description: "Delete a dependency edge by id",
     category: "Dependencies",
     icon: "Network",

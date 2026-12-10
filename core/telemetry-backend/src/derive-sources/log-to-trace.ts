@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 /**
  * Built-in DERIVE source type: synthesize spans from correlated log records.
  * Platform-generic (consumes only {@link NormalizedLogRecord}), so it lives in
@@ -36,18 +37,42 @@ export const SERVICE_NAME_FROM_RESOURCE = "resource";
 
 export const LogToTraceConfigSchema = z.object({
   /** The INPUT log stream this instance derives from (a log stream id). */
-  inputStreamId: z.string().min(1),
+  inputStreamId: z
+    .string()
+    .min(1)
+    .max(100)
+    .describe("The log stream to derive spans from"),
   /** Dot-path to a numeric duration in MILLISECONDS; span start = ts - duration. */
-  durationAttribute: z.string().min(1).optional(),
+  durationAttribute: z
+    .string()
+    .min(1)
+    .max(500)
+    .optional()
+    .describe("Dot-path to a duration in milliseconds"),
   /** Dot-path whose string value names the span (wins over fixedName). */
-  nameAttribute: z.string().min(1).optional(),
+  nameAttribute: z
+    .string()
+    .min(1)
+    .max(500)
+    .optional()
+    .describe("Dot-path whose value names the span"),
   /** Constant span name used when nameAttribute is absent/unresolved. */
-  fixedName: z.string().min(1).optional(),
+  fixedName: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Constant span name when no name attribute resolves"),
   /**
    * Where the span's service name comes from: the literal "resource" (the
    * record's resource.serviceName, the default) or an attribute dot-path.
    */
-  serviceNameFrom: z.string().min(1).optional(),
+  serviceNameFrom: z
+    .string()
+    .min(1)
+    .max(500)
+    .optional()
+    .describe("Where the service name comes from: resource or an attribute path"),
 });
 
 export type LogToTraceConfig = z.infer<typeof LogToTraceConfigSchema>;
@@ -152,13 +177,13 @@ export function foldLogsToTrace({
 export function createLogToTraceSourceType() {
   return defineTelemetrySourceType<LogToTraceConfig>({
     id: LOG_TO_TRACE_LOCAL_ID,
-    displayName: "Logs to trace",
+    label: "Logs to trace",
     description:
       "Synthesize spans from log records that carry W3C trace and span ids, " +
       "correlating logs into your trace view.",
     icon: "Spline",
     signals: ["traces"] satisfies TelemetrySignal[],
-    configSchema: LogToTraceConfigSchema,
+    config: new Versioned({ version: 1, schema: LogToTraceConfigSchema }),
     derive: {
       fromSignal: "logs",
       getInputStreamId: (config) => config.inputStreamId,

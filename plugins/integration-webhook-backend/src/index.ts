@@ -17,10 +17,10 @@ export default createBackendPlugin({
       init: async () => {
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .registerArtifactType(webhookDeliveryArtifactType);
+          .register(webhookDeliveryArtifactType);
         env
           .getExtensionPoint(automationActionExtensionPoint)
-          .registerAction(webhookSendAction);
+          .register(webhookSendAction);
       },
     });
   },

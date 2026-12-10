@@ -6,6 +6,7 @@ import { eq, and } from "drizzle-orm";
 import type {
   ClientsContext,
   ClientsSpec,
+  ExtensionPoint,
   SafeDatabase,
   ShutdownHook,
 } from "@checkstack/backend-api";
@@ -250,6 +251,7 @@ export function registerPlugin({
       deps: D;
       clients?: C;
       schema?: S;
+      contributes?: ExtensionPoint<unknown>[];
       init: (
         deps: ResolvedDeps<D> & DatabaseDeps<S> & ClientsContext<C>,
       ) => Promise<R>;
@@ -268,6 +270,7 @@ export function registerPlugin({
         clients: args.clients,
         jobs,
         userDeletedHandlers,
+        contributes: args.contributes,
         init: resources.wrapInit(args.init as InitCallback),
         afterPluginsReady: args.afterPluginsReady as InitCallback | undefined,
         schema: args.schema,

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * Self-describing documentation of a GitOps kind. The owning plugin attaches
- * it to the kind definition (`registerKind({ ..., docs })`) so the Kind
+ * it to the kind definition (`register({ ..., docs })`) so the Kind
  * registry page, the docs, the JSON Schema endpoint and the AI tools all read
  * ONE definition. Examples are validated against the kind's real schema in
  * each plugin's tests.

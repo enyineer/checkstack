@@ -12,7 +12,7 @@ Extension points keep dependencies pointing from the specific plugin to the gene
 | Layer | Package | Owns |
 | --- | --- | --- |
 | Platform | `@checkstack/triage-backend` | `triageWallViewExtensionPoint`: a provider per wall-link view (`dashboard`). Triage owns the token, expiry, rate limits and the anonymous endpoint, and imports no domain plugin. |
-| Platform | `@checkstack/dashboards-backend` | `dashboardSnapshotExtensionPoint`: a reader per data source. `dashboardWidgetSnapshotExtensionPoint`: a reader per widget. Registers the `dashboard` view provider with triage. |
+| Platform | `@checkstack/dashboards-backend` | `dashboardBlockExtensionPoint`: one `register` call per data source or widget, with its optional `snapshot` reader. Registers the `dashboard` view provider with triage. |
 | Domain | `healthcheck-backend`, `slo-backend`, `metricstream-backend`, `logstream-backend`, `tracestream-backend` | One reader per data source, registered next to the data source spec. |
 | Domain | `maintenance-backend`, `announcement-backend` | One reader per widget they own (`maintenance.dashboard.upcoming`, `announcement.dashboard.cards`). |
 
@@ -22,7 +22,7 @@ The frame mapping (query plus API response to a `DataFrame`) lives in the data s
 
 ```ts
 import {
-  dashboardSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
   type DashboardSnapshotReader,
 } from "@checkstack/dashboards-backend";
 import {
@@ -34,7 +34,6 @@ import {
 } from "@checkstack/my-common";
 
 export const mySnapshotReader: DashboardSnapshotReader<MyQuery> = {
-  dataSourceId: myDataSourceSpec.dataSourceId,
   async read({ query, timeRange, gate, rpcClient }) {
     // Narrow the ids the query names to what the creator may read.
     const allowed = await gate({
@@ -54,10 +53,11 @@ export const mySnapshotReader: DashboardSnapshotReader<MyQuery> = {
   },
 };
 
-// In the plugin's register():
+// In the plugin's init: the reader is the data source's `snapshot`, so the
+// data source and its wall-screen reader register once.
 env
-  .getExtensionPoint(dashboardSnapshotExtensionPoint)
-  .registerSnapshotReader(mySnapshotReader);
+  .getExtensionPoint(dashboardBlockExtensionPoint)
+  .register({ ...myDataSourceSpec, snapshot: mySnapshotReader });
 ```
 
 The read arguments:
@@ -105,12 +105,11 @@ A widget panel (a `DashboardSlot` section) fetches in the browser as the viewing
 
 ```ts
 import {
-  dashboardWidgetSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
   type DashboardWidgetSnapshotReader,
 } from "@checkstack/dashboards-backend";
 
 export const myWidgetReader: DashboardWidgetSnapshotReader = {
-  widgetId: "my.dashboard.widget",
   async read({ gate, readableSystemIds, readIssues, rpcClient }) {
     // Narrow what the creator may read, then read with trusted access.
     const systemIds = await readableSystemIds(candidateSystemIds);
@@ -123,9 +122,13 @@ export const myWidgetReader: DashboardWidgetSnapshotReader = {
   },
 };
 
-env
-  .getExtensionPoint(dashboardWidgetSnapshotExtensionPoint)
-  .registerWidgetSnapshotReader(myWidgetReader);
+env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+  widgetId: "my.dashboard.widget",
+  title: "My widget",
+  description: "What the widget shows.",
+  defaultSize: { w: 24, h: 6 },
+  snapshot: myWidgetReader,
+});
 ```
 
 The widget runs under the same rules as a query: resolved as the creator, 8 second timeout, shared cache (30 s), bounded frames, and `restricted` is never cached. Narrow every system with `readableSystemIds` and every other resource with `gate` before reading with the trusted client; a trusted read can return things the creator may not see. For issue verdicts use `readIssues` (the creator-bound triage read), never `rpcClient`.

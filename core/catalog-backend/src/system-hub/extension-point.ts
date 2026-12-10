@@ -142,7 +142,7 @@ export function systemHubChangeHook<T>(hook: {
 }
 
 export interface SystemHubExtensionPoint {
-  contribute(contributor: SystemHubContributor): void;
+  register(contributor: SystemHubContributor): void;
 }
 
 export const systemHubExtensionPoint =

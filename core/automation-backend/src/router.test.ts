@@ -63,7 +63,7 @@ const sampleHook = createHook<{ incidentId: string }>("incident.created");
 
 const sampleTrigger: TriggerDefinition<{ incidentId: string }> = {
   id: "incident.created",
-  displayName: "Incident created",
+  label: "Incident created",
   category: "Incidents",
   payloadSchema: samplePayloadSchema,
   hook: sampleHook,
@@ -73,11 +73,11 @@ const sampleTrigger: TriggerDefinition<{ incidentId: string }> = {
 
 const sampleAction: ActionDefinition<{ message: string }, { id: string }> = {
   id: "noop",
-  displayName: "No-op",
+  label: "No-op",
   category: "Test",
   config: new Versioned({
     version: 1,
-    schema: z.object({ message: z.string() }),
+    schema: z.object({ message: z.string().max(1000).describe("Message") }),
   }),
   // Local artifact id; the registry qualifies it to `test.thing`.
   produces: "thing",
@@ -86,7 +86,7 @@ const sampleAction: ActionDefinition<{ message: string }, { id: string }> = {
 
 const sampleArtifactType: ArtifactTypeDefinition<{ id: string }> = {
   id: "thing",
-  displayName: "Thing",
+  label: "Thing",
   description: "A test artifact",
   schema: z.object({ id: z.string() }),
 };

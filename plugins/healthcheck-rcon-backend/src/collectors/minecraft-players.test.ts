@@ -122,7 +122,7 @@ describe("MinecraftPlayersCollector", () => {
       const collector = new MinecraftPlayersCollector();
 
       expect(collector.id).toBe("minecraft-players");
-      expect(collector.displayName).toBe("Minecraft players");
+      expect(collector.label).toBe("Minecraft players");
       expect(collector.allowMultiple).toBe(false);
     });
   });

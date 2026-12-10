@@ -127,15 +127,15 @@ export interface RegisterSearchProviderOptions {
 
 /**
  * The command palette's extension point. Contribute from `init`:
- * `env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({...})`.
+ * `env.getExtensionPoint(searchProviderExtensionPoint).register({...})`.
  */
 export interface SearchProviderExtensionPoint {
-  registerSearchProvider(contribution: RegisterSearchProviderOptions): void;
+  register(contribution: RegisterSearchProviderOptions): void;
 }
 
 export const searchProviderExtensionPoint =
   createExtensionPoint<SearchProviderExtensionPoint>(
-    "command.searchProviderExtensionPoint",
+    "command.searchProvider",
   );
 
 // =============================================================================
@@ -151,7 +151,7 @@ const searchProviders = new Map<string, BackendSearchProvider>();
  *
  * @example Simple command registration (in `init`):
  * ```ts
- * env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+ * env.getExtensionPoint(searchProviderExtensionPoint).register({
  *   commands: [
  *     {
  *       id: "create",
@@ -168,7 +168,7 @@ const searchProviders = new Map<string, BackendSearchProvider>();
  *
  * @example Custom entity provider:
  * ```ts
- * env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+ * env.getExtensionPoint(searchProviderExtensionPoint).register({
  *   provider: {
  *     id: "systems",
  *     name: "Systems",

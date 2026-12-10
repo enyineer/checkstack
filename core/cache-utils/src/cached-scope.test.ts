@@ -30,6 +30,8 @@ function createManager(provider: CacheProvider): CacheManager {
   return {
     getProvider: () => provider,
     getActivePlugin: () => "test",
+    getPlugins: () => [],
+    getPlugin: () => undefined,
     getActiveConfig: () => ({}),
     setActiveBackend: async () => {},
     shutdown: async () => {},

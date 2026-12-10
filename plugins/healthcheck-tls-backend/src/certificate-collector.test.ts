@@ -166,7 +166,7 @@ describe("CertificateCollector", () => {
       const collector = new CertificateCollector();
 
       expect(collector.id).toBe("certificate");
-      expect(collector.displayName).toBe("TLS certificate");
+      expect(collector.label).toBe("TLS certificate");
       expect(collector.allowMultiple).toBe(false);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

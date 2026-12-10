@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";
 import type { Logger, RpcClient, SafeDatabase } from "@checkstack/backend-api";
@@ -40,11 +41,11 @@ function widget(
     id: over.id,
     qualifiedId: over.qualifiedId ?? `test.${over.id}`,
     ownerPluginId: "test",
-    displayName: over.id,
+    label: over.id,
     description: "",
     category: "Test",
     binding: "none",
-    configSchema: z.unknown(),
+    config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: over.dtoSchema ?? z.object({ value: z.string() }),
     boundResources: over.boundResources ?? (() => []),
     resolvePublic:

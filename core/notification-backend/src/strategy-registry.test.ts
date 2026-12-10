@@ -6,10 +6,10 @@ import { createNotificationStrategyRegistry } from "./strategy-registry";
 
 import type { NotificationStrategy } from "@checkstack/backend-api";
 
-function createStrategy(id: string, displayName: string): NotificationStrategy {
+function createStrategy(id: string, label: string): NotificationStrategy {
   return {
     id,
-    displayName,
+    label,
     description: `Test strategy ${id}`,
     contactResolution: { type: "auth-email" },
     config: new Versioned({ version: 1, schema: z.object({}) }),

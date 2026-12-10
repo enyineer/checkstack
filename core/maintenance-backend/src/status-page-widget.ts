@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { collectAllPages } from "@checkstack/common";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import {
@@ -128,14 +129,14 @@ function iso(value: string | Date): string {
 
 const maintenance: WidgetTypeDefinition = {
   id: "maintenance",
-  displayName: "Scheduled maintenance",
+  label: "Scheduled maintenance",
   // See the incidents widget: enables public resolution of `#` references to a
   // maintenance window this page surfaces.
   mentionType: MAINTENANCE_MENTION_TYPE,
   description: "Upcoming and in-progress maintenance windows.",
   category: "Events",
   binding: "systems",
-  configSchema: MaintenanceConfigSchema,
+  config: new Versioned({ version: 1, schema: MaintenanceConfigSchema }),
   dtoSchema: MaintenanceDtoSchema,
   boundResources: (config) => {
     const c = MaintenanceConfigSchema.parse(config);
@@ -278,7 +279,7 @@ export function registerMaintenanceStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
   // Persisted page configs reference `statuspage.maintenance`.
-  ext.registerWidgetType({
+  ext.register({
     ...maintenance,
     idNamespace: statusPagePluginMetadata.pluginId,
   });

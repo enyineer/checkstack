@@ -33,7 +33,7 @@ export default createBackendPlugin({
         });
         env
           .getExtensionPoint(secretBackendExtensionPoint)
-          .registerSecretBackend(backend);
+          .register(backend);
         logger.debug(
           `🔐 Registered "${VAULT_SECRET_BACKEND_ID}" secret backend.`,
         );

@@ -138,6 +138,8 @@ export function createMockQueueManager(): QueueManager {
       return mockQueue;
     },
     getActivePlugin: () => activePluginId,
+    getPlugins: () => [],
+    getPlugin: () => {},
     getActiveConfig: () => ({}),
     setActiveBackend: async (pluginId: string): Promise<SwitchResult> => {
       activePluginId = pluginId;

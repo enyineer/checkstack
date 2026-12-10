@@ -1,4 +1,4 @@
-import type { PluginMetadata } from "@checkstack/common";
+import type { PluginMetadata, RegistryDefinition } from "@checkstack/common";
 import type { TransportClient } from "./transport-client";
 import type { Versioned } from "./config-versioning";
 import type { HealthCheckRunForAggregation } from "./health-check";
@@ -68,16 +68,7 @@ export interface CollectorStrategy<
   TConfig = unknown,
   TResult = Record<string, unknown>,
   TAggregated = Record<string, unknown>,
-> {
-  /** Unique identifier for this collector */
-  id: string;
-
-  /** Human-readable name */
-  displayName: string;
-
-  /** Optional description */
-  description?: string;
-
+> extends RegistryDefinition<TConfig> {
   /**
    * PluginMetadata of transport strategies this collector supports.
    * The registry uses this to match collectors to compatible strategies.
@@ -89,9 +80,6 @@ export interface CollectorStrategy<
    * Default: false (one instance per collector type)
    */
   allowMultiple?: boolean;
-
-  /** Collector configuration schema with versioning */
-  config: Versioned<TConfig>;
 
   /** Per-execution result schema (with x-chart-* metadata) */
   result: Versioned<TResult>;

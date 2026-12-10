@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import {
   AnnouncementApi,
   ANNOUNCEMENTS_WIDGET_ID,
@@ -25,7 +26,7 @@ function iso(value: string | Date): string {
  */
 const announcements: WidgetTypeDefinition = {
   id: ANNOUNCEMENTS_WIDGET_ID,
-  displayName: "Announcements",
+  label: "Announcements",
   description: "Currently active public announcements.",
   category: "Content",
   binding: "none",
@@ -35,7 +36,7 @@ const announcements: WidgetTypeDefinition = {
   // announcement block silently renders nothing on the public page. Built-in
   // widgets omit this; announcements are plugin-owned, so they must declare it.
   rendererRemote: "@checkstack/announcement-frontend",
-  configSchema: AnnouncementsWidgetConfigSchema,
+  config: new Versioned({ version: 1, schema: AnnouncementsWidgetConfigSchema }),
   dtoSchema: AnnouncementsWidgetDtoSchema,
   boundResources: () => [],
   async resolvePublic({ config, ctx }) {
@@ -65,5 +66,5 @@ const announcements: WidgetTypeDefinition = {
 export function registerAnnouncementStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
-  ext.registerWidgetType(announcements);
+  ext.register(announcements);
 }

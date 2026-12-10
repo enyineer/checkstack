@@ -22,7 +22,7 @@ Resolve the extension point and register during your plugin's `register()` or `i
 import { aiSkillExtensionPoint } from "@checkstack/ai-backend";
 
 const skills = env.getExtensionPoint(aiSkillExtensionPoint);
-skills.registerSkill(
+skills.register(
   {
     id: "failure-root-cause",
     name: "Failure root-cause summary",

@@ -128,9 +128,7 @@ function buildRegistry(): ServiceRegistry {
   registry.register(coreServices.fetch, stub.fetch);
   registry.register(coreServices.healthCheckRegistry, stub.healthCheckRegistry);
   registry.register(coreServices.collectorRegistry, stub.collectorRegistry);
-  registry.register(coreServices.queuePluginRegistry, stub.queuePluginRegistry);
   registry.register(coreServices.queueManager, stub.queueManager);
-  registry.register(coreServices.cachePluginRegistry, stub.cachePluginRegistry);
   registry.register(coreServices.cacheManager, stub.cacheManager);
   registry.register(coreServices.eventBus, noopEventBus);
   registry.register(coreServices.auth, realAuth);

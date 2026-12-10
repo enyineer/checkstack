@@ -8,8 +8,6 @@ import {
   buildMetricsFrame,
   clampTargetPoints,
   healthCheckAccess,
-  healthMetricsDataSourceSpec,
-  healthStatusDataSourceSpec,
   resolveTargetChecks,
   type HealthMetricsQuery,
   type HealthStatusQuery,
@@ -60,7 +58,6 @@ async function readSystemVerdict({
 /** `healthcheck.status`: the current status of the system and each check. */
 export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQuery> =
   {
-    dataSourceId: healthStatusDataSourceSpec.dataSourceId,
     async read({ query, systemId, readIssues, rpcClient }) {
       const client = rpcClient.forPlugin(HealthCheckApi);
       // The bulk read goes through the system-health status cache.
@@ -94,7 +91,6 @@ export const healthStatusSnapshotReader: DashboardSnapshotReader<HealthStatusQue
 /** `healthcheck.metrics`: latency / success rate / run counts over time. */
 export const healthMetricsSnapshotReader: DashboardSnapshotReader<HealthMetricsQuery> =
   {
-    dataSourceId: healthMetricsDataSourceSpec.dataSourceId,
     async read({ query, systemId, timeRange, maxDataPoints, gate, rpcClient }) {
       const client = rpcClient.forPlugin(HealthCheckApi);
       const configurations = await client.getSystemConfigurations({ systemId });

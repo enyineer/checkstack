@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 /**
  * The "telemetry-pull" capability handler (integration): drives the REAL handler
  * against real `telemetry_sources` rows.
@@ -62,13 +63,13 @@ const CREATED = new Date("2026-01-01T00:00:00.000Z");
 /** A satellite-capable pull type with a secret config field. */
 const edgeType = defineTelemetrySourceType({
   id: "edge",
-  displayName: "Edge",
+  label: "Edge",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({
-    url: z.string(),
-    apiToken: secret().optional(),
-  }),
+  config: new Versioned({ version: 1, schema: z.object({
+    url: z.string().max(500).describe("URL"),
+    apiToken: secret().max(500).optional().describe("Token"),
+  }) }),
   pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
   supportsSatellite: true,
 });
@@ -76,10 +77,10 @@ const edgeType = defineTelemetrySourceType({
 /** A pull type that does NOT support satellite execution (must be skipped). */
 const coreOnlyType = defineTelemetrySourceType({
   id: "coreonly",
-  displayName: "Core only",
+  label: "Core only",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({ url: z.string() }),
+  config: new Versioned({ version: 1, schema: z.object({ url: z.string().max(500).describe("URL") }) }),
   pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
 });
 
@@ -101,13 +102,13 @@ function hookedSourceRegistry(hookCalls: HookCalls) {
   registry.register(
     defineTelemetrySourceType({
       id: "edge",
-      displayName: "Edge",
+      label: "Edge",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({
-        url: z.string(),
-        apiToken: secret().optional(),
-      }),
+      config: new Versioned({ version: 1, schema: z.object({
+        url: z.string().max(500).describe("URL"),
+        apiToken: secret().max(500).optional().describe("Token"),
+      }) }),
       supportsSatellite: true,
       pull: {
         defaultIntervalSeconds: 60,

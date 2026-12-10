@@ -135,7 +135,7 @@ export class QueryCollector implements CollectorStrategy<
   QueryAggregatedResult
 > {
   id = "query";
-  displayName = "SQL query";
+  label = "SQL query";
   description = "Execute a SQL query and check the result";
 
   supportedPlugins = [pluginMetadata];

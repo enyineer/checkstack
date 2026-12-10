@@ -24,7 +24,7 @@
  */
 
 import { z } from "zod";
-import { type Logger, secret } from "@checkstack/backend-api";
+import { type Logger, secret, Versioned } from "@checkstack/backend-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import { isSecretReference } from "@checkstack/secrets-common";
 import {
@@ -101,6 +101,7 @@ export const PrometheusScrapeConfigSchema = z.object({
       "How long one scrape may take before it is aborted, in milliseconds (1000-120000).",
     ),
   bearerToken: secret()
+    .max(4096)
     .optional()
     .describe(
       "Optional bearer token sent as an Authorization header. Stored encrypted; supports a ${{ secrets.NAME }} reference.",
@@ -299,7 +300,7 @@ export function createPrometheusScrapeSourceType({
 }): TelemetrySourceTypeDefinition<PrometheusScrapeConfig> {
   return defineTelemetrySourceType({
     id: PROMETHEUS_SCRAPE_LOCAL_ID,
-    displayName: "Prometheus scrape",
+    label: "Prometheus scrape",
     description:
       "Poll a Prometheus text-exposition endpoint (`/metrics`) and route the " +
       "parsed series into a metric stream. Runs from the core or, when bound, " +
@@ -307,7 +308,7 @@ export function createPrometheusScrapeSourceType({
     icon: "Activity",
     signals: ["metrics"],
     supportsSatellite: true,
-    configSchema: PrometheusScrapeConfigSchema,
+    config: new Versioned({ version: 1, schema: PrometheusScrapeConfigSchema }),
     pull: {
       defaultIntervalSeconds: 60,
       minIntervalSeconds: MIN_SCRAPE_INTERVAL_SECONDS,

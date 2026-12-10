@@ -95,7 +95,7 @@ export function buildAutomationSpecSchemaDocumentation({
       kind: "Automation",
       fieldPath: "triggers[].config",
       variantId: trigger.qualifiedId,
-      label: trigger.displayName,
+      label: trigger.label,
       description: buildDescription({
         qualifiedId: trigger.qualifiedId,
         description: trigger.description,
@@ -116,7 +116,7 @@ export function buildAutomationSpecSchemaDocumentation({
       kind: "Automation",
       fieldPath: "actions[].config",
       variantId: action.qualifiedId,
-      label: action.displayName,
+      label: action.label,
       description: buildDescription({
         qualifiedId: action.qualifiedId,
         description: action.description,

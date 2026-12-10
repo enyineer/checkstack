@@ -1,6 +1,5 @@
 import {
-  dashboardBuildingBlocksExtensionPoint,
-  dashboardSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
 import {
   catalogHooks,
@@ -13,6 +12,8 @@ import {
   createBackendPlugin,
   coreServices,
   type SafeDatabase,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
 } from "@checkstack/backend-api";
 import {
   tracestreamResource,
@@ -84,8 +85,6 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         eventBus: coreServices.eventBus,
         instanceRuntime: coreServices.instanceRuntime,
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         pushTokenVerifier: telemetryPushTokenVerifierRef,
         // The platform source-lifecycle service: `deleteStream` calls
         // `handleStreamDeleted` so deleting a stream cascades to bound sources.
@@ -102,22 +101,19 @@ export default createBackendPlugin({
         rpcClient,
         eventBus,
         instanceRuntime,
-        healthCheckRegistry,
-        collectorRegistry,
         pushTokenVerifier,
         sourceLifecycle,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(tracestreamTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(tracestreamTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.
-        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-        dashboardBlocks.registerDataSource(tracesDataSourceSpec);
-        // ... and let a dashboard wall link show it. SUMMARY ONLY (rates, error
+        // ... with its wall-screen snapshot reader. SUMMARY ONLY (rates, error
         // ratios, latency, top operations): no trace id or span attribute reaches
         // a wall screen.
-        env
-          .getExtensionPoint(dashboardSnapshotExtensionPoint)
-          .registerSnapshotReader(tracesSnapshotReader);
+        env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          ...tracesDataSourceSpec,
+          snapshot: tracesSnapshotReader,
+        });
 
         // The traces SINK for the telemetry platform (registration is buffered
         // behind the extension point, so load order does not matter).
@@ -129,10 +125,10 @@ export default createBackendPlugin({
         // the platform's push-token verifier. Buffered, so load order is irrelevant.
         env
           .getExtensionPoint(telemetrySourceExtensionPoint)
-          .registerSourceType(tracestreamPushSourceType);
+          .register(tracestreamPushSourceType);
 
         // Settings > Organization > Telemetry (palette, findSettings).
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { sections: [tracestreamSettingsSection] },
         });
         // The runtime injects the plugin's schema-scoped db typed as
@@ -156,7 +152,7 @@ export default createBackendPlugin({
         });
         // Contribute streams with a recent signal-worthy event to triage
         // (Home + the AI `system.issues` tool), gated per stream id.
-        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createTracestreamTriageSource({ db, notifier: triageNotifier }),
         );
 
@@ -167,8 +163,8 @@ export default createBackendPlugin({
           queueManager,
           cacheManager,
           logger,
-          healthCheckRegistry,
-          collectorRegistry,
+          strategies: env.getExtensionPoint(healthCheckStrategyExtensionPoint),
+          collectors: env.getExtensionPoint(healthCheckCollectorExtensionPoint),
           rpcClient,
         });
 
@@ -202,9 +198,9 @@ export default createBackendPlugin({
         // the implementation (dependency inversion - see dependencies.md).
         env
           .getExtensionPoint(satelliteCapabilityExtensionPoint)
-          .registerCapability(ingest.satelliteCapabilityHandler);
+          .register(ingest.satelliteCapabilityHandler);
 
-        telemetrySink.registerSink(
+        telemetrySink.register(
           createTracestreamTelemetrySink({
             resolveStream: async (id) => {
               const stream = await storage.streams.get({ id });

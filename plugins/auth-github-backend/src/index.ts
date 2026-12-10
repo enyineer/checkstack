@@ -3,7 +3,7 @@ import {
   type AuthStrategy,
   secret,
 } from "@checkstack/backend-api";
-import { betterAuthExtensionPoint } from "@checkstack/auth-backend";
+import { authStrategyExtensionPoint } from "@checkstack/auth-backend";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -70,8 +70,8 @@ export default createBackendPlugin({
     env.registerInit({
       deps: {},
       init: async () => {
-        const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
-        extensionPoint.addStrategy(githubStrategy);
+        const extensionPoint = env.getExtensionPoint(authStrategyExtensionPoint);
+        extensionPoint.register(githubStrategy);
       },
     });
   },

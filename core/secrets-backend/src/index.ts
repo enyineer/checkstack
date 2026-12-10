@@ -68,13 +68,13 @@ export default createBackendPlugin({
     // telemetry) report where they reference secrets; buffered behind the
     // extension point so load order does not matter.
     env.registerExtensionPoint(secretReferenceExtensionPoint, () => ({
-      contribute: (contributor: SecretReferenceContributor) => {
-        referenceRegistry.contribute(contributor);
+      register: (contributor: SecretReferenceContributor) => {
+        referenceRegistry.register(contributor);
       },
     }));
 
     env.registerExtensionPoint(secretBackendExtensionPoint, () => ({
-      registerSecretBackend: (backend: SecretBackend) => {
+      register: (backend: SecretBackend) => {
         backends.register(backend);
       },
     }));
@@ -239,7 +239,7 @@ export default createBackendPlugin({
 
         // Settings > Organization > Secrets: palette results + the
         // `command.findSettings` agent tool, gated by the descriptor's gates.
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [secretsSettingsPage] },
         });
 

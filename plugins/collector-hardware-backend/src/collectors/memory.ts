@@ -151,7 +151,7 @@ export class MemoryCollector implements CollectorStrategy<
   MemoryAggregatedResult
 > {
   id = "memory";
-  displayName = "Memory metrics";
+  label = "Memory metrics";
   description = "Collects RAM and swap usage via SSH";
 
   supportedPlugins = [sshPluginMetadata];

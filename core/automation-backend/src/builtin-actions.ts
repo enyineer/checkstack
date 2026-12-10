@@ -28,7 +28,11 @@ import { dryRunPlan, dryRunProblems } from "./dry-run";
 // ─── log ───────────────────────────────────────────────────────────────
 
 const logConfigSchema = z.object({
-  message: z.string().min(1).describe("Message to write to the run log"),
+  message: z
+    .string()
+    .min(1)
+    .max(10_000)
+    .describe("Message to write to the run log"),
   level: z
     .enum(["debug", "info", "warn", "error"])
     .default("info")
@@ -39,7 +43,7 @@ export type LogConfig = z.infer<typeof logConfigSchema>;
 
 export const logAction: ActionDefinition<LogConfig, undefined> = {
   id: "log",
-  displayName: "Log message",
+  label: "Log message",
   description: "Write a single line to the automation run's log",
   category: "Built-in",
   icon: "FileText",
@@ -65,10 +69,15 @@ const notifyUserConfigSchema = z.object({
     "x-searchable": true,
   })
     .min(1)
+    .max(200)
     .describe("The user to notify")
     .meta({ title: "User" }),
-  title: z.string().min(1).describe("Notification title"),
-  body: z.string().min(1).describe("Notification body (supports markdown)"),
+  title: z.string().min(1).max(500).describe("Notification title"),
+  body: z
+    .string()
+    .min(1)
+    .max(20_000)
+    .describe("Notification body (supports markdown)"),
   importance: z
     .enum(["info", "warning", "critical"])
     .optional()
@@ -93,7 +102,7 @@ export type NotifyUserArtifact = z.infer<typeof notifyUserArtifactSchema>;
 
 export const notifyUserArtifactType = {
   id: "notify_user_result",
-  displayName: "Notify user result",
+  label: "Notify user result",
   description:
     "Per-strategy outcome from a built-in `notify_user` automation action",
   schema: notifyUserArtifactSchema,
@@ -124,7 +133,7 @@ export const notifyUserAction: ActionDefinition<
   NotifyUserArtifact
 > = {
   id: "notify_user",
-  displayName: "Notify user",
+  label: "Notify user",
   description: "Send a transactional notification to a specific user",
   category: "Built-in",
   icon: "BellRing",

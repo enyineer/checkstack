@@ -131,7 +131,7 @@ export class CommandCollector implements CollectorStrategy<
   CommandAggregatedResult
 > {
   id = "command";
-  displayName = "Redis command";
+  label = "Redis command";
   description = "Execute a Redis command and check the result";
 
   supportedPlugins = [pluginMetadata];

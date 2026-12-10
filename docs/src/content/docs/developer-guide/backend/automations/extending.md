@@ -15,10 +15,10 @@ import { Versioned } from "@checkstack/backend-api";
 import { z } from "zod";
 
 const triggers = env.getExtensionPoint(automationTriggerExtensionPoint);
-triggers.registerTrigger(
+triggers.register(
   {
     id: "incident_created",
-    displayName: "Incident created",
+    label: "Incident created",
     category: "Incidents",
     payloadSchema: z.object({ incidentId: z.string(), severity: z.string() }),
     hook: incidentHooks.incidentCreated, // hook-backed
@@ -33,10 +33,10 @@ triggers.registerTrigger(
 A hook-backed trigger can carry an optional `evaluateConfig(payload, config)` predicate. The fan-in calls it (with the incoming payload + the per-automation trigger `config`) before starting a run; a `false` result skips that firing. It runs before the operator's template `filter`. Use it for structured triggers whose firing depends on typed config rather than a hand-written expression - the built-in `numeric_state` trigger uses it for its `above` / `below` threshold. The predicate MUST be pure and synchronous.
 
 ```ts
-triggers.registerTrigger(
+triggers.register(
   {
     id: "numeric_state",
-    displayName: "Numeric threshold",
+    label: "Numeric threshold",
     payloadSchema: numericStatePayloadSchema,
     config: new Versioned({
       version: 1,
@@ -56,10 +56,10 @@ triggers.registerTrigger(
 A hook-backed trigger can also declare `projectPayload(payload, config)`. It runs after `evaluateConfig` passed, with the same payload and this automation's config, and its result becomes the run's `trigger.payload`. Use it when part of the payload depends on the automation's own config. For example, the Jira lifecycle trigger reports whether a change made the issue start or stop matching THIS automation's filter. Declare the added fields in `payloadSchema` so the editor offers them. Like `evaluateConfig` it must be pure and synchronous; a throw skips the firing.
 
 ```ts
-triggers.registerTrigger(
+triggers.register(
   {
     id: "issue_lifecycle",
-    displayName: "Jira issue lifecycle",
+    label: "Jira issue lifecycle",
     payloadSchema: issueLifecyclePayloadSchema, // adds `lifecycle`
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     hook: issueChangedHook,
@@ -118,10 +118,10 @@ connectionId: configString({ "x-options-resolver": "connectionOptions" })
 A trigger whose config picks a connection and cascading provider options (a project, a component) sets `connectionProviderId` to the fully-qualified integration provider id, exactly like an action does. The automation editor then resolves the config's `x-options-resolver` fields through that provider's connection store and option resolvers.
 
 ```ts
-triggers.registerTrigger(
+triggers.register(
   {
     id: "issue_created",
-    displayName: "Jira issue created",
+    label: "Jira issue created",
     payloadSchema: issueChangedPayloadSchema,
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     hook: issueChangedHook,
@@ -168,10 +168,10 @@ import { automationActionExtensionPoint } from "@checkstack/automation-backend";
 import { Versioned } from "@checkstack/backend-api";
 
 const actions = env.getExtensionPoint(automationActionExtensionPoint);
-actions.registerAction(
+actions.register(
   {
     id: "create_issue",
-    displayName: "Create Jira issue",
+    label: "Create Jira issue",
     category: "Jira",
     config: new Versioned({
       version: 1,
@@ -299,7 +299,7 @@ const artifactTypes = env.getExtensionPoint(automationArtifactTypeExtensionPoint
 artifactTypes.registerArtifactType(
   {
     id: "issue",
-    displayName: "Jira issue",
+    label: "Jira issue",
     schema: z.object({ issueKey: z.string(), issueUrl: z.string().url() }),
   },
   pluginMetadata,

@@ -46,7 +46,7 @@ export interface SatelliteCheckBridge {
 
 /** The surface the owning plugin uses to contribute to the satellite channel. */
 export interface SatelliteCheckBridgeRegistry {
-  registerCheckBridge(bridge: SatelliteCheckBridge): void;
+  register(bridge: SatelliteCheckBridge): void;
   /**
    * Ask the core to push the fresh assignment list to every satellite connected
    * to THIS pod. Call it whenever the set of assignments changed.
@@ -68,7 +68,7 @@ export class SatelliteCheckBridgeRegistryImpl
   private bridge: SatelliteCheckBridge | undefined;
   private pushAssignments: (() => Promise<void>) | undefined;
 
-  registerCheckBridge(bridge: SatelliteCheckBridge): void {
+  register(bridge: SatelliteCheckBridge): void {
     this.bridge = bridge;
   }
 

@@ -402,8 +402,6 @@ interface RpcContext {
   logger: MockLogger;            // Logger with child() support
   fetch: MockFetch;              // HTTP/inter-plugin requests
   auth: MockAuth;                // Authentication methods
-  healthCheckRegistry: MockRegistry;
-  queuePluginRegistry: MockRegistry;
   queueManager: MockQueueManager; // Queue management mock
   user?: User;                   // Optional authenticated user
 }

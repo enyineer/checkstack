@@ -88,7 +88,7 @@ export default createBackendPlugin({
       | undefined;
 
     env.registerExtensionPoint(triageIssuesExtensionPoint, ({ plugin }) => ({
-      contribute: (source) => {
+      register: (source) => {
         registry.addSource(source, plugin);
         source.subscribe?.(({ systemIds }) =>
           onSourceChanged?.({ sourceId: source.sourceId, systemIds }),
@@ -96,17 +96,17 @@ export default createBackendPlugin({
       },
     }));
     env.registerExtensionPoint(triageScopeExtensionPoint, ({ plugin }) => ({
-      registerScope: (provider) => registry.addScope(provider, plugin),
+      register: (provider) => registry.addScope(provider, plugin),
       provideDirectory: (directory) => registry.setDirectory(directory, plugin),
     }));
     env.registerExtensionPoint(triageTasksExtensionPoint, ({ plugin }) => ({
-      contribute: (source) => registry.addTaskSource(source, plugin),
+      register: (source) => registry.addTaskSource(source, plugin),
     }));
     env.registerExtensionPoint(triageTimelineExtensionPoint, ({ plugin }) => ({
-      contribute: (provider) => registry.addTimeline(provider, plugin),
+      register: (provider) => registry.addTimeline(provider, plugin),
     }));
     env.registerExtensionPoint(triageWallViewExtensionPoint, ({ plugin }) => ({
-      registerWallView: (provider) => registry.addWallView(provider, plugin),
+      register: (provider) => registry.addWallView(provider, plugin),
     }));
 
     env.registerInit({
@@ -128,7 +128,7 @@ export default createBackendPlugin({
         signalService,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(triageTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(triageTourContribution);
 
         const db = database as SafeDatabase<typeof schema>;
 
@@ -225,15 +225,15 @@ export default createBackendPlugin({
         // clicking user (so the procedure's own access rules apply).
         env
           .getExtensionPoint(notificationAcknowledgeActionExtensionPoint)
-          .registerAction(createTriageAcknowledgeAction());
+          .register(createTriageAcknowledgeAction());
 
         const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildTriageGuidance()) {
-          guidance.contribute(section);
+          guidance.register(section);
         }
 
         // Settings > Organization > Wall links (palette, findSettings).
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [wallLinksSettingsPage] },
         });
 

@@ -3,8 +3,7 @@ import {
 } from "@checkstack/notification-backend";
 import { setLinksChangedHook } from "./links-changed";
 import {
-  dashboardBuildingBlocksExtensionPoint,
-  dashboardSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
 import {
   healthMetricsSnapshotReader,
@@ -179,19 +178,22 @@ export default createBackendPlugin({
       }) => {
         const { resolver: secretResolver, internal: internalSecrets } = secrets;
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(healthcheckTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(healthcheckTourContribution);
         // Opt-in anonymous usage reporting: contribute bucketed sizes (see
         // usage-reporting-backend). Inert unless an admin opted in.
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
         // Describe this plugin's dashboard building blocks to AI agents.
-        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-        dashboardBlocks.registerDataSource(healthMetricsDataSourceSpec);
-        dashboardBlocks.registerDataSource(healthStatusDataSourceSpec);
-        // ... and let a dashboard wall link show them (server-side snapshots).
-        const dashboardSnapshots = env.getExtensionPoint(dashboardSnapshotExtensionPoint);
-        dashboardSnapshots.registerSnapshotReader(healthStatusSnapshotReader);
-        dashboardSnapshots.registerSnapshotReader(healthMetricsSnapshotReader);
+        // ... each with its wall-screen snapshot reader (server-side snapshots).
+        const dashboardBlocks = env.getExtensionPoint(dashboardBlockExtensionPoint);
+        dashboardBlocks.register({
+          ...healthMetricsDataSourceSpec,
+          snapshot: healthMetricsSnapshotReader,
+        });
+        dashboardBlocks.register({
+          ...healthStatusDataSourceSpec,
+          snapshot: healthStatusSnapshotReader,
+        });
 
         // Status-page widgets owned by healthcheck (system health, uptime, banner,
         // group status). Buffered behind the extension point until status-page-backend
@@ -208,11 +210,11 @@ export default createBackendPlugin({
           automationTriggerExtensionPoint,
         );
         for (const trigger of healthCheckTriggers) {
-          automationTriggers.registerTrigger(trigger);
+          automationTriggers.register(trigger);
         }
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .registerArtifactType(assignmentArtifactType);
+          .register(assignmentArtifactType);
 
 
         // Declare the notification subscription specs this plugin owns (the
@@ -220,11 +222,10 @@ export default createBackendPlugin({
         const subscriptionSpecs = env.getExtensionPoint(
           notificationSubscriptionExtensionPoint,
         );
-        subscriptionSpecs.registerSubscriptionSpec(healthcheckSystemSubscription);
-        subscriptionSpecs.registerSubscriptionSpec(healthcheckGroupSubscription);
+        subscriptionSpecs.register(healthcheckSystemSubscription);
+        subscriptionSpecs.register(healthcheckGroupSubscription);
 
-        usageMetrics.registerSizeMetric(
-          {
+        usageMetrics.register({ kind: "size",
             key: "health_checks",
             collect: async () => {
               const [row] = await database
@@ -234,8 +235,7 @@ export default createBackendPlugin({
             },
           },
         );
-        usageMetrics.registerFeatureGauge(
-          {
+        usageMetrics.register({ kind: "gauge",
             name: "configurations_by_strategy",
             // Strategy ids are `<pluginId>.<strategyId>`; a third-party
             // strategy is reported under `other`.
@@ -259,7 +259,7 @@ export default createBackendPlugin({
         const typedDb = database as SafeDatabase<typeof schema>;
 
         // Report `${{ secrets.NAME }}` references to the secrets platform.
-        env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
+        env.getExtensionPoint(secretReferenceExtensionPoint).register(
           createHealthCheckSecretReferenceContributor({ db: typedDb }),
         );
 
@@ -385,12 +385,12 @@ export default createBackendPlugin({
         // registry via the extension point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildHealthcheckAiTools()) {
-          aiToolExt.registerTool(tool);
+          aiToolExt.register(tool);
         }
         // The onboarding playbook lives with the plugin that owns the domain.
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildHealthcheckGuidance()) {
-          aiGuidanceExt.contribute(section);
+          aiGuidanceExt.register(section);
         }
 
 
@@ -454,11 +454,11 @@ export default createBackendPlugin({
         // (global, identical on every pod); the per-system status reads go
         // through the SHARED CACHE, reusing the warm badge/dashboard entries.
         // The wall screen's per-system strips (Home kiosk and wall links).
-        env.getExtensionPoint(triageTimelineExtensionPoint).contribute(
+        env.getExtensionPoint(triageTimelineExtensionPoint).register(
           createHeartbeatTimelineProvider({ reader: heartbeatReader }),
         );
 
-        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createHealthcheckTriageSource({
             candidateSource: service,
             cache,
@@ -469,7 +469,7 @@ export default createBackendPlugin({
 
         // System hub: status, failing checks and health-check activity for one
         // system, read from the shared run / transition / change-log tables.
-        env.getExtensionPoint(systemHubExtensionPoint).contribute(
+        env.getExtensionPoint(systemHubExtensionPoint).register(
           createHealthcheckHubContributor({
             db: database,
             getSystemHealthOverview: (systemId) =>
@@ -645,17 +645,17 @@ export default createBackendPlugin({
         // platform never imports this domain plugin.
         env
           .getExtensionPoint(satelliteCheckBridgeExtensionPoint)
-          .registerCheckBridge(satelliteBridge);
+          .register(satelliteBridge);
 
         // ─── Automation health state ───────────────────────────────────────
         // automation-backend OWNS the sensing-layer health-state contract; healthcheck
         // supplies it (automation imports no health-check package).
         env
           .getExtensionPoint(automationHealthStateExtensionPoint)
-          .registerHealthStateProvider(automationHealthState);
+          .register(automationHealthState);
 
         // Register command palette commands
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "create",
@@ -778,7 +778,7 @@ export default createBackendPlugin({
           catalogClient: reconcileCatalogClient,
           emitHook,
         })) {
-          automationActions.registerAction(action);
+          automationActions.register(action);
         }
 
         // Phase 2: event-driven debounced system-rollup consumer. Under

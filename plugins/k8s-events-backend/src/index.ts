@@ -16,7 +16,7 @@ export default createBackendPlugin({
       init: async () => {
         env
           .getExtensionPoint(telemetrySourceExtensionPoint)
-          .registerSourceType(k8sEventsSourceType);
+          .register(k8sEventsSourceType);
       },
     });
   },

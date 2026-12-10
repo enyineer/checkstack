@@ -33,7 +33,7 @@ describe("MetricStreamHealthStrategy DTO conformance", () => {
   it("assembles into a valid HealthCheckStrategyDto (getStrategies shape)", () => {
     const dto = {
       id: `metricstream.${strategy.id}`,
-      displayName: strategy.displayName,
+      displayName: strategy.label,
       description: strategy.description,
       category: strategy.category,
       setupInstructions: strategy.setupInstructions,
@@ -65,7 +65,7 @@ describe("metricstream collector DTO conformance (getCollectors shape)", () => {
   it(`${collector.id} assembles into a valid CollectorDto`, () => {
     const dto = {
       id: `metricstream.${collector.id}`,
-      displayName: collector.displayName,
+      displayName: collector.label,
       description: collector.description,
       configSchema: z.toJSONSchema(collector.config.schema) as Record<
         string,

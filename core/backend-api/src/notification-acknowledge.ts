@@ -32,13 +32,13 @@ export interface NotificationAcknowledgeAction<TParams = unknown> {
 }
 
 export interface NotificationAcknowledgeActionExtensionPoint {
-  registerAction<TParams>(
+  register<TParams>(
     action: NotificationAcknowledgeAction<TParams>,
   ): void;
 }
 
 export const notificationAcknowledgeActionExtensionPoint =
   createExtensionPoint<NotificationAcknowledgeActionExtensionPoint>(
-    "notification.acknowledgeActionExtensionPoint",
+    "notification.acknowledgeAction",
   );
 

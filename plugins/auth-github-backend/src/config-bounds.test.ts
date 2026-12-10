@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { isSecretSchema } from "@checkstack/backend-api";
+import { enforceConfigBounds, isSecretSchema } from "@checkstack/backend-api";
 import { githubConfigV2 } from "./index";
 
 describe("github config bounds", () => {
@@ -23,5 +23,11 @@ describe("github config bounds", () => {
   it("keeps both fields secret after bounding", () => {
     expect(isSecretSchema(githubConfigV2.shape.clientId)).toBe(true);
     expect(isSecretSchema(githubConfigV2.shape.clientSecret)).toBe(true);
+  });
+
+  it("passes the registration-time bounds audit", () => {
+    expect(() =>
+      enforceConfigBounds({ label: "auth strategy github", schema: githubConfigV2 }),
+    ).not.toThrow();
   });
 });

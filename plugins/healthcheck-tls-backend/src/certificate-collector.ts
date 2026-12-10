@@ -135,7 +135,7 @@ export class CertificateCollector implements CollectorStrategy<
   CertificateAggregatedResult
 > {
   id = "certificate";
-  displayName = "TLS certificate";
+  label = "TLS certificate";
   description = "Check TLS certificate validity and expiration";
 
   supportedPlugins = [pluginMetadata];

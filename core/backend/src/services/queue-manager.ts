@@ -1,6 +1,7 @@
 import type {
   Queue,
   QueueManager,
+  QueuePlugin,
   SwitchResult,
   RecurringJobInfo,
   QueueStats,
@@ -131,6 +132,14 @@ export class QueueManagerImpl implements QueueManager {
 
   getActivePlugin(): string {
     return this.activePluginId;
+  }
+
+  getPlugins(): QueuePlugin<unknown>[] {
+    return this.registry.getPlugins();
+  }
+
+  getPlugin(id: string): QueuePlugin<unknown> | undefined {
+    return this.registry.getPlugin(id);
   }
 
   getActiveConfig(): unknown {

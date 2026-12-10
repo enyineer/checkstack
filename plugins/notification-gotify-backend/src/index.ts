@@ -110,7 +110,7 @@ function createGotifyStrategy({
 } = {}): NotificationStrategy<GotifyConfig, GotifyUserConfig> {
   return {
     id: "gotify",
-    displayName: "Gotify",
+    label: "Gotify",
     description: "Send notifications via Gotify self-hosted server",
     icon: "Bell",
 
@@ -233,7 +233,7 @@ export default createBackendPlugin({
         );
 
         // Register the Gotify strategy with our plugin metadata
-        extensionPoint.addStrategy(gotifyStrategy);
+        extensionPoint.register(gotifyStrategy);
       },
     });
   },

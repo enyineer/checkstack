@@ -40,7 +40,7 @@ describe("LogStreamHealthStrategy DTO conformance", () => {
     // chart-meta-aware serializer.
     const dto = {
       id: `logstream.${strategy.id}`,
-      displayName: strategy.displayName,
+      displayName: strategy.label,
       description: strategy.description,
       category: strategy.category,
       setupInstructions: strategy.setupInstructions,
@@ -75,7 +75,7 @@ describe("logstream collector DTO conformance (getCollectors shape)", () => {
   // still exercising every collector's real schemas.
   interface CollectorDtoParts {
     id: string;
-    displayName: string;
+    label: string;
     description: string;
     allowMultiple?: boolean;
     config: { schema: z.ZodType };
@@ -93,7 +93,7 @@ describe("logstream collector DTO conformance (getCollectors shape)", () => {
     it(`${collector.id} assembles into a valid CollectorDto`, () => {
       const dto = {
         id: `logstream.${collector.id}`,
-        displayName: collector.displayName,
+        displayName: collector.label,
         description: collector.description,
         configSchema: z.toJSONSchema(collector.config.schema) as Record<
           string,

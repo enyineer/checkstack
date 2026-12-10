@@ -122,7 +122,7 @@ export class MetricStreamHealthStrategy
     >
 {
   id = METRICSTREAM_STRATEGY_ID;
-  displayName = "Metric stream";
+  label = "Metric stream";
   description = "Assert on windowed metrics derived from a metric stream";
   // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
   // endpoint validates its output against StrategyCategorySchema, and a

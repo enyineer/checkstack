@@ -233,7 +233,7 @@ export interface EntityKindRegistry {
    * Register a new entity kind (e.g., catalog registers "System"). The
    * registry groups kinds by the registering plugin.
    */
-  registerKind<TSpec>(definition: EntityKindDefinition<TSpec>): void;
+  register<TSpec>(definition: EntityKindDefinition<TSpec>): void;
 
   /**
    * Extend an existing kind's spec (e.g., healthcheck extends "System"). The

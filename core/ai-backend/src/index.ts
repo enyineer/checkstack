@@ -139,7 +139,7 @@ export default createBackendPlugin({
     });
     // Settings and secrets guidance (owners cannot depend on ai-backend).
     for (const section of PLATFORM_GUIDANCE_SECTIONS) {
-      guidance.contribute(section);
+      guidance.register(section);
     }
 
     // `system.issues` is the projected `triage.getIssues` procedure, so
@@ -168,7 +168,7 @@ export default createBackendPlugin({
     // init() (after migrations).
     const skillRegistry = createAiSkillRegistry();
     env.registerExtensionPoint(aiSkillExtensionPoint, ({ plugin }) => ({
-      registerSkill: (skill) => skillRegistry.register(skill, plugin),
+      register: (skill) => skillRegistry.register(skill, plugin),
     }));
     for (const skill of builtinAiSkills) {
       skillRegistry.register(skill, pluginMetadata);
@@ -202,8 +202,7 @@ export default createBackendPlugin({
         // Opt-in anonymous usage reporting (see usage-reporting-backend).
         aiToolCallsCounter.current = env
           .getExtensionPoint(usageMetricsExtensionPoint)
-          .registerFeatureCounter(
-            {
+          .register({ kind: "counter",
               name: "tool_calls",
               // Labels are tool names that start with the owning plugin id; a
               // third-party plugin's tool is reported as `third_party`.
@@ -312,7 +311,7 @@ export default createBackendPlugin({
         // re-check (composite read tools) are the authorization authority.
         const toolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildCompositeTools()) {
-          toolExt.registerTool(tool);
+          toolExt.register(tool);
         }
 
         // Tool discovery: only core tools are offered to chat / headless agents
@@ -320,7 +319,7 @@ export default createBackendPlugin({
         // and the loops activate what it returns. It lists exactly what the
         // resolver allows on the calling transport, so it can never disclose a
         // tool the principal may not call.
-        toolExt.registerTool(
+        toolExt.register(
           createFindToolsTool({
             getCandidates: ({ principal, transport }) =>
               resolver.resolveToolsAsync(principal, { transport }),
@@ -344,7 +343,7 @@ export default createBackendPlugin({
           store: memoryStore,
           resolver: systemAccessResolver,
         })) {
-          toolExt.registerTool(tool);
+          toolExt.register(tool);
         }
 
 
@@ -354,7 +353,7 @@ export default createBackendPlugin({
         const integrationExt = env.getExtensionPoint(
           integrationProviderExtensionPoint,
         );
-        integrationExt.addProvider(
+        integrationExt.register(
           createOpenAiCompatibleProvider({
             skillResolver,
           }) as IntegrationProvider<unknown>,

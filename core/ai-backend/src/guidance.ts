@@ -45,7 +45,7 @@ export interface GuidanceProblem {
 
 export interface GuidanceRegistry {
   /** Add a section. A duplicate id is an authoring error and throws. */
-  contribute(section: AiGuidanceSection): void;
+  register(section: AiGuidanceSection): void;
   /** Every contributed section, sorted by id (a stable prompt prefix). */
   getSections(): AiGuidanceSection[];
   /**
@@ -104,7 +104,7 @@ export function createGuidanceRegistry({
   };
 
   return {
-    contribute(section) {
+    register(section) {
       if (sections.has(section.id)) {
         throw new Error(
           `AI guidance section "${section.id}" is already contributed.`,

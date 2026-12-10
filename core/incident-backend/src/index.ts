@@ -115,11 +115,11 @@ export default createBackendPlugin({
         advisoryLock,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(incidentTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(incidentTourContribution);
         // Opt-in anonymous usage reporting (see usage-reporting-backend).
         incidentsOpenedCounter.current = env
           .getExtensionPoint(usageMetricsExtensionPoint)
-          .registerFeatureCounter({ name: "incidents_opened" });
+          .register({ kind: "counter", name: "incidents_opened" });
 
         // Status-page "Incidents" widget, owned by incident-backend (it owns
         // incidents + their public-safe projection). Buffered behind the
@@ -136,7 +136,7 @@ export default createBackendPlugin({
           automationTriggerExtensionPoint,
         );
         for (const trigger of incidentTriggers) {
-          automationTriggers.registerTrigger(trigger);
+          automationTriggers.register(trigger);
         }
 
         // Register the `incident` artifact type so `incident.create` can
@@ -144,7 +144,7 @@ export default createBackendPlugin({
         const automationArtifactTypes = env.getExtensionPoint(
           automationArtifactTypeExtensionPoint,
         );
-        automationArtifactTypes.registerArtifactType(
+        automationArtifactTypes.register(
           incidentArtifactType,
         );
 
@@ -153,8 +153,8 @@ export default createBackendPlugin({
         const subscriptionSpecs = env.getExtensionPoint(
           notificationSubscriptionExtensionPoint,
         );
-        subscriptionSpecs.registerSubscriptionSpec(incidentSystemSubscription);
-        subscriptionSpecs.registerSubscriptionSpec(incidentGroupSubscription);
+        subscriptionSpecs.register(incidentSystemSubscription);
+        subscriptionSpecs.register(incidentGroupSubscription);
 
         logger.debug("🔧 Initializing Incident Backend...");
 
@@ -249,7 +249,7 @@ export default createBackendPlugin({
           getIncidentEntity: () => incidentEntity,
           eventBus,
         })) {
-          automationActions.registerAction(action);
+          automationActions.register(action);
         }
 
         // Register this plugin's AI tools (create/update/delete/addUpdate/
@@ -257,7 +257,7 @@ export default createBackendPlugin({
         // point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildIncidentAiTools()) {
-          aiToolExt.registerTool(tool);
+          aiToolExt.register(tool);
         }
 
 
@@ -265,11 +265,11 @@ export default createBackendPlugin({
         // tool): one issue per OPEN incident and affected system, read
         // globally from the incident tables and derived with the SAME shared
         // deriver as the dashboard filler. Triage gates it on `incident.read`.
-        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createIncidentTriageSource({ service, notifier: triageNotifier }),
         );
         // "My tasks": open incidents waiting for an update, for managers.
-        env.getExtensionPoint(triageTasksExtensionPoint).contribute(
+        env.getExtensionPoint(triageTasksExtensionPoint).register(
           createIncidentTaskSource({
             service,
             resolver: createSystemAccessResolver(rpcClient),
@@ -278,7 +278,7 @@ export default createBackendPlugin({
 
         // System hub: open incidents + incident activity for one system,
         // served through the same cached per-system read as the incident API.
-        env.getExtensionPoint(systemHubExtensionPoint).contribute(
+        env.getExtensionPoint(systemHubExtensionPoint).register(
           createIncidentHubContributor({
             db: typedDb,
             getIncidentsForSystem: (systemId) =>
@@ -289,7 +289,7 @@ export default createBackendPlugin({
         );
 
         // Register "Create incident" command in the command palette
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "create",

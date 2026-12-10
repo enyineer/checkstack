@@ -1,6 +1,5 @@
 import {
-  dashboardBuildingBlocksExtensionPoint,
-  dashboardSnapshotExtensionPoint,
+  dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
 import {
   catalogHooks,
@@ -12,6 +11,8 @@ import {
   createBackendPlugin,
   coreServices,
   type SafeDatabase,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
 } from "@checkstack/backend-api";
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 import {
@@ -93,8 +94,6 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         eventBus: coreServices.eventBus,
         auth: coreServices.auth,
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         instanceRuntime: coreServices.instanceRuntime,
         // The platform push-token verifier: drives the ingest authenticator's
         // token lookup over the `logstream.push` source type.
@@ -113,29 +112,26 @@ export default createBackendPlugin({
         rpcClient,
         eventBus,
         auth,
-        healthCheckRegistry,
-        collectorRegistry,
         instanceRuntime,
         pushTokenVerifier,
         sourceLifecycle,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
-        env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(logstreamTourContribution);
+        env.getExtensionPoint(tourChapterExtensionPoint).register(logstreamTourContribution);
         // Describe this plugin's dashboard building blocks to AI agents.
-        const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-        dashboardBlocks.registerDataSource(logsDataSourceSpec);
-        // ... and let a dashboard wall link show it. SUMMARY ONLY (counts by
+        // ... with its wall-screen snapshot reader. SUMMARY ONLY (counts by
         // severity / pattern rank): no log line or attribute reaches a wall screen.
-        env
-          .getExtensionPoint(dashboardSnapshotExtensionPoint)
-          .registerSnapshotReader(logsSnapshotReader);
+        env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          ...logsDataSourceSpec,
+          snapshot: logsSnapshotReader,
+        });
 
         // How to alert on a log message - including one that has not occurred
         // yet (author the pattern up front, then watch it). Buffered, so load
         // order does not matter.
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildLogstreamGuidance()) {
-          aiGuidanceExt.contribute(section);
+          aiGuidanceExt.register(section);
         }
 
         // Contribute the SYSLOG listener source type to the telemetry platform
@@ -144,7 +140,7 @@ export default createBackendPlugin({
         // order does not matter.
         env
           .getExtensionPoint(telemetrySourceExtensionPoint)
-          .registerSourceType(syslogSourceType);
+          .register(syslogSourceType);
 
         // Contribute the PUSH source type: shippers authenticate to the OTLP/native
         // ingest endpoints with a per-instance bearer token the PLATFORM mints. This
@@ -154,13 +150,13 @@ export default createBackendPlugin({
         // push-token verifier.
         env
           .getExtensionPoint(telemetrySourceExtensionPoint)
-          .registerSourceType(pushSourceType);
-        env.getExtensionPoint(telemetryDeriveTapExtensionPoint).connectTap(
+          .register(pushSourceType);
+        env.getExtensionPoint(telemetryDeriveTapExtensionPoint).register(
           { signal: "logs", onReady: (dispatch) => deriveTap.connect(dispatch) },
         );
 
         // Settings > Organization > Telemetry (palette, findSettings).
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { sections: [logstreamSettingsSection] },
         });
         // The runtime injects the plugin's schema-scoped db typed as
@@ -184,7 +180,7 @@ export default createBackendPlugin({
         });
         // Contribute streams with a recent signal-worthy event to triage
         // (Home + the AI `system.issues` tool), gated per stream id.
-        env.getExtensionPoint(triageIssuesExtensionPoint).contribute(
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createLogstreamTriageSource({ db, notifier: triageNotifier }),
         );
         const drain = createDrainEngine({
@@ -205,8 +201,8 @@ export default createBackendPlugin({
           signalService,
           logger,
           instanceRuntime,
-          healthCheckRegistry,
-          collectorRegistry,
+          strategies: env.getExtensionPoint(healthCheckStrategyExtensionPoint),
+          collectors: env.getExtensionPoint(healthCheckCollectorExtensionPoint),
         });
 
         const ingest = registerIngestEndpoints({
@@ -245,7 +241,7 @@ export default createBackendPlugin({
         // the implementation (dependency inversion - see dependencies.md).
         env
           .getExtensionPoint(satelliteCapabilityExtensionPoint)
-          .registerCapability(ingest.satelliteCapabilityHandler);
+          .register(ingest.satelliteCapabilityHandler);
 
         // Contribute the telemetry "logs" sink: telemetry sources route their
         // normalized records through the SAME pipeline + stream config the push
@@ -253,7 +249,7 @@ export default createBackendPlugin({
         // identically. Existence + display name resolve straight off the streams
         // table (the push path relies on the source token instead; there is no
         // shared "get stream by id" helper to reuse).
-        env.getExtensionPoint(telemetrySinkExtensionPoint).registerSink(
+        env.getExtensionPoint(telemetrySinkExtensionPoint).register(
           createLogstreamTelemetrySink({
             resolveStream: async (streamId) => {
               const [row] = await db
@@ -320,7 +316,7 @@ export default createBackendPlugin({
         // `muteForHours` instead of an absolute timestamp.
         env
           .getExtensionPoint(aiToolExtensionPoint)
-          .registerTool(createSetPatternMutedTool());
+          .register(createSetPatternMutedTool());
 
 
         logger.debug("✅ Logstream backend init complete.");

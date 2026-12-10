@@ -325,7 +325,7 @@ function buildAdaptiveCard({
  */
 const teamsStrategy: NotificationStrategy<TeamsConfig> = {
   id: "teams",
-  displayName: "Microsoft Teams",
+  label: "Microsoft Teams",
   description: "Send notifications via Microsoft Teams personal chat",
   icon: "MessageSquareMore",
 
@@ -557,7 +557,7 @@ export default createBackendPlugin({
         );
 
         // Register the Teams strategy with our plugin metadata
-        extensionPoint.addStrategy(teamsStrategy);
+        extensionPoint.register(teamsStrategy);
       },
     });
   },

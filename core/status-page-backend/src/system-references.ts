@@ -98,7 +98,7 @@ export async function buildSystemReferenceIndex({
             ctx,
           });
           // No public name available: label the component by the widget.
-          systems = [...ids].map((id) => ({ id, label: widget.displayName }));
+          systems = [...ids].map((id) => ({ id, label: widget.label }));
         }
         if (systems.length > 0) {
           components.push({ widgetType: widget.qualifiedId, systems });

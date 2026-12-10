@@ -39,7 +39,7 @@ import { mock } from "bun:test";
 const createMockRegistry = (): HealthCheckRegistry => ({
   getStrategy: mock((id: string) => ({
     id,
-    displayName: "Mock Strategy",
+    label: "Mock Strategy",
     description: "Mock",
     config: new Versioned({
       version: 1,
@@ -61,14 +61,12 @@ const createMockRegistry = (): HealthCheckRegistry => ({
     })),
     mergeResult: mock(() => ({})),
   })),
-  register: mock(() => {}),
   getStrategies: mock(() => []),
   getStrategiesWithMeta: mock(() => []),
 });
 
 // Helper to create mock collector registry
 const createMockCollectorRegistry = () => ({
-  register: mock(() => {}),
   getCollector: mock(() => undefined),
   getCollectors: mock(() => []),
 });
@@ -680,7 +678,6 @@ describe("Queue-Based Health Check Executor", () => {
         },
       );
       const mockCollectorRegistry = {
-        register: mock(() => {}),
         getCollector: mock(() => ({
           collector: {
             id: "test-collector",
@@ -777,7 +774,7 @@ describe("Queue-Based Health Check Executor", () => {
       const strategyMigratingRegistry: HealthCheckRegistry = {
         getStrategy: mock(() => ({
           id: "migrating-strategy",
-          displayName: "Migrating",
+          label: "Migrating",
           config: new Versioned({
             version: 2,
             schema: z.object({ timeout: z.number() }),
@@ -814,7 +811,6 @@ describe("Queue-Based Health Check Executor", () => {
           }),
           mergeResult: mock(() => ({})),
         })),
-        register: mock(() => {}),
         getStrategies: mock(() => []),
         getStrategiesWithMeta: mock(() => []),
       };
@@ -826,7 +822,6 @@ describe("Queue-Based Health Check Executor", () => {
         return { result: {} };
       });
       const migratingCollectorRegistry = {
-        register: mock(() => {}),
         getCollector: mock(() => ({
           collector: {
             id: "migrating-collector",
@@ -1089,7 +1084,6 @@ describe("Queue-Based Health Check Executor", () => {
         },
       );
       const mockCollectorRegistry = {
-        register: mock(() => {}),
         getCollector: mock(() => ({
           collector: {
             id: "test-collector",
@@ -1504,7 +1498,6 @@ describe("Queue-Based Health Check Executor", () => {
         },
       );
       const mockCollectorRegistry = {
-        register: mock(() => {}),
         getCollector: mock(() => ({
           collector: {
             id: "test-collector",
@@ -1710,7 +1703,6 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
     }));
 
     const mockCollectorRegistry = {
-      register: mock(() => {}),
       getCollector: mock(() => ({
         collector: {
           id: "test-collector",
@@ -1929,7 +1921,6 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
       return { result: {} };
     });
     const mockCollectorRegistry = {
-      register: mock(() => {}),
       getCollector: mock(() => ({
         collector: {
           id: "test-collector",

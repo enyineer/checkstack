@@ -5,6 +5,7 @@ import {
   createBackendPlugin,
   ServiceRef,
   coreServices,
+  queueBackendExtensionPoint,
 } from "@checkstack/backend-api";
 import {
   createMockLogger,
@@ -180,9 +181,6 @@ describe("PluginManager", () => {
         const queueManagerRef = createServiceRef<unknown>(
           coreServices.queueManager.id,
         );
-        const queueRegistryRef = createServiceRef<unknown>(
-          coreServices.queuePluginRegistry.id,
-        );
 
         const pendingInits = [
           {
@@ -194,10 +192,8 @@ describe("PluginManager", () => {
           },
           {
             metadata: { pluginId: "queue-provider" },
-            deps: { queuePluginRegistry: queueRegistryRef } as Record<
-              string,
-              ServiceRef<unknown>
-            >,
+            deps: {} as Record<string, ServiceRef<unknown>>,
+            contributes: [queueBackendExtensionPoint],
           },
         ];
 
@@ -218,9 +214,6 @@ describe("PluginManager", () => {
         const queueManagerRef = createServiceRef<unknown>(
           coreServices.queueManager.id,
         );
-        const queueRegistryRef = createServiceRef<unknown>(
-          coreServices.queuePluginRegistry.id,
-        );
         const loggerRef = createServiceRef<unknown>("core.logger");
 
         const pendingInits = [
@@ -233,10 +226,8 @@ describe("PluginManager", () => {
           },
           {
             metadata: { pluginId: "provider-1" },
-            deps: { queuePluginRegistry: queueRegistryRef } as Record<
-              string,
-              ServiceRef<unknown>
-            >,
+            deps: {} as Record<string, ServiceRef<unknown>>,
+            contributes: [queueBackendExtensionPoint],
           },
           {
             metadata: { pluginId: "consumer-2" },
@@ -247,10 +238,8 @@ describe("PluginManager", () => {
           },
           {
             metadata: { pluginId: "provider-2" },
-            deps: { queuePluginRegistry: queueRegistryRef } as Record<
-              string,
-              ServiceRef<unknown>
-            >,
+            deps: {} as Record<string, ServiceRef<unknown>>,
+            contributes: [queueBackendExtensionPoint],
           },
           {
             metadata: { pluginId: "unrelated" },
@@ -281,9 +270,6 @@ describe("PluginManager", () => {
         const queueManagerRef = createServiceRef<unknown>(
           coreServices.queueManager.id,
         );
-        const queueRegistryRef = createServiceRef<unknown>(
-          coreServices.queuePluginRegistry.id,
-        );
         const customServiceRef = createServiceRef<unknown>("custom.service");
         const loggerRef = createServiceRef<unknown>("core.logger");
 
@@ -297,10 +283,8 @@ describe("PluginManager", () => {
           },
           {
             metadata: { pluginId: "queue-provider" },
-            deps: { queuePluginRegistry: queueRegistryRef } as Record<
-              string,
-              ServiceRef<unknown>
-            >,
+            deps: {} as Record<string, ServiceRef<unknown>>,
+            contributes: [queueBackendExtensionPoint],
           },
           {
             metadata: { pluginId: "provider-plugin" },
@@ -332,17 +316,14 @@ describe("PluginManager", () => {
         const queueManagerRef = createServiceRef<unknown>(
           coreServices.queueManager.id,
         );
-        const queueRegistryRef = createServiceRef<unknown>(
-          coreServices.queuePluginRegistry.id,
-        );
 
         const pendingInits = [
           {
             metadata: { pluginId: "dual-plugin" },
             deps: {
-              queuePluginRegistry: queueRegistryRef,
               queueManager: queueManagerRef,
             } as Record<string, ServiceRef<unknown>>,
+            contributes: [queueBackendExtensionPoint],
           },
           {
             metadata: { pluginId: "consumer-only" },
@@ -370,17 +351,12 @@ describe("PluginManager", () => {
         const queueManagerRef = createServiceRef<unknown>(
           coreServices.queueManager.id,
         );
-        const queueRegistryRef = createServiceRef<unknown>(
-          coreServices.queuePluginRegistry.id,
-        );
 
         const pendingInits = [
           {
             metadata: { pluginId: "queue-provider" },
-            deps: { queuePluginRegistry: queueRegistryRef } as Record<
-              string,
-              ServiceRef<unknown>
-            >,
+            deps: {} as Record<string, ServiceRef<unknown>>,
+            contributes: [queueBackendExtensionPoint],
           },
           {
             metadata: { pluginId: "queue-consumer" },

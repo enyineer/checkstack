@@ -29,7 +29,6 @@
  */
 
 import {
-  parseStoredConfig,
   type EventBus,
   type HookUnsubscribe,
   type Logger,
@@ -108,7 +107,7 @@ interface DeriveEntry {
 export interface DeriveDispatcher {
   /**
    * Build the dispatch bound to one input signal. Pass this to the derive tap
-   * point's `activate(...)` so a sink-owning plugin's `connectTap({ signal })`
+   * point's `activate(...)` so a sink-owning plugin's `register({ signal })`
    * receives its signal-bound {@link TelemetryDeriveDispatch}.
    */
   dispatchForSignal(signal: TelemetrySignal): TelemetryDeriveDispatch;
@@ -137,7 +136,7 @@ export function createDeriveTapPoint(): {
 
   return {
     point: {
-      connectTap({ signal, onReady }) {
+      register({ signal, onReady }) {
         if (resolveDispatch) {
           onReady(resolveDispatch(signal));
           return;
@@ -212,9 +211,8 @@ export function createDeriveDispatcher({
         // Parse (no secret resolution needed to READ the input stream id - it is
         // a plain field; secret markers still parse as strings). A broken config
         // is skipped, never fatal to the whole rebuild.
-        const parsed = parseStoredConfig({
-          schema: type.configSchema,
-          data: row.config,
+        const parsed = await type.config.parseStoredAssumingV1({
+          rawData: row.config,
           onBoundViolation: ({ paths }) =>
             logger.warn(
               `telemetry derive: source ${row.id} config exceeds the 1.0 limit at: ${paths.join(", ")}. Using stored values; save the source to fix.`,

@@ -283,7 +283,7 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
   typeof mysqlAggregatedFields
 > {
   id = "mysql";
-  displayName = "MySQL health check";
+  label = "MySQL health check";
   description = "MySQL database connectivity and query health check";
   category = StrategyCategory.DATABASE;
 

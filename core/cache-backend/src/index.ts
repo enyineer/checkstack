@@ -24,7 +24,7 @@ export default createBackendPlugin({
         const cacheRouter = createCacheRouter(config);
         rpc.registerRouter(cacheRouter, cacheContract);
         // Settings > Queue and cache > Cache (palette, findSettings).
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { sections: [cacheSettingsSection] },
         });
       },

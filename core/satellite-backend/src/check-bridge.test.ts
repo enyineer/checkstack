@@ -42,7 +42,7 @@ describe("SatelliteCheckBridgeRegistryImpl", () => {
   it("delegates every call to the registered bridge", async () => {
     const registry = new SatelliteCheckBridgeRegistryImpl();
     const bridge = makeBridge();
-    registry.registerCheckBridge(bridge);
+    registry.register(bridge);
 
     await registry.getAssignmentsForSatellite({ satelliteId: "s" });
     await registry.ingestResult({ satelliteId: "s", sourceLabel: "l", result });

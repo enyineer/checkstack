@@ -63,7 +63,7 @@ function harness({
   const digestSends: Harness["digestSends"] = [];
   const strategy = {
     qualifiedId: QID,
-    displayName: "Fake",
+    label: "Fake",
     contactResolution: { type: "auth-email" },
     send: async (ctx: NotificationSendContext<unknown, unknown, unknown>) => {
       sends.push(ctx);
@@ -109,7 +109,7 @@ function harness({
   const acknowledgeActions = createAcknowledgeActionRegistry();
   acknowledgeActions.extensionPoint({
     plugin: { pluginId: "triage" } as never,
-  }).registerAction({
+  }).register({
       id: "triage.acknowledge",
       label: "Acknowledge",
       paramsSchema: z.object({ systemIds: z.array(z.string()).min(1) }),

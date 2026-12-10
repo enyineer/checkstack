@@ -24,6 +24,8 @@ import {
   type ExtensionPointListing,
   coreServices,
   coreHooks,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
   HookUnsubscribe,
   type ShutdownHook,
 } from "@checkstack/backend-api";
@@ -266,6 +268,17 @@ export class PluginManager {
         this.registerContractAccessRules(args),
     });
     this.collectorRegistry = registries.collectorRegistry;
+
+    // The platform owns the health-check registries; strategy and collector
+    // plugins contribute through these extension points.
+    this.registerExtensionPoint(healthCheckStrategyExtensionPoint, ({ plugin }) => ({
+      register: (strategy) =>
+        registries.healthCheckRegistry.registerWithOwner(strategy, plugin),
+    }));
+    this.registerExtensionPoint(healthCheckCollectorExtensionPoint, ({ plugin }) => ({
+      register: (collector) =>
+        registries.collectorRegistry.registerWithOwner(collector, plugin),
+    }));
     this.wsStore = registries.wsStore;
     this.readinessRegistry = registries.readinessRegistry;
   }

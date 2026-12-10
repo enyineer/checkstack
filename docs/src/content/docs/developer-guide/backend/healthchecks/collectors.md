@@ -68,8 +68,8 @@ interface CollectorStrategy<
   /** Unique identifier for this collector */
   id: string;
 
-  /** Human-readable name */
-  displayName: string;
+  /** Human-readable name (the `label` of every registry definition) */
+  label: string;
 
   /** Optional description */
   description?: string;
@@ -585,7 +585,7 @@ export class CpuCollector
   implements CollectorStrategy<SshTransportClient, CpuConfig, CpuResult, CpuAggregatedResult>
 {
   id = "cpu";
-  displayName = "CPU metrics";
+  label = "CPU metrics";
   description = "Collects CPU usage via SSH";
 
   supportedPlugins = [sshPluginMetadata];
@@ -657,7 +657,11 @@ export class CpuCollector
 Register collectors in your plugin's `init` phase:
 
 ```typescript
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  healthCheckCollectorExtensionPoint,
+} from "@checkstack/backend-api";
 import { CpuCollector, MemoryCollector } from "./collectors";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -666,13 +670,13 @@ export default createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
-        collectorRegistry: coreServices.collectorRegistry,
         logger: coreServices.logger,
       },
-      init: async ({ collectorRegistry, logger }) => {
-        // Register collectors - owner plugin metadata is auto-injected
-        collectorRegistry.register(new CpuCollector());
-        collectorRegistry.register(new MemoryCollector());
+      init: async ({ logger }) => {
+        // The handle is bound to this plugin, so ids are qualified for you
+        const collectors = env.getExtensionPoint(healthCheckCollectorExtensionPoint);
+        collectors.register(new CpuCollector());
+        collectors.register(new MemoryCollector());
 
         logger.info("✅ Hardware collectors registered");
       },

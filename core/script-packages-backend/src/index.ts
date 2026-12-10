@@ -96,7 +96,7 @@ export default createBackendPlugin({
     env.registerCapabilities(Object.values(scriptPackagesCapabilities));
 
     env.registerExtensionPoint(blobStoreExtensionPoint, () => ({
-      registerBlobStore: (store: BlobStore) => {
+      register: (store: BlobStore) => {
         blobStores.register(store);
       },
     }));
@@ -438,7 +438,7 @@ export default createBackendPlugin({
         // Register the "Script packages" and "Script sandbox" navigation
         // commands in the command palette so both sidebar destinations are
         // reachable from Cmd+K.
-        env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [scriptPackagesSettingsPage] },
           commands: [
             {

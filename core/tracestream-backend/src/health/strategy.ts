@@ -133,7 +133,7 @@ export class TraceStreamHealthStrategy
     >
 {
   id = TRACESTREAM_STRATEGY_ID;
-  displayName = "Trace stream";
+  label = "Trace stream";
   description = "Assert on windowed metrics derived from a trace stream";
   // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
   // endpoint validates its output against StrategyCategorySchema, and a non-enum

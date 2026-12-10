@@ -16,7 +16,7 @@ describe("Kind delete reconciler wiring", () => {
     const deleteHandler = mock(async (_params: { entityName: string; entityId?: string }) => {});
     const registry = createEntityKindRegistry();
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema: z.object({ description: z.string().optional() }),
@@ -60,7 +60,7 @@ describe("Kind delete reconciler wiring", () => {
   it("handles kinds with no delete handler gracefully", () => {
     const registry = createEntityKindRegistry();
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "ReadOnlyKind",
       specSchema: z.object({}),
@@ -80,7 +80,7 @@ describe("Kind delete reconciler wiring", () => {
   it("propagates errors from the delete handler", async () => {
     const registry = createEntityKindRegistry();
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "FailingKind",
       specSchema: z.object({}),

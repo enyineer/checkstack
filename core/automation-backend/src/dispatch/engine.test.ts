@@ -182,7 +182,7 @@ describe("dispatch engine — action primitive", () => {
     actionsReg.register(
       {
         id: "consumer",
-        displayName: "Consumer",
+        label: "Consumer",
         config: new Versioned({ version: 1, schema: z.object({}) }),
         // Local artifact id; resolved against this plugin's namespace
         // (`test.recorded`) and keyed back by the local id.

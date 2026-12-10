@@ -89,7 +89,6 @@ function makeRegistries({
   };
 
   const registry: HealthCheckRegistry = {
-    register: () => {},
     getStrategy: (id) =>
       id === registeredStrategy.qualifiedId ? strategy : undefined,
     getStrategies: () => [strategy],
@@ -97,7 +96,6 @@ function makeRegistries({
   };
 
   const collectorRegistry: CollectorRegistry = {
-    register: () => {},
     getCollector: (id) =>
       id === registeredCollector.qualifiedId ? registeredCollector : undefined,
     getCollectorsForPlugin: () => [registeredCollector],

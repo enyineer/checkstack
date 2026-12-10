@@ -158,7 +158,7 @@ import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { incidentTourContribution } from "@checkstack/incident-common";
 
 register(env) {
-  env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(incidentTourContribution);
+  env.getExtensionPoint(tourChapterExtensionPoint).register(incidentTourContribution);
   // ...
 }
 ```
@@ -200,7 +200,7 @@ export const catalogTourContribution = defineTourContribution({
 });
 ```
 
-Register the contribution on the frontend and the backend exactly like a chapter (the `tour` field and the `registerChapters` call). Done detection works the same way, keyed `<chapterId>/<stepId>`:
+Register the contribution on the frontend and the backend exactly like a chapter (the `tour` field and the `register` call). Done detection works the same way, keyed `<chapterId>/<stepId>`:
 
 ```tsx
 tour: {

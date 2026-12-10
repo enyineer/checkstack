@@ -20,14 +20,14 @@ import type { AutomationTriggerConfigReader } from "./trigger-config-reader";
  * fire automations when their underlying event arrives.
  */
 export interface AutomationTriggerExtensionPoint {
-  registerTrigger<TPayload, TConfig = void>(
+  register<TPayload, TConfig = void>(
     definition: TriggerDefinition<TPayload, TConfig>,
   ): void;
 }
 
 export const automationTriggerExtensionPoint =
   createExtensionPoint<AutomationTriggerExtensionPoint>(
-    "automation.triggerExtensionPoint",
+    "automation.trigger",
   );
 
 /**
@@ -35,14 +35,14 @@ export const automationTriggerExtensionPoint =
  * automation editor exposes to operators.
  */
 export interface AutomationActionExtensionPoint {
-  registerAction<TConfig, TArtifact = unknown>(
+  register<TConfig, TArtifact = unknown>(
     definition: ActionDefinition<TConfig, TArtifact>,
   ): void;
 }
 
 export const automationActionExtensionPoint =
   createExtensionPoint<AutomationActionExtensionPoint>(
-    "automation.actionExtensionPoint",
+    "automation.action",
   );
 
 /**
@@ -50,12 +50,12 @@ export const automationActionExtensionPoint =
  * produced and consumed by actions.
  */
 export interface AutomationArtifactTypeExtensionPoint {
-  registerArtifactType<T>(definition: ArtifactTypeDefinition<T>): void;
+  register<T>(definition: ArtifactTypeDefinition<T>): void;
 }
 
 export const automationArtifactTypeExtensionPoint =
   createExtensionPoint<AutomationArtifactTypeExtensionPoint>(
-    "automation.artifactTypeExtensionPoint",
+    "automation.artifactType",
   );
 
 /**
@@ -81,12 +81,12 @@ export interface FilterDefinition {
  * without forking the template engine's default registry.
  */
 export interface AutomationFilterExtensionPoint {
-  registerFilter(definition: FilterDefinition): void;
+  register(definition: FilterDefinition): void;
 }
 
 export const automationFilterExtensionPoint =
   createExtensionPoint<AutomationFilterExtensionPoint>(
-    "automation.filterExtensionPoint",
+    "automation.filter",
   );
 
 /**
@@ -103,12 +103,12 @@ export const automationFilterExtensionPoint =
  * a drifted action/trigger/artifact interface is logged loudly and withheld.
  */
 export interface AutomationTemplateExtensionPoint {
-  registerTemplate(template: AutomationTemplateInput): void;
+  register(template: AutomationTemplateInput): void;
 }
 
 export const automationTemplateExtensionPoint =
   createExtensionPoint<AutomationTemplateExtensionPoint>(
-    "automation.templateExtensionPoint",
+    "automation.template",
   );
 
 // ─── Service refs ─────────────────────────────────────────────────────────

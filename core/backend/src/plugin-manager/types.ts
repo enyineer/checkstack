@@ -1,4 +1,8 @@
-import type { ClientsSpec, ServiceRef } from "@checkstack/backend-api";
+import type {
+  ClientsSpec,
+  ExtensionPoint,
+  ServiceRef,
+} from "@checkstack/backend-api";
 import type { UserDeletedHandler } from "./plugin-user-deleted";
 import type { PluginMetadata } from "@checkstack/common";
 
@@ -15,6 +19,8 @@ export interface PendingInit {
   jobs?: { activate: () => Promise<void> };
   /** The plugin's `env.onUserDeleted` subscriptions, set up with its hooks. */
   userDeletedHandlers?: UserDeletedHandler[];
+  /** Extension points the plugin declared it contributes to (init ordering). */
+  contributes?: ExtensionPoint<unknown>[];
   init: InitCallback;
   afterPluginsReady?: InitCallback;
   schema?: Record<string, unknown>;

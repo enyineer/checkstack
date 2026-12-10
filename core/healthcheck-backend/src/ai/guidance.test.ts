@@ -47,7 +47,7 @@ function buildGuidance() {
     resolveName: (name) => registry.resolveName(name),
   });
   for (const section of buildHealthcheckGuidance()) {
-    guidance.contribute(section);
+    guidance.register(section);
   }
   return guidance;
 }

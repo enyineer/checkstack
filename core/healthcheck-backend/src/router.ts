@@ -396,7 +396,7 @@ export const createHealthCheckRouter = (opts: {
     getStrategies: os.getStrategies.handler(async ({ context }) => {
       return context.healthCheckRegistry.getStrategiesWithMeta().map((r) => ({
         id: r.qualifiedId, // Return fully qualified ID
-        displayName: r.strategy.displayName,
+        displayName: r.strategy.label,
         description: r.strategy.description,
         category: (r.strategy.category ?? "other") as StrategyCategory,
         setupInstructions: r.strategy.setupInstructions,
@@ -435,7 +435,7 @@ export const createHealthCheckRouter = (opts: {
 
       return registeredCollectors.map(({ qualifiedId, collector }) => ({
         id: qualifiedId,
-        displayName: collector.displayName,
+        displayName: collector.label,
         description: collector.description,
         configSchema: toJsonSchema(collector.config.schema),
         resultSchema: toJsonSchemaWithChartMeta(collector.result.schema),

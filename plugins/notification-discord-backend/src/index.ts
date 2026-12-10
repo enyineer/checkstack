@@ -41,6 +41,7 @@ import { buildDiscordDigestMessage } from "./digest";
  */
 const discordConfigSchemaV1 = z.object({
   publicKey: configString({})
+    .max(64)
     .regex(/^[0-9a-fA-F]{64}$/, "Must be the 64 character hex public key")
     .optional()
     .describe(
@@ -497,7 +498,7 @@ function createDiscordStrategy({
 
   return {
     id: "discord",
-    displayName: "Discord",
+    label: "Discord",
     description: "Send notifications via Discord webhooks",
     icon: "MessageCircle",
 
@@ -642,7 +643,7 @@ export default createBackendPlugin({
         );
 
         // Register the Discord strategy with our plugin metadata
-        extensionPoint.addStrategy(discordStrategy);
+        extensionPoint.register(discordStrategy);
       },
     });
   },

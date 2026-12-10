@@ -8,7 +8,7 @@ describe("EntityKindRegistry", () => {
     const registry = createEntityKindRegistry();
     const specSchema = z.object({ description: z.string().optional() });
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema,
@@ -32,14 +32,14 @@ describe("EntityKindRegistry", () => {
       reconcile: async () => ({ entityId: "test-id" }),
     };
 
-    registry.registerKind(def);
-    expect(() => registry.registerKind(def)).toThrow(/already registered/);
+    registry.register(def);
+    expect(() => registry.register(def)).toThrow(/already registered/);
   });
 
   it("registers a kind extension", () => {
     const registry = createEntityKindRegistry();
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema: z.object({ description: z.string().optional() }),
@@ -65,7 +65,7 @@ describe("EntityKindRegistry", () => {
   it("throws on duplicate extension namespace", () => {
     const registry = createEntityKindRegistry();
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema: z.object({}),
@@ -99,7 +99,7 @@ describe("EntityKindRegistry", () => {
     });
 
     // Kind after
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema: z.object({ description: z.string().optional() }),
@@ -122,7 +122,7 @@ describe("EntityKindRegistry", () => {
   it("builds a merged spec schema with extensions", () => {
     const registry = createEntityKindRegistry();
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema: z.object({ description: z.string().optional() }),
@@ -161,14 +161,14 @@ describe("EntityKindRegistry", () => {
   it("lists all registered kinds", () => {
     const registry = createEntityKindRegistry();
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema: z.object({}),
       reconcile: async () => ({ entityId: "test-id" }),
     });
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "Healthcheck",
       specSchema: z.object({}),
@@ -191,7 +191,7 @@ describe("EntityKindRegistry", () => {
     it("returns JSON Schema representations of registered kinds", () => {
       const registry = createEntityKindRegistry();
 
-      registry.registerKind({
+      registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
         kind: "System",
         specSchema: z.object({
@@ -222,7 +222,7 @@ describe("EntityKindRegistry", () => {
     it("includes extensions in the description", () => {
       const registry = createEntityKindRegistry();
 
-      registry.registerKind({
+      registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
         kind: "System",
         specSchema: z.object({ description: z.string().optional() }),
@@ -265,7 +265,7 @@ describe("EntityKindRegistry", () => {
     it("allows registering documentation for different field paths and multiple entries per path", () => {
       const registry = createEntityKindRegistry();
 
-      registry.registerKind({
+      registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
         kind: "Healthcheck",
         specSchema: z.object({ config: z.unknown(), collectors: z.array(z.unknown()) }),
@@ -342,7 +342,7 @@ describe("EntityKindRegistry", () => {
       // Base kind is missing, so describeKinds should skip it
       expect(registry.describeKinds()).toHaveLength(0);
 
-      registry.registerKind({
+      registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
         kind: "Healthcheck",
         specSchema: z.object({ config: z.unknown() }),
@@ -360,7 +360,7 @@ describe("EntityKindRegistry", () => {
     it("invokes providers on every describe, reflecting current state", () => {
       const registry = createEntityKindRegistry();
 
-      registry.registerKind({
+      registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
         kind: "Automation",
         specSchema: z.object({ actions: z.array(z.unknown()) }),
@@ -398,7 +398,7 @@ describe("EntityKindRegistry", () => {
     it("merges provider docs with eagerly registered docs for the same kind", () => {
       const registry = createEntityKindRegistry();
 
-      registry.registerKind({
+      registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
         kind: "Automation",
         specSchema: z.object({
