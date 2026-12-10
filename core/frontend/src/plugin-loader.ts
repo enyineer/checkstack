@@ -20,14 +20,28 @@ const ensureDevEditorShare = createDevEditorShare({
 
 /**
  * Register a runtime plugin as a Module Federation remote (manifest served by
- * the backend at /assets/plugins/<pkg>/mf-manifest.json) and load its exposed
- * `./plugin` module. MF's share scope hands the remote the host's React /
- * Router / QueryClient / framework-api instances, and injects the remote's CSS.
+ * the backend at /assets/plugins/<pkg>/@<version>/mf-manifest.json) and load
+ * its exposed `./plugin` module. MF's share scope hands the remote the host's
+ * React / Router / QueryClient / framework-api instances, and injects the
+ * remote's CSS.
+ *
+ * The entry is the installed version's own URL and the registration is forced:
+ * a plugin reinstalled at another version while the page is open replaces the
+ * remote MF already holds and loads the new version's files, instead of
+ * reusing the old container and the modules the browser cached by URL.
  */
-async function loadRemotePluginModule(packageName: string): Promise<unknown> {
+async function loadRemotePluginModule({
+  packageName,
+  version,
+}: {
+  packageName: string;
+  version?: string;
+}): Promise<unknown> {
   await ensureDevEditorShare();
   const name = mfRemoteName({ packageName });
-  registerRemotes([{ name, entry: remoteEntryFor({ packageName }) }]);
+  registerRemotes([{ name, entry: remoteEntryFor({ packageName, version }) }], {
+    force: true,
+  });
   return loadRemote(`${name}/plugin`);
 }
 
@@ -130,7 +144,9 @@ export async function loadLocalPlugins(): Promise<void> {
  */
 export async function loadRemotePlugins({
   enabledPlugins,
-}: { enabledPlugins?: { name: string; path: string }[] } = {}): Promise<void> {
+}: {
+  enabledPlugins?: { name: string; path: string; version?: string }[];
+} = {}): Promise<void> {
   let list = enabledPlugins;
   if (!list) {
     try {
@@ -139,7 +155,11 @@ export async function loadRemotePlugins({
         console.error("Failed to fetch enabled plugins:", response.statusText);
         return;
       }
-      list = (await response.json()) as { name: string; path: string }[];
+      list = (await response.json()) as {
+        name: string;
+        path: string;
+        version?: string;
+      }[];
     } catch (error) {
       console.error("❌ Failed to fetch enabled plugins:", error);
       return;
@@ -151,7 +171,10 @@ export async function loadRemotePlugins({
     if (loaded.has(plugin.name)) continue;
     console.log(`🔌 Loading remote plugin: ${plugin.name}`);
     try {
-      const mod = await loadRemotePluginModule(plugin.name);
+      const mod = await loadRemotePluginModule({
+        packageName: plugin.name,
+        version: plugin.version,
+      });
       const pluginId = registerFromModule(mod, `remote plugin ${plugin.name}`);
       if (pluginId) {
         loaded.add(plugin.name);
@@ -211,12 +234,20 @@ function isFrontendPlugin(candidate: unknown): candidate is FrontendPlugin {
  *
  * @param packageName - The plugin's npm package name, matching the
  *   /assets/plugins/<packageName>/ path the backend serves.
+ * @param version - The installed version; the remote is loaded from that
+ *   version's own URLs.
  */
-export async function loadSinglePlugin(packageName: string): Promise<void> {
+export async function loadSinglePlugin({
+  packageName,
+  version,
+}: {
+  packageName: string;
+  version?: string;
+}): Promise<void> {
   if (remotePluginIds.has(packageName)) return;
   console.log(`🔌 Loading single plugin: ${packageName}`);
   try {
-    const mod = await loadRemotePluginModule(packageName);
+    const mod = await loadRemotePluginModule({ packageName, version });
     const pluginId = registerFromModule(mod, packageName);
     if (pluginId) {
       remotePluginIds.set(packageName, pluginId);
@@ -230,8 +261,8 @@ export async function loadSinglePlugin(packageName: string): Promise<void> {
 
 /**
  * Unload a plugin at runtime (for dynamic deregistration). Removes it from the
- * registry so its routes/slots stop rendering. (The MF remote container stays
- * registered for the session; re-installing reuses it.)
+ * registry so its routes/slots stop rendering. The MF remote stays registered
+ * until a reinstall replaces it (see `loadRemotePluginModule`).
  *
  * @param packageName - The plugin's npm package name, as sent by the backend.
  *   Resolved to the frontend plugin id this browser registered when it loaded

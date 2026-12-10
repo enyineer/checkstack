@@ -76,6 +76,9 @@ describe("remote naming", () => {
     expect(remoteEntryFor({ packageName })).toBe(
       "/assets/plugins/@acme/widget-frontend/mf-manifest.json",
     );
+    expect(remoteEntryFor({ packageName, version: "1.2.0" })).toBe(
+      "/assets/plugins/@acme/widget-frontend/@1.2.0/mf-manifest.json",
+    );
   });
 });
 
@@ -87,10 +90,12 @@ describe("defineFederationRemote", () => {
   }
 
   it("bakes the host asset base and the entry from the package", () => {
-    const root = withPackage({ pkg: { name: "@acme/widget-frontend" } });
+    const root = withPackage({
+      pkg: { name: "@acme/widget-frontend", version: "1.2.0" },
+    });
     try {
       const config = defineFederationRemote({ root });
-      expect(config.base).toBe("/assets/plugins/@acme/widget-frontend/");
+      expect(config.base).toBe("/assets/plugins/@acme/widget-frontend/@1.2.0/");
       expect(config.build?.outDir).toBe("dist");
       expect(config.build?.rollupOptions?.input).toBe("./src/index.tsx");
     } finally {

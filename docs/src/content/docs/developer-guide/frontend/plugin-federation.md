@@ -14,7 +14,7 @@ import { defineFederationRemote } from "@checkstack/frontend-api/federation";
 export default defineFederationRemote();
 ```
 
-The helper wires the React plugin, the federation plugin, the asset base path (`/assets/plugins/<package>/`), the remote name derived from the package name and the shared dependency set. Options:
+The helper wires the React plugin, the federation plugin, the asset base path (`/assets/plugins/<package>/@<version>/`, from the package's `name` and `version`), the remote name derived from the package name and the shared dependency set. Options:
 
 | Option      | Default           | Notes                                                                           |
 |-------------|-------------------|---------------------------------------------------------------------------------|

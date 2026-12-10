@@ -28,6 +28,7 @@ import {
   FEDERATION_SHARED,
   type FederationShare,
 } from "./federation-shared";
+import { remoteAssetBase } from "./remote-asset-base";
 
 export {
   FEDERATION_EDITOR_KEY,
@@ -174,7 +175,7 @@ export function defineFederationRemote({
 }: DefineFederationRemoteOptions = {}): UserConfig {
   const pkg = JSON.parse(
     readFileSync(path.join(root, "package.json"), "utf8"),
-  ) as { name?: string };
+  ) as { name?: string; version?: string };
   if (!pkg.name) {
     throw new Error(
       `defineFederationRemote: ${root}/package.json has no "name".`,
@@ -182,9 +183,12 @@ export function defineFederationRemote({
   }
   return {
     root,
-    // The host serves this plugin's assets under /assets/plugins/<package>/, so
-    // bake that base in to make the federation manifest's chunk URLs resolve.
-    base: `/assets/plugins/${pkg.name}/`,
+    // The host serves this plugin's assets under
+    // /assets/plugins/<package>/@<version>/, so bake that base in to make the
+    // federation manifest's chunk URLs resolve. The version gives every version
+    // its own URLs: an open page that loads a reinstalled version must not get
+    // the modules it already imported from the old one.
+    base: remoteAssetBase({ packageName: pkg.name, version: pkg.version }),
     plugins: [
       react(),
       federation({

@@ -109,4 +109,34 @@ describe("importBackendModule", () => {
     ]);
     expect(String(result.default)).toBe("the plugin");
   });
+
+  it("imports a runtime-installed package by its real path, never by name", async () => {
+    const dir = writePackage({
+      name: "store-a/node_modules/@acme/runtime",
+      pkg: {
+        name: "@acme/runtime",
+        exports: { "./backend": "./dist/backend.js" },
+        checkstack: { type: "plugin" },
+      },
+    });
+    const linkParent = path.join(root, "runtime/node_modules/@acme");
+    fs.mkdirSync(linkParent, { recursive: true });
+    const link = path.join(linkParent, "runtime");
+    fs.symlinkSync(dir, link, "dir");
+
+    const imported: string[] = [];
+    await importBackendModule({
+      name: "@acme/runtime",
+      path: link,
+      type: "plugin",
+      runtimeInstalled: true,
+      importer: async (specifier) => {
+        imported.push(specifier);
+        return { default: "the plugin" };
+      },
+    });
+    expect(imported).toEqual([
+      path.join(fs.realpathSync(dir), "dist/backend.js"),
+    ]);
+  });
 });

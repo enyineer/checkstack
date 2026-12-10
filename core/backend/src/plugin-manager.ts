@@ -1181,7 +1181,9 @@ export class PluginManager {
     // This mirrors the fresh-instance bootstrap, which installs every package
     // but only imports `type = 'backend'` rows.
     if (hasBackendPart({ type: row.type })) {
-      await this.loadSinglePlugin(pluginId, pkgDir, row.type);
+      await this.loadSinglePlugin(pluginId, pkgDir, row.type, {
+        runtimeInstalled: true,
+      });
     }
     // The package is on disk (the frontend remote is now servable by this
     // pod) and any backend part is loaded: tell browsers. Frontend-only
@@ -1195,13 +1197,19 @@ export class PluginManager {
   private async emitPluginInstalled({
     row,
   }: {
-    row: { name: string; type: string; isUninstallable: boolean };
+    row: {
+      name: string;
+      type: string;
+      version: string;
+      isUninstallable: boolean;
+    };
   }): Promise<void> {
     const eventBus = await this.registry.get(coreServices.eventBus, {
       pluginId: "core",
     });
     await eventBus.emit(coreHooks.pluginInstalled, {
       packageName: row.name,
+      version: row.version,
       hasFrontendRemote: hasFrontendRemote({ row }),
     });
   }
@@ -1290,6 +1298,7 @@ export class PluginManager {
     pluginId: string,
     pluginPath: string,
     packageType: string = "backend",
+    { runtimeInstalled = false }: { runtimeInstalled?: boolean } = {},
   ): Promise<void> {
     rootLogger.info(`🔌 Loading plugin at runtime: ${pluginId}`);
 
@@ -1308,6 +1317,7 @@ export class PluginManager {
           name: pluginId,
           path: pluginPath,
           type: packageType,
+          runtimeInstalled,
         });
       } catch (error) {
         throw new Error(

@@ -78,6 +78,7 @@ import {
   deregisterVersionedRouters,
   registerVersionedRouter,
 } from "./versioned-router";
+import { needsRuntimeInstall } from "../services/plugin-installers/runtime-package-dir";
 
 export interface PluginLoaderDeps {
   registry: ServiceRegistry;
@@ -453,7 +454,12 @@ export async function loadPlugins({
   }
 
   // 1. Discover local BACKEND plugins from monorepo using package.json metadata
-  let allPlugins: Array<{ name: string; path: string; type: string }> = [];
+  let allPlugins: Array<{
+    name: string;
+    path: string;
+    type: string;
+    isUninstallable: boolean;
+  }> = [];
   let incompatiblePlugins: IncompatiblePlugin[] = [];
 
   if (!skipDiscovery) {
@@ -572,6 +578,7 @@ export async function loadPlugins({
         name: plugin.name,
         path: plugin.path,
         type: plugin.type,
+        runtimeInstalled: plugin.isUninstallable,
       });
 
       const backendPlugin: BackendPlugin = pluginModule.default;
@@ -1426,8 +1433,7 @@ async function bootstrapRuntimePlugins({
 
   for (const row of remoteRows) {
     if (!row.path || skipNames.has(row.name)) continue;
-    const pkgJsonPath = path.join(row.path, "package.json");
-    if (fs.existsSync(pkgJsonPath)) {
+    if (!needsRuntimeInstall({ pkgDir: row.path, version: row.version })) {
       rootLogger.debug(`   -> ${row.name} already present, skipping bootstrap`);
       continue;
     }

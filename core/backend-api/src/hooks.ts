@@ -190,6 +190,8 @@ export const coreHooks = {
     payload: z.object({
       /** The installed npm PACKAGE name (the `plugins` row key). */
       packageName: z.string(),
+      /** The installed version (the `plugins` row's `version`). */
+      version: z.string(),
       /**
        * True when the package is a runtime-installed frontend remote
        * (`checkstack.type` `frontend` or `plugin`), now served to browsers.

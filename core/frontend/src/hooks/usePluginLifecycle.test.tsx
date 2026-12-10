@@ -10,7 +10,9 @@ import {
 // Snapshot the real module so the mock can be restored for later files.
 const realSignalFrontendModule = { ...realSignalFrontend };
 
-const loadSinglePlugin = mock(async (_packageName: string) => {});
+const loadSinglePlugin = mock(
+  async (_args: { packageName: string; version?: string }) => {},
+);
 const unloadPlugin = mock((_args: { packageName: string }) => {});
 const subscriptions = new Map<string, (payload: never) => void>();
 
@@ -36,13 +38,18 @@ function Host() {
 }
 
 describe("createPluginLifecycleHandlers", () => {
-  it("loads by the package name carried in the signal", async () => {
-    const load = mock(async (_packageName: string) => {});
+  it("loads by the package name and version carried in the signal", async () => {
+    const load = mock(
+      async (_args: { packageName: string; version?: string }) => {},
+    );
     const handlers = createPluginLifecycleHandlers({
       loader: { loadSinglePlugin: load, unloadPlugin: () => {} },
     });
-    await handlers.onInstalled({ packageName: "@acme/widget" });
-    expect(load).toHaveBeenCalledWith("@acme/widget");
+    await handlers.onInstalled({ packageName: "@acme/widget", version: "2.0.0" });
+    expect(load).toHaveBeenCalledWith({
+      packageName: "@acme/widget",
+      version: "2.0.0",
+    });
   });
 
   it("swallows a load failure instead of crashing the signal pipeline", async () => {
@@ -76,10 +83,16 @@ describe("usePluginLifecycle", () => {
     expect(onInstalled).toBeDefined();
     expect(onDeregistered).toBeDefined();
 
-    await (onInstalled as (p: { packageName: string }) => Promise<void>)({
+    await (
+      onInstalled as (p: { packageName: string; version: string }) => Promise<void>
+    )({
       packageName: "@acme/widget",
+      version: "1.0.0",
     });
-    expect(loadSinglePlugin).toHaveBeenCalledWith("@acme/widget");
+    expect(loadSinglePlugin).toHaveBeenCalledWith({
+      packageName: "@acme/widget",
+      version: "1.0.0",
+    });
 
     (onDeregistered as (p: { packageName: string }) => void)({
       packageName: "@acme/widget",

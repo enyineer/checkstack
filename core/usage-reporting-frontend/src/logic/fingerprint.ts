@@ -64,12 +64,18 @@ function normalizeFunction({ fn }: { fn: string | undefined }): string {
 }
 
 /**
- * Bundlers append a content hash to a file name (`index-Dk3jf92x.js`), which
- * changes every release. Strip it so a fingerprint survives a rebuild of the
- * same code.
+ * Bundlers append a content hash to a file name (`index-Dk3jf92x.js`), and a
+ * plugin remote's URL carries its version (`/assets/plugins/<pkg>/@1.2.0/`),
+ * both of which change every release. Strip them so a fingerprint survives a
+ * rebuild of the same code.
  */
 export function stripBundleHash({ file }: { file: string }): string {
-  return file.replace(/-[A-Za-z0-9_]{8}(?=\.(?:m?js|cjs)$)/, "");
+  return file
+    .replace(
+      /(\/assets\/plugins\/(?:(?:@|%40)[^/]+\/)?[^/]+)\/(?:@|%40)[^/]+(?=\/)/i,
+      "$1",
+    )
+    .replace(/-[A-Za-z0-9_]{8}(?=\.(?:m?js|cjs)$)/, "");
 }
 
 /**

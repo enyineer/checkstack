@@ -46,13 +46,29 @@ export async function importBackendModule({
   name,
   path: packagePath,
   type,
+  runtimeInstalled = false,
   importer = (specifier) => import(specifier),
 }: {
   name: string;
   path: string;
   type: string;
+  /**
+   * A package installed at runtime (`plugins.is_uninstallable`). It is
+   * imported by the REAL path of its install, never by name: Bun caches a
+   * module by its real path, and every install gets its own, so a reinstall
+   * loads the new code (and its own dependencies) instead of the copy this
+   * process already imported. See `runtime-package-dir.ts`.
+   */
+  runtimeInstalled?: boolean;
   importer?: ModuleImporter;
 }): Promise<{ default: BackendPlugin }> {
+  if (runtimeInstalled) {
+    const modulePath = resolveBackendModulePath({
+      packagePath: fs.realpathSync(packagePath),
+      type,
+    });
+    return (await importer(modulePath)) as { default: BackendPlugin };
+  }
   try {
     return (await importer(
       backendModuleSpecifier({ packageName: name, type }),

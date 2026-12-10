@@ -7,7 +7,10 @@ import { describe, it, expect, mock, beforeAll, afterAll, beforeEach } from "bun
 // (plugin-loader.ts) and no other test imports it, so this process-wide
 // `mock.module` can't leak into another suite's expectations.
 const registerRemotes = mock(
-  (_remotes: Array<{ name: string; entry: string }>) => {},
+  (
+    _remotes: Array<{ name: string; entry: string }>,
+    _options?: { force?: boolean },
+  ) => {},
 );
 const loadRemote = mock((id: string) => {
   // The host loads `<remoteName>/plugin`; hand back a valid FrontendPlugin.
@@ -97,12 +100,15 @@ describe("frontend loadPlugins", () => {
 
     // The remote is registered under its identifier-safe name, pointing at the
     // backend-served manifest, and loaded via its exposed `./plugin`.
-    expect(registerRemotes).toHaveBeenCalledWith([
-      {
-        name: "remote_plugin",
-        entry: "/assets/plugins/remote-plugin/mf-manifest.json",
-      },
-    ]);
+    expect(registerRemotes).toHaveBeenCalledWith(
+      [
+        {
+          name: "remote_plugin",
+          entry: "/assets/plugins/remote-plugin/mf-manifest.json",
+        },
+      ],
+      { force: true },
+    );
     expect(loadRemote).toHaveBeenCalledWith("remote_plugin/plugin");
 
     pluginRegistry.reset();
@@ -168,6 +174,25 @@ describe("frontend loadPlugins", () => {
     pluginRegistry.reset();
   });
 
+  it("replaces the remote with the new version's entry after a reinstall", async () => {
+    const { pluginRegistry } = await import("@checkstack/frontend-api");
+    const { loadSinglePlugin, unloadPlugin } = await import("./plugin-loader");
+    pluginRegistry.reset();
+    registerRemotes.mockClear();
+
+    await loadSinglePlugin({ packageName: "@acme/widget", version: "1.0.0" });
+    unloadPlugin({ packageName: "@acme/widget" });
+    await loadSinglePlugin({ packageName: "@acme/widget", version: "2.0.0" });
+
+    expect(registerRemotes.mock.calls.map((call) => call[0][0].entry)).toEqual([
+      "/assets/plugins/@acme/widget/@1.0.0/mf-manifest.json",
+      "/assets/plugins/@acme/widget/@2.0.0/mf-manifest.json",
+    ]);
+    expect(registerRemotes.mock.calls.every((call) => call[1]?.force)).toBe(true);
+    unloadPlugin({ packageName: "@acme/widget" });
+    pluginRegistry.reset();
+  });
+
   describe("runtime install and uninstall by package name", () => {
     const ids = async () => {
       const { pluginRegistry } = await import("@checkstack/frontend-api");
@@ -179,10 +204,16 @@ describe("frontend loadPlugins", () => {
       const { loadSinglePlugin, unloadPlugin } = await import("./plugin-loader");
       pluginRegistry.reset();
 
-      await loadSinglePlugin("@acme/widget");
-      expect(registerRemotes).toHaveBeenCalledWith([
-        { name: "acme_widget", entry: "/assets/plugins/@acme/widget/mf-manifest.json" },
-      ]);
+      await loadSinglePlugin({ packageName: "@acme/widget", version: "1.0.0" });
+      expect(registerRemotes).toHaveBeenCalledWith(
+        [
+          {
+            name: "acme_widget",
+            entry: "/assets/plugins/@acme/widget/@1.0.0/mf-manifest.json",
+          },
+        ],
+        { force: true },
+      );
       expect(await ids()).toContain("widget");
 
       unloadPlugin({ packageName: "@acme/widget" });
@@ -194,7 +225,7 @@ describe("frontend loadPlugins", () => {
       const { loadSinglePlugin, unloadPlugin } = await import("./plugin-loader");
       pluginRegistry.reset();
 
-      await loadSinglePlugin("@acme/gadget-frontend");
+      await loadSinglePlugin({ packageName: "@acme/gadget-frontend" });
       expect(await ids()).toContain("gadget");
 
       unloadPlugin({ packageName: "@acme/gadget-frontend" });
@@ -206,9 +237,9 @@ describe("frontend loadPlugins", () => {
       const { loadSinglePlugin, unloadPlugin } = await import("./plugin-loader");
       pluginRegistry.reset();
 
-      await loadSinglePlugin("@acme/widget");
+      await loadSinglePlugin({ packageName: "@acme/widget" });
       loadRemote.mockClear();
-      await loadSinglePlugin("@acme/widget");
+      await loadSinglePlugin({ packageName: "@acme/widget" });
       expect(loadRemote).not.toHaveBeenCalled();
 
       unloadPlugin({ packageName: "@acme/never-loaded" });

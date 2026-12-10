@@ -309,6 +309,11 @@ export const PLUGIN_INSTALLED = createSignal({
   payloadSchema: z.object({
     /** npm package name of the frontend remote (resolves `/assets/plugins/<name>/`). */
     packageName: z.string(),
+    /**
+     * The installed version. The remote is loaded from that version's own
+     * URLs, so a page that had an older version open loads the new code.
+     */
+    version: z.string(),
   }),
 });
 

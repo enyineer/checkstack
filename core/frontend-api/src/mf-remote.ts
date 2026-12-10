@@ -1,3 +1,5 @@
+import { pluginAssetBase } from "@checkstack/common";
+
 /**
  * Module Federation remote naming, shared by the host's runtime loader and the
  * build-time `defineFederationRemote` so the two never disagree.
@@ -13,11 +15,17 @@ export function mfRemoteName({ packageName }: { packageName: string }): string {
   return packageName.replace(/^@/, "").replaceAll(/[^a-zA-Z0-9]/g, "_");
 }
 
-/** Manifest URL the backend serves for a runtime plugin's MF remote. */
+/**
+ * Manifest URL the backend serves for a runtime plugin's MF remote. With the
+ * installed `version`, the URL is that version's own (see `pluginAssetBase`),
+ * so a plugin reinstalled at another version loads fresh code in an open page.
+ */
 export function remoteEntryFor({
   packageName,
+  version,
 }: {
   packageName: string;
+  version?: string;
 }): string {
-  return `/assets/plugins/${packageName}/mf-manifest.json`;
+  return `${pluginAssetBase({ packageName, version })}mf-manifest.json`;
 }

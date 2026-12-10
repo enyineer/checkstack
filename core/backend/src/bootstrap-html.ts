@@ -26,7 +26,7 @@ export interface FrontendBootstrap {
   };
   /** Same payload `/api/plugins` returns: the remote (installed) frontend
    *  plugins to load as Module Federation remotes. Empty on a public host. */
-  enabledPlugins: { name: string; path: string }[];
+  enabledPlugins: { name: string; path: string; version: string }[];
 }
 
 /** The global the injected script writes and the frontend reads. */

@@ -6,7 +6,12 @@ import { promisify } from "node:util";
 import type { InstalledArtifact } from "@checkstack/backend-api";
 import { rootLogger } from "../../logger";
 import { extractPackageJson } from "./tarball-utils";
-import { removeRuntimePackage } from "./runtime-package-dir";
+import {
+  createStoreRoot,
+  linkRuntimePackage,
+  pruneRuntimeStore,
+  releaseStoreRoot,
+} from "./runtime-package-dir";
 
 const execAsync = promisify(exec);
 
@@ -31,7 +36,7 @@ export async function installFromArtifact({
   allowInstallScripts?: boolean;
   runtimeDir: string;
 }): Promise<InstalledArtifact> {
-  // Same path as a bundle: install into a throwaway root, then merge into
+  // Same path as a bundle: install into its own store root, then link into
   // `runtimeDir/node_modules`. Running `bun install <tgz> --cwd runtimeDir`
   // in place does NOT install into runtimeDir when it has no package.json:
   // bun walks up to the nearest package.json (the Docker image's /app, or
@@ -59,11 +64,12 @@ export async function installFromArtifact({
  * range is forced to the local tarball. External deps (`@checkstack/*` and
  * their transitive deps) still resolve from the registry as normal.
  *
- * We install into a temp root (a manifest-driven install would PRUNE the
- * shared runtime dir down to just this bundle), then merge the resulting
- * `node_modules` into `runtimeDir/node_modules` additively — bun's default
- * layout is hoisted real directories (no symlinks), so a recursive copy is a
- * safe per-entry merge that leaves previously-installed plugins intact.
+ * Each install gets its own store root under `runtimeDir/.store` (a
+ * manifest-driven install into the shared dir would PRUNE it down to just this
+ * bundle), and `runtimeDir/node_modules/<package>` is linked into it for every
+ * plugin package. The new real paths make the process import the new code
+ * fresh; see `runtime-package-dir.ts`. The previous install's root is pruned
+ * once nothing links to it.
  *
  * `allowInstallScripts` is bundle-wide: `--ignore-scripts` is all-or-nothing
  * for one command, so callers pass the primary package's opt-in (the package
@@ -84,11 +90,14 @@ export async function installBundleFromArtifacts({
   await fs.mkdir(runtimeDir, { recursive: true });
 
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "checkstack-bundle-"));
+  const rootDir = createStoreRoot({
+    runtimeDir,
+    label: packages[0].pluginName,
+  });
+  let linked = false;
   try {
     const stageDir = path.join(tmpDir, "stage");
-    const rootDir = path.join(tmpDir, "root");
     await fs.mkdir(stageDir, { recursive: true });
-    await fs.mkdir(rootDir, { recursive: true });
 
     // Stage each tarball and validate its name up front.
     const dependencies: Record<string, string> = {};
@@ -123,23 +132,18 @@ export async function installBundleFromArtifacts({
     const { stderr } = await execAsync(cmd);
     if (stderr) rootLogger.debug(stderr);
 
-    // Merge the resolved tree into the shared runtime dir, per top-level
-    // entry, so existing plugins' node_modules entries are preserved.
-    const srcModules = path.join(rootDir, "node_modules");
-    const destModules = path.join(runtimeDir, "node_modules");
-    await fs.mkdir(destModules, { recursive: true });
-    // Replace (never overlay) the plugin packages themselves, so files an
-    // earlier version had and this one dropped do not linger.
+    // Link each plugin package to this install. Its dependencies stay inside
+    // the store root and resolve from there (Node resolution follows the real
+    // path), so they never collide with another plugin's.
     for (const pkg of packages) {
-      removeRuntimePackage({ runtimeDir, packageName: pkg.pluginName });
+      linkRuntimePackage({
+        runtimeDir,
+        packageName: pkg.pluginName,
+        storeRoot: rootDir,
+      });
     }
-    for (const entry of await fs.readdir(srcModules)) {
-      await fs.cp(
-        path.join(srcModules, entry),
-        path.join(destModules, entry),
-        { recursive: true, force: true },
-      );
-    }
+    linked = true;
+    const destModules = path.join(runtimeDir, "node_modules");
 
     const installed: InstalledArtifact[] = [];
     for (const pkg of packages) {
@@ -156,5 +160,9 @@ export async function installBundleFromArtifacts({
     return installed;
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
+    releaseStoreRoot({ storeRoot: rootDir });
+    if (!linked) await fs.rm(rootDir, { recursive: true, force: true });
+    // The install this one replaced is unlinked now: drop its files.
+    pruneRuntimeStore({ runtimeDir });
   }
 }

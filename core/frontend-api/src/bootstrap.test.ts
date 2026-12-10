@@ -15,11 +15,11 @@ describe("readBootstrap", () => {
   it("returns the parsed blob when present and well-formed", () => {
     g[BOOTSTRAP_GLOBAL] = {
       config: { baseUrl: "https://app.example.com" },
-      enabledPlugins: [{ name: "@acme/widget-frontend", path: "/dist" }],
+      enabledPlugins: [{ name: "@acme/widget-frontend", path: "/dist", version: "1.0.0" }],
     };
     expect(readBootstrap()).toEqual({
       config: { baseUrl: "https://app.example.com" },
-      enabledPlugins: [{ name: "@acme/widget-frontend", path: "/dist" }],
+      enabledPlugins: [{ name: "@acme/widget-frontend", path: "/dist", version: "1.0.0" }],
     });
   });
 

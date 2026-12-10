@@ -42,6 +42,7 @@ import {
   flattenAccessRules,
   hasFrontendPart,
   isRuleGranted,
+  parsePluginAssetPath,
   stripApiVersionFromPath,
 } from "@checkstack/common";
 import {
@@ -473,6 +474,7 @@ const getEnabledRemoteFrontendPlugins = async () => {
     .select({
       name: plugins.name,
       path: plugins.path,
+      version: plugins.version,
     })
     .from(plugins)
     .where(
@@ -997,19 +999,10 @@ const init = async () => {
     ".wasm": "application/wasm",
   };
   app.use("/assets/plugins/*", async (c, next) => {
-    const rest = c.req.path.split("/assets/plugins/")[1] ?? "";
-    const segments = rest.split("/").filter(Boolean);
-    const scoped = rest.startsWith("@");
-    const pluginName = scoped
-      ? segments.slice(0, 2).join("/")
-      : segments[0];
-    const assetPath = scoped
-      ? segments.slice(2).join("/")
-      : segments.slice(1).join("/");
-    // Reject path traversal and empty lookups.
-    if (!pluginName || !assetPath || assetPath.includes("..")) {
-      return next();
-    }
+    // `/assets/plugins/<package>[/@<version>]/<file>`; see `pluginAssetBase`.
+    const parsed = parsePluginAssetPath({ requestPath: c.req.path });
+    if (!parsed) return next();
+    const { packageName: pluginName, version, assetPath } = parsed;
 
     const results = await db
       .select()
@@ -1019,8 +1012,15 @@ const init = async () => {
     if (!plugin || !hasFrontendPart({ type: plugin.type })) {
       return next();
     }
+    // A page still holding an older version asks for that version's URLs:
+    // answer 404 rather than mix the new version's files into the old code.
+    if (version !== undefined && version !== plugin.version) {
+      return next();
+    }
 
-    const filePath = path.join(plugin.path, "dist", assetPath);
+    const distDir = path.join(plugin.path, "dist");
+    const filePath = path.join(distDir, assetPath);
+    if (!filePath.startsWith(distDir + path.sep)) return next();
     if (fs.existsSync(filePath)) {
       const type =
         ASSET_CONTENT_TYPES[path.extname(filePath)] ??
@@ -1279,7 +1279,7 @@ const init = async () => {
   await eventBus.subscribe(
     "core",
     coreHooks.pluginInstalled,
-    async ({ packageName, hasFrontendRemote }) => {
+    async ({ packageName, version, hasFrontendRemote }) => {
       const signal = frontendSignalForHook({
         kind: "installed",
         packageName,
@@ -1294,6 +1294,7 @@ const init = async () => {
       rootLogger.debug(`Broadcasting PLUGIN_INSTALLED signal for: ${packageName}`);
       await signalService.broadcast(PLUGIN_INSTALLED, {
         packageName: signal.packageName,
+        version,
       });
     },
     { mode: "work-queue", workerGroup: "frontend-signal-installed" }

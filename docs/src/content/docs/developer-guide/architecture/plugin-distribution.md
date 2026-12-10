@@ -118,7 +118,7 @@ How the platform treats it:
   installed three-package plugin keeps loading unchanged and no migration is
   needed.
 - **Frontend.** The host lists the same row as a frontend remote and serves the
-  built `dist/` from `/assets/plugins/<package>/`. The remote is built from
+  built `dist/` from `/assets/plugins/<package>/@<version>/`. The remote is built from
   `src/frontend/index.tsx` (`defineFederationRemote({ entry })`).
 - **Common.** `./common` is imported by both parts with a relative path
   (`../common`). Because there is no package boundary between the parts,

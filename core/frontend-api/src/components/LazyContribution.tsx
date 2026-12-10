@@ -16,7 +16,9 @@ import { reportCaughtError } from "../caught-errors";
  *
  * Components are cached by a stable `id` so the same `React.lazy` instance is
  * reused across renders (recreating it would discard its loaded state and
- * remount on every parent render).
+ * remount on every parent render). The entry is tied to the `load` function it
+ * was built from: a plugin reinstalled at another version registers new loaders
+ * under the same ids, and must get components that load its new code.
  */
 
 interface PluginErrorBoundaryProps {
@@ -102,13 +104,18 @@ interface GetLazyContributionArgs {
 }
 
 // Cache keyed by `id` so the lazy component (and its loaded state) is stable
-// across renders. Contributions have heterogeneous prop shapes, so the cache is
-// typed by the shared `ContributionProps` upper bound.
-const lazyComponentCache = new Map<string, ComponentType<ContributionProps>>();
+// across renders, valid only for the `load` it was built from. Contributions
+// have heterogeneous prop shapes, so the cache is typed by the shared
+// `ContributionProps` upper bound.
+const lazyComponentCache = new Map<
+  string,
+  { load: LazyLoader; component: ComponentType<ContributionProps> }
+>();
 
 /**
  * Return a stable component that lazily loads `load` and renders it inside a
- * Suspense + error boundary. Safe to call on every render — memoised by `id`.
+ * Suspense + error boundary. Safe to call on every render: memoised by `id`
+ * while `load` is the same function, rebuilt when it changes.
  */
 export function getLazyContribution({
   id,
@@ -119,8 +126,8 @@ export function getLazyContribution({
   errorFallback,
 }: GetLazyContributionArgs): ComponentType<ContributionProps> {
   const cached = lazyComponentCache.get(id);
-  if (cached) {
-    return cached;
+  if (cached?.load === load) {
+    return cached.component;
   }
 
   const Lazy = React.lazy(load);
@@ -133,6 +140,6 @@ export function getLazyContribution({
   );
   Wrapped.displayName = `LazyContribution(${id})`;
 
-  lazyComponentCache.set(id, Wrapped);
+  lazyComponentCache.set(id, { load, component: Wrapped });
   return Wrapped;
 }

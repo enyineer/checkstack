@@ -60,6 +60,17 @@ describe("stripBundleHash and pluginIdFromPath", () => {
     expect(stripBundleHash({ file: "/assets/app.js" })).toBe("/assets/app.js");
   });
 
+  it("drops a plugin remote's version segment so a release keeps the fingerprint", () => {
+    expect(
+      stripBundleHash({
+        file: "/assets/plugins/%40checkstack/catalog-frontend/%401.4.0/assets/SystemList-Dk3jf92x.js",
+      }),
+    ).toBe("/assets/plugins/%40checkstack/catalog-frontend/assets/SystemList.js");
+    expect(
+      stripBundleHash({ file: "/assets/plugins/widget/@2.0.0/assets/a.js" }),
+    ).toBe("/assets/plugins/widget/assets/a.js");
+  });
+
   it("maps a first-party plugin bundle to its plugin id", () => {
     expect(
       pluginIdFromPath({

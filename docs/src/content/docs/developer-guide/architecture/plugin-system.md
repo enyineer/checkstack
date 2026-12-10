@@ -155,6 +155,8 @@ A plugin installed or removed while the app is open is loaded or unloaded throug
 
 Uninstall runs in two steps. First the request is broadcast and every instance tears the plugin down in memory: cleanup handlers (last registered first), hook subscriptions, jobs and workers, routers and contracts, HTTP handlers, collectors, strategies, access rules, capabilities, extension points and settings. Then the originator alone deletes shared data: the `plugin_<id>` schema and `plugin_configs` rows (only when the user chose to delete data), the artifacts and the `plugins` rows.
 
+Each instance also removes the plugin's files from its runtime directory. Every install unpacks into its own store directory (`runtime_plugins/.store/<name>-<id>/`), and `runtime_plugins/node_modules/<package>` is a link into it. The backend imports a runtime plugin through the link's real path, so a plugin reinstalled at another version loads its new code in the running process, including its own dependencies, without a restart. Store directories no link points to are deleted.
+
 The request starts from the npm package name, but everything the plugin registered is keyed by its `metadata.pluginId`. The platform records that id on the `plugins` row (`metadata_plugin_id`) when it loads the backend part and resolves it before the teardown, so a plugin whose package is `@acme/widget-backend` and whose id is `widget` is torn down and deleted as `widget`. A `common` or `frontend` package of a bundle has no id and registers nothing in-process. The `pluginDeregistering` and `pluginDeregistered` hooks carry both `packageName` and `metadataPluginId`; see [Package name versus plugin id](/checkstack/developer-guide/backend/plugins/#package-name-versus-plugin-id).
 
 ## Database isolation

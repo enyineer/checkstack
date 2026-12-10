@@ -9,7 +9,10 @@ import { loadSinglePlugin, unloadPlugin } from "../plugin-loader";
 
 /** The loader operations the lifecycle signals drive (injectable for tests). */
 export interface PluginLifecycleLoader {
-  loadSinglePlugin: (packageName: string) => Promise<void>;
+  loadSinglePlugin: (args: {
+    packageName: string;
+    version?: string;
+  }) => Promise<void>;
   unloadPlugin: (args: { packageName: string }) => void;
 }
 
@@ -24,11 +27,17 @@ export function createPluginLifecycleHandlers({
   loader: PluginLifecycleLoader;
 }) {
   return {
-    async onInstalled({ packageName }: { packageName: string }): Promise<void> {
+    async onInstalled({
+      packageName,
+      version,
+    }: {
+      packageName: string;
+      version?: string;
+    }): Promise<void> {
       console.log(`📥 Received PLUGIN_INSTALLED signal for: ${packageName}`);
       try {
         // The loader ignores a package this browser already loaded.
-        await loader.loadSinglePlugin(packageName);
+        await loader.loadSinglePlugin({ packageName, version });
       } catch (error) {
         console.error(`❌ Failed to load plugin ${packageName}:`, error);
       }

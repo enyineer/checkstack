@@ -3,7 +3,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  createStoreRoot,
   installedPackageVersion,
+  linkRuntimePackage,
+  pruneRuntimeStore,
+  releaseStoreRoot,
   needsRuntimeInstall,
   removeRuntimePackage,
   runtimePackageDir,
@@ -88,5 +92,94 @@ describe("removeRuntimePackage", () => {
     expect(() =>
       removeRuntimePackage({ runtimeDir, packageName: "@acme/missing" }),
     ).not.toThrow();
+  });
+});
+
+describe("install store", () => {
+  const writeStorePackage = ({
+    storeRoot,
+    packageName,
+    version,
+  }: {
+    storeRoot: string;
+    packageName: string;
+    version: string;
+  }) => {
+    const dir = path.join(storeRoot, "node_modules", packageName);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "package.json"),
+      JSON.stringify({ name: packageName, version }),
+    );
+  };
+
+  it("gives every install its own store root", () => {
+    const a = createStoreRoot({ runtimeDir, label: "@acme/widget" });
+    const b = createStoreRoot({ runtimeDir, label: "@acme/widget" });
+    expect(a).not.toBe(b);
+    expect(path.dirname(a)).toBe(path.join(runtimeDir, ".store"));
+    releaseStoreRoot({ storeRoot: a });
+    releaseStoreRoot({ storeRoot: b });
+  });
+
+  it("links the package path to the install's store, at a new real path per install", () => {
+    const first = createStoreRoot({ runtimeDir, label: "widget" });
+    writeStorePackage({ storeRoot: first, packageName: "@acme/widget", version: "1.0.0" });
+    linkRuntimePackage({ runtimeDir, packageName: "@acme/widget", storeRoot: first });
+    const pkgDir = runtimePackageDir({ runtimeDir, packageName: "@acme/widget" });
+    expect(installedPackageVersion({ pkgDir })).toBe("1.0.0");
+    const firstReal = fs.realpathSync(pkgDir);
+
+    const second = createStoreRoot({ runtimeDir, label: "widget" });
+    writeStorePackage({ storeRoot: second, packageName: "@acme/widget", version: "2.0.0" });
+    linkRuntimePackage({ runtimeDir, packageName: "@acme/widget", storeRoot: second });
+    expect(installedPackageVersion({ pkgDir })).toBe("2.0.0");
+    expect(fs.realpathSync(pkgDir)).not.toBe(firstReal);
+    releaseStoreRoot({ storeRoot: first });
+    releaseStoreRoot({ storeRoot: second });
+  });
+
+  it("prunes store roots no package links to, and keeps installs in progress", () => {
+    const old = createStoreRoot({ runtimeDir, label: "widget" });
+    writeStorePackage({ storeRoot: old, packageName: "@acme/widget", version: "1.0.0" });
+    linkRuntimePackage({ runtimeDir, packageName: "@acme/widget", storeRoot: old });
+    releaseStoreRoot({ storeRoot: old });
+
+    const current = createStoreRoot({ runtimeDir, label: "widget" });
+    writeStorePackage({ storeRoot: current, packageName: "@acme/widget", version: "2.0.0" });
+    linkRuntimePackage({ runtimeDir, packageName: "@acme/widget", storeRoot: current });
+    releaseStoreRoot({ storeRoot: current });
+
+    const inProgress = createStoreRoot({ runtimeDir, label: "other" });
+
+    pruneRuntimeStore({ runtimeDir });
+    expect(fs.existsSync(old)).toBe(false);
+    expect(fs.existsSync(current)).toBe(true);
+    expect(fs.existsSync(inProgress)).toBe(true);
+    releaseStoreRoot({ storeRoot: inProgress });
+  });
+
+  it("removing a linked package deletes its store root", () => {
+    const root = createStoreRoot({ runtimeDir, label: "widget" });
+    writeStorePackage({ storeRoot: root, packageName: "@acme/widget", version: "1.0.0" });
+    linkRuntimePackage({ runtimeDir, packageName: "@acme/widget", storeRoot: root });
+    releaseStoreRoot({ storeRoot: root });
+
+    removeRuntimePackage({ runtimeDir, packageName: "@acme/widget" });
+    expect(fs.existsSync(root)).toBe(false);
+  });
+
+  it("keeps a bundle's store root while a sibling still links to it", () => {
+    const root = createStoreRoot({ runtimeDir, label: "bundle" });
+    for (const name of ["@acme/w-backend", "@acme/w-frontend"]) {
+      writeStorePackage({ storeRoot: root, packageName: name, version: "1.0.0" });
+      linkRuntimePackage({ runtimeDir, packageName: name, storeRoot: root });
+    }
+    releaseStoreRoot({ storeRoot: root });
+
+    removeRuntimePackage({ runtimeDir, packageName: "@acme/w-backend" });
+    expect(fs.existsSync(root)).toBe(true);
+    removeRuntimePackage({ runtimeDir, packageName: "@acme/w-frontend" });
+    expect(fs.existsSync(root)).toBe(false);
   });
 });
