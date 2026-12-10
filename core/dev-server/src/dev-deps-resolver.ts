@@ -30,11 +30,20 @@ import { createRequire } from "node:module";
  *      strategy is in the resolved set, so `coreServices.queueManager` /
  *      `coreServices.cacheManager` have a registered strategy on boot.
  *      These are the cheapest, zero-config providers — fine for dev.
+ *   6. Always include `@checkstack/auth-backend` (and the notification plugin
+ *      it needs at runtime). The dev personas
+ *      (`--as editor|viewer|guest`) are authorized by the REAL auth plugin
+ *      (roles, teams, grants), and the frontend's gate facts come from it.
+ *      It is looked up from the plugin first, then from the dev server's own
+ *      install (a peer dependency), so plugins need not declare it.
  *
  * Returns absolute paths suitable for a child process to `bun run` /
  * `import()`. Order is *not* topological — the platform's own dependency
  * sorter inside `loadPlugins` handles that.
  */
+
+/** This package's own directory (where its peer dependencies resolve from). */
+const DEV_SERVER_PACKAGE_DIR = path.resolve(import.meta.dirname, "..");
 
 interface PackageJson {
   name?: string;
@@ -68,10 +77,13 @@ export function resolveCorePluginDeps({
   pluginDir,
   readFile = (p) => fs.readFileSync(p, "utf8"),
   resolveFrom,
+  fallbackDir = DEV_SERVER_PACKAGE_DIR,
 }: {
   pluginDir: string;
   readFile?: (p: string) => string;
   resolveFrom?: (from: string, request: string) => string | undefined;
+  /** Second place to look for packages the plugin does not declare. */
+  fallbackDir?: string;
 }): ResolvedPlugin[] {
   const pluginPkgPath = path.join(pluginDir, "package.json");
   const pluginPkg = JSON.parse(readFile(pluginPkgPath)) as PackageJson;
@@ -91,75 +103,99 @@ export function resolveCorePluginDeps({
     });
 
   const resolved = new Map<string, ResolvedPlugin>();
-  const queue: string[] = [];
+  // Each queued dependency remembers WHERE it was declared: a package is
+  // resolved from its dependent's own directory first (how Node resolves it,
+  // and the only way that works under an isolated `node_modules` layout),
+  // then from the plugin's.
+  const queue: Array<{ name: string; fromDir: string }> = [];
 
-  const seedFromPkg = (pkg: PackageJson) => {
+  const seedFromPkg = ({
+    pkg,
+    fromDir,
+  }: {
+    pkg: PackageJson;
+    fromDir: string;
+  }) => {
     for (const block of [pkg.dependencies, pkg.peerDependencies]) {
       if (!block) continue;
       for (const dep of Object.keys(block)) {
         if (!dep.startsWith("@checkstack/")) continue;
         if (dep === pluginUnderDevName) continue;
-        queue.push(dep);
+        queue.push({ name: dep, fromDir });
       }
     }
   };
 
-  seedFromPkg(pluginPkg);
+  const drain = () => {
+    while (queue.length > 0) {
+      const { name: depName, fromDir } = queue.shift()!;
+      if (resolved.has(depName)) continue;
 
-  while (queue.length > 0) {
-    const depName = queue.shift()!;
-    if (resolved.has(depName)) continue;
+      const pkgJsonPath =
+        defaultResolve(
+          path.join(fromDir, "package.json"),
+          `${depName}/package.json`,
+        ) ??
+        defaultResolve(
+          path.join(pluginDir, "package.json"),
+          `${depName}/package.json`,
+        );
+      if (!pkgJsonPath) {
+        // Dep declared but not actually installed — surface during boot,
+        // not here. The `loadPlugins` import will throw with a clear msg.
+        continue;
+      }
 
-    // Resolve the package's package.json from the plugin dir's perspective.
-    const pkgJsonPath = defaultResolve(
-      path.join(pluginDir, "package.json"),
-      `${depName}/package.json`,
-    );
-    if (!pkgJsonPath) {
-      // Dep declared but not actually installed — surface during boot,
-      // not here. The `loadPlugins` import will throw with a clear msg.
-      continue;
+      const pkg = JSON.parse(readFile(pkgJsonPath)) as PackageJson;
+      const packageDir = path.dirname(pkgJsonPath);
+
+      // Only enqueue further deps once we've decided to (or not to) load
+      // this package — but always walk the graph. A common-type package
+      // can transitively depend on a backend-type package.
+      seedFromPkg({ pkg, fromDir: packageDir });
+
+      if (pkg.checkstack?.type !== "backend") continue;
+
+      const main = readMain(pkg, pkgJsonPath, readFile);
+      resolved.set(depName, {
+        name: depName,
+        packageDir,
+        modulePath: path.resolve(packageDir, main),
+      });
     }
+  };
 
-    const pkg = JSON.parse(readFile(pkgJsonPath)) as PackageJson;
+  seedFromPkg({ pkg: pluginPkg, fromDir: pluginDir });
+  drain();
 
-    // Only enqueue further deps once we've decided to (or not to) load
-    // this package — but always walk the graph. A common-type package
-    // can transitively depend on a backend-type package.
-    seedFromPkg(pkg);
-
-    if (pkg.checkstack?.type !== "backend") continue;
-
-    const packageDir = path.dirname(pkgJsonPath);
-    const main = readMain(pkg, pkgJsonPath, readFile);
-    const modulePath = path.resolve(packageDir, main);
-
-    resolved.set(depName, {
-      name: depName,
-      packageDir,
-      modulePath,
+  // Auto-include the dev-mode defaults unless the dep graph already supplies
+  // them: in-memory queue + cache providers (operators wire BullMQ / Redis in
+  // production) and the auth plugin (it authorizes the dev personas). An
+  // included package brings ITS OWN backend dependencies with it (auth needs
+  // notification, for one), so the walk continues from each addition.
+  const autoIncludes = [
+    { needle: "queue-memory-backend", siblings: ["queue-bullmq-backend"] },
+    { needle: "auth-backend", siblings: [] },
+    // auth sends password-reset mail through the notification plugin (a
+    // runtime client, not a package dependency), so it cannot boot without it.
+    { needle: "notification-backend", siblings: [] },
+    // don't force the memory default if Redis is wired
+    { needle: "cache-memory-backend", siblings: ["cache-redis-backend"] },
+  ];
+  for (const { needle, siblings } of autoIncludes) {
+    const added = ensureProvider({
+      needle,
+      siblings,
+      resolved,
+      pluginDir,
+      fallbackDir,
+      readFile,
+      resolveFrom: defaultResolve,
     });
+    if (!added) continue;
+    seedFromPkg({ pkg: added.pkg, fromDir: added.packageDir });
+    drain();
   }
-
-  // Auto-include in-memory queue + cache providers if no provider was
-  // already pulled in via the dep graph. These are the dev-mode defaults
-  // — operators wire BullMQ / Redis in production.
-  ensureProvider({
-    needle: "queue-memory-backend",
-    siblings: ["queue-bullmq-backend"],
-    resolved,
-    pluginDir,
-    readFile,
-    resolveFrom: defaultResolve,
-  });
-  ensureProvider({
-    needle: "cache-memory-backend",
-    siblings: ["cache-redis-backend"], // don't force the memory default if Redis is wired
-    resolved,
-    pluginDir,
-    readFile,
-    resolveFrom: defaultResolve,
-  });
 
   return [...resolved.values()];
 }
@@ -177,12 +213,14 @@ function readMain(
  * If none of `siblings` is already in the resolved set, attempt to add
  * `needle` (a known in-memory dev provider). Silently no-op if `needle`
  * isn't installed — operators may have a different provider wired up.
+ * Returns the package it added (so the caller can walk its dependencies).
  */
 function ensureProvider({
   needle,
   siblings,
   resolved,
   pluginDir,
+  fallbackDir,
   readFile,
   resolveFrom,
 }: {
@@ -190,21 +228,27 @@ function ensureProvider({
   siblings: string[];
   resolved: Map<string, ResolvedPlugin>;
   pluginDir: string;
+  fallbackDir: string;
   readFile: (p: string) => string;
   resolveFrom: (from: string, request: string) => string | undefined;
-}): void {
+}): { pkg: PackageJson; packageDir: string } | undefined {
   const fqNeedle = `@checkstack/${needle}`;
-  if (resolved.has(fqNeedle)) return;
+  if (resolved.has(fqNeedle)) return undefined;
   for (const sibling of siblings) {
-    if (resolved.has(`@checkstack/${sibling}`)) return;
+    if (resolved.has(`@checkstack/${sibling}`)) return undefined;
   }
-  const pkgJsonPath = resolveFrom(
-    path.join(pluginDir, "package.json"),
-    `${fqNeedle}/package.json`,
-  );
-  if (!pkgJsonPath) return;
+  const pkgJsonPath =
+    resolveFrom(
+      path.join(pluginDir, "package.json"),
+      `${fqNeedle}/package.json`,
+    ) ??
+    resolveFrom(
+      path.join(fallbackDir, "package.json"),
+      `${fqNeedle}/package.json`,
+    );
+  if (!pkgJsonPath) return undefined;
   const pkg = JSON.parse(readFile(pkgJsonPath)) as PackageJson;
-  if (pkg.checkstack?.type !== "backend") return;
+  if (pkg.checkstack?.type !== "backend") return undefined;
   const packageDir = path.dirname(pkgJsonPath);
   const main = readMain(pkg, pkgJsonPath, readFile);
   resolved.set(fqNeedle, {
@@ -212,4 +256,5 @@ function ensureProvider({
     packageDir,
     modulePath: path.resolve(packageDir, main),
   });
+  return { pkg, packageDir };
 }

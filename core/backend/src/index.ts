@@ -33,6 +33,10 @@ import {
   type PublicHostMatch,
 } from "@checkstack/backend-api";
 import {
+  DEFAULT_DEV_PERSONA,
+  DEV_PERSONAS,
+  DEV_PERSONA_ENV,
+  devPersonaSchema,
   extractErrorMessage,
   flattenAccessRules,
   isRuleGranted,
@@ -76,6 +80,7 @@ import type {
   WsConnectionHandlers,
 } from "@checkstack/backend-api";
 import { createDevAuthService } from "./services/dev-auth";
+import { findPackageRoot } from "./utils/dev-plugin-paths";
 
 // =============================================================================
 // SERVER-LEVEL WEBSOCKET DATA
@@ -1072,7 +1077,7 @@ const init = async () => {
       );
     }
     rootLogger.warn(
-      "🛠 Dev auth ENABLED — every access rule is auto-granted. Do NOT use in production.",
+      "🛠 Dev auth ENABLED — the default persona is granted every access rule. Do NOT use in production.",
     );
     // Register the dev auth service as a FACTORY, not a plain instance.
     // `registerCoreServices` already registered the real (token/strategy-
@@ -1087,14 +1092,34 @@ const init = async () => {
     // is not set.
     // Scoped per plugin (like the production auth factory) so each plugin's
     // S2S credentials are minted as `{ service: <its pluginId> }`.
-    pluginManager
-      .getRegistry()
-      .registerFactory(coreServices.auth, (metadata) =>
-        createDevAuthService({
-          getAllAccessRules: () => pluginManager.getAllAccessRules(),
-          pluginId: metadata.pluginId,
-        }),
+    //
+    // The dev auth WRAPS the production factory it replaces: non-admin dev
+    // personas (`--as editor|viewer|guest`) are authorized by the real auth
+    // service, so only the admin persona is synthetic.
+    const registry = pluginManager.getRegistry();
+    const productionAuthFactory = registry.getFactory(coreServices.auth);
+    if (!productionAuthFactory) {
+      throw new Error(
+        "CHECKSTACK_DEV_AUTH needs the core auth factory to be registered first.",
       );
+    }
+    const personaEnv = devPersonaSchema.safeParse(
+      process.env[DEV_PERSONA_ENV] ?? DEFAULT_DEV_PERSONA,
+    );
+    if (!personaEnv.success) {
+      throw new Error(
+        `${DEV_PERSONA_ENV} must be one of: ${DEV_PERSONAS.join(", ")}.`,
+      );
+    }
+    rootLogger.warn(`🛠 Dev persona: ${personaEnv.data}`);
+    registry.registerFactory(coreServices.auth, async (metadata) =>
+      createDevAuthService({
+        getAllAccessRules: () => pluginManager.getAllAccessRules(),
+        pluginId: metadata.pluginId,
+        productionAuth: await productionAuthFactory(metadata),
+        persona: personaEnv.data,
+      }),
+    );
   }
 
   const manualPlugins: BackendPlugin[] = [];
@@ -1124,6 +1149,10 @@ const init = async () => {
           );
         }
         manualPlugins.push(exp);
+        // Run its migrations too: a fresh database (the embedded one) has none
+        // of the co-loaded plugins' tables otherwise.
+        const root = findPackageRoot({ modulePath: extra });
+        if (root) manualPluginPaths.set(exp.metadata.pluginId, root);
       } catch (error) {
         throw new Error(
           `Failed to import co-loaded core plugin from ${extra}: ${extractErrorMessage(error)}`,

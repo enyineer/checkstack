@@ -15,6 +15,15 @@ export class ServiceRegistry {
     this.factories.set(ref.id, factory as ServiceFactory<unknown>);
   }
 
+  /**
+   * The scoped factory currently registered for `ref`, if any. Lets a
+   * dev-only override wrap the production service it replaces instead of
+   * re-implementing it.
+   */
+  getFactory<T>(ref: ServiceRef<T>): ServiceFactory<T> | undefined {
+    return this.factories.get(ref.id) as ServiceFactory<T> | undefined;
+  }
+
   async get<T>(ref: ServiceRef<T>, metadata: PluginMetadata): Promise<T> {
     // 1. Try Factory (Scoped)
     const factory = this.factories.get(ref.id);

@@ -1,36 +1,56 @@
 import type { AuthService, RealUser } from "@checkstack/backend-api";
+import {
+  DEFAULT_DEV_PERSONA,
+  DEV_ADMIN_IDENTITY,
+  identityOfPersona,
+  personaFromCookieHeader,
+  type DevPersona,
+} from "@checkstack/common";
 import { jwtService } from "./jwt";
 
 /**
  * Dev-only auth service.
  *
- * Used by `bunx @checkstack/scripts dev` so plugin authors don't have to
- * deal with login flows / cookie state while iterating. Returns a
- * synthetic user that has every registered access rule, so any procedure
- * (regardless of the access guards on it) authorizes.
+ * Used by `checkstack-dev` so plugin authors don't have to deal with login
+ * flows / cookie state while iterating. Which identity a request runs as is a
+ * PERSONA (`--as admin|editor|viewer|guest`, switchable per request through the
+ * `checkstack_dev_persona` cookie):
+ *
+ * - `admin` (the default) is the synthetic all-powerful `dev-user`: every
+ *   registered access rule, every object check allowed.
+ * - `editor` and `viewer` are REAL seeded users (see auth-backend
+ *   `dev-persona-seed.ts`). They are authenticated through the PRODUCTION auth
+ *   service with a user-principal token, so their roles, access rules and team
+ *   memberships are enriched live from the database exactly as for a person
+ *   signed in on a real instance, and every object check (`check`,
+ *   `resolveReadScope`, `hasAnyTypeGrant`, `authorizeCreate`, ...) is the
+ *   production relation-tuple engine. There is no parallel shortcut.
+ * - `guest` is the real anonymous caller: no principal, and the anonymous
+ *   role's rules from the production service.
+ *
+ * Only the `dev-user` admin short-circuits the object checks; every other
+ * principal (including anonymous) is delegated unchanged to `productionAuth`.
  *
  * IMPORTANT: real SERVICE tokens still resolve to a `ServiceUser`. dev-auth
  * REPLACES the core auth factory, so without this passthrough every
  * backend-to-backend call (and the service-only endpoints they hit, e.g.
  * `notification.registerSubscriptionSpec` from a plugin's `afterPluginsReady`)
  * would be authenticated as the synthetic USER and 403 with "for services
- * only" - which fatally breaks app boot. Only non-service requests get the
- * synthetic dev admin.
+ * only" - which fatally breaks app boot.
  *
- * NEVER register this in production. The runtime gates installation
- * behind a `CHECKSTACK_DEV_AUTH=true` env var that we set explicitly in
- * the dev server entry point.
+ * NEVER register this in production. The runtime gates installation behind a
+ * `CHECKSTACK_DEV_AUTH=true` env var that the dev server sets explicitly, and
+ * refuses it when NODE_ENV=production.
  *
- * The user identity is stable (`dev-user`) so plugin code that derives
- * UI / data from `user.id` behaves consistently across reloads.
- *
- * Note: app-principal tokens (automation `runAs`) are NOT specially handled
- * here - in dev they fall through to the dev admin. That's a dev convenience;
- * the bounded-principal enforcement is covered by unit/integration tests.
+ * Note: app-principal tokens (automation `runAs`) fall through to the dev
+ * admin unless `productionAuth` resolves them, which it does for non-admin
+ * personas (the bearer path is delegated).
  */
 export function createDevAuthService({
   getAllAccessRules,
   pluginId,
+  productionAuth,
+  persona = DEFAULT_DEV_PERSONA,
 }: {
   getAllAccessRules: () => Array<{ id: string }>;
   /**
@@ -40,33 +60,69 @@ export function createDevAuthService({
    * spec ownership) accept the call - exactly like the production auth factory.
    */
   pluginId: string;
+  /** The production auth service for the same plugin (the real path). */
+  productionAuth: AuthService;
+  /** The persona requests run as unless the switcher cookie says otherwise. */
+  persona?: DevPersona;
 }): AuthService {
   const devUser: RealUser = {
     type: "user",
-    id: "dev-user",
-    email: "dev@checkstack.local",
-    name: "Dev User",
+    ...DEV_ADMIN_IDENTITY,
     accessRules: [], // populated lazily below
     roles: ["admin"],
     teamIds: [],
   };
+  const isDevAdmin = (userId: string | undefined) =>
+    userId === DEV_ADMIN_IDENTITY.id;
 
   return {
     async authenticate(request) {
-      // Honor real service tokens so backend-to-backend calls (and the
-      // service-only endpoints they hit during boot) keep working.
-      const token = request.headers.get("Authorization")?.replace("Bearer ", "");
+      const requested = personaFromCookieHeader({
+        cookieHeader: request.headers.get("cookie"),
+        fallback: persona,
+      });
+      const authorization = request.headers.get("Authorization");
+      const token = authorization?.replace("Bearer ", "");
+
+      // A request that carries its own credentials (a service token, an API
+      // key, a personal access token) is never a browser persona: the real
+      // path decides, except that an admin persona keeps the dev convenience
+      // of falling back to the synthetic admin for tokens nobody can verify.
       if (token) {
         const payload = await jwtService.verify(token);
         if (payload && payload.service) {
-          return { type: "service" as const, pluginId: payload.service as string };
+          return {
+            type: "service" as const,
+            pluginId: payload.service as string,
+          };
+        }
+        if (requested !== "admin") {
+          return productionAuth.authenticate(request);
         }
       }
-      // Otherwise authenticate as the synthetic dev admin. Grant every access
-      // rule the platform currently knows about, resolved lazily so rules
-      // registered by plugins after auth construction still apply.
-      devUser.accessRules = getAllAccessRules().map((r) => r.id);
-      return devUser;
+
+      if (requested === "guest") return;
+      const identity = identityOfPersona({ persona: requested });
+      if (requested === "admin" || !identity) {
+        // Grant every access rule the platform currently knows about,
+        // resolved lazily so rules registered by plugins after auth
+        // construction still apply.
+        devUser.accessRules = getAllAccessRules().map((r) => r.id);
+        return devUser;
+      }
+
+      // editor / viewer: the production authenticate, via the same
+      // user-principal token a trusted caller would use. The user's CURRENT
+      // roles, rules and teams are read live from the database.
+      const principalToken = await jwtService.sign(
+        { userPrincipal: identity.id },
+        "1m",
+      );
+      return productionAuth.authenticate(
+        new Request(request.url, {
+          headers: { Authorization: `Bearer ${principalToken}` },
+        }),
+      );
     },
     async getCredentials() {
       // Mint a real service token (as THIS plugin) so backend-to-backend calls
@@ -78,42 +134,40 @@ export function createDevAuthService({
       const token = await jwtService.sign({ service: pluginId }, "5m");
       return { headers: { Authorization: `Bearer ${token}` } };
     },
-    async getAnonymousAccessRules() {
-      // Anonymous users get nothing; the dev user is the only authenticated
-      // identity in dev mode.
-      return [];
+    getAnonymousAccessRules: () => productionAuth.getAnonymousAccessRules(),
+    async check(params) {
+      if (isDevAdmin(params.userId)) return { hasAccess: true };
+      return productionAuth.check(params);
     },
-    async check() {
-      return { hasAccess: true };
+    async listAccessibleObjectIds(params) {
+      if (isDevAdmin(params.userId)) return params.objectIds;
+      return productionAuth.listAccessibleObjectIds(params);
     },
-    async listAccessibleObjectIds({ objectIds }) {
-      return objectIds;
+    async resolveReadScope(params) {
+      // The dev admin is implicitly all-powerful.
+      if (isDevAdmin(params.userId)) return { kind: "all" as const, except: [] };
+      return productionAuth.resolveReadScope(params);
     },
-    async resolveReadScope() {
-      // The dev user is implicitly all-powerful.
-      return { kind: "all" as const, except: [] };
+    filterPublicObjectIds: (params) =>
+      productionAuth.filterPublicObjectIds(params),
+    async hasAnyTypeGrant(params) {
+      // The dev admin is never categorically denied.
+      if (isDevAdmin(params.userId)) return { hasGrant: true };
+      return productionAuth.hasAnyTypeGrant(params);
     },
-    async filterPublicObjectIds({ objectIds }) {
-      // No privacy markers in dev mode (and anonymous gets nothing anyway).
-      return objectIds;
+    async hasCreateCapability(params) {
+      if (isDevAdmin(params.userId)) return { hasCapability: true };
+      return productionAuth.hasCreateCapability(params);
     },
-    async hasAnyTypeGrant() {
-      // The dev user is implicitly all-powerful; never categorically denied.
-      return { hasGrant: true };
+    async authorizeCreate(params) {
+      // The dev admin has global manage; create globally with no owning team.
+      if (isDevAdmin(params.userId)) {
+        return { ownerTeamId: null, isPrivate: false };
+      }
+      return productionAuth.authorizeCreate(params);
     },
-    async hasCreateCapability() {
-      // The dev user is implicitly all-powerful; treat as always capable.
-      return { hasCapability: true };
-    },
-    async authorizeCreate() {
-      // Dev user has global manage; create globally with no owning team.
-      return { ownerTeamId: null, isPrivate: false };
-    },
-    async setOwner() {
-      // No team store in dev mode; ownership is a no-op.
-    },
-    async deleteObjectRelations() {
-      // No team store in dev mode; nothing to release.
-    },
+    setOwner: (params) => productionAuth.setOwner(params),
+    deleteObjectRelations: (params) =>
+      productionAuth.deleteObjectRelations(params),
   };
 }

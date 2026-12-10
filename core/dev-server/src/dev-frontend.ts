@@ -14,7 +14,9 @@ import os from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import type { ViteDevServer } from "vite";
+import type { DevPersona } from "@checkstack/common";
 import { buildDevTailwindContent } from "./dev-frontend-css";
+import { createPersonaShellPlugin } from "./dev-persona-shell";
 import {
   prepareMonacoWorkers,
   type MonacoWorkerSetup,
@@ -77,12 +79,15 @@ interface FrontendDevOptions {
   port: number;
   /** Backend dev server URL — `/api` and `/assets/plugins` are proxied here. */
   backendUrl: string;
+  /** The persona the dev instance runs as (the switcher's default). */
+  persona: DevPersona;
 }
 
 export async function startFrontendDevServer({
   pluginCwd,
   port,
   backendUrl,
+  persona,
 }: FrontendDevOptions): Promise<ViteDevServer> {
   // Lazy-imported here to avoid Vite's eager module init when the dev
   // server isn't actually being launched (e.g. unit tests that only
@@ -212,6 +217,8 @@ export async function startFrontendDevServer({
     // which is aliased below to the plugin author's actual frontend
     // entry file.
     plugins: [
+      // First, so the session probe is answered before the `/api` proxy.
+      createPersonaShellPlugin({ defaultPersona: persona }),
       react(),
       {
         name: "checkstack-dev-entry",

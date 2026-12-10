@@ -51,3 +51,4 @@ export * from "./define-settings";
 export * from "./schema-utils";
 export * from "./registry-definition";
 export * from "./text";
+export * from "./dev-personas";

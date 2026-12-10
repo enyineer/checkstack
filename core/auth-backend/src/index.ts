@@ -39,6 +39,7 @@ import { NotificationApi } from "@checkstack/notification-common";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
 import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
+import { seedDevPersonas } from "./dev-persona-seed";
 import { eq } from "drizzle-orm";
 import { SafeDatabase, withScopedTransaction } from "@checkstack/backend-api";
 import { BetterAuthOptions, User } from "better-auth/types";
@@ -1344,6 +1345,23 @@ export default createBackendPlugin({
             `Orphan grant sweep failed: ${String(error)}`,
           );
         });
+
+        // Dev personas (`checkstack-dev --as editor|viewer`): seed the real
+        // users, role, team and create grants they authenticate as. Strictly
+        // dev-only, after the roles and the resource kinds exist.
+        if (process.env.CHECKSTACK_DEV_AUTH === "true") {
+          const kinds = accessRuleRegistry.getResourceKinds();
+          await seedDevPersonas({
+            database,
+            createCapableTypes: kinds
+              .filter((kind) => kind.createCapable)
+              .map((kind) => kind.resourceType),
+            authCache: resolvedAuthCache,
+          });
+          logger.warn(
+            "Seeded dev personas (editor, viewer) for CHECKSTACK_DEV_AUTH.",
+          );
+        }
 
         logger.debug("✅ Auth Backend afterPluginsReady complete.");
       },

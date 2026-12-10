@@ -11,7 +11,12 @@ import path from "node:path";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import {
+  DEFAULT_DEV_PERSONA,
+  DEV_PERSONAS,
+  DEV_PERSONA_ENV,
+  devPersonaSchema,
   installPackageMetadataSchema,
+  type DevPersona,
   type InstallPackageMetadata,
 } from "@checkstack/common";
 
@@ -23,9 +28,22 @@ export interface DevArgs {
   cwd: string;
   port: number;
   frontendPort: number;
-  databaseUrl: string;
+  /**
+   * The Postgres URL the author configured (`--db-url` or `DATABASE_URL`).
+   * `undefined` means nothing was configured: the dev server then looks for a
+   * local Postgres and falls back to an embedded one (see `dev-database.ts`).
+   */
+  databaseUrl: string | undefined;
+  /** `--embedded-db`: always use the embedded Postgres, never a local server. */
+  embeddedDb: boolean;
+  /** `--db-dir`: where the embedded Postgres keeps its data. */
+  dbDir: string | undefined;
+  /** `--as <persona>`: who the dev instance runs as (default admin). */
+  persona: DevPersona;
   watch: boolean;
   showHelp: boolean;
+  /** Problems found while parsing; the CLI prints them and exits. */
+  errors: string[];
 }
 
 /**
@@ -46,12 +64,16 @@ export function parseDevArgs({
     cwd,
     port: env.PORT ? Number(env.PORT) : 3000,
     frontendPort: env.FRONTEND_PORT ? Number(env.FRONTEND_PORT) : 5173,
-    databaseUrl:
-      env.DATABASE_URL ??
-      "postgresql://checkstack:checkstack@localhost:5432/checkstack",
+    databaseUrl: env.DATABASE_URL || undefined,
+    embeddedDb: false,
+    dbDir: undefined,
+    persona: DEFAULT_DEV_PERSONA,
     watch: true,
     showHelp: false,
+    errors: [],
   };
+  const envPersona = env[DEV_PERSONA_ENV];
+  if (envPersona) applyPersona({ args, value: envPersona, source: DEV_PERSONA_ENV });
   for (let i = 0; i < raw.length; i++) {
     const a = raw[i];
     switch (a) {
@@ -71,6 +93,18 @@ export function parseDevArgs({
         args.databaseUrl = raw[++i];
         break;
       }
+      case "--embedded-db": {
+        args.embeddedDb = true;
+        break;
+      }
+      case "--db-dir": {
+        args.dbDir = path.resolve(raw[++i]);
+        break;
+      }
+      case "--as": {
+        applyPersona({ args, value: raw[++i], source: "--as" });
+        break;
+      }
       case "--no-watch": {
         args.watch = false;
         break;
@@ -83,6 +117,25 @@ export function parseDevArgs({
     }
   }
   return args;
+}
+
+function applyPersona({
+  args,
+  value,
+  source,
+}: {
+  args: DevArgs;
+  value: string | undefined;
+  source: string;
+}): void {
+  const parsed = devPersonaSchema.safeParse(value);
+  if (parsed.success) {
+    args.persona = parsed.data;
+    return;
+  }
+  args.errors.push(
+    `${source} must be one of ${DEV_PERSONAS.join(", ")} (got "${value ?? ""}").`,
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -204,10 +257,13 @@ export function shouldSpawnFrontend(
  */
 export function buildBackendChildEnv({
   args,
+  databaseUrl,
   parentEnv,
   extraPluginPaths,
 }: {
   args: DevArgs;
+  /** The Postgres URL chosen by `selectDevDatabase` (configured or embedded). */
+  databaseUrl: string;
   parentEnv: Record<string, string | undefined>;
   extraPluginPaths: string[];
 }): Record<string, string | undefined> {
@@ -216,10 +272,22 @@ export function buildBackendChildEnv({
     CHECKSTACK_DEV_PLUGIN_PATH: args.cwd,
     CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS: JSON.stringify(extraPluginPaths),
     CHECKSTACK_DEV_AUTH: "true",
+    [DEV_PERSONA_ENV]: args.persona,
     PORT: String(args.port),
-    DATABASE_URL: args.databaseUrl,
+    DATABASE_URL: databaseUrl,
     BASE_URL: parentEnv.BASE_URL ?? `http://localhost:${args.port}`,
+    // Backend-to-backend calls (the platform's RPC client, which the auth
+    // path of every non-admin persona uses) default to port 3000. Point them
+    // at THIS instance so `--port` works and another instance is never hit.
+    INTERNAL_URL: parentEnv.INTERNAL_URL ?? `http://localhost:${args.port}`,
     AUTH_SECRET: parentEnv.AUTH_SECRET ?? "checkstack-dev-secret",
+    // The auth plugin (always co-loaded, it authorizes the dev personas)
+    // refuses to start without its signing secret. A dev-only constant, long
+    // enough to pass the platform's length check; a real value in the parent
+    // env wins.
+    BETTER_AUTH_SECRET:
+      parentEnv.BETTER_AUTH_SECRET ??
+      "checkstack-dev-better-auth-secret-not-for-production",
     NODE_ENV: parentEnv.NODE_ENV ?? "development",
   };
 }
