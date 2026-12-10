@@ -234,10 +234,6 @@ export function createAnnouncementRouter(
           cache.invalidateListAll(),
         ]);
 
-        await signalService.broadcast(ANNOUNCEMENT_UPDATED, {
-          announcementId: announcement.id,
-          action: "created",
-        });
 
         return announcement;
       },
@@ -283,10 +279,6 @@ export function createAnnouncementRouter(
         cache.invalidateListAll(),
       ]);
 
-      await signalService.broadcast(ANNOUNCEMENT_UPDATED, {
-        announcementId: announcement.id,
-        action: "updated",
-      });
 
       return announcement;
     }),
@@ -340,10 +332,6 @@ export function createAnnouncementRouter(
         cache.invalidateListAll(),
       ]);
 
-      await signalService.broadcast(ANNOUNCEMENT_UPDATED, {
-        announcementId: orderedIds[0],
-        action: "reordered",
-      });
 
       return { success: true };
     }),

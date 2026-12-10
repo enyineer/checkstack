@@ -52,11 +52,6 @@ export function createSatelliteRouter(props: {
         `Satellite created: ${satellite.name} (${satellite.region})`,
       );
 
-      // Signal config change so UI refreshes
-      await signalService.broadcast(SATELLITE_CONFIG_CHANGED, {
-        satelliteId: satellite.id,
-      });
-
       return { satellite, token: plaintextToken };
     }),
 
@@ -85,9 +80,6 @@ export function createSatelliteRouter(props: {
         throw notFound("Satellite", { id: input.id });
       }
       logger.info(`Satellite metadata updated: ${updated.name}`);
-      await signalService.broadcast(SATELLITE_CONFIG_CHANGED, {
-        satelliteId: updated.id,
-      });
       return updated;
     }),
 
@@ -97,9 +89,6 @@ export function createSatelliteRouter(props: {
         throw notFound("Satellite", { id: input.id });
       }
       logger.info(`Satellite token rotated: ${result.satellite.name}`);
-      await signalService.broadcast(SATELLITE_CONFIG_CHANGED, {
-        satelliteId: result.satellite.id,
-      });
       return { satellite: result.satellite, token: result.plaintextToken };
     }),
 

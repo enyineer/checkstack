@@ -3,6 +3,8 @@ import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/comm
 import { satelliteAccess } from "./access";
 import { projectCreatedSatelliteForModel } from "./ai-projections";
 import { pluginMetadata } from "./plugin-metadata";
+import { emitsSignal } from "@checkstack/signal-common";
+import { SATELLITE_CONFIG_CHANGED } from "./signals";
 import {
   SatelliteWithStatusSchema,
   CreateSatelliteSchema,
@@ -58,6 +60,12 @@ export const satelliteContract = {
       projectResult: projectCreatedSatelliteForModel,
     },
     operationType: "mutation",
+    emits: emitsSignal({
+      signal: SATELLITE_CONFIG_CHANGED,
+      payload: ({ output }: { input: unknown; output: { satellite: { id: string } } }) => ({
+        satelliteId: output.satellite.id,
+      }),
+    }),
     userType: "authenticated",
     access: [satelliteAccess.satellite.manage],
   })
@@ -96,6 +104,12 @@ export const satelliteContract = {
         "Update a satellite's name, region, tags or offline tolerance. The token is unaffected. Find ids with {{tool:satellite.listSatellites}}.",
     },
     operationType: "mutation",
+    emits: emitsSignal({
+      signal: SATELLITE_CONFIG_CHANGED,
+      payload: ({ output }: { input: unknown; output: { id: string } }) => ({
+        satelliteId: output.id,
+      }),
+    }),
     userType: "authenticated",
     access: [satelliteAccess.satellite.manage],
   })
@@ -136,6 +150,12 @@ export const satelliteContract = {
         "Returns a newly issued plaintext satellite token (shown once) and invalidates the old one; this is credential material and is done in the UI.",
     },
     operationType: "mutation",
+    emits: emitsSignal({
+      signal: SATELLITE_CONFIG_CHANGED,
+      payload: ({ output }: { input: unknown; output: { satellite: { id: string } } }) => ({
+        satelliteId: output.satellite.id,
+      }),
+    }),
     userType: "authenticated",
     access: [satelliteAccess.satellite.manage],
   })
