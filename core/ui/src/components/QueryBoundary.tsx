@@ -55,9 +55,10 @@ export interface QueryBoundaryProps<TData> {
   /**
    * What the query loads, plural ("health checks"): names the error headline
    * ("Could not load health checks") and the default empty state
-   * ("No health checks yet").
+   * ("No health checks yet"). Omit it for the generic "Something went wrong"
+   * error headline (and "items" in the default empty state).
    */
-  resource: string;
+  resource?: string;
   /** Skeleton shown while loading; mimic the final layout. Default: one card. */
   loading?: React.ReactNode;
   /**
@@ -147,7 +148,7 @@ export function QueryBoundary<TData>({
     case "empty": {
       if (empty === undefined) return <></>;
       return isEmptyPreset(empty) ? (
-        <ListEmptyState resource={resource} {...empty} />
+        <ListEmptyState resource={resource ?? "items"} {...empty} />
       ) : (
         <>{empty}</>
       );

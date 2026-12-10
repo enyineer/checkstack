@@ -112,6 +112,17 @@ describe("QueryBoundary", () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
+  it("uses the generic error headline without a resource", () => {
+    const view = render(
+      <QueryBoundary
+        query={query<string[]>({ isError: true, error: new Error("x") })}
+      >
+        {() => <p>body</p>}
+      </QueryBoundary>,
+    );
+    expect(view.getByText("Something went wrong")).toBeDefined();
+  });
+
   it("renders the default empty state for an empty array", () => {
     const view = render(
       <QueryBoundary
