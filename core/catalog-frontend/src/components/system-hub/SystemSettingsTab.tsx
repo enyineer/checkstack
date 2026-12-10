@@ -21,7 +21,7 @@ import { GitOpsLockBanner } from "@checkstack/gitops-frontend";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import {
   Button,
-  ConfirmationModal,
+  useConfirm,
 } from "@checkstack/ui";
 import { formatDate } from "../../utils/formatDate.logic";
 import { normalizeMetadata } from "../../utils/normalizeMetadata.logic";
@@ -122,7 +122,7 @@ export const SystemSettingsTab: React.FC<{
   const { data: session } = authApi.useSession();
   const navigate = useNavigate();
   const [editorOpen, setEditorOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const confirm = useConfirm();
   const canEdit = canManageSystem && !isGitOpsLocked;
 
   const updateSystem = client.updateSystem.useGatedMutation({
@@ -139,6 +139,15 @@ export const SystemSettingsTab: React.FC<{
       void navigate(resolveRoute(catalogRoutes.routes.home));
     },
   });
+  const requestDelete = async () => {
+    const confirmed = await confirm({
+      title: "Delete system",
+      description: `Delete "${system.name}"? It is removed from every group and environment.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteSystem.mutate({ id: system.id });
+  };
 
   const { data: contacts } = client.listSystemContacts.useQuery(
     { systemId: system.id },
@@ -281,7 +290,7 @@ export const SystemSettingsTab: React.FC<{
           tone="danger"
           description="Deleting a system removes it from every group and environment. This cannot be undone."
           action={
-            <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)}>
+            <Button variant="destructive" size="sm" onClick={() => void requestDelete()}>
               Delete system
             </Button>
           }
@@ -311,15 +320,6 @@ export const SystemSettingsTab: React.FC<{
           description: system.description ?? undefined,
           metadata: system.metadata,
         }}
-      />
-      <ConfirmationModal
-        isOpen={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        onConfirm={() => deleteSystem.mutate({ id: system.id })}
-        title="Delete system"
-        message={`Delete "${system.name}"? It is removed from every group and environment.`}
-        confirmText="Delete"
-        variant="danger"
       />
     </div>
   );

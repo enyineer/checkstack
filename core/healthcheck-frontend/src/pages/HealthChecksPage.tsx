@@ -32,7 +32,7 @@ import { HealthCheckRunsPanel } from "../components/HealthCheckRunsPanel";
 import { PlatformDefaultsPanel } from "../components/PlatformDefaultsPanel";
 import {
   Button,
-  ConfirmationModal,
+  useConfirm,
   ListEmptyState,
   PageLayout,
   QueryErrorState,
@@ -165,8 +165,7 @@ const HealthChecksPageContent = ({
   };
 
   // Delete modal state
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [idToDelete, setIdToDelete] = useState<string | undefined>();
+  const confirm = useConfirm();
 
   // Mirrors oRPC's `generateOperationKey([path], { type, input })` for
   // the parameterless `getConfigurations` loader. Captured in a memo so
@@ -301,10 +300,6 @@ const HealthChecksPageContent = ({
   // Mutations
   const deleteMutation = healthCheckClient.deleteConfiguration.useMutation({
     toast: { fail: "Failed to delete health check" },
-    onSuccess: () => {
-      setIsDeleteModalOpen(false);
-      setIdToDelete(undefined);
-    },
   });
 
   // Mutation: Pause configuration — optimistic.
@@ -395,14 +390,15 @@ const HealthChecksPageContent = ({
     );
   };
 
-  const handleDelete = (id: string) => {
-    setIdToDelete(id);
-    setIsDeleteModalOpen(true);
-  };
-
-  const confirmDelete = () => {
-    if (!idToDelete) return;
-    deleteMutation.mutate({ id: idToDelete });
+  const handleDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete health check",
+      description:
+        "Delete this health check and stop it on every system it runs on? This cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
   };
 
   // Guided "create your first check" flow (new system + HTTP check + assignment
@@ -549,7 +545,7 @@ const HealthChecksPageContent = ({
             onClearFilters={filters.clear}
             facets={[systemControl]}
             onEdit={handleEdit}
-            onDelete={handleDelete}
+            onDelete={(id) => void handleDelete(id)}
             onPause={(id) => pauseMutation.mutate({ id })}
             onResume={(id) => resumeMutation.mutate({ id })}
             // "Nothing here yet" is handled above, before the table renders, so
@@ -572,17 +568,6 @@ const HealthChecksPageContent = ({
         </div>
       )}
       </TabPanel>
-
-      <ConfirmationModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={confirmDelete}
-        title="Delete health check"
-        message="Delete this health check and stop it on every system it runs on? This cannot be undone."
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-      />
 
       <FirstCheckWizard
         open={isWizardOpen}
