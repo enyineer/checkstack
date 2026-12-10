@@ -3,8 +3,8 @@ import {
   PageLayout,
   Tabs,
   TabPanel,
-  QueryErrorState,
   Skeleton,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { useParams, useSearchParams } from "react-router";
 import {
@@ -49,16 +49,11 @@ export function LogStreamDetailPage() {
 
   // gcTime:0 so the Settings form's one-shot seeding never races a warm cache
   // (see the query-invalidation rule for init-once editor loaders).
-  const {
-    data: stream,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = client.getStream.useQuery(
+  const streamQuery = client.getStream.useQuery(
     { id: streamId ?? "" },
     { enabled: !!streamId, gcTime: 0 },
   );
+  const { data: stream, isLoading } = streamQuery;
 
   useBreadcrumbLabel({
     routeId: logstreamRoutes.routes.detail.id,
@@ -128,18 +123,18 @@ export function LogStreamDetailPage() {
       loading={isLoading}
     >
       <div className="space-y-4">
-        {isLoading ? (
-          <div className="space-y-3" aria-busy="true">
-            <Skeleton variant="card" />
-            <Skeleton variant="chart" />
-          </div>
-        ) : isError || !stream ? (
-          <QueryErrorState
-            error={error}
-            resource="stream"
-            onRetry={() => void refetch()}
-          />
-        ) : (
+        <QueryBoundary
+          query={streamQuery}
+          resource="stream"
+          loading={
+            <div className="space-y-3" aria-busy="true">
+              <Skeleton variant="card" />
+              <Skeleton variant="chart" />
+            </div>
+          }
+          isMissing={(record) => !record}
+        >
+          {(record) => (
           <>
             <Tabs
               items={TAB_ITEMS}
@@ -149,7 +144,7 @@ export function LogStreamDetailPage() {
 
             <TabPanel id="overview" activeTab={activeTab}>
               <OverviewTab
-                streamId={stream.id}
+                streamId={record.id}
                 onExploreEvent={onExploreEvent}
                 onExplorePattern={(patternId) => goToExplore({ patternId })}
               />
@@ -157,7 +152,7 @@ export function LogStreamDetailPage() {
 
             <TabPanel id="explore" activeTab={activeTab}>
               <ExploreTab
-                streamId={stream.id}
+                streamId={record.id}
                 initialPatternId={initialPattern}
                 initialTraceId={initialTraceId}
                 initialFrom={initialFrom ? new Date(initialFrom) : null}
@@ -167,21 +162,22 @@ export function LogStreamDetailPage() {
 
             <TabPanel id="patterns" activeTab={activeTab}>
               <PatternsTab
-                streamId={stream.id}
-                streamName={stream.name}
+                streamId={record.id}
+                streamName={record.name}
                 onExplorePattern={(patternId) => goToExplore({ patternId })}
               />
             </TabPanel>
 
             <TabPanel id="sources" activeTab={activeTab}>
-              <SourcesTab stream={stream} />
+              <SourcesTab stream={record} />
             </TabPanel>
 
             <TabPanel id="settings" activeTab={activeTab}>
-              <SettingsTab stream={stream} />
+              <SettingsTab stream={record} />
             </TabPanel>
           </>
-        )}
+          )}
+        </QueryBoundary>
       </div>
     </PageLayout>
   );

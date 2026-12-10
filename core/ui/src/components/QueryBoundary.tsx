@@ -108,7 +108,8 @@ export interface QueryBoundaryProps<TData> {
   isEmpty?: (data: TData) => boolean;
   /**
    * Shown when the query is disabled (`fetchStatus === "idle"`, no data).
-   * Default: the `empty` state, or nothing.
+   * Default: the `missing` state when `isMissing` is given, else the `empty`
+   * state, else nothing.
    */
   idle?: React.ReactNode;
   /**
@@ -208,11 +209,13 @@ export function QueryBoundary<TData>({
         />
       );
     }
-    case "idle": {
-      if (idle !== undefined) return <>{idle}</>;
-      return renderEmpty({ empty, resource });
-    }
+    case "idle":
     case "missing": {
+      if (state.kind === "idle" && idle !== undefined) return <>{idle}</>;
+      // A disabled query has no record: with `isMissing` that is "missing".
+      if (state.kind === "idle" && isMissing === undefined) {
+        return renderEmpty({ empty, resource });
+      }
       if (missing !== undefined) return <>{missing}</>;
       return (
         <QueryErrorState

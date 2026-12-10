@@ -3,8 +3,8 @@ import {
   PageLayout,
   Tabs,
   TabPanel,
-  QueryErrorState,
   Skeleton,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { useParams, useSearchParams } from "react-router";
 import {
@@ -46,16 +46,11 @@ export function TraceStreamDetailPage() {
 
   // gcTime:0 so the Settings form's one-shot seeding never races a warm cache
   // (see the query-invalidation rule for init-once editor loaders).
-  const {
-    data: stream,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = client.getStream.useQuery(
+  const streamQuery = client.getStream.useQuery(
     { id: streamId ?? "" },
     { enabled: !!streamId, gcTime: 0 },
   );
+  const { data: stream, isLoading } = streamQuery;
 
   useBreadcrumbLabel({
     routeId: tracestreamRoutes.routes.detail.id,
@@ -101,18 +96,18 @@ export function TraceStreamDetailPage() {
       loading={isLoading}
     >
       <div className="space-y-4">
-        {isLoading ? (
-          <div className="space-y-3" aria-busy="true">
-            <Skeleton variant="card" />
-            <Skeleton variant="chart" />
-          </div>
-        ) : isError || !stream ? (
-          <QueryErrorState
-            error={error}
-            resource="stream"
-            onRetry={() => void refetch()}
-          />
-        ) : (
+        <QueryBoundary
+          query={streamQuery}
+          resource="stream"
+          loading={
+            <div className="space-y-3" aria-busy="true">
+              <Skeleton variant="card" />
+              <Skeleton variant="chart" />
+            </div>
+          }
+          isMissing={(record) => !record}
+        >
+          {(record) => (
           <>
             <Tabs
               items={TAB_ITEMS}
@@ -121,13 +116,13 @@ export function TraceStreamDetailPage() {
             />
 
             <TabPanel id="overview" activeTab={activeTab}>
-              <OverviewTab streamId={stream.id} onOpenTrace={openTrace} />
+              <OverviewTab streamId={record.id} onOpenTrace={openTrace} />
             </TabPanel>
 
             <TabPanel id="traces" activeTab={activeTab}>
               <TracesTab
-                key={stream.id}
-                streamId={stream.id}
+                key={record.id}
+                streamId={record.id}
                 initialTraceId={initialTraceId}
                 initialServiceName={initialService}
                 onOpenTraceChange={setOpenTraceParam}
@@ -135,18 +130,19 @@ export function TraceStreamDetailPage() {
             </TabPanel>
 
             <TabPanel id="services" activeTab={activeTab}>
-              <ServicesTab streamId={stream.id} />
+              <ServicesTab streamId={record.id} />
             </TabPanel>
 
             <TabPanel id="sources" activeTab={activeTab}>
-              <SourcesTab stream={stream} />
+              <SourcesTab stream={record} />
             </TabPanel>
 
             <TabPanel id="settings" activeTab={activeTab}>
-              <SettingsTab stream={stream} />
+              <SettingsTab stream={record} />
             </TabPanel>
           </>
-        )}
+          )}
+        </QueryBoundary>
       </div>
     </PageLayout>
   );
