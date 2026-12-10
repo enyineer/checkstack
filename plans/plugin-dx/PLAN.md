@@ -6,6 +6,8 @@ Source: three read-only audits (backend registration, frontend registration, aut
 
 ## Guiding principles
 
+0. **Data never breaks.** APIs may break before 1.0.0, but an existing install must upgrade with its data intact. Persisted ids (access rules, resource types, capabilities, grants, stored configs, automation and GitOps definitions, AI skills that name tools) stay byte-identical where possible; where a persisted value or shape must change, a new forward-only migration rewrites it (`migrations.md`), tested against a database that already holds the old data. Every step's report lists its migrations.
+
 1. **Declare once, derive the rest.** A resource, a route, a settings page or a procedure is declared in one place; rules, capabilities, gates, resolvers and nav entries are derived from it.
 2. **Type errors over boot errors over CI checks.** Anything a `check:*` script or a boot validator enforces today moves into the type system where it can. Checks that remain are cross-plugin only (duplicate paths, sentence case).
 3. **Scoped handles.** Every extension point handle is already bound to the calling plugin; nothing takes `pluginMetadata` as a second argument.
