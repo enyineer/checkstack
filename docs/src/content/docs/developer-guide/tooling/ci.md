@@ -13,13 +13,16 @@ must follow.
 | Workflow | Trigger | What it does |
 |----------|---------|--------------|
 | `pr-checks.yml` | Pull request into `main` | Every gate a PR must pass, aggregated into one `Report` check |
-| `release.yml` | Push to `main` | Opens the Version Packages PR or publishes to npm, then builds and tags the Docker images and the GitHub release |
-| `release-candidate.yml` | Push of a `v<major>.<minor>.<patch>-rc.<n>` tag | Versions the tagged commit as a release candidate, builds both Docker images tagged with the candidate version only (never `latest`), publishes the npm packages under the `rc` dist-tag and creates a GitHub pre-release, so a branch can be deployed and tried before it is merged |
+| `release.yml` | Push to `main` | Opens the Version Packages PR or publishes to npm, then builds and tags the Docker images and the GitHub release. The publish job runs in the `npm-publish` environment |
+| `release-candidate.yml` | Push of a `v<major>.<minor>.<patch>-rc.<n>` tag | Versions the tagged commit as a release candidate, builds both Docker images tagged with the candidate version only (never `latest`), publishes the npm packages under the `rc` dist-tag and creates a GitHub pre-release, so a branch can be deployed and tried before it is merged. The npm job runs in the `npm-publish` environment |
 | `deploy-docs.yml` | Push to `main` touching `docs/` or `core/ui/` | Builds the docs and Storybook, then deploys them to GitHub Pages |
 | `deploy-usage-ingest.yml` | Called by `release.yml` when a stable release was published (never for a release candidate), or manual | Tests the usage-reporting ingest Worker, applies its D1 migrations and deploys it to Cloudflare (environment `usage-ingest`, secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`) |
 | `security-maintenance.yml` | Daily, 06:00 UTC | Scans the published image and the dependency graph, prunes redundant overrides, opens remediation PRs (see [Security maintenance](/checkstack/developer-guide/tooling/security-maintenance/)) |
 | `renovate-changeset.yml` | Renovate lock-file-maintenance PR | Writes the changeset that makes a lockfile refresh release |
 | `issue-labeler.yml` | Issue opened | Adds the `criticality-*` label chosen in the bug form |
+
+> [!NOTE]
+> `NPM_TOKEN` is a secret of the `npm-publish` environment, which only `main` and `v*` tags may use. A workflow running on any other branch cannot read it. Add a required reviewer to that environment to approve each publish, release candidates included.
 
 ## PR Checks
 

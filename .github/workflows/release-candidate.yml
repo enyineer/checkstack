@@ -57,6 +57,10 @@ jobs:
     name: Publish npm packages (rc)
     needs: [version, docker-merge]
     runs-on: ubuntu-latest
+    # NPM_TOKEN is an environment secret of `npm-publish` (only `main` and
+    # `v*` tags may use it). Add a required reviewer there to approve each
+    # candidate before it publishes.
+    environment: npm-publish
     permissions:
       contents: read
     steps:

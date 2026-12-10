@@ -25,6 +25,9 @@ jobs:
   release:
     name: Release & Publish NPM
     runs-on: ubuntu-latest
+    # NPM_TOKEN is an environment secret of `npm-publish`, which only `main` and
+    # `v*` tags may use, so a workflow on any other branch cannot read it.
+    environment: npm-publish
     permissions:
       # Push the Version Packages branch, open/edit its PR.
       contents: write
