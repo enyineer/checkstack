@@ -53,6 +53,12 @@ export interface BoundResource {
   resourceId: string;
 }
 
+/**
+ * The ERASED widget type the registry stores: every handler takes the stored
+ * config as `unknown`. Never write one by hand - declare widgets with
+ * {@link defineWidgetType}, which parses the config with the widget's own
+ * `config` before calling the typed handlers.
+ */
 export interface WidgetTypeDefinition extends RegistryDefinition<unknown> {
   /** Local id (qualified with the registering plugin id, e.g. "banner"). */
   id: string;
@@ -70,12 +76,11 @@ export interface WidgetTypeDefinition extends RegistryDefinition<unknown> {
   /**
    * Validates + defaults the stored config (`RegistryDefinition.config`). Page
    * layouts store a block's config without a version, so it is read as version 1
-   * and migrated forward; each implementation also re-parses (`config: unknown`)
-   * so it is independently type-safe and cast-free.
+   * and migrated forward by {@link defineWidgetType} before any handler runs.
    */
   config: Versioned<unknown>;
   /** The public output shape (the allow-list). */
-  dtoSchema: z.ZodType;
+  dtoSchema: z.ZodType<unknown>;
   /** Resources this config references (drives edit-time authz + audit). */
   boundResources(config: unknown): BoundResource[];
   /** Resolve the public DTO from a config using trusted reads. */
@@ -179,9 +184,156 @@ export interface RegisteredWidgetType extends WidgetTypeDefinition {
   ownerPluginId: string;
 }
 
+// ---------------------------------------------------------------------------
+// Typed authoring: defineWidgetType
+// ---------------------------------------------------------------------------
+
+/**
+ * Marks a {@link WidgetTypeDefinition} built by {@link defineWidgetType}. The
+ * registry and the extension point only accept branded definitions, so every
+ * contributed widget went through the typed helper (no hand-erased config).
+ */
+const widgetTypeBrand = Symbol("statuspage.widgetType");
+
+/** An erased widget type produced by {@link defineWidgetType}. */
+export type WidgetTypeRegistration = WidgetTypeDefinition & {
+  readonly [widgetTypeBrand]: true;
+};
+
+/** The parts of a widget type that do not depend on its config or DTO type. */
+type WidgetTypeMeta = Pick<
+  WidgetTypeDefinition,
+  | "id"
+  | "label"
+  | "description"
+  | "icon"
+  | "category"
+  | "binding"
+  | "rendererRemote"
+  | "mentionType"
+  | "subscriptionCategory"
+  | "idNamespace"
+>;
+
+/**
+ * The TYPED authoring shape of a widget type. `TConfig` comes from `config`
+ * and `TDto` from `dtoSchema`; every handler receives the parsed `TConfig` and
+ * `resolvePublic` must return a `TDto`, so a widget whose resolver drifts from
+ * its own DTO schema (or reads a config field its schema does not have) does
+ * not compile. Write widgets with {@link defineWidgetType}.
+ */
+export interface WidgetTypeSpec<TConfig, TDto, TDetail = never>
+  extends WidgetTypeMeta {
+  /** The stored config shape; handlers receive its parsed value. */
+  config: Versioned<TConfig>;
+  /** The public output shape (the allow-list) `resolvePublic` returns. */
+  dtoSchema: z.ZodType<TDto>;
+  /** See {@link WidgetTypeDefinition.boundResources}. */
+  boundResources(config: TConfig): BoundResource[];
+  /** See {@link WidgetTypeDefinition.resolvePublic}. */
+  resolvePublic(args: {
+    config: TConfig;
+    ctx: WidgetResolveContext;
+  }): Promise<NoInfer<TDto>>;
+  /** See {@link WidgetTypeDefinition.resolveDetail}. */
+  resolveDetail?(args: {
+    id: string;
+    config: TConfig;
+    ctx: WidgetResolveContext;
+  }): Promise<TDetail | null>;
+  /** See {@link WidgetTypeDefinition.assertBindingsReadable}. */
+  assertBindingsReadable?(args: {
+    userClient: RpcClient;
+    config: TConfig;
+  }): Promise<void>;
+  /** See {@link WidgetTypeDefinition.resolveScopedSystems}. */
+  resolveScopedSystems?(args: {
+    config: TConfig;
+    ctx: WidgetResolveContext;
+  }): Promise<Set<string>>;
+  /** See {@link WidgetTypeDefinition.resolveScopedSystemsDetailed}. */
+  resolveScopedSystemsDetailed?(args: {
+    config: TConfig;
+    ctx: WidgetResolveContext;
+  }): Promise<Array<{ id: string; name: string }>>;
+}
+
+/**
+ * Declare a status-page widget type with full typing, and get back the erased
+ * {@link WidgetTypeRegistration} the registry stores.
+ *
+ * The helper is the ONLY place the config is parsed: page layouts store a
+ * block's config unversioned, so every async handler reads it with
+ * `config.parseAssumingV1` (migrations, then validation) and `boundResources`
+ * (synchronous, used to collect bindings) with `config.validate`. A malformed
+ * stored config therefore throws before your handler runs, exactly where the
+ * service already expects a failing widget. The service still validates
+ * `resolvePublic`'s result against `dtoSchema` at runtime before it leaves the
+ * backend.
+ *
+ * ```ts
+ * export const latencyWidget = defineWidgetType({
+ *   id: "latency",
+ *   label: "Latency",
+ *   description: "p95 latency of one system.",
+ *   category: "Status",
+ *   binding: "system",
+ *   config: new Versioned({ version: 1, schema: LatencyConfigSchema }),
+ *   dtoSchema: LatencyDtoSchema,
+ *   boundResources: (config) => [{ resourceType: "catalog.system", resourceId: config.systemId }],
+ *   async resolvePublic({ config, ctx }) {
+ *     return { label: config.label, p95Ms: await readP95(ctx, config.systemId) };
+ *   },
+ * });
+ * ```
+ */
+export function defineWidgetType<TConfig, TDto, TDetail = never>(
+  spec: WidgetTypeSpec<TConfig, TDto, TDetail>,
+): WidgetTypeRegistration {
+  const {
+    config,
+    dtoSchema,
+    boundResources,
+    resolvePublic,
+    resolveDetail,
+    assertBindingsReadable,
+    resolveScopedSystems,
+    resolveScopedSystemsDetailed,
+    ...meta
+  } = spec;
+  const parse = (raw: unknown): Promise<TConfig> =>
+    config.parseAssumingV1(raw);
+  const registration: WidgetTypeRegistration = {
+    ...meta,
+    [widgetTypeBrand]: true,
+    config,
+    dtoSchema,
+    boundResources: (raw) => boundResources(config.validate(raw)),
+    resolvePublic: async ({ config: raw, ctx }) =>
+      resolvePublic({ config: await parse(raw), ctx }),
+  };
+  if (resolveDetail) {
+    registration.resolveDetail = async ({ id, config: raw, ctx }) =>
+      resolveDetail({ id, config: await parse(raw), ctx });
+  }
+  if (assertBindingsReadable) {
+    registration.assertBindingsReadable = async ({ userClient, config: raw }) =>
+      assertBindingsReadable({ userClient, config: await parse(raw) });
+  }
+  if (resolveScopedSystems) {
+    registration.resolveScopedSystems = async ({ config: raw, ctx }) =>
+      resolveScopedSystems({ config: await parse(raw), ctx });
+  }
+  if (resolveScopedSystemsDetailed) {
+    registration.resolveScopedSystemsDetailed = async ({ config: raw, ctx }) =>
+      resolveScopedSystemsDetailed({ config: await parse(raw), ctx });
+  }
+  return registration;
+}
+
 export interface WidgetTypeRegistry {
   register(
-    definition: WidgetTypeDefinition,
+    definition: WidgetTypeRegistration,
     pluginMetadata: PluginMetadata,
   ): void;
   get(qualifiedId: string): RegisteredWidgetType | undefined;
@@ -210,7 +362,8 @@ export function createWidgetTypeRegistry(): WidgetTypeRegistry {
 
 /** Extension point so any plugin can contribute a widget type. */
 export interface StatusWidgetTypeExtensionPoint {
-  register(definition: WidgetTypeDefinition): void;
+  /** Register a widget built with {@link defineWidgetType}. */
+  register(definition: WidgetTypeRegistration): void;
 }
 
 /**

@@ -17,7 +17,7 @@ import {
   entityExtensionPoint,
 } from "@checkstack/automation-backend";
 import { pluginMetadata, jiraCapabilities, jiraAccess } from "@checkstack/integration-jira-common";
-import { createJiraProvider } from "./provider";
+import { jiraProvider } from "./provider";
 import {
   createJiraActions,
   jiraIssueArtifactType,
@@ -114,7 +114,6 @@ export const jiraPlugin = createBackendPlugin({
 
         // Integration provider: connection test and option resolvers for
         // the automation actions registered below.
-        const jiraProvider = createJiraProvider();
         const integrationExt = env.getExtensionPoint(
           integrationProviderExtensionPoint,
         );

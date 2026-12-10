@@ -8,11 +8,14 @@ import type {
 } from "@checkstack/queue-api";
 import { extractErrorMessage } from "@checkstack/common";
 import {
+  eraseWorker,
   resolveJobNames,
+  type Logger,
   type WorkerDefinition,
   type WorkerHandle,
   type WorkerRegistrar,
 } from "@checkstack/backend-api";
+import { createMockLogger } from "./mock-logger";
 
 /**
  * Creates a mock QueueManager for testing.
@@ -175,9 +178,12 @@ export function createMockQueueManager(): QueueManager {
 export function createWorkerRegistrar({
   pluginId,
   queueManager,
+  logger = createMockLogger(),
 }: {
   pluginId: string;
   queueManager: QueueManager;
+  /** Receives the malformed-payload and handler-failure logs. */
+  logger?: Logger;
 }): WorkerRegistrar {
   return <T>(worker: WorkerDefinition<T>): WorkerHandle<T> => {
     const { queue: queueName, group } = resolveJobNames({
@@ -186,10 +192,16 @@ export function createWorkerRegistrar({
       names: worker.names,
     });
     const queue = queueManager.getQueue<T>(queueName);
-    void queue.consume((job) => worker.handler(job.data, job), {
-      consumerGroup: group,
-      ...(worker.retries === undefined ? {} : { maxRetries: worker.retries }),
-    });
+    // The host's parse-then-handle, so a test sees what production runs.
+    const erased = eraseWorker({ definition: worker, queue: queueName });
+    void queueManager
+      .getQueue<unknown>(queueName)
+      .consume((job) => erased.run({ job, logger }), {
+        consumerGroup: group,
+        ...(worker.retries === undefined
+          ? {}
+          : { maxRetries: worker.retries }),
+      });
     return {
       queue,
       enqueue: (data, options) => queue.enqueue(data, options),

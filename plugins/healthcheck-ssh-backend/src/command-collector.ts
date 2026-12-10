@@ -18,8 +18,10 @@ import {
   healthResultString,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata as sshPluginMetadata } from "./plugin-metadata";
-import type { SshTransportClient } from "@checkstack/healthcheck-ssh-common";
+import {
+  sshTransportPlugin,
+  type SshTransportClient,
+} from "@checkstack/healthcheck-ssh-common";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -139,7 +141,7 @@ export class CommandCollector implements CollectorStrategy<
   SshTransportClient,
   CommandConfig,
   CommandResult,
-  CommandAggregatedResult
+  typeof commandAggregatedFields
 > {
   /**
    * ID for this collector.
@@ -150,7 +152,7 @@ export class CommandCollector implements CollectorStrategy<
   label = "Shell command";
   description = "Execute a shell command and check the result";
 
-  supportedPlugins = [sshPluginMetadata];
+  supportedPlugins = [sshTransportPlugin];
 
   /** Allow multiple command instances per config */
   allowMultiple = true;

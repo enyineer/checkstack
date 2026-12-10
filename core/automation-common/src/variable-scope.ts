@@ -622,6 +622,48 @@ function buildHealthStateChildren(prefix: string): VariableEntry[] {
   }));
 }
 
+/** `subject.*`: the systems the run is about ("this run's system"). */
+function buildSubjectEntry(): VariableEntry {
+  return {
+    path: "subject",
+    templateRef: "subject",
+    type: "object",
+    description:
+      "The systems this run is about: set by an outcome trigger or a trigger about a system, or by a set_subject step.",
+    jsonSchema: {
+      type: "object",
+      properties: {
+        systems: { type: "array", items: { type: "string" } },
+        system: { type: ["string", "null"] },
+        environment: { type: ["string", "null"] },
+      },
+    },
+    children: [
+      {
+        path: "subject.systems",
+        templateRef: "subject.systems",
+        type: "string[]",
+        description: "Ids of every system this run is about (empty when it is about none).",
+        jsonSchema: { type: "array", items: { type: "string" } },
+      },
+      {
+        path: "subject.system",
+        templateRef: "subject.system",
+        type: "string | null",
+        description: "The first system this run is about, or null.",
+        jsonSchema: { type: ["string", "null"] },
+      },
+      {
+        path: "subject.environment",
+        templateRef: "subject.environment",
+        type: "string | null",
+        description: "The environment the run is about, when the trigger names one.",
+        jsonSchema: { type: ["string", "null"] },
+      },
+    ],
+  };
+}
+
 function buildHealthEntry(): VariableEntry {
   const stateSchema = {
     type: "object",
@@ -1136,7 +1178,11 @@ export function resolveVariableScope(
     registeredTriggers: triggers,
   });
 
-  const entries: VariableEntry[] = [...triggerEntries, buildHealthEntry()];
+  const entries: VariableEntry[] = [
+    ...triggerEntries,
+    buildSubjectEntry(),
+    buildHealthEntry(),
+  ];
 
   if (accumulated.vars.length > 0) {
     entries.push({

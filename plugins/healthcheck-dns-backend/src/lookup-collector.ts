@@ -18,8 +18,10 @@ import {
   healthResultArray,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { DnsTransportClient } from "./transport-client";
+import {
+  dnsTransportPlugin,
+  type DnsTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -149,13 +151,13 @@ export class LookupCollector implements CollectorStrategy<
   DnsTransportClient,
   LookupConfig,
   LookupResult,
-  LookupAggregatedResult
+  typeof lookupAggregatedFields
 > {
   id = "lookup";
   label = "DNS lookup";
   description = "Resolve DNS records and check the results";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [dnsTransportPlugin];
 
   allowMultiple = true;
 

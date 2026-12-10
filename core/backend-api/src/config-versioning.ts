@@ -6,13 +6,15 @@
  */
 export {
   Versioned,
-  MigrationBuilder,
+  MigrationChain,
+  migrationChain,
   assertMigrationChainFromV1,
   parseStoredConfig,
   formatIssuePath,
 } from "@checkstack/common";
 export type {
   Migration,
+  MigrationStep,
   VersionedRecord,
   VersionedPluginRecord,
   AssertMigrationChainOptions,

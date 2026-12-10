@@ -16,14 +16,13 @@
  *     even on a minimal install where the notification integration
  *     plugin hasn't been added.
  */
-import { defineArtifactType } from "./action-types";
+import { defineAction, defineArtifactType } from "./action-types";
 import { z } from "zod";
 import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
 import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
 
-import type { ActionDefinition } from "./action-types";
 import { dryRunPlan, dryRunProblems } from "./dry-run";
 
 // ─── log ───────────────────────────────────────────────────────────────
@@ -48,7 +47,7 @@ const logConfigSchema = z.object({
 
 export type LogConfig = z.infer<typeof logConfigSchema>;
 
-export const logAction: ActionDefinition<LogConfig, undefined> = {
+export const logAction = defineAction({
   id: "log",
   label: "Log message",
   description: "Write a single line to the automation run's log",
@@ -66,7 +65,7 @@ export const logAction: ActionDefinition<LogConfig, undefined> = {
     logger[config.level](`[automation.log] ${config.message}`);
     return { success: true };
   },
-};
+});
 
 // ─── notify_user ───────────────────────────────────────────────────────
 
@@ -157,10 +156,7 @@ export function planNotifyUser({ config }: { config: NotifyUserConfig }) {
   };
 }
 
-export const notifyUserAction: ActionDefinition<
-  NotifyUserConfig,
-  NotifyUserArtifact
-> = {
+export const notifyUserAction = defineAction({
   id: "notify_user",
   label: "Notify user",
   description: "Send a transactional notification to a specific user",
@@ -206,4 +202,4 @@ export const notifyUserAction: ActionDefinition<
       return { success: false, error: message };
     }
   },
-};
+});

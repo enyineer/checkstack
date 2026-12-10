@@ -6,14 +6,17 @@
  * dispatch-engine level); this action just wraps it in a minimal
  * Adaptive Card and posts it via the Graph API.
  */
-import { defineArtifactType } from "@checkstack/automation-backend";
+import {
+  defineAction,
+  defineArtifactType,
+  type DefinedAction,
+} from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned, type Logger } from "@checkstack/backend-api";
 import {
   dryRunPlan,
   dryRunProblems,
   redactHeaders,
-  type ActionDefinition,
 } from "@checkstack/automation-backend";
 import { connectionStoreRef } from "@checkstack/integration-backend";
 import {
@@ -26,7 +29,7 @@ import {
   getAppToken,
   TEAMS_RESOLVERS,
   TEAMS_PROVIDER_QUALIFIED_ID,
-  type TeamsConnectionConfig,
+  teamsProvider,
 } from "./provider";
 
 /**
@@ -104,8 +107,6 @@ export const teamsPostMessageConfigSchema = z.object({
     .max(28_000)
     .describe("Message body — supports markdown"),
 });
-
-type TeamsPostMessageConfig = z.infer<typeof teamsPostMessageConfigSchema>;
 
 function buildAdaptiveCard({
   title,
@@ -218,11 +219,8 @@ async function postTeamsMessage(params: {
   }
 }
 
-export function createTeamsActions(): ActionDefinition<unknown, unknown>[] {
-  const postMessage: ActionDefinition<
-    TeamsPostMessageConfig,
-    z.infer<typeof teamsMessageDataSchema>
-  > = {
+export function createTeamsActions(): DefinedAction[] {
+  const postMessage = defineAction({
     id: "post_message",
     label: "Post Teams message",
     description: "Send a message to a Teams channel",
@@ -281,17 +279,17 @@ export function createTeamsActions(): ActionDefinition<unknown, unknown>[] {
     // so `getService(connectionStoreRef)` is always resolvable.
     execute: async ({ config, logger, getService }) => {
       const connectionStore = await getService(connectionStoreRef);
-      const connection = await connectionStore.getConnectionWithCredentials(
-        config.connectionId,
-      );
+      const connection = await connectionStore.getConnectionForProvider({
+        provider: teamsProvider,
+        connectionId: config.connectionId,
+      });
       if (!connection) {
         return {
           success: false,
           error: `Teams connection not found: ${config.connectionId}`,
         };
       }
-      const connConfig = connection.config as TeamsConnectionConfig;
-      const tokenResult = await getAppToken(connConfig);
+      const tokenResult = await getAppToken(connection.config);
       if (!tokenResult.success) {
         return {
           success: false,
@@ -323,6 +321,6 @@ export function createTeamsActions(): ActionDefinition<unknown, unknown>[] {
         },
       };
     },
-  };
-  return [postMessage as ActionDefinition<unknown, unknown>];
+  });
+  return [postMessage];
 }

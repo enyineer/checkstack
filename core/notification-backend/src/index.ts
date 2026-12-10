@@ -3,6 +3,7 @@ import {
   coreServices,
   createExtensionPoint,
   coreHooks,
+  defineNotificationStrategy,
   type NotificationStrategy,
 } from "@checkstack/backend-api";
 import {
@@ -177,8 +178,9 @@ export default createBackendPlugin({
 
     // Register the extension point
     env.registerExtensionPoint(notificationStrategyExtensionPoint, ({ plugin }) => ({
+      // Erased at the registry boundary through the typed helper (no cast).
       register: (strategy) => {
-        strategyRegistry.register(strategy, plugin);
+        strategyRegistry.register(defineNotificationStrategy(strategy), plugin);
       },
     }));
     env.registerExtensionPoint(
@@ -260,7 +262,6 @@ export default createBackendPlugin({
         const strategyService = createStrategyService({
           db,
           configService: config,
-          strategyRegistry,
         });
 
         const cache = createNotificationCache({ cacheManager, logger });

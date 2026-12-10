@@ -5,16 +5,21 @@
  * the incident the first run opened without searching for it.
  */
 import { describe, expect, it } from "bun:test";
+import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
+import type { ActionDefinition } from "../action-types";
 import { createActionRegistry } from "../action-registry";
 import { dispatchTrigger } from "./engine";
 import { seedContextArtifacts } from "./scope";
 import {
   makeDispatchDeps,
   makeRecordingAction,
+  recordedArtifactType,
   testPlugin,
 } from "./test-fixtures";
 import type { LoadedAutomation } from "./types";
+import { defineAction } from "../action-types";
 
 /**
  * One automation, two triggers: `opened` produces an artifact (action id
@@ -137,5 +142,96 @@ describe("earlier-run artifacts (same context key)", () => {
       contextKey: "issue:OPS-1",
     });
     expect(scope.artifacts).toEqual({});
+  });
+});
+
+/**
+ * `consumes` correlation: with a context key the newest artifact of that
+ * context key (any run) is handed over; without one only THIS run's artifacts
+ * are, so an unrelated earlier firing's artifact never leaks in.
+ */
+describe("consumed artifacts (consumes)", () => {
+  function consumingSetup() {
+    const actions = createActionRegistry();
+    const rec = makeRecordingAction({ produces: true });
+    actions.register(rec.definition, testPlugin);
+    const consumed: Array<Record<string, unknown>> = [];
+    const consumer = defineAction({
+      id: "consume",
+      label: "Consume",
+      config: new Versioned({ version: 1, schema: z.object({}) }),
+      consumes: [recordedArtifactType],
+      execute: async (ctx) => {
+        consumed.push(ctx.consumedArtifacts);
+        return { success: true };
+      },
+    });
+    actions.register(consumer, testPlugin);
+    const { deps } = makeDispatchDeps({ actions });
+    const automation = (): LoadedAutomation => {
+      const definition = AutomationDefinitionSchema.parse({
+        name: "Consume",
+        triggers: [
+          { event: "test.produce", id: "produce" },
+          { event: "test.read", id: "read" },
+          { event: "test.both", id: "both" },
+        ],
+        actions: [
+          {
+            choose: [
+              {
+                when: "trigger.id == 'produce' || trigger.id == 'both'",
+                sequence: [
+                  {
+                    id: "producer",
+                    action: "test.record",
+                    config: { value: "{{ trigger.payload.value }}" },
+                  },
+                ],
+              },
+            ],
+          },
+          { action: "test.consume", config: {} },
+        ],
+        mode: "queued",
+      });
+      return { id: "auto-1", name: "Consume", status: "enabled", definition, runAs: "app" };
+    };
+    const fire = (args: {
+      trigger: "produce" | "read" | "both";
+      value?: string;
+      contextKey: string | null;
+    }) =>
+      dispatchTrigger(deps, {
+        automation: automation(),
+        triggerId: args.trigger,
+        triggerEventId: `test.${args.trigger}`,
+        payload: { value: args.value ?? "" },
+        contextKey: args.contextKey,
+      });
+    return { fire, consumed };
+  }
+
+  it("without a context key, never hands over an earlier run's artifact", async () => {
+    const { fire, consumed } = consumingSetup();
+    await fire({ trigger: "produce", value: "INC-1", contextKey: null });
+    await fire({ trigger: "read", contextKey: null });
+    // The producing run itself saw its own artifact; the later run saw none.
+    expect(consumed).toEqual([{ recorded: { recorded: "INC-1" } }, {}]);
+  });
+
+  it("without a context key, hands over the artifact this run produced", async () => {
+    const { fire, consumed } = consumingSetup();
+    await fire({ trigger: "produce", value: "OLD", contextKey: null });
+    await fire({ trigger: "both", value: "NEW", contextKey: null });
+    expect(consumed.at(-1)).toEqual({ recorded: { recorded: "NEW" } });
+  });
+
+  it("with a context key, hands over the newest artifact of that key from an earlier run", async () => {
+    const { fire, consumed } = consumingSetup();
+    await fire({ trigger: "produce", value: "INC-A", contextKey: "issue:A" });
+    await fire({ trigger: "produce", value: "INC-B", contextKey: "issue:B" });
+    await fire({ trigger: "read", contextKey: "issue:A" });
+    expect(consumed.at(-1)).toEqual({ recorded: { recorded: "INC-A" } });
   });
 });

@@ -106,8 +106,23 @@ export const AUTOMATION_OUTCOMES_INSTRUCTION =
   "they stop being met. Add a for (for example 5 minutes) so a brief blip " +
   "does not fire. " +
   "To suppress noise during planned work, add a condition not: { outcome: " +
-  "{ id: <the maintenance outcome>, target: <same target> } }. A condition " +
+  "{ id: <the maintenance outcome>, target: { subject: true } } }. A condition " +
   "passes for any member by default; set match all to require every member. " +
+  "This run's system: prefer target { subject: true } over hard-coded systems " +
+  "in conditions. It resolves per run to the systems the run is about (the " +
+  "run's subject: the system an outcome trigger fired for, or the systemId of " +
+  "a trigger about a system), so \"this run's system is in maintenance\" " +
+  "never suppresses a run because a neighbour is in maintenance. It combines " +
+  "with exclude and with environments (a scope), not with systems, groups or " +
+  "teams, and is rejected on triggers. listCapabilities shows providesSubject " +
+  "(one, many or none) per trigger; with none (a Jira trigger, a schedule) " +
+  "add a set_subject step first, e.g. set_subject: { from: \"{{ " +
+  "artifacts.<step id>.<name> }}\" } to adopt the systems of an incident " +
+  "artifact, or set_subject: { systems: [\"{{ trigger.payload.systemIds }}\"] }. " +
+  "Set ifNoSubject (fail = default, pass, stop) for runs with no system; " +
+  "validation warns when no trigger and no earlier set_subject gives the " +
+  "condition a system. Templates read the subject as subject.systems and " +
+  "subject.system. " +
   "Common mistakes: behavior all over a large or changing group (one member " +
   "that never holds keeps it from ever firing; validation warns), a target " +
   "with only an environment when the operator meant a group in that " +

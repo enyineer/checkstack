@@ -23,8 +23,7 @@ import {
   type EntityHandle,
 } from "@checkstack/automation-backend";
 import {
-  ANOMALY_ENTITY_KIND,
-  AnomalyEntityStateSchema,
+  anomalyEntity as anomalyEntityType,
   createAnomalyEntityRead,
   createAnomalyEntityWriter,
   type AnomalyEntityState,
@@ -132,9 +131,8 @@ export const plugin = createBackendPlugin({
         // reactive subset through `entityWriter` (handle.mutate / remove).
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const anomalyEntity: EntityHandle<AnomalyEntityState> =
-          entityPoint.defineEntity<AnomalyEntityState>({
-            kind: ANOMALY_ENTITY_KIND,
-            state: AnomalyEntityStateSchema,
+          entityPoint.defineEntity({
+            ...anomalyEntityType,
             read: createAnomalyEntityRead({ db: typedDb }),
           });
         entityPoint.declareNonReactiveState({

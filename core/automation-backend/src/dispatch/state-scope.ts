@@ -18,6 +18,7 @@
  */
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
+import { subjectFromScope } from "@checkstack/automation-common";
 import type { AutomationHealthStateProvider as HealthStateProvider } from "../health-state-provider";
 import {
   collectOutcomeConditions,
@@ -402,10 +403,14 @@ export async function enrichScopeWithOutcomes(
   if (conditions.length === 0) return scope;
   const now = args.now ?? new Date();
   const namespace = outcomesNamespace(scope);
+  // `{ subject: true }` targets resolve to the run's subject, read from the
+  // scope (seeded at run start, updated by `set_subject`), so every caller
+  // (run start, resume, gate, wait_until, explain) gets it without threading.
+  const subject = subjectFromScope(scope);
 
   if (!outcomeDeps) {
     for (const body of conditions) {
-      namespace[outcomeConditionKey(body)] = {
+      namespace[outcomeConditionKey(body, { subject })] = {
         outcomeId: body.id,
         label: body.id,
         evaluatedAt: now.toISOString(),
@@ -439,6 +444,7 @@ export async function enrichScopeWithOutcomes(
     reader,
     entityResolverFor,
     logger,
+    subject,
     now,
   });
   Object.assign(namespace, snapshots);

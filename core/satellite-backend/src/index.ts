@@ -36,10 +36,9 @@ import {
   type EntityHandle,
 } from "@checkstack/automation-backend";
 import {
-  SATELLITE_CONNECTION_ENTITY_KIND,
   createSatelliteConnectionRead,
   satelliteChangeToPayload,
-  satelliteConnectionStateSchema,
+  satelliteConnectionEntity,
   type SatelliteConnectionState,
 } from "./entity";
 import { satelliteTriggers } from "./automations";
@@ -160,8 +159,7 @@ export default createBackendPlugin({
         // monitor wired in afterPluginsReady.
         const satelliteEntityHandle: EntityHandle<SatelliteConnectionState> =
           entity.defineEntity({
-          kind: SATELLITE_CONNECTION_ENTITY_KIND,
-          state: satelliteConnectionStateSchema,
+          ...satelliteConnectionEntity,
           read: createSatelliteConnectionRead(service),
           triggers: satelliteTriggers,
           toPayload: satelliteChangeToPayload,

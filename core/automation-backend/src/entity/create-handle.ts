@@ -287,6 +287,7 @@ export function createEntityHandle<TState extends Record<string, unknown>>(
 
   return {
     kind,
+    state: schema,
 
     async mutate(input: MutateInput<TState>): Promise<TState> {
       const { id, opts, apply } = input;

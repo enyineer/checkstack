@@ -232,7 +232,7 @@ export default createBackendPlugin({
           // index.ts/router.ts only consume the already-registered list).
           assertMigrationChainFromV1({
             version: s.configVersion,
-            migrations: s.migrations ?? [],
+            migrations: s.migrations?.steps ?? [],
           });
         } catch (error) {
           const message =

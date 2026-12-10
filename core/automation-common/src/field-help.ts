@@ -244,6 +244,12 @@ export const AUTOMATION_FIELD_HELP = {
   "action.stop": {
     summary: "End the run on purpose, optionally marking it as an error.",
   },
+  "action.setSubject": {
+    summary: "Make the run about systems, for conditions on this run's system.",
+    details:
+      "From an earlier step's output: the systems its schema marks as system references (for example the systems of an incident) become this run's systems. Or list system ids, templates allowed. Replace swaps the run's systems; Add keeps the current ones too.",
+    example: "{{ artifacts.open_incident.incident }}",
+  },
   "action.waitForTrigger": {
     summary: "Pause until another event arrives, or a timeout passes.",
     details:

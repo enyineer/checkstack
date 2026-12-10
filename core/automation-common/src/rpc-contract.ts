@@ -60,6 +60,7 @@ import {
 import { emitsSignal } from "@checkstack/signal-common";
 import { AUTOMATION_DEFINITION_CHANGED } from "./signals";
 import { automationAiTools } from "./ai-tools";
+import { runRetentionSettings } from "./retention-settings";
 
 /**
  * Automation RPC contract. Mirrors the integration-common pattern: each
@@ -835,6 +836,11 @@ export const automationContract = {
           .optional(),
       }),
     ),
+
+  // ─── Settings ──────────────────────────────────────────────────────────
+
+  // The run-retention get / update procedures come from `runRetentionSettings`.
+  ...runRetentionSettings.procedures,
 };
 
 export type AutomationContract = typeof automationContract;

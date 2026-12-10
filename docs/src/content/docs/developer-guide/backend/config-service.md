@@ -45,7 +45,7 @@ Every call names the stored config by `id` and passes the `Versioned` that owns 
 
 ```typescript
 import { coreServices } from "@checkstack/backend-api";
-import { Versioned } from "@checkstack/common";
+import { Versioned, migrationChain } from "@checkstack/common";
 import { z } from "zod";
 
 const activeQueueConfig = new Versioned({
@@ -132,14 +132,12 @@ The `Versioned` carries the migrations (see [Versioned configurations](/checksta
 const githubStrategyConfig = new Versioned({
   version: 2,
   schema: schemaV2,
-  migrations: [
-    {
-      fromVersion: 1,
-      toVersion: 2,
-      description: "add newField",
-      migrate: (data: V1) => ({ ...data, newField: "default" }),
-    },
-  ],
+  migrations: migrationChain<V1>().step({
+    fromVersion: 1,
+    toVersion: 2,
+    description: "add newField",
+    migrate: (data) => ({ ...data, newField: "default" }),
+  }),
 });
 ```
 

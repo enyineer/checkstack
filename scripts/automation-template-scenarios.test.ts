@@ -25,18 +25,18 @@ import {
 } from "../core/automation-common/src/index.ts";
 
 import { createActionRegistry } from "../core/automation-backend/src/action-registry.ts";
+import { createArtifactTypeRegistry } from "../core/automation-backend/src/artifact-type-registry.ts";
 import {
   defineArtifactType,
-  type ActionDefinition,
+  defineAction,
+  type DefinedAction,
+  type ArtifactTypeDefinition,
 } from "../core/automation-backend/src/action-types.ts";
 import type { AutomationStore } from "../core/automation-backend/src/automation-store.ts";
 import { createTriggerRegistry } from "../core/automation-backend/src/trigger-registry.ts";
 import { createChangeDeriverRegistry } from "../core/automation-backend/src/entity/change-derivers.ts";
-import {
-  deriveEntityTriggerEvents,
-  toTriggerDefinition,
-  type AnyEntityTriggerSpec,
-} from "../core/automation-backend/src/entity/entity-triggers.ts";
+import { toTriggerDefinition } from "../core/automation-backend/src/entity/entity-triggers.ts";
+import { entityChangeRegistration } from "../core/automation-backend/src/entity/entity-change-registration.ts";
 import { createOutcomeRegistry } from "../core/automation-backend/src/outcomes/outcome-registry.ts";
 import { compileOutcomes } from "../core/automation-backend/src/outcomes/outcome-compiler.ts";
 import {
@@ -55,11 +55,20 @@ import type { LoadedAutomation } from "../core/automation-backend/src/dispatch/t
 import type { AutomationHealthState } from "../core/automation-backend/src/health-state-provider.ts";
 
 import { registerHealthOutcomes } from "../core/healthcheck-backend/src/automation-outcomes.ts";
-import { healthChangeToPayload } from "../core/healthcheck-backend/src/health-entity.ts";
+import {
+  healthChangeToPayload,
+  healthEntity,
+} from "../core/healthcheck-backend/src/health-entity.ts";
 import { registerIncidentOutcomes } from "../core/incident-backend/src/automation-outcomes.ts";
-import { incidentChangeToPayload } from "../core/incident-backend/src/incident-entity.ts";
+import {
+  incidentChangeToPayload,
+  incidentEntity,
+} from "../core/incident-backend/src/incident-entity.ts";
 import { registerMaintenanceOutcomes } from "../core/maintenance-backend/src/automation-outcomes.ts";
-import { maintenanceChangeToPayload } from "../core/maintenance-backend/src/entity.ts";
+import {
+  maintenanceChangeToPayload,
+  maintenanceEntity,
+} from "../core/maintenance-backend/src/entity.ts";
 import { maintenanceTriggers } from "../core/maintenance-backend/src/automations.ts";
 import { registerSloOutcomes } from "../core/slo-backend/src/automation-outcomes.ts";
 
@@ -331,9 +340,15 @@ function standInActions({
 }: {
   calls: ActionCall[];
   answers: ActionAnswers;
-}): Array<{ pluginId: string; action: ActionDefinition<unknown, unknown> }> {
+}): Array<{
+  pluginId: string;
+  action: DefinedAction;
+  artifactType?: ArtifactTypeDefinition;
+}> {
+  // A loose object schema: the engine validates every produced artifact, and
+  // the stand-ins return only the fields the templates read.
   const artifact = (id: string) =>
-    defineArtifactType({ id, label: id, schema: z.unknown() });
+    defineArtifactType({ id, label: id, schema: z.object({}).passthrough() });
   const standIn = ({
     pluginId,
     id,
@@ -344,24 +359,28 @@ function standInActions({
     id: string;
     produces?: string;
     result?: (config: Record<string, unknown>) => Record<string, unknown>;
-  }) => ({
-    pluginId,
-    action: {
-      id,
-      label: id,
-      config: looseConfig,
-      ...(produces ? { produces: artifact(produces) } : {}),
-      execute: async (ctx) => {
-        const config = ctx.config as Record<string, unknown>;
-        calls.push({
-          action: `${pluginId}.${id}`,
-          config,
-          contextKey: ctx.contextKey,
-        });
-        return { success: true, artifact: result?.(config) };
-      },
-    } as ActionDefinition<unknown, unknown>,
-  });
+  }) => {
+    const artifactType = produces ? artifact(produces) : undefined;
+    return {
+      pluginId,
+      artifactType,
+      action: defineAction({
+        id,
+        label: id,
+        config: looseConfig,
+        produces: artifactType,
+        execute: async (ctx) => {
+          const config = ctx.config;
+          calls.push({
+            action: `${pluginId}.${id}`,
+            config,
+            contextKey: ctx.contextKey,
+          });
+          return { success: true, artifact: result?.(config) };
+        },
+      }),
+    };
+  };
   let incidents = 0;
   let windows = 0;
   return [
@@ -464,9 +483,6 @@ function storeOf(automations: LoadedAutomation[]): AutomationStore {
 }
 
 /** Entity-driven triggers of the maintenance plugin (wait_for_trigger). */
-const ENTITY_TRIGGERS: Array<{ pluginId: string; kind: string; triggers: AnyEntityTriggerSpec[] }> = [
-  { pluginId: "maintenance", kind: "maintenance", triggers: maintenanceTriggers },
-];
 
 function scenario(template: AutomationTemplateInput) {
   const world = createWorld();
@@ -486,37 +502,49 @@ function scenario(template: AutomationTemplateInput) {
     changeDerivers,
     logger: { debug: noop, info: noop, warn: noop, error: noop } as never,
   });
-  // What each plugin's `defineEntity` registers: its trigger derivers and
-  // the domain payload mapper.
-  for (const { pluginId, kind, triggers: specs } of ENTITY_TRIGGERS) {
-    for (const spec of specs) triggers.register(toTriggerDefinition(spec), { pluginId });
-    changeDerivers.register({
-      kind,
-      derive: (changed) =>
-        deriveEntityTriggerEvents({ pluginId, triggers: specs, changed }),
-    });
+  // What each plugin's `defineEntity` registers: its triggers, their
+  // validated payload builders and the kind's domain payload mapper.
+  for (const trigger of maintenanceTriggers) {
+    triggers.register(toTriggerDefinition(trigger), { pluginId: "maintenance" });
   }
-  changeDerivers.register({ kind: "health", derive: () => [], toPayload: healthChangeToPayload });
-  changeDerivers.register({
-    kind: "incident",
-    derive: () => [],
-    toPayload: incidentChangeToPayload,
-  });
-  changeDerivers.register({
-    kind: "maintenance",
-    derive: () => [],
-    toPayload: maintenanceChangeToPayload,
-  });
+  changeDerivers.register(
+    entityChangeRegistration({
+      pluginId: "maintenance",
+      entity: maintenanceEntity,
+      triggers: maintenanceTriggers,
+      toPayload: maintenanceChangeToPayload,
+    }),
+  );
+  changeDerivers.register(
+    entityChangeRegistration({
+      pluginId: "healthcheck",
+      entity: healthEntity,
+      triggers: [],
+      toPayload: healthChangeToPayload,
+    }),
+  );
+  changeDerivers.register(
+    entityChangeRegistration({
+      pluginId: "incident",
+      entity: incidentEntity,
+      triggers: [],
+      toPayload: incidentChangeToPayload,
+    }),
+  );
 
   const calls: ActionCall[] = [];
   const answers: ActionAnswers = { aiFatal: true, jiraTicketFound: false };
   const actions = createActionRegistry();
-  for (const { pluginId, action } of standInActions({ calls, answers })) {
+  const artifactTypes = createArtifactTypeRegistry();
+  for (const { pluginId, action, artifactType } of standInActions({ calls, answers })) {
     actions.register(action, { pluginId });
+    // Register what each stand-in produces, like the real plugin does.
+    if (artifactType) artifactTypes.register(artifactType, { pluginId });
   }
 
   const harness = makeDispatchDeps({
     actions,
+    artifactTypes,
     triggers,
     withConcurrencyLock: true,
     entityResolverFor: (kind) => world.read(kind),

@@ -1,6 +1,6 @@
 import mysql from "mysql2/promise";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -26,6 +26,7 @@ import {
   MAX_IDENTIFIER_CHARS,
   MAX_CREDENTIAL_CHARS,
   MAX_PEM_CHARS,
+  migrationChain,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -34,10 +35,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  MysqlTransportClient,
-  SqlQueryRequest,
-  SqlQueryResult,
+import {
+  mysqlTransportPlugin,
+  type MysqlTransportClient,
+  type SqlQueryRequest,
+  type SqlQueryResult,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -276,13 +278,14 @@ const defaultDbClient: DbClient = {
 // STRATEGY
 // ============================================================================
 
-export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
+export class MysqlHealthCheckStrategy extends HealthCheckStrategyBase<
   MysqlConfig,
   MysqlTransportClient,
   MysqlResult,
   typeof mysqlAggregatedFields
 > {
   id = "mysql";
+  transport = mysqlTransportPlugin;
   label = "MySQL health check";
   description = "MySQL database connectivity and query health check";
   category = StrategyCategory.DATABASE;
@@ -290,33 +293,32 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
   private dbClient: DbClient;
 
   constructor(dbClient: DbClient = defaultDbClient) {
+    super();
     this.dbClient = dbClient;
   }
 
   config: Versioned<MysqlConfig> = new Versioned({
     version: 2,
     schema: mysqlConfigSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof mysqlConfigSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no config changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   result: Versioned<MysqlResult> = new Versioned({
     version: 2,
     schema: mysqlResultSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof mysqlResultSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -349,12 +351,10 @@ export class MysqlHealthCheckStrategy implements HealthCheckStrategy<
     return { avgConnectionTime, maxConnectionTime, successRate, errorCount };
   }
 
-  async createClient(
-    config: MysqlConfigInput,
+  protected async connect(
+    validatedConfig: MysqlConfig,
     options?: HealthCheckClientOptions,
   ): Promise<ConnectedClient<MysqlTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: the connection fields are templatable strings, so their
     // presence cannot be checked at store time. The executor has already
     // rendered `{{ environment.* }}`; reject a render that collapsed to empty so

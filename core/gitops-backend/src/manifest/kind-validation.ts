@@ -51,10 +51,7 @@ export async function runKindValidation({
 
   if (definition.validate) {
     try {
-      const found = await definition.validate({
-        entity: entity as EntityEnvelope & { spec: never },
-        existingEntityId,
-      });
+      const found = await definition.validate({ entity, existingEntityId });
       for (const issue of found) issues.push(qualify({ prefix: "spec", issue }));
     } catch (error) {
       issues.push({
@@ -64,7 +61,7 @@ export async function runKindValidation({
     }
   }
 
-  const spec = (entity.spec ?? {}) as Record<string, unknown>;
+  const spec = entity.spec ?? {};
   for (const extension of kindRegistry.getExtensions({
     apiVersion: entity.apiVersion,
     kind: entity.kind,

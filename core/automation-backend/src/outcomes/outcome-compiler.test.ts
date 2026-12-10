@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
+import { entityKind } from "@checkstack/common";
 
 import { createTriggerRegistry } from "../trigger-registry";
 import { createChangeDeriverRegistry } from "../entity/change-derivers";
@@ -14,6 +15,7 @@ import {
 } from "../dispatch/outcome-test-fixtures";
 import type { EventOutcomeSpec } from "./outcome-types";
 import { z } from "zod";
+import { defineTrigger } from "../action-types";
 
 const noop = () => {};
 const logger = { debug: noop, info: noop, warn: noop, error: noop } as never;
@@ -23,7 +25,7 @@ const incidentOpened: EventOutcomeSpec = {
   shape: "event",
   domain: "incident",
   label: "Incident opened",
-  entityKind: "incident",
+  entityKind: entityKind("incident"),
   targetDimensions: ["systems", "groups"],
   matches: ({ changed }) => changed.prev === null,
   anchor: () => ({ systemIds: ["s1"] }),
@@ -55,7 +57,7 @@ describe("compileOutcomes", () => {
     expect(trigger?.configJsonSchema).toMatchObject({ type: "object" });
     expect(trigger?.outcome).toEqual({
       domain: "health",
-      entityKind: "health",
+      entityKind: entityKind("health"),
       shape: "state",
       targetDimensions: ["systems", "groups", "environments", "teams"],
       conditionLabel: "System is unhealthy",
@@ -140,13 +142,13 @@ describe("compileOutcomes", () => {
     outcomes.register(healthOutcome(), { pluginId: "healthcheck" });
     const triggers = createTriggerRegistry();
     triggers.register(
-      {
+      defineTrigger({
         id: "system_becomes_unhealthy",
         label: "Plain",
         description: "Plain",
         payloadSchema: z.object({}),
         setup: makeEntityDrivenTriggerSetup(),
-      },
+      }),
       { pluginId: "healthcheck" },
     );
     const result = compileOutcomes({
@@ -164,13 +166,13 @@ describe("compileOutcomes", () => {
 describe("collectOutcomeTriggerIssues", () => {
   const { triggers } = compiled();
   triggers.register(
-    {
+    defineTrigger({
       id: "plain",
       label: "Plain",
       description: "Plain",
       payloadSchema: z.object({}),
       setup: makeEntityDrivenTriggerSetup(),
-    },
+    }),
     { pluginId: "test" },
   );
   const issuesFor = (trigger: Record<string, unknown>) =>

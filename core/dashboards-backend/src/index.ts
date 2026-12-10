@@ -29,14 +29,14 @@ import {
   dashboardsContract,
   dashboardsRoutes,
   pluginMetadata,
-  type DataSourceQuery } from "@checkstack/dashboards-common";
-import type { z } from "zod";
+} from "@checkstack/dashboards-common";
 import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
 import { DashboardService } from "./service";
 import {
   CORE_HOME_WIDGETS,
   createBuildingBlocksRegistry,
   dashboardBlockExtensionPoint,
+  eraseDataSourceBlock,
 } from "./building-blocks";
 import { createGetBuildingBlocksTool } from "./ai/building-blocks-tool";
 import { createDashboardsProposeTool } from "./ai/propose-tool";
@@ -48,7 +48,6 @@ import { filterDashboardsForCaller } from "./read-access";
 import {
   createSnapshotReaderRegistry,
   createWidgetSnapshotReaderRegistry,
-  type DashboardSnapshotReader,
 } from "./snapshots";
 import {
   CORE_WIDGET_WALL_NOTES,
@@ -86,20 +85,10 @@ export default createBackendPlugin({
     env.registerExtensionPoint(dashboardBlockExtensionPoint, () => ({
       register: (block) => {
         if ("dataSourceId" in block) {
-          const { snapshot, ...spec } = block;
-          buildingBlocks.registerDataSource({
-            ...spec,
-            // Erase the query type: the registry validates any stored query.
-            querySchema: spec.querySchema as z.ZodType<DataSourceQuery>,
-            requiredFields: [...spec.requiredFields],
-          });
-          // Erase the query type: the wall view parses each query with the
-          // data source spec's own schema before calling the reader.
-          if (snapshot) {
-            snapshotReaders.register({
-              dataSourceId: spec.dataSourceId,
-              reader: snapshot as unknown as DashboardSnapshotReader,
-            });
+          const { spec, reader } = eraseDataSourceBlock(block);
+          buildingBlocks.registerDataSource(spec);
+          if (reader) {
+            snapshotReaders.register({ dataSourceId: spec.dataSourceId, reader });
           }
           return;
         }

@@ -1,6 +1,6 @@
 ---
 title: "Targets and outcomes"
-description: "Start an automation when something happens to a set of systems, choose each, first or all, and suppress noise with outcome conditions."
+description: "Start an automation when something happens to a set of systems, choose each, first or all, and check this run's system with outcome conditions."
 ---
 
 An outcome trigger starts an automation when something happens to the systems you care about, for example "any system in group Payments becomes unhealthy for 5 minutes". You pick the outcome, a target (the systems it is about) and a behaviour. You do not write a filter expression. This guide shows how targets resolve, how each behaviour fires, how to add outcome conditions, and how to find out why an automation did or did not fire.
@@ -31,7 +31,7 @@ conditions:
       outcome:
         id: maintenance.maintenance_starts
         target:
-          groups: [grp_payments]
+          subject: true
 actions:
   - id: open_incident
     action: incident.create
@@ -70,8 +70,50 @@ Ids are the ids the target picker stores. You never need to type them in the edi
 
 An outcome condition checks a state, such as **System is in maintenance**, over a target when the automation runs. It passes when the state holds for any member (`match: any`, the default) or every member (`match: all`). Wrap it in `not` to suppress noise, as in the example above. Conditions over outcomes that know since when they hold may take a `for`.
 
-> [!NOTE]
-> An outcome condition reads its own fixed target, not the member the run is about. In the example above, a maintenance window on ANY payments system skips the run, also for another system that went down. To skip only the system that changed, use the per-system condition `!health.system.in_maintenance` instead; the auto-incident templates do this.
+## Check this run's system
+
+Most conditions are about the system the run is about, not a fixed list. Pick **This run's system**, the first choice in a condition's target picker, and the condition reads "This run's system is in maintenance". In YAML it is `target: { subject: true }`. Prefer it over hard-coded systems: in the example above, a maintenance window on one payments system skips only that system's runs, never a run for a neighbour in the same group.
+
+Every run has a subject, the set of systems it is about:
+
+- An outcome trigger makes the run about the member it fired for (the systems an incident or maintenance window affects, for outcomes about those).
+- A trigger whose event names a system makes the run about that system. The trigger list in the editor and `automation.listCapabilities` show this as `providesSubject: one`, `many` or `none`.
+- A **Set this run's system** step (`set_subject`) sets it later in the run, for example after a Jira-triggered run opens an incident:
+
+```yaml
+triggers:
+  - event: jira.issue_created
+actions:
+  - id: mirror
+    action: incident.create
+    config:
+      title: "{{ trigger.payload.summary }}"
+      systemIds: ["{{ trigger.payload.systemId }}"]
+  - set_subject:
+      from: "{{ artifacts.mirror.incident }}"
+  - condition:
+      not:
+        outcome:
+          id: maintenance.maintenance_starts
+          target: { subject: true }
+          ifNoSubject: stop
+```
+
+`from` names an earlier step's output; the systems its type marks as system references become the run's systems. Use `systems: [...]` (templates allowed) for a list of ids, and `mode: add` to keep the current systems too.
+
+A subject target combines with **Environments** (a scope) and **Exclude**, not with systems, groups or teams. Triggers cannot use it: the trigger decides what the run is about. When a run is about several systems, `match: any` (the default) passes when any of them holds and `match: all` when all of them do; the editor then says "any of this run's systems" or "all of this run's systems". Templates read the subject as `subject.systems` and `subject.system` (the first one).
+
+### When the run has no system
+
+A run whose trigger is not about a system has an empty subject. A condition on this run's system then never passes silently; set **If the run has no system** (`ifNoSubject`):
+
+| Setting | The condition |
+| --- | --- |
+| `fail` (default) | Is false. Inside `not`, the `not` is true. |
+| `pass` | Is true. |
+| `stop` | Stops the run there, without an error. As a top-level condition, the run does not start. |
+
+A `wait_until` on such a condition keeps waiting until a `set_subject` step gives the run a system. **Explain run** shows "This run has no system". When no trigger of the automation provides a subject and no `set_subject` step runs before the condition, saving warns you, and the editor shows **This run's system** disabled with the reason.
 
 ## Start from a template
 
@@ -82,4 +124,4 @@ The templates on the **Templates** tab of the Automations page are built on outc
 - **Check event** on the automation walks each outcome trigger step by step: target, outcome edge, behaviour, filter and conditions. It names the reason a member is in the target ("In group Payments") or is not ("Excluded by exclude.systems"), shows the before and after state, and for `first` / `all` shows how many members hold and whether the latch is armed. Pick a member to build a realistic change from its current state and last recorded transition.
 - **Explain run** shows the same steps for a run that happened.
 
-The assistant can do all of this too: it lists outcomes with `automation.listCapabilities`, previews a target with `automation.previewTarget` and proposes the automation for you to confirm.
+The assistant can do all of this too: it lists outcomes with `automation.listCapabilities`, previews a target with `automation.previewTarget` (with an example run, a subject target previews that run's systems) and proposes the automation for you to confirm.

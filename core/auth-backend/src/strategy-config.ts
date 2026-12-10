@@ -17,8 +17,6 @@ export function authStrategyConfig({
   return new Versioned({
     version: strategy.configVersion,
     schema: strategy.configSchema,
-    migrations: strategy.migrations as
-      | ConstructorParameters<typeof Versioned>[0]["migrations"]
-      | undefined,
+    migrations: strategy.migrations,
   });
 }

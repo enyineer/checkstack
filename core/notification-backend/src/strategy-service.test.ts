@@ -73,11 +73,11 @@ const testUserConfig = new Versioned({
 });
 
 function createMockRegistry(): NotificationStrategyRegistry & {
-  strategies: Map<string, RegisteredNotificationStrategy<unknown, unknown>>;
+  strategies: Map<string, RegisteredNotificationStrategy>;
 } {
   const strategies = new Map<
     string,
-    RegisteredNotificationStrategy<unknown, unknown>
+    RegisteredNotificationStrategy
   >();
 
   // Add test strategy
@@ -90,8 +90,9 @@ function createMockRegistry(): NotificationStrategyRegistry & {
     description: "Send emails via SMTP",
     contactResolution: { type: "auth-email" },
     config: testStrategyConfig,
+    definition: {},
     send: async () => ({ success: true }),
-  } as RegisteredNotificationStrategy<unknown, unknown>);
+  } satisfies RegisteredNotificationStrategy);
 
   strategies.set("test-plugin.sms", {
     id: "sms",
@@ -103,8 +104,9 @@ function createMockRegistry(): NotificationStrategyRegistry & {
     contactResolution: { type: "user-config", field: "phoneNumber" },
     config: testStrategyConfig,
     userConfig: testUserConfig,
+    definition: {},
     send: async () => ({ success: true }),
-  } as RegisteredNotificationStrategy<unknown, unknown>);
+  } satisfies RegisteredNotificationStrategy);
 
   return {
     strategies,
@@ -123,13 +125,19 @@ describe("StrategyService", () => {
   let registry: ReturnType<typeof createMockRegistry>;
   let strategyService: StrategyService;
 
+  /** The registered strategy the typed config accessors take. */
+  const strategyRef = (id: string): RegisteredNotificationStrategy => {
+    const strategy = registry.strategies.get(id);
+    if (!strategy) throw new Error(`test strategy ${id} missing`);
+    return strategy;
+  };
+
   beforeEach(() => {
     configService = createMockConfigService();
     registry = createMockRegistry();
     strategyService = createStrategyService({
       db: mockDb,
       configService,
-      strategyRegistry: registry,
     });
   });
 
@@ -390,9 +398,7 @@ describe("StrategyService", () => {
 
   describe("getStrategyConfig", () => {
     it("returns undefined when nothing is stored and the schema requires fields", async () => {
-      const config = await strategyService.getStrategyConfig(
-        "test-plugin.smtp"
-      );
+      const config = await strategyService.getStrategyConfig({ strategy: strategyRef("test-plugin.smtp") });
       expect(config).toBeUndefined();
     });
 
@@ -410,23 +416,20 @@ describe("StrategyService", () => {
           version: 1,
           schema: z.object({ username: z.string().default("Checkstack") }),
         }),
+        definition: {},
         send: async () => ({ success: true }),
-      } as RegisteredNotificationStrategy<unknown, unknown>);
+      } satisfies RegisteredNotificationStrategy);
 
-      const config = await strategyService.getStrategyConfig(
-        "test-plugin.discord"
-      );
+      const config = await strategyService.getStrategyConfig({ strategy: strategyRef("test-plugin.discord") });
       expect(config).toEqual({ username: "Checkstack" });
     });
 
     it("prefers the stored config over schema defaults", async () => {
-      await strategyService.setStrategyConfig("test-plugin.smtp", {
+      await strategyService.setStrategyConfig({ strategy: strategyRef("test-plugin.smtp"), config: {
         smtpHost: "mail.example.com",
         smtpPort: 587,
-      });
-      const config = await strategyService.getStrategyConfig(
-        "test-plugin.smtp"
-      );
+      } });
+      const config = await strategyService.getStrategyConfig({ strategy: strategyRef("test-plugin.smtp") });
       expect(config).toEqual({ smtpHost: "mail.example.com", smtpPort: 587 });
     });
   });
@@ -434,16 +437,14 @@ describe("StrategyService", () => {
   describe("deleteStrategyConfig", () => {
     it("deletes admin config for a strategy", async () => {
       // Set config first
-      await strategyService.setStrategyConfig("test-plugin.smtp", {
+      await strategyService.setStrategyConfig({ strategy: strategyRef("test-plugin.smtp"), config: {
         smtpHost: "mail.example.com",
         smtpPort: 587,
-      });
+      } });
 
       await strategyService.deleteStrategyConfig("test-plugin.smtp");
 
-      const config = await strategyService.getStrategyConfig(
-        "test-plugin.smtp"
-      );
+      const config = await strategyService.getStrategyConfig({ strategy: strategyRef("test-plugin.smtp") });
       expect(config).toBeUndefined();
     });
   });
@@ -454,17 +455,15 @@ describe("StrategyService", () => {
       await strategyService.setStrategyMeta("test-plugin.smtp", {
         enabled: true,
       });
-      await strategyService.setStrategyConfig("test-plugin.smtp", {
+      await strategyService.setStrategyConfig({ strategy: strategyRef("test-plugin.smtp"), config: {
         smtpHost: "mail.example.com",
         smtpPort: 587,
-      });
+      } });
 
       await strategyService.deleteAllStrategyConfigs("test-plugin.smtp");
 
       const meta = await strategyService.getStrategyMeta("test-plugin.smtp");
-      const config = await strategyService.getStrategyConfig(
-        "test-plugin.smtp"
-      );
+      const config = await strategyService.getStrategyConfig({ strategy: strategyRef("test-plugin.smtp") });
 
       expect(meta.enabled).toBe(false); // Default when not found
       expect(config).toBeUndefined();

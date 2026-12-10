@@ -15,8 +15,10 @@ import {
   healthResultNumber,
   healthResultString,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { RconTransportClient } from "@checkstack/healthcheck-rcon-common";
+import {
+  rconTransportPlugin,
+  type RconTransportClient,
+} from "@checkstack/healthcheck-rcon-common";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -114,14 +116,14 @@ export class SourceStatusCollector implements CollectorStrategy<
   RconTransportClient,
   SourceStatusConfig,
   SourceStatusResult,
-  SourceStatusAggregatedResult
+  typeof sourceStatusAggregatedFields
 > {
   id = "source-status";
   label = "Source server status";
   description =
     "Get server status from Source engine games (CS:GO, CS2, etc.) via RCON";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [rconTransportPlugin];
   allowMultiple = false;
 
   config = new Versioned({ version: 1, schema: sourceStatusConfigSchema });

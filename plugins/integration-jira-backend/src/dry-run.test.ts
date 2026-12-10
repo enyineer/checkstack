@@ -16,6 +16,7 @@ const writes = {
   updateConnection: mock(async () => undefined),
   deleteConnection: mock(async () => false),
   getConnectionWithCredentials: mock(async () => undefined),
+  getConnectionForProvider: mock(async () => undefined),
 };
 
 function ctx({
@@ -76,6 +77,7 @@ async function withNoNetwork<T>(fn: () => Promise<T>): Promise<T> {
     expect(writes.updateConnection).not.toHaveBeenCalled();
     expect(writes.deleteConnection).not.toHaveBeenCalled();
     expect(writes.getConnectionWithCredentials).not.toHaveBeenCalled();
+    expect(writes.getConnectionForProvider).not.toHaveBeenCalled();
     return result;
   } finally {
     globalThis.fetch = original;
@@ -176,7 +178,14 @@ describe("jira.transition_issue dryRun", () => {
 
   it("takes the key from the upstream issue artifact", async () => {
     const result = await action("transition_issue").dryRun({
-      ...ctx({ consumedArtifacts: { issue: { issueKey: "OPS-7" } } }),
+      ...ctx({ consumedArtifacts: {
+          issue: {
+            issueKey: "OPS-7",
+            projectKey: "OPS",
+            issueUrl: "https://example.atlassian.net/browse/OPS-7",
+            id: "10007",
+          },
+        } }),
       config: { ...config, issueKey: undefined },
     });
     expect(result.success).toBe(true);

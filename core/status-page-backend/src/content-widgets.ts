@@ -13,9 +13,10 @@ import {
   DividerConfigSchema,
   DividerDtoSchema,
 } from "@checkstack/status-page-common";
-import type {
-  WidgetTypeDefinition,
-  WidgetTypeRegistry,
+import {
+  defineWidgetType,
+  type WidgetTypeRegistration,
+  type WidgetTypeRegistry,
 } from "./widget-registry";
 
 /**
@@ -25,7 +26,7 @@ import type {
  * contributed by their OWNING plugins via `statusWidgetTypeExtensionPoint`, so
  * this package never depends on catalog/healthcheck/incident/maintenance.
  */
-function staticWidget({
+function staticWidget<TDto, TConfig extends TDto>({
   id,
   label,
   description,
@@ -35,28 +36,26 @@ function staticWidget({
   id: string;
   label: string;
   description: string;
-  configSchema: z.ZodType;
-  dtoSchema: WidgetTypeDefinition["dtoSchema"];
-}): WidgetTypeDefinition {
-  const versioned = new Versioned({ version: 1, schema: configSchema });
-  return {
+  configSchema: z.ZodType<TConfig>;
+  /** A content widget's config IS its public DTO, so it must fit this schema. */
+  dtoSchema: z.ZodType<TDto>;
+}): WidgetTypeRegistration {
+  return defineWidgetType({
     id,
     label,
     description,
     category: "Content",
     binding: "none",
-    config: versioned,
+    config: new Versioned({ version: 1, schema: configSchema }),
     dtoSchema,
     boundResources: () => [],
-    async resolvePublic({ config }) {
-      return dtoSchema.parse(await versioned.parseAssumingV1(config));
-    },
-  };
+    resolvePublic: async ({ config }) => config,
+  });
 }
 
 /** Register the content widgets the platform owns directly. */
 export function registerContentWidgets(registry: WidgetTypeRegistry): void {
-  const widgets: WidgetTypeDefinition[] = [
+  const widgets: WidgetTypeRegistration[] = [
     staticWidget({
       id: "text",
       label: "Text",

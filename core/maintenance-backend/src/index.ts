@@ -64,13 +64,13 @@ import { createMaintenanceCache } from "./cache";
 import {
   createMaintenanceActions,
   maintenanceArtifactType,
+  clearedWindowsArtifactType,
   maintenanceTriggers,
 } from "./automations";
 import {
-  MAINTENANCE_ENTITY_KIND,
   createMaintenanceEntityRead,
   maintenanceChangeToPayload,
-  maintenanceEntityStateSchema,
+  maintenanceEntity,
   type MaintenanceEntityState,
 } from "./entity";
 import { statusTransitionJob } from "./jobs";
@@ -162,9 +162,11 @@ export default createBackendPlugin({
         // init onward).
         const entity = env.getExtensionPoint(entityExtensionPoint);
 
-        env
-          .getExtensionPoint(automationArtifactTypeExtensionPoint)
-          .register(maintenanceArtifactType);
+        const artifactTypes = env.getExtensionPoint(
+          automationArtifactTypeExtensionPoint,
+        );
+        artifactTypes.register(maintenanceArtifactType);
+        artifactTypes.register(clearedWindowsArtifactType);
 
         // Declare the notification subscription specs this plugin owns (the
         // platform persists them once every target is registered).
@@ -192,9 +194,8 @@ export default createBackendPlugin({
 
         const maintenanceService = new MaintenanceService(typedDb);
         const maintenanceEntityHandle: EntityHandle<MaintenanceEntityState> =
-          entity.defineEntity<MaintenanceEntityState>({
-            kind: MAINTENANCE_ENTITY_KIND,
-            state: maintenanceEntityStateSchema,
+          entity.defineEntity({
+            ...maintenanceEntity,
             read: (ids) => createMaintenanceEntityRead(maintenanceService)(ids),
             triggers: maintenanceTriggers,
             toPayload: maintenanceChangeToPayload,

@@ -160,7 +160,7 @@ export function createInteractionsHandler(
 
     const meta = await strategyService.getStrategyMeta(qualifiedId);
     const strategyConfig = meta.enabled
-      ? await strategyService.getStrategyConfig(qualifiedId)
+      ? await strategyService.getStrategyConfig({ strategy })
       : undefined;
     if (!strategyConfig || !handler.isEnabled({ strategyConfig })) {
       return reject(404, "Not found");

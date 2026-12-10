@@ -135,6 +135,11 @@ describe("automation guidance", () => {
     expect(body).toContain("behavior all over a large or changing group");
     expect(body).toContain("only an environment");
     expect(body).toContain("without a target");
+    // This run's system: subject targets, set_subject, ifNoSubject.
+    expect(body).toContain("prefer target { subject: true } over hard-coded systems");
+    expect(body).toContain("set_subject");
+    expect(body).toContain("ifNoSubject");
+    expect(body).toContain("providesSubject");
     expect(shoutedWords(body)).toEqual([]);
   });
 });

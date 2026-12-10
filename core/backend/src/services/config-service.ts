@@ -285,19 +285,18 @@ export class ConfigServiceImpl implements ConfigService {
       Record<string, unknown>
     >;
 
-    // Migrate the raw stored payload (the typed schema is applied afterwards)
-    const migrating = new Versioned<Record<string, unknown>>({
-      version: config.version,
-      schema: z.record(z.string(), z.unknown()),
-      migrations: config.migrations,
-    });
-    const migratedData = await migrating.parse(storedRecord);
+    // Migrate the raw stored payload (the typed schema is applied afterwards,
+    // once the secret fields are decrypted)
+    const migrated = await config.migrateRecord(storedRecord);
+    const migratedData = z
+      .record(z.string(), z.unknown())
+      .parse(migrated.data);
 
     // Decrypt secrets
     const decryptedData = this.decryptSecrets(config.schema, migratedData);
 
     // Auto-save if migrated
-    if (migrating.needsMigration(storedRecord)) {
+    if (config.needsMigration(storedRecord)) {
       await this.set({ id: configId, config, data: decryptedData as T });
     }
     return decryptedData;

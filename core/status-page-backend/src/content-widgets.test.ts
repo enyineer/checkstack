@@ -42,7 +42,10 @@ describe("registerContentWidgets", () => {
     for (const w of registered()) {
       expect(w.category).toBe("Content");
       expect(w.binding).toBe("none");
-      expect(w.boundResources({})).toEqual([]);
+      // A valid config for every content widget (the image needs its url).
+      expect(w.boundResources({ url: "https://example.com/logo.png" })).toEqual(
+        [],
+      );
       // content widgets never gate on bindings.
       expect(w.assertBindingsReadable).toBeUndefined();
     }

@@ -1,11 +1,26 @@
-import type { PluginMetadata, RegistryDefinition } from "@checkstack/common";
+import type {
+  RegistryDefinition,
+  TransportPluginRef,
+} from "@checkstack/common";
 import type { TransportClient } from "./transport-client";
 import type { Versioned } from "./config-versioning";
 import type { HealthCheckRunForAggregation } from "./health-check";
 import type {
   VersionedAggregated,
   AggregatedResultShape,
+  InferAggregatedResult,
 } from "./aggregated-result";
+
+/**
+ * The aggregate a collector folds runs into: inferred from its
+ * `aggregatedResult` fields, or a plain record for the erased registry form
+ * (`AggregatedResultShape`, an index signature), where the aggregate is stored
+ * JSON the platform hands back verbatim.
+ */
+export type CollectorAggregate<TFields extends AggregatedResultShape> =
+  string extends keyof TFields
+    ? Record<string, unknown>
+    : InferAggregatedResult<TFields>;
 
 /**
  * Result from a collector execution.
@@ -58,22 +73,31 @@ export interface CollectorConfigIssue {
  * collection capabilities. They receive a connected transport client and
  * produce typed results with chart metadata.
  *
+ * The generics tie every part of a collector together, so a mismatch is a
+ * compile error: `execute` returns `TResult` (the `result` schema's type),
+ * `mergeResult` folds `TResult` runs into the aggregate inferred from
+ * `aggregatedResult`'s fields, and `supportedPlugins` only accepts strategy
+ * plugins whose transport client is a `TClient`.
+ *
  * @template TClient - Transport client type (e.g., SshTransportClient)
  * @template TConfig - Collector configuration schema
  * @template TResult - Per-execution result type
- * @template TAggregated - Aggregated result for buckets
+ * @template TAggregatedFields - Aggregated field definitions of `aggregatedResult`
  */
 export interface CollectorStrategy<
   TClient extends TransportClient<unknown, unknown>,
   TConfig = unknown,
   TResult = Record<string, unknown>,
-  TAggregated = Record<string, unknown>,
+  TAggregatedFields extends AggregatedResultShape = AggregatedResultShape,
 > extends RegistryDefinition<TConfig> {
   /**
-   * PluginMetadata of transport strategies this collector supports.
-   * The registry uses this to match collectors to compatible strategies.
+   * The transport strategy plugins this collector runs inside, as
+   * {@link TransportPluginRef}s (`defineTransportPlugin`). Typed by the
+   * strategy's transport client, so listing a strategy whose client is not a
+   * `TClient` does not compile. The registry matches collectors to strategies
+   * by `pluginId`.
    */
-  supportedPlugins: PluginMetadata[];
+  supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>;
 
   /**
    * Whether multiple instances of this collector can be added to one config.
@@ -85,7 +109,7 @@ export interface CollectorStrategy<
   result: Versioned<TResult>;
 
   /** Aggregated result schema for bucket storage with merge function */
-  aggregatedResult: VersionedAggregated<AggregatedResultShape>;
+  aggregatedResult: VersionedAggregated<TAggregatedFields>;
 
   /**
    * Execute the collector using the provided transport client.
@@ -174,7 +198,7 @@ export interface CollectorStrategy<
    * @returns Updated aggregated result
    */
   mergeResult(
-    existing: TAggregated | undefined,
+    existing: CollectorAggregate<TAggregatedFields> | undefined,
     newRun: HealthCheckRunForAggregation<TResult>,
-  ): TAggregated;
+  ): CollectorAggregate<TAggregatedFields>;
 }

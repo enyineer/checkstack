@@ -58,8 +58,7 @@ import {
 } from "@checkstack/healthcheck-backend";
 import { evaluateAndNotifyDownstream } from "./notifications";
 import {
-  DEPENDENCY_EDGE_ENTITY_KIND,
-  DependencyEdgeStateSchema,
+  dependencyEdgeEntity,
   createDependencyEntityRead,
   dependencyChangeToPayload,
   type DependencyEdgeState,
@@ -160,9 +159,8 @@ export default createBackendPlugin({
         // apply to store-backed kinds).
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const dependencyEntity: EntityHandle<DependencyEdgeState> =
-          entityPoint.defineEntity<DependencyEdgeState>({
-          kind: DEPENDENCY_EDGE_ENTITY_KIND,
-          state: DependencyEdgeStateSchema,
+          entityPoint.defineEntity({
+          ...dependencyEdgeEntity,
           read: (ids) => createDependencyEntityRead(service)(ids),
           triggers: dependencyEntityTriggers,
           toPayload: dependencyChangeToPayload,

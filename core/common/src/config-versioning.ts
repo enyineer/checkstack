@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { extractErrorMessage } from "./error-utils";
-import type { Migration } from "./migration";
+import type { MigrationChain, MigrationStep } from "./migration";
 import { parseStoredConfig } from "./stored-config";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -52,8 +52,8 @@ export interface VersionedPluginRecord<T = unknown> extends VersionedRecord<T> {
 export interface AssertMigrationChainOptions {
   /** Target/current schema version the chain must reach. */
   version: number;
-  /** The ordered (or unordered) set of migrations covering the chain. */
-  migrations: Migration<unknown, unknown>[];
+  /** The ordered (or unordered) set of migration steps covering the chain. */
+  migrations: readonly Pick<MigrationStep, "fromVersion" | "toVersion">[];
 }
 
 /**
@@ -110,36 +110,6 @@ export function assertMigrationChainFromV1({
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Migration Builder
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-/**
- * Builder for creating type-safe migration chains.
- * Provides better type inference for each migration step.
- */
-export class MigrationBuilder<TCurrent> {
-  private migrations: Migration<unknown, unknown>[] = [];
-
-  /**
-   * Add a migration to the chain.
-   * Returns a new builder with updated type for the next migration.
-   */
-  addMigration<TNext>(
-    migration: Migration<TCurrent, TNext>
-  ): MigrationBuilder<TNext> {
-    this.migrations.push(migration);
-    return this as unknown as MigrationBuilder<TNext>;
-  }
-
-  /**
-   * Build the final migration chain.
-   */
-  build(): Migration<unknown, unknown>[] {
-    return this.migrations;
-  }
-}
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Parse Result Types
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -153,14 +123,22 @@ export type ParseResult<T> = ParseSuccess<T> | ParseError;
 
 /**
  * Options for creating a Versioned instance.
+ *
+ * `TIn` is the schema's INPUT shape (what `schema.parse` accepts: a field with
+ * a `.default()` may be missing). The migration chain must END in it, so a
+ * chain whose last step produces the wrong shape does not compile. It is
+ * inferred from `schema`, never from `migrations`.
  */
-export interface VersionedOptions<T> {
+export interface VersionedOptions<T, TIn = unknown> {
   /** Current schema version */
   version: number;
   /** Zod schema for validation */
-  schema: z.ZodType<T>;
-  /** Optional migrations for backward compatibility */
-  migrations?: Migration<unknown, unknown>[];
+  schema: z.ZodType<T, TIn>;
+  /**
+   * The typed migration chain from version 1 up to `version`, built with
+   * `migrationChain<V1>().step(...)`. Its last step must produce `TIn`.
+   */
+  migrations?: MigrationChain<NoInfer<TIn>>;
 }
 
 /**
@@ -172,7 +150,7 @@ export interface VersionedOptions<T> {
  * const configType = new Versioned({
  *   version: 2,
  *   schema: configSchemaV2,
- *   migrations: [v1ToV2Migration],
+ *   migrations: migrationChain<ConfigV1>().step(v1ToV2Migration),
  * });
  *
  * // Parse stored data (auto-migrates and validates)
@@ -182,15 +160,17 @@ export interface VersionedOptions<T> {
  * const record = configType.create({ url: "...", method: "GET" });
  * ```
  */
-export class Versioned<T> {
+export class Versioned<T, TIn = unknown> {
   readonly version: number;
   readonly schema: z.ZodType<T>;
-  private readonly _migrations: Migration<unknown, unknown>[];
+  private readonly _migrations: readonly MigrationStep[];
+  private readonly _migrationExamples: readonly unknown[];
 
-  constructor(options: VersionedOptions<T>) {
+  constructor(options: VersionedOptions<T, TIn>) {
     this.version = options.version;
     this.schema = options.schema;
-    this._migrations = options.migrations ?? [];
+    this._migrations = options.migrations?.steps ?? [];
+    this._migrationExamples = options.migrations?.examples ?? [];
 
     // Fail fast at construction (i.e. at module import / plugin
     // registration) if this Versioned's v1->version migration chain is
@@ -206,11 +186,33 @@ export class Versioned<T> {
   }
 
   /**
-   * Get the migrations chain for this versioned schema.
-   * Useful for ConfigService integration.
+   * The migration steps of this versioned schema, type-erased (they were
+   * type-checked when the chain was built). For structural checks; to run
+   * them use {@link migrateRecord} or a parse method.
    */
-  get migrations(): Migration<unknown, unknown>[] {
+  get migrations(): readonly MigrationStep[] {
     return this._migrations;
+  }
+
+  /**
+   * The version-1 examples declared on the migration chain
+   * (`migrationChain<V1>({ examples })`). Each must migrate to a value the
+   * current schema accepts; `scripts/versioned-migration-examples.test.ts`
+   * checks every registered definition's examples.
+   */
+  get migrationExamples(): readonly unknown[] {
+    return this._migrationExamples;
+  }
+
+  /**
+   * Run the migration chain on a stored record WITHOUT validating the result
+   * against the schema: for a caller that applies its own processing (the
+   * config store decrypts secret fields first) and validates afterwards.
+   */
+  async migrateRecord(
+    input: VersionedRecord<unknown>,
+  ): Promise<VersionedRecord<unknown>> {
+    return this.migrateToVersion(input);
   }
 
   // ─────────────────────────────────────────────────────────────────────────

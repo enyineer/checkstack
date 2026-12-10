@@ -16,12 +16,14 @@ Health check strategies define **transport-level connectivity** to services. Eac
 
 Strategies focus on **how to connect**; collectors define **what to collect**.
 
-## The CreateClient Pattern
+## The connect pattern
 
-Strategies implement the `createClient()` method which:
-1. Validates and narrows the configuration using `this.config.validate()`
-2. Establishes a connection to the target service
-3. Returns a `ConnectedClient<TClient>` with a close method
+Every strategy extends `HealthCheckStrategyBase` from `@checkstack/backend-api`. The base class owns `createClient()`: it validates the stored config with `this.config.validate()` and only then calls your protected `connect()` with the parsed, typed config. You implement `connect()`, which:
+
+1. Establishes a connection to the target service from the VALIDATED config
+2. Returns a `ConnectedClient<TClient>` with a close method
+
+Do not override `createClient()`: that is how a strategy skips config validation, and the `scripts/healthcheck-strategy-base.test.ts` guard fails the build when a strategy does it (or implements the `HealthCheckStrategy` interface by hand).
 
 The platform executor handles:
 - Calling `createClient()` and measuring connection latency
@@ -30,14 +32,14 @@ The platform executor handles:
 - Enforcing a hard timeout around the entire execution (the timer is cleared as soon as the run settles)
 - Aborting an optional `AbortSignal` when that hard timeout fires, and closing a client whose `createClient()` only resolves after the timeout
 
-`createClient` receives that signal as an optional second argument. Honour it to tear down a socket, query, or session as soon as the run is abandoned; ignoring it is allowed, because the executor still calls `close()`:
+`connect` receives that signal in its optional second argument. Honour it to tear down a socket, query, or session as soon as the run is abandoned; ignoring it is allowed, because the executor still calls `close()`:
 
 ```ts
-async createClient(
-  config: unknown,
+protected async connect(
+  config: MyConfig,
   options?: HealthCheckClientOptions,
 ): Promise<ConnectedClient<MyTransportClient>> {
-  const connection = await connect(this.config.validate(config));
+  const connection = await openConnection(config);
   options?.signal?.addEventListener("abort", () => connection.destroy(), {
     once: true,
   });
@@ -45,92 +47,81 @@ async createClient(
 }
 ```
 
-### Why `createClient` Receives `unknown`
+### Why `createClient` receives `unknown`
 
-The `createClient` method signature uses `unknown` instead of `TConfig` due to **TypeScript's contravariance rules** for function parameters. When strategies are stored in a heterogeneous registry, TypeScript cannot guarantee the caller will pass the correct specialized config type.
+The public `createClient` takes `unknown` because strategies are stored in a heterogeneous registry, and TypeScript cannot guarantee a caller passes the specialized config type (function parameters are contravariant). The base class closes that gap at runtime: it validates before `connect` runs, so `connect` is the only place your code sees the config, and it is typed.
 
 > [!NOTE]
-> This is a compile-time constraint only. At runtime the executor migrates the
-> stored (unversioned) config via `parseAssumingV1` - running the declared
-> migration chain, then validating - before calling `createClient`, so the
-> value always matches the strategy's current schema. See
+> At runtime the executor also migrates the stored (unversioned) config via
+> `parseAssumingV1` - running the declared migration chain, then validating -
+> before calling `createClient`. See
 > [Versioned data system](/checkstack/developer-guide/backend/versioned-configs/).
 
-**How to implement it:**
+### Declaring the transport
+
+Each strategy plugin defines ONE transport ref with `defineTransportPlugin<TClient>` and sets it as the strategy's `transport`. Collectors list that ref in `supportedPlugins`, which is how the compiler checks that a collector accepts the client the strategy hands it:
 
 ```typescript
-// In your strategy class:
-async createClient(config: unknown): Promise<ConnectedClient<MyTransportClient>> {
-  // Use this.config.validate() to narrow the type
-  const validatedConfig = this.config.validate(config);
-  // validatedConfig is now fully typed as your TConfig type
-  
-  const connection = await this.connect(validatedConfig);
-  return {
-    client: { exec: (cmd) => connection.execute(cmd) },
-    close: () => connection.end(),
-  };
-}
+// transport-client.ts
+import { defineTransportPlugin, type TransportClient } from "@checkstack/backend-api";
+import { pluginMetadata } from "./plugin-metadata";
+
+export type MyTransportClient = TransportClient<MyCommand, MyResult>;
+export const myTransportPlugin = defineTransportPlugin<MyTransportClient>({
+  pluginMetadata,
+});
 ```
 
-You can also use your config input type directly in the method signature since TypeScript uses bivariant checking for methods:
+A transport shared by several plugins (SSH, RCON, container) lives in its shared `*-common` package (`sshTransportPlugin` in `@checkstack/healthcheck-ssh-common`).
+
+### Class definition
 
 ```typescript
-// This also works - TypeScript allows it due to method bivariance
-async createClient(config: MyConfigInput): Promise<ConnectedClient<MyTransportClient>> {
-  const validatedConfig = this.config.validate(config);
-  // ...
-}
-```
-
-### Interface Definition
-
-```typescript
-export interface HealthCheckStrategy<
-  TConfig,
-  TClient extends TransportClient<unknown, unknown>,
-  TResult,
-  TAggregatedResult
-> {
-  id: string;
-  label: string;
-  description?: string;
+export abstract class HealthCheckStrategyBase<
+  TConfig extends BaseStrategyConfig,
+  TClient extends TransportClient<never, unknown>,
+  TResult = unknown,
+  TAggregatedFields extends AggregatedResultShape = AggregatedResultShape,
+> implements HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields> {
+  abstract id: string;
+  abstract label: Text;
+  declare description?: Text;
+  declare icon?: LucideIconName;
   /** Strategy category for UI grouping in the picker */
-  category?: string;
-  /**
-   * Optional Markdown operator setup guide, rendered as a collapsible
-   * "Setup guide" callout above the strategy config fields in the editor.
-   * Use it for strategies that need host-side setup before the check can run
-   * (e.g. a container runtime that requires a read-only socket-proxy). Keep it
-   * concise and link to the full docs page.
-   */
-  setupInstructions?: string;
+  declare category?: string;
+  /** Optional Markdown operator setup guide shown above the config fields. */
+  declare setupInstructions?: string;
 
   /** Configuration schema with versioning */
-  config: Versioned<TConfig>;
-
+  abstract config: Versioned<TConfig>;
   /** Optional per-run result schema */
-  result?: Versioned<TResult>;
+  declare result?: Versioned<TResult>;
+  /** Aggregated result fields for bucket storage */
+  abstract aggregatedResult: VersionedAggregated<TAggregatedFields>;
+  /** The strategy plugin's transport ref */
+  abstract transport: TransportPluginRef<TClient>;
 
-  /** Aggregated result schema for bucket storage */
-  aggregatedResult: Versioned<TAggregatedResult>;
-
-  /** 
-   * Create a connected transport client.
-   * Use this.config.validate(config) to narrow the type.
-   */
+  /** Validates `config`, then calls `connect`. Do not override. */
   createClient(
     config: unknown,
-    options?: { signal?: AbortSignal },
+    options?: HealthCheckClientOptions,
   ): Promise<ConnectedClient<TClient>>;
 
-  /** Incrementally merge a new run into the aggregated result */
-  mergeResult(
-    existing: Record<string, unknown> | undefined,
-    run: HealthCheckRunForAggregation<TResult>
-  ): Record<string, unknown>;
+  /** Establish the connection from a VALIDATED config. */
+  protected abstract connect(
+    config: TConfig,
+    options?: HealthCheckClientOptions,
+  ): Promise<ConnectedClient<TClient>>;
+
+  /** Incrementally merge a new run into the aggregate inferred from `aggregatedResult` */
+  abstract mergeResult(
+    existing: InferAggregatedResult<TAggregatedFields> | undefined,
+    run: HealthCheckRunForAggregation<TResult>,
+  ): InferAggregatedResult<TAggregatedFields>;
 }
 ```
+
+Pass `typeof myAggregatedFields` as the fourth generic: `mergeResult` is then checked against the fields `aggregatedResult` declares, so returning a field it does not declare is a compile error. Class fields that are optional use `declare` so a subclass can set them without the base overwriting them.
 
 ## Transport Clients
 
@@ -185,17 +176,17 @@ interface TransportTimings {
 Where the phases are measured depends on the transport:
 
 - Connection-based strategies (TLS, TCP, DB, Redis, SSH, RCON) measure
-  `connectMs` (and `tlsMs` where a handshake applies) in `createClient` and
+  `connectMs` (and `tlsMs` where a handshake applies) in `connect` and
   `processingMs` around the operation in `exec`.
 - Request-per-`exec` strategies (HTTP, DNS, gRPC, Jenkins) initialise an empty
-  `timings` object in `createClient` and mutate it from inside `exec`
+  `timings` object in `connect` and mutate it from inside `exec`
   (last-request-wins). The HTTP probe derives the full DNS/connect/TLS/wait/
   transfer split from socket events.
 
 ```typescript
-async createClient(config: unknown): Promise<ConnectedClient<TClient>> {
+protected async connect(config: MyConfig): Promise<ConnectedClient<TClient>> {
   const start = performance.now();
-  const connection = await this.connect(/* ... */);
+  const connection = await openConnection(config);
   const timings: TransportTimings = {
     connectMs: Math.max(0, Math.round(performance.now() - start)),
   };
@@ -247,7 +238,7 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
 Fields declared with `configSecret({ id })` flow through the platform's one
 config-secret extraction channel (see
 [Secrets platform](/checkstack/developer-guide/backend/secrets/#config-secret-extraction-channel-configsecret));
-the strategy code itself always receives the real value in `createClient` and
+the strategy code itself always receives the real value in `connect` and
 never has to care:
 
 - **At rest**: an operator-typed inline value is EXTRACTED into the internal
@@ -368,22 +359,24 @@ const sshAggregatedSchema = healthResultSchema({
 ```typescript
 import { Client } from "ssh2";
 import {
-  HealthCheckStrategy,
-  HealthCheckRunForAggregation,
+  HealthCheckStrategyBase,
+  type HealthCheckRunForAggregation,
+  type HealthCheckClientOptions,
+  type ConnectedClient,
+  type InferAggregatedResult,
+  type TransportClient,
   Versioned,
-  z,
+  VersionedAggregated,
+  aggregatedAverage,
+  aggregatedRate,
+  aggregatedCounter,
+  baseStrategyConfigSchema,
   configSecret,
-  configNumber,
+  defineTransportPlugin,
   mergeAverage,
   mergeRate,
   mergeCounter,
-  averageStateSchema,
-  rateStateSchema,
-  counterStateSchema,
-  type AverageState,
-  type RateState,
-  type CounterState,
-  type ConnectedClient,
+  z,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -391,6 +384,7 @@ import {
   healthResultString,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
+import { pluginMetadata } from "./plugin-metadata";
 
 // Configuration schema - extend baseStrategyConfigSchema for timeout
 export const sshConfigSchema = baseStrategyConfigSchema.extend({
@@ -404,10 +398,14 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
 
 type SshConfig = z.infer<typeof sshConfigSchema>;
 
-// Transport client interface
-interface SshTransportClient {
-  exec(command: string): Promise<{ exitCode: number; stdout: string; stderr: string }>;
-}
+// Transport client + the plugin's transport ref (collectors list the ref)
+export type SshTransportClient = TransportClient<
+  string,
+  { exitCode: number; stdout: string; stderr: string }
+>;
+export const sshTransportPlugin = defineTransportPlugin<SshTransportClient>({
+  pluginMetadata,
+});
 
 // Per-run result
 const sshResultSchema = healthResultSchema({
@@ -428,62 +426,61 @@ const sshResultSchema = healthResultSchema({
 
 type SshResult = z.infer<typeof sshResultSchema>;
 
-// Aggregated display schema (what's shown in charts)
-const sshAggregatedDisplaySchema = healthResultSchema({
-  avgConnectionTime: healthResultNumber({
+// Aggregated fields: chart metadata plus the incremental merge state
+const sshAggregatedFields = {
+  avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
     "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
+    "x-anomaly-enabled": false,
   }),
-  successRate: healthResultNumber({
+  successRate: aggregatedRate({
     "x-chart-type": "gauge",
     "x-chart-label": "Success rate",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": false,
   }),
-  errorCount: healthResultNumber({
+  errorCount: aggregatedCounter({
     "x-chart-type": "counter",
     "x-chart-label": "Errors",
+    "x-anomaly-enabled": false,
   }),
-});
-
-// Aggregated internal schema (state for incremental aggregation)
-const sshAggregatedInternalSchema = z.object({
-  _connectionTime: averageStateSchema,
-  _successRate: rateStateSchema,
-  _errorCount: counterStateSchema,
-});
-
-const sshAggregatedSchema = sshAggregatedDisplaySchema.merge(sshAggregatedInternalSchema);
-type SshAggregatedResult = z.infer<typeof sshAggregatedSchema>;
+};
+type SshAggregatedResult = InferAggregatedResult<typeof sshAggregatedFields>;
 
 // Strategy implementation
-export class SshHealthCheckStrategy
-  implements HealthCheckStrategy<SshConfig, SshTransportClient, SshResult, SshAggregatedResult>
-{
+export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
+  SshConfig,
+  SshTransportClient,
+  SshResult,
+  typeof sshAggregatedFields
+> {
   id = "ssh";
   label = "SSH health check";
   description = "SSH server connectivity";
 
   config = new Versioned({ version: 1, schema: sshConfigSchema });
   result = new Versioned({ version: 1, schema: sshResultSchema });
-  aggregatedResult = new Versioned({ version: 1, schema: sshAggregatedSchema });
+  aggregatedResult = new VersionedAggregated({
+    version: 1,
+    fields: sshAggregatedFields,
+  });
+  transport = sshTransportPlugin;
 
   /**
-   * Create a connected SSH transport client.
-   * The config parameter is 'unknown' at the interface level due to type erasure.
-   * Use this.config.validate() to narrow it to your specific config type.
+   * Connect from the VALIDATED config. The base class's createClient has
+   * already run this.config.validate() on the stored value.
    */
-  async createClient(config: unknown): Promise<ConnectedClient<SshTransportClient>> {
-    // Validate and narrow the config type
-    const validatedConfig = this.config.validate(config);
-
-    // Connect to SSH server
-    const connection = await this.connect(validatedConfig);
-
+  protected async connect(
+    config: SshConfig,
+    options?: HealthCheckClientOptions,
+  ): Promise<ConnectedClient<SshTransportClient>> {
+    const connection = await openSsh(config);
+    options?.signal?.addEventListener("abort", () => connection.end(), {
+      once: true,
+    });
     return {
-      client: {
-        exec: (command: string) => connection.exec(command),
-      },
+      client: { exec: (command) => connection.exec(command) },
       close: () => connection.end(),
     };
   }
@@ -493,68 +490,56 @@ export class SshHealthCheckStrategy
     run: HealthCheckRunForAggregation<SshResult>,
   ): SshAggregatedResult {
     const metadata = run.metadata;
-
-    // Merge functions accept input without _type and return output with _type
-    const connectionTime = mergeAverage(existing?._connectionTime, metadata?.connectionTimeMs);
-    const successRate = mergeRate(existing?._successRate, metadata?.connected);
-    const errorCount = mergeCounter(existing?._errorCount, !!metadata?.error);
-
-    // State objects now include _type discriminator for reliable type detection
-    // e.g., connectionTime = { _type: "average", _sum: 100, _count: 2, avg: 50 }
     return {
-      _connectionTime: connectionTime,
-      _successRate: successRate,
-      _errorCount: errorCount,
-      avgConnectionTime: connectionTime.avg,
-      successRate: successRate.rate,
-      errorCount: errorCount.count,
+      avgConnectionTime: mergeAverage(
+        existing?.avgConnectionTime,
+        metadata?.connectionTimeMs,
+      ),
+      successRate: mergeRate(existing?.successRate, metadata?.connected ?? false),
+      errorCount: mergeCounter(existing?.errorCount, metadata?.error !== undefined),
     };
-  }
-
-  private connect(config: SshConfig): Promise<SshConnection> {
-    return new Promise((resolve, reject) => {
-      const client = new Client();
-
-      client.on("ready", () => {
-        resolve({
-          exec(command: string) {
-            return new Promise((execResolve, execReject) => {
-              client.exec(command, (err, stream) => {
-                if (err) return execReject(err);
-
-                let stdout = "";
-                let stderr = "";
-
-                stream.on("data", (data: Buffer) => (stdout += data.toString()));
-                stream.stderr.on("data", (data: Buffer) => (stderr += data.toString()));
-                stream.on("close", (code: number | null) => {
-                  execResolve({ exitCode: code ?? 0, stdout: stdout.trim(), stderr: stderr.trim() });
-                });
-              });
-            });
-          },
-          end() {
-            client.end();
-          },
-        });
-      });
-
-      client.on("error", reject);
-      client.connect({
-        host: config.host,
-        port: config.port,
-        username: config.username,
-        password: config.password,
-        privateKey: config.privateKey,
-        readyTimeout: config.timeout,
-      });
-    });
   }
 }
 
 interface SshConnection {
   exec(command: string): Promise<{ exitCode: number; stdout: string; stderr: string }>;
   end(): void;
+}
+
+function openSsh(config: SshConfig): Promise<SshConnection> {
+  return new Promise((resolve, reject) => {
+    const client = new Client();
+    client.on("ready", () => {
+      resolve({
+        exec(command) {
+          return new Promise((execResolve, execReject) => {
+            client.exec(command, (err, stream) => {
+              if (err) return execReject(err);
+              let stdout = "";
+              let stderr = "";
+              stream.on("data", (data: Buffer) => (stdout += data.toString()));
+              stream.stderr.on("data", (data: Buffer) => (stderr += data.toString()));
+              stream.on("close", (code: number | null) => {
+                execResolve({ exitCode: code ?? 0, stdout: stdout.trim(), stderr: stderr.trim() });
+              });
+            });
+          });
+        },
+        end() {
+          client.end();
+        },
+      });
+    });
+    client.on("error", reject);
+    client.connect({
+      host: config.host,
+      port: config.port,
+      username: config.username,
+      password: config.password,
+      privateKey: config.privateKey,
+      readyTimeout: config.timeout,
+    });
+  });
 }
 ```
 

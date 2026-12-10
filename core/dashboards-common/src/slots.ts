@@ -1,4 +1,5 @@
 import React from "react";
+import type { z } from "zod";
 import type {
   PluginMetadata,
   ResolvedTimeRange,
@@ -7,7 +8,10 @@ import type {
 } from "@checkstack/common";
 import { createSlot, createSlotExtension } from "@checkstack/frontend-api";
 import type { DataFrame, DataFrameKind } from "./data-frames";
-import type { DashboardDataSourceSpec } from "./building-blocks";
+import type {
+  DashboardDataSourceSpec,
+  VisualizationOptionsSchema,
+} from "./building-blocks";
 
 /** A query document as stored in a panel (opaque to the platform). */
 export type QueryDocument = Record<string, unknown>;
@@ -227,6 +231,9 @@ export interface DashboardVisualizationMetadata {
   acceptsQueries: boolean;
   /** Frame kinds this visualization renders well (used for suggestions). */
   accepts: DataFrameKind[];
+  /** Validates `panel.options`; every field is defaulted. */
+  optionsSchema: VisualizationOptionsSchema;
+  /** Options a new panel starts with (typed from `optionsSchema`). */
   defaultOptions: Record<string, unknown>;
   /** Default grid size for a new panel. */
   defaultSize: { w: number; h: number };
@@ -253,12 +260,25 @@ export const DashboardVisualizationSlot = createSlot<
   DashboardVisualizationMetadata
 >("dashboards.visualization");
 
-/** Declare a dashboard visualization; see {@link DashboardVisualizationSlot}. */
-export function defineDashboardVisualization(
+/**
+ * Declare a dashboard visualization; see {@link DashboardVisualizationSlot}.
+ * `defaultOptions` is typed from `optionsSchema` (its input: defaulted fields
+ * may be omitted). Built-ins take both from their shared spec in
+ * `BUILTIN_VISUALIZATION_SPECS`, where `defineVisualizationSpec` checks them.
+ */
+export function defineDashboardVisualization<
+  S extends VisualizationOptionsSchema,
+>(
   input: {
     pluginMetadata: PluginMetadata;
     id: string;
-  } & Omit<DashboardVisualizationMetadata, "visualizationId"> &
+    /** Validates `panel.options`; `defaultOptions` is typed from it. */
+    optionsSchema: S;
+    defaultOptions: z.input<NoInfer<S>>;
+  } & Omit<
+    DashboardVisualizationMetadata,
+    "visualizationId" | "optionsSchema" | "defaultOptions"
+  > &
     (
       | { component: React.ComponentType<VisualizationProps>; load?: never }
       | {

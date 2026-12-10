@@ -272,8 +272,11 @@ export default createBackendPlugin({
 
 export {
   statusWidgetTypeExtensionPoint,
+  defineWidgetType,
   type StatusWidgetTypeExtensionPoint,
   type WidgetTypeDefinition,
+  type WidgetTypeRegistration,
+  type WidgetTypeSpec,
   type WidgetResolveContext,
   type BoundResource,
 } from "./widget-registry";

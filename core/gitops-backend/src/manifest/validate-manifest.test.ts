@@ -82,7 +82,7 @@ function buildRegistry({ badDocs = false }: { badDocs?: boolean } = {}) {
       reconcile: noop,
       delete: async () => {},
       validate: ({ entity }) =>
-        entity.spec.size === 13
+        entity.spec?.size === 13
           ? [{ path: "size", message: "Unlucky size.", fix: "Pick another." }]
           : [],
       docs: badDocs
@@ -378,7 +378,7 @@ describe("validateManifest completeness and lines", () => {
       reconcile: async () => ({ entityId: "x" }),
       delete: async () => {},
       validate: ({ entity }) =>
-        typeof entity.spec.strategy === "string" && entity.spec.strategy === "nope"
+        entity.spec?.strategy === "nope"
           ? [{ path: "strategy", message: 'Unknown strategy "nope".', fix: "Use a listed strategy." }]
           : [],
     });

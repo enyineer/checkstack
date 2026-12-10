@@ -17,7 +17,7 @@ import {
   healthResultString,
 } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata as sshPluginMetadata,
+  sshTransportPlugin,
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
 
@@ -133,13 +133,13 @@ export class DiskCollector implements CollectorStrategy<
   SshTransportClient,
   DiskConfig,
   DiskResult,
-  DiskAggregatedResult
+  typeof diskAggregatedFields
 > {
   id = "disk";
   label = "Disk metrics";
   description = "Collects disk usage for a specific mount point via SSH";
 
-  supportedPlugins = [sshPluginMetadata];
+  supportedPlugins = [sshTransportPlugin];
 
   config = new Versioned({ version: 1, schema: diskConfigSchema });
   result = new Versioned({ version: 1, schema: diskResultSchema });

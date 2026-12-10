@@ -8,6 +8,7 @@ import type { Logger, ServiceRef, RpcClient } from "@checkstack/backend-api";
 import type {
   AutomationDefinition,
   Condition,
+  RunSubject,
 } from "@checkstack/automation-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { FilterRegistry } from "@checkstack/template-engine";
@@ -284,6 +285,12 @@ export interface RunStore {
   ): Promise<void>;
   loadRun(runId: string): Promise<LoadedRun | undefined>;
   /**
+   * Replace the run's stored subject (the systems it is about). Used when a
+   * step widens the subject from an artifact's entity refs
+   * (`setRunSubjectFromArtifact`).
+   */
+  updateRunSubject(runId: string, subject: RunSubject): Promise<void>;
+  /**
    * Active-run count. When `contextKey` is omitted, counts across the
    * whole automation (the default per-automation concurrency scope);
    * when provided (including `null`), counts only runs with that context
@@ -366,6 +373,8 @@ export interface CreateRunInput {
   triggerEventId: string;
   triggerPayload: Record<string, unknown>;
   contextKey: string | null;
+  /** The systems the run is about, resolved at run start (see `resolveRunSubject`). Default: empty. */
+  subject?: RunSubject;
 }
 
 export interface LoadedRun {
@@ -375,6 +384,8 @@ export interface LoadedRun {
   triggerEventId: string;
   triggerPayload: Record<string, unknown>;
   contextKey: string | null;
+  /** Null (or absent) for runs created before subjects existed. */
+  subject?: RunSubject | null;
   status: string;
   errorMessage: string | null;
   startedAt: Date;

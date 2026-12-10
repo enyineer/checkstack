@@ -21,6 +21,7 @@ import { useSlotExtensions } from "@checkstack/frontend-api";
 import {
   BUILTIN_WIDGET_IDS,
   StatusWidgetRendererSlot,
+  statusWidgetRenderer,
   BannerDtoSchema,
   SystemHealthDtoSchema,
   GroupStatusDtoSchema,
@@ -32,6 +33,16 @@ import {
   LinksDtoSchema,
   ImageDtoSchema,
   type StatusWidgetRendererProps,
+  type BannerDto,
+  type SystemHealthDto,
+  type GroupStatusDto,
+  type UptimeDto,
+  type IncidentsDto,
+  type MaintenanceDto,
+  type TextDto,
+  type HeadingDto,
+  type LinksDto,
+  type ImageDto,
   type PublicStatus,
   type ResolvedBlock,
   publicStatusToKind,
@@ -149,7 +160,7 @@ const PublicStatusPill: React.FC<{ status: PublicStatus }> = ({ status }) => {
   );
 };
 
-type RendererProps = StatusWidgetRendererProps;
+type RendererProps<TDto> = StatusWidgetRendererProps<TDto>;
 
 /**
  * Builds a public detail-page href for an incident / maintenance item, or null
@@ -223,17 +234,15 @@ const Section: React.FC<{
 );
 
 /** The hero status banner: glyph plus word on a plain bordered surface. */
-const BannerRenderer: React.FC<RendererProps> = ({ data }) => {
-  const parsed = BannerDtoSchema.safeParse(data);
-  if (!parsed.success) return null;
-  const kind = publicStatusToKind({ status: parsed.data.status });
+const BannerRenderer: React.FC<RendererProps<BannerDto>> = ({ data }) => {
+  const kind = publicStatusToKind({ status: data.status });
   return (
     <div className="flex items-center gap-4 rounded-lg border border-border bg-surface px-6 py-5">
       <StatusGlyph status={kind} size={16} />
       <span
         className={`text-lg font-semibold sm:text-xl ${statusKindStyles[kind].text}`}
       >
-        {parsed.data.title}
+        {data.title}
       </span>
     </div>
   );
@@ -270,13 +279,11 @@ const StatusRow: React.FC<{
   );
 };
 
-const SystemHealthRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = SystemHealthDtoSchema.safeParse(data);
-  if (!parsed.success) return null;
+const SystemHealthRenderer: React.FC<RendererProps<SystemHealthDto>> = ({ data, label }) => {
   return (
     <Section label={label}>
       <div className="divide-y divide-border/60">
-        {parsed.data.systems.map((s, i) => (
+        {data.systems.map((s, i) => (
           <StatusRow key={i} label={s.label} status={s.status} uptimePct={s.uptimePct} />
         ))}
       </div>
@@ -284,29 +291,22 @@ const SystemHealthRenderer: React.FC<RendererProps> = ({ data, label }) => {
   );
 };
 
-const GroupStatusRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = GroupStatusDtoSchema.safeParse(data);
+const GroupStatusRenderer: React.FC<RendererProps<GroupStatusDto>> = ({ data, label }) => {
   // A member is "an issue" (and forces the group open) when it is not
   // operational - a degraded/outage status OR an active maintenance.
   const anyDegraded = useMemo(
-    () =>
-      parsed.success
-        ? parsed.data.systems.some((s) => s.status !== "operational")
-        : false,
-    [parsed],
+    () => data.systems.some((s) => s.status !== "operational"),
+    [data],
   );
   // Collapse only while every member is operational; otherwise stay open. The
   // user can always expand manually via the toggle (accessibility).
-  const startCollapsed = parsed.success
-    ? parsed.data.collapseWhenHealthy && !anyDegraded
-    : false;
+  const startCollapsed = data.collapseWhenHealthy && !anyDegraded;
   const [expanded, setExpanded] = React.useState(!startCollapsed);
-  if (!parsed.success) return null;
-  const collapsible = parsed.data.collapseWhenHealthy && !anyDegraded;
+  const collapsible = data.collapseWhenHealthy && !anyDegraded;
   const showMembers = expanded || !collapsible;
   return (
     <Section
-      label={label ?? parsed.data.label}
+      label={label ?? data.label}
       action={
         <div className="flex items-center gap-2">
           {collapsible && (
@@ -319,19 +319,19 @@ const GroupStatusRenderer: React.FC<RendererProps> = ({ data, label }) => {
               {expanded ? "Hide" : "Show"} systems
             </button>
           )}
-          <PublicStatusPill status={parsed.data.status} />
+          <PublicStatusPill status={data.status} />
         </div>
       }
     >
       {showMembers ? (
         <div className="divide-y divide-border/60">
-          {parsed.data.systems.map((s, i) => (
+          {data.systems.map((s, i) => (
             <StatusRow key={i} label={s.label} status={s.status} />
           ))}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          All {parsed.data.systems.length} systems operational.
+          All {data.systems.length} systems operational.
         </p>
       )}
     </Section>
@@ -345,10 +345,8 @@ const shortDate = (iso: string) =>
     timeZone: getDisplayIntlZone(),
   });
 
-const UptimeRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = UptimeDtoSchema.safeParse(data);
-  if (!parsed.success) return null;
-  const { bars } = parsed.data;
+const UptimeRenderer: React.FC<RendererProps<UptimeDto>> = ({ data, label }) => {
+  const { bars } = data;
   // No buckets => no run history in the window. Show "no data" rather than a
   // misleading "0.00%" (a healthy system with no history is not 0% uptime).
   const hasData = bars.length > 0;
@@ -357,13 +355,13 @@ const UptimeRenderer: React.FC<RendererProps> = ({ data, label }) => {
       ? `${shortDate(bars[0].date)} - ${shortDate(bars.at(-1)?.date ?? bars[0].date)}`
       : "";
   return (
-    <Section label={label ?? parsed.data.label}>
+    <Section label={label ?? data.label}>
       {hasData ? (
         <>
           {/* Hero readout: the single most important figure leads the card. */}
           <div className="mb-4">
             <div className="text-3xl font-bold tabular-nums text-foreground">
-              {formatPercent(parsed.data.uptimePct, {
+              {formatPercent(data.uptimePct, {
                 alreadyPercent: true,
                 fractionDigits: 2,
               })}
@@ -465,12 +463,10 @@ const PastRow: React.FC<{ title: string; at?: string; href?: string }> = ({
   </div>
 );
 
-const IncidentsRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = IncidentsDtoSchema.safeParse(data);
+const IncidentsRenderer: React.FC<RendererProps<IncidentsDto>> = ({ data, label }) => {
   const buildHref = React.useContext(StatusDetailLinkContext);
-  if (!parsed.success) return null;
-  const active = parsed.data.incidents.filter((i) => i.status !== "resolved");
-  const past = parsed.data.incidents.filter((i) => i.status === "resolved");
+  const active = data.incidents.filter((i) => i.status !== "resolved");
+  const past = data.incidents.filter((i) => i.status === "resolved");
   const hrefFor = (id: string) =>
     buildHref ? buildHref({ kind: "incident", id }) : undefined;
   return (
@@ -535,12 +531,10 @@ const IncidentsRenderer: React.FC<RendererProps> = ({ data, label }) => {
   );
 };
 
-const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = MaintenanceDtoSchema.safeParse(data);
+const MaintenanceRenderer: React.FC<RendererProps<MaintenanceDto>> = ({ data, label }) => {
   const buildHref = React.useContext(StatusDetailLinkContext);
-  if (!parsed.success) return null;
-  const active = parsed.data.maintenances.filter((m) => m.status !== "completed");
-  const past = parsed.data.maintenances.filter((m) => m.status === "completed");
+  const active = data.maintenances.filter((m) => m.status !== "completed");
+  const past = data.maintenances.filter((m) => m.status === "completed");
   const hrefFor = (id: string) =>
     buildHref ? buildHref({ kind: "maintenance", id }) : undefined;
   return (
@@ -604,51 +598,48 @@ const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
   );
 };
 
-const TextRenderer: React.FC<RendererProps> = ({ data, label }) => {
+const TextRenderer: React.FC<RendererProps<TextDto>> = ({ data, label }) => {
   // A Text block is operator-authored markdown, so it can carry `#` mentions
   // just like an update can - and they resolve under the same page-scoped rule.
   const resolveMention = React.useContext(StatusMentionContext);
-  const parsed = TextDtoSchema.safeParse(data);
-  if (!parsed.success || !parsed.data.markdown.trim()) return null;
+  if (!data.markdown.trim()) return null;
   return (
     <div>
       <BlockLabel label={label} />
       <div className="text-sm leading-relaxed text-muted-foreground">
         <MarkdownBlock {...(resolveMention ? { resolveMention } : {})}>
-          {parsed.data.markdown}
+          {data.markdown}
         </MarkdownBlock>
       </div>
     </div>
   );
 };
 
-const HeadingRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = HeadingDtoSchema.safeParse(data);
-  if (!parsed.success || !parsed.data.text) return null;
+const HeadingRenderer: React.FC<RendererProps<HeadingDto>> = ({ data, label }) => {
+  if (!data.text) return null;
   const size =
-    parsed.data.level === 1
+    data.level === 1
       ? "text-2xl"
-      : parsed.data.level === 2
+      : data.level === 2
         ? "text-xl"
         : "text-lg";
   return (
     <div>
       <BlockLabel label={label} />
       <h2 className={`pt-2 font-semibold tracking-tight ${size}`}>
-        {parsed.data.text}
+        {data.text}
       </h2>
     </div>
   );
 };
 
-const LinksRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = LinksDtoSchema.safeParse(data);
-  if (!parsed.success || parsed.data.links.length === 0) return null;
+const LinksRenderer: React.FC<RendererProps<LinksDto>> = ({ data, label }) => {
+  if (data.links.length === 0) return null;
   return (
     <div>
       <BlockLabel label={label} />
       <div className="flex flex-wrap gap-x-5 gap-y-2">
-        {parsed.data.links.map((l, i) => (
+        {data.links.map((l, i) => (
           <a
             key={i}
             href={l.url}
@@ -664,17 +655,15 @@ const LinksRenderer: React.FC<RendererProps> = ({ data, label }) => {
   );
 };
 
-const ImageRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = ImageDtoSchema.safeParse(data);
-  if (!parsed.success) return null;
+const ImageRenderer: React.FC<RendererProps<ImageDto>> = ({ data, label }) => {
   return (
     <div>
       <BlockLabel label={label} />
       <img
-        src={parsed.data.url}
-        alt={parsed.data.alt ?? ""}
+        src={data.url}
+        alt={data.alt ?? ""}
         style={
-          parsed.data.maxHeight ? { maxHeight: parsed.data.maxHeight } : undefined
+          data.maxHeight ? { maxHeight: data.maxHeight } : undefined
         }
         className="object-contain"
       />
@@ -682,22 +671,52 @@ const ImageRenderer: React.FC<RendererProps> = ({ data, label }) => {
   );
 };
 
-const DividerRenderer: React.FC<RendererProps> = () => (
+const DividerRenderer: React.FC<RendererProps<unknown>> = () => (
   <hr className="border-border" />
 );
 
 /** The renderers status-page ships itself, keyed by widget-type id. */
 export const BUILTIN_WIDGET_RENDERERS: Record<string, WidgetRenderer> = {
-  [BUILTIN_WIDGET_IDS.banner]: BannerRenderer,
-  [BUILTIN_WIDGET_IDS.systemHealth]: SystemHealthRenderer,
-  [BUILTIN_WIDGET_IDS.groupStatus]: GroupStatusRenderer,
-  [BUILTIN_WIDGET_IDS.uptime]: UptimeRenderer,
-  [BUILTIN_WIDGET_IDS.incidents]: IncidentsRenderer,
-  [BUILTIN_WIDGET_IDS.maintenance]: MaintenanceRenderer,
-  [BUILTIN_WIDGET_IDS.text]: TextRenderer,
-  [BUILTIN_WIDGET_IDS.heading]: HeadingRenderer,
-  [BUILTIN_WIDGET_IDS.links]: LinksRenderer,
-  [BUILTIN_WIDGET_IDS.image]: ImageRenderer,
+  [BUILTIN_WIDGET_IDS.banner]: statusWidgetRenderer({
+    dtoSchema: BannerDtoSchema,
+    component: BannerRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.systemHealth]: statusWidgetRenderer({
+    dtoSchema: SystemHealthDtoSchema,
+    component: SystemHealthRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.groupStatus]: statusWidgetRenderer({
+    dtoSchema: GroupStatusDtoSchema,
+    component: GroupStatusRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.uptime]: statusWidgetRenderer({
+    dtoSchema: UptimeDtoSchema,
+    component: UptimeRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.incidents]: statusWidgetRenderer({
+    dtoSchema: IncidentsDtoSchema,
+    component: IncidentsRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.maintenance]: statusWidgetRenderer({
+    dtoSchema: MaintenanceDtoSchema,
+    component: MaintenanceRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.text]: statusWidgetRenderer({
+    dtoSchema: TextDtoSchema,
+    component: TextRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.heading]: statusWidgetRenderer({
+    dtoSchema: HeadingDtoSchema,
+    component: HeadingRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.links]: statusWidgetRenderer({
+    dtoSchema: LinksDtoSchema,
+    component: LinksRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.image]: statusWidgetRenderer({
+    dtoSchema: ImageDtoSchema,
+    component: ImageRenderer,
+  }),
   [BUILTIN_WIDGET_IDS.divider]: DividerRenderer,
 };
 

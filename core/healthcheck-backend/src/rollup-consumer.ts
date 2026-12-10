@@ -53,14 +53,14 @@ import { healthRollupWorker } from "./jobs";
 import { recomputeSystemRollupHealth } from "./queue-executor";
 import type { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
+import { z } from "zod";
 
 /** The dedicated queue the debounced rollup recomputes run on. */
 export const HEALTH_ROLLUP_QUEUE = "health-rollup";
 
 /** Payload for a debounced rollup recompute job. */
-export interface HealthRollupJobPayload {
-  systemId: string;
-}
+export const HealthRollupJobPayloadSchema = z.object({ systemId: z.string() });
+export type HealthRollupJobPayload = z.infer<typeof HealthRollupJobPayloadSchema>;
 
 /** Default debounce window (ms) a burst of per-env changes coalesces into. */
 export const DEFAULT_ROLLUP_DEBOUNCE_MS = 2000;
@@ -117,8 +117,9 @@ export async function setupRollupConsumer(
   } = deps;
 
   // Consumer: recompute the bare-system rollup entity for the job's system.
-  const rollup = registerWorker<HealthRollupJobPayload>({
+  const rollup = registerWorker({
     ...healthRollupWorker,
+    payload: HealthRollupJobPayloadSchema,
     handler: async (data) => {
       await recomputeSystemRollupHealth({
         systemId: data.systemId,

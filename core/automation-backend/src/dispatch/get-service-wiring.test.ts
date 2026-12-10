@@ -1,4 +1,4 @@
-import { defineArtifactType } from "../action-types";
+import { defineAction, defineArtifactType, type DefinedActionOf } from "../action-types";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned, createServiceRef } from "@checkstack/backend-api";
@@ -12,7 +12,7 @@ import { connectionStoreRef } from "@checkstack/integration-backend";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
-import type { ActionDefinition, ArtifactTypeDefinition } from "../action-types";
+import type { ArtifactTypeDefinition } from "../action-types";
 import { dispatchTrigger } from "./engine";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import { createRunSecretRegistry } from "./run-secret-registry";
@@ -75,7 +75,7 @@ function automation(actions: unknown[]): LoadedAutomation {
  * (a) resolution succeeded and (b) the credential is masked in step output.
  */
 function makeProviderAction(opts?: { storeRefId?: string }): {
-  definition: ActionDefinition<{ connectionId: string }, { token: string }>;
+  definition: DefinedActionOf<{ connectionId: string }, { token: string }>;
   artifactType: ArtifactTypeDefinition<{ token: string }>;
   resolved: string[];
 } {
@@ -91,7 +91,7 @@ function makeProviderAction(opts?: { storeRefId?: string }): {
   });
   return {
     artifactType,
-    definition: {
+    definition: defineAction({
       id: "create_issue",
       label: "Create Issue (fake provider)",
       produces: artifactType,
@@ -108,7 +108,7 @@ function makeProviderAction(opts?: { storeRefId?: string }): {
         resolved.push(token);
         return { success: true, artifact: { token } };
       },
-    },
+    }),
     resolved,
   };
 }
@@ -132,7 +132,7 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
     const artifactTypes = createArtifactTypeRegistry();
     const provider = makeProviderAction();
     actions.register(
-      provider.definition as ActionDefinition<unknown, unknown>,
+      provider.definition,
       testPlugin,
     );
     artifactTypes.register(
@@ -182,7 +182,7 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
     const artifactTypes = createArtifactTypeRegistry();
     const provider = makeProviderAction();
     actions.register(
-      provider.definition as ActionDefinition<unknown, unknown>,
+      provider.definition,
       testPlugin,
     );
     artifactTypes.register(
@@ -238,7 +238,7 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
     const artifactTypes = createArtifactTypeRegistry();
     const provider = makeProviderAction();
     actions.register(
-      provider.definition as ActionDefinition<unknown, unknown>,
+      provider.definition,
       testPlugin,
     );
     artifactTypes.register(

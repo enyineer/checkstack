@@ -8,12 +8,16 @@ import type {
 import {
   CHECKSTACK_API_VERSION,
   entityRefSchema,
+  readLenient,
+  readLenientArray,
+  readLenientRecord,
 } from "@checkstack/gitops-common";
 import type {
   HealthCheckRegistry,
   CollectorRegistry,
 } from "@checkstack/backend-api";
 import {
+  CollectorAssertionSchema,
   NotificationPolicySchema,
 } from "@checkstack/healthcheck-common";
 import { HealthCheckService } from "./service";
@@ -212,6 +216,19 @@ type SystemHealthcheckExtension = z.infer<
   typeof systemHealthcheckExtensionSchema
 >;
 
+/** One collector entry of a spec `validate` saw, read leniently. */
+function readCollectorForValidation(value: unknown) {
+  const entry = readLenientRecord(value);
+  return {
+    collectorId: readLenient({ schema: z.string(), value: entry.collectorId }) ?? "",
+    config: readLenientRecord(entry.config),
+    assertions: readLenient({
+      schema: z.array(CollectorAssertionSchema),
+      value: entry.assertions,
+    }),
+  };
+}
+
 // ─── Kind Builder Functions ────────────────────────────────────────────────
 
 /**
@@ -234,19 +251,19 @@ export function buildHealthcheckKind(
     validate: async ({ entity, existingEntityId }) => {
       // May run on a spec the schema already rejected (the validator reports
       // everything at once), so only rely on what is actually present.
-      const spec = entity.spec;
-      if (typeof spec.strategy !== "string") return [];
+      const spec = entity.spec ?? {};
+      const strategyId = readLenient({ schema: z.string(), value: spec.strategy });
+      if (strategyId === undefined) return [];
       const issues = await collectConfigurationIssues({
         input: {
           name: entity.metadata.title ?? entity.metadata.name,
-          strategyId: spec.strategy,
-          config: spec.config ?? {},
-          intervalSeconds: spec.intervalSeconds ?? 60,
-          collectors: (Array.isArray(spec.collectors) ? spec.collectors : []).map((collector, index) => ({
+          strategyId,
+          config: readLenientRecord(spec.config),
+          intervalSeconds:
+            readLenient({ schema: z.number(), value: spec.intervalSeconds }) ?? 60,
+          collectors: readLenientArray(spec.collectors).map((value, index) => ({
             id: `collector-${index}`,
-            collectorId: collector.collectorId,
-            config: collector.config ?? {},
-            assertions: collector.assertions as never,
+            ...readCollectorForValidation(value),
           })),
           existingConfigurationId: existingEntityId,
         },

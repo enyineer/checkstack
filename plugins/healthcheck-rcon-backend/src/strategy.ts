@@ -1,6 +1,6 @@
 import RCON from "rcon-srcds";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -30,7 +30,10 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type { RconTransportClient } from "@checkstack/healthcheck-rcon-common";
+import {
+  rconTransportPlugin,
+  type RconTransportClient,
+} from "@checkstack/healthcheck-rcon-common";
 
 // ============================================================================
 // SCHEMAS
@@ -203,13 +206,14 @@ const defaultRconClient: RconClient = {
 // STRATEGY
 // ============================================================================
 
-export class RconHealthCheckStrategy implements HealthCheckStrategy<
+export class RconHealthCheckStrategy extends HealthCheckStrategyBase<
   RconConfig,
   RconTransportClient,
   RconResult,
   typeof rconAggregatedFields
 > {
   id = "rcon";
+  transport = rconTransportPlugin;
   label = "RCON health check";
   description =
     "Game server connectivity via RCON protocol (Minecraft, CS:GO, etc.)";
@@ -218,6 +222,7 @@ export class RconHealthCheckStrategy implements HealthCheckStrategy<
   private rconClient: RconClient;
 
   constructor(rconClient: RconClient = defaultRconClient) {
+    super();
     this.rconClient = rconClient;
   }
 
@@ -264,11 +269,9 @@ export class RconHealthCheckStrategy implements HealthCheckStrategy<
   /**
    * Create a connected RCON transport client.
    */
-  async createClient(
-    config: RconConfigInput,
+  protected async connect(
+    validatedConfig: RconConfig,
   ): Promise<ConnectedClient<RconTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `host` is a templatable string, so its presence cannot
     // be checked at store time. The executor has already rendered
     // `{{ environment.* }}`; reject a render that collapsed to empty so the run

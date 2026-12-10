@@ -26,11 +26,12 @@ import { createMockLogger } from "@checkstack/test-utils-backend";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
 import {
   defineArtifactType,
-  type ActionDefinition,
+  defineAction,
 } from "@checkstack/automation-backend";
 // Engine internals (not part of the package API) - test-only deep imports.
 import { createActionRegistry } from "@checkstack/automation-backend/src/action-registry";
 import { createTriggerRegistry } from "@checkstack/automation-backend/src/trigger-registry";
+import { createArtifactTypeRegistry } from "@checkstack/automation-backend/src/artifact-type-registry";
 import { setupTriggerSubscriptions } from "@checkstack/automation-backend/src/dispatch/trigger-subscriber";
 import { makeDispatchDeps } from "@checkstack/automation-backend/src/dispatch/test-fixtures";
 import { validateTemplates } from "@checkstack/automation-backend/src/validate-templates";
@@ -57,17 +58,19 @@ interface FakeIncident {
 const incidentArtifact = defineArtifactType({
   id: "incident",
   label: "Incident",
-  schema: z.unknown(),
+  schema: z.object({
+    incidentId: z.string(),
+    status: z.string(),
+    severity: z.string(),
+    systemIds: z.array(z.string()),
+  }),
 });
 
 function createIncidentPlugin() {
   const incidents: FakeIncident[] = [];
   const byId = (id: string | undefined) => incidents.find((i) => i.id === id);
 
-  const create: ActionDefinition<
-    { title: string; description?: string; severity: string; systemIds: string[]; initialMessage?: string },
-    { incidentId: string; status: string; severity: string; systemIds: string[] }
-  > = {
+  const create = defineAction({
     id: "create",
     label: "Create incident",
     produces: incidentArtifact,
@@ -103,9 +106,9 @@ function createIncidentPlugin() {
         },
       };
     },
-  };
+  });
 
-  const addUpdate: ActionDefinition<{ incidentId?: string; message: string }> = {
+  const addUpdate = defineAction({
     id: "add_update",
     label: "Add incident update",
     consumes: [incidentArtifact],
@@ -122,9 +125,9 @@ function createIncidentPlugin() {
       incident.updates.push(config.message);
       return { success: true };
     },
-  };
+  });
 
-  const resolve: ActionDefinition<{ incidentId?: string; message?: string }> = {
+  const resolve = defineAction({
     id: "resolve",
     label: "Resolve incident",
     consumes: [incidentArtifact],
@@ -142,11 +145,11 @@ function createIncidentPlugin() {
       if (config.message) incident.updates.push(config.message);
       return { success: true };
     },
-  };
+  });
 
   return {
     incidents,
-    actions: [create, addUpdate, resolve] as ActionDefinition<unknown, unknown>[],
+    actions: [create, addUpdate, resolve],
   };
 }
 
@@ -240,8 +243,11 @@ async function setupWorld() {
   const incidentPlugin = createIncidentPlugin();
   const actions = createActionRegistry();
   for (const a of incidentPlugin.actions) actions.register(a, { pluginId: "incident" });
+  // The engine validates every produced artifact against its registered type.
+  const artifactTypes = createArtifactTypeRegistry();
+  artifactTypes.register(incidentArtifact, { pluginId: "incident" });
 
-  const { deps, runs } = makeDispatchDeps({ actions, triggers });
+  const { deps, runs } = makeDispatchDeps({ actions, triggers, artifactTypes });
   const automation = automationFromTemplate();
 
   // In-memory hook bus standing in for the platform event bus.

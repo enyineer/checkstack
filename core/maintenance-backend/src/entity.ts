@@ -20,12 +20,13 @@ import {
   type MaintenanceStatus,
 } from "@checkstack/maintenance-common";
 import type {
-  EntityChangePayloadMapper,
+  EntityChangeOf,
   EntityHandle,
   EntityMutationOpts,
   EntityRead,
 } from "@checkstack/automation-backend";
 import {
+  defineEntityType,
   withEntityRemove,
   withEntityWrite,
 } from "@checkstack/automation-backend";
@@ -58,6 +59,12 @@ export const maintenanceEntityStateSchema = z.object({
 export type MaintenanceEntityState = z.infer<
   typeof maintenanceEntityStateSchema
 >;
+
+/** The reactive `maintenance` entity: its kind and state schema. */
+export const maintenanceEntity = defineEntityType({
+  kind: MAINTENANCE_ENTITY_KIND,
+  state: maintenanceEntityStateSchema,
+});
 
 /**
  * Project a freshly-written maintenance row onto the reactive `{ status,
@@ -94,21 +101,24 @@ export function toMaintenanceEntityState(row: {
  * descriptive fields the old hook carried (`title`, `description`) are NOT
  * derivable from a change and are declared OPTIONAL on the payload schemas.
  */
-export const maintenanceChangeToPayload: EntityChangePayloadMapper = (
-  changed,
-) => {
-  const next = changed.next;
-  const systemIds = next === null ? undefined : next["systemIds"];
-  const readString = (field: string): unknown =>
-    next === null ? undefined : next[field];
+export function maintenanceChangeToPayload(
+  changed: EntityChangeOf<MaintenanceEntityState>,
+): MaintenanceEntityState & { maintenanceId: string } {
+  // A tombstone carries no `next`; it describes the window as it was.
+  const state = changed.next ?? changed.prev;
+  if (!state) {
+    throw new Error(
+      `maintenance change ${changed.id} has neither prev nor next`,
+    );
+  }
   return {
     maintenanceId: changed.id,
-    status: readString("status"),
-    systemIds: Array.isArray(systemIds) ? systemIds : [],
-    startAt: readString("startAt"),
-    endAt: readString("endAt"),
+    status: state.status,
+    systemIds: state.systemIds,
+    startAt: state.startAt,
+    endAt: state.endAt,
   };
-};
+}
 
 /**
  * Build the PLUGIN-BACKED `read` accessor for the `maintenance` entity. Routes

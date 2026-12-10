@@ -8,6 +8,7 @@
       "ContainerInspectData": "interface",
       "ContainerStatsData": "interface",
       "ContainerTransportClient": "type",
+      "containerTransportPlugin": "const",
       "pluginMetadata": "const"
     }
   },

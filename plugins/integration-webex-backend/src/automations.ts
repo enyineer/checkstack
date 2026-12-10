@@ -5,14 +5,17 @@
  * handled by the dispatch engine, so `config.markdown` is already the
  * final string by the time `execute` runs.
  */
-import { defineArtifactType } from "@checkstack/automation-backend";
+import {
+  defineAction,
+  defineArtifactType,
+  type DefinedAction,
+} from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned, type Logger } from "@checkstack/backend-api";
 import {
   dryRunPlan,
   dryRunProblems,
   redactHeaders,
-  type ActionDefinition,
 } from "@checkstack/automation-backend";
 import { connectionStoreRef } from "@checkstack/integration-backend";
 import {
@@ -24,7 +27,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import {
   WEBEX_RESOLVERS,
   WEBEX_PROVIDER_QUALIFIED_ID,
-  type WebexConnectionConfig,
+  webexProvider,
 } from "./provider";
 
 /**
@@ -85,8 +88,6 @@ export const webexPostMessageConfigSchema = z.object({
     .max(7439)
     .describe("Markdown message body"),
 });
-
-type WebexPostMessageConfig = z.infer<typeof webexPostMessageConfigSchema>;
 
 /**
  * The exact request a Webex post sends. Shared by `execute` and `dryRun` so the
@@ -150,11 +151,8 @@ async function postWebexMessage(params: {
   }
 }
 
-export function createWebexActions(): ActionDefinition<unknown, unknown>[] {
-  const postMessage: ActionDefinition<
-    WebexPostMessageConfig,
-    z.infer<typeof webexMessageDataSchema>
-  > = {
+export function createWebexActions(): DefinedAction[] {
+  const postMessage = defineAction({
     id: "post_message",
     label: "Post Webex message",
     description: "Send a markdown message to a Webex space",
@@ -209,18 +207,18 @@ export function createWebexActions(): ActionDefinition<unknown, unknown>[] {
     // sort can't statically order this plugin's init after that.
     execute: async ({ config, logger, getService }) => {
       const connectionStore = await getService(connectionStoreRef);
-      const connection = await connectionStore.getConnectionWithCredentials(
-        config.connectionId,
-      );
+      const connection = await connectionStore.getConnectionForProvider({
+        provider: webexProvider,
+        connectionId: config.connectionId,
+      });
       if (!connection) {
         return {
           success: false,
           error: `Webex connection not found: ${config.connectionId}`,
         };
       }
-      const connConfig = connection.config as WebexConnectionConfig;
       const result = await postWebexMessage({
-        botToken: connConfig.botToken,
+        botToken: connection.config.botToken,
         roomId: config.roomId,
         markdown: config.markdown,
         logger,
@@ -235,6 +233,6 @@ export function createWebexActions(): ActionDefinition<unknown, unknown>[] {
         artifact: { messageId: result.messageId, roomId: config.roomId },
       };
     },
-  };
-  return [postMessage as ActionDefinition<unknown, unknown>];
+  });
+  return [postMessage];
 }

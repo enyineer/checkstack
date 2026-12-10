@@ -22,7 +22,11 @@ import { z } from "zod";
 import { inArray } from "drizzle-orm";
 import { entityKind } from "@checkstack/common";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
-import type { EntityHandle, EntityRead } from "@checkstack/automation-backend";
+import {
+  defineEntityType,
+  type EntityHandle,
+  type EntityRead,
+} from "@checkstack/automation-backend";
 import * as schema from "./schema";
 
 /** Entity kind id of one anomaly row. */
@@ -51,6 +55,12 @@ export const AnomalyEntityStateSchema = z.object({
 });
 
 export type AnomalyEntityState = z.infer<typeof AnomalyEntityStateSchema>;
+
+/** The reactive `anomaly` entity: its kind and state schema. */
+export const anomalyEntity = defineEntityType({
+  kind: ANOMALY_ENTITY_KIND,
+  state: AnomalyEntityStateSchema,
+});
 
 type AnomalyRow = typeof schema.anomalies.$inferSelect;
 

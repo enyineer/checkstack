@@ -85,11 +85,15 @@ export function exampleOutcomeTrigger(outcome: OutcomeInfo): Record<string, unkn
 /** A complete outcome CONDITION as it goes into `definition.conditions`. */
 export function exampleOutcomeCondition(outcome: OutcomeInfo): Record<string, unknown> {
   const config = exampleConfig(outcome);
+  // Prefer "this run's system" over hard-coded ids when the outcome accepts
+  // systems: it resolves per run to the system the run is about.
+  const subject = outcome.targetDimensions.includes("systems");
   return {
     outcome: {
       id: outcome.qualifiedId,
-      target: exampleTarget(outcome),
+      target: subject ? { subject: true } : exampleTarget(outcome),
       match: "any",
+      ...(subject ? { ifNoSubject: "fail" } : {}),
       ...(config ? { config } : {}),
     },
   };
@@ -122,7 +126,7 @@ export function outcomeCatalogEntries(outcome: OutcomeInfo): AutomationCatalogEn
     rows.push({
       id: outcome.qualifiedId,
       displayName: outcome.conditionLabel,
-      description: `Outcome condition: true when "${outcome.conditionLabel}" holds for any (default) or all of the targeted systems${outcome.supportsHeldSince ? "; may take a for" : ""}. Wrap it in not to suppress noise.`,
+      description: `Outcome condition: true when "${outcome.conditionLabel}" holds for any (default) or all of the targeted systems${outcome.supportsHeldSince ? "; may take a for" : ""}. Wrap it in not to suppress noise.${outcome.targetDimensions.includes("systems") ? " Prefer target { subject: true } (this run's system) over hard-coded systems; set ifNoSubject for runs about no system." : ""}`,
       role: "outcome_condition",
       category: outcome.domain,
       configSchema,
@@ -171,6 +175,7 @@ async function fetchCatalog({
       description: trigger.description,
       role: "trigger",
       category: trigger.category,
+      ...(trigger.providesSubject ? { providesSubject: trigger.providesSubject } : {}),
       // Triggers carry an optional `configSchema`; the always-present
       // `payloadSchema` describes the emitted event, not the config form.
       configSchema: trigger.configSchema ?? {},

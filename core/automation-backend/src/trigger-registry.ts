@@ -1,9 +1,7 @@
 import type { PluginMetadata } from "@checkstack/common";
 import { enforceConfigBounds, toJsonSchema } from "@checkstack/backend-api";
-import type {
-  RegisteredTrigger,
-  TriggerDefinition,
-} from "./action-types";
+import { subjectProvisionOfJsonSchema } from "@checkstack/automation-common";
+import type { DefinedTrigger, RegisteredTrigger } from "./action-types";
 
 /**
  * Registry for automation triggers. Plugins register triggers here through
@@ -12,10 +10,8 @@ import type {
  * setups.
  */
 export interface TriggerRegistry {
-  register<TPayload, TConfig = void>(
-    definition: TriggerDefinition<TPayload, TConfig>,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  /** Register a trigger built with `defineTrigger` (the erased, checked form). */
+  register(definition: DefinedTrigger, pluginMetadata: PluginMetadata): void;
 
   /** Get every registered trigger. */
   getTriggers(): RegisteredTrigger[];
@@ -30,10 +26,7 @@ export function createTriggerRegistry(): TriggerRegistry {
   const triggers = new Map<string, RegisteredTrigger>();
 
   return {
-    register<TPayload, TConfig = void>(
-      definition: TriggerDefinition<TPayload, TConfig>,
-      pluginMetadata: PluginMetadata,
-    ): void {
+    register(definition: DefinedTrigger, pluginMetadata: PluginMetadata): void {
       const qualifiedId = `${pluginMetadata.pluginId}.${definition.id}`;
       if (triggers.has(qualifiedId)) {
         throw new Error(
@@ -59,7 +52,7 @@ export function createTriggerRegistry(): TriggerRegistry {
         ? toJsonSchema(definition.config.schema)
         : undefined;
 
-      const registered: RegisteredTrigger<TPayload, TConfig> = {
+      const registered: RegisteredTrigger = {
         id: definition.id,
         label: definition.label,
         description: definition.description,
@@ -69,6 +62,7 @@ export function createTriggerRegistry(): TriggerRegistry {
         config: definition.config,
         contextKey: definition.contextKey,
         contextKeyLabel: definition.contextKeyLabel,
+        providesSubject: definition.providesSubject,
         connectionProviderId: definition.connectionProviderId,
         hook: definition.hook,
         setup: definition.setup,
@@ -79,9 +73,12 @@ export function createTriggerRegistry(): TriggerRegistry {
         ownerPluginId: pluginMetadata.pluginId,
         payloadJsonSchema,
         configJsonSchema,
+        subjectProvision:
+          definition.providesSubject ??
+          subjectProvisionOfJsonSchema(payloadJsonSchema),
       };
 
-      triggers.set(qualifiedId, registered as RegisteredTrigger);
+      triggers.set(qualifiedId, registered);
     },
 
     getTriggers(): RegisteredTrigger[] {

@@ -44,7 +44,7 @@ function makeRegistry(): NotificationStrategyRegistry {
       scopes: ["x"],
       extractExternalId: () => "ext-1",
     },
-  } as unknown as RegisteredNotificationStrategy<unknown, unknown>;
+  } as unknown as RegisteredNotificationStrategy;
   return {
     register: mock(() => {}),
     getStrategy: (id: string) => (id === STRATEGY ? strategy : undefined),

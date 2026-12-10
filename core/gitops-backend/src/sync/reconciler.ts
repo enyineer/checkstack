@@ -340,7 +340,9 @@ async function reconcileEntity(params: {
   // Call base kind reconciler with raw spec (secrets NOT pre-resolved).
   // Plugins use context.resolveSecretsBySchema() to resolve specific fields.
   const reconcileResult = await kindDef.reconcile({
-    entity: entity as typeof entity & { spec: Record<string, unknown> },
+    // `spec` is always present for the kind (the registry checks it against
+    // the kind's schema before the typed reconcile runs).
+    entity: { ...entity, spec: entity.spec },
     existingEntityId: existing && !existing.entityId.startsWith("pending-") ? existing.entityId : undefined,
     context,
   });
@@ -352,9 +354,7 @@ async function reconcileEntity(params: {
   });
 
   for (const ext of extensions) {
-    const extensionSpec = (entity.spec as Record<string, unknown>)[
-      ext.namespace
-    ];
+    const extensionSpec = entity.spec?.[ext.namespace];
     if (extensionSpec !== undefined) {
       await ext.reconcile({
         entity,

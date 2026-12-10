@@ -1,10 +1,16 @@
-import type { RegistryDefinition } from "@checkstack/common";
+import type {
+  LucideIconName,
+  RegistryDefinition,
+  Text,
+  TransportPluginRef,
+} from "@checkstack/common";
 import { Versioned } from "./config-versioning";
 import { createExtensionPoint } from "./extension-point";
 import type { TransportClient } from "./transport-client";
 import type {
   VersionedAggregated,
   AggregatedResultShape,
+  InferAggregatedResult,
 } from "./aggregated-result";
 import type { BaseStrategyConfig } from "./base-strategy-config";
 
@@ -125,7 +131,11 @@ export interface HealthCheckStrategy<
    * Create a connected transport client from the configuration.
    * The platform will use this client to execute collectors.
    *
-   * @param config - Strategy configuration (use config.validate() to narrow type)
+   * Implement strategies by extending {@link HealthCheckStrategyBase}: its
+   * `createClient` validates the raw config against `config` and hands the
+   * typed value to your `connect`, so no strategy can forget the validation.
+   *
+   * @param config - Strategy configuration as stored (validated by the base)
    * @param options.signal - Optional abort signal. The executor aborts it when
    *   the run's hard timeout fires, so a strategy that honours it can tear its
    *   connection down early. Optional: strategies may ignore it (the executor
@@ -193,3 +203,79 @@ export const healthCheckStrategyExtensionPoint =
   createExtensionPoint<HealthCheckStrategyExtensionPoint>(
     "healthcheck.strategy",
   );
+
+/**
+ * Base class every health-check strategy extends (template method).
+ *
+ * The registry and the executor only know the erased strategy, so
+ * `createClient` necessarily receives the config as `unknown`. This base owns
+ * that boundary ONCE: `createClient` validates the raw value with the
+ * strategy's own `config` (`Versioned.validate`) and passes the typed result to
+ * the subclass's {@link HealthCheckStrategyBase.connect}. A strategy therefore
+ * never sees an unvalidated config and never repeats `this.config.validate`.
+ *
+ * `transport` is the strategy plugin's {@link TransportPluginRef}, typed by
+ * `TClient`; collectors list the same ref in `supportedPlugins`, which is how
+ * the compiler checks a collector accepts this strategy's client.
+ *
+ * ```ts
+ * export class MyStrategy extends HealthCheckStrategyBase<MyConfig, MyClient, MyResult, typeof myAggregatedFields> {
+ *   id = "my";
+ *   label = "My check";
+ *   transport = myTransportPlugin;
+ *   config = new Versioned({ version: 1, schema: myConfigSchema });
+ *   aggregatedResult = new VersionedAggregated({ version: 1, fields: myAggregatedFields });
+ *   protected async connect(config: MyConfig) {
+ *     const connection = await open(config.host);
+ *     return { client: wrap(connection), close: () => connection.end() };
+ *   }
+ *   mergeResult(existing, run) { ... }
+ * }
+ * ```
+ */
+export abstract class HealthCheckStrategyBase<
+  TConfig extends BaseStrategyConfig,
+  TClient extends TransportClient<never, unknown>,
+  TResult = unknown,
+  TAggregatedFields extends AggregatedResultShape = AggregatedResultShape,
+> implements HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>
+{
+  abstract id: string;
+  abstract label: Text;
+  // `declare`: typed for subclasses, never emitted, so the base defines no own
+  // `undefined` properties that would shadow nothing but still show up on the
+  // instance.
+  declare description?: Text;
+  declare icon?: LucideIconName;
+  declare category?: string;
+  declare setupInstructions?: string;
+  abstract config: Versioned<TConfig>;
+  declare result?: Versioned<TResult>;
+  abstract aggregatedResult: VersionedAggregated<TAggregatedFields>;
+  /** The strategy plugin's transport ref (see {@link TransportPluginRef}). */
+  abstract transport: TransportPluginRef<TClient>;
+
+  /**
+   * Validate the stored (already migrated and rendered) config against
+   * `config`, then connect. Do not override: implement {@link connect}. An
+   * invalid config rejects the returned promise.
+   */
+  async createClient(
+    config: unknown,
+    options?: HealthCheckClientOptions,
+  ): Promise<ConnectedClient<TClient>> {
+    return this.connect(this.config.validate(config), options);
+  }
+
+  /** Establish the connection from a VALIDATED config. */
+  protected abstract connect(
+    config: TConfig,
+    options?: HealthCheckClientOptions,
+  ): Promise<ConnectedClient<TClient>>;
+
+  /** Fold one run into the aggregate inferred from `aggregatedResult`. */
+  abstract mergeResult(
+    existing: InferAggregatedResult<TAggregatedFields> | undefined,
+    newRun: HealthCheckRunForAggregation<TResult>,
+  ): InferAggregatedResult<TAggregatedFields>;
+}

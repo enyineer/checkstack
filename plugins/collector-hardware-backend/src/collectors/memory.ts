@@ -13,7 +13,7 @@ import {
 } from "@checkstack/backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata as sshPluginMetadata,
+  sshTransportPlugin,
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
 
@@ -148,13 +148,13 @@ export class MemoryCollector implements CollectorStrategy<
   SshTransportClient,
   MemoryConfig,
   MemoryResult,
-  MemoryAggregatedResult
+  typeof memoryAggregatedFields
 > {
   id = "memory";
   label = "Memory metrics";
   description = "Collects RAM and swap usage via SSH";
 
-  supportedPlugins = [sshPluginMetadata];
+  supportedPlugins = [sshTransportPlugin];
 
   config = new Versioned({ version: 1, schema: memoryConfigSchema });
   result = new Versioned({ version: 1, schema: memoryResultSchema });

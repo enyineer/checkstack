@@ -1,8 +1,9 @@
 import React from "react";
-import { Check, Search, X } from "lucide-react";
+import { Check, Crosshair, Search, X } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   AutomationApi,
+  isSubjectTarget,
   type PreviewTargetResult,
   type Target,
   type TargetDimension,
@@ -20,6 +21,8 @@ import {
   TARGET_DIMENSION_ORDER,
   hasInclude,
   previewChipText,
+  setSubjectTarget,
+  SUBJECT_TARGET_LABEL,
   targetIds,
   toggleTargetId,
   type TargetMode,
@@ -63,6 +66,17 @@ export interface TargetPickerViewProps {
   preview?: TargetPreviewState;
   /** One-line hint under the label. */
   hint?: string;
+  /**
+   * Offer "This run's system" as the first choice (conditions only, never
+   * triggers). `available: false` shows it disabled with `reason`.
+   */
+  subject?: SubjectChoice;
+}
+
+/** The "This run's system" choice of a condition's target. */
+export interface SubjectChoice {
+  available: boolean;
+  reason?: string;
 }
 
 /** Stable DOM id for an option (ids may contain any character). */
@@ -92,8 +106,10 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
   nameOf,
   preview,
   hint,
+  subject,
 }) => {
   const editable = Boolean(onChange) && !disabled;
+  const subjectOn = isSubjectTarget(value);
   const [mode, setMode] = React.useState<TargetMode>("include");
   const hasExclude = TARGET_DIMENSION_ORDER.some(
     (dimension) => targetIds({ target: value, dimension, mode: "exclude" }).length > 0,
@@ -157,9 +173,18 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
         {preview && <TargetPreviewChip preview={preview} target={value} />}
       </div>
 
+      {subject && (
+        <SubjectChip
+          on={subjectOn}
+          choice={subject}
+          editable={editable}
+          onToggle={(on) => onChange?.(setSubjectTarget({ target: value, on }))}
+        />
+      )}
       <TargetChips
         value={value}
         mode="include"
+        hideEmpty={subjectOn}
         nameOf={nameOf}
         editable={editable}
         onRemove={({ dimension, id }) => toggle({ dimension, id, inMode: "include" })}
@@ -178,6 +203,11 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
         </div>
       )}
 
+      {subjectOn && preview?.result?.subject?.summary && (
+        <p className="text-xs text-muted-foreground" role="note">
+          {preview.result.subject.summary}
+        </p>
+      )}
       {preview?.result && preview.result.issues.length > 0 && (
         <ul className="space-y-0.5 text-xs text-destructive" aria-label="Target problems">
           {preview.result.issues.map((issue) => (
@@ -316,13 +346,16 @@ const TargetChips: React.FC<{
   nameOf: TargetNameLookup;
   editable: boolean;
   emptyText?: string;
+  /** Render nothing when empty (the subject chip already says what is picked). */
+  hideEmpty?: boolean;
   onRemove: (input: { dimension: TargetDimension; id: string }) => void;
-}> = ({ value, mode, nameOf, editable, emptyText, onRemove }) => {
+}> = ({ value, mode, nameOf, editable, emptyText, hideEmpty, onRemove }) => {
   const groups = TARGET_DIMENSION_ORDER.map((dimension) => ({
     dimension,
     ids: targetIds({ target: value, dimension, mode }),
   })).filter((group) => group.ids.length > 0);
   if (groups.length === 0) {
+    if (hideEmpty) return null;
     return (
       <p className="text-xs italic text-muted-foreground">
         {emptyText ??
@@ -370,6 +403,53 @@ const TargetChips: React.FC<{
   );
 };
 
+/**
+ * "This run's system": the first choice of a condition's target. A toggle
+ * button (pressed when selected); disabled, with the reason, when the
+ * automation never has a system.
+ */
+const SubjectChip: React.FC<{
+  on: boolean;
+  choice: SubjectChoice;
+  editable: boolean;
+  onToggle: (on: boolean) => void;
+}> = ({ on, choice, editable, onToggle }) => {
+  const blocked = !choice.available && !on;
+  return (
+    <div className="space-y-1">
+      <button
+        type="button"
+        aria-pressed={on}
+        disabled={!editable || blocked}
+        title={blocked ? choice.reason : undefined}
+        onClick={() => onToggle(!on)}
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs",
+          on
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-border bg-card text-foreground hover:bg-accent",
+          (blocked || !editable) && "cursor-not-allowed opacity-60",
+        )}
+      >
+        <Crosshair className="h-3 w-3" />
+        {SUBJECT_TARGET_LABEL}
+        {on && editable && <X className="h-3 w-3" aria-hidden />}
+      </button>
+      {on && (
+        <p className="text-xs text-muted-foreground">
+          The systems each run is about. Environments still narrow it and
+          Exclude leaves systems out.
+        </p>
+      )}
+      {!choice.available && choice.reason && (
+        <p className={cn("text-xs", on ? "text-destructive" : "text-muted-foreground")}>
+          {choice.reason}
+        </p>
+      )}
+    </div>
+  );
+};
+
 /** "Matches 14 systems · 2 hidden", announced politely as it updates. */
 const TargetPreviewChip: React.FC<{
   preview: TargetPreviewState;
@@ -410,6 +490,13 @@ export interface TargetPickerProps {
   /** Show the live "Matches N systems" chip. */
   showPreview?: boolean;
   hint?: string;
+  /** Offer "This run's system" (conditions only). */
+  subject?: SubjectChoice;
+  /**
+   * The example run's subject systems: the preview of "This run's system"
+   * then shows what it resolved to in that run.
+   */
+  subjectSystems?: readonly string[];
 }
 
 const SEARCH_LIMIT = 20;
@@ -428,6 +515,8 @@ export const TargetPicker: React.FC<TargetPickerProps> = ({
   outcomeId,
   showPreview,
   hint,
+  subject,
+  subjectSystems,
 }) => {
   const client = usePluginClient(AutomationApi);
   const offered = dimensions.length > 0 ? dimensions : TARGET_DIMENSION_ORDER;
@@ -455,7 +544,13 @@ export const TargetPicker: React.FC<TargetPickerProps> = ({
   const debouncedTarget = useDebouncedValue(value, 400);
   const previewEnabled = Boolean(showPreview) && hasInclude(debouncedTarget);
   const preview = client.previewTarget.useQuery(
-    { target: debouncedTarget ?? {}, outcomeId },
+    {
+      target: debouncedTarget ?? {},
+      outcomeId,
+      ...(isSubjectTarget(debouncedTarget) && subjectSystems !== undefined
+        ? { subjectSystems: [...subjectSystems] }
+        : {}),
+    },
     { enabled: previewEnabled },
   );
   remember("systems", preview.data?.systems);
@@ -472,6 +567,7 @@ export const TargetPicker: React.FC<TargetPickerProps> = ({
     <TargetPickerView
       label={label}
       hint={hint}
+      subject={subject}
       value={value}
       onChange={onChange}
       disabled={disabled}

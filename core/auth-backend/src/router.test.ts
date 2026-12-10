@@ -65,7 +65,6 @@ describe("Auth Router", () => {
         description: "Email and password authentication",
         configSchema: z.object({ enabled: z.boolean() }),
         configVersion: 1,
-        migrations: [],
         requiresManualRegistration: true,
       },
     ],

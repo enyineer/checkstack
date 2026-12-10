@@ -11,6 +11,7 @@
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   AutomationApi,
+  isSubjectTarget,
   type AutomationDefinition,
   type Duration,
   type OutcomeInfo,
@@ -134,6 +135,39 @@ export function outcomeConditionSentence({
   return `Only if ${negated && match === "all" ? "not " : ""}${who} ${targetText} ${verb}`;
 }
 
+/**
+ * An outcome condition on this run's system as a sentence, e.g. "Only if
+ * none of this run's systems is in maintenance (with no system: the
+ * condition fails)".
+ */
+export function subjectConditionSentence({
+  conditionLabel,
+  match,
+  negated,
+  ifNoSubject,
+}: {
+  conditionLabel: string;
+  match: "any" | "all";
+  negated: boolean;
+  ifNoSubject: "pass" | "fail" | "stop";
+}): string {
+  const who = negated
+    ? match === "all"
+      ? "not all of this run's systems"
+      : "none of this run's systems"
+    : match === "all"
+      ? "all of this run's systems"
+      : "any of this run's systems";
+  const verb = predicate(conditionLabel);
+  const noSystem =
+    ifNoSubject === "stop"
+      ? "the run stops"
+      : ifNoSubject === "pass"
+        ? "the outcome counts as holding"
+        : "the outcome counts as not holding";
+  return `Only if ${who} ${verb} (if the run has no system, ${noSystem})`;
+}
+
 /** The target as the user sees it, or the raw ids when the preview fails. */
 async function targetText({
   client,
@@ -199,6 +233,17 @@ export async function describeOutcomes({
     if (typeof inner !== "object" || inner === null || !("outcome" in inner)) continue;
     const body = inner.outcome;
     const outcome = byId.get(body.id);
+    if (isSubjectTarget(body.target)) {
+      sentences.push(
+        subjectConditionSentence({
+          conditionLabel: outcome?.conditionLabel ?? body.id,
+          match: body.match ?? "any",
+          negated,
+          ifNoSubject: body.ifNoSubject ?? "fail",
+        }) + ".",
+      );
+      continue;
+    }
     sentences.push(
       outcomeConditionSentence({
         conditionLabel: outcome?.conditionLabel ?? body.id,

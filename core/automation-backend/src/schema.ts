@@ -10,6 +10,7 @@ import {
   primaryKey,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { RunSubject } from "@checkstack/automation-common";
 
 /**
  * Automations — top-level entity. The `definition` column holds the full
@@ -94,6 +95,13 @@ export const automationRuns = pgTable(
       .$type<Record<string, unknown>>(),
     /** Durable key linking the run to a domain entity. Nullable. */
     contextKey: text("context_key"),
+    /**
+     * The run's subject: the systems the run is about ("This run's system"),
+     * resolved at run start from the outcome trigger's anchor or the
+     * trigger's system, widened later from an artifact's entity refs. Null for
+     * runs created before subjects existed.
+     */
+    subject: jsonb("subject").$type<RunSubject>(),
     /** "pending" | "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped" */
     status: text("status").notNull().default("pending"),
     errorMessage: text("error_message"),
@@ -116,6 +124,8 @@ export const automationRuns = pgTable(
       t.contextKey,
       t.startedAt.desc(),
     ),
+    /** Run retention: finished runs older than the cutoff (`retention.ts`). */
+    finishedIdx: index("automation_runs_finished_idx").on(t.finishedAt),
   }),
 );
 
@@ -181,11 +191,14 @@ export const automationArtifacts = pgTable(
     actionId: text("action_id"),
     /** Fully qualified artifact type (e.g. "jira.issue"). */
     artifactType: text("artifact_type").notNull(),
-    /** Free-form artifact data — validated against the type's schema on write. */
+    /** Artifact data, validated against the type's zod schema before insert. */
     data: jsonb("data").notNull().$type<Record<string, unknown>>(),
     /** Durable lookup key (typically `incidentId`). */
     contextKey: text("context_key"),
-    /** Set when a downstream close action marks the artifact resolved. */
+    /**
+     * Set when the artifact is explicitly closed (`ArtifactStore.markClosed`).
+     * Nothing closes artifacts yet; the artifact lifecycle adds the callers.
+     */
     closedAt: timestamp("closed_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
@@ -207,6 +220,23 @@ export const automationArtifacts = pgTable(
     openIdx: index("automation_artifacts_open_idx").on(
       t.automationId,
       t.closedAt,
+    ),
+    /**
+     * A run's artifacts (run detail) and the cascade when run retention
+     * deletes a run.
+     */
+    runIdx: index("automation_artifacts_run_idx").on(t.runId),
+    /** The cascade when a run's steps are deleted. */
+    stepIdx: index("automation_artifacts_step_idx").on(t.stepId),
+    /**
+     * Newest artifact per (automation, context key, action): earlier-run
+     * seeding (`findLatestPerAction`) and the run-retention keep rule.
+     */
+    contextActionIdx: index("automation_artifacts_context_action_idx").on(
+      t.automationId,
+      t.contextKey,
+      t.actionId,
+      t.createdAt,
     ),
   }),
 );

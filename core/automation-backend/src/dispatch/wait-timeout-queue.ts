@@ -14,6 +14,7 @@
  * Mirrors the delay / dwell consumer wiring.
  */
 import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
+import { z } from "zod";
 import { waitTimeoutWorker } from "../jobs";
 
 import type { AutomationStore } from "../automation-store";
@@ -34,6 +35,8 @@ export function createWaitTimeoutQueueWorker(
 ): WorkerDefinition<WaitTimeoutJob> {
   return {
     ...waitTimeoutWorker,
+    // Parsed before the handler runs; typed against `WaitTimeoutJob`.
+    payload: z.object({ runId: z.string(), waitLockId: z.string() }),
     handler: async (data) => {
       const { runId, waitLockId } = data;
       const lock = await args.deps.runStore.loadWaitLock(waitLockId);

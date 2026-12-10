@@ -13,8 +13,10 @@ import {
   healthResultNumber,
   healthResultString,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { JenkinsTransportClient } from "../transport-client";
+import {
+  jenkinsTransportPlugin,
+  type JenkinsTransportClient,
+} from "../transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -109,13 +111,13 @@ export class ServerInfoCollector implements CollectorStrategy<
   JenkinsTransportClient,
   ServerInfoConfig,
   ServerInfoResult,
-  ServerInfoAggregatedResult
+  typeof serverInfoAggregatedFields
 > {
   id = "server-info";
   label = "Server info";
   description = "Collects Jenkins server information and health metrics";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [jenkinsTransportPlugin];
 
   config = new Versioned({ version: 1, schema: serverInfoConfigSchema });
   result = new Versioned({ version: 1, schema: serverInfoResultSchema });

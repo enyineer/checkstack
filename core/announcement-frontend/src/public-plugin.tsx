@@ -2,6 +2,7 @@ import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
   pluginMetadata,
   ANNOUNCEMENTS_WIDGET_ID,
+  AnnouncementsWidgetDtoSchema,
 } from "@checkstack/announcement-common";
 import { defineStatusWidgetRenderer } from "@checkstack/status-page-common";
 import { StatusAnnouncementsWidget } from "./components/StatusAnnouncementsWidget";
@@ -26,6 +27,7 @@ export default createFrontendPlugin({
     defineStatusWidgetRenderer({
       pluginMetadata,
       id: ANNOUNCEMENTS_WIDGET_ID,
+      dtoSchema: AnnouncementsWidgetDtoSchema,
       component: StatusAnnouncementsWidget,
     }),
   ],

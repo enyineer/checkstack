@@ -16,8 +16,12 @@ export default createBackendPlugin({
         logger: coreServices.logger,
       },
       init: async ({ logger }) => {
-        const strategies = env.getExtensionPoint(healthCheckStrategyExtensionPoint);
-        const collectors = env.getExtensionPoint(healthCheckCollectorExtensionPoint);
+        const strategies = env.getExtensionPoint(
+          healthCheckStrategyExtensionPoint,
+        );
+        const collectors = env.getExtensionPoint(
+          healthCheckCollectorExtensionPoint,
+        );
         logger.debug("🔌 Registering Ping Health Check Strategy...");
         const strategy = new PingHealthCheckStrategy();
         strategies.register(strategy);

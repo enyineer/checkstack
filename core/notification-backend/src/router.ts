@@ -9,7 +9,7 @@ import {
   type NotificationStrategyRegistry,
   type RpcClient,
   type NotificationPayload,
-  type NotificationSendContext,
+  type ErasedNotificationSendContext,
   Logger,
   signOAuthState,
   implementContract,
@@ -123,6 +123,18 @@ import {
   persistSubscriptionSpec,
   SubscriptionTargetNotRegisteredError,
 } from "./subscription-spec-contributions";
+import { z } from "zod";
+
+// Every strategy / layout config schema is an object; the contract returns the
+// redacted value as a generic record.
+const ConfigRecordSchema = z.record(z.string(), z.unknown());
+
+/** A redacted strategy or layout config in the contract's record shape. */
+function toConfigRecord(value: unknown): Record<string, unknown> | undefined {
+  if (value === undefined) return undefined;
+  const parsed = ConfigRecordSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
 
 /**
  * Look up a target type and ensure the calling plugin owns it.
@@ -299,7 +311,6 @@ export const createNotificationRouter = ({
   const strategyService: StrategyService = createStrategyService({
     db: database,
     configService,
-    strategyRegistry,
   });
 
   const delivery: ExternalDelivery =
@@ -351,9 +362,7 @@ export const createNotificationRouter = ({
         continue;
       }
 
-      const strategyConfig = await strategyService.getStrategyConfig(
-        strategy.qualifiedId,
-      );
+      const strategyConfig = await strategyService.getStrategyConfig({ strategy });
       if (!strategyConfig) {
         logger.debug(
           `[external-delivery] No strategyConfig for ${strategy.qualifiedId}, skipping`,
@@ -361,9 +370,7 @@ export const createNotificationRouter = ({
         continue;
       }
 
-      const layoutConfig = await strategyService.getLayoutConfig(
-        strategy.qualifiedId,
-      );
+      const layoutConfig = await strategyService.getLayoutConfig({ strategy });
       byStrategyId.set(strategy.qualifiedId, { strategyConfig, layoutConfig });
     }
     return byStrategyId;
@@ -1523,9 +1530,7 @@ export const createNotificationRouter = ({
         }
 
         // Get strategy config
-        const strategyConfig = await strategyService.getStrategyConfig(
-          strategy.qualifiedId
-        );
+        const strategyConfig = await strategyService.getStrategyConfig({ strategy });
         if (!strategyConfig) {
           results.push({
             strategyId: strategy.qualifiedId,
@@ -1536,9 +1541,7 @@ export const createNotificationRouter = ({
         }
 
         // Get layout config if supported
-        const layoutConfig = await strategyService.getLayoutConfig(
-          strategy.qualifiedId
-        );
+        const layoutConfig = await strategyService.getLayoutConfig({ strategy });
 
         // Get user config if strategy supports it
         const userPref = await strategyService.getUserPreference(
@@ -1564,7 +1567,10 @@ export const createNotificationRouter = ({
         });
 
         // Build send context
-        const sendContext: NotificationSendContext<unknown, unknown, unknown> =
+        // Erased context: the registered strategy's `send` (built by
+        // `defineNotificationStrategy`) parses every config through the
+        // strategy's own schema before its typed `send` runs.
+        const sendContext: ErasedNotificationSendContext =
           {
             user: {
               userId: user.id,
@@ -1627,9 +1633,7 @@ export const createNotificationRouter = ({
         const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
         if (!meta.enabled) continue;
 
-        const strategyConfig = await strategyService.getStrategyConfig(
-          strategy.qualifiedId,
-        );
+        const strategyConfig = await strategyService.getStrategyConfig({ strategy });
         if (!strategyConfig) {
           results.push({
             strategyId: strategy.qualifiedId,
@@ -1639,9 +1643,7 @@ export const createNotificationRouter = ({
           continue;
         }
 
-        const layoutConfig = await strategyService.getLayoutConfig(
-          strategy.qualifiedId,
-        );
+        const layoutConfig = await strategyService.getLayoutConfig({ strategy });
         // No auth account -> no stored per-user config; validate an empty one
         // against the strategy's schema so defaults are applied.
         const userConfig = await resolveStrategyUserConfig({
@@ -1657,7 +1659,8 @@ export const createNotificationRouter = ({
           type: "transactional",
         };
 
-        const sendContext: NotificationSendContext<unknown, unknown, unknown> = {
+        // Erased context, parsed by the registered strategy's `send`.
+        const sendContext: ErasedNotificationSendContext = {
           // Synthetic, accountless recipient identity.
           user: { userId: "", email: input.to },
           contact: input.to,
@@ -1703,14 +1706,10 @@ export const createNotificationRouter = ({
           );
 
           // Get redacted config (secrets stripped for frontend)
-          const config = await strategyService.getStrategyConfigRedacted(
-            strategy.qualifiedId
-          );
+          const config = await strategyService.getStrategyConfigRedacted({ strategy });
 
           // Get redacted layout config (if strategy supports it)
-          const layoutConfig = await strategyService.getLayoutConfigRedacted(
-            strategy.qualifiedId
-          );
+          const layoutConfig = await strategyService.getLayoutConfigRedacted({ strategy });
 
           // Determine if strategy requires user config or OAuth
           const requiresUserConfig = !!strategy.userConfig;
@@ -1747,8 +1746,8 @@ export const createNotificationRouter = ({
             userConfigSchema,
             layoutConfigSchema,
             enabled: meta.enabled,
-            config: config as Record<string, unknown> | undefined,
-            layoutConfig: layoutConfig as Record<string, unknown> | undefined,
+            config: toConfigRecord(config),
+            layoutConfig: toConfigRecord(layoutConfig),
             adminInstructions: strategy.adminInstructions,
           };
         })
@@ -1771,12 +1770,12 @@ export const createNotificationRouter = ({
 
         // Update config if provided
         if (config !== undefined) {
-          await strategyService.setStrategyConfig(strategyId, config);
+          await strategyService.setStrategyConfig({ strategy, config });
         }
 
         // Update layout config if provided
         if (layoutConfig !== undefined && strategy.layoutConfig) {
-          await strategyService.setLayoutConfig(strategyId, layoutConfig);
+          await strategyService.setLayoutConfig({ strategy, config: layoutConfig });
         }
       }
     ),
@@ -1877,7 +1876,7 @@ export const createNotificationRouter = ({
 
         await strategyService.setUserPreference(userId, strategyId, {
           enabled,
-          userConfig: userConfig as Record<string, unknown> | undefined,
+          userConfig,
         });
       }
     ),
@@ -1899,9 +1898,7 @@ export const createNotificationRouter = ({
         }
 
         // Get strategy config to pass to OAuth functions
-        const strategyConfig = await strategyService.getStrategyConfig(
-          strategyId
-        );
+        const strategyConfig = await strategyService.getStrategyConfig({ strategy });
         if (!strategyConfig) {
           throw new ORPCError("BAD_REQUEST", {
             message: `Strategy ${strategyId} is not configured. Please configure it in admin settings first.`,
@@ -2125,9 +2122,7 @@ export const createNotificationRouter = ({
         }
 
         // Get strategy config
-        const strategyConfig = await strategyService.getStrategyConfig(
-          strategyId
-        );
+        const strategyConfig = await strategyService.getStrategyConfig({ strategy });
         if (!strategyConfig) {
           return {
             success: false,
@@ -2135,7 +2130,7 @@ export const createNotificationRouter = ({
           };
         }
 
-        const layoutConfig = await strategyService.getLayoutConfig(strategyId);
+        const layoutConfig = await strategyService.getLayoutConfig({ strategy });
 
         // Build test notification that exercises the rich surface of the
         // channel (title, markdown, fields, source, link button, timestamp).
@@ -2168,7 +2163,10 @@ export const createNotificationRouter = ({
         });
 
         // Build send context
-        const sendContext: NotificationSendContext<unknown, unknown, unknown> =
+        // Erased context: the registered strategy's `send` (built by
+        // `defineNotificationStrategy`) parses every config through the
+        // strategy's own schema before its typed `send` runs.
+        const sendContext: ErasedNotificationSendContext =
           {
             user: {
               userId: user.id,

@@ -220,3 +220,34 @@ describe("createBaselineAnalyzerJob — query-shape batching", () => {
     expect(db._transaction.count).toBe(1);
   });
 });
+
+describe("createBaselineAnalyzerJob - stored run results are parsed leniently", () => {
+  test("a malformed field or collector entry does not drop the rest of the run", async () => {
+    const runs = buildRuns(24).map((run) => ({
+      ...run,
+      result: {
+        // An older / malformed shape: latency as a string, an extra
+        // non-object collector entry, no status or `connected` flag.
+        latencyMs: "12ms",
+        metadata: {
+          collectors: {
+            ...run.result.metadata.collectors,
+            "uuid-broken": "not an object",
+          },
+        },
+      },
+    }));
+    const { db } = await runAnalyzer({
+      activeAssignments: [
+        {
+          systemId: "sys-a",
+          configurationId: "11111111-1111-1111-1111-111111111111",
+          runs: [...runs, { environmentId: null, result: "garbage" }],
+        },
+      ],
+    });
+    // The collector field still reached the sample threshold.
+    expect(db._baselineInsertValues.length).toBe(1);
+    expect(db._baselineInsertValues[0]?.length).toBe(1);
+  });
+});

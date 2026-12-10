@@ -612,13 +612,39 @@ export interface NotificationStrategy<
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 /**
+ * Send context of an ERASED strategy: the configs are not yet validated. The
+ * erased `send` (built by `defineNotificationStrategy`) parses each through the
+ * strategy's own schema before the typed `send` runs.
+ */
+export type ErasedNotificationSendContext = NotificationSendContext<
+  unknown,
+  unknown,
+  unknown
+>;
+
+/** Digest send context of an ERASED strategy (see {@link ErasedNotificationSendContext}). */
+export type ErasedNotificationDigestSendContext = NotificationDigestSendContext<
+  unknown,
+  unknown,
+  unknown
+>;
+
+/**
+ * The erased form of a strategy that the registry stores, built ONLY by
+ * `defineNotificationStrategy`: every function takes unknown configs and parses
+ * them through the strategy's schemas before calling the typed definition.
+ */
+export interface ErasedNotificationStrategy
+  extends NotificationStrategy<unknown, unknown, unknown> {
+  /** The typed definition this was erased from (identity lookups). */
+  definition: object;
+}
+
+/**
  * Registered strategy with full namespace information.
  */
-export interface RegisteredNotificationStrategy<
-  TConfig = unknown,
-  TUserConfig = undefined,
-  TLayoutConfig = undefined
-> extends NotificationStrategy<TConfig, TUserConfig, TLayoutConfig> {
+export interface RegisteredNotificationStrategy
+  extends ErasedNotificationStrategy {
   /** Fully qualified ID: `{pluginId}.{id}` */
   qualifiedId: string;
   /** Plugin that registered this strategy */
@@ -637,14 +663,14 @@ export interface RegisteredNotificationStrategy<
  */
 export interface NotificationStrategyRegistry {
   /**
-   * Register a notification strategy.
+   * Register a notification strategy, erased by `defineNotificationStrategy`.
    * Must be called during plugin initialization.
    *
-   * @param strategy - The strategy to register
+   * @param strategy - The erased strategy to register
    * @param pluginMetadata - Plugin metadata for namespacing
    */
-  register<TConfig, TUserConfig, TLayoutConfig>(
-    strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig>,
+  register(
+    strategy: ErasedNotificationStrategy,
     pluginMetadata: PluginMetadata
   ): void;
 
@@ -655,12 +681,12 @@ export interface NotificationStrategyRegistry {
    */
   getStrategy(
     qualifiedId: string
-  ): RegisteredNotificationStrategy<unknown, unknown, unknown> | undefined;
+  ): RegisteredNotificationStrategy | undefined;
 
   /**
    * Get all registered strategies.
    */
-  getStrategies(): RegisteredNotificationStrategy<unknown, unknown, unknown>[];
+  getStrategies(): RegisteredNotificationStrategy[];
 
   /**
    * Get all strategies that a user has access to use.
@@ -669,7 +695,7 @@ export interface NotificationStrategyRegistry {
    */
   getStrategiesForUser(
     userAccessRules: Set<string>
-  ): RegisteredNotificationStrategy<unknown, unknown, unknown>[];
+  ): RegisteredNotificationStrategy[];
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

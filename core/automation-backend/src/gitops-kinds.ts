@@ -13,6 +13,7 @@
  * (the provenance lock is what actually gates the UI; `managed_by` is the
  * origin marker).
  */
+import type { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -24,6 +25,10 @@ import { randomUUID } from "node:crypto";
 import { automations } from "./schema";
 import * as schema from "./schema";
 import type { ActionConfigSecrets } from "./action-config-secret-store";
+import {
+  applyDefinitionUpgrades,
+  definitionUpgradeWarning,
+} from "./migration/definition-upgrades";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -56,7 +61,12 @@ interface ReconcileArgs {
       description?: string;
       labels?: Record<string, string>;
     };
-    spec: AutomationDefinition;
+    /**
+     * The spec as the GitOps engine validated it against `specSchema`
+     * (`AutomationDefinitionSchema`): its INPUT shape, before defaults. It is
+     * re-parsed below, which fills the defaults.
+     */
+    spec: z.input<typeof AutomationDefinitionSchema>;
   };
   existingEntityId?: string;
   logger: { info: (msg: string) => void };
@@ -113,11 +123,23 @@ export async function reconcileAutomation(
   args: ReconcileArgs,
 ): Promise<{ entityId: string }> {
   const { entity, existingEntityId, logger, secrets } = args;
+  const name = entity.metadata.title ?? entity.metadata.name;
+  // A stale file must never write an old definition shape back: apply the
+  // same upgrades the boot migration applies, and tell the user to update
+  // their repository.
+  const upgraded = applyDefinitionUpgrades(entity.spec);
+  if (upgraded.applied.length > 0) {
+    const warning = definitionUpgradeWarning({
+      automationName: `${name} (${entity.metadata.name})`,
+      applied: upgraded.applied,
+    });
+    logger.info(warning);
+    args.addWarning?.(warning);
+  }
   // The spec IS the automation definition; re-validate defensively (the
   // GitOps engine already validated against specSchema, but parsing here
   // fills defaults like `mode` / `concurrency_scope`).
-  const definition = AutomationDefinitionSchema.parse(entity.spec);
-  const name = entity.metadata.title ?? entity.metadata.name;
+  const definition = AutomationDefinitionSchema.parse(upgraded.definition);
   const description = entity.metadata.description ?? definition.description;
   const group = resolveGroup(entity.metadata.labels);
   const runAs = resolveRunAs(entity.metadata.labels);

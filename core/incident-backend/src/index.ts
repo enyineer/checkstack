@@ -49,8 +49,7 @@ import {
 } from "@checkstack/catalog-backend";
 import { createIncidentHubContributor } from "./system-hub";
 import {
-  INCIDENT_ENTITY_KIND,
-  IncidentEntityStateSchema,
+  incidentEntity as incidentEntityType,
   createIncidentEntityRead,
   incidentChangeToPayload,
   type IncidentEntityState,
@@ -171,9 +170,8 @@ export default createBackendPlugin({
         // `indexes` (those only apply to store-backed kinds).
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const incidentEntity: EntityHandle<IncidentEntityState> =
-          entityPoint.defineEntity<IncidentEntityState>({
-          kind: INCIDENT_ENTITY_KIND,
-          state: IncidentEntityStateSchema,
+          entityPoint.defineEntity({
+          ...incidentEntityType,
           read: (ids) => createIncidentEntityRead(service)(ids),
           triggers: incidentTriggers,
           toPayload: incidentChangeToPayload,

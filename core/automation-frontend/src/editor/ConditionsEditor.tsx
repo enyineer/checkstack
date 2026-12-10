@@ -1,4 +1,6 @@
 import React from "react";
+import { useOptionalAutomationDefinition } from "./AutomationDefinitionContext";
+import { subjectAvailability } from "./outcomes.logic";
 import { HelpButton } from "./HelpLabel";
 import {
   ActionCard,
@@ -157,8 +159,18 @@ const ConditionCard: React.FC<{
 
   const { triggers, outcomes } = useAutomationRegistry();
   const names = useTargetNames();
+  const definition = useOptionalAutomationDefinition();
+  const subjectCardinality = React.useMemo(
+    () =>
+      subjectAvailability({
+        definition: definition ?? { triggers: [], conditions: [], actions: [] },
+        triggers,
+      }).cardinality,
+    [definition, triggers],
+  );
   const summary = summarizeCondition(value, {
     names,
+    subjectCardinality,
     outcomeLabel: (id) =>
       outcomes.find((outcome) => outcome.qualifiedId === id)?.conditionLabel ??
       triggers.find((trigger) => trigger.qualifiedId === id)?.outcome?.conditionLabel,

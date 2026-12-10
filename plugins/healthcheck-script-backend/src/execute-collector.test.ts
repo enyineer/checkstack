@@ -205,7 +205,10 @@ describe("ExecuteCollector", () => {
           environment: {
             id: "env-prod",
             name: "production",
-            fields: { baseUrl: "https://prod.example.com", region: "eu-west-1" },
+            fields: {
+              baseUrl: "https://prod.example.com",
+              region: "eu-west-1",
+            },
           },
         },
       });
@@ -469,9 +472,10 @@ describe("ExecuteCollector", () => {
 describe("ExecuteCollector secret env injection + source-side masking", () => {
   // Capture the env the collector passes to the transport client. Typed
   // so we can assert without indexing the loosely-typed mock.calls tuple.
-  const makeRecordingClient = (
-    response: { stdout: string; stderr: string },
-  ): {
+  const makeRecordingClient = (response: {
+    stdout: string;
+    stderr: string;
+  }): {
     client: ScriptTransportClient;
     getEnv: () => Record<string, string> | undefined;
   } => {
@@ -606,7 +610,10 @@ describe("ExecuteCollector — environment templating (cwd)", () => {
     };
   };
 
-  const render = (config: ExecuteConfig, environment: Record<string, unknown>) => {
+  const render = (
+    config: ExecuteConfig,
+    environment: Record<string, unknown>,
+  ) => {
     const collector = new ExecuteCollector();
     return renderTemplatableConfig({
       config,

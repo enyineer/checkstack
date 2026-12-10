@@ -18,8 +18,10 @@ import {
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { PostgresTransportClient } from "./transport-client";
+import {
+  postgresTransportPlugin,
+  type PostgresTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -136,13 +138,13 @@ export class QueryCollector implements CollectorStrategy<
   PostgresTransportClient,
   QueryConfig,
   QueryResult,
-  QueryAggregatedResult
+  typeof queryAggregatedFields
 > {
   id = "query";
   label = "SQL query";
   description = "Execute a SQL query and check the result";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [postgresTransportPlugin];
 
   allowMultiple = true;
 

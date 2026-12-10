@@ -1,6 +1,6 @@
 import type { PluginMetadata } from "@checkstack/common";
 import type { AutomationTemplateInput } from "@checkstack/automation-common";
-import type { ActionDefinition, TriggerDefinition } from "./action-types";
+import type { DefinedAction, DefinedTrigger } from "./action-types";
 import { createActionRegistry } from "./action-registry";
 import { createTriggerRegistry } from "./trigger-registry";
 import { createAutomationTemplateRegistry } from "./template-registry";
@@ -13,10 +13,8 @@ import { createOutcomeRegistry } from "./outcomes/outcome-registry";
 import { createTargetProviderRegistry } from "./outcomes/target-registry";
 import { compileOutcomes } from "./outcomes/outcome-compiler";
 import { createChangeDeriverRegistry } from "./entity/change-derivers";
-import type {
-  AutomationTargetProvider,
-  OutcomeSpec,
-} from "./outcomes/outcome-types";
+import type { AutomationTargetProvider } from "./outcomes/outcome-types";
+import type { DefinedOutcome } from "./outcomes/define-outcome";
 import type { AutomationOutcomeExtensionPoint } from "./extension-points";
 
 const silentLogger = {
@@ -38,16 +36,16 @@ const AUTOMATION_PLUGIN: PluginMetadata = { pluginId: "automation" };
 export interface TemplateHarnessContribution {
   pluginId: string;
   /** Hook- or setup-backed triggers (`automationTriggerExtensionPoint`). */
-  triggers?: ReadonlyArray<TriggerDefinition<unknown, unknown>>;
+  triggers?: ReadonlyArray<DefinedTrigger>;
   /** Entity-driven triggers declared on a `defineEntity` call. */
   entityTriggers?: ReadonlyArray<AnyEntityTriggerSpec>;
   /** Actions (`automationActionExtensionPoint`). */
-  actions?: ReadonlyArray<ActionDefinition<unknown, unknown>>;
+  actions?: ReadonlyArray<DefinedAction>;
   /**
    * Outcomes (`automationOutcomeExtensionPoint`). Compiled into triggers as
    * at boot, so a template may use an outcome trigger or condition.
    */
-  outcomes?: ReadonlyArray<OutcomeSpec>;
+  outcomes?: ReadonlyArray<DefinedOutcome>;
   /** Target-dimension providers (`automationTargetProviderExtensionPoint`). */
   targetProviders?: ReadonlyArray<AutomationTargetProvider>;
 }
@@ -60,12 +58,11 @@ export interface TemplateHarnessContribution {
  */
 export function collectOutcomeSpecs(
   register: (point: AutomationOutcomeExtensionPoint) => void,
-): OutcomeSpec[] {
-  const specs: OutcomeSpec[] = [];
+): DefinedOutcome[] {
+  const specs: DefinedOutcome[] = [];
   register({
     register: (spec) => {
-      // A typed spec is stored like the registry stores it (loose state).
-      specs.push(spec as unknown as OutcomeSpec);
+      specs.push(spec);
     },
   });
   return specs;
@@ -108,10 +105,7 @@ export async function validateTemplateContributions({
     },
   });
   for (const action of [logAction, notifyUserAction, aiAnalyzeAction]) {
-    actionRegistry.register(
-      action as ActionDefinition<unknown, unknown>,
-      AUTOMATION_PLUGIN,
-    );
+    actionRegistry.register(action, AUTOMATION_PLUGIN);
   }
 
   for (const contribution of contributions) {

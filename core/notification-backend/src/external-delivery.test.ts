@@ -303,6 +303,80 @@ describe("digest delivery", () => {
     expect(h.sends[0]?.notification.title).toContain("Digest");
   });
 
+  it("skips a held row whose stored payload no longer parses (never sends it malformed)", async () => {
+    const h = harness({ withSendDigest: true }) as Harness & { schedules: Map<string, UserSchedule> };
+    h.schedules.set("u1", quietBerlin());
+    h.setNow(NIGHT);
+    await sendOne({ h });
+    // A row an older release wrote in a shape the payload schema rejects.
+    await h.digests.insert({
+      item: {
+        userId: "u1",
+        strategyQualifiedId: QID,
+        notificationId: null,
+        payload: { title: 42, importance: "loud" },
+        importance: "info",
+        heldBy: "quiet-hours",
+        releaseAt: NIGHT,
+      },
+    });
+    const items = await h.digests.claimDue({
+      now: new Date("2026-03-02T06:00:00Z"),
+      claimToken: "t",
+      limit: 10,
+      leaseMs: 60_000,
+    });
+    expect(items).toHaveLength(2);
+
+    const outcome = await h.delivery.deliverDigest({
+      userId: "u1",
+      strategyQualifiedId: QID,
+      items,
+    });
+
+    expect(outcome.outcome).toBe("delivered");
+    const digest = h.digestSends[0]?.digest;
+    expect(digest?.items).toHaveLength(1);
+    expect(digest?.totalCount).toBe(1);
+    expect(digest?.items.every((item) => typeof item.title === "string")).toBe(
+      true,
+    );
+  });
+
+  it("drops a digest whose held rows are all unreadable", async () => {
+    const h = harness({ withSendDigest: true });
+    await h.digests.insert({
+      item: {
+        userId: "u1",
+        strategyQualifiedId: QID,
+        notificationId: null,
+        payload: { body: "no title, no type" },
+        importance: "info",
+        heldBy: "quiet-hours",
+        releaseAt: NIGHT,
+      },
+    });
+    const items = await h.digests.claimDue({
+      now: new Date("2026-03-02T06:00:00Z"),
+      claimToken: "t",
+      limit: 10,
+      leaseMs: 60_000,
+    });
+
+    const outcome = await h.delivery.deliverDigest({
+      userId: "u1",
+      strategyQualifiedId: QID,
+      items,
+    });
+
+    expect(outcome).toEqual({
+      outcome: "dropped",
+      reason: "no readable held notification",
+    });
+    expect(h.digestSends).toHaveLength(0);
+    expect(h.sends).toHaveLength(0);
+  });
+
   it("drops a digest whose channel is no longer registered", async () => {
     const h = harness();
     const outcome = await h.delivery.deliverDigest({

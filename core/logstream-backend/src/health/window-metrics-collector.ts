@@ -30,8 +30,10 @@ import {
   computeWindowBounds,
   MIN_WINDOW_SECONDS,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "@checkstack/logstream-common";
-import type { LogStreamHealthClient } from "./strategy";
+import {
+  logstreamTransportPlugin,
+  type LogStreamHealthClient,
+} from "./strategy";
 import { buildWindowMetrics, type WindowMetricsResult } from "./window";
 
 /** Longest evaluation window a health collector accepts (one day). */
@@ -239,7 +241,7 @@ export class WindowMetricsCollector
       LogStreamHealthClient,
       WindowMetricsConfig,
       WindowMetricsResultShape,
-      WindowMetricsAggregatedResult
+      typeof windowMetricsAggregatedFields
     >
 {
   id = WINDOW_METRICS_COLLECTOR_ID;
@@ -247,7 +249,7 @@ export class WindowMetricsCollector
   description =
     "Windowed log severity + pattern metrics for a stream (assertable)";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [logstreamTransportPlugin];
 
   config = new Versioned({ version: 1, schema: windowMetricsConfigSchema });
   result = new Versioned({ version: 1, schema: windowMetricsResultSchema });

@@ -16,8 +16,10 @@ import {
   healthResultNumber,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { PingTransportClient } from "./transport-client";
+import {
+  pingTransportPlugin,
+  type PingTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -185,13 +187,13 @@ export class PingCollector implements CollectorStrategy<
   PingTransportClient,
   PingConfig,
   PingResult,
-  PingAggregatedResult
+  typeof pingAggregatedFields
 > {
   id = "ping";
   label = "ICMP ping";
   description = "Ping a host and check latency";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [pingTransportPlugin];
 
   allowMultiple = true;
 
@@ -232,7 +234,8 @@ export class PingCollector implements CollectorStrategy<
           // already short-circuited to unhealthy by the `error` below.
           packetLoss: 100,
         },
-        error: `Rendered host is empty: ${JSON.stringify(config.host)}. ` +
+        error:
+          `Rendered host is empty: ${JSON.stringify(config.host)}. ` +
           `Check the {{ environment.* }} templating for this environment.`,
       };
     }

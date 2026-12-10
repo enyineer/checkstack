@@ -1,6 +1,10 @@
 import { describe, expect, it, mock } from "bun:test";
 import { createOutcomeRegistry } from "@checkstack/automation-backend/src/outcomes/outcome-registry";
-import type { EntityHandle } from "@checkstack/automation-backend";
+import type {
+  DefinedOutcome,
+  EntityHandle,
+  StateOutcomeSpec,
+} from "@checkstack/automation-backend";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   createAnomalyDetectedOutcome,
@@ -15,6 +19,11 @@ import {
 import type * as schema from "./schema";
 
 type Row = typeof schema.anomalies.$inferSelect;
+
+function asState(outcome: DefinedOutcome): StateOutcomeSpec {
+  if (outcome.shape !== "state") throw new Error("expected a state outcome");
+  return outcome;
+}
 
 const row = (overrides: Partial<Row> = {}): Row => ({
   id: "an-1",
@@ -171,7 +180,7 @@ describe("anomaly outcomes", () => {
     toAnomalyEntityState(row(overrides));
 
   it("anchors to the system and, when present, the environment", () => {
-    const outcome = createAnomalyDetectedOutcome(deps);
+    const outcome = asState(createAnomalyDetectedOutcome(deps));
     expect(outcome.anchor({ entityId: "an-1", state: state() })).toEqual({
       systemIds: ["sys-1"],
     });
@@ -181,7 +190,7 @@ describe("anomaly outcomes", () => {
   });
 
   it("holds for active anomalies at or above the minimum severity", () => {
-    const outcome = createAnomalyDetectedOutcome(deps);
+    const outcome = asState(createAnomalyDetectedOutcome(deps));
     const confirmed = state({ state: "anomaly", confirmedAt: new Date() });
     expect(outcome.holds({ state: state(), params: { minSeverity: "confirmed" } })).toBe(false);
     expect(outcome.holds({ state: state(), params: { minSeverity: "suspicious" } })).toBe(true);
@@ -196,7 +205,7 @@ describe("anomaly outcomes", () => {
   });
 
   it("lists active anomalies through the service and forwards the env scope", async () => {
-    const outcome = createAnomalyDetectedOutcome(deps);
+    const outcome = asState(createAnomalyDetectedOutcome(deps));
     expect(await outcome.instancesFor?.({ systemIds: ["sys-1"] })).toEqual(["an-1"]);
     expect(
       await outcome.instancesFor?.({ systemIds: ["sys-1"], environmentIds: ["env-x"] }),
@@ -204,7 +213,7 @@ describe("anomaly outcomes", () => {
   });
 
   it("heldSince is the start or the confirmation, per minimum severity", async () => {
-    const outcome = createAnomalyDetectedOutcome(deps);
+    const outcome = asState(createAnomalyDetectedOutcome(deps));
     const confirmedAt = new Date("2026-12-01T10:05:00Z");
     const confirmed = state({ state: "anomaly", confirmedAt });
     expect(

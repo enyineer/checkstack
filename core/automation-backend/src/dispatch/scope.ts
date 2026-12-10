@@ -12,6 +12,8 @@
  *                                                the same context key in an
  *                                                EARLIER run - see
  *                                                `seedContextArtifacts`)
+ *   subject.systems, subject.system,             (the systems the run is
+ *   subject.environment                           about: "This run's system")
  *   repeat.item, repeat.index                    (only inside a repeat)
  *   now (helper, ISO string of dispatch start)
  *
@@ -22,6 +24,12 @@ import {
   extractErrorMessage,
   type Actor,
 } from "@checkstack/common";
+import {
+  EMPTY_RUN_SUBJECT,
+  SUBJECT_SCOPE_ROOT,
+  runSubjectScope,
+  type RunSubject,
+} from "@checkstack/automation-common";
 import type { DispatchContext, DispatchDeps } from "./types";
 
 /**
@@ -39,8 +47,15 @@ export function buildInitialScope(args: {
   payload: Record<string, unknown>;
   actor?: Actor;
   startedAt: Date;
+  /**
+   * The systems the run is about (see `resolveRunSubject`). Exposed as
+   * `subject.systems`, `subject.system` (the first) and
+   * `subject.environment`; absent = empty subject.
+   */
+  subject?: RunSubject;
 }): Record<string, unknown> {
   return {
+    [SUBJECT_SCOPE_ROOT]: runSubjectScope(args.subject ?? EMPTY_RUN_SUBJECT),
     trigger: {
       id: args.triggerId,
       event: args.triggerEventId,
@@ -168,14 +183,20 @@ export function withRepeatContext(
 
 /**
  * Resolve and attach upstream artifacts the calling action declared in
- * `consumes`. Looks up each type within the current run's scope and
- * exposes the data under `artifacts.<type>`.
+ * `consumes`, exposed to the action keyed by the local type id.
  *
- * Conflict policy: if multiple actions in the same automation produced
- * the same artifact type, the most-recent open artifact wins. Operators
- * who want explicit producer pinning should reference by action id in a
- * template (`artifacts.<id>.<name>`), which the engine auto-populates for
- * every producing action.
+ * Correlation:
+ * - a run WITH a context key reads the newest not-closed artifact of each type
+ *   for that context key, from this run or an earlier one (the lifecycle
+ *   case: resolve the incident the run for the same entity opened);
+ * - a run WITHOUT a context key reads only artifacts of THIS run. With no
+ *   entity to correlate on, "the newest artifact of that type from any run"
+ *   would hand the run an unrelated firing's incident.
+ *
+ * Conflict policy: if several actions produced the same type, the most recent
+ * wins. Operators who want explicit producer pinning reference by action id in
+ * a template (`artifacts.<id>.<name>`), which the engine populates for every
+ * producing action.
  */
 export async function resolveConsumedArtifacts(
   ctx: DispatchContext,
@@ -191,9 +212,10 @@ export async function resolveConsumedArtifacts(
   // resolve every type in ONE `inArray` query instead of one lookup per type.
   const byQualifiedType = await ctx.deps.artifactStore.findLatestByTypes({
     automationId: ctx.run.automation.id,
-    contextKey: ctx.run.contextKey,
     artifactTypes: consumes.map((localType) => `${ownerPluginId}.${localType}`),
-    onlyOpen: true,
+    ...(ctx.run.contextKey
+      ? { contextKey: ctx.run.contextKey }
+      : { runId: ctx.run.runId }),
   });
 
   for (const localType of consumes) {

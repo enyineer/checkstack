@@ -14,6 +14,7 @@
  * job is lost; both paths are idempotent via delete-on-fire.
  */
 import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
+import { z } from "zod";
 import { dwellFireWorker } from "../jobs";
 
 import type { AutomationStore } from "../automation-store";
@@ -32,6 +33,8 @@ export function createDwellQueueWorker(
 ): WorkerDefinition<DwellFireJob> {
   return {
     ...dwellFireWorker,
+    // Parsed before the handler runs; typed against `DwellFireJob`.
+    payload: z.object({ dwellId: z.string() }),
     handler: async (data) => {
       const { dwellId } = data;
       const dwell = await args.deps.dwellStore.load(dwellId);

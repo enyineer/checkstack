@@ -1,11 +1,7 @@
 import type { PluginMetadata } from "@checkstack/common";
 import { enforceConfigBounds, toJsonSchema } from "@checkstack/backend-api";
 import { TARGET_DIMENSIONS } from "@checkstack/automation-common";
-import type {
-  OutcomeEntityState,
-  OutcomeSpec,
-  RegisteredOutcome,
-} from "./outcome-types";
+import type { OutcomeSpec, RegisteredOutcome } from "./outcome-types";
 
 /** An outcome dropped at validation, and why. */
 export interface DroppedOutcome {
@@ -29,10 +25,11 @@ export type CatalogOutcome = RegisteredOutcome & {
  * outcomes over an unknown kind; the caller logs every drop loudly.
  */
 export interface OutcomeRegistry {
-  register<TState extends OutcomeEntityState, TParams>(
-    spec: OutcomeSpec<TState, TParams>,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  /**
+   * Register an outcome in its erased form (what `defineOutcome` returns; the
+   * plugin-facing extension point only accepts that).
+   */
+  register(spec: OutcomeSpec, pluginMetadata: PluginMetadata): void;
   /** Drop outcomes whose entity kind is not registered. Idempotent. */
   validate(input: { knownEntityKinds: ReadonlyArray<string> }): {
     dropped: DroppedOutcome[];
@@ -85,16 +82,16 @@ export function createOutcomeRegistry(): OutcomeRegistry {
           schema: spec.params.schema,
         });
       }
-      // The generic state / params types are erased in storage: every caller
-      // reads through the registry and passes the entity's own state back.
-      const stored = {
+      // Stored erased: `defineOutcome` already wrapped the typed callbacks so
+      // they validate the state / params every caller passes in.
+      const stored: CatalogOutcome = {
         ...spec,
         qualifiedId,
         ownerPluginId: pluginMetadata.pluginId,
         paramsJsonSchema: spec.params
           ? toJsonSchema(spec.params.schema)
           : undefined,
-      } as unknown as CatalogOutcome;
+      };
       outcomes.set(qualifiedId, stored);
     },
 

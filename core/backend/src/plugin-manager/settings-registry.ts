@@ -15,7 +15,17 @@ import type { ServiceRegistry } from "../services/service-registry";
  * procedures are served, access-checked and documented like any other.
  */
 const fragments = new Map<string, Map<string, Record<string, unknown>>>();
-const definitions = new Map<string, Map<string, SettingsDefinition>>();
+/**
+ * The schema-independent part of a registered definition: what a listing of
+ * the instance's settings needs. Keeping only these fields lets any
+ * `defineSettings` result be stored without casting its generics away.
+ */
+export type RegisteredSettings = Pick<
+  SettingsDefinition,
+  "kind" | "id" | "version" | "updateMode"
+>;
+
+const definitions = new Map<string, Map<string, RegisteredSettings>>();
 /** Plugins whose router the host already assembled (settings can no longer join it). */
 const routed = new Set<string>();
 
@@ -62,8 +72,14 @@ export function registerPluginSettings<
   const forPlugin = fragments.get(pluginId) ?? new Map();
   forPlugin.set(definition.id, fragment);
   fragments.set(pluginId, forPlugin);
-  const defs = definitions.get(pluginId) ?? new Map();
-  defs.set(definition.id, definition as unknown as SettingsDefinition);
+  const defs = definitions.get(pluginId) ?? new Map<string, RegisteredSettings>();
+  const registered: RegisteredSettings = {
+    kind: definition.kind,
+    id: definition.id,
+    version: definition.version,
+    updateMode: definition.updateMode,
+  };
+  defs.set(definition.id, registered);
   definitions.set(pluginId, defs);
 }
 
@@ -83,7 +99,7 @@ export function settingsRouterFor({
 /** Every settings definition registered on this instance, by plugin. */
 export function listRegisteredSettings(): Array<{
   pluginId: string;
-  definition: SettingsDefinition;
+  definition: RegisteredSettings;
 }> {
   return [...definitions].flatMap(([pluginId, defs]) =>
     [...defs.values()].map((definition) => ({ pluginId, definition })),

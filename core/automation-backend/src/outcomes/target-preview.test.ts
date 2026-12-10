@@ -9,6 +9,7 @@ import {
 import { createOutcomeRegistry } from "./outcome-registry";
 import { previewTarget, searchTargetOptions } from "./target-preview";
 import { createCallerTargetReader } from "./target-reader";
+import { entityKind } from "@checkstack/common";
 
 const outcomeRegistryWith = (
   instancesFor?: (input: {
@@ -24,7 +25,7 @@ const outcomeRegistryWith = (
       shape: "state",
       domain: "health",
       label: "System becomes unhealthy",
-      entityKind: "health",
+      entityKind: entityKind("health"),
       targetDimensions: ["systems", "groups", "environments"],
       holds: () => true,
       anchor: ({ entityId }) => ({ systemIds: [entityId] }),
@@ -218,5 +219,49 @@ describe("createCallerTargetReader", () => {
 
   it("returns no reader for an anonymous caller", async () => {
     expect(await readerFor(undefined)).toBeUndefined();
+  });
+});
+
+describe("previewTarget: this run's system", () => {
+  const catalog = sampleCatalog();
+  const run = (input: Parameters<typeof previewTarget>[0]["input"]) =>
+    previewTarget({
+      input,
+      providers: lookupOf(Object.values(catalog)),
+      outcomes: outcomeRegistryWith(),
+      reader: fakeReader,
+      hasProviders: true,
+    });
+
+  it("says it resolves when the automation runs, without an example run", async () => {
+    const result = await run({
+      target: { subject: true, environments: ["e_prod"] },
+      outcomeId: "healthcheck.system_becomes_unhealthy",
+    });
+    expect(result.subject).toEqual({
+      resolved: false,
+      summary: "This run's system (resolved when the automation runs).",
+    });
+    expect(result.environmentScope).toEqual({ include: ["e_prod"], exclude: [] });
+    expect(result.issues).toEqual([]);
+  });
+
+  it("shows what it resolved to in the example run, scoped by environments", async () => {
+    const result = await run({
+      target: { subject: true, environments: ["e_prod"] },
+      outcomeId: "healthcheck.system_becomes_unhealthy",
+      subjectSystems: ["s1", "s2"],
+    });
+    // s2 is staging, so only s1 remains.
+    expect(result.systems).toEqual([{ id: "s1", name: "System s1" }]);
+    expect(result.subject).toEqual({
+      resolved: true,
+      summary: "In the example run, this run's system is System s1.",
+    });
+  });
+
+  it("an example run without a system says so", async () => {
+    const result = await run({ target: { subject: true }, subjectSystems: [] });
+    expect(result.subject?.summary).toContain("The example run has no system");
   });
 });

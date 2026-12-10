@@ -12,7 +12,7 @@ import type {
   UpdateHealthCheckConfiguration,
 } from "@checkstack/healthcheck-common";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned, migrationChain } from "@checkstack/backend-api";
 
 /**
  * Tests for the healthcheck-backend's GitOps entity kind registrations.
@@ -485,15 +485,12 @@ describe("Healthcheck GitOps Kind: Healthcheck", () => {
       config: new Versioned({
         version: 2,
         schema: v2Schema,
-        migrations: [
-          {
-            fromVersion: 1,
-            toVersion: 2,
-            description: "Drop removed legacyMode key",
-            migrate: ({ legacyMode: _legacyMode, ...rest }: Record<string, unknown>) =>
-              rest,
-          },
-        ],
+        migrations: migrationChain<{ host: string; legacyMode?: unknown }>().step({
+          fromVersion: 1,
+          toVersion: 2,
+          description: "Drop removed legacyMode key",
+          migrate: ({ legacyMode: _legacyMode, ...rest }) => rest,
+        }),
       }),
     };
     mockHCRegistry.getStrategiesWithMeta = () =>
@@ -532,15 +529,12 @@ describe("Healthcheck GitOps Kind: Healthcheck", () => {
       config: new Versioned({
         version: 2,
         schema: v2Schema,
-        migrations: [
-          {
-            fromVersion: 1,
-            toVersion: 2,
-            description: "Drop removed legacyMode key",
-            migrate: ({ legacyMode: _legacyMode, ...rest }: Record<string, unknown>) =>
-              rest,
-          },
-        ],
+        migrations: migrationChain<{ host: string; legacyMode?: unknown }>().step({
+          fromVersion: 1,
+          toVersion: 2,
+          description: "Drop removed legacyMode key",
+          migrate: ({ legacyMode: _legacyMode, ...rest }) => rest,
+        }),
       }),
     };
     mockHCRegistry.getStrategiesWithMeta = () =>

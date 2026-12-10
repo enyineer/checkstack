@@ -14,16 +14,18 @@ import {
   AutomationDefinitionSchema,
   type EntityChanged,
 } from "@checkstack/automation-common";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import { SYSTEM_ACTOR, entityKind } from "@checkstack/common";
 
 import { createActionRegistry } from "../action-registry";
 import type { AutomationStore } from "../automation-store";
 import { createChangeDeriverRegistry } from "../entity/change-derivers";
 import {
+  defineEntityTrigger,
   deriveEntityTriggerEvents,
+  entityTriggerPayload,
   toTriggerDefinition,
-  type AnyEntityTriggerSpec,
 } from "../entity/entity-triggers";
+import { defineEntityType } from "../entity/entity-type";
 import { createTriggerRegistry } from "../trigger-registry";
 import { collectDefinitionIssues } from "../validate-definition";
 import { createOutcomeRegistry } from "../outcomes/outcome-registry";
@@ -38,15 +40,26 @@ import type { LoadedAutomation } from "./types";
 const noop = () => {};
 const logger = { debug: noop, info: noop, warn: noop, error: noop } as never;
 
+/** The "window" entity the trigger watches. */
+const windowEntity = defineEntityType({
+  kind: entityKind("window"),
+  state: z.object({ status: z.string() }),
+});
+
 /** A "window updated" trigger, keyed on the window id like maintenance's. */
-const windowUpdated: AnyEntityTriggerSpec = {
+const windowUpdated = defineEntityTrigger({
+  entity: windowEntity,
   id: "updated",
   label: "Window updated",
   description: "A window changed",
   payloadSchema: z.object({ windowId: z.string(), status: z.string() }),
-  contextKey: (payload: { windowId: string }) => payload.windowId,
+  toPayload: (changed) => ({
+    windowId: changed.id,
+    status: changed.next?.status ?? changed.prev?.status ?? "",
+  }),
+  contextKey: (payload) => payload.windowId,
   when: (changed) => changed.prev !== null && changed.next !== null,
-};
+});
 
 function storeFor(automation: LoadedAutomation): AutomationStore {
   const nope = async (): Promise<never> => {
@@ -82,10 +95,13 @@ function setup() {
     kind: "window",
     derive: (changed) =>
       deriveEntityTriggerEvents({ pluginId: "win", triggers: [windowUpdated], changed }),
-    toPayload: (changed) => ({
-      windowId: changed.id,
-      status: changed.next?.["status"],
-    }),
+    triggerPayloads: new Map([
+      [
+        "win.updated",
+        (changed: EntityChanged) =>
+          entityTriggerPayload({ trigger: windowUpdated, changed }),
+      ],
+    ]),
   });
   const actions = createActionRegistry();
   const recorder = makeRecordingAction();

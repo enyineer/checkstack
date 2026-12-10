@@ -12,8 +12,10 @@ import {
   type InferAggregatedResult,
 } from "@checkstack/backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { JenkinsTransportClient } from "../transport-client";
+import {
+  jenkinsTransportPlugin,
+  type JenkinsTransportClient,
+} from "../transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -142,13 +144,13 @@ export class QueueInfoCollector implements CollectorStrategy<
   JenkinsTransportClient,
   QueueInfoConfig,
   QueueInfoResult,
-  QueueInfoAggregatedResult
+  typeof queueInfoAggregatedFields
 > {
   id = "queue-info";
   label = "Queue info";
   description = "Monitor Jenkins build queue length and wait times";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [jenkinsTransportPlugin];
 
   config = new Versioned({ version: 1, schema: queueInfoConfigSchema });
   result = new Versioned({ version: 1, schema: queueInfoResultSchema });

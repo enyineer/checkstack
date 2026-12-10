@@ -20,6 +20,7 @@
 import { extractErrorMessage } from "@checkstack/common";
 import {
   TARGET_DIMENSIONS,
+  isSubjectTarget,
   type AutomationDefinition,
   type TargetSelection,
 } from "@checkstack/automation-common";
@@ -85,6 +86,29 @@ export async function collectOutcomeConditionIssues({
         });
         if (problem) issues.push({ path: [...base, dimension], message: problem });
       }
+    }
+
+    if (isSubjectTarget(body.target)) {
+      // "This run's system" resolves to systems, so the outcome must accept
+      // the systems dimension (and a systems provider must exist).
+      const problem = dimensionProblem({
+        dimension: "systems",
+        allowedDimensions: outcome.targetDimensions,
+        providers: outcomes.targets,
+        outcomeLabel: label,
+      });
+      if (problem) {
+        issues.push({
+          path: [...path, "target", "subject"],
+          message: `This run's system cannot be used here: ${problem}`,
+        });
+      }
+    } else if (body.ifNoSubject !== undefined) {
+      issues.push({
+        path: [...path, "ifNoSubject"],
+        message:
+          "ifNoSubject only applies to a condition on this run's system (target subject: true). Remove ifNoSubject, or set target to subject: true.",
+      });
     }
 
     if (body.for !== undefined) {

@@ -1,4 +1,4 @@
-import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
+import { MAX_RESOURCE_ID_CHARS, defineTransportPlugin } from "@checkstack/common";
 /**
  * The `metricstream` health-check strategy. Like the log-stream strategy it
  * probes NOTHING: a metric stream's health is derived by the `metric-window`
@@ -10,7 +10,7 @@ import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
  */
 
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -30,6 +30,7 @@ import {
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
 import {
+  pluginMetadata,
   METRICSTREAM_STRATEGY_ID,
   METRICSTREAM_STREAM_OPTIONS_RESOLVER,
 } from "@checkstack/metricstream-common";
@@ -72,6 +73,11 @@ export interface MetricStreamHealthClient extends TransportClient<never, never> 
   readonly reader: MetricStreamHealthReader;
 }
 
+/** The metricstream strategy plugin, typed by its client; collectors list it. */
+export const metricstreamTransportPlugin = defineTransportPlugin<MetricStreamHealthClient>({
+  pluginMetadata,
+});
+
 // ============================================================================
 // RESULT / AGGREGATION (strategy-level; the metrics come from the collector)
 // ============================================================================
@@ -113,15 +119,15 @@ Set the check **interval** to the cadence you want the metrics evaluated at
 // ============================================================================
 
 export class MetricStreamHealthStrategy
-  implements
-    HealthCheckStrategy<
-      MetricStreamStrategyConfig,
-      MetricStreamHealthClient,
-      MetricStreamResult,
-      typeof metricStreamAggregatedFields
-    >
+  extends HealthCheckStrategyBase<
+    MetricStreamStrategyConfig,
+    MetricStreamHealthClient,
+    MetricStreamResult,
+    typeof metricStreamAggregatedFields
+  >
 {
   id = METRICSTREAM_STRATEGY_ID;
+  transport = metricstreamTransportPlugin;
   label = "Metric stream";
   description = "Assert on windowed metrics derived from a metric stream";
   // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
@@ -140,6 +146,7 @@ export class MetricStreamHealthStrategy
     db: SafeDatabase<typeof schema>;
     storage: Storage;
   }) {
+    super();
     this.db = db;
     this.storage = storage;
   }
@@ -168,11 +175,9 @@ export class MetricStreamHealthStrategy
     };
   }
 
-  async createClient(
-    config: unknown,
+  protected async connect(
+    { streamId }: MetricStreamStrategyConfig,
   ): Promise<ConnectedClient<MetricStreamHealthClient>> {
-    const { streamId } = this.config.validate(config);
-
     const handle = await loadStreamHandle({ db: this.db, streamId });
     if (!handle) {
       // Config error: the referenced stream was deleted. Treated by the

@@ -10,6 +10,7 @@ import {
   ListJobsOptions,
   ListJobsResult,
   JobState,
+  isUnrecoverableJobError,
 } from "@checkstack/queue-api";
 import type { Logger } from "@checkstack/backend-api";
 import {
@@ -559,8 +560,12 @@ export class InMemoryQueue<T> implements Queue<T> {
         error,
       );
 
-      // Retry logic
-      if (job.attempts! < consumer.maxRetries) {
+      // Retry logic. A job that can never succeed (malformed persisted data)
+      // skips its retries and goes straight to failed.
+      if (
+        !isUnrecoverableJobError(error) &&
+        job.attempts! < consumer.maxRetries
+      ) {
         job.attempts!++;
         isRetrying = true;
 

@@ -1,6 +1,6 @@
 import * as tls from "node:tls";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -17,6 +17,7 @@ import {
   type InferAggregatedResult,
   baseStrategyConfigSchema,
   MAX_HOSTNAME_CHARS,
+  migrationChain,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -25,10 +26,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  TlsTransportClient,
-  TlsInspectRequest,
-  TlsCertificateInfo,
+import {
+  tlsTransportPlugin,
+  type TlsTransportClient,
+  type TlsInspectRequest,
+  type TlsCertificateInfo,
 } from "./transport-client";
 
 // ============================================================================
@@ -298,13 +300,14 @@ const defaultTlsClient: TlsClient = {
 // STRATEGY
 // ============================================================================
 
-export class TlsHealthCheckStrategy implements HealthCheckStrategy<
+export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
   TlsConfig,
   TlsTransportClient,
   TlsResult,
   typeof tlsAggregatedFields
 > {
   id = "tls";
+  transport = tlsTransportPlugin;
   label = "TLS/SSL Health Check";
   description = "SSL/TLS certificate validation and expiry monitoring";
   category = StrategyCategory.NETWORKING;
@@ -312,33 +315,32 @@ export class TlsHealthCheckStrategy implements HealthCheckStrategy<
   private tlsClient: TlsClient;
 
   constructor(tlsClient: TlsClient = defaultTlsClient) {
+    super();
     this.tlsClient = tlsClient;
   }
 
   config: Versioned<TlsConfig> = new Versioned({
     version: 2, // Bumped for createClient pattern
     schema: tlsConfigSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof tlsConfigSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no config changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   result: Versioned<TlsResult> = new Versioned({
     version: 2,
     schema: tlsResultSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof tlsResultSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -371,11 +373,9 @@ export class TlsHealthCheckStrategy implements HealthCheckStrategy<
     return { avgDaysUntilExpiry, minDaysUntilExpiry, invalidCount, errorCount };
   }
 
-  async createClient(
-    config: TlsConfig,
+  protected async connect(
+    validatedConfig: TlsConfig,
   ): Promise<ConnectedClient<TlsTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
     // into `config.host`; reject a render that collapsed to empty here so the

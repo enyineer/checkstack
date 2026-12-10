@@ -18,10 +18,14 @@ import type {
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {
+  clearedWindowsArtifactType,
   createMaintenanceActions,
   maintenanceArtifactType,
 } from "./automations";
-import type { MaintenanceEntityState } from "./entity";
+import {
+  maintenanceEntityStateSchema,
+  type MaintenanceEntityState,
+} from "./entity";
 import type { MaintenanceService } from "./service";
 
 const logger = createMockLogger() as Logger;
@@ -57,6 +61,7 @@ function makeEntityHandle(): EntityHandle<MaintenanceEntityState> & {
   const removes: string[] = [];
   return {
     kind: entityKind("maintenance"),
+    state: maintenanceEntityStateSchema,
     mutates,
     removes,
     async mutate(input) {
@@ -347,6 +352,12 @@ describe("maintenance.clear_system", () => {
     });
 
     expect(result.success).toBe(true);
+    // The artifact conforms to the type the action declares in `produces`
+    // (the engine rejects anything else).
+    expect(clearSystem.produces?.id).toBe(clearedWindowsArtifactType.id);
+    expect(
+      clearedWindowsArtifactType.schema.safeParse(result.artifact).success,
+    ).toBe(true);
     expect(service.closeMock).toHaveBeenCalledTimes(2);
     expect(entityHandle.mutates).toHaveLength(2);
     for (const recorded of entityHandle.mutates) {

@@ -19,10 +19,15 @@ import { z } from "zod";
 import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
 import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
 import type {
-  ActionDefinition,
-  TriggerDefinition,
+  DefinedAction,
+  DefinedTrigger,
 } from "@checkstack/automation-backend";
-import { dryRunPlan, dryRunProblems } from "@checkstack/automation-backend";
+import {
+  defineAction,
+  defineTrigger,
+  dryRunPlan,
+  dryRunProblems,
+} from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
 
@@ -47,9 +52,7 @@ const failedPayloadSchema = z.object({
 
 // ─── Triggers ──────────────────────────────────────────────────────────
 
-export const notificationDeliveredTrigger: TriggerDefinition<
-  z.infer<typeof deliveredPayloadSchema>
-> = {
+export const notificationDeliveredTrigger = defineTrigger({
   id: "delivered",
   label: "Notification delivered",
   description: "Fires when an external delivery attempt succeeded",
@@ -58,11 +61,9 @@ export const notificationDeliveredTrigger: TriggerDefinition<
   payloadSchema: deliveredPayloadSchema,
   hook: notificationHooks.delivered,
   contextKey: (p) => p.notificationId,
-};
+});
 
-export const notificationFailedTrigger: TriggerDefinition<
-  z.infer<typeof failedPayloadSchema>
-> = {
+export const notificationFailedTrigger = defineTrigger({
   id: "failed",
   label: "Notification failed",
   description: "Fires when an external delivery attempt failed",
@@ -71,11 +72,11 @@ export const notificationFailedTrigger: TriggerDefinition<
   payloadSchema: failedPayloadSchema,
   hook: notificationHooks.failed,
   contextKey: (p) => p.notificationId,
-};
+});
 
-export const notificationTriggers: TriggerDefinition<unknown>[] = [
-  notificationDeliveredTrigger as TriggerDefinition<unknown>,
-  notificationFailedTrigger as TriggerDefinition<unknown>,
+export const notificationTriggers: DefinedTrigger[] = [
+  notificationDeliveredTrigger,
+  notificationFailedTrigger,
 ];
 
 // ─── Action: notification.send ─────────────────────────────────────────
@@ -204,10 +205,7 @@ export function planNotificationSend({
   };
 }
 
-export const notificationSendAction: ActionDefinition<
-  NotificationSendConfig,
-  NotificationSendArtifact
-> = {
+export const notificationSendAction = defineAction({
   id: "send",
   label: "Send notification",
   description:
@@ -266,8 +264,8 @@ export const notificationSendAction: ActionDefinition<
       return { success: false, error: message };
     }
   },
-};
+});
 
-export const notificationActions: ActionDefinition<unknown, unknown>[] = [
-  notificationSendAction as ActionDefinition<unknown, unknown>,
+export const notificationActions: DefinedAction[] = [
+  notificationSendAction,
 ];

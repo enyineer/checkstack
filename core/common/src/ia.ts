@@ -243,6 +243,7 @@ export const RESERVED_MOUNTS = {
     "announcement",
     "api-docs",
     "auth",
+    "automation",
     "gitops",
     "integration",
     "logstream",

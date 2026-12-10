@@ -9,7 +9,14 @@ import {
   registerHealthOutcomes,
   type HealthOutcomeDeps,
 } from "./automation-outcomes";
+import type { DefinedOutcome } from "@checkstack/automation-backend";
 import type { HealthEntityState } from "./health-entity";
+
+/** Narrow a registered outcome to its state shape (the health outcomes are all state outcomes). */
+function asState(outcome: DefinedOutcome) {
+  if (outcome.shape !== "state") throw new Error("expected a state outcome");
+  return outcome;
+}
 
 const state = (status: HealthEntityState["status"]): HealthEntityState => ({
   status,
@@ -53,7 +60,7 @@ describe("health outcomes", () => {
   });
 
   it("becomes unhealthy holds only for unhealthy unless includeDegraded", () => {
-    const outcome = createSystemBecomesUnhealthyOutcome(fakeDeps());
+    const outcome = asState(createSystemBecomesUnhealthyOutcome(fakeDeps()));
     expect(
       outcome.holds({ state: state("unhealthy"), params: { includeDegraded: false } }),
     ).toBe(true);
@@ -72,13 +79,13 @@ describe("health outcomes", () => {
   });
 
   it("defaults includeDegraded to false", () => {
-    const outcome = createSystemBecomesUnhealthyOutcome(fakeDeps());
+    const outcome = asState(createSystemBecomesUnhealthyOutcome(fakeDeps()));
     expect(outcome.params?.schema.parse({})).toEqual({ includeDegraded: false });
   });
 
   it("degraded and recovers hold on their own status", () => {
-    const degraded = createSystemBecomesDegradedOutcome(fakeDeps());
-    const recovers = createSystemRecoversOutcome(fakeDeps());
+    const degraded = asState(createSystemBecomesDegradedOutcome(fakeDeps()));
+    const recovers = asState(createSystemRecoversOutcome(fakeDeps()));
     expect(degraded.holds({ state: state("degraded"), params: undefined })).toBe(true);
     expect(degraded.holds({ state: state("unhealthy"), params: undefined })).toBe(false);
     expect(recovers.holds({ state: state("healthy"), params: undefined })).toBe(true);
@@ -87,7 +94,7 @@ describe("health outcomes", () => {
 
   it("heldSince reads the status transition only while the outcome holds", async () => {
     const since = new Date("2026-12-01T10:00:00Z");
-    const outcome = createSystemBecomesUnhealthyOutcome(fakeDeps({ since }));
+    const outcome = asState(createSystemBecomesUnhealthyOutcome(fakeDeps({ since })));
     expect(
       await outcome.heldSince?.({
         entityId: "sys-1",
@@ -102,7 +109,7 @@ describe("health outcomes", () => {
         params: { includeDegraded: false },
       }),
     ).toBeUndefined();
-    const never = createSystemRecoversOutcome(fakeDeps({ since: null }));
+    const never = asState(createSystemRecoversOutcome(fakeDeps({ since: null })));
     expect(
       await never.heldSince?.({
         entityId: "sys-1",

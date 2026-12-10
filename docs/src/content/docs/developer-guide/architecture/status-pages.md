@@ -118,33 +118,37 @@ A widget has two halves: a backend **type** (config + DTO + how the public data 
 
 ### Backend: the widget type
 
-Widget types live in an extension-point registry, so any plugin can add one:
+Widget types live in an extension-point registry, so any plugin can add one. Declare the type with `defineWidgetType`: it is the only way to build a registration (the extension point accepts nothing else), and it types every handler from the config schema and the DTO schema:
 
 ```ts
-import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
+import {
+  defineWidgetType,
+  statusWidgetTypeExtensionPoint,
+} from "@checkstack/status-page-backend";
 
-env.getExtensionPoint(statusWidgetTypeExtensionPoint).register(
-  {
-    id: "latency",
-    label: "Latency",
-    description: "p95 latency for a system.",
-    category: "Status",
-    binding: "system",
-    config: new Versioned({ version: 1, schema: LatencyConfigSchema }),
-    dtoSchema: LatencyDtoSchema, // the public allow-list
-    boundResources: (config) => [
-      { resourceType: "catalog.system", resourceId: LatencyConfigSchema.parse(config).systemId },
-    ],
-    resolvePublic: async ({ config, ctx }) => {
-      const c = LatencyConfigSchema.parse(config);
-      const stats = await ctx.rpcClient.forPlugin(HealthCheckApi).getRunStats({ /* ... */ });
-      return LatencyDtoSchema.parse({ p95: stats.total.p95LatencyMs ?? 0 });
-    },
+const latency = defineWidgetType({
+  id: "latency",
+  label: "Latency",
+  description: "p95 latency for a system.",
+  category: "Status",
+  binding: "system",
+  config: new Versioned({ version: 1, schema: LatencyConfigSchema }),
+  dtoSchema: LatencyDtoSchema, // the public allow-list
+  // `config` is the parsed LatencyConfig in every handler.
+  boundResources: (config) => [
+    { resourceType: "catalog.system", resourceId: config.systemId },
+  ],
+  // The return type is checked against LatencyDto.
+  resolvePublic: async ({ config, ctx }) => {
+    const stats = await ctx.rpcClient.forPlugin(HealthCheckApi).getRunStats({ /* ... */ });
+    return { p95: stats.total.p95LatencyMs ?? 0 };
   },
-);
+});
+
+env.getExtensionPoint(statusWidgetTypeExtensionPoint).register(latency);
 ```
 
-`resolvePublic` may read anything via the trusted `ctx.rpcClient`, but must return only `dtoSchema` fields. The service validates the result against `dtoSchema` before it leaves the backend.
+`defineWidgetType` parses the stored block config with `config` (migrations and defaults applied) before each handler runs, so handlers never parse it themselves. A config field the schema does not have, or a `resolvePublic` result that is not a `LatencyDto`, is a compile error. `resolvePublic` may read anything via the trusted `ctx.rpcClient`, but must return only `dtoSchema` fields. The service still validates the result against `dtoSchema` at runtime before it leaves the backend, so an extra field fails closed. A widget that keeps an id in another namespace (the built-ins live under `statuspage.*`) passes `idNamespace` to `defineWidgetType`.
 
 ### Resolve in bulk, never per item
 
@@ -162,12 +166,12 @@ The summary block a widget renders is deliberately lean: an event-feed widget ca
 
 ```ts
 resolveDetail: async ({ id, config, ctx }) => {
-  const c = LatencyConfigSchema.parse(config);
-  const bound = await effectiveScope(c, ctx);      // same scope helper as resolvePublic
+  const bound = await effectiveScope(config, ctx); // same scope helper as resolvePublic
   if (bound.size === 0) return null;               // fail closed: nothing bound
-  const item = /* fetch the one item + its FULL update timeline, scope-checked */;
-  if (!item) return null;                          // id not one this config surfaces
-  return DetailItemSchema.parse({ /* ...all updates, description... */ });
+  const found = /* fetch the one item + its FULL update timeline, scope-checked */;
+  if (!found) return null;                         // id not one this config surfaces
+  const item: DetailItem = { /* ...all updates, description... */ };
+  return item;
 },
 ```
 
@@ -213,13 +217,23 @@ ext.metadata(StatusPageScopeSourceSlot, {
 
 ### Frontend: the renderer
 
-Contribute the renderer from your frontend plugin with `defineStatusWidgetRenderer` (in `@checkstack/status-page-common`), keyed by the same qualified widget-type id. It lands in your plugin's `extensions[]` and is collected through the plugin registry - no extra lifecycle:
+Contribute the renderer from your frontend plugin with `defineStatusWidgetRenderer` (in `@checkstack/status-page-common`), keyed by the same qualified widget-type id. It lands in your plugin's `extensions[]` and is collected through the plugin registry - no extra lifecycle. Pass the SAME `dtoSchema` the backend type declares (keep it in your `*-common` package): the renderer is typed from it, and the wrapper parses the incoming data first and draws nothing when it does not match, so the component never narrows `data` itself:
 
 ```tsx
 import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { defineStatusWidgetRenderer } from "@checkstack/status-page-common";
-import { pluginMetadata } from "@checkstack/myplugin-common";
-import { LatencyRenderer } from "./LatencyRenderer";
+import {
+  defineStatusWidgetRenderer,
+  type StatusWidgetRendererProps,
+} from "@checkstack/status-page-common";
+import {
+  pluginMetadata,
+  LatencyDtoSchema,
+  type LatencyDto,
+} from "@checkstack/myplugin-common";
+
+const LatencyRenderer: React.FC<StatusWidgetRendererProps<LatencyDto>> = ({
+  data,
+}) => <span>{data.p95} ms</span>;
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -227,11 +241,14 @@ export default createFrontendPlugin({
     defineStatusWidgetRenderer({
       pluginMetadata,
       id: "latency", // same local id as the backend type -> "myplugin.latency"
+      dtoSchema: LatencyDtoSchema,
       component: LatencyRenderer,
     }),
   ],
 });
 ```
+
+A component written for a different DTO than `dtoSchema` produces does not compile. `statusWidgetRenderer({ dtoSchema, component })` is the same wrapper without the slot registration, for renderer maps such as the built-ins.
 
 Pass the LOCAL id and your plugin metadata; the qualified id (`${pluginId}.latency`) is computed for you, exactly like the backend `register`, so the renderer always matches the block type. The status-page frontend resolves each block's renderer by that id, merging built-ins with plugin-contributed ones (built-ins win on a clash, so the `statuspage.*` namespace cannot be shadowed). A block whose type has no registered renderer simply does not draw.
 
@@ -241,7 +258,7 @@ Pass the LOCAL id and your plugin metadata; the qualified id (`${pluginId}.laten
 Plugin-contributed renderers load on the admin builder preview. The public status page - whether on a **custom domain** OR the same-origin **`/status/<slug>`** path - is rendered by the lean public bundle, which loads NO plugins; it loads a widget's renderer on demand as a Module Federation remote. Declare the renderer's frontend package as `rendererRemote` on the backend widget type so the page knows which remote to fetch:
 
 ```ts
-env.getExtensionPoint(statusWidgetTypeExtensionPoint).register({
+const latency = defineWidgetType({
   id: "latency",
   /* ... */
   rendererRemote: "@acme/widgets-frontend",

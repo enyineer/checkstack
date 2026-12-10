@@ -18,7 +18,7 @@
  * factory dep) so downstream automations / caches react the same way
  * they do when the mutation comes in via RPC.
  */
-import { defineArtifactType } from "@checkstack/automation-backend";
+import { defineArtifactType, entityRef } from "@checkstack/automation-backend";
 import { z } from "zod";
 import {
   configBoolean,
@@ -32,10 +32,12 @@ import {
   CatalogApi,
 } from "@checkstack/catalog-common";
 import type {
-  ActionDefinition,
-  TriggerDefinition,
+  DefinedAction,
+  DefinedTrigger,
 } from "@checkstack/automation-backend";
 import {
+  defineAction,
+  defineTrigger,
   dryRunPlan,
   dryRunProblems,
   defineEntityTrigger,
@@ -51,6 +53,8 @@ import type { EntityHandle } from "@checkstack/automation-backend";
 import { dependencyHooks } from "./hooks";
 import type { DependencyService } from "./services/dependency-service";
 import {
+  dependencyChangeToPayload,
+  dependencyEdgeEntity,
   removeDependencyEdge,
   toDependencyEdgeState,
   writeDependencyEdge,
@@ -80,7 +84,9 @@ const dependencyDeletedPayloadSchema = z.object({
 });
 
 const dependencyImpactPropagatedPayloadSchema = z.object({
-  sourceSystemId: z.string(),
+  sourceSystemId: entityRef("catalog.system").describe(
+    "The upstream system whose health change propagated. The run is about this system.",
+  ),
   affectedSystems: z.array(
     z.object({
       systemId: z.string(),
@@ -97,17 +103,20 @@ const dependencyImpactPropagatedPayloadSchema = z.object({
 // entity (see `dependency-entity.ts`) and fired by its changes
 // (`dependency.created/.updated/.deleted`).
 export const dependencyCreatedTrigger = defineEntityTrigger({
+  entity: dependencyEdgeEntity,
   id: "created",
   label: "Dependency created",
   description: "Fires when a new dependency edge is added between two systems",
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyCreatedPayloadSchema,
+  toPayload: dependencyChangeToPayload,
   contextKey: (p) => p.dependencyId,
   when: (changed) => changed.prev === null && changed.next !== null,
 });
 
 export const dependencyUpdatedTrigger = defineEntityTrigger({
+  entity: dependencyEdgeEntity,
   id: "updated",
   label: "Dependency updated",
   description:
@@ -115,24 +124,25 @@ export const dependencyUpdatedTrigger = defineEntityTrigger({
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyUpdatedPayloadSchema,
+  toPayload: dependencyChangeToPayload,
   contextKey: (p) => p.dependencyId,
   when: (changed) => changed.prev !== null && changed.next !== null,
 });
 
 export const dependencyDeletedTrigger = defineEntityTrigger({
+  entity: dependencyEdgeEntity,
   id: "deleted",
   label: "Dependency deleted",
   description: "Fires when a dependency edge is removed",
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyDeletedPayloadSchema,
+  toPayload: dependencyChangeToPayload,
   contextKey: (p) => p.dependencyId,
   when: (changed) => changed.next === null,
 });
 
-export const dependencyImpactPropagatedTrigger: TriggerDefinition<
-  z.infer<typeof dependencyImpactPropagatedPayloadSchema>
-> = {
+export const dependencyImpactPropagatedTrigger = defineTrigger({
   id: "impact_propagated",
   label: "Dependency impact propagated",
   description:
@@ -142,7 +152,7 @@ export const dependencyImpactPropagatedTrigger: TriggerDefinition<
   payloadSchema: dependencyImpactPropagatedPayloadSchema,
   hook: dependencyHooks.impactPropagated,
   contextKey: (p) => p.sourceSystemId,
-};
+});
 
 /** The triggers the `dependency-edge` entity fires, in declaration order. */
 export const dependencyEntityTriggers = [
@@ -152,8 +162,8 @@ export const dependencyEntityTriggers = [
 ];
 
 /** The hook-backed dependency triggers (registered directly, not entity-driven). */
-export const dependencyTriggers: TriggerDefinition<unknown>[] = [
-  dependencyImpactPropagatedTrigger as TriggerDefinition<unknown>,
+export const dependencyTriggers: DefinedTrigger[] = [
+  dependencyImpactPropagatedTrigger,
 ];
 
 // ─── Action configs ────────────────────────────────────────────────────
@@ -247,8 +257,8 @@ export type DependencyRemoveConfig = z.infer<
 
 const dependencyArtifactSchema = z.object({
   dependencyId: z.string(),
-  sourceSystemId: z.string(),
-  targetSystemId: z.string(),
+  sourceSystemId: entityRef("catalog.system"),
+  targetSystemId: entityRef("catalog.system"),
   impactType: ImpactTypeSchema,
 });
 
@@ -291,11 +301,8 @@ export function planDependencyCreate({
 
 export function createDependencyActions(
   deps: DependencyActionDeps,
-): ActionDefinition<unknown, unknown>[] {
-  const createAction: ActionDefinition<
-    DependencyCreateConfig,
-    DependencyArtifact
-  > = {
+): DefinedAction[] {
+  const createAction = defineAction({
     id: "create",
     label: "Create dependency",
     description: "Add a dependency edge between two systems",
@@ -393,12 +400,9 @@ export function createDependencyActions(
         return { success: false, error: extractErrorMessage(error) };
       }
     },
-  };
+  });
 
-  const removeAction: ActionDefinition<
-    DependencyRemoveConfig,
-    DependencyArtifact
-  > = {
+  const removeAction = defineAction({
     id: "remove",
     label: "Remove dependency",
     description: "Delete a dependency edge by id",
@@ -469,10 +473,7 @@ export function createDependencyActions(
         },
       };
     },
-  };
+  });
 
-  return [
-    createAction as ActionDefinition<unknown, unknown>,
-    removeAction as ActionDefinition<unknown, unknown>,
-  ];
+  return [createAction, removeAction];
 }

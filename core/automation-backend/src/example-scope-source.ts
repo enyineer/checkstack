@@ -9,7 +9,11 @@
  * another automation arrives here as "no run" and falls back to the schema
  * example: only the automation's own runs are ever usable.
  */
-import type { ExampleScopeResult } from "@checkstack/automation-common";
+import {
+  normaliseRunSubject,
+  type ExampleScopeResult,
+  type RunSubject,
+} from "@checkstack/automation-common";
 import {
   exampleScopeFromRun,
   exampleScopeFromSample,
@@ -25,6 +29,8 @@ export interface ExampleScopeRunRow {
   triggerPayload: Record<string, unknown>;
   startedAt: Date;
   status: string;
+  /** The run's subject; null for runs from before subjects existed. */
+  subject?: RunSubject | null;
 }
 
 export function resolveExampleScope({
@@ -57,6 +63,7 @@ export function resolveExampleScope({
       source: requestedRunId ? "run" : "last-run",
       runId: run.id,
       runStatus: run.status,
+      ...(run.subject ? { subject: normaliseRunSubject(run.subject) } : {}),
     };
   }
   const fallback: ExampleScopeResult =

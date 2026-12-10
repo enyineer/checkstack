@@ -16,6 +16,7 @@ import {
   collectOutcomeConditionIssues,
   OUTCOME_CONDITIONS_UNAVAILABLE_MESSAGE,
 } from "./outcome-condition-validation";
+import { entityKind } from "@checkstack/common";
 
 const plugin = definePluginMetadata({ pluginId: "maint" });
 
@@ -25,7 +26,7 @@ const stateOutcome: StateOutcomeSpec<{ active: boolean }, { minMinutes: number }
   domain: "maintenance",
   label: "Maintenance starts",
   conditionLabel: "System is in maintenance",
-  entityKind: "maint",
+  entityKind: entityKind("maint"),
   targetDimensions: ["systems", "groups"],
   params: new Versioned({
     version: 1,
@@ -43,7 +44,7 @@ const eventOutcome: EventOutcomeSpec = {
   shape: "event",
   domain: "maintenance",
   label: "Maintenance announced",
-  entityKind: "maint",
+  entityKind: entityKind("maint"),
   targetDimensions: ["systems"],
   matches: () => true,
   anchor: ({ entityId }) => ({ systemIds: [entityId] }),

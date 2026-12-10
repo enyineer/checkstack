@@ -19,12 +19,13 @@
  * separate refactor (covered elsewhere). For now, both paths emit the
  * hook so downstream automations + cache subscribers see the change.
  */
-import { defineArtifactType } from "@checkstack/automation-backend";
+import { defineArtifactType, entityRef } from "@checkstack/automation-backend";
 import { z } from "zod";
 import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
 import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
-import type { ActionDefinition } from "@checkstack/automation-backend";
+import type { DefinedAction } from "@checkstack/automation-backend";
 import {
+  defineAction,
   defineEntityTrigger,
   dryRunPlan,
   dryRunProblems,
@@ -33,6 +34,9 @@ import {
 import type { EntityService } from "./services/entity-service";
 import type { createCatalogCache } from "./cache";
 import {
+  catalogLiveSystemChangeToPayload,
+  catalogSystemChangeToPayload,
+  catalogSystemEntity,
   toCatalogSystemState,
   writeCatalogSystemEntity,
   type CatalogSystemState,
@@ -41,18 +45,18 @@ import {
 // ─── Payload schemas — match the hook payloads exactly ─────────────────
 
 const systemCreatedPayloadSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   systemName: z.string(),
 });
 
 const systemUpdatedPayloadSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   systemName: z.string(),
   changedFields: z.array(z.enum(["name", "description", "metadata"])),
 });
 
 const systemDeletedPayloadSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   systemName: z.string().optional(),
 });
 
@@ -62,34 +66,40 @@ const systemDeletedPayloadSchema = z.object({
 // `catalog-entity.ts`), fired by its changes. Their qualified ids are
 // `catalog.created` / `.updated` / `.deleted`.
 export const systemCreatedTrigger = defineEntityTrigger({
+  entity: catalogSystemEntity,
   id: "created",
   label: "System created",
   description: "Fires when a new system is added to the catalog",
   category: "Catalog",
   icon: "Activity",
   payloadSchema: systemCreatedPayloadSchema,
+  toPayload: catalogLiveSystemChangeToPayload,
   contextKey: (p) => p.systemId,
   when: (changed) => changed.prev === null && changed.next !== null,
 });
 
 export const systemUpdatedTrigger = defineEntityTrigger({
+  entity: catalogSystemEntity,
   id: "updated",
   label: "System updated",
   description: "Fires when a system's name, description, or metadata changes",
   category: "Catalog",
   icon: "Activity",
   payloadSchema: systemUpdatedPayloadSchema,
+  toPayload: catalogLiveSystemChangeToPayload,
   contextKey: (p) => p.systemId,
   when: (changed) => changed.prev !== null && changed.next !== null,
 });
 
 export const systemDeletedTrigger = defineEntityTrigger({
+  entity: catalogSystemEntity,
   id: "deleted",
   label: "System deleted",
   description: "Fires when a system is removed from the catalog",
   category: "Catalog",
   icon: "Activity",
   payloadSchema: systemDeletedPayloadSchema,
+  toPayload: catalogSystemChangeToPayload,
   contextKey: (p) => p.systemId,
   when: (changed) => changed.next === null,
 });
@@ -150,7 +160,7 @@ export type SystemUpdateMetadataConfig = z.infer<
 >;
 
 const systemRecordArtifactSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   systemName: z.string(),
   metadata: z.record(z.string(), z.unknown()),
 });
@@ -194,11 +204,8 @@ export interface CatalogActionDeps {
 
 export function createCatalogActions(
   deps: CatalogActionDeps,
-): ActionDefinition<unknown, unknown>[] {
-  const updateMetadata: ActionDefinition<
-    SystemUpdateMetadataConfig,
-    SystemRecordArtifact
-  > = {
+): DefinedAction[] {
+  const updateMetadata = defineAction({
     id: "update_metadata",
     label: "Update system metadata",
     description:
@@ -306,7 +313,7 @@ export function createCatalogActions(
         },
       };
     },
-  };
+  });
 
-  return [updateMetadata as ActionDefinition<unknown, unknown>];
+  return [updateMetadata];
 }

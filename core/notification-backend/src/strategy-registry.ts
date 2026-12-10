@@ -1,7 +1,7 @@
 import { isRuleGranted, resolveText } from "@checkstack/common";
 import {
   enforceConfigBounds,
-  type NotificationStrategy,
+  type ErasedNotificationStrategy,
   type RegisteredNotificationStrategy,
   type NotificationStrategyRegistry,
 } from "@checkstack/backend-api";
@@ -34,18 +34,15 @@ export interface NotificationStrategyRegistryWithRules
  * Create a new notification strategy registry instance.
  */
 export function createNotificationStrategyRegistry(): NotificationStrategyRegistryWithRules {
-  const strategies = new Map<
-    string,
-    RegisteredNotificationStrategy<unknown, unknown, unknown>
-  >();
+  const strategies = new Map<string, RegisteredNotificationStrategy>();
   const newAccessRules: Array<{
     accessRule: AccessRule;
     ownerPluginId: string;
   }> = [];
 
   return {
-    register<TConfig, TUserConfig, TLayoutConfig>(
-      strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig>,
+    register(
+      strategy: ErasedNotificationStrategy,
       metadata: PluginMetadata
     ): void {
       const qualifiedId = `${metadata.pluginId}.${strategy.id}`;
@@ -69,13 +66,10 @@ export function createNotificationStrategyRegistry(): NotificationStrategyRegist
       const strategyAccessRule = defineAccessRule({ pluginId: metadata.pluginId }, { resource: `strategy.${strategy.id}`, level: "manage", description: `Use ${resolveText(strategy.label)} notification channel` });
       const accessRuleId = `${metadata.pluginId}.${strategyAccessRule.id}`;
 
-      // Cast to unknown for storage - registry stores heterogeneous strategies
-      const registered: RegisteredNotificationStrategy<
-        unknown,
-        unknown,
-        unknown
-      > = {
-        ...(strategy as NotificationStrategy<unknown, unknown, unknown>),
+      // Already erased by `defineNotificationStrategy` (which parses configs
+      // before the typed functions run), so heterogeneous storage needs no cast.
+      const registered: RegisteredNotificationStrategy = {
+        ...strategy,
         qualifiedId,
         ownerPluginId: metadata.pluginId,
         accessRuleId,
@@ -92,21 +86,17 @@ export function createNotificationStrategyRegistry(): NotificationStrategyRegist
 
     getStrategy(
       qualifiedId: string
-    ): RegisteredNotificationStrategy<unknown, unknown, unknown> | undefined {
+    ): RegisteredNotificationStrategy | undefined {
       return strategies.get(qualifiedId);
     },
 
-    getStrategies(): RegisteredNotificationStrategy<
-      unknown,
-      unknown,
-      unknown
-    >[] {
+    getStrategies(): RegisteredNotificationStrategy[] {
       return [...strategies.values()];
     },
 
     getStrategiesForUser(
       userAccessRules: Set<string>
-    ): RegisteredNotificationStrategy<unknown, unknown, unknown>[] {
+    ): RegisteredNotificationStrategy[] {
       // Admins carry the `"*"` wildcard (enriched users collapse the admin
       // role to it) - honour it like every other access-rule check.
       return [...strategies.values()].filter(

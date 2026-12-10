@@ -38,14 +38,25 @@ const SYSTEM_BECOMES_UNHEALTHY = "healthcheck.system_becomes_unhealthy";
  */
 const WATCHED_SYSTEMS = { groups: ["REPLACE_GROUP"] };
 
+/** Maintenance outcome (owned by the maintenance plugin). */
+const MAINTENANCE_STARTS = "maintenance.maintenance_starts";
+
 /**
- * Not while the system that changed is in a maintenance window. Read per
- * member from its own health state (`health.system` is the system the run is
- * about), so a window on one system of the target never hides an outage on
- * another one. An outcome condition reads a fixed target instead, which is
- * the whole group here.
+ * Not while this run's system is in a maintenance window. "This run's
+ * system" is the system the outcome trigger fired for, so a window on one
+ * system of the watched group never hides an outage on another one. A run
+ * with no system cannot happen with an outcome trigger; should it, the
+ * outcome counts as not holding and the negation passes.
  */
-const NOT_IN_MAINTENANCE = "!health.system.in_maintenance";
+const NOT_IN_MAINTENANCE = {
+  not: {
+    outcome: {
+      id: MAINTENANCE_STARTS,
+      target: { subject: true as const },
+      ifNoSubject: "fail" as const,
+    },
+  },
+};
 
 export const openIncidentOnSustainedOutage = defineAutomationTemplate({
   id: "open-incident-on-sustained-outage",

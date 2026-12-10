@@ -66,20 +66,62 @@ export function hasAnyTargetId(selection: TargetSelection | undefined): boolean 
   );
 }
 
+/** The editor's name for a `{ subject: true }` target. */
+export const SUBJECT_TARGET_LABEL = "This run's system";
+
+/** Include dimensions a `{ subject: true }` target may NOT list (environments stay a scope). */
+export const SUBJECT_EXCLUSIVE_DIMENSIONS: ReadonlyArray<TargetDimension> = [
+  "systems",
+  "groups",
+  "teams",
+];
+
+export const SUBJECT_TARGET_MIXED_MESSAGE =
+  "A target on this run's system cannot also list systems, groups or teams. Keep subject: true (optionally with environments and exclude), or remove subject and list the systems.";
+
 /**
  * The systems an outcome trigger or condition is about. At least one include
- * dimension must list an id; `exclude` alone selects nothing.
+ * dimension must list an id, or `subject: true` selects the run's own
+ * systems; `exclude` alone selects nothing.
+ *
+ * `subject: true` ("This run's system") is resolved per run from the run's
+ * subject (the system the trigger was about). It combines with `exclude` and
+ * with `environments` (a scope), not with systems, groups or teams. It is
+ * valid in outcome CONDITIONS (and `wait_until`), never on a trigger: a
+ * trigger decides what the run is about, so it has no run to refer to yet.
  */
 export const TargetSchema = TargetSelectionSchema.extend({
+  subject: z
+    .literal(true)
+    .optional()
+    .describe(
+      "This run's system: the systems the run is about (the system the outcome trigger fired for, or the trigger's system). Resolved per run. Conditions only, not triggers. Combine with exclude, and with environments to narrow to environment slices.",
+    ),
   exclude: TargetSelectionSchema.optional().describe(
     "Ids to leave out. Excluded systems never match; excluded environments drop those environment slices.",
   ),
-}).refine((target) => hasAnyTargetId(target), {
-  message:
-    "A target needs at least one system, group, environment or team to include",
-});
+})
+  .refine((target) => hasAnyTargetId(target) || target.subject === true, {
+    message:
+      "A target needs this run's system (subject: true), or at least one system, group, environment or team to include",
+  })
+  .refine(
+    (target) =>
+      target.subject !== true ||
+      SUBJECT_EXCLUSIVE_DIMENSIONS.every(
+        (dimension) => (target[dimension]?.length ?? 0) === 0,
+      ),
+    { message: SUBJECT_TARGET_MIXED_MESSAGE, path: ["subject"] },
+  );
 
 export type Target = z.infer<typeof TargetSchema>;
+
+/** True when a target is "This run's system" (`subject: true`). */
+export function isSubjectTarget(
+  target: { subject?: boolean } | undefined,
+): boolean {
+  return target?.subject === true;
+}
 
 /**
  * When an outcome trigger with a multi-system target fires:
@@ -172,6 +214,13 @@ export type SearchTargetOptionsResult = z.infer<
 
 export const PreviewTargetInputSchema = z.object({
   target: TargetSchema,
+  subjectSystems: z
+    .array(z.string().min(1).max(TARGET_ID_MAX_LENGTH))
+    .max(TARGET_IDS_MAX)
+    .optional()
+    .describe(
+      "For a subject: true target: the systems of an example run to resolve it against (e.g. the run picked as example data). Without it a subject target previews as 'resolved when the automation runs'.",
+    ),
   outcomeId: z
     .string()
     .min(1)
@@ -253,6 +302,17 @@ export const PreviewTargetResultSchema = z.object({
   issues: z
     .array(TargetIssueSchema)
     .describe("Problems that make the target invalid for saving, each with a path."),
+  subject: z
+    .object({
+      resolved: z
+        .boolean()
+        .describe(
+          "True when an example run's systems were given; false when the target resolves only when the automation runs.",
+        ),
+      summary: z.string().describe("One sentence describing this run's system."),
+    })
+    .optional()
+    .describe("Set for a subject: true target."),
 });
 
 export type PreviewTargetResult = z.infer<typeof PreviewTargetResultSchema>;

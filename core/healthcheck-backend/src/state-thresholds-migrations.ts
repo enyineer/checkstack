@@ -11,5 +11,4 @@ import {
 export const stateThresholds = new Versioned<StateThresholds>({
   version: 1,
   schema: StateThresholdsSchema,
-  migrations: [],
 });

@@ -470,8 +470,10 @@ init: async ({ logger }) => {
     },
   });
 
-  const exports = env.registerWorker<ExportRequest>({
+  const exports = env.registerWorker({
     ...exportWorker,
+    // Required: every job is parsed with it before the handler runs.
+    payload: z.object({ reportId: z.string() }),
     handler: async (request) => {
       await buildExport(request);
     },
@@ -481,7 +483,7 @@ init: async ({ logger }) => {
 },
 ```
 
-A schedule is `cron` or `intervalSeconds`. Queue names are persisted in the queue backend, so a job that predates the naming convention pins its old strings with `names`. See [Queue system](/checkstack/developer-guide/backend/queue-system/) for the naming rules and retry behavior.
+A schedule is `cron` or `intervalSeconds`. A worker's `payload` schema types the handler and `enqueue`, and a job that does not match it is moved to failed without retries (see [Payload schemas](/checkstack/developer-guide/backend/queue-system/#payload-schemas)). Queue names are persisted in the queue backend, so a job that predates the naming convention pins its old strings with `names`. See [Queue system](/checkstack/developer-guide/backend/queue-system/) for the naming rules and retry behavior.
 
 ## Hooks and events
 

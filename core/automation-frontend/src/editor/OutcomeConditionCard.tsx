@@ -13,9 +13,18 @@ import {
   Toggle,
   type DurationValue,
 } from "@checkstack/ui";
+import { isSubjectTarget } from "@checkstack/automation-common";
 import { useAutomationRegistry } from "./registry-context";
+import { useOptionalAutomationDefinition } from "./AutomationDefinitionContext";
 import { TargetPicker } from "./target/TargetPicker";
-import { MATCH_OPTIONS, TARGET_DIMENSION_ORDER, heldForControl } from "./outcomes.logic";
+import {
+  IF_NO_SUBJECT_OPTIONS,
+  MATCH_OPTIONS,
+  TARGET_DIMENSION_ORDER,
+  heldForControl,
+  subjectAvailability,
+  subjectConditionSentence,
+} from "./outcomes.logic";
 
 export interface OutcomeConditionCardProps {
   value: OutcomeCondition;
@@ -34,7 +43,22 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
   disabled,
 }) => {
   const baseId = React.useId();
-  const { triggers, outcomes, loading } = useAutomationRegistry();
+  const { triggers, outcomes, loading, exampleScope } = useAutomationRegistry();
+  const definition = useOptionalAutomationDefinition();
+  const availability = React.useMemo(
+    () =>
+      subjectAvailability({
+        definition: definition ?? { triggers: [], conditions: [], actions: [] },
+        triggers,
+        body: value.outcome,
+      }),
+    [definition, triggers, value.outcome],
+  );
+  const subjectChoice = React.useMemo(
+    () => ({ available: availability.available, reason: availability.reason }),
+    [availability.available, availability.reason],
+  );
+  const subjectOn = isSubjectTarget(value.outcome.target);
   const catalogued = outcomes.find((outcome) => outcome.qualifiedId === value.outcome.id);
   // Fallback while the catalogue loads (or on an older backend): the
   // outcome's trigger entry.
@@ -73,12 +97,33 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
         label="Which systems"
         hint="Pick systems, groups or teams; environments narrow the choice."
         value={value.outcome.target}
-        onChange={disabled ? undefined : (target) => patch({ target: target ?? {} })}
+        onChange={
+          disabled
+            ? undefined
+            : (target) =>
+                patch({
+                  target: target ?? {},
+                  // ifNoSubject only belongs to a condition on this run's system.
+                  ...(isSubjectTarget(target) ? {} : { ifNoSubject: undefined }),
+                })
+        }
         disabled={disabled}
         dimensions={dimensions}
         outcomeId={known ? value.outcome.id : undefined}
         showPreview
+        // "This run's system" needs an outcome that accepts systems.
+        subject={dimensions.includes("systems") ? subjectChoice : undefined}
+        subjectSystems={exampleScope?.subject?.systems}
       />
+      {subjectOn && (
+        <p className="text-xs" aria-live="polite">
+          {subjectConditionSentence({
+            condition: value,
+            label,
+            provision: availability.cardinality,
+          })}
+        </p>
+      )}
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <Label className="text-xs">Passes if</Label>
@@ -101,6 +146,39 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
         </div>
         {current && <p className="text-xs text-muted-foreground">{current.description}</p>}
       </div>
+      {subjectOn && (
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Label className="text-xs">If the run has no system</Label>
+            {disabled ? (
+              <span className="text-xs">
+                {IF_NO_SUBJECT_OPTIONS.find(
+                  (option) => option.value === (value.outcome.ifNoSubject ?? "fail"),
+                )?.label}
+              </span>
+            ) : (
+              <SegmentedControl
+                size="sm"
+                ariaLabel="If the run has no system"
+                value={value.outcome.ifNoSubject ?? "fail"}
+                onValueChange={(next) =>
+                  patch({ ifNoSubject: next === "fail" ? undefined : next })
+                }
+                options={IF_NO_SUBJECT_OPTIONS.map((option) => ({
+                  value: option.value,
+                  label: option.label,
+                  title: option.description,
+                }))}
+              />
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {IF_NO_SUBJECT_OPTIONS.find(
+              (option) => option.value === (value.outcome.ifNoSubject ?? "fail"),
+            )?.description}
+          </p>
+        </div>
+      )}
       {paramsSchema && (
         <fieldset disabled={disabled} className="space-y-1">
           <legend className="text-xs font-medium">Settings</legend>

@@ -23,7 +23,7 @@
  * dep) so downstream automations + caches react the same way as
  * RPC-driven mutations.
  */
-import { defineArtifactType } from "@checkstack/automation-backend";
+import { defineArtifactType, entityRef } from "@checkstack/automation-backend";
 import { z } from "zod";
 import {
   configString,
@@ -38,11 +38,13 @@ import {
   type CatalogApi,
 } from "@checkstack/catalog-common";
 import type {
-  ActionDefinition,
-  EntityChanged,
-  TriggerDefinition,
+  DefinedAction,
+  DefinedTrigger,
+  EntityChangeOf,
 } from "@checkstack/automation-backend";
 import {
+  defineAction,
+  defineTrigger,
   dryRunPlan,
   dryRunProblems,
   defineEntityTrigger,
@@ -50,9 +52,15 @@ import {
 import {
   HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER,
   HealthCheckStatusSchema,
+  SystemHealthStatusSchema,
 } from "@checkstack/healthcheck-common";
 
 import { healthCheckHooks } from "./hooks";
+import {
+  healthChangeToPayload,
+  healthEntity,
+  type HealthEntityState,
+} from "./health-entity";
 import {
   HEALTH_CHECK_QUEUE,
   type HealthCheckJobPayload,
@@ -67,39 +75,39 @@ import type { HealthCheckService } from "./service";
 // (the rollup carries the bare systemId); new automations can filter on
 // `environmentId` to react to a specific environment's health.
 const systemDegradedPayloadSchema = z.object({
-  systemId: z.string(),
-  environmentId: z.string().optional(),
+  systemId: entityRef("catalog.system"),
+  environmentId: entityRef("catalog.environment").optional(),
   systemName: z.string().optional(),
-  previousStatus: HealthCheckStatusSchema,
-  newStatus: HealthCheckStatusSchema,
+  previousStatus: SystemHealthStatusSchema,
+  newStatus: SystemHealthStatusSchema,
   healthyChecks: z.number(),
   totalChecks: z.number(),
   timestamp: z.string(),
 });
 
 const systemHealthyPayloadSchema = z.object({
-  systemId: z.string(),
-  environmentId: z.string().optional(),
+  systemId: entityRef("catalog.system"),
+  environmentId: entityRef("catalog.environment").optional(),
   systemName: z.string().optional(),
-  previousStatus: HealthCheckStatusSchema,
+  previousStatus: SystemHealthStatusSchema,
   healthyChecks: z.number(),
   totalChecks: z.number(),
   timestamp: z.string(),
 });
 
 const systemHealthChangedPayloadSchema = z.object({
-  systemId: z.string(),
-  environmentId: z.string().optional(),
+  systemId: entityRef("catalog.system"),
+  environmentId: entityRef("catalog.environment").optional(),
   systemName: z.string().optional(),
-  previousStatus: HealthCheckStatusSchema,
-  newStatus: HealthCheckStatusSchema,
+  previousStatus: SystemHealthStatusSchema,
+  newStatus: SystemHealthStatusSchema,
   healthyChecks: z.number(),
   totalChecks: z.number(),
   timestamp: z.string(),
 });
 
 const checkFailedPayloadSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   configurationId: z.string(),
   status: HealthCheckStatusSchema,
   latencyMs: z.number().optional(),
@@ -127,12 +135,7 @@ function systemHealthPartitionKey<
   return p.environmentId ? `${p.systemId}::${p.environmentId}` : p.systemId;
 }
 
-const readHealthStatus = (
-  state: Record<string, unknown> | null,
-): string | null => {
-  const status = state?.["status"];
-  return typeof status === "string" ? status : null;
-};
+type HealthChange = EntityChangeOf<HealthEntityState>;
 
 /**
  * The aggregate health transition of an already-tracked system: both statuses
@@ -140,32 +143,46 @@ const readHealthStatus = (
  * there is no prior aggregate transition to react to.
  */
 const healthTransition = (
-  changed: EntityChanged,
+  changed: HealthChange,
 ): { prev: string; next: string } | null => {
-  const prev = readHealthStatus(changed.prev);
-  const next = readHealthStatus(changed.next);
-  return prev === null || next === null || prev === next
+  const prev = changed.prev?.status;
+  const next = changed.next?.status;
+  return prev === undefined || next === undefined || prev === next
     ? null
     : { prev, next };
 };
 
 /** Recovery: the status moved to `healthy`. */
-function healthBecameHealthy(changed: EntityChanged): boolean {
+function healthBecameHealthy(changed: HealthChange): boolean {
   return healthTransition(changed)?.next === "healthy";
 }
 
 /** Degradation: the status moved away from `healthy`. */
-function healthBecameDegraded(changed: EntityChanged): boolean {
+function healthBecameDegraded(changed: HealthChange): boolean {
   const transition = healthTransition(changed);
   return transition !== null && transition.prev === "healthy";
 }
 
 /** Umbrella: any aggregate status transition. */
-function healthStatusChanged(changed: EntityChanged): boolean {
+function healthStatusChanged(changed: HealthChange): boolean {
   return healthTransition(changed) !== null;
 }
 
+/**
+ * The payload of a health TRANSITION trigger: the entity's domain payload with
+ * both statuses present (the triggers only fire when both sides exist; a
+ * missing side would be reported as `unknown`).
+ */
+export function healthTransitionPayload(changed: HealthChange) {
+  return {
+    ...healthChangeToPayload(changed),
+    previousStatus: changed.prev?.status ?? "unknown",
+    newStatus: changed.next?.status ?? "unknown",
+  };
+}
+
 export const systemDegradedTrigger = defineEntityTrigger({
+  entity: healthEntity,
   id: "system_degraded",
   label: "System health degraded",
   description:
@@ -175,10 +192,12 @@ export const systemDegradedTrigger = defineEntityTrigger({
   payloadSchema: systemDegradedPayloadSchema,
   contextKey: (p) => systemHealthPartitionKey(p),
   contextKeyLabel: "system",
+  toPayload: healthTransitionPayload,
   when: healthBecameDegraded,
 });
 
 export const systemHealthyTrigger = defineEntityTrigger({
+  entity: healthEntity,
   id: "system_healthy",
   label: "System health restored",
   description: "Fires when a system's health recovers to healthy",
@@ -187,10 +206,12 @@ export const systemHealthyTrigger = defineEntityTrigger({
   payloadSchema: systemHealthyPayloadSchema,
   contextKey: (p) => systemHealthPartitionKey(p),
   contextKeyLabel: "system",
+  toPayload: healthTransitionPayload,
   when: healthBecameHealthy,
 });
 
 export const systemHealthChangedTrigger = defineEntityTrigger({
+  entity: healthEntity,
   id: "system_health_changed",
   label: "System health changed",
   description:
@@ -200,12 +221,11 @@ export const systemHealthChangedTrigger = defineEntityTrigger({
   payloadSchema: systemHealthChangedPayloadSchema,
   contextKey: (p) => systemHealthPartitionKey(p),
   contextKeyLabel: "system",
+  toPayload: healthTransitionPayload,
   when: healthStatusChanged,
 });
 
-export const checkFailedTrigger: TriggerDefinition<
-  z.infer<typeof checkFailedPayloadSchema>
-> = {
+export const checkFailedTrigger = defineTrigger({
   id: "check_failed",
   label: "Health check failed",
   description:
@@ -216,7 +236,7 @@ export const checkFailedTrigger: TriggerDefinition<
   hook: healthCheckHooks.checkFailed,
   contextKey: (p) => p.systemId,
   contextKeyLabel: "system",
-};
+});
 
 // The flapping trigger + its `flapping_detected` hook were removed. Flapping
 // is now detected in the automation engine by a windowed-count gate on the
@@ -231,10 +251,8 @@ export const healthEntityTriggers = [
 ];
 
 // The hook-backed health trigger (a raw per-check sample is not an entity
-// change). Widened to the registry's `<unknown, unknown>` shape.
-export const healthCheckTriggers: TriggerDefinition<unknown, unknown>[] = [
-  checkFailedTrigger as unknown as TriggerDefinition<unknown, unknown>,
-];
+// change).
+export const healthCheckTriggers: DefinedTrigger[] = [checkFailedTrigger];
 
 // ─── Action configs ────────────────────────────────────────────────────
 
@@ -311,7 +329,7 @@ const assignmentToggleConfigSchema = z.object({
 // ─── Artifact ──────────────────────────────────────────────────────────
 
 const assignmentArtifactSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   configurationId: z.string(),
   enabled: z.boolean().optional(),
   enqueued: z.boolean().optional(),
@@ -353,7 +371,7 @@ export function planRunNowJobs({
 
 export function createHealthCheckActions(
   deps: HealthCheckActionDeps,
-): ActionDefinition<unknown, unknown>[] {
+): DefinedAction[] {
   /** Read-only: the assignment's current state, or a problem text. */
   const lookupAssignment = async ({
     systemId,
@@ -394,10 +412,7 @@ export function createHealthCheckActions(
     });
   };
 
-  const runNow: ActionDefinition<
-    z.infer<typeof runNowConfigSchema>,
-    AssignmentArtifact
-  > = {
+  const runNow = defineAction({
     id: "run_now",
     label: "Run health check now",
     description:
@@ -459,12 +474,9 @@ export function createHealthCheckActions(
         },
       };
     },
-  };
+  });
 
-  const enableAssignment: ActionDefinition<
-    z.infer<typeof assignmentToggleConfigSchema>,
-    AssignmentArtifact
-  > = {
+  const enableAssignment = defineAction({
     id: "enable_assignment",
     label: "Enable health check assignment",
     description:
@@ -504,12 +516,9 @@ export function createHealthCheckActions(
         },
       };
     },
-  };
+  });
 
-  const disableAssignment: ActionDefinition<
-    z.infer<typeof assignmentToggleConfigSchema>,
-    AssignmentArtifact
-  > = {
+  const disableAssignment = defineAction({
     id: "disable_assignment",
     label: "Disable health check assignment",
     description:
@@ -549,11 +558,11 @@ export function createHealthCheckActions(
         },
       };
     },
-  };
+  });
 
   return [
-    runNow as ActionDefinition<unknown, unknown>,
-    enableAssignment as ActionDefinition<unknown, unknown>,
-    disableAssignment as ActionDefinition<unknown, unknown>,
+    runNow,
+    enableAssignment,
+    disableAssignment,
   ];
 }

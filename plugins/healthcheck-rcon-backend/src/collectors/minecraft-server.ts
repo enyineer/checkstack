@@ -15,8 +15,10 @@ import {
   healthResultNumber,
   healthResultString,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { RconTransportClient } from "@checkstack/healthcheck-rcon-common";
+import {
+  rconTransportPlugin,
+  type RconTransportClient,
+} from "@checkstack/healthcheck-rcon-common";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -103,14 +105,14 @@ export class MinecraftServerCollector implements CollectorStrategy<
   RconTransportClient,
   MinecraftServerConfig,
   MinecraftServerResult,
-  MinecraftServerAggregatedResult
+  typeof minecraftServerAggregatedFields
 > {
   id = "minecraft-server";
   label = "Minecraft server";
   description =
     "Get server info from Minecraft server, optionally including TPS for Paper/Spigot";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [rconTransportPlugin];
   allowMultiple = false;
 
   config = new Versioned({ version: 1, schema: minecraftServerConfigSchema });

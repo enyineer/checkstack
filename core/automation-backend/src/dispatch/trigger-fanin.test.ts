@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { defineHook, type HookSubscribeOptions } from "@checkstack/backend-api";
-import type { TriggerDefinition } from "../action-types";
+import { defineTrigger, type DefinedTriggerOf } from "../action-types";
 import { createTriggerRegistry } from "../trigger-registry";
 import type { AutomationStore } from "../automation-store";
 import {
@@ -24,14 +24,15 @@ import { makeDispatchDeps } from "./test-fixtures";
  * the work-queue options at the wiring boundary.
  */
 
-function triggerFor(id: string): TriggerDefinition<{ id: string }> {
-  return {
+function triggerFor(id: string): DefinedTriggerOf<{ id: string }, void> {
+  const payloadSchema = z.object({ id: z.string() });
+  return defineTrigger({
     id,
     label: id,
-    payloadSchema: z.object({ id: z.string() }),
-    hook: defineHook({ id: `test.${id}`, payload: z.custom<{ id: string }>() }),
+    payloadSchema,
+    hook: defineHook({ id: `test.${id}`, payload: payloadSchema }),
     contextKey: (p) => p.id,
-  };
+  });
 }
 
 const emptyStore: AutomationStore = {

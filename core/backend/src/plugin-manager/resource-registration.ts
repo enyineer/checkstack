@@ -3,6 +3,7 @@ import {
   type AccessRule,
   type CapabilityDefinition,
   type PluginMetadata,
+  type ResourceAccessRule,
   type ResourceDefinition,
   type ResourceType,
   type ResourceLevels,
@@ -14,8 +15,38 @@ import type {
   ResourceRuntime,
 } from "@checkstack/backend-api";
 
+/**
+ * The level-independent view of a resource the registrar needs. A resource's
+ * `Levels` only decide whether `rules.operate` exists, so the view keeps
+ * `operate` optional instead of casting the definition to the default levels.
+ */
+interface ResourceView {
+  type: ResourceType;
+  noun: string;
+  labelPlural: string;
+  allRules: readonly ResourceAccessRule[];
+  rules: {
+    read: ResourceAccessRule;
+    operate?: ResourceAccessRule;
+    manage: ResourceAccessRule;
+  };
+}
+
+function resourceView<Levels extends ResourceLevels>(
+  resource: ResourceDefinition<Levels>,
+): ResourceView {
+  const rules: ResourceView["rules"] = resource.rules;
+  return {
+    type: resource.type,
+    noun: resource.noun,
+    labelPlural: resource.labelPlural,
+    allRules: resource.allRules,
+    rules,
+  };
+}
+
 interface RegisteredResource {
-  resource: ResourceDefinition;
+  resource: ResourceView;
   options: RegisterResourceOptions;
   runtime: ResourceRuntime | undefined;
 }
@@ -80,7 +111,7 @@ export function createResourceRegistrar({
         );
       }
       const entry: RegisteredResource = {
-        resource: resource as unknown as ResourceDefinition,
+        resource: resourceView(resource),
         options,
         runtime: undefined,
       };

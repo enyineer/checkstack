@@ -93,8 +93,9 @@ const gadgetsPlugin = createBackendPlugin({
         registration.provide({
           resolver: { resolveNames: async () => new Map(), search: async () => [] },
         });
-        const worker = env.registerWorker<{ gadgetId: string }>({
+        const worker = env.registerWorker({
           id: "assemble",
+          payload: z.object({ gadgetId: z.string() }),
           handler: async ({ gadgetId }) => {
             const theme = await settings.get(themeSettings);
             void gadgetId;
@@ -147,6 +148,10 @@ describe("createTestPlugin registrations", () => {
     await expect(
       t.runWorker({ id: "missing", data: {} }),
     ).rejects.toThrow(/no worker missing/);
+    // The payload schema is enforced the way the host enforces it.
+    await expect(
+      t.runWorker({ id: "assemble", data: { gadgetId: 7 } }),
+    ).rejects.toThrow(/does not match its payload schema/);
 
     const settings = t.services.get(coreServices.settings);
     expect(await settings.get(themeSettings)).toEqual({ color: "blue" });

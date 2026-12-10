@@ -1,4 +1,4 @@
-import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
+import { MAX_RESOURCE_ID_CHARS, defineTransportPlugin } from "@checkstack/common";
 /**
  * The `logstream` health-check strategy. Unlike a network strategy it probes
  * NOTHING: a log stream's health is derived by the collectors from
@@ -10,7 +10,7 @@ import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
  */
 
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -30,6 +30,7 @@ import {
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
 import {
+  pluginMetadata,
   LOGSTREAM_STRATEGY_ID as LOGSTREAM_STRATEGY_ID_SHARED,
   LOGSTREAM_STREAM_OPTIONS_RESOLVER,
 } from "@checkstack/logstream-common";
@@ -85,6 +86,11 @@ export interface LogStreamHealthClient extends TransportClient<never, never> {
   readonly reader: LogStreamHealthReader;
 }
 
+/** The logstream strategy plugin, typed by its client; collectors list it. */
+export const logstreamTransportPlugin = defineTransportPlugin<LogStreamHealthClient>({
+  pluginMetadata,
+});
+
 // ============================================================================
 // RESULT / AGGREGATION (strategy-level; metrics come from collectors)
 // ============================================================================
@@ -126,15 +132,15 @@ re-evaluates within seconds of an error burst.`;
 // ============================================================================
 
 export class LogStreamHealthStrategy
-  implements
-    HealthCheckStrategy<
-      LogStreamStrategyConfig,
-      LogStreamHealthClient,
-      LogStreamResult,
-      typeof logStreamAggregatedFields
-    >
+  extends HealthCheckStrategyBase<
+    LogStreamStrategyConfig,
+    LogStreamHealthClient,
+    LogStreamResult,
+    typeof logStreamAggregatedFields
+  >
 {
   id = LOGSTREAM_STRATEGY_ID;
+  transport = logstreamTransportPlugin;
   label = "Log stream";
   description = "Assert on windowed metrics derived from a log stream";
   // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
@@ -154,6 +160,7 @@ export class LogStreamHealthStrategy
     db: SafeDatabase<typeof schema>;
     storage: Storage;
   }) {
+    super();
     this.db = db;
     this.storage = storage;
   }
@@ -182,11 +189,9 @@ export class LogStreamHealthStrategy
     };
   }
 
-  async createClient(
-    config: unknown,
+  protected async connect(
+    { streamId }: LogStreamStrategyConfig,
   ): Promise<ConnectedClient<LogStreamHealthClient>> {
-    const { streamId } = this.config.validate(config);
-
     const handle = await loadStreamHandle({ db: this.db, streamId });
     if (!handle) {
       // Config error: the referenced stream was deleted. Treated by the

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { createOutcomeRegistry } from "@checkstack/automation-backend/src/outcomes/outcome-registry";
-import type { EntityChanged } from "@checkstack/automation-backend";
+import type {
+  DefinedOutcome,
+  EntityChanged,
+  EventOutcomeSpec,
+  StateOutcomeSpec,
+} from "@checkstack/automation-backend";
 import {
   createIncidentOpenOutcome,
   createIncidentOpenedOutcome,
@@ -33,6 +38,16 @@ const change = (
   occurredAt: new Date().toISOString(),
 });
 
+function asState(outcome: DefinedOutcome): StateOutcomeSpec {
+  if (outcome.shape !== "state") throw new Error("expected a state outcome");
+  return outcome;
+}
+
+function asEvent(outcome: DefinedOutcome): EventOutcomeSpec {
+  if (outcome.shape !== "event") throw new Error("expected an event outcome");
+  return outcome;
+}
+
 function fakeDeps(since?: Date): IncidentOutcomeDeps & { asked: string[][] } {
   const asked: string[][] = [];
   return {
@@ -54,7 +69,7 @@ describe("incident outcomes", () => {
   });
 
   it("incident opened matches only a create at or above the severity", () => {
-    const outcome = createIncidentOpenedOutcome();
+    const outcome = asEvent(createIncidentOpenedOutcome());
     const created = change(null, state({ severity: "major" }));
     expect(outcome.matches({ changed: created, params: { minSeverity: "minor" } })).toBe(true);
     expect(outcome.matches({ changed: created, params: { minSeverity: "major" } })).toBe(true);
@@ -69,7 +84,7 @@ describe("incident outcomes", () => {
   });
 
   it("incident is open holds while unresolved at the severity", () => {
-    const outcome = createIncidentOpenOutcome(fakeDeps());
+    const outcome = asState(createIncidentOpenOutcome(fakeDeps()));
     expect(outcome.holds({ state: state(), params: { minSeverity: "major" } })).toBe(true);
     expect(
       outcome.holds({ state: state({ severity: "minor" }), params: { minSeverity: "major" } }),
@@ -83,7 +98,7 @@ describe("incident outcomes", () => {
 
   it("incident is open lists the open incidents on the target systems", async () => {
     const deps = fakeDeps();
-    const outcome = createIncidentOpenOutcome(deps);
+    const outcome = asState(createIncidentOpenOutcome(deps));
     expect(await outcome.instancesFor?.({ systemIds: ["sys-1", "sys-9"] })).toEqual([
       "inc-1",
     ]);
@@ -92,7 +107,7 @@ describe("incident outcomes", () => {
 
   it("heldSince is the open-at-severity time only while it holds", async () => {
     const since = new Date("2026-12-01T00:00:00Z");
-    const outcome = createIncidentOpenOutcome(fakeDeps(since));
+    const outcome = asState(createIncidentOpenOutcome(fakeDeps(since)));
     expect(
       await outcome.heldSince?.({
         entityId: "inc-1",
@@ -110,7 +125,7 @@ describe("incident outcomes", () => {
   });
 
   it("incident resolved holds on the resolved status", () => {
-    const outcome = createIncidentResolvedOutcome();
+    const outcome = asState(createIncidentResolvedOutcome());
     expect(outcome.holds({ state: state({ status: "resolved" }), params: undefined })).toBe(true);
     expect(outcome.holds({ state: state(), params: undefined })).toBe(false);
   });

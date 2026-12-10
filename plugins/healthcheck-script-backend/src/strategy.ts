@@ -1,5 +1,5 @@
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -14,6 +14,7 @@ import {
   type InferAggregatedResult,
   baseStrategyConfigSchema,
   defaultShellScriptRunner,
+  migrationChain,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -22,10 +23,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  ScriptTransportClient,
-  ScriptRequest,
-  ScriptResult as ScriptResultType,
+import {
+  scriptTransportPlugin,
+  type ScriptTransportClient,
+  type ScriptRequest,
+  type ScriptResult as ScriptResultType,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -48,6 +50,16 @@ export type ScriptConfigInput = z.input<typeof scriptConfigSchema>;
 /** Type guard: the migrate input is a plain object whose keys can be probed. */
 function isRecord(data: unknown): data is Record<string, unknown> {
   return typeof data === "object" && data !== null;
+}
+
+/** A genuine v1 config blob: still carries `command`. */
+type ScriptConfigV1 = Record<string, unknown> & { command: unknown };
+
+/** The stored v1 config: a genuine v1 blob or one already in the v2 shape. */
+type ScriptConfigStoredV1 = ScriptConfigV1 | z.input<typeof scriptConfigSchema>;
+
+function isScriptConfigV1(data: ScriptConfigStoredV1): data is ScriptConfigV1 {
+  return isRecord(data) && "command" in data;
 }
 
 /** Read a numeric `timeout` field from a legacy/current config blob. */
@@ -276,13 +288,14 @@ const defaultScriptExecutor: ScriptExecutor = {
 // STRATEGY
 // ============================================================================
 
-export class ScriptHealthCheckStrategy implements HealthCheckStrategy<
+export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
   ScriptConfig,
   ScriptTransportClient,
   ScriptResult,
   typeof scriptAggregatedFields
 > {
   id = "script";
+  transport = scriptTransportPlugin;
   label = "Script health check";
   description = "Execute local scripts or commands for health checking";
   category = StrategyCategory.INFRASTRUCTURE;
@@ -290,40 +303,39 @@ export class ScriptHealthCheckStrategy implements HealthCheckStrategy<
   private executor: ScriptExecutor;
 
   constructor(executor: ScriptExecutor = defaultScriptExecutor) {
+    super();
     this.executor = executor;
   }
 
   config: Versioned<ScriptConfig> = new Versioned({
     version: 2,
     schema: scriptConfigSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Remove command/args/cwd/env (moved to ExecuteCollector)",
-        // IDEMPOTENT: only a genuine v1 blob still carries `command`. An
-        // already-v2 blob (just `{ timeout }`) passes through untouched.
-        migrate: (data: unknown): unknown => {
-          if (isRecord(data) && "command" in data) {
-            return { timeout: readTimeout(data) };
-          }
-          return data;
-        },
+    migrations: migrationChain<ScriptConfigStoredV1>({
+      examples: [{ command: "/usr/bin/check", timeout: 5000 }],
+    }).step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Remove command/args/cwd/env (moved to ExecuteCollector)",
+      // IDEMPOTENT: only a genuine v1 blob still carries `command`. An
+      // already-v2 blob (just `{ timeout }`) passes through untouched.
+      migrate: (data) => {
+        if (isScriptConfigV1(data)) {
+          return { timeout: readTimeout(data) };
+        }
+        return data;
       },
-    ],
+    }),
   });
 
   result: Versioned<ScriptResult> = new Versioned({
     version: 2,
     schema: scriptResultSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+    migrations: migrationChain<z.input<typeof scriptResultSchema>>().step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Migrate to createClient pattern (no result changes)",
+      migrate: (data) => data,
+    }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -369,8 +381,8 @@ export class ScriptHealthCheckStrategy implements HealthCheckStrategy<
     return { avgExecutionTime, successRate, errorCount, timeoutCount };
   }
 
-  async createClient(
-    _config: ScriptConfigInput,
+  protected async connect(
+    _validatedConfig: ScriptConfig,
   ): Promise<ConnectedClient<ScriptTransportClient>> {
     const client: ScriptTransportClient = {
       exec: async (request: ScriptRequest): Promise<ScriptResultType> => {

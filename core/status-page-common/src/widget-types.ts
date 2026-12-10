@@ -260,6 +260,19 @@ export const LinksDtoSchema = LinksConfigSchema;
 export const ImageDtoSchema = ImageConfigSchema;
 export const DividerDtoSchema = z.object({});
 
+/** Public DTO types, inferred from the schemas above (renderers are typed from these). */
+export type BannerDto = z.infer<typeof BannerDtoSchema>;
+export type SystemHealthDto = z.infer<typeof SystemHealthDtoSchema>;
+export type GroupStatusDto = z.infer<typeof GroupStatusDtoSchema>;
+export type UptimeDto = z.infer<typeof UptimeDtoSchema>;
+export type IncidentsDto = z.infer<typeof IncidentsDtoSchema>;
+export type MaintenanceDto = z.infer<typeof MaintenanceDtoSchema>;
+export type TextDto = z.infer<typeof TextDtoSchema>;
+export type HeadingDto = z.infer<typeof HeadingDtoSchema>;
+export type LinksDto = z.infer<typeof LinksDtoSchema>;
+export type ImageDto = z.infer<typeof ImageDtoSchema>;
+export type DividerDto = z.infer<typeof DividerDtoSchema>;
+
 // ===========================================================================
 // Catalogue: ids + metadata the builder lists
 // ===========================================================================

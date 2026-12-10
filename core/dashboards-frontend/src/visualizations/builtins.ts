@@ -48,8 +48,21 @@ function vizMeta({
   defaultSize,
   minSize,
   chrome,
+  optionsSchema,
+  defaultOptions,
 }: DashboardVisualizationSpec) {
-  return { id, label, description, acceptsQueries, accepts, defaultSize, minSize, chrome };
+  return {
+    id,
+    label,
+    description,
+    acceptsQueries,
+    accepts,
+    defaultSize,
+    minSize,
+    chrome,
+    optionsSchema,
+    defaultOptions,
+  };
 }
 
 export const BUILTIN_VISUALIZATION_IDS = {
@@ -70,7 +83,6 @@ export const builtinVisualizations = [
     pluginMetadata,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.timeseries),
     icon: LineChart,
-    defaultOptions: {},
     order: 0,
     OptionsEditor: lazyEditor((m) => m.TimeSeriesOptionsEditor),
     load: () =>
@@ -80,7 +92,6 @@ export const builtinVisualizations = [
     pluginMetadata,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.stat),
     icon: Hash,
-    defaultOptions: {},
     order: 1,
     OptionsEditor: lazyEditor((m) => m.StatOptionsEditor),
     load: () => import("./StatViz").then((m) => ({ default: m.StatViz })),
@@ -89,7 +100,6 @@ export const builtinVisualizations = [
     pluginMetadata,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.gauge),
     icon: Gauge,
-    defaultOptions: {},
     order: 2,
     OptionsEditor: lazyEditor((m) => m.GaugeOptionsEditor),
     load: () => import("./GaugeViz").then((m) => ({ default: m.GaugeViz })),
@@ -98,7 +108,6 @@ export const builtinVisualizations = [
     pluginMetadata,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.bargauge),
     icon: BarChart3,
-    defaultOptions: {},
     order: 3,
     OptionsEditor: lazyEditor((m) => m.BarGaugeOptionsEditor),
     load: () =>
@@ -108,7 +117,6 @@ export const builtinVisualizations = [
     pluginMetadata,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.status),
     icon: Activity,
-    defaultOptions: {},
     order: 4,
     OptionsEditor: lazyEditor((m) => m.StatusOptionsEditor),
     load: () => import("./StatusViz").then((m) => ({ default: m.StatusViz })),
@@ -117,7 +125,6 @@ export const builtinVisualizations = [
     pluginMetadata,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.table),
     icon: Table2,
-    defaultOptions: {},
     order: 5,
     OptionsEditor: lazyEditor((m) => m.TableOptionsEditor),
     load: () => import("./TableViz").then((m) => ({ default: m.TableViz })),
@@ -126,7 +133,6 @@ export const builtinVisualizations = [
     pluginMetadata,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.logs),
     icon: ScrollText,
-    defaultOptions: {},
     order: 6,
     OptionsEditor: lazyEditor((m) => m.LogsOptionsEditor),
     load: () => import("./LogsViz").then((m) => ({ default: m.LogsViz })),
@@ -135,9 +141,6 @@ export const builtinVisualizations = [
     pluginMetadata,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.text),
     icon: Type,
-    defaultOptions: {
-      markdown: "## Notes\n\nDescribe what this dashboard is for.",
-    },
     order: 7,
     OptionsEditor: lazyEditor((m) => m.TextOptionsEditor),
     load: () => import("./TextViz").then((m) => ({ default: m.TextViz })),
@@ -146,7 +149,6 @@ export const builtinVisualizations = [
     pluginMetadata,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.section),
     icon: Heading,
-    defaultOptions: {},
     order: 8,
     OptionsEditor: lazyEditor((m) => m.SectionOptionsEditor),
     load: () => import("./LayoutViz").then((m) => ({ default: m.SectionViz })),
@@ -155,7 +157,6 @@ export const builtinVisualizations = [
     pluginMetadata,
     ...vizMeta(BUILTIN_VISUALIZATION_SPECS.divider),
     icon: Minus,
-    defaultOptions: {},
     order: 9,
     OptionsEditor: lazyEditor((m) => m.DividerOptionsEditor),
     load: () => import("./LayoutViz").then((m) => ({ default: m.DividerViz })),

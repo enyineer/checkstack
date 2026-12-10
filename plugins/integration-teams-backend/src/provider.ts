@@ -188,14 +188,13 @@ export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
   },
 
   async getConnectionOptions(
-    params: GetConnectionOptionsParams,
+    params: GetConnectionOptionsParams<TeamsConnectionConfig>,
   ): Promise<ConnectionOption[]> {
     const { resolverName, connectionId, context, getConnectionWithCredentials } =
       params;
     const connection = await getConnectionWithCredentials(connectionId);
     if (!connection) return [];
-    const config = connection.config as TeamsConnectionConfig;
-    const tokenResult = await getAppToken(config);
+    const tokenResult = await getAppToken(connection.config);
     if (!tokenResult.success) return [];
 
     if (resolverName === TEAMS_RESOLVERS.TEAM_OPTIONS) {

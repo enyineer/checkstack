@@ -3,17 +3,23 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
+      "ConnectionConfigInvalidError": "class",
       "ConnectionOption": "interface",
       "ConnectionStore": "interface",
+      "ErasedGetConnectionOptionsParams": "interface",
+      "ErasedIntegrationProvider": "interface",
       "GetConnectionOptionsParams": "interface",
       "IntegrationProvider": "interface",
       "IntegrationProviderExtensionPoint": "interface",
       "ProviderDocumentation": "interface",
       "RegisteredIntegrationProvider": "interface",
       "TestConnectionResult": "interface",
+      "TypedProviderConnection": "type",
       "connectionStoreRef": "const",
       "default": "const",
-      "integrationProviderExtensionPoint": "const"
+      "defineIntegrationProvider": "function",
+      "integrationProviderExtensionPoint": "const",
+      "parseConnectionConfig": "function"
     }
   },
   "patterns": []

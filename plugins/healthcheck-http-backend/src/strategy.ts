@@ -1,5 +1,5 @@
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -21,6 +21,7 @@ import {
   MAX_IDENTIFIER_CHARS,
   MAX_CREDENTIAL_CHARS,
   MAX_URL_CHARS,
+  migrationChain,
 } from "@checkstack/backend-api";
 import { lookup as dnsLookup } from "node:dns/promises";
 import {
@@ -33,10 +34,11 @@ import {
   type ConnectProbeOptions,
   type ConnectProbeResult,
 } from "./connect-probe";
-import type {
-  HttpTransportClient,
-  HttpRequest,
-  HttpResponse,
+import {
+  httpTransportPlugin,
+  type HttpTransportClient,
+  type HttpRequest,
+  type HttpResponse,
 } from "./transport-client";
 import {
   buildProxyUrl,
@@ -278,6 +280,26 @@ function isRecord(data: unknown): data is Record<string, unknown> {
   return typeof data === "object" && data !== null;
 }
 
+/** A pre-v3 config blob: still carries the request fields moved to RequestCollector. */
+type HttpConfigLegacy = Record<string, unknown> &
+  (
+    | { url: unknown }
+    | { method: unknown }
+    | { headers: unknown }
+    | { body: unknown }
+  );
+
+/** A stored config at v1 or v2: a legacy blob or one already in the v3 shape. */
+type HttpConfigStored =
+  HttpConfigLegacy | z.input<typeof httpHealthCheckConfigSchema>;
+
+function isHttpConfigLegacy(data: HttpConfigStored): data is HttpConfigLegacy {
+  return (
+    isRecord(data) &&
+    ("url" in data || "method" in data || "headers" in data || "body" in data)
+  );
+}
+
 /** Read a numeric `timeout` field from a legacy/current config blob. */
 function readTimeout(data: unknown): number | undefined {
   if (!isRecord(data)) return undefined;
@@ -318,13 +340,14 @@ type HttpAggregatedResult = InferAggregatedResult<typeof httpAggregatedFields>;
 // STRATEGY
 // ============================================================================
 
-export class HttpHealthCheckStrategy implements HealthCheckStrategy<
+export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
   HttpHealthCheckConfig,
   HttpTransportClient,
   HttpResultMetadata,
   typeof httpAggregatedFields
 > {
   id = "http";
+  transport = httpTransportPlugin;
   label = "HTTP/HTTPS Health Check";
   description = "HTTP endpoint health monitoring";
   category = StrategyCategory.NETWORKING;
@@ -378,46 +401,43 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
       /** Per-origin connect/TLS sample TTL in ms. Defaults to 60_000. */
       connectSampleTtlMs?: number;
     } = {},
-  ) {}
+  ) {
+    super();
+  }
 
   config: Versioned<HttpHealthCheckConfig> = new Versioned({
     version: 3, // v3 for createClient pattern with action params moved to RequestCollector
     schema: httpHealthCheckConfigSchema,
-    migrations: [
-      {
+    migrations: migrationChain<HttpConfigStored>({
+      examples: [{ url: "https://example.com/health", method: "GET" }],
+    })
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Add timeout field",
         // IDEMPOTENT: only a genuine v1 blob carries url/method. If neither is
         // present the data is already v2+ — pass it through untouched.
-        migrate: (data: unknown): unknown => {
+        migrate: (data): HttpConfigStored => {
           if (isRecord(data) && ("url" in data || "method" in data)) {
             return { ...data, timeout: readTimeout(data) ?? 30_000 };
           }
           return data;
         },
-      },
-      {
+      })
+      .step({
         fromVersion: 2,
         toVersion: 3,
         description:
           "Remove url/method/headers/body (moved to RequestCollector)",
         // IDEMPOTENT: only a genuine v2 blob still carries the moved fields. An
         // already-v3 blob (just `{ timeout }`) passes through untouched.
-        migrate: (data: unknown): unknown => {
-          if (
-            isRecord(data) &&
-            ("url" in data ||
-              "method" in data ||
-              "headers" in data ||
-              "body" in data)
-          ) {
+        migrate: (data) => {
+          if (isHttpConfigLegacy(data)) {
             return { timeout: readTimeout(data) };
           }
           return data;
         },
-      },
-    ],
+      }),
   });
 
   result: Versioned<HttpResultMetadata> = new Versioned({
@@ -428,20 +448,20 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
     // these are pass-through migrations. They are required for a COMPLETE
     // v1->v3 chain (enforced at construction) so a genuinely-v1 stored
     // result still reads back via assume-v1-on-read.
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof httpResultMetadataSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-      {
+        migrate: (data) => data,
+      })
+      .step({
         fromVersion: 2,
         toVersion: 3,
-        description: "Move request params to RequestCollector (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        description:
+          "Move request params to RequestCollector (no result changes)",
+        migrate: (data) => data,
+      }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -463,11 +483,9 @@ export class HttpHealthCheckStrategy implements HealthCheckStrategy<
    * Create an HTTP transport client for one-shot requests.
    * All request parameters come from the collector (RequestCollector).
    */
-  async createClient(
-    config: HttpHealthCheckConfigInput,
+  protected async connect(
+    validatedConfig: HttpHealthCheckConfig,
   ): Promise<ConnectedClient<HttpTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Strategy-level auth: computed once from the validated config; merged
     // into every request unless the collector sets its own Authorization.
     const authHeader = buildAuthorizationHeader({ config: validatedConfig });

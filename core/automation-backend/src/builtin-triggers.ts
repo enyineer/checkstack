@@ -37,21 +37,29 @@ import { z } from "zod";
 import { defineHook, Versioned, type Logger } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { PluginMetadata } from "@checkstack/common";
+import { entityRef } from "@checkstack/automation-common";
 
-import type { TriggerDefinition } from "./action-types";
+import {
+  defineTrigger,
+  type DefinedTrigger,
+  type DefinedTriggerOf,
+} from "./action-types";
 import { extractNumericField, matchesThreshold } from "./dispatch/numeric";
 
 // ─── Shared queue plumbing ─────────────────────────────────────────────
 
 export const BUILTIN_TRIGGER_QUEUE = "automation-builtin-triggers";
 
-export interface BuiltinTriggerTickPayload {
+export const BuiltinTriggerTickPayloadSchema = z.object({
   /**
    * Stable identifier matching the recurring `jobId` so the consumer
    * can route the tick to the right fire-callback.
    */
-  jobId: string;
-}
+  jobId: z.string(),
+});
+export type BuiltinTriggerTickPayload = z.infer<
+  typeof BuiltinTriggerTickPayloadSchema
+>;
 
 /**
  * Module-scoped registry of `jobId` → tick handler. Populated by
@@ -125,8 +133,8 @@ export interface BuiltinTriggerDeps {
 
 export function createTimeCronTrigger(
   deps: BuiltinTriggerDeps,
-): TriggerDefinition<TimeTickPayload, TimeCronConfig> {
-  return {
+): DefinedTriggerOf<TimeTickPayload, TimeCronConfig> {
+  return defineTrigger({
     id: TIME_CRON_TRIGGER_ID,
     label: "Cron schedule",
     description:
@@ -159,7 +167,7 @@ export function createTimeCronTrigger(
         await queue.cancelRecurring(jobId);
       };
     },
-  };
+  });
 }
 
 // ─── time.interval ─────────────────────────────────────────────────────
@@ -177,8 +185,8 @@ export type TimeIntervalConfig = z.infer<typeof intervalConfigSchema>;
 
 export function createTimeIntervalTrigger(
   deps: BuiltinTriggerDeps,
-): TriggerDefinition<TimeTickPayload, TimeIntervalConfig> {
-  return {
+): DefinedTriggerOf<TimeTickPayload, TimeIntervalConfig> {
+  return defineTrigger({
     id: TIME_INTERVAL_TRIGGER_ID,
     label: "Interval",
     description: "Fires on a fixed time interval (seconds).",
@@ -216,7 +224,7 @@ export function createTimeIntervalTrigger(
         await queue.cancelRecurring(jobId);
       };
     },
-  };
+  });
 }
 
 // ─── numeric_state ───────────────────────────────────────────────────────
@@ -229,14 +237,19 @@ export function createTimeIntervalTrigger(
  */
 const HEALTHCHECK_CHECK_COMPLETED = "healthcheck.check.completed";
 
-interface CheckCompletedPayload {
-  systemId: string;
-  configurationId: string;
-  status: string;
-  latencyMs?: number;
-  result?: Record<string, unknown>;
-  timestamp?: string;
-}
+/**
+ * The raw `healthcheck.check.completed` payload this trigger receives: the
+ * check's identity and status, the top-level `latencyMs`, and `result` (the
+ * collectors map). `extractNumericField` reads exactly this shape.
+ */
+const checkCompletedPayloadSchema = z.object({
+  systemId: entityRef("catalog.system"),
+  configurationId: z.string(),
+  status: z.string(),
+  latencyMs: z.number().optional(),
+  result: z.record(z.string(), z.unknown()).optional(),
+  timestamp: z.string().optional(),
+});
 
 const numericStateConfigSchema = z
   .object({
@@ -266,13 +279,15 @@ const numericStateConfigSchema = z
 
 export type NumericStateConfig = z.infer<typeof numericStateConfigSchema>;
 
-const numericStatePayloadSchema = z.object({
-  systemId: z.string(),
-  configurationId: z.string(),
-  status: z.string(),
-  field: z.string().describe("The watched field path."),
-  value: z.number().describe("The numeric value that crossed the threshold."),
-  timestamp: z.string().optional(),
+const numericStatePayloadSchema = checkCompletedPayloadSchema.extend({
+  field: z
+    .string()
+    .optional()
+    .describe("The watched field path (this automation's `field`)."),
+  value: z
+    .number()
+    .optional()
+    .describe("The numeric value that crossed the threshold."),
 });
 
 export type NumericStatePayload = z.infer<typeof numericStatePayloadSchema>;
@@ -288,11 +303,11 @@ export type NumericStatePayload = z.infer<typeof numericStatePayloadSchema>;
  * past the threshold. Edge (false → true) de-duplication is deferred;
  * `mode: single` + `for:` already prevent alert storms in practice.
  */
-export function createNumericStateTrigger(): TriggerDefinition<
+export function createNumericStateTrigger(): DefinedTriggerOf<
   NumericStatePayload,
   NumericStateConfig
 > {
-  return {
+  return defineTrigger({
     id: "numeric_state",
     label: "Numeric threshold",
     description:
@@ -301,32 +316,31 @@ export function createNumericStateTrigger(): TriggerDefinition<
     icon: "Gauge",
     payloadSchema: numericStatePayloadSchema,
     config: new Versioned({ version: 1, schema: numericStateConfigSchema }),
-    // Rides the healthcheck check-completed hook; the threshold gate below
-    // decides whether a given completion fires this automation.
-    // Declared by id: the raw payload is the healthcheck one, narrowed by
-    // `evaluateConfig` below (see the cast there).
+    // Rides the healthcheck check-completed hook (declared by id with the
+    // raw payload it delivers); the threshold gate below decides whether a
+    // given completion fires this automation.
     hook: defineHook({
       id: HEALTHCHECK_CHECK_COMPLETED,
-      payload: numericStatePayloadSchema,
+      payload: checkCompletedPayloadSchema,
     }),
     contextKey: (payload) => payload.systemId,
     contextKeyLabel: "system",
-    evaluateConfig: (payload, config) => {
-      // The hook delivers the raw `healthcheck.check.completed` payload
-      // (latencyMs top-level, `result` = collectors map). extractNumericField
-      // knows that shape.
-      const raw = payload as unknown as CheckCompletedPayload;
-      const value = extractNumericField(
-        raw as unknown as Record<string, unknown>,
-        config.field,
-      );
-      return matchesThreshold({
-        value,
+    evaluateConfig: (payload, config) =>
+      matchesThreshold({
+        value: extractNumericField(payload, config.field),
         above: config.above,
         below: config.below,
-      });
+      }),
+    // The run's payload names the watched field and the value that crossed.
+    projectPayload: (payload, config) => {
+      const value = extractNumericField(payload, config.field);
+      return {
+        ...payload,
+        field: config.field,
+        ...(value === null ? {} : { value }),
+      };
     },
-  };
+  });
 }
 
 // ─── Public registry helper ────────────────────────────────────────────
@@ -339,27 +353,12 @@ export function createNumericStateTrigger(): TriggerDefinition<
 export function registerBuiltinTriggers(args: {
   queueManager: QueueManager;
   pluginMetadata: PluginMetadata;
-  registerTrigger: (
-    trigger: TriggerDefinition<unknown, unknown>,
-    metadata: PluginMetadata,
-  ) => void;
+  registerTrigger: (trigger: DefinedTrigger, metadata: PluginMetadata) => void;
 }): void {
   const deps: BuiltinTriggerDeps = { queueManager: args.queueManager };
-  args.registerTrigger(
-    createTimeCronTrigger(deps) as unknown as TriggerDefinition<unknown, unknown>,
-    args.pluginMetadata,
-  );
-  args.registerTrigger(
-    createTimeIntervalTrigger(deps) as unknown as TriggerDefinition<unknown, unknown>,
-    args.pluginMetadata,
-  );
-  args.registerTrigger(
-    createNumericStateTrigger() as unknown as TriggerDefinition<
-      unknown,
-      unknown
-    >,
-    args.pluginMetadata,
-  );
+  args.registerTrigger(createTimeCronTrigger(deps), args.pluginMetadata);
+  args.registerTrigger(createTimeIntervalTrigger(deps), args.pluginMetadata);
+  args.registerTrigger(createNumericStateTrigger(), args.pluginMetadata);
 }
 
 /**

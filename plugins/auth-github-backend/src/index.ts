@@ -1,6 +1,7 @@
 import {
   createBackendPlugin,
   type AuthStrategy,
+  migrationChain,
   secret,
 } from "@checkstack/backend-api";
 import { authStrategyExtensionPoint } from "@checkstack/auth-backend";
@@ -13,19 +14,12 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 const _githubConfigV1 = z.object({
   enabled: z.boolean().default(false),
-  clientId: secret()
-    .describe("GitHub OAuth App Client ID")
-    .optional(),
-  clientSecret: secret()
-    .describe("GitHub OAuth App Client Secret")
-    .optional(),
+  clientId: secret().describe("GitHub OAuth App Client ID").optional(),
+  clientSecret: secret().describe("GitHub OAuth App Client Secret").optional(),
 });
 
 const githubConfigV2 = z.object({
-  clientId: secret()
-    .max(512)
-    .describe("GitHub OAuth App Client ID")
-    .optional(),
+  clientId: secret().max(512).describe("GitHub OAuth App Client ID").optional(),
   clientSecret: secret()
     .max(1024)
     .describe("GitHub OAuth App Client Secret")
@@ -50,18 +44,24 @@ const githubStrategy: AuthStrategy<z.infer<typeof githubConfigV2>> = {
 4. Set **Authorization callback URL** to \`https://yourdomain.com/api/auth/callback/github\`
 5. Copy the **Client ID** and generate a **Client Secret**
 `.trim(),
-  migrations: [
-    {
-      fromVersion: 1,
-      toVersion: 2,
-      description: "Remove 'enabled' field from config (moved to meta config)",
-      migrate: (oldConfig: z.infer<typeof _githubConfigV1>) => {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { enabled, ...rest } = oldConfig;
-        return rest;
-      },
+  migrations: migrationChain<z.infer<typeof _githubConfigV1>>({
+    examples: [
+      _githubConfigV1.parse({
+        enabled: true,
+        clientId: "id",
+        clientSecret: "secret",
+      }),
+    ],
+  }).step({
+    fromVersion: 1,
+    toVersion: 2,
+    description: "Remove 'enabled' field from config (moved to meta config)",
+    migrate: (oldConfig: z.infer<typeof _githubConfigV1>) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { enabled, ...rest } = oldConfig;
+      return rest;
     },
-  ],
+  }),
 };
 
 export default createBackendPlugin({
@@ -70,7 +70,9 @@ export default createBackendPlugin({
     env.registerInit({
       deps: {},
       init: async () => {
-        const extensionPoint = env.getExtensionPoint(authStrategyExtensionPoint);
+        const extensionPoint = env.getExtensionPoint(
+          authStrategyExtensionPoint,
+        );
         extensionPoint.register(githubStrategy);
       },
     });

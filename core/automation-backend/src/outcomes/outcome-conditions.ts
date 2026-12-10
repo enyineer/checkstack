@@ -27,11 +27,14 @@
 import { createHash } from "node:crypto";
 import type { Logger } from "@checkstack/backend-api";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
-import type {
-  ActionInput,
-  AutomationDefinition,
-  ConditionInput,
-  OutcomeCondition,
+import {
+  isSubjectTarget,
+  type ActionInput,
+  type AutomationDefinition,
+  type ConditionInput,
+  type OutcomeCondition,
+  type RunSubject,
+  type Target,
 } from "@checkstack/automation-common";
 import type { EntityKindResolver } from "../dispatch/state-scope";
 import type { OutcomeRegistry } from "./outcome-registry";
@@ -125,6 +128,14 @@ export interface OutcomeConditionSnapshot {
   membership: string[];
   /** Non-fatal target problems (e.g. an unknown group id). */
   issues: string[];
+  /**
+   * Set for a `{ subject: true }` target when the run is about no system:
+   * the verdict then comes from the condition's `ifNoSubject` (default
+   * fail), never from the empty member set.
+   */
+  noSubject?: boolean;
+  /** For a `{ subject: true }` target: the run's systems it resolved to. */
+  subjectSystemIds?: string[];
 }
 
 // ─── Keys ─────────────────────────────────────────────────────────────────
@@ -163,14 +174,23 @@ function normaliseTarget(target: OutcomeConditionBody["target"]): unknown {
 
 /**
  * Stable scope key of an outcome condition: the same outcome, target and
- * parameters read the same state, so they share one snapshot. `match` and
- * `for` are applied at evaluation and are not part of the key.
+ * parameters read the same state, so they share one snapshot. `match`,
+ * `for` and `ifNoSubject` are applied at evaluation and are not part of the
+ * key. A `{ subject: true }` target's key includes the RESOLVED subject
+ * systems, so a snapshot read for one subject is never reused for another
+ * (another run, or after a `set_subject` step).
  */
-export function outcomeConditionKey(body: OutcomeConditionBody): string {
+export function outcomeConditionKey(
+  body: OutcomeConditionBody,
+  { subject }: { subject?: RunSubject } = {},
+): string {
   const canonical = canonicalJson({
     id: body.id,
     target: normaliseTarget(body.target),
     config: body.config ?? {},
+    ...(isSubjectTarget(body.target)
+      ? { subject: [...new Set(subject?.systems)].toSorted() }
+      : {}),
   });
   return `o_${createHash("sha256").update(canonical).digest("hex").slice(0, 16)}`;
 }
@@ -410,6 +430,26 @@ async function describeNames({
 }
 
 /**
+ * The concrete target a condition reads for one run: a `{ subject: true }`
+ * target becomes the run's subject systems (keeping `environments` as a
+ * scope and `exclude`); any other target is returned unchanged. Undefined
+ * when the target is a subject target and the run is about no system.
+ */
+export function targetForRun({
+  target,
+  subject,
+}: {
+  target: Target;
+  subject: RunSubject;
+}): Target | undefined {
+  if (!isSubjectTarget(target)) return target;
+  if (subject.systems.length === 0) return undefined;
+  const { subject: _subject, systems: _systems, groups: _groups, teams: _teams, ...rest } =
+    target;
+  return { ...rest, systems: [...subject.systems] };
+}
+
+/**
  * Resolve ONE outcome condition into its snapshot. Never throws: anything
  * that prevents a verdict is recorded as `error`, which the sync evaluator
  * turns into a thrown error (fail closed, never a guessed verdict).
@@ -421,11 +461,14 @@ export async function resolveOutcomeSnapshot({
   reader,
   entityResolverFor,
   logger,
+  subject = { systems: [] },
   now = new Date(),
 }: {
   body: OutcomeConditionBody;
   /** A condition with this key has `for`: read since when members hold. */
   needSince: boolean;
+  /** The run's subject, for a `{ subject: true }` target. */
+  subject?: RunSubject;
   deps: OutcomeConditionDeps;
   /** The automation's run-as principal; absent = nothing is readable. */
   reader: TargetReader | undefined;
@@ -457,13 +500,26 @@ export async function resolveOutcomeSnapshot({
     return fail(`The state of "${outcome.entityKind}" cannot be read on this instance.`);
   }
 
+  const runTarget = targetForRun({ target: body.target, subject });
+  if (!runTarget) {
+    // Explicit, never a quiet empty set: the verdict comes from the
+    // condition's `ifNoSubject` (see `inspectOutcomeCondition`).
+    return {
+      ...failedSnapshot({ body, label, evaluatedAt: now, error: "" }),
+      error: undefined,
+      noSubject: true,
+      subjectSystemIds: [],
+      membership: ["This run has no system."],
+    };
+  }
+
   try {
     const params = outcome.params
       ? await outcome.params.parseAssumingV1(body.config ?? {})
       : (body.config ?? {});
 
     const resolved = await resolveTarget({
-      target: body.target,
+      target: runTarget,
       providers: deps.targets,
       allowedDimensions: outcome.targetDimensions,
       outcomeLabel: label,
@@ -595,8 +651,13 @@ export async function resolveOutcomeSnapshot({
       hiddenSystemCount: resolved.hiddenSystemIds.length,
       instanceCount: uniqueInstances.length,
       missingCount: uniqueInstances.length - states.size,
-      membership,
+      membership: isSubjectTarget(body.target)
+        ? [`This run's ${subject.systems.length === 1 ? "system" : "systems"}: ${membership.join(" ")}`]
+        : membership,
       issues: resolved.issues.map((issue) => issue.message),
+      ...(isSubjectTarget(body.target)
+        ? { subjectSystemIds: [...subject.systems] }
+        : {}),
     };
   } catch (error) {
     return fail(`Could not read "${label}": ${extractErrorMessage(error)}`);
@@ -614,6 +675,7 @@ export async function resolveOutcomeSnapshots({
   reader,
   entityResolverFor,
   logger,
+  subject = { systems: [] },
   now = new Date(),
 }: {
   conditions: ReadonlyArray<OutcomeConditionBody>;
@@ -621,11 +683,13 @@ export async function resolveOutcomeSnapshots({
   reader: TargetReader | undefined;
   entityResolverFor: ((kind: string) => EntityKindResolver | undefined) | undefined;
   logger: Logger;
+  /** The run's subject, for `{ subject: true }` targets. */
+  subject?: RunSubject;
   now?: Date;
 }): Promise<Record<string, OutcomeConditionSnapshot>> {
   const byKey = new Map<string, { body: OutcomeConditionBody; needSince: boolean }>();
   for (const body of conditions) {
-    const key = outcomeConditionKey(body);
+    const key = outcomeConditionKey(body, { subject });
     const existing = byKey.get(key);
     if (existing) existing.needSince ||= body.for !== undefined;
     else byKey.set(key, { body, needSince: body.for !== undefined });
@@ -639,6 +703,7 @@ export async function resolveOutcomeSnapshots({
         reader,
         entityResolverFor,
         logger,
+        subject,
         now,
       });
       if (snapshot.error) {

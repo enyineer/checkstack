@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { definePluginMetadata } from "@checkstack/common";
 import type { AutomationDefinition } from "@checkstack/automation-common";
+import { entityKind } from "@checkstack/common";
 
 import { lookupOf, sampleCatalog, fakeReader } from "./fake-target-providers";
 import { createOutcomeRegistry } from "./outcome-registry";
@@ -192,7 +193,7 @@ describe("collectTargetWarnings", () => {
         domain: "health",
         label: "System becomes unhealthy",
         conditionLabel: "System is unhealthy",
-        entityKind: "health",
+        entityKind: entityKind("health"),
         targetDimensions: ["systems", "groups", "environments", "teams"],
         holds: () => true,
         anchor: ({ entityId }) => ({ systemIds: [entityId] }),

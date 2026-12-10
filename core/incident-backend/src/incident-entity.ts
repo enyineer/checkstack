@@ -19,12 +19,13 @@ import {
 } from "@checkstack/incident-common";
 import { entityKind } from "@checkstack/common";
 import type {
-  EntityChangePayloadMapper,
+  EntityChangeOf,
   EntityHandle,
   EntityMutationOpts,
   EntityRead,
 } from "@checkstack/automation-backend";
 import {
+  defineEntityType,
   withEntityRemove,
   withEntityWrite,
 } from "@checkstack/automation-backend";
@@ -41,12 +42,11 @@ export const IncidentEntityStateSchema = z.object({
 
 export type IncidentEntityState = z.infer<typeof IncidentEntityStateSchema>;
 
-function readField(
-  state: Record<string, unknown> | null,
-  field: string,
-): unknown {
-  return state === null ? undefined : state[field];
-}
+/** The reactive `incident` entity: its kind and state schema. */
+export const incidentEntity = defineEntityType({
+  kind: INCIDENT_ENTITY_KIND,
+  state: IncidentEntityStateSchema,
+});
 
 /**
  * Map an `incident` entity change to the domain-named `trigger.payload` the
@@ -61,22 +61,30 @@ function readField(
  * `updated` trigger's hint), so a status flip carries the new status both as
  * `status` and `statusChange`.
  */
-export const incidentChangeToPayload: EntityChangePayloadMapper = (changed) => {
-  const next = changed.next;
-  const statusChanged = changed.changedFields.includes("status");
-  const nextStatus = readField(next, "status");
+export function incidentChangeToPayload(
+  changed: EntityChangeOf<IncidentEntityState>,
+): {
+  incidentId: string;
+  systemIds: string[];
+  severity: IncidentEntityState["severity"];
+  status: IncidentEntityState["status"];
+  statusChange?: IncidentEntityState["status"];
+} {
+  // A tombstone carries no `next`; it describes the incident as it was.
+  const state = changed.next ?? changed.prev;
+  if (!state) {
+    throw new Error(`incident change ${changed.id} has neither prev nor next`);
+  }
+  const statusChanged =
+    changed.next !== null && changed.changedFields.includes("status");
   return {
     incidentId: changed.id,
-    systemIds: Array.isArray(readField(next, "systemIds"))
-      ? (readField(next, "systemIds") as unknown[])
-      : [],
-    severity: readField(next, "severity"),
-    status: nextStatus,
-    ...(statusChanged && typeof nextStatus === "string"
-      ? { statusChange: nextStatus }
-      : {}),
+    systemIds: state.systemIds,
+    severity: state.severity,
+    status: state.status,
+    ...(statusChanged ? { statusChange: state.status } : {}),
   };
-};
+}
 
 /**
  * Build the PLUGIN-BACKED `read` accessor for the `incident` entity. Routes

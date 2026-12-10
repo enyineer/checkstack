@@ -1,6 +1,7 @@
 import { Versioned } from "@checkstack/backend-api";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
+import type { z } from "zod";
 import {
   pluginMetadata as statusPagePluginMetadata,
   BannerConfigSchema,
@@ -13,10 +14,10 @@ import {
   UptimeDtoSchema,
   type PublicStatus,
 } from "@checkstack/status-page-common";
-import type {
-  WidgetResolveContext,
-  WidgetTypeDefinition,
-  StatusWidgetTypeExtensionPoint,
+import {
+  defineWidgetType,
+  type WidgetResolveContext,
+  type StatusWidgetTypeExtensionPoint,
 } from "@checkstack/status-page-backend";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import type { RpcClient } from "@checkstack/backend-api";
@@ -78,37 +79,42 @@ async function scopeToEnv(
  * can never drift.
  */
 
+type BannerConfig = z.infer<typeof BannerConfigSchema>;
+type SystemHealthConfig = z.infer<typeof SystemHealthConfigSchema>;
+type GroupStatusConfig = z.infer<typeof GroupStatusConfigSchema>;
+type UptimeConfig = z.infer<typeof UptimeConfigSchema>;
+
 async function bannerScopedIds(
-  config: unknown,
+  config: BannerConfig,
   ctx: WidgetResolveContext,
 ): Promise<string[]> {
-  return scopeToEnv(ctx, BannerConfigSchema.parse(config).systemIds);
+  return scopeToEnv(ctx, config.systemIds);
 }
 
 async function systemHealthScopedItems(
-  config: unknown,
+  config: SystemHealthConfig,
   ctx: WidgetResolveContext,
 ) {
-  const c = SystemHealthConfigSchema.parse(config);
   const visible = await envVisibleSystems(ctx);
-  return visible ? c.items.filter((i) => visible.has(i.systemId)) : c.items;
+  return visible
+    ? config.items.filter((i) => visible.has(i.systemId))
+    : config.items;
 }
 
 async function groupStatusScopedIds(
-  config: unknown,
+  config: GroupStatusConfig,
   ctx: WidgetResolveContext,
 ): Promise<string[]> {
-  const c = GroupStatusConfigSchema.parse(config);
   const groups = await allGroups(ctx);
-  const group = groups.find((g) => g.id === c.groupId);
+  const group = groups.find((g) => g.id === config.groupId);
   return scopeToEnv(ctx, group?.systemIds ?? []);
 }
 
 async function uptimeScopedIds(
-  config: unknown,
+  config: UptimeConfig,
   ctx: WidgetResolveContext,
 ): Promise<string[]> {
-  return scopeToEnv(ctx, [UptimeConfigSchema.parse(config).systemId]);
+  return scopeToEnv(ctx, [config.systemId]);
 }
 
 function uptimeToStatus(pct: number): PublicStatus {
@@ -245,8 +251,10 @@ function publicStatus({
 
 /** assertBindingsReadable for system-bound widgets. */
 const assertSystems =
-  (getIds: (config: unknown) => { systemIds?: string[]; groupIds?: string[] }) =>
-  async ({ userClient, config }: { userClient: RpcClient; config: unknown }) => {
+  <TConfig>(
+    getIds: (config: TConfig) => { systemIds?: string[]; groupIds?: string[] },
+  ) =>
+  async ({ userClient, config }: { userClient: RpcClient; config: TConfig }) => {
     const { systemIds, groupIds } = getIds(config);
     await assertCatalogResourcesReadable({
       client: userClient.forPlugin(CatalogApi),
@@ -255,7 +263,9 @@ const assertSystems =
     });
   };
 
-const banner: WidgetTypeDefinition = {
+const banner = defineWidgetType({
+  // Persisted page configs reference `statuspage.<id>`.
+  idNamespace: statusPagePluginMetadata.pluginId,
   id: "banner",
   label: "Status banner",
   description: "Overall status rolled up from the selected systems.",
@@ -264,12 +274,12 @@ const banner: WidgetTypeDefinition = {
   config: new Versioned({ version: 1, schema: BannerConfigSchema }),
   dtoSchema: BannerDtoSchema,
   boundResources: (config) =>
-    BannerConfigSchema.parse(config).systemIds.map((id) => ({
+    config.systemIds.map((id) => ({
       resourceType: SYSTEM_TYPE,
       resourceId: id,
     })),
-  assertBindingsReadable: assertSystems((c) => ({
-    systemIds: BannerConfigSchema.parse(c).systemIds,
+  assertBindingsReadable: assertSystems((c: BannerConfig) => ({
+    systemIds: c.systemIds,
   })),
   subscriptionCategory: "health",
   resolveScopedSystems: async ({ config, ctx }) =>
@@ -279,23 +289,21 @@ const banner: WidgetTypeDefinition = {
     const names = await labelsFor(ctx, ids);
     return ids.map((id) => ({ id, name: names.get(id) ?? id }));
   },
-  async resolvePublic({ config, ctx }) {
-    const c = BannerConfigSchema.parse(config);
+  async resolvePublic({ config: c, ctx }) {
     // Omit systems outside the page's published environments before rolling up.
-    const ids = await bannerScopedIds(config, ctx);
+    const ids = await bannerScopedIds(c, ctx);
     const health = await healthPublicStatuses(ctx, ids);
     const maint = await inMaintenance(ctx, ids);
     const status = overallBannerStatus(
       ids.map((systemId) => publicStatus({ systemId, health, maint })),
     );
-    return BannerDtoSchema.parse({
-      status,
-      title: c.title ?? statusBannerTitle(status),
-    });
+    return { status, title: c.title ?? statusBannerTitle(status) };
   },
-};
+});
 
-const systemHealth: WidgetTypeDefinition = {
+const systemHealth = defineWidgetType({
+  // Persisted page configs reference `statuspage.<id>`.
+  idNamespace: statusPagePluginMetadata.pluginId,
   id: "systemHealth",
   label: "System health",
   description: "A status row per selected system.",
@@ -304,12 +312,12 @@ const systemHealth: WidgetTypeDefinition = {
   config: new Versioned({ version: 1, schema: SystemHealthConfigSchema }),
   dtoSchema: SystemHealthDtoSchema,
   boundResources: (config) =>
-    SystemHealthConfigSchema.parse(config).items.map((i) => ({
+    config.items.map((i) => ({
       resourceType: SYSTEM_TYPE,
       resourceId: i.systemId,
     })),
-  assertBindingsReadable: assertSystems((c) => ({
-    systemIds: SystemHealthConfigSchema.parse(c).items.map((i) => i.systemId),
+  assertBindingsReadable: assertSystems((c: SystemHealthConfig) => ({
+    systemIds: c.items.map((i) => i.systemId),
   })),
   subscriptionCategory: "health",
   async resolveScopedSystems({ config, ctx }) {
@@ -327,10 +335,9 @@ const systemHealth: WidgetTypeDefinition = {
       name: i.label ?? names.get(i.systemId) ?? i.systemId,
     }));
   },
-  async resolvePublic({ config, ctx }) {
-    const c = SystemHealthConfigSchema.parse(config);
+  async resolvePublic({ config: c, ctx }) {
     // Drop rows for systems outside the page's published environments.
-    const items = await systemHealthScopedItems(config, ctx);
+    const items = await systemHealthScopedItems(c, ctx);
     const ids = items.map((i) => i.systemId);
     const health = await healthPublicStatuses(ctx, ids);
     const maint = await inMaintenance(ctx, ids);
@@ -344,9 +351,9 @@ const systemHealth: WidgetTypeDefinition = {
         ...(pct === undefined ? {} : { uptimePct: pct }),
       };
     });
-    return SystemHealthDtoSchema.parse({ systems });
+    return { systems };
   },
-};
+});
 
 async function uptimeMap(
   ctx: WidgetResolveContext,
@@ -380,7 +387,9 @@ async function uptimeMap(
   return out;
 }
 
-const groupStatus: WidgetTypeDefinition = {
+const groupStatus = defineWidgetType({
+  // Persisted page configs reference `statuspage.<id>`.
+  idNamespace: statusPagePluginMetadata.pluginId,
   id: "groupStatus",
   label: "Group status",
   description: "Rolled-up status of every system in a catalog group.",
@@ -389,10 +398,10 @@ const groupStatus: WidgetTypeDefinition = {
   config: new Versioned({ version: 1, schema: GroupStatusConfigSchema }),
   dtoSchema: GroupStatusDtoSchema,
   boundResources: (config) => [
-    { resourceType: GROUP_TYPE, resourceId: GroupStatusConfigSchema.parse(config).groupId },
+    { resourceType: GROUP_TYPE, resourceId: config.groupId },
   ],
-  assertBindingsReadable: assertSystems((c) => ({
-    groupIds: [GroupStatusConfigSchema.parse(c).groupId],
+  assertBindingsReadable: assertSystems((c: GroupStatusConfig) => ({
+    groupIds: [c.groupId],
   })),
   subscriptionCategory: "health",
   resolveScopedSystems: async ({ config, ctx }) =>
@@ -402,12 +411,11 @@ const groupStatus: WidgetTypeDefinition = {
     const names = await labelsFor(ctx, ids);
     return ids.map((id) => ({ id, name: names.get(id) ?? id }));
   },
-  async resolvePublic({ config, ctx }) {
-    const c = GroupStatusConfigSchema.parse(config);
+  async resolvePublic({ config: c, ctx }) {
     const groups = await allGroups(ctx);
     const group = groups.find((g) => g.id === c.groupId);
     // Omit group members outside the page's published environments.
-    const ids = await groupStatusScopedIds(config, ctx);
+    const ids = await groupStatusScopedIds(c, ctx);
     const health = await healthPublicStatuses(ctx, ids);
     const maint = await inMaintenance(ctx, ids);
     const names = await labelsFor(ctx, ids);
@@ -415,16 +423,18 @@ const groupStatus: WidgetTypeDefinition = {
       label: names.get(systemId) ?? systemId,
       status: publicStatus({ systemId, health, maint }),
     }));
-    return GroupStatusDtoSchema.parse({
+    return {
       label: c.label ?? group?.name ?? "Group",
       status: rollupStatus(systems.map((s) => s.status)),
       systems,
       collapseWhenHealthy: c.collapseWhenHealthy,
-    });
+    };
   },
-};
+});
 
-const uptime: WidgetTypeDefinition = {
+const uptime = defineWidgetType({
+  // Persisted page configs reference `statuspage.<id>`.
+  idNamespace: statusPagePluginMetadata.pluginId,
   id: "uptime",
   label: "Uptime history",
   description: "A daily uptime bar chart for one system.",
@@ -433,23 +443,21 @@ const uptime: WidgetTypeDefinition = {
   config: new Versioned({ version: 1, schema: UptimeConfigSchema }),
   dtoSchema: UptimeDtoSchema,
   boundResources: (config) => [
-    { resourceType: SYSTEM_TYPE, resourceId: UptimeConfigSchema.parse(config).systemId },
+    { resourceType: SYSTEM_TYPE, resourceId: config.systemId },
   ],
-  assertBindingsReadable: assertSystems((c) => ({
-    systemIds: [UptimeConfigSchema.parse(c).systemId],
+  assertBindingsReadable: assertSystems((c: UptimeConfig) => ({
+    systemIds: [c.systemId],
   })),
   subscriptionCategory: "health",
   resolveScopedSystems: async ({ config, ctx }) =>
     new Set(await uptimeScopedIds(config, ctx)),
-  async resolveScopedSystemsDetailed({ config, ctx }) {
-    const c = UptimeConfigSchema.parse(config);
-    const ids = await uptimeScopedIds(config, ctx);
+  async resolveScopedSystemsDetailed({ config: c, ctx }) {
+    const ids = await uptimeScopedIds(c, ctx);
     if (ids.length === 0) return [];
     const names = await labelsFor(ctx, ids);
     return ids.map((id) => ({ id, name: c.label ?? names.get(id) ?? id }));
   },
-  async resolvePublic({ config, ctx }) {
-    const c = UptimeConfigSchema.parse(config);
+  async resolvePublic({ config: c, ctx }) {
     const names = await labelsFor(ctx, [c.systemId]);
     const label = c.label ?? names.get(c.systemId) ?? c.systemId;
     // Omit this system's uptime when it is outside the page's published
@@ -462,7 +470,7 @@ const uptime: WidgetTypeDefinition = {
     // is null) leaves behavior unchanged.
     const visible = await envVisibleSystems(ctx);
     if (visible && !visible.has(c.systemId)) {
-      return UptimeDtoSchema.parse({ label, uptimePct: 0, bars: [] });
+      return { label, uptimePct: 0, bars: [] };
     }
     const end = new Date();
     const start = new Date(end.getTime() - c.days * 86_400_000);
@@ -476,7 +484,7 @@ const uptime: WidgetTypeDefinition = {
         : {}),
       maxBuckets: c.days,
     });
-    return UptimeDtoSchema.parse({
+    return {
       label,
       uptimePct: stats.total.uptimePct,
       bars: stats.buckets.map((b) => ({
@@ -484,19 +492,13 @@ const uptime: WidgetTypeDefinition = {
         uptimePct: b.uptimePct,
         status: uptimeToStatus(b.uptimePct),
       })),
-    });
+    };
   },
-};
+});
 
 /** Register the health-owned status-page widgets under the `statuspage.*` namespace. */
 export function registerHealthcheckStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
-  for (const w of [banner, systemHealth, groupStatus, uptime]) {
-    // Persisted page configs reference `statuspage.<id>`.
-    ext.register({
-      ...w,
-      idNamespace: statusPagePluginMetadata.pluginId,
-    });
-  }
+  for (const w of [banner, systemHealth, groupStatus, uptime]) ext.register(w);
 }

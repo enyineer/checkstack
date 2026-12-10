@@ -32,6 +32,7 @@ import {
   inspectOutcomeCondition,
   OutcomeConditionUnavailableError,
 } from "./outcome-condition-inspect";
+import { entityKind } from "@checkstack/common";
 
 const filters = createDefaultFilterRegistry();
 const logger = {
@@ -55,7 +56,7 @@ function maintenanceOutcome(
     domain: "maintenance",
     label: "Maintenance starts",
     conditionLabel: "System is in maintenance",
-    entityKind: "maint",
+    entityKind: entityKind("maint"),
     targetDimensions: ["systems", "groups", "environments", "teams"],
     params: new Versioned({
       version: 1,

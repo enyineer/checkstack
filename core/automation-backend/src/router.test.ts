@@ -27,6 +27,7 @@ import {
   type CreateAutomationInput,
   type UpdateAutomationInput,
 } from "@checkstack/automation-common";
+import { entityKind } from "@checkstack/common";
 
 import {
   createActionRegistry,
@@ -54,6 +55,7 @@ import { createChangeDeriverRegistry } from "./entity/change-derivers";
 import { createOutcomeRegistry, type OutcomeRegistry } from "./outcomes/outcome-registry";
 import { fakeReader, lookupOf, sampleCatalog } from "./outcomes/fake-target-providers";
 import type { TargetProviderLookup } from "./outcomes/target-resolver";
+import { defineAction, defineTrigger } from "./action-types";
 
 // ─── Test plugin metadata ────────────────────────────────────────────────
 
@@ -64,7 +66,7 @@ const testPlugin = { pluginId: "test" } as const;
 const samplePayloadSchema = z.object({ incidentId: z.string() });
 const sampleHook = defineHook({ id: "incident.created", payload: z.custom<{ incidentId: string }>() });
 
-const sampleTrigger: TriggerDefinition<{ incidentId: string }> = {
+const sampleTrigger = defineTrigger({
   id: "incident.created",
   label: "Incident created",
   category: "Incidents",
@@ -72,7 +74,7 @@ const sampleTrigger: TriggerDefinition<{ incidentId: string }> = {
   hook: sampleHook,
   contextKey: (p) => p.incidentId,
   contextKeyLabel: "incident",
-};
+});
 
 const sampleArtifactType = defineArtifactType({
   id: "thing",
@@ -81,7 +83,7 @@ const sampleArtifactType = defineArtifactType({
   schema: z.object({ id: z.string() }),
 });
 
-const sampleAction: ActionDefinition<{ message: string }, { id: string }> = {
+const sampleAction = defineAction({
   id: "noop",
   label: "No-op",
   category: "Test",
@@ -92,7 +94,7 @@ const sampleAction: ActionDefinition<{ message: string }, { id: string }> = {
   // The registry qualifies the artifact id to `test.thing`.
   produces: sampleArtifactType,
   execute: async () => ({ success: true, artifact: { id: "x" } }),
-};
+});
 
 
 const sampleDefinition: AutomationDefinition = {
@@ -1444,7 +1446,7 @@ describe("outcome targets", () => {
         domain: "health",
         label: "System becomes unhealthy",
         conditionLabel: "System is unhealthy",
-        entityKind: "health",
+        entityKind: entityKind("health"),
         targetDimensions: ["systems", "groups", "environments", "teams"],
         holds: ({ state }) => state.status === "unhealthy",
         anchor: ({ entityId }) => ({ systemIds: [entityId] }),

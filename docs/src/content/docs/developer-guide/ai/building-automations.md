@@ -28,13 +28,22 @@ When the operator describes what happens to systems ("when any payments system b
 - `automation.listCapabilities` lists outcomes with role `outcome_trigger` (the id goes in a trigger's `event`) and `outcome_condition` (the id goes in a condition's `outcome.id`). Each entry carries its domain, the target dimensions it accepts, the behaviours it supports, the condition label and a complete `example` with `REPLACE_WITH_` placeholders. `automation.getCapabilitySchema` returns the outcome's params schema with the same `outcome` and `example` fields. The UI and agents read the same catalogue from `automation.listOutcomes` (it also lists condition-only outcomes, flagged `conditionOnly`).
 - `automation.searchTargetOptions` finds real system, group, environment and team ids (or names given ids with `ids`), and `automation.previewTarget` reports how many systems a target matches for the caller and how many are hidden.
 - Every id in a target must be readable by the CALLER. `validateDefinition`, `createAutomation`, `updateAutomation` and the propose / update dry runs reject an unreadable or unknown id with its path (an update tolerates an id that was deleted after it was saved). GitOps reconcile is trusted and skips this check.
-- Validation also returns non-blocking `warnings`: a target that matches no systems, `first` / `all` or a condition over more than 500 instances, and `all` over a large or volatile group. The propose and update cards append them.
+- Validation also returns non-blocking `warnings`: a target that matches no systems, `first` / `all` or a condition over more than 500 instances, `all` over a large or volatile group, and a condition on this run's system that can never see one. The propose and update cards append them.
+
+### Conditions on this run's system
+
+The guidance tells the model to prefer `target: { subject: true }` ("this run's system") over hard-coded systems in conditions, and each `outcome_condition` example uses it with `ifNoSubject: fail`:
+
+- A run's subject is the set of systems it is about. `listCapabilities` shows each trigger's `providesSubject` (`one`, `many` or `none`) in its description, derived from the trigger's payload schema (system entity refs) or, for outcome triggers, from the outcome. `TriggerInfo.providesSubject` carries the same value.
+- With `none` (a Jira or schedule trigger), the model adds a `set_subject` step first: `set_subject: { from: "{{ artifacts.<step id>.<name> }}" }` adopts the systems of an artifact (an incident it mirrors), `set_subject: { systems: [...] }` takes ids or templates.
+- `ifNoSubject` (`fail` default, `pass`, `stop`) decides what a condition does when the run has no system. Validation rejects `subject` on a trigger target and `ifNoSubject` without a subject target, and warns when a subject condition has no trigger providing a subject and no earlier `set_subject`.
+- `previewTarget` accepts `subjectSystems` (an example run's systems) and returns `subject: { resolved, summary }`.
 
 The propose card describes each outcome as a sentence, for example:
 
 ```text
 When any system in group Payments (Production, 14 systems) becomes unhealthy for 5 min.
-Only if no system in group Payments (Production, 14 systems) is in maintenance.
+Only if none of this run's systems is in maintenance (if the run has no system, the outcome counts as not holding).
 ```
 
 An update card adds a before -> after diff of each trigger's `target` and `behavior`. The "Targets and outcomes" guidance section carries the same playbook and the common mistakes (all over a large group, an environment alone, no target). User-facing semantics: [Targets and outcomes](/checkstack/user-guide/guides/targets-and-outcomes/).

@@ -13,13 +13,14 @@
  */
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
-import type {
-  AutomationOutcomeExtensionPoint,
-  OutcomeAnchor,
-  StateOutcomeSpec,
-  TargetDimension,
+import {
+  defineOutcome,
+  type AutomationOutcomeExtensionPoint,
+  type DefinedOutcome,
+  type OutcomeAnchor,
+  type TargetDimension,
 } from "@checkstack/automation-backend";
-import { SLO_ENTITY_KIND, type SloEntityState } from "./slo-entity";
+import { sloEntity, type SloEntityState } from "./slo-entity";
 
 /** Local outcome ids (qualified to `slo.<id>` on registration). */
 export const SLO_OUTCOME_IDS = {
@@ -73,12 +74,12 @@ export function isBudgetBelow({
 
 export function createErrorBudgetBelowOutcome(
   deps: SloOutcomeDeps,
-): StateOutcomeSpec<SloEntityState, ErrorBudgetBelowParams> {
-  return {
+): DefinedOutcome {
+  return defineOutcome({
+    entity: sloEntity,
     id: SLO_OUTCOME_IDS.errorBudgetBelow,
     shape: "state",
     domain: "slo",
-    entityKind: SLO_ENTITY_KIND,
     targetDimensions: SLO_TARGET_DIMENSIONS,
     label: "Error budget drops below X%",
     conditionLabel: "Error budget is below X%",
@@ -92,7 +93,7 @@ export function createErrorBudgetBelowOutcome(
       const bySystem = await deps.listObjectiveIdsBySystems([...systemIds]);
       return [...bySystem.values()].flat();
     },
-  };
+  });
 }
 
 /** Register the SLO outcome through the automation outcome point. */

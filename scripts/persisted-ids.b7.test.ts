@@ -28,6 +28,22 @@ import { notificationActions } from "../core/notification-backend/src/automation
 
 const ROOT = path.join(import.meta.dir, "..");
 
+/**
+ * An action whose produced artifact type changed WITH a forward-only data
+ * migration (stored artifact rows and stored references are rewritten). The
+ * snapshot keeps the original value; this names the migration that moved it.
+ */
+const MIGRATED_PRODUCES: Readonly<
+  Record<string, { from: string; to: string; migration: string }>
+> = {
+  "maintenance.clear_system": {
+    from: "maintenance.window",
+    to: "maintenance.cleared_windows",
+    migration:
+      "clear_system returned a shape maintenance.window rejects; automation-backend drizzle 0017 re-types its artifact rows and migration/cleared-windows-references.ts rewrites stored artifacts.<id>.window references.",
+  },
+};
+
 interface Snapshot {
   migrations: Record<string, { files: string[]; sha: string }>;
   hooks: Record<string, string[]>;
@@ -275,9 +291,11 @@ describe("typed-id refactor keeps every persisted id byte-identical", () => {
       });
     }
     for (const [action, produced] of Object.entries(before.produces)) {
+      const moved = MIGRATED_PRODUCES[action];
+      const expected = moved?.from === produced ? moved.to : produced;
       expect({ action, produces: current.produces[action] }).toEqual({
         action,
-        produces: produced,
+        produces: expected,
       });
     }
     for (const [action, consumed] of Object.entries(before.consumes)) {

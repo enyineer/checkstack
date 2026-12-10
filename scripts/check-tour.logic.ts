@@ -47,6 +47,8 @@ export const TOUR_EXEMPTIONS: Readonly<Record<string, string>> = {
     "A single-purpose page with its own tip explaining announcements; the Settings overview shows where it lives.",
   "api-docs.docs":
     "Developer reference for integrators (API explorer and SDK); not part of day-to-day use, and the page documents itself.",
+  "automation.settings":
+    "An admin page with one setting (how long finished runs are kept) that the page explains itself; the Settings overview shows where it lives.",
   "integration.list":
     "A provider list with in-page setup; the Settings overview shows where it lives and the integrations guide covers each provider.",
   "navigation.findability":

@@ -79,6 +79,14 @@ export interface KindSpecIssue {
 /**
  * Definition for registering a new entity kind.
  * The owning plugin provides the base spec schema and reconciliation logic.
+ *
+ * `TSpec` is the spec AS AUTHORED: the INPUT type of `specSchema`
+ * (`z.input<typeof schema>`). `reconcile` receives the spec exactly as the
+ * manifest wrote it, after the registry checked it against `specSchema`, and
+ * not transformed (a kind that upgrades old shapes, like `Automation`, must see
+ * them). Parse it with your schema when you need defaults applied. The registry
+ * erases this generic at its boundary, so a mismatch between `specSchema` and
+ * what `reconcile` reads is a compile error in the owning plugin.
  */
 export interface EntityKindDefinition<TSpec = unknown> {
   /** The API version this kind belongs to (e.g., "checkstack.io/v1alpha1"). */
@@ -87,8 +95,11 @@ export interface EntityKindDefinition<TSpec = unknown> {
   /** The kind name (e.g., "System", "Healthcheck"). Must be unique per apiVersion. */
   kind: string;
 
-  /** Zod schema for validating the `spec` section of descriptors of this kind. */
-  specSchema: z.ZodType<TSpec>;
+  /**
+   * Zod schema for validating the `spec` section of descriptors of this kind.
+   * Its INPUT type is `TSpec`.
+   */
+  specSchema: z.ZodType<unknown, TSpec>;
 
   /**
    * Self-documentation: what the kind is, a complete and a minimal example,
@@ -105,9 +116,14 @@ export interface EntityKindDefinition<TSpec = unknown> {
    * its config valid). Both a real sync (before `reconcile`) and the manifest
    * validator call it, so they cannot disagree. Return every issue at once; an
    * empty array means valid. Must not write anything.
+   *
+   * The manifest validator also runs it on a spec the schema REJECTED (so a
+   * semantic problem is reported together with the missing fields), so the
+   * spec is typed as the unvalidated envelope spec: read only what you narrow
+   * (parse the parts you need with a zod schema).
    */
   validate?: (params: {
-    entity: EntityEnvelope & { spec: TSpec };
+    entity: EntityEnvelope;
     /** The platform id of the object this manifest already manages, when it does. */
     existingEntityId?: string;
   }) => KindSpecIssue[] | Promise<KindSpecIssue[]>;
@@ -165,10 +181,12 @@ export interface EntityKindExtensionDefinition<TExtensionSpec = unknown> {
   /**
    * Read-only semantic checks for the extension's spec, called by a real sync
    * and the manifest validator (see {@link EntityKindDefinition.validate}).
+   * Like the base kind's, it may run on a spec the schema rejected, so
+   * `extensionSpec` is unvalidated: narrow what you read.
    */
   validate?: (params: {
     entity: EntityEnvelope;
-    extensionSpec: TExtensionSpec;
+    extensionSpec: unknown;
     /** The platform id of the object this manifest already manages, when it does. */
     existingEntityId?: string;
   }) => KindSpecIssue[] | Promise<KindSpecIssue[]>;
@@ -176,6 +194,8 @@ export interface EntityKindExtensionDefinition<TExtensionSpec = unknown> {
   /**
    * Called when an entity with this extension's namespace is reconciled.
    * Only called if the extension's namespace is present in the spec.
+   * `extensionSpec` is the namespace's value PARSED with `specSchema` (defaults
+   * applied).
    */
   reconcile: (params: {
     entity: EntityEnvelope;

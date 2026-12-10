@@ -28,15 +28,16 @@ import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import {
   assertMigrationChainFromV1,
+  migrationChain,
   type AuthStrategy,
-  type Migration,
 } from "@checkstack/backend-api";
 
-const passThrough = (fromVersion: number, toVersion: number): Migration => ({
+type HostConfig = { host: string };
+const passThrough = (fromVersion: number, toVersion: number) => ({
   fromVersion,
   toVersion,
   description: `pass-through ${fromVersion}->${toVersion}`,
-  migrate: (data) => data,
+  migrate: (data: HostConfig) => data,
 });
 
 // Representative strategies mirroring the real shapes: a v1 no-migration
@@ -56,7 +57,9 @@ const v3Strategy: AuthStrategy<{ host: string }> = {
   configVersion: 3,
   configSchema: z.object({ host: z.string().default("") }),
   requiresManualRegistration: false,
-  migrations: [passThrough(1, 2), passThrough(2, 3)],
+  migrations: migrationChain<HostConfig>()
+    .step(passThrough(1, 2))
+    .step(passThrough(2, 3)),
 };
 
 describe("auth strategy migration-chain contract", () => {
@@ -66,7 +69,7 @@ describe("auth strategy migration-chain contract", () => {
         () =>
           assertMigrationChainFromV1({
             version: strategy.configVersion,
-            migrations: strategy.migrations ?? [],
+            migrations: strategy.migrations?.steps ?? [],
           }),
         `Strategy "${strategy.id}" (configVersion ${strategy.configVersion}) should have a complete chain`,
       ).not.toThrow();
@@ -84,7 +87,7 @@ describe("auth strategy migration-chain contract", () => {
     expect(() =>
       assertMigrationChainFromV1({
         version: broken.configVersion,
-        migrations: broken.migrations ?? [],
+        migrations: broken.migrations?.steps ?? [],
       }),
     ).toThrow(/incomplete/);
   });
@@ -96,12 +99,12 @@ describe("auth strategy migration-chain contract", () => {
       configVersion: 3,
       configSchema: z.object({ host: z.string().default("") }),
       requiresManualRegistration: false,
-      migrations: [passThrough(1, 2)],
+      migrations: migrationChain<HostConfig>().step(passThrough(1, 2)),
     };
     expect(() =>
       assertMigrationChainFromV1({
         version: gapped.configVersion,
-        migrations: gapped.migrations ?? [],
+        migrations: gapped.migrations?.steps ?? [],
       }),
     ).toThrow(/incomplete: reaches version 2/);
   });

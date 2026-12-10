@@ -1,4 +1,8 @@
-import type { TransportClient } from "@checkstack/common";
+import {
+  defineTransportPlugin,
+  type TransportClient,
+} from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 import type { TransportTimings } from "@checkstack/backend-api";
 
 /**
@@ -34,3 +38,11 @@ export interface HttpResponse {
  * Each exec() performs a fresh HTTP request.
  */
 export type HttpTransportClient = TransportClient<HttpRequest, HttpResponse>;
+
+/**
+ * The HTTP strategy plugin, typed by its transport client. Collectors list
+ * it in `supportedPlugins`; the strategy declares it as its `transport`.
+ */
+export const httpTransportPlugin = defineTransportPlugin<HttpTransportClient>({
+  pluginMetadata,
+});

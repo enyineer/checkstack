@@ -6,7 +6,10 @@
  * by the `lastEvent` discriminator.
  */
 import { describe, expect, it } from "bun:test";
-import { deriveEntityTriggerEvents } from "@checkstack/automation-backend";
+import {
+  deriveEntityTriggerEvents,
+  parseEntityChange,
+} from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import { OFFLINE_THRESHOLD_MS } from "@checkstack/satellite-common";
 import type { EntityChanged } from "@checkstack/automation-common";
@@ -14,6 +17,7 @@ import type { EntityChanged } from "@checkstack/automation-common";
 import {
   createSatelliteConnectionRead,
   satelliteChangeToPayload,
+  satelliteConnectionEntity,
   satelliteConnectionStateSchema,
   toSatelliteConnectionState,
   type SatelliteConnectionState,
@@ -54,10 +58,20 @@ function makeChange(over: Partial<EntityChanged>): EntityChanged {
   };
 }
 
+/** A change validated against the connection state, as triggers receive it. */
+function typedChange(over: Partial<EntityChanged>) {
+  const parsed = parseEntityChange({
+    entity: satelliteConnectionEntity,
+    changed: makeChange(over),
+  });
+  if (!parsed.ok) throw new Error(parsed.reason);
+  return parsed.change;
+}
+
 describe("satelliteChangeToPayload — payloadSchema parity", () => {
   it("a connect payload validates against the connected trigger's payloadSchema", () => {
     const parsed = satelliteConnectedTrigger.payloadSchema.parse(
-      satelliteChangeToPayload(makeChange({})),
+      satelliteChangeToPayload(typedChange({})),
     );
     expect(parsed.satelliteId).toBe("sat-1");
     expect(parsed.name).toBe("edge-eu");
@@ -67,7 +81,7 @@ describe("satelliteChangeToPayload — payloadSchema parity", () => {
   });
 
   it("a disconnect payload validates (lastSeenAt null after clean disconnect)", () => {
-    const change = makeChange({
+    const change = typedChange({
       prev: {
         status: "online",
         name: "edge-eu",
@@ -92,7 +106,7 @@ describe("satelliteChangeToPayload — payloadSchema parity", () => {
   });
 
   it("a heartbeat-lost payload validates against the heartbeat_lost trigger's payloadSchema", () => {
-    const change = makeChange({
+    const change = typedChange({
       prev: {
         status: "online",
         name: "edge-eu",

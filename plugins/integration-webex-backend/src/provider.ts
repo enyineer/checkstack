@@ -126,14 +126,13 @@ export const webexProvider: IntegrationProvider<WebexConnectionConfig> = {
   },
 
   async getConnectionOptions(
-    params: GetConnectionOptionsParams,
+    params: GetConnectionOptionsParams<WebexConnectionConfig>,
   ): Promise<ConnectionOption[]> {
     const { resolverName, connectionId, getConnectionWithCredentials } = params;
     if (resolverName !== WEBEX_RESOLVERS.ROOM_OPTIONS) return [];
     const connection = await getConnectionWithCredentials(connectionId);
     if (!connection) return [];
-    const config = connection.config as WebexConnectionConfig;
-    const result = await fetchWebexRooms(config.botToken);
+    const result = await fetchWebexRooms(connection.config.botToken);
     if (!result.success) return [];
     return result.rooms.map((room) => ({ value: room.id, label: room.title }));
   },

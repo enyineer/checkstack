@@ -14,6 +14,7 @@
  */
 import { z } from "zod";
 import { defineEntityTrigger } from "@checkstack/automation-backend";
+import { satelliteChangeToPayload, satelliteConnectionEntity } from "./entity";
 
 // ─── Payload schemas ───────────────────────────────────────────────────
 //
@@ -49,28 +50,33 @@ const satelliteHeartbeatLostPayloadSchema = z.object({
 // ─── Triggers ──────────────────────────────────────────────────────────
 
 export const satelliteConnectedTrigger = defineEntityTrigger({
+  entity: satelliteConnectionEntity,
   id: "connected",
   label: "Satellite connected",
   description: "Fires when a satellite establishes a connection",
   category: "Satellites",
   icon: "SatelliteDish",
   payloadSchema: satelliteConnectedPayloadSchema,
+  toPayload: satelliteChangeToPayload,
   contextKey: (p) => p.satelliteId,
-  when: (changed) => changed.next?.["lastEvent"] === "connected",
+  when: (changed) => changed.next?.lastEvent === "connected",
 });
 
 export const satelliteDisconnectedTrigger = defineEntityTrigger({
+  entity: satelliteConnectionEntity,
   id: "disconnected",
   label: "Satellite disconnected",
   description: "Fires when a satellite's connection is closed",
   category: "Satellites",
   icon: "SatelliteDish",
   payloadSchema: satelliteDisconnectedPayloadSchema,
+  toPayload: satelliteChangeToPayload,
   contextKey: (p) => p.satelliteId,
-  when: (changed) => changed.next?.["lastEvent"] === "disconnected",
+  when: (changed) => changed.next?.lastEvent === "disconnected",
 });
 
 export const satelliteHeartbeatLostTrigger = defineEntityTrigger({
+  entity: satelliteConnectionEntity,
   id: "heartbeat_lost",
   label: "Satellite heartbeat lost",
   description:
@@ -78,8 +84,9 @@ export const satelliteHeartbeatLostTrigger = defineEntityTrigger({
   category: "Satellites",
   icon: "SatelliteDish",
   payloadSchema: satelliteHeartbeatLostPayloadSchema,
+  toPayload: satelliteChangeToPayload,
   contextKey: (p) => p.satelliteId,
-  when: (changed) => changed.next?.["lastEvent"] === "heartbeat_lost",
+  when: (changed) => changed.next?.lastEvent === "heartbeat_lost",
 });
 
 /**

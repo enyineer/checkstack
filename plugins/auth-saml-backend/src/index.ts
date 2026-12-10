@@ -1,6 +1,7 @@
 import {
   createBackendPlugin,
   type AuthStrategy,
+  migrationChain,
   configString,
   coreServices,
   configBoolean,
@@ -250,8 +251,14 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
   icon: "KeyRound",
   configVersion: 3,
   configSchema: samlConfigV3,
-  migrations: [
-    {
+  migrations: migrationChain<z.infer<typeof _samlConfigV1>>({
+    examples: [
+      _samlConfigV1.parse({
+        idpMetadataUrl: "https://idp.example.com/metadata",
+      }),
+    ],
+  })
+    .step({
       description: "Add group-to-role mapping configuration",
       fromVersion: 1,
       toVersion: 2,
@@ -263,19 +270,19 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
           mappings: [],
         },
       }),
-    },
-    {
+    })
+    .step({
       // Configs saved before the setting existed keep the historical behavior
       // (link by email). NEW configs get the schema default (false).
-      description: "Add linkExistingAccountsByEmail (true for existing configs)",
+      description:
+        "Add linkExistingAccountsByEmail (true for existing configs)",
       fromVersion: 2,
       toVersion: 3,
       migrate: (oldConfig: z.infer<typeof samlConfigV2>) => ({
         ...oldConfig,
         linkExistingAccountsByEmail: true,
       }),
-    },
-  ],
+    }),
   requiresManualRegistration: false,
   clientFlow: {
     type: "redirect",
@@ -329,9 +336,16 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         cacheManager: coreServices.cacheManager,
       },
-      init: async ({ clients: { auth: authClient }, rpc, logger, cacheManager }) => {
+      init: async ({
+        clients: { auth: authClient },
+        rpc,
+        logger,
+        cacheManager,
+      }) => {
         // Register the SAML strategy
-        const extensionPoint = env.getExtensionPoint(authStrategyExtensionPoint);
+        const extensionPoint = env.getExtensionPoint(
+          authStrategyExtensionPoint,
+        );
         extensionPoint.register(samlStrategy);
 
         logger.debug("[auth-saml-backend] Initializing SAML authentication...");

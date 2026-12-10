@@ -21,11 +21,12 @@ import { z } from "zod";
 import { entityKind } from "@checkstack/common";
 import { ImpactTypeSchema } from "@checkstack/dependency-common";
 import type {
-  EntityChangePayloadMapper,
+  EntityChangeOf,
   EntityHandle,
   EntityRead,
 } from "@checkstack/automation-backend";
 import {
+  defineEntityType,
   withEntityRemove,
   withEntityWrite,
 } from "@checkstack/automation-backend";
@@ -43,6 +44,12 @@ export const DependencyEdgeStateSchema = z.object({
 
 export type DependencyEdgeState = z.infer<typeof DependencyEdgeStateSchema>;
 
+/** The reactive `dependency-edge` entity: its kind and state schema. */
+export const dependencyEdgeEntity = defineEntityType({
+  kind: DEPENDENCY_EDGE_ENTITY_KIND,
+  state: DependencyEdgeStateSchema,
+});
+
 /**
  * Map a `dependency-edge` change to the domain-named `trigger.payload` the
  * dependency triggers declare via `payloadSchema` (`dependencyId`,
@@ -55,18 +62,27 @@ export type DependencyEdgeState = z.infer<typeof DependencyEdgeStateSchema>;
  * the removed edge's endpoints. `impactType` is omitted on a delete (the
  * `deleted` schema does not declare it).
  */
-export const dependencyChangeToPayload: EntityChangePayloadMapper = (
-  changed,
-) => {
-  const source = changed.next ?? changed.prev;
-  const impactType = source?.["impactType"];
+export function dependencyChangeToPayload(
+  changed: EntityChangeOf<DependencyEdgeState>,
+): {
+  dependencyId: string;
+  sourceSystemId: string;
+  targetSystemId: string;
+  impactType: DependencyEdgeState["impactType"];
+} {
+  const edge = changed.next ?? changed.prev;
+  if (!edge) {
+    throw new Error(
+      `dependency-edge change ${changed.id} has neither prev nor next`,
+    );
+  }
   return {
     dependencyId: changed.id,
-    sourceSystemId: source?.["sourceSystemId"],
-    targetSystemId: source?.["targetSystemId"],
-    ...(impactType === undefined ? {} : { impactType }),
+    sourceSystemId: edge.sourceSystemId,
+    targetSystemId: edge.targetSystemId,
+    impactType: edge.impactType,
   };
-};
+}
 
 /**
  * Build the PLUGIN-BACKED `read` accessor for the `dependency-edge` entity.

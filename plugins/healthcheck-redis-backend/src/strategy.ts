@@ -1,6 +1,6 @@
 import Redis from "ioredis";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -23,6 +23,7 @@ import {
   baseStrategyConfigSchema,
   MAX_HOSTNAME_CHARS,
   MAX_CREDENTIAL_CHARS,
+  migrationChain,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -31,10 +32,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  RedisTransportClient,
-  RedisCommand,
-  RedisCommandResult,
+import {
+  redisTransportPlugin,
+  type RedisTransportClient,
+  type RedisCommand,
+  type RedisCommandResult,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -234,13 +236,14 @@ const defaultRedisClient: RedisClient = {
 // STRATEGY
 // ============================================================================
 
-export class RedisHealthCheckStrategy implements HealthCheckStrategy<
+export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
   RedisConfig,
   RedisTransportClient,
   RedisResult,
   typeof redisAggregatedFields
 > {
   id = "redis";
+  transport = redisTransportPlugin;
   label = "Redis health check";
   description = "Redis server connectivity and health monitoring";
   category = StrategyCategory.DATABASE;
@@ -248,33 +251,32 @@ export class RedisHealthCheckStrategy implements HealthCheckStrategy<
   private redisClient: RedisClient;
 
   constructor(redisClient: RedisClient = defaultRedisClient) {
+    super();
     this.redisClient = redisClient;
   }
 
   config: Versioned<RedisConfig> = new Versioned({
     version: 2, // Bumped for createClient pattern
     schema: redisConfigSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof redisConfigSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no config changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   result: Versioned<RedisResult> = new Versioned({
     version: 2,
     schema: redisResultSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof redisResultSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -307,11 +309,9 @@ export class RedisHealthCheckStrategy implements HealthCheckStrategy<
     return { avgConnectionTime, maxConnectionTime, successRate, errorCount };
   }
 
-  async createClient(
-    config: RedisConfigInput,
+  protected async connect(
+    validatedConfig: RedisConfig,
   ): Promise<ConnectedClient<RedisTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `host` is a templatable string, so its presence cannot
     // be checked at store time. The executor has already rendered
     // `{{ environment.* }}`; reject a render that collapsed to empty so the run

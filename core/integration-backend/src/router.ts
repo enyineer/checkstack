@@ -378,6 +378,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
           resolverName,
           context,
           logger,
+          providerId,
           getConnectionWithCredentials:
             connectionStore.getConnectionWithCredentials.bind(connectionStore),
         }),

@@ -5,6 +5,7 @@
  */
 import type { Versioned, Logger } from "@checkstack/backend-api";
 import type { RegistryDefinition } from "@checkstack/common";
+import type { ProviderConnection } from "@checkstack/integration-common";
 
 /**
  * Result of testing a provider connection.
@@ -39,8 +40,12 @@ export interface ConnectionOption {
 
 /**
  * Parameters for getConnectionOptions method.
+ *
+ * @template TConnection - The provider's connection config type, inferred from
+ *   its `config` schema. Defaults to `unknown` so an un-parameterized
+ *   annotation cannot read config fields without the compiler noticing.
  */
-export interface GetConnectionOptionsParams {
+export interface GetConnectionOptionsParams<TConnection = unknown> {
   /** The connection ID to use for fetching options */
   connectionId: string;
   /** Name of the resolver (matches x-options-resolver in schema) */
@@ -50,13 +55,23 @@ export interface GetConnectionOptionsParams {
   /** Logger for logging */
   logger: Logger;
   /**
-   * Get connection credentials by ID.
-   * Provided by the integration backend for providers to access connection config.
+   * Get a connection of THIS provider with full credentials, its config parsed
+   * through the provider's own connection schema. `undefined` when the id does
+   * not resolve to a connection of this provider.
    */
   getConnectionWithCredentials: (
     connectionId: string
-  ) => Promise<{ config: Record<string, unknown> } | undefined>;
+  ) => Promise<{ config: TConnection } | undefined>;
 }
+
+/**
+ * A connection whose config was parsed through its provider's schema (see
+ * `ConnectionStore.getConnectionForProvider`).
+ */
+export type TypedProviderConnection<TConnection> = Omit<
+  ProviderConnection,
+  "config"
+> & { config: TConnection };
 
 /**
  * Integration provider definition.
@@ -102,15 +117,47 @@ export interface IntegrationProvider<TConnection = undefined>
    * `configString({ "x-options-resolver": "name" })` in action configs.
    */
   getConnectionOptions?(
-    params: GetConnectionOptionsParams
+    params: GetConnectionOptionsParams<TConnection>
+  ): Promise<ConnectionOption[]>;
+}
+
+/**
+ * Parameters of an erased provider's `getConnectionOptions`: the connection
+ * getter returns the RAW stored connection (any provider), and `providerId`
+ * names the provider the caller resolved, so the erased wrapper can reject a
+ * connection of another provider before parsing it.
+ */
+export interface ErasedGetConnectionOptionsParams
+  extends Omit<GetConnectionOptionsParams, "getConnectionWithCredentials"> {
+  /** Qualified id of the provider the options are resolved for. */
+  providerId: string;
+  getConnectionWithCredentials: (
+    connectionId: string
+  ) => Promise<ProviderConnection | undefined>;
+}
+
+/**
+ * The erased form of a provider that the registry stores (built by
+ * `defineIntegrationProvider`). Every function takes raw config and parses it
+ * through the provider's own connection schema before calling the typed
+ * definition, so the registry never casts a definition to an erased generic.
+ */
+export interface ErasedIntegrationProvider
+  extends Omit<RegistryDefinition<unknown>, "config"> {
+  config?: Versioned<unknown>;
+  documentation?: ProviderDocumentation;
+  /** The typed definition this was erased from (identity lookups). */
+  definition: object;
+  testConnection?(config: unknown): Promise<TestConnectionResult>;
+  getConnectionOptions?(
+    params: ErasedGetConnectionOptionsParams
   ): Promise<ConnectionOption[]>;
 }
 
 /**
  * Registered provider with full namespace information.
  */
-export interface RegisteredIntegrationProvider<TConnection = unknown>
-  extends IntegrationProvider<TConnection> {
+export interface RegisteredIntegrationProvider extends ErasedIntegrationProvider {
   /** Fully qualified ID: {pluginId}.{id} */
   qualifiedId: string;
 

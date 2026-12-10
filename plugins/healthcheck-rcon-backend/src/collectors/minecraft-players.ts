@@ -15,8 +15,10 @@ import {
   healthResultNumber,
   healthResultString,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { RconTransportClient } from "@checkstack/healthcheck-rcon-common";
+import {
+  rconTransportPlugin,
+  type RconTransportClient,
+} from "@checkstack/healthcheck-rcon-common";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -99,14 +101,14 @@ export class MinecraftPlayersCollector implements CollectorStrategy<
   RconTransportClient,
   MinecraftPlayersConfig,
   MinecraftPlayersResult,
-  MinecraftPlayersAggregatedResult
+  typeof minecraftPlayersAggregatedFields
 > {
   id = "minecraft-players";
   label = "Minecraft players";
   description =
     "Get player count and list from Minecraft server via RCON list command";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [rconTransportPlugin];
   allowMultiple = false;
 
   config = new Versioned({ version: 1, schema: minecraftPlayersConfigSchema });

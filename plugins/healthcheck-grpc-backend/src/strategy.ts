@@ -1,6 +1,6 @@
 import * as grpc from "@grpc/grpc-js";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -18,6 +18,7 @@ import {
   baseStrategyConfigSchema,
   MAX_HOSTNAME_CHARS,
   MAX_IDENTIFIER_CHARS,
+  migrationChain,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -26,10 +27,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  GrpcTransportClient,
-  GrpcHealthRequest,
-  GrpcHealthResponse,
+import {
+  grpcTransportPlugin,
+  type GrpcTransportClient,
+  type GrpcHealthRequest,
+  type GrpcHealthResponse,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -258,13 +260,14 @@ const defaultGrpcClient: GrpcHealthClient = {
 // STRATEGY
 // ============================================================================
 
-export class GrpcHealthCheckStrategy implements HealthCheckStrategy<
+export class GrpcHealthCheckStrategy extends HealthCheckStrategyBase<
   GrpcConfig,
   GrpcTransportClient,
   GrpcResult,
   typeof grpcAggregatedFields
 > {
   id = "grpc";
+  transport = grpcTransportPlugin;
   label = "gRPC Health Check";
   description =
     "gRPC server health check using the standard Health Checking Protocol";
@@ -273,33 +276,32 @@ export class GrpcHealthCheckStrategy implements HealthCheckStrategy<
   private grpcClient: GrpcHealthClient;
 
   constructor(grpcClient: GrpcHealthClient = defaultGrpcClient) {
+    super();
     this.grpcClient = grpcClient;
   }
 
   config: Versioned<GrpcConfig> = new Versioned({
     version: 2, // Bumped for createClient pattern
     schema: grpcConfigSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof grpcConfigSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no config changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   result: Versioned<GrpcResult> = new Versioned({
     version: 2,
     schema: grpcResultSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof grpcResultSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -329,11 +331,9 @@ export class GrpcHealthCheckStrategy implements HealthCheckStrategy<
     return { avgResponseTime, successRate, errorCount, servingCount };
   }
 
-  async createClient(
-    config: GrpcConfigInput,
+  protected async connect(
+    validatedConfig: GrpcConfig,
   ): Promise<ConnectedClient<GrpcTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
     // into `config.host`; reject a render that collapsed to empty here so the

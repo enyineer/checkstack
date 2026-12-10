@@ -26,8 +26,10 @@ import {
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
 import crypto from "node:crypto";
-import { pluginMetadata } from "./plugin-metadata";
-import type { HttpTransportClient } from "./transport-client";
+import {
+  httpTransportPlugin,
+  type HttpTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // TRACE CONTEXT
@@ -238,13 +240,13 @@ export class RequestCollector implements CollectorStrategy<
   HttpTransportClient,
   RequestConfig,
   RequestResult,
-  RequestAggregatedResult
+  typeof requestAggregatedFields
 > {
   id = "request";
   label = "HTTP request";
   description = "Make an HTTP request and check the response";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [httpTransportPlugin];
 
   allowMultiple = true;
 

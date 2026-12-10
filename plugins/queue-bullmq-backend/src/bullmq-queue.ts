@@ -10,9 +10,11 @@ import {
   JobState,
   ListJobsOptions,
   ListJobsResult,
+  isUnrecoverableJobError,
 } from "@checkstack/queue-api";
 import {
   Queue as BullQueue,
+  UnrecoverableError,
   Worker,
   JobsOptions,
   JobType as BullJobType,
@@ -128,13 +130,25 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
         async (job) => {
           const queueJob: QueueJob<T> = {
             id: job.id!,
+            // Redis hands back untyped JSON. The consumer registered through
+            // `env.registerWorker` / the event bus parses it with the
+            // payload schema before any handler sees it.
             data: job.data as T,
             priority: job.opts.priority,
             timestamp: new Date(job.timestamp),
             attempts: job.attemptsMade,
           };
 
-          await consumer(queueJob);
+          try {
+            await consumer(queueJob);
+          } catch (error) {
+            // A job that can never succeed (malformed persisted data) goes
+            // straight to `failed`: BullMQ skips the remaining attempts.
+            if (isUnrecoverableJobError(error)) {
+              throw new UnrecoverableError(error.message);
+            }
+            throw error;
+          }
         },
         {
           connection: {

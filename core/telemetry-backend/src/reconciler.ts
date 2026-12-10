@@ -23,6 +23,7 @@ import type {
   WorkerRegistrar,
 } from "@checkstack/backend-api";
 import { reconcileRecurringJobs, type QueueManager } from "@checkstack/queue-api";
+import { z } from "zod";
 import type { TelemetrySourceRegistry } from "./extension-points";
 import { pullReconcileJob, pullWorker } from "./jobs";
 import type { PullRunner } from "./runner";
@@ -34,10 +35,13 @@ export const PULL_JOB_PREFIX = "telemetry-pull:";
 
 /** Queue the recurring convergence reconcile job lives on. */
 
-/** The recurring per-instance pull payload (the row is re-read on fire). */
-export interface PullJobPayload {
-  sourceId: string;
-}
+/**
+ * The recurring per-instance pull payload (the row is re-read on fire). Stored
+ * with every source's recurring schedule, so it must keep parsing the shape
+ * older releases scheduled.
+ */
+export const PullJobPayloadSchema = z.object({ sourceId: z.string() });
+export type PullJobPayload = z.infer<typeof PullJobPayloadSchema>;
 
 /** Build the stable recurring jobId for a source's pull job. */
 export function pullJobId(sourceId: string): string {
@@ -222,8 +226,9 @@ export function registerPullWork({
   reconciler: Pick<PullReconciler, "reconcileAll">;
   runner: PullRunner;
 }): void {
-  registerWorker<PullJobPayload>({
+  registerWorker({
     ...pullWorker,
+    payload: PullJobPayloadSchema,
     handler: async (data) => {
       await runner.run({ sourceId: data.sourceId });
     },

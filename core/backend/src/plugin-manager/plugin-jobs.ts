@@ -1,11 +1,16 @@
 import type {
+  ErasedWorker,
   JobDefinition,
   JobPayload,
   Logger,
   WorkerDefinition,
   WorkerHandle,
 } from "@checkstack/backend-api";
-import { resolveJobNames } from "@checkstack/backend-api";
+import {
+  JobPayloadSchema,
+  eraseWorker,
+  resolveJobNames,
+} from "@checkstack/backend-api";
 import type { Queue, QueueJob, QueueManager } from "@checkstack/queue-api";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -62,7 +67,7 @@ interface Binding {
   group: string;
   retries: number | undefined;
   jobs: Map<string, JobEntry>;
-  worker?: WorkerDefinition<unknown>;
+  worker?: ErasedWorker;
   consuming: boolean;
   /** Set by `deactivate`; a stopped binding's consumer drops its jobs. */
   stopped: boolean;
@@ -84,14 +89,6 @@ function liveKey({
   binding: Binding;
 }): string {
   return `${pluginId}\u0000${binding.queue}\u0000${binding.group}`;
-}
-
-function hasJobKey(data: unknown): data is JobPayload {
-  return (
-    typeof data === "object" &&
-    data !== null &&
-    typeof (data as { job?: unknown }).job === "string"
-  );
 }
 
 async function runJobSafely({
@@ -230,7 +227,7 @@ export function createPluginJobs({
         `Plugin '${pluginId}': queue '${queue}' (group '${group}') is already in use; a worker needs its own queue.`,
       );
     }
-    binding.worker = definition as unknown as WorkerDefinition<unknown>;
+    binding.worker = eraseWorker({ definition, queue });
     if (activated) void activate();
     const queueOf = () => requireQueueManager().getQueue<T>(queue);
     return {
@@ -270,22 +267,13 @@ export function createPluginJobs({
   }): ((job: QueueJob<unknown>) => Promise<void>) => {
     if (binding.worker) {
       const worker = binding.worker;
-      return async (job) => {
-        try {
-          await worker.handler(job.data, job);
-        } catch (error) {
-          logger.error(
-            `Worker '${worker.id}' failed: ${extractErrorMessage(error)}`,
-            error,
-          );
-          throw error;
-        }
-      };
+      return (job) => worker.run({ job, logger });
     }
     return async (job) => {
       // A schedule written before the dispatch key existed carries `{}`. With
       // a single job on the queue there is nothing to dispatch.
-      const key = hasJobKey(job.data) ? job.data.job : undefined;
+      const stored = JobPayloadSchema.safeParse(job.data);
+      const key = stored.success ? stored.data.job : undefined;
       const entry =
         key === undefined
           ? binding.jobs.size === 1
@@ -352,12 +340,12 @@ export function createPluginJobs({
       if (entry.scheduled) continue;
       const definition = entry.definition;
       const payload: JobPayload = { job: definition.id };
-      await queue.scheduleRecurring(payload, {
-        jobId: entry.jobId,
-        ...(definition.cron === undefined
-          ? { intervalSeconds: definition.intervalSeconds }
-          : { cronPattern: definition.cron }),
-      } as Parameters<Queue<unknown>["scheduleRecurring"]>[1]);
+      await queue.scheduleRecurring(
+        payload,
+        definition.cron === undefined
+          ? { jobId: entry.jobId, intervalSeconds: definition.intervalSeconds }
+          : { jobId: entry.jobId, cronPattern: definition.cron },
+      );
       entry.scheduled = true;
     }
     if (binding.jobs.size > 0) {

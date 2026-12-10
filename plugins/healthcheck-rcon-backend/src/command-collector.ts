@@ -16,8 +16,10 @@ import {
   healthResultString,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { RconTransportClient } from "@checkstack/healthcheck-rcon-common";
+import {
+  rconTransportPlugin,
+  type RconTransportClient,
+} from "@checkstack/healthcheck-rcon-common";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -109,13 +111,13 @@ export class CommandCollector implements CollectorStrategy<
   RconTransportClient,
   CommandConfig,
   CommandResult,
-  CommandAggregatedResult
+  typeof commandAggregatedFields
 > {
   id = "command";
   label = "RCON command";
   description = "Execute an arbitrary RCON command and check the result";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [rconTransportPlugin];
 
   /** Allow multiple command instances per config */
   allowMultiple = true;

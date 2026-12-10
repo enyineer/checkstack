@@ -12,8 +12,10 @@ import {
   MAX_PATH_CHARS,
 } from "@checkstack/backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { JenkinsTransportClient } from "../transport-client";
+import {
+  jenkinsTransportPlugin,
+  type JenkinsTransportClient,
+} from "../transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -191,13 +193,13 @@ export class BuildHistoryCollector implements CollectorStrategy<
   JenkinsTransportClient,
   BuildHistoryConfig,
   BuildHistoryResult,
-  BuildHistoryAggregatedResult
+  typeof buildHistoryAggregatedFields
 > {
   id = "build-history";
   label = "Build history";
   description = "Analyze recent build trends for a Jenkins job";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [jenkinsTransportPlugin];
   allowMultiple = true;
 
   config = new Versioned({ version: 1, schema: buildHistoryConfigSchema });

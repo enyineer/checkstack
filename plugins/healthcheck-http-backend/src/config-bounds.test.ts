@@ -37,7 +37,9 @@ describe("HTTP config bounds", () => {
     expectRejected({
       role: "strategy",
       base: {},
-      patch: { egressDenyCidrs: Array.from({ length: 101 }, () => "10.0.0.0/8") },
+      patch: {
+        egressDenyCidrs: Array.from({ length: 101 }, () => "10.0.0.0/8"),
+      },
     });
   });
 
@@ -69,7 +71,12 @@ describe("HTTP config bounds", () => {
     expectRejected({
       role: "request",
       base: { url: "https://example.com" },
-      patch: { headers: Array.from({ length: 101 }, (_, i) => ({ name: `h${i}`, value: "v" })) },
+      patch: {
+        headers: Array.from({ length: 101 }, (_, i) => ({
+          name: `h${i}`,
+          value: "v",
+        })),
+      },
     });
   });
 

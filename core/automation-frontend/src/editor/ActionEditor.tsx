@@ -24,6 +24,7 @@ import type {
   ProviderAction,
   RepeatInput,
   SequenceInput,
+  SetSubjectInput,
   StopInput,
   VariablesInput,
   WaitForTriggerInput,
@@ -51,6 +52,7 @@ import {
   ConditionGuardActionBody,
   DelayActionBody,
   ProviderActionBody,
+  SetSubjectActionBody,
   StopActionBody,
   VariablesActionBody,
   WaitForTriggerActionBody,
@@ -487,6 +489,16 @@ const ActionBody: React.FC<{
       return (
         <DelayActionBody
           value={value as DelayInput}
+          onChange={(next) => onChange(next)}
+          completionProvider={templateCompletion}
+          disabled={disabled}
+        />
+      );
+    }
+    case "set_subject": {
+      return (
+        <SetSubjectActionBody
+          value={value as SetSubjectInput}
           onChange={(next) => onChange(next)}
           completionProvider={templateCompletion}
           disabled={disabled}

@@ -32,7 +32,9 @@ import {
   automationTemplateExtensionPoint,
   automationOutcomeExtensionPoint,
   automationTriggerExtensionPoint,
+  defineTrigger,
   entityExtensionPoint,
+  entityRef,
   type EntityHandle,
 } from "@checkstack/automation-backend";
 import { sloAutomationTemplates } from "./automation-templates";
@@ -64,8 +66,7 @@ import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { resolveRoute } from "@checkstack/common";
 import { sloHooks } from "./hooks";
 import {
-  SLO_ENTITY_KIND,
-  SloEntityStateSchema,
+  sloEntity as sloEntityType,
   createSloBudgetWriter,
   createSloEntityRead,
   reevaluateOpenDowntimeBudgets,
@@ -121,7 +122,7 @@ import { sloTourContribution } from "@checkstack/slo-common";
 // preserving.
 
 const sloAchievementUnlockedPayloadSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   achievement: AchievementTypeSchema,
 });
 
@@ -225,7 +226,7 @@ export default createBackendPlugin({
         );
 
         automationTriggers.register(
-          {
+          defineTrigger({
             id: SLO_TRIGGER_IDS.achievementUnlocked,
             label: "SLO achievement unlocked",
             description:
@@ -234,11 +235,11 @@ export default createBackendPlugin({
             payloadSchema: sloAchievementUnlockedPayloadSchema,
             hook: sloHooks.sloAchievementUnlocked,
             contextKey: (p) => p.systemId,
-          },
+          }),
         );
 
         automationTriggers.register(
-          {
+          defineTrigger({
             id: SLO_TRIGGER_IDS.weeklyDigest,
             label: "SLO weekly digest",
             description:
@@ -246,7 +247,7 @@ export default createBackendPlugin({
             category: "SLO",
             payloadSchema: sloWeeklyDigestPayloadSchema,
             hook: sloHooks.sloWeeklyDigest,
-          },
+          }),
         );
 
         // Ready-made automations for the template gallery.
@@ -300,9 +301,8 @@ export default createBackendPlugin({
         // afterPluginsReady (the daily job is the only mutation site).
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const sloEntity: EntityHandle<SloEntityState> =
-          entityPoint.defineEntity<SloEntityState>({
-          kind: SLO_ENTITY_KIND,
-          state: SloEntityStateSchema,
+          entityPoint.defineEntity({
+          ...sloEntityType,
           read: (ids) => createSloEntityRead({ service, engine })(ids),
         });
         // Outcome trigger / condition over the `slo` entity ("Error budget

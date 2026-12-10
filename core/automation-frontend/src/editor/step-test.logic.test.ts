@@ -54,4 +54,19 @@ describe("describeStepTestResult", () => {
     expect(describeStepTestResult({ result: result({ error: "boom" }) })).toMatchObject({ tone: "error", detail: "boom" });
     expect(describeStepTestResult({ result: result({ mode: "execute", executed: true, success: true }) }).title).toContain("for real");
   });
+
+  it("shows the artifact issues a real run would fail on", () => {
+    const outcome = describeStepTestResult({
+      result: result({
+        mode: "execute",
+        executed: true,
+        success: false,
+        artifactError: 'Action "t.say" produced a "t.thing" artifact that its type rejects: id: expected string',
+        error: "same",
+      }),
+    });
+    expect(outcome.tone).toBe("error");
+    expect(outcome.title).toContain("a real run would fail");
+    expect(outcome.detail).toContain("id: expected string");
+  });
 });

@@ -439,6 +439,20 @@ function procedureContract({
   return procedure;
 }
 
+/**
+ * The registry boundary of a procedure source: the ONE place its query client
+ * is viewed untyped.
+ *
+ * Why this cannot be typed further: the typed `defineSystemTab` /
+ * `defineSystemTabSection` overloads check `procedure` against the contract
+ * (`QueryProcedureName<TApi>`), type `input` from it and type `state` from its
+ * output, so a mismatch is a compile error at the declaration. The shared
+ * implementation then holds sources of MANY contracts in one slot metadata
+ * shape; indexing `usePluginClient(api)` (a mapped type over the contract) by
+ * a generic procedure name does not resolve to its `useGatedQuery` signature,
+ * so there is no typed expression to call it through. The values reaching this
+ * view were produced by the typed overloads, which is what makes it sound.
+ */
 interface ErasedQueryClient {
   [procedure: string]: {
     useGatedQuery: (
@@ -473,6 +487,7 @@ function buildStateHook({
   }
   const { api, procedure, options, state } = source;
   return function useSystemTabQueryState(input) {
+    // See ErasedQueryClient: the source was checked by the typed overloads.
     const client = usePluginClient(api) as unknown as ErasedQueryClient;
     const query = client[procedure].useGatedQuery(source.input(input), {
       ...options,

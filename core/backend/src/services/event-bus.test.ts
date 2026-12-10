@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { describe, it, expect, beforeEach } from "bun:test";
-import { EventBus } from "./event-bus";
-import type { QueueManager } from "@checkstack/queue-api";
+import { EventBus, bindHookListener } from "./event-bus";
+import {
+  isUnrecoverableJobError,
+  type QueueManager,
+} from "@checkstack/queue-api";
 import type { Logger, Hook } from "@checkstack/backend-api";
 import { defineHook } from "@checkstack/backend-api";
 import { SYSTEM_ACTOR } from "@checkstack/common";
@@ -603,6 +606,48 @@ describe("EventBus", () => {
       expect(mockLogger.debug).not.toHaveBeenCalledWith(
         `Dropped hook ${testHook.id}: no listeners registered`,
       );
+    });
+  });
+
+  describe("Payload parsing", () => {
+    const hook = defineHook({
+      id: "test.parsed",
+      payload: z.object({ value: z.number(), label: z.string().default("x") }),
+    });
+
+    it("delivers the payload parsed by the hook's schema", async () => {
+      const received: unknown[] = [];
+      const deliver = bindHookListener({
+        hook,
+        listener: async (payload) => {
+          received.push(payload);
+        },
+      });
+      await deliver({ value: 1, stale: true }, { actor: SYSTEM_ACTOR });
+      expect(received).toEqual([{ value: 1, label: "x" }]);
+    });
+
+    it("rejects a payload the schema refuses as unrecoverable (no retry)", async () => {
+      const listener = async () => {};
+      const deliver = bindHookListener({ hook, listener });
+      let thrown: unknown;
+      try {
+        await deliver({ value: "nope" }, { actor: SYSTEM_ACTOR });
+      } catch (error) {
+        thrown = error;
+      }
+      expect(isUnrecoverableJobError(thrown)).toBe(true);
+      expect(String(thrown)).toContain("test.parsed");
+    });
+
+    it("does not compile a listener that disagrees with the hook", () => {
+      bindHookListener({
+        // @ts-expect-error -- the hook's payload has no `count`.
+        hook,
+        listener: async (payload: { count: number }) => {
+          void payload;
+        },
+      });
     });
   });
 });

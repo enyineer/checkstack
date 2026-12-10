@@ -1,6 +1,6 @@
 import { Client, type ClientConfig } from "pg";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -26,6 +26,7 @@ import {
   MAX_IDENTIFIER_CHARS,
   MAX_CREDENTIAL_CHARS,
   MAX_PEM_CHARS,
+  migrationChain,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -34,10 +35,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  PostgresTransportClient,
-  SqlQueryRequest,
-  SqlQueryResult,
+import {
+  postgresTransportPlugin,
+  type PostgresTransportClient,
+  type SqlQueryRequest,
+  type SqlQueryResult,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -256,13 +258,14 @@ const defaultDbClient: DbClient = {
 // STRATEGY
 // ============================================================================
 
-export class PostgresHealthCheckStrategy implements HealthCheckStrategy<
+export class PostgresHealthCheckStrategy extends HealthCheckStrategyBase<
   PostgresConfig,
   PostgresTransportClient,
   PostgresResult,
   typeof postgresAggregatedFields
 > {
   id = "postgres";
+  transport = postgresTransportPlugin;
   label = "PostgreSQL health check";
   description = "PostgreSQL database connectivity and query health check";
   category = StrategyCategory.DATABASE;
@@ -270,33 +273,32 @@ export class PostgresHealthCheckStrategy implements HealthCheckStrategy<
   private dbClient: DbClient;
 
   constructor(dbClient: DbClient = defaultDbClient) {
+    super();
     this.dbClient = dbClient;
   }
 
   config: Versioned<PostgresConfig> = new Versioned({
     version: 2,
     schema: postgresConfigSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof postgresConfigSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no config changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   result: Versioned<PostgresResult> = new Versioned({
     version: 2,
     schema: postgresResultSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof postgresResultSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -329,12 +331,10 @@ export class PostgresHealthCheckStrategy implements HealthCheckStrategy<
     return { avgConnectionTime, maxConnectionTime, successRate, errorCount };
   }
 
-  async createClient(
-    config: PostgresConfigInput,
+  protected async connect(
+    validatedConfig: PostgresConfig,
     options?: HealthCheckClientOptions,
   ): Promise<ConnectedClient<PostgresTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: the connection fields are templatable strings, so their
     // presence cannot be checked at store time. The executor has already
     // rendered `{{ environment.* }}`; reject a render that collapsed to empty so

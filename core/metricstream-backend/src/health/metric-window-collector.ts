@@ -46,7 +46,6 @@ import {
   MIN_WINDOW_SECONDS,
 } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata,
   MAX_LABEL_FILTERS,
   MAX_LABEL_CHARS,
   MAX_METRIC_NAME_CHARS,
@@ -65,7 +64,10 @@ import {
   type MetricWindowResult,
 } from "@checkstack/metricstream-common";
 import type { CollectorConfigIssue } from "@checkstack/backend-api";
-import type { MetricStreamHealthClient } from "./strategy";
+import {
+  metricstreamTransportPlugin,
+  type MetricStreamHealthClient,
+} from "./strategy";
 import type { MetricStreamHealthReader } from "./reader";
 import {
   buildMetricWindowResult,
@@ -648,7 +650,7 @@ export class MetricWindowCollector
       MetricStreamHealthClient,
       MetricWindowConfig,
       MetricWindowResultShape,
-      MetricWindowAggregatedResult
+      typeof metricWindowAggregatedFields
     >
 {
   id = METRIC_WINDOW_COLLECTOR_ID;
@@ -658,7 +660,7 @@ export class MetricWindowCollector
     "Optionally divides by a second (denominator) selection for error rates, " +
     "saturation and mean latency from histogram _sum/_count";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [metricstreamTransportPlugin];
   allowMultiple = true;
 
   config = new Versioned({ version: 1, schema: metricWindowConfigSchema });

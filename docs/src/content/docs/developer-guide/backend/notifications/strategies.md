@@ -187,6 +187,21 @@ export default createBackendPlugin({
 });
 ```
 
+The extension point erases the strategy at the registry boundary with
+`defineNotificationStrategy` (from `@checkstack/backend-api`). The erased form
+parses the stored strategy, user and layout configs through YOUR schemas before
+it calls your typed `send`, `sendDigest`, `interactions` and `oauth` functions,
+so they never receive a config that does not match its schema. A config that no
+longer parses fails the delivery with `NotificationConfigInvalidError` (field
+paths only, never values) instead of reaching your code malformed. Type your
+strategy as `NotificationStrategy<TConfig, TUserConfig, TLayoutConfig>` (or let
+`defineNotificationStrategy` infer the types from the schemas) and never cast a
+config inside `send`.
+
+Platform code reads a strategy's admin config with
+`strategyService.getStrategyConfig({ strategy })`, which infers the type from
+the strategy's own `config` schema; there is no caller-chosen type parameter.
+
 ## Notification Bulking and Subjects
 
 A single backend event often affects many entities (e.g., an incident affecting three systems, a maintenance covering multiple services, a shared healthcheck failing across systems). Without coordination, each affected entity yields one notification per subscribed user - the same message arriving 3× in the bell and 3× by email.
@@ -1022,12 +1037,16 @@ Always use `Versioned<T>` for config schemas to support future migrations:
 const configV1 = z.object({ host: z.string() });
 const configV2 = z.object({ host: z.string(), timeout: z.number() });
 
-const migration: Migration<typeof configV1, typeof configV2> = {
-  fromVersion: 1,
-  toVersion: 2,
-  description: "Add timeout field",
-  migrate: (data) => ({ ...data, timeout: 30000 }),
-};
+const config = new Versioned({
+  version: 2,
+  schema: configV2,
+  migrations: migrationChain<z.infer<typeof configV1>>().step({
+    fromVersion: 1,
+    toVersion: 2,
+    description: "Add timeout field",
+    migrate: (data) => ({ ...data, timeout: 30000 }),
+  }),
+});
 ```
 
 ### 2. Handle Errors Gracefully

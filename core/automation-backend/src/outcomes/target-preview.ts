@@ -6,11 +6,18 @@
 import { resolveText } from "@checkstack/common";
 import {
   TARGET_PREVIEW_SYSTEMS_MAX,
+  isSubjectTarget,
   type PreviewTargetInput,
   type PreviewTargetResult,
   type SearchTargetOptionsResult,
+  type Target,
   type TargetDimension,
 } from "@checkstack/automation-common";
+import { targetForRun } from "./outcome-conditions";
+
+/** What a subject target previews as without an example run. */
+export const SUBJECT_UNRESOLVED_SUMMARY =
+  "This run's system (resolved when the automation runs).";
 import type { OutcomeRegistry } from "./outcome-registry";
 import type { TargetReader } from "./outcome-types";
 import {
@@ -123,8 +130,43 @@ export async function previewTarget({
     };
   }
 
+  // "This run's system": without an example run it resolves only when the
+  // automation runs; with one, it previews that run's systems.
+  let subject: PreviewTargetResult["subject"];
+  let target: Target = input.target;
+  if (isSubjectTarget(input.target)) {
+    const exampleSystems = input.subjectSystems ?? [];
+    if (exampleSystems.length === 0) {
+      return {
+        available: true,
+        message: SUBJECT_UNRESOLVED_SUMMARY,
+        systems: [],
+        systemCount: 0,
+        truncated: false,
+        hiddenCount: 0,
+        dimensions: [],
+        environmentScope: {
+          ...(input.target.environments?.length
+            ? { include: [...input.target.environments] }
+            : {}),
+          exclude: [...(input.target.exclude?.environments ?? [])],
+        },
+        issues: outcomeIssues,
+        subject: {
+          resolved: false,
+          summary:
+            input.subjectSystems === undefined
+              ? SUBJECT_UNRESOLVED_SUMMARY
+              : "The example run has no system, so this condition uses its \"If the run has no system\" setting.",
+        },
+      };
+    }
+    target = targetForRun({ target: input.target, subject: { systems: exampleSystems } })!;
+    subject = { resolved: true, summary: "" };
+  }
+
   const resolved = await resolveTarget({
-    target: input.target,
+    target,
     providers,
     allowedDimensions: outcome?.targetDimensions,
     outcomeLabel: outcome ? resolveText(outcome.label) : undefined,
@@ -188,5 +230,19 @@ export async function previewTarget({
     dimensions,
     environmentScope: resolved.environmentScope,
     issues: [...outcomeIssues, ...resolved.issues],
+    ...(subject
+      ? {
+          subject: {
+            resolved: true,
+            summary: `In the example run, this run's ${
+              resolved.systemIds.length === 1 ? "system is" : "systems are"
+            } ${
+              listed.length > 0
+                ? listed.map((id) => systemNames.get(id) ?? id).join(", ")
+                : "not visible to you"
+            }.`,
+          },
+        }
+      : {}),
   };
 }

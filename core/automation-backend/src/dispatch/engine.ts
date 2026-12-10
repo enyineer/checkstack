@@ -56,11 +56,19 @@ import type {
   ProviderAction,
   RepeatInput,
   SequenceInput,
+  SetSubjectInput,
   StopInput,
   VariablesInput,
   WaitForTriggerInput,
   WaitUntilInput,
 } from "@checkstack/automation-common";
+import {
+  applyRunSubject,
+  resolveRunSubject,
+  resolveSetSubject,
+  setSubjectLookups,
+} from "./run-subject";
+import { NoSubjectStopError } from "../outcomes/outcome-condition-inspect";
 import {
   SYSTEM_ACTOR,
   extractErrorMessage,
@@ -73,6 +81,7 @@ import type {
 
 import type { ActionRunScope, RegisteredAction } from "../action-types";
 import { detectActionKind, type ActionKind } from "./action-kind";
+import { checkProducedArtifact } from "./artifact-validation";
 import { wrapGetServiceForRun } from "./run-secret-registry";
 import { reseedRunSecretRegistry } from "./reseed-run-secrets";
 import { coreServices } from "@checkstack/backend-api";
@@ -325,12 +334,20 @@ export async function dispatchTrigger(
   args: DispatchTriggerArgs,
 ): Promise<{ runId: string; status: string }> {
   const startedAt = new Date();
+  // The run's subject ("This run's system"), resolved once and stored with
+  // the run: the trigger payload's `catalog.system` refs (an outcome
+  // trigger's anchor, a system trigger's systemId), else empty.
+  const subject = resolveRunSubject({
+    trigger: deps.registries.triggers.getTrigger(args.triggerEventId),
+    payload: args.payload,
+  });
   const runId = await deps.runStore.createRun({
     automationId: args.automation.id,
     triggerId: args.triggerId,
     triggerEventId: args.triggerEventId,
     triggerPayload: args.payload,
     contextKey: args.contextKey,
+    subject,
   });
 
   const ctx: DispatchContext = {
@@ -350,6 +367,7 @@ export async function dispatchTrigger(
       payload: args.payload,
       actor: args.actor,
       startedAt,
+      subject,
     }),
     resuming: false,
   };
@@ -472,6 +490,7 @@ export async function resumeRun(
           triggerEventId: run.triggerEventId,
           payload: run.triggerPayload,
           startedAt: run.startedAt,
+          subject: run.subject ?? undefined,
         });
     if (args.payload !== undefined) {
       scope.resume = { payload: args.payload };
@@ -811,6 +830,7 @@ export async function checkWaitUntil(
         triggerEventId: run.triggerEventId,
         payload: run.triggerPayload,
         startedAt: run.startedAt,
+        subject: run.subject ?? undefined,
       });
   await reEnrichWaitScope({
     deps,
@@ -1090,6 +1110,9 @@ async function executeAction(
         options.resumeRemainder,
       );
     }
+    case "set_subject": {
+      return await executeSetSubject(action as SetSubjectInput, path, ctx);
+    }
   }
 }
 
@@ -1347,13 +1370,29 @@ async function executeProviderAction(
       });
       return { kind: "failed", error: message };
     }
+    // Validate against the declared type's schema BEFORE recording or
+    // exposing it: an artifact its own type rejects is an action bug, and a
+    // later consumer must be able to trust the shape it reads.
+    const checked = checkProducedArtifact({
+      artifactTypes: ctx.deps.registries.artifactTypes,
+      actionId: registered.qualifiedId,
+      artifactType: registered.produces,
+      data: result.artifact,
+    });
+    if (!checked.ok) {
+      await ctx.deps.runStore.updateStep(stepId, {
+        status: "failed",
+        errorMessage: checked.error,
+      });
+      return { kind: "failed", error: checked.error };
+    }
     await ctx.deps.artifactStore.record({
       automationId: ctx.run.automation.id,
       runId: ctx.run.runId,
       stepId,
       actionId: action.id,
       artifactType: registered.produces,
-      data: result.artifact as Record<string, unknown>,
+      data: checked.data,
       contextKey: ctx.run.contextKey,
     });
     // The local artifact name is `produces` with the owning plugin prefix
@@ -1459,6 +1498,13 @@ async function executeChoose(
         ctx.deps.filters,
       );
     } catch (error) {
+      if (error instanceof NoSubjectStopError) {
+        await ctx.deps.runStore.updateStep(stepId, {
+          status: "success",
+          resultPayload: { stopped: error.message },
+        });
+        return { kind: "stopped", reason: error.message, error: false };
+      }
       const message = `Failed to evaluate choose[${i}].when: ${extractErrorMessage(error)}`;
       await ctx.deps.runStore.updateStep(stepId, {
         status: "failed",
@@ -2063,6 +2109,13 @@ async function executeConditionGuard(
       { now: evaluatedAt },
     );
   } catch (error) {
+    if (error instanceof NoSubjectStopError) {
+      await ctx.deps.runStore.updateStep(stepId, {
+        status: "success",
+        resultPayload: { stopped: error.message },
+      });
+      return { kind: "stopped", reason: error.message, error: false };
+    }
     const message = `Failed to evaluate condition: ${extractErrorMessage(error)}`;
     await ctx.deps.runStore.updateStep(stepId, {
       status: "failed",
@@ -2095,6 +2148,69 @@ async function executeConditionGuard(
     resultPayload: { [CONDITION_READ_KEY]: trace.record },
   });
   return { kind: "stopped", reason: "condition gate failed", error: false };
+}
+
+// ─── Primitive: `set_subject` ─────────────────────────────────────────────
+
+/**
+ * Change which systems the run is about ("This run's system"). The before
+ * and after subject are recorded as the step's result (the run trace) and
+ * the new subject is stored on the run row; later outcome conditions on the
+ * run's system read it (see `applyRunSubject`).
+ */
+async function executeSetSubject(
+  action: SetSubjectInput,
+  path: ActionPath,
+  ctx: DispatchContext,
+): Promise<StepOutcome> {
+  const stepId = await ctx.deps.runStore.createStep({
+    runId: ctx.run.runId,
+    actionPath: formatActionPath(path),
+    actionId: action.id ?? null,
+    actionKind: "set_subject",
+    providerActionId: null,
+  });
+  const resolution = resolveSetSubject({
+    config: action.set_subject,
+    scope: ctx.scope,
+    filters: ctx.deps.filters,
+    definition: ctx.run.automation.definition,
+    ...setSubjectLookups(ctx.deps),
+  });
+  if ("problem" in resolution) {
+    await ctx.deps.runStore.updateStep(stepId, {
+      status: "failed",
+      errorMessage: resolution.problem,
+    });
+    return { kind: "failed", error: resolution.problem };
+  }
+  try {
+    const change = await applyRunSubject({
+      ctx,
+      subject: resolution.subject,
+      mode: action.set_subject.mode ?? "replace",
+    });
+    await ctx.deps.runStore.updateStep(stepId, {
+      status: "success",
+      resultPayload: {
+        subject: {
+          before: change.before,
+          after: change.after,
+          source: resolution.source,
+          mode: action.set_subject.mode ?? "replace",
+        },
+      },
+    });
+  } catch (error) {
+    const message = `Failed to set this run's systems: ${extractErrorMessage(error)}`;
+    await ctx.deps.runStore.updateStep(stepId, {
+      status: "failed",
+      errorMessage: message,
+    });
+    return { kind: "failed", error: message };
+  }
+  await checkpoint(ctx, path);
+  return { kind: "ok" };
 }
 
 // ─── Primitive: `stop` ───────────────────────────────────────────────────

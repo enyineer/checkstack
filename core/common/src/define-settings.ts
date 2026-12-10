@@ -2,7 +2,7 @@ import { z } from "zod";
 import { proc } from "./procedure-builder";
 import type { AccessRule } from "./access-utils";
 import { Versioned } from "./config-versioning";
-import type { Migration } from "./migration";
+import type { MigrationChain } from "./migration";
 import { isSecretSchema } from "./zod-config";
 
 /**
@@ -61,8 +61,12 @@ export interface DefineSettingsOptions<
   version: number;
   /** The settings shape. Mark secret fields with `secret()`. */
   schema: TSchema;
-  /** Migration steps from version 1 up to `version` (one per bump). */
-  migrations?: Migration<unknown, unknown>[];
+  /**
+   * The typed migration chain from version 1 up to `version` (one step per
+   * bump), built with `migrationChain<V1>()`. It must end in the shape the
+   * schema accepts.
+   */
+  migrations?: MigrationChain<z.input<TSchema>>;
   /** The value in effect until someone saves (and for the fields a row lacks). */
   default: z.infer<TSchema>;
   /**
@@ -259,9 +263,16 @@ export function defineSettings<
     ai,
   } = options;
 
-  const config = new Versioned<z.infer<TSchema>>({
+  const config = new Versioned<z.infer<TSchema>, z.input<TSchema>>({
     version,
-    schema: schema as unknown as z.ZodType<z.infer<TSchema>>,
+    // A generic `TSchema extends z.ZodObject` IS a
+    // `ZodType<z.output<TSchema>, z.input<TSchema>>`, but the compiler cannot
+    // relate zod's internal output type to `z.output` of an unresolved type
+    // parameter. This restates the schema's own type; it erases nothing.
+    schema: schema as unknown as z.ZodType<
+      z.infer<TSchema>,
+      z.input<TSchema>
+    >,
     migrations,
   });
   const redactedSchema = redactSchema(schema) as z.ZodType<RedactedOf<TSchema>, RedactedOf<TSchema>>;

@@ -28,6 +28,7 @@ import {
 import {
   type HealthCheckRegistry,
   Versioned,
+  migrationChain,
   VersionedAggregated,
   aggregatedCounter,
   configString,
@@ -778,24 +779,22 @@ describe("Queue-Based Health Check Executor", () => {
           config: new Versioned({
             version: 2,
             schema: z.object({ timeout: z.number() }),
-            migrations: [
-              {
-                fromVersion: 1,
-                toVersion: 2,
-                description: "strip endpoint",
-                migrate: (data: unknown): unknown => {
-                  if (
-                    typeof data === "object" &&
-                    data !== null &&
-                    "endpoint" in data
-                  ) {
-                    const timeout = (data as { timeout?: unknown }).timeout;
-                    return { timeout: typeof timeout === "number" ? timeout : 0 };
-                  }
-                  return data;
-                },
+            // Declared stored shapes: a genuine v1 blob carries `endpoint`;
+            // an already-v2 blob passes through untouched (idempotent).
+            migrations: migrationChain<
+              { endpoint: unknown; timeout?: unknown } | { timeout: number }
+            >().step({
+              fromVersion: 1,
+              toVersion: 2,
+              description: "strip endpoint",
+              migrate: (data) => {
+                if ("endpoint" in data) {
+                  const timeout = data.timeout;
+                  return { timeout: typeof timeout === "number" ? timeout : 0 };
+                }
+                return data;
               },
-            ],
+            }),
           }),
           result: new Versioned({ version: 1, schema: z.object({}) }),
           aggregatedResult: new VersionedAggregated({
@@ -829,25 +828,20 @@ describe("Queue-Based Health Check Executor", () => {
             config: new Versioned({
               version: 2,
               schema: z.object({ value: z.string() }),
-              migrations: [
-                {
-                  fromVersion: 1,
-                  toVersion: 2,
-                  description: "rename cmd -> value",
-                  migrate: (data: unknown): unknown => {
-                    if (
-                      typeof data === "object" &&
-                      data !== null &&
-                      "cmd" in data &&
-                      !("value" in data)
-                    ) {
-                      const cmd = (data as { cmd?: unknown }).cmd;
-                      return { value: typeof cmd === "string" ? cmd : "" };
-                    }
-                    return data;
-                  },
+              migrations: migrationChain<
+                { cmd: unknown; value?: undefined } | { value: string }
+              >().step({
+                fromVersion: 1,
+                toVersion: 2,
+                description: "rename cmd -> value",
+                migrate: (data) => {
+                  if ("cmd" in data && data.value === undefined) {
+                    const cmd = data.cmd;
+                    return { value: typeof cmd === "string" ? cmd : "" };
+                  }
+                  return data;
                 },
-              ],
+              }),
             }),
             result: new Versioned({ version: 1, schema: z.object({}) }),
             mergeResult: mock(() => ({})),

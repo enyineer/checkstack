@@ -25,8 +25,10 @@ import {
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { ScriptTransportClient } from "./transport-client";
+import {
+  scriptTransportPlugin,
+  type ScriptTransportClient,
+} from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   secretEnvMappingSchema,
@@ -130,8 +132,8 @@ const inlineScriptConfigSchema = z.object({
   })
     .max(MAX_SCRIPT_CHARS)
     .describe(
-    "TypeScript/JavaScript module. Use `import { ... } from \"node:os\"` to pull in Node built-ins. The recommended pattern is `export default defineHealthCheck({ success, message?, value? })` — `defineHealthCheck` is provided by `@checkstack/sdk/healthcheck` and asserts the return shape at the type level. Throwing also signals failure.",
-  ),
+      'TypeScript/JavaScript module. Use `import { ... } from "node:os"` to pull in Node built-ins. The recommended pattern is `export default defineHealthCheck({ success, message?, value? })` — `defineHealthCheck` is provided by `@checkstack/sdk/healthcheck` and asserts the return shape at the type level. Throwing also signals failure.',
+    ),
   secretEnv: withConfigMeta(maxEntries({ schema: secretEnvMappingSchema }), {
     "x-secret-env": true,
   })
@@ -139,7 +141,9 @@ const inlineScriptConfigSchema = z.object({
     .describe(
       'Secret → env mapping, e.g. { "API_TOKEN": "${{ secrets.token }}" }. Only the named secrets are resolved and injected for this run (read via process.env.API_TOKEN / $API_TOKEN); on a satellite they are delivered just-in-time over the encrypted channel, never persisted. Values are masked out of the collector output.',
     ),
-  timeout: requestTimeoutMs().describe("Maximum execution time in milliseconds"),
+  timeout: requestTimeoutMs().describe(
+    "Maximum execution time in milliseconds",
+  ),
 });
 
 export type InlineScriptConfig = z.infer<typeof inlineScriptConfigSchema>;
@@ -305,13 +309,13 @@ export class InlineScriptCollector implements CollectorStrategy<
   ScriptTransportClient,
   InlineScriptConfig,
   InlineScriptResult,
-  InlineScriptAggregatedResult
+  typeof inlineScriptAggregatedFields
 > {
   id = "inline-script";
   label = "Inline script";
   description = "Execute TypeScript/JavaScript code for health checking";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [scriptTransportPlugin];
 
   allowMultiple = true;
 
@@ -426,8 +430,7 @@ export class InlineScriptCollector implements CollectorStrategy<
     }
 
     const normalised = normaliseScriptReturn(exec.result);
-    const fallbackMessage =
-      exec.stdout.length > 0 ? exec.stdout : undefined;
+    const fallbackMessage = exec.stdout.length > 0 ? exec.stdout : undefined;
 
     return {
       result: {

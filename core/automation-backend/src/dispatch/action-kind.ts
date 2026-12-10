@@ -18,7 +18,8 @@ export type ActionKind =
   | "stop"
   | "wait_for_trigger"
   | "wait_until"
-  | "sequence";
+  | "sequence"
+  | "set_subject";
 
 /**
  * Decide which primitive an action is by inspecting which discriminator
@@ -38,6 +39,7 @@ export function detectActionKind(action: Action): ActionKind {
   if ("wait_for_trigger" in a) return "wait_for_trigger";
   if ("wait_until" in a) return "wait_until";
   if ("sequence" in a) return "sequence";
+  if ("set_subject" in a) return "set_subject";
   throw new Error(
     `Unknown action shape — none of the discriminator keys are present: ${JSON.stringify(
       Object.keys(a),

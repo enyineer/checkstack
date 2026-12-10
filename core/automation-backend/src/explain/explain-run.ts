@@ -6,8 +6,10 @@ import type {
   Condition,
   ExplanationItem,
   RunExplanation,
+  RunSubject,
   Trigger,
 } from "@checkstack/automation-common";
+import { normaliseRunSubject } from "@checkstack/automation-common";
 import { buildInitialScope } from "../dispatch/scope";
 import { explainFilter } from "./explain-filter";
 import {
@@ -135,12 +137,15 @@ export function explainRun(args: ExplainRunArgs): RunExplanation {
     title: `Started by "${triggerName}"`,
     detail: `The trigger fired at ${run.startedAt.toISOString()}. Its data is available to every step as trigger.payload.`,
   });
+  const subject = subjectItem(run);
+  if (subject) items.push(subject);
 
   const scope = buildInitialScope({
     triggerId: run.triggerId,
     triggerEventId: run.triggerEventId,
     payload: run.triggerPayload,
     startedAt: run.startedAt,
+    subject: run.subject ?? undefined,
   });
 
   if (trigger?.target) {
@@ -194,6 +199,7 @@ export function explainRun(args: ExplainRunArgs): RunExplanation {
     verdict: VERDICT_BY_STATUS[run.status],
     headline: headline({ run, steps, displayName }),
     items,
+    ...(run.subject ? { subject: run.subject } : {}),
   };
 }
 
@@ -255,6 +261,19 @@ function explainStep({
   if (step.status === "failed" && step.errorMessage === CONDITION_GATE_MESSAGE) {
     return conditionGateItem({ step, title, args, scope, base });
   }
+  if (step.status === "success" && step.actionKind === "set_subject") {
+    return subjectChangeItem({ step, title, base });
+  }
+  if (step.status === "success" && isRecord(step.resultPayload) && typeof step.resultPayload.stopped === "string") {
+    return {
+      ...base,
+      tone: "info",
+      title: `${title} stopped the run`,
+      detail: step.resultPayload.stopped,
+      suggestion:
+        "Add a set_subject step before it, use a trigger that is about a system, or change \"If the run has no system\" on the condition.",
+    };
+  }
   switch (step.status) {
     case "success": {
       return {
@@ -296,6 +315,56 @@ function explainStep({
       return { ...base, tone: "info", title: `${title} is ${step.status}` };
     }
   }
+}
+
+function describeSubject(subject: RunSubject): string {
+  if (subject.systems.length === 0) return "no system";
+  const systems = subject.systems.join(", ");
+  return subject.environment ? `${systems} (environment ${subject.environment})` : systems;
+}
+
+/** The "This run's system" item: what the run is about, from its stored subject. */
+function subjectItem(run: AutomationRun): ExplanationItem | undefined {
+  if (run.subject === null || run.subject === undefined) return undefined;
+  if (run.subject.systems.length === 0) {
+    return {
+      kind: "trigger",
+      tone: "info",
+      title: "This run has no system",
+      detail:
+        "The trigger is not about a system, so conditions on this run's system use their \"If the run has no system\" setting. A set_subject step can make the run about systems.",
+    };
+  }
+  return {
+    kind: "trigger",
+    tone: "info",
+    title: `This run's ${run.subject.systems.length === 1 ? "system" : "systems"}: ${describeSubject(run.subject)}`,
+    detail:
+      "Resolved when the run started (or changed by a set_subject step). Conditions on this run's system read these systems; templates read them as subject.systems and subject.system.",
+  };
+}
+
+/** A set_subject step: what the run was about before and after. */
+function subjectChangeItem({
+  step,
+  title,
+  base,
+}: {
+  step: AutomationRunStep;
+  title: string;
+  base: { kind: "step"; actionPath: string };
+}): ExplanationItem {
+  const recorded = isRecord(step.resultPayload) ? step.resultPayload.subject : undefined;
+  const change = isRecord(recorded) ? recorded : {};
+  const before = normaliseRunSubject(change.before);
+  const after = normaliseRunSubject(change.after);
+  const source = typeof change.source === "string" ? ` from ${change.source}` : "";
+  return {
+    ...base,
+    tone: after.systems.length === 0 ? "warn" : "ok",
+    title: `${title} changed this run's system`,
+    detail: `Before: ${describeSubject(before)}. After: ${describeSubject(after)}${source}.`,
+  };
 }
 
 function skipReason(message: string | undefined): string {

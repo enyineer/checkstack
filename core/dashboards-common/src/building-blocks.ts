@@ -36,13 +36,16 @@ export type DataSourceQuery = Record<string, unknown>;
  * tools with `{{tool:<plugin>.<name>}}` placeholders; they are rendered to the
  * provider-safe tool names when served.
  */
-export interface DataSourceAiGuide {
+export interface DataSourceAiGuide<Q extends DataSourceQuery = DataSourceQuery> {
   /** When to pick this data source (one or two sentences). */
   useFor: string;
   /** How to fill each query field, naming the tools that discover the ids. */
   howToFill: string;
-  /** A complete, valid example query (ids are placeholders). */
-  exampleQuery: DataSourceQuery;
+  /**
+   * A complete, valid example query (ids are placeholders), typed as the data
+   * source's own query type so a field it does not have does not compile.
+   */
+  exampleQuery: Q;
   /** Visualization ids that render this data source well, best first. */
   visualizations: string[];
 }
@@ -61,7 +64,7 @@ export interface DashboardDataSourceSpec<
   querySchema: z.ZodType<Q>;
   /** Fields that must be non-empty for the query to return data. */
   requiredFields: Array<keyof Q & string>;
-  ai: DataSourceAiGuide;
+  ai: DataSourceAiGuide<Q>;
   /**
    * Ids of the capabilities (`<pluginId>.<key>`) a viewer needs for this data
    * source to return data, e.g. `["healthcheck.viewHistory"]`. Panels are
@@ -96,7 +99,9 @@ export function defineDashboardDataSourceSpec<Q extends DataSourceQuery>({
 }: {
   pluginMetadata: Pick<PluginMetadata, "pluginId">;
   id: string;
-} & Omit<DashboardDataSourceSpec<Q>, "dataSourceId">): DashboardDataSourceSpec<Q> {
+  /** The AI guide; `exampleQuery` is checked against `querySchema`'s type. */
+  ai: DataSourceAiGuide<NoInfer<Q>>;
+} & Omit<DashboardDataSourceSpec<Q>, "dataSourceId" | "ai">): DashboardDataSourceSpec<Q> {
   return { ...rest, dataSourceId: `${pluginMetadata.pluginId}.${id}` };
 }
 
@@ -113,6 +118,12 @@ export interface DashboardWidgetSpec {
 // =============================================================================
 // BUILT-IN VISUALIZATIONS
 // =============================================================================
+
+/** A visualization options schema: parses `panel.options` into a record. */
+export type VisualizationOptionsSchema = z.ZodType<
+  Record<string, unknown>,
+  Record<string, unknown>
+>;
 
 /** The shared description of a visualization (panel type). */
 export interface DashboardVisualizationSpec {
@@ -131,15 +142,51 @@ export interface DashboardVisualizationSpec {
   /** `none` = drawn straight onto the dashboard (layout elements). */
   chrome?: "card" | "none";
   /** Validates `panel.options`; every field is defaulted. */
-  optionsSchema: z.ZodType<Record<string, unknown>>;
+  optionsSchema: VisualizationOptionsSchema;
+  /**
+   * Options a new panel starts with (the frontend seeds the panel with them;
+   * omitted fields take the schema defaults). Typed from `optionsSchema` by
+   * {@link defineVisualizationSpec}.
+   */
+  defaultOptions: Record<string, unknown>;
   /** For AI agents: when to use it. */
   useFor: string;
 }
 
-function builtinViz(
-  spec: Omit<DashboardVisualizationSpec, "visualizationId">,
+
+/**
+ * Declare a visualization spec. `defaultOptions` is typed as the INPUT of
+ * `optionsSchema` (fields with a schema default may be omitted), so a default
+ * naming an option the schema does not have, or of the wrong type, does not
+ * compile. Returns the erased spec both sides read.
+ */
+export function defineVisualizationSpec<S extends VisualizationOptionsSchema>(
+  spec: Omit<
+    DashboardVisualizationSpec,
+    "visualizationId" | "optionsSchema" | "defaultOptions"
+  > & {
+    /** Qualified id stored as the panel `type`. */
+    visualizationId: string;
+    optionsSchema: S;
+    defaultOptions: z.input<NoInfer<S>>;
+  },
 ): DashboardVisualizationSpec {
-  return { ...spec, visualizationId: `dashboards.${spec.id}` };
+  return spec;
+}
+
+function builtinViz<S extends VisualizationOptionsSchema>(
+  spec: Omit<
+    DashboardVisualizationSpec,
+    "visualizationId" | "optionsSchema" | "defaultOptions"
+  > & {
+    optionsSchema: S;
+    defaultOptions: z.input<NoInfer<S>>;
+  },
+): DashboardVisualizationSpec {
+  return defineVisualizationSpec<S>({
+    ...spec,
+    visualizationId: `dashboards.${spec.id}`,
+  });
 }
 
 /**
@@ -155,6 +202,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
     accepts: ["timeseries"],
     defaultSize: { w: 12, h: 8 },
     optionsSchema: TimeSeriesOptionsSchema,
+    defaultOptions: {},
     useFor:
       "Trends over the dashboard time range: latency, throughput, error counts. Use style 'bars' for counts (runs, failures, log volume), 'line' or 'area' for measurements.",
   }),
@@ -166,6 +214,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
     accepts: ["timeseries"],
     defaultSize: { w: 6, h: 5 },
     optionsSchema: StatOptionsSchema,
+    defaultOptions: {},
     useFor:
       "A headline number (current latency, success rate, error count). Put 3-4 side by side at the top of a dashboard.",
   }),
@@ -177,6 +226,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
     accepts: ["timeseries"],
     defaultSize: { w: 6, h: 7 },
     optionsSchema: GaugeOptionsSchema,
+    defaultOptions: {},
     useFor: "A bounded value against a known range, e.g. a percentage 0-100.",
   }),
   bargauge: builtinViz({
@@ -187,6 +237,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
     accepts: ["timeseries"],
     defaultSize: { w: 8, h: 7 },
     optionsSchema: BarGaugeOptionsSchema,
+    defaultOptions: {},
     useFor: "Comparing one value across many series (per check, per label).",
   }),
   status: builtinViz({
@@ -197,6 +248,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
     accepts: ["table"],
     defaultSize: { w: 8, h: 6 },
     optionsSchema: StatusOptionsSchema,
+    defaultOptions: {},
     useFor: "Current health of checks or SLOs as status tiles (glyph + word).",
   }),
   table: builtinViz({
@@ -207,6 +259,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
     accepts: ["table", "timeseries"],
     defaultSize: { w: 12, h: 8 },
     optionsSchema: TableOptionsSchema,
+    defaultOptions: {},
     useFor: "Lists (traces, SLO objectives) or many series reduced to one value each.",
   }),
   logs: builtinViz({
@@ -217,6 +270,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
     accepts: ["logs"],
     defaultSize: { w: 24, h: 10 },
     optionsSchema: LogsOptionsSchema,
+    defaultOptions: {},
     useFor: "Raw log lines (a logs query in 'events' mode). Give it full width.",
   }),
   text: builtinViz({
@@ -227,6 +281,9 @@ export const BUILTIN_VISUALIZATION_SPECS = {
     accepts: [],
     defaultSize: { w: 8, h: 4 },
     optionsSchema: TextOptionsSchema,
+    defaultOptions: {
+      markdown: "## Notes\n\nDescribe what this dashboard is for.",
+    },
     useFor: "Context for readers: what the dashboard is for, runbook links, owners.",
   }),
   section: builtinViz({
@@ -239,6 +296,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
     minSize: { w: 3, h: 1 },
     chrome: "none",
     optionsSchema: SectionOptionsSchema,
+    defaultOptions: {},
     useFor:
       "Label a group of panels (e.g. 'Latency', 'Errors'). The panel title is the heading text.",
   }),
@@ -252,6 +310,7 @@ export const BUILTIN_VISUALIZATION_SPECS = {
     minSize: { w: 2, h: 1 },
     chrome: "none",
     optionsSchema: DividerOptionsSchema,
+    defaultOptions: {},
     useFor: "A quiet separator between groups when a heading would be too loud.",
   }),
 };

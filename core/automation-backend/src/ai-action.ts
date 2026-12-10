@@ -12,7 +12,7 @@
  * is consumed here via the `aiAgentRunnerRef` service - automation-backend
  * already depends on ai-backend, so this is a one-directional consumer.
  */
-import { defineArtifactType } from "./action-types";
+import { defineAction, defineArtifactType } from "./action-types";
 import { z } from "zod";
 import {
   Versioned,
@@ -32,7 +32,7 @@ import {
 import { AuthApi } from "@checkstack/auth-common";
 import { IntegrationApi } from "@checkstack/integration-common";
 
-import type { ActionDefinition, ActionRunScope } from "./action-types";
+import type { ActionRunScope } from "./action-types";
 import { dryRunPlan, dryRunProblems } from "./dry-run";
 
 /**
@@ -309,10 +309,7 @@ export function buildAgentRunContext(
 
 // ─── Action ──────────────────────────────────────────────────────────────
 
-export const aiAnalyzeAction: ActionDefinition<
-  AiActionConfig,
-  AiAnalysisArtifact
-> = {
+export const aiAnalyzeAction = defineAction({
   id: "ai_analyze",
   label: "AI analysis",
   description:
@@ -472,4 +469,4 @@ export const aiAnalyzeAction: ActionDefinition<
       return { success: false, error: message };
     }
   },
-};
+});

@@ -20,6 +20,9 @@
  */
 import type { EntityChanged } from "@checkstack/automation-common";
 
+import type { EntityChangeOf } from "./entity-type";
+import type { EntityTriggerPayloadResult } from "./entity-triggers";
+
 /**
  * Derive the qualified trigger event id(s) a change of one entity kind
  * should route to. Pure + synchronous. Returns `[]` for "no trigger event".
@@ -29,39 +32,41 @@ export type EntityChangeDeriver = (
 ) => ReadonlyArray<string>;
 
 /**
- * Map an entity change to the DOMAIN-named trigger payload (`trigger.payload`)
- * a fresh run sees. Pure + synchronous.
- *
- * The generic `EntityChanged` shape (`{ kind, id, prev, next, delta, ... }`)
- * is editor/engine-internal; operators author filters and templates against
- * the domain-named `payloadSchema` a trigger declares (incident `incidentId`,
- * health `systemId` / `previousStatus`, …). Without a mapper the runtime
- * payload would NOT carry those documented keys and `trigger.payload.incidentId`
- * etc. would silently resolve to `undefined` (a regression vs the legacy hook
- * payloads). A domain registers `toPayload` alongside its deriver so the
- * runtime payload matches its declared `payloadSchema`. Stage-2 falls back to
- * the generic shape for kinds without a mapper.
+ * Map an entity change (typed as the entity's state) to the kind's DOMAIN
+ * payload: the domain-named keys (`incidentId`, `systemId`, ...) an OUTCOME
+ * trigger's `trigger.payload` carries next to its outcome fields (the outcome
+ * payload schema is open). Pure + synchronous. Plain entity triggers declare
+ * their own typed `toPayload` (see `defineEntityTrigger`).
  */
-export type EntityChangePayloadMapper = (
+export type EntityChangePayloadMapper<
+  TState extends Record<string, unknown> = Record<string, unknown>,
+> = (changed: EntityChangeOf<TState>) => Record<string, unknown>;
+
+/**
+ * Build a payload from a raw change, validating as it goes (see
+ * `entityTriggerPayload`). What the registry stores per trigger and per kind.
+ */
+export type EntityChangePayloadBuilder = (
   changed: EntityChanged,
-) => Record<string, unknown>;
+) => EntityTriggerPayloadResult;
 
 export interface ChangeDeriverRegistry {
   /**
-   * Register a deriver (and optional payload mapper) for an entity `kind`.
+   * Register a deriver (and optional payload builders) for an entity `kind`.
    * Multiple derivers may be registered per kind (their outputs union);
    * registering the same deriver twice is harmless.
    *
-   * `toPayload`, when supplied, maps a change of this kind to the domain-named
-   * `trigger.payload` shape the kind's `payloadSchema` declares (see
-   * {@link EntityChangePayloadMapper}). At most one payload mapper may be
-   * registered per kind — a second distinct mapper throws (the payload shape
-   * for a kind must be unambiguous).
+   * `toPayload` builds the kind's domain payload (used for outcome triggers
+   * and for any trigger of the kind without its own builder). At most one may
+   * be registered per kind — a second distinct one throws (the domain payload
+   * of a kind must be unambiguous). `triggerPayloads` maps a QUALIFIED trigger
+   * id to that trigger's own validated payload builder.
    */
   register(args: {
     kind: string;
     derive: EntityChangeDeriver;
-    toPayload?: EntityChangePayloadMapper;
+    toPayload?: EntityChangePayloadBuilder;
+    triggerPayloads?: ReadonlyMap<string, EntityChangePayloadBuilder>;
   }): void;
 
   /**
@@ -72,12 +77,16 @@ export interface ChangeDeriverRegistry {
   derive(changed: EntityChanged): ReadonlyArray<string>;
 
   /**
-   * Map a change to its domain-named `trigger.payload`, using the payload
-   * mapper registered for `changed.kind`. Returns `undefined` when the kind
-   * has no registered mapper (the caller falls back to the generic payload
-   * shape).
+   * Build the `trigger.payload` a change produces for `triggerId`: the
+   * trigger's own builder when it has one, else the kind's domain payload.
+   * `undefined` when neither is registered (the caller falls back to the
+   * generic change shape); `{ ok: false, reason }` when the change or the
+   * mapped payload failed validation (the caller logs and skips).
    */
-  payload(changed: EntityChanged): Record<string, unknown> | undefined;
+  payload(args: {
+    changed: EntityChanged;
+    triggerId?: string;
+  }): EntityTriggerPayloadResult | undefined;
 
   /** Kinds that have at least one registered deriver. */
   kinds(): ReadonlyArray<string>;
@@ -85,10 +94,11 @@ export interface ChangeDeriverRegistry {
 
 export function createChangeDeriverRegistry(): ChangeDeriverRegistry {
   const byKind = new Map<string, EntityChangeDeriver[]>();
-  const payloadByKind = new Map<string, EntityChangePayloadMapper>();
+  const payloadByKind = new Map<string, EntityChangePayloadBuilder>();
+  const payloadByTrigger = new Map<string, EntityChangePayloadBuilder>();
 
   return {
-    register({ kind, derive, toPayload }) {
+    register({ kind, derive, toPayload, triggerPayloads }) {
       if (typeof kind !== "string" || kind.trim().length === 0) {
         throw new Error("registerChangeDeriver: `kind` must be a non-empty string");
       }
@@ -106,6 +116,9 @@ export function createChangeDeriverRegistry(): ChangeDeriverRegistry {
           );
         }
         payloadByKind.set(kind, toPayload);
+      }
+      for (const [triggerId, build] of triggerPayloads ?? []) {
+        payloadByTrigger.set(triggerId, build);
       }
     },
 
@@ -131,9 +144,11 @@ export function createChangeDeriverRegistry(): ChangeDeriverRegistry {
       return out;
     },
 
-    payload(changed) {
-      const mapper = payloadByKind.get(changed.kind);
-      return mapper ? mapper(changed) : undefined;
+    payload({ changed, triggerId }) {
+      const build =
+        (triggerId === undefined ? undefined : payloadByTrigger.get(triggerId)) ??
+        payloadByKind.get(changed.kind);
+      return build ? build(changed) : undefined;
     },
 
     kinds() {

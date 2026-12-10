@@ -17,8 +17,10 @@ import {
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { TlsTransportClient } from "./transport-client";
+import {
+  tlsTransportPlugin,
+  type TlsTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -132,13 +134,13 @@ export class CertificateCollector implements CollectorStrategy<
   TlsTransportClient,
   CertificateConfig,
   CertificateResult,
-  CertificateAggregatedResult
+  typeof certificateAggregatedFields
 > {
   id = "certificate";
   label = "TLS certificate";
   description = "Check TLS certificate validity and expiration";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [tlsTransportPlugin];
 
   allowMultiple = false;
 

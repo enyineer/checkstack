@@ -4,12 +4,12 @@
  * Provides minimal implementations of `RunStore`, `ArtifactStore`, and
  * registries so engine tests can run without a real database or queue.
  */
-import { defineArtifactType } from "../action-types";
+import { defineAction, defineArtifactType, type DefinedActionOf } from "../action-types";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
-import type { ActionDefinition } from "../action-types";
+
 import { createActionRegistry, type ActionRegistry } from "../action-registry";
 import {
   createArtifactTypeRegistry,
@@ -92,12 +92,17 @@ export function createInMemoryRunStore(opts?: {
         triggerEventId: input.triggerEventId,
         triggerPayload: input.triggerPayload,
         contextKey: input.contextKey,
+        subject: input.subject ?? { systems: [] },
         status: "running",
         errorMessage: null,
         startedAt: new Date(),
         finishedAt: null,
       });
       return id;
+    },
+    async updateRunSubject(runId, subject) {
+      const r = runs.get(runId);
+      if (r) r.subject = subject;
     },
     async updateRunStatus(runId, status, errorMessage) {
       const r = runs.get(runId);
@@ -307,40 +312,18 @@ export function createInMemoryArtifactStore(): {
       artifacts.push(artifact);
       return artifact;
     },
-    async find(input) {
-      const all = await this.findAll(input);
-      return all[0];
-    },
-    async findAll(input) {
-      return artifacts
-        .filter((a) => a.automationId === input.automationId)
-        .filter(
-          (a) =>
-            input.contextKey === undefined ||
-            input.contextKey === null ||
-            a.contextKey === input.contextKey,
-        )
-        .filter(
-          (a) => !input.artifactType || a.artifactType === input.artifactType,
-        )
-        .filter((a) => !input.actionId || a.actionId === input.actionId)
-        .filter((a) => !(input.onlyOpen ?? true) || a.closedAt === null)
-        .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    },
     async findLatestByTypes(input) {
-      const onlyOpen = input.onlyOpen ?? true;
       const wanted = new Set(input.artifactTypes);
       const byType = new Map<string, PersistedArtifact>();
       const rows = artifacts
         .filter((a) => a.automationId === input.automationId)
         .filter((a) => wanted.has(a.artifactType))
-        .filter(
-          (a) =>
-            input.contextKey === undefined ||
-            input.contextKey === null ||
-            a.contextKey === input.contextKey,
+        .filter((a) =>
+          "contextKey" in input
+            ? a.contextKey === input.contextKey
+            : a.runId === input.runId,
         )
-        .filter((a) => !onlyOpen || a.closedAt === null)
+        .filter((a) => a.closedAt === null)
         .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       for (const row of rows) {
         if (!byType.has(row.artifactType)) byType.set(row.artifactType, row);
@@ -348,13 +331,12 @@ export function createInMemoryArtifactStore(): {
       return byType;
     },
     async findLatestPerAction(input) {
-      const onlyOpen = input.onlyOpen ?? true;
       const byAction = new Map<string, PersistedArtifact>();
       const rows = artifacts
         .filter((a) => a.automationId === input.automationId)
         .filter((a) => a.contextKey === input.contextKey)
         .filter((a) => a.actionId !== null)
-        .filter((a) => !onlyOpen || a.closedAt === null)
+        .filter((a) => a.closedAt === null)
         // Newest first; ties (same millisecond) resolved by insertion order.
         .map((a, index) => ({ a, index }))
         .toSorted(
@@ -763,7 +745,7 @@ export function makeDispatchDeps(opts?: {
     registries: {
       triggers: opts?.triggers ?? createTriggerRegistry(),
       actions: opts?.actions ?? createActionRegistry(),
-      artifactTypes: opts?.artifactTypes ?? createArtifactTypeRegistry(),
+      artifactTypes: opts?.artifactTypes ?? defaultTestArtifactTypes(),
     },
     runStore: runs.store,
     artifactStore: artifacts.store,
@@ -804,6 +786,17 @@ export function makeDispatchDeps(opts?: {
 
 // ─── Shared fixtures ────────────────────────────────────────────────────
 
+/**
+ * The artifact-type registry tests get by default: the recording action's
+ * `test.recorded` type is registered, so a producing test action passes the
+ * engine's produced-artifact validation (an unregistered type fails the step).
+ */
+function defaultTestArtifactTypes(): ArtifactTypeRegistry {
+  const registry = createArtifactTypeRegistry();
+  registry.register(recordedArtifactType, testPlugin);
+  return registry;
+}
+
 export const testPlugin = { pluginId: "test" } as const;
 
 /**
@@ -819,11 +812,11 @@ export const testPlugin = { pluginId: "test" } as const;
 export const recordedArtifactType = defineArtifactType({
   id: "recorded",
   label: "Recorded",
-  schema: z.unknown(),
+  schema: z.object({ recorded: z.string() }),
 });
 
 export function makeRecordingAction(opts?: { produces?: boolean }): {
-  definition: ActionDefinition<{ value: string }, { recorded: string }>;
+  definition: DefinedActionOf<{ value: string }, { recorded: string }>;
   calls: Array<{ value: string; consumedArtifacts: Record<string, unknown> }>;
 } {
   const calls: Array<{
@@ -832,7 +825,7 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
   }> = [];
   const produces = opts?.produces ?? false;
   return {
-    definition: {
+    definition: defineAction({
       id: "record",
       label: "Record",
       config: new Versioned({
@@ -841,7 +834,7 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
       }),
       // Local artifact id — the registry qualifies it to `test.recorded`
       // (pluginId `test`).
-      ...(produces ? { produces: recordedArtifactType } : {}),
+      produces: produces ? recordedArtifactType : undefined,
       execute: async (ctx) => {
         calls.push({
           value: ctx.config.value,
@@ -852,7 +845,7 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
           artifact: { recorded: ctx.config.value },
         };
       },
-    },
+    }),
     calls,
   };
 }
@@ -860,8 +853,8 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
 /**
  * A failing action — always returns success: false.
  */
-export function makeFailingAction(): ActionDefinition<{ reason: string }> {
-  return {
+export function makeFailingAction(): DefinedActionOf<{ reason: string }, never> {
+  return defineAction({
     id: "fail",
     label: "Fail",
     config: new Versioned({
@@ -872,5 +865,5 @@ export function makeFailingAction(): ActionDefinition<{ reason: string }> {
       success: false,
       error: ctx.config.reason,
     }),
-  };
+  });
 }

@@ -7,6 +7,7 @@ import {
   pluginMetadata,
   announcementSettingsPage,
   ANNOUNCEMENTS_WIDGET_ID,
+  AnnouncementsWidgetDtoSchema,
 } from "@checkstack/announcement-common";
 import { defineStatusWidgetRenderer } from "@checkstack/status-page-common";
 import { resolveRoute } from "@checkstack/common";
@@ -46,6 +47,7 @@ export default createFrontendPlugin({
     defineStatusWidgetRenderer({
       pluginMetadata,
       id: ANNOUNCEMENTS_WIDGET_ID,
+      dtoSchema: AnnouncementsWidgetDtoSchema,
       component: StatusAnnouncementsWidget,
       // Announcements are written in Settings, not in the builder.
       manageLink: {

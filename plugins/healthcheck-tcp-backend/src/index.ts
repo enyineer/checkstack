@@ -16,8 +16,12 @@ export default createBackendPlugin({
         logger: coreServices.logger,
       },
       init: async ({ logger }) => {
-        const strategies = env.getExtensionPoint(healthCheckStrategyExtensionPoint);
-        const collectors = env.getExtensionPoint(healthCheckCollectorExtensionPoint);
+        const strategies = env.getExtensionPoint(
+          healthCheckStrategyExtensionPoint,
+        );
+        const collectors = env.getExtensionPoint(
+          healthCheckCollectorExtensionPoint,
+        );
         logger.debug("🔌 Registering TCP Health Check Strategy...");
         const strategy = new TcpHealthCheckStrategy();
         strategies.register(strategy);

@@ -148,9 +148,19 @@ export const StepTestPanel: React.FC<{
               </pre>
             )}
             {result.artifact !== undefined && (
-              <pre className="max-h-32 overflow-auto rounded bg-surface-inset p-2 text-[11px]">
-                {JSON.stringify(result.artifact, null, 2)}
-              </pre>
+              <div className="space-y-1">
+                <p className="font-medium">
+                  {result.artifactError
+                    ? "Output the artifact type rejected (not recorded)"
+                    : "Output"}
+                </p>
+                <pre
+                  className="max-h-32 overflow-auto rounded bg-surface-inset p-2 text-[11px]"
+                  data-testid="step-test-artifact"
+                >
+                  {JSON.stringify(result.artifact, null, 2)}
+                </pre>
+              </div>
             )}
           </AlertDescription>
         </Alert>

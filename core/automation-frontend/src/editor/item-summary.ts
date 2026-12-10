@@ -17,6 +17,7 @@ import type {
   ProviderAction,
   RepeatInput,
   SequenceInput,
+  SetSubjectInput,
   StopInput,
   Trigger,
   VariablesInput,
@@ -29,6 +30,7 @@ import { kindOf } from "./condition-kind";
 import {
   summarizeOutcomeCondition,
   summarizeOutcomeTrigger,
+  type SubjectCardinality,
   type TargetNameLookup,
 } from "./outcomes.logic";
 import type { OutcomeCondition } from "@checkstack/automation-common";
@@ -142,6 +144,15 @@ function summarizeWaitForTrigger(value: WaitForTriggerInput): string {
   return `wait for ${event}`;
 }
 
+/** "this run's system ← artifacts.open_incident.incident" / "add 2 systems". */
+function summarizeSetSubject(value: SetSubjectInput): string {
+  const { from, systems, mode } = value.set_subject;
+  const verb = mode === "add" ? "add to this run's systems" : "this run's system";
+  if (from) return `${verb} ← ${from.replaceAll(/^\{\{\s*|\s*\}\}$/g, "")}`;
+  const count = systems?.length ?? 0;
+  return `${verb} ← ${count} ${count === 1 ? "system" : "systems"}`;
+}
+
 function summarizeWaitUntil(value: WaitUntilInput): string {
   return `wait until ${summarizeCondition(value.wait_until.condition)}`;
 }
@@ -187,6 +198,9 @@ export function summarizeAction(action: ActionInput): string | undefined {
     case "wait_until": {
       return clip(summarizeWaitUntil(action as WaitUntilInput));
     }
+    case "set_subject": {
+      return clip(summarizeSetSubject(action as SetSubjectInput));
+    }
     case "condition": {
       return undefined;
     }
@@ -204,11 +218,14 @@ export function summarizeCondition(
   {
     outcomeLabel,
     names,
+    subjectCardinality,
   }: {
     /** Condition label of an outcome id ("System is in maintenance"). */
     outcomeLabel?: (outcomeId: string) => string | undefined;
     /** Display names of target ids (shared lookup). */
     names?: TargetNameLookup;
+    /** Whether runs are about one system or several ("any of this run's systems"). */
+    subjectCardinality?: SubjectCardinality;
   } = {},
 ): string {
   const kind = kindOf(condition);
@@ -254,6 +271,7 @@ export function summarizeCondition(
           condition: outcome,
           label: outcomeLabel?.(outcome.outcome.id),
           names,
+          provision: subjectCardinality,
         }),
         120,
       );

@@ -1,4 +1,4 @@
-import type { WorkerSpec } from "@checkstack/backend-api";
+import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
 
 /**
  * The durable queues of the dispatch engine. The engine enqueues onto them (the
@@ -53,3 +53,14 @@ export const builtinTriggerWorker = {
   id: "builtin-triggers",
   retries: 0,
 } satisfies WorkerSpec;
+
+/**
+ * Run retention: once a day ONE pod deletes finished runs older than the
+ * configured window (see `retention.ts`). Default naming: queue and
+ * recurring-job key `automation-run-retention`, consumer group
+ * `automation-run-retention-worker`. Pinned by `scripts/persisted-ids.test.ts`.
+ */
+export const runRetentionJob = {
+  id: "run-retention",
+  cron: "23 4 * * *",
+} satisfies JobSpec;

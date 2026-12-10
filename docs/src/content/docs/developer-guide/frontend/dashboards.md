@@ -114,6 +114,8 @@ export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
 });
 ```
 
+`ai.exampleQuery` is typed as `FooQuery`, so an example naming a field the query does not have does not compile.
+
 Put the result of `defineDashboardDataSource` in your frontend plugin's `extensions`:
 
 ```ts
@@ -183,12 +185,15 @@ export const topologyVisualization = defineDashboardVisualization({
   icon: Network,
   acceptsQueries: true,
   accepts: ["table"],
+  optionsSchema: TopologyOptionsSchema, // z.object({ direction: z.enum(["LR", "TB"]).default("LR") })
   defaultOptions: { direction: "LR" },
   defaultSize: { w: 12, h: 10 },
   OptionsEditor: TopologyOptionsEditor, // { options, onChange }
   load: () => import("./TopologyViz").then((m) => ({ default: m.TopologyViz })),
 });
 ```
+
+`defaultOptions` is typed as the INPUT of `optionsSchema` (a field with a schema default may be left out), so a default the schema would reject, such as `{ direction: "up" }`, is a compile error. Put the options schema in your `*-common` package so the backend can describe the same options to AI agents.
 
 The component gets `VisualizationProps`: `{ frames, options, width, height, timeRange, onTimeRangeChange?, title?, description? }`. `title` and `description` are the panel's own, for visualizations that draw them themselves.
 
@@ -230,6 +235,8 @@ init: async () => {
   });
 }
 ```
+
+The snapshot reader is typed with the data source's query (`DashboardSnapshotReader<FooQuery>`), so it must accept the spec's query type. The registry parses each stored panel query with `querySchema` (defaults applied) before calling the reader, so the reader never sees an unparsed query.
 
 Registration rejects a spec whose example query does not parse or leaves a required field empty, or that recommends an unknown visualization. Test your spec with `checkDataSourceSpec({ spec })` from `@checkstack/dashboards-common`. Write `howToFill` with `{{tool:...}}` placeholders; they are rendered to the tool names clients call.
 

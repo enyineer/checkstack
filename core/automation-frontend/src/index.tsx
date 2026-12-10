@@ -1,6 +1,7 @@
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
   automationRoutes,
+  automationSettingsPage,
   pluginMetadata,
   automationAccess,
   automationContract,
@@ -47,9 +48,18 @@ export {
  * cross-domain signals matter later (e.g. invalidating the run list
  * when a remote incident closes), declare them here.
  */
+const loadSettingsPage = () =>
+  import("./pages/AutomationSettingsPage").then((m) => ({
+    default: m.AutomationSettingsPage,
+  }));
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   tour: { contribution: automationTourContribution },
+  // Settings > Organization > Automations (run retention).
+  settings: {
+    pages: [{ descriptor: automationSettingsPage, load: loadSettingsPage }],
+  },
   routes: [
     {
       route: automationRoutes.routes.list,

@@ -30,7 +30,10 @@
  */
 import { z } from "zod";
 import { defineHook, Versioned } from "@checkstack/backend-api";
-import type { TriggerDefinition } from "@checkstack/automation-backend";
+import {
+  defineTrigger,
+  type DefinedTrigger,
+} from "@checkstack/automation-backend";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
 import { JIRA_PROVIDER_QUALIFIED_ID } from "../provider";
 import {
@@ -136,10 +139,6 @@ const statusChangedConfigSchema = z.object({
     .describe('Only fire when the new status has exactly this name (e.g. "Closed")')
     .meta({ title: "To status" }),
 });
-
-type FilterConfig = z.infer<typeof issueFilterConfigSchema>;
-type UpdatedConfig = z.infer<typeof updatedConfigSchema>;
-type StatusChangedConfig = z.infer<typeof statusChangedConfigSchema>;
 
 // ─── Gates (pure; exported for tests) ───────────────────────────────────
 
@@ -279,8 +278,8 @@ export const JIRA_ISSUE_TRIGGER_EVENT_IDS = Object.values(
   JIRA_ISSUE_TRIGGER_IDS,
 ).map((id) => `${pluginMetadata.pluginId}.${id}`);
 
-export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[] {
-  const created: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
+export function createJiraIssueTriggers(): DefinedTrigger[] {
+  const created = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.created,
     label: "Jira issue created",
@@ -289,9 +288,9 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
     icon: "FilePlus",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     evaluateConfig: isIssueCreated,
-  };
+  });
 
-  const updated: TriggerDefinition<IssueChangedPayload, UpdatedConfig> = {
+  const updated = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.updated,
     label: "Jira issue updated",
@@ -300,9 +299,9 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
     icon: "FilePen",
     config: new Versioned({ version: 1, schema: updatedConfigSchema }),
     evaluateConfig: isIssueUpdated,
-  };
+  });
 
-  const matched: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
+  const matched = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.matched,
     label: "Jira issue started matching",
@@ -311,9 +310,9 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
     icon: "LogIn",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     evaluateConfig: isIssueMatched,
-  };
+  });
 
-  const unmatched: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
+  const unmatched = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.unmatched,
     label: "Jira issue stopped matching",
@@ -322,9 +321,9 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
     icon: "LogOut",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     evaluateConfig: isIssueUnmatched,
-  };
+  });
 
-  const statusChanged: TriggerDefinition<IssueChangedPayload, StatusChangedConfig> = {
+  const statusChanged = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.statusChanged,
     label: "Jira issue status changed",
@@ -333,9 +332,9 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
     icon: "ArrowRightLeft",
     config: new Versioned({ version: 1, schema: statusChangedConfigSchema }),
     evaluateConfig: isIssueStatusChanged,
-  };
+  });
 
-  const deleted: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
+  const deleted = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.deleted,
     label: "Jira issue deleted",
@@ -344,9 +343,9 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
     icon: "Trash2",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     evaluateConfig: isIssueDeleted,
-  };
+  });
 
-  const lifecycle: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
+  const lifecycle = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.lifecycle,
     label: "Jira issue lifecycle",
@@ -360,15 +359,15 @@ export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[]
       ...payload,
       lifecycle: issueLifecyclePhase(payload, config),
     }),
-  };
+  });
 
   return [
-    lifecycle as TriggerDefinition<unknown, unknown>,
-    created as TriggerDefinition<unknown, unknown>,
-    updated as TriggerDefinition<unknown, unknown>,
-    matched as TriggerDefinition<unknown, unknown>,
-    unmatched as TriggerDefinition<unknown, unknown>,
-    statusChanged as TriggerDefinition<unknown, unknown>,
-    deleted as TriggerDefinition<unknown, unknown>,
+    lifecycle,
+    created,
+    updated,
+    matched,
+    unmatched,
+    statusChanged,
+    deleted,
   ];
 }

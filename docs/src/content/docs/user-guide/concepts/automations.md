@@ -87,6 +87,7 @@ Every run has a small set of data you can use in step configuration and in condi
 | `trigger.payload.*` | What the event said. Each trigger documents its fields, and the editor lists them. | `trigger.payload.systemName` |
 | `artifacts.<step id>.<name>.*` | What an earlier step produced: in this run, or for the same context in an earlier run. | `artifacts.open_incident.incident.incidentId` |
 | `variables.*` | Values you define with a **Variables** step. | `variables.owner` |
+| `subject.systems` / `subject.system` | The systems the run is about ("this run's system"), and the first of them. See [this run's system](/checkstack/user-guide/guides/targets-and-outcomes/#check-this-runs-system). | `subject.system` |
 | `health.system.*` | Live state of the system the run is about (status, how long, in maintenance). | `health.system.in_maintenance` |
 | `now` | When the run started (ISO time). | `now` |
 
@@ -126,7 +127,11 @@ Most triggers are about one thing: a system, an incident, a Jira issue. That thi
 - **Concurrency.** With `concurrency_scope: context_key`, the mode applies per system or per issue instead of to the whole automation.
 - **Waiting.** A **Wait for trigger** step waits for the next event about the same context by default.
 
-Schedules and other triggers that are not about one thing have no context. Their runs start with no artifacts.
+Schedules and other triggers that are not about one thing have no context. Their runs start with no artifacts, and a step that picks up an artifact on its own (such as **Resolve incident** without an id) only sees what an earlier step of the same run produced.
+
+Finished runs and their artifacts are deleted after the run retention (90 days by default, see [retention and limits](/checkstack/user-guide/reference/retention-and-limits/#automation-run-retention)). The newest artifact for each context is kept regardless, so a later run for the same system or issue still finds it.
+
+Separately from the context, a run has a **subject**: the set of systems it is about. An outcome trigger or a trigger whose event names a system sets it when the run starts, and a **Set this run's system** step (`set_subject`) can set it later, for example from the incident an earlier step opened. Conditions on **This run's system** (`target: { subject: true }`) read it, and **Explain run** shows it. Runs from before subjects existed have none.
 
 Because a system trigger's context is the system id, Checkstack can list every run **for a system**: `automation.listRunsForSystem` returns the runs whose context is that system, newest first and grouped by automation, and the system page shows them. You only see automations you can read.
 
@@ -155,6 +160,7 @@ Steps are composed with blocks (the **Building blocks** tab of **Add step**):
 - **Delay**: pause for a fixed time; the run suspends durably and resumes later.
 - **Wait for trigger / Wait until**: suspend until a matching event arrives or a condition becomes true, then continue.
 - **Condition (guard)**: stop the run here unless a condition holds.
+- **Set this run's system**: make the run about the systems of an earlier step's output or a list of ids, for conditions on this run's system.
 - **Stop**: end the run early, optionally as an error.
 
 A run that is waiting survives restarts: Checkstack stores where it stopped and resumes it later.
@@ -198,6 +204,7 @@ triggers:
 - The SLO outcome is evaluated whenever the budget is recalculated: when downtime starts, ends or is reattributed, at the daily snapshot, and every 5 minutes for every objective with ongoing downtime. During a long outage the crossing is therefore reported within 5 minutes of the budget falling below the threshold. The first evaluation of a new objective only records its starting budget.
 - `incident.incident_open` is a condition only. To react when an incident is opened, use the `incident.incident_opened` trigger.
 - A suppressed anomaly does not count as active.
+- In a condition, prefer the target **This run's system** (`subject: true`) over a fixed list, so a condition such as "not in maintenance" is about the system the run is about. See [this run's system](/checkstack/user-guide/guides/targets-and-outcomes/#check-this-runs-system).
 
 ## Who an automation runs as
 
@@ -261,7 +268,7 @@ With `concurrency_scope: context_key` the mode applies per context (per system, 
 
 **See example values.** The **fx** picker and `{{` completion show an example next to each variable, and the picker names where they come from: *from last run at ...* for the latest run, *from run at ...* for a run you picked as example data (secret-looking values are shown as `[redacted]`), or *built from the trigger's schema (not real data)* for a new automation or the **Schema example** choice.
 
-**Test one step.** Open a step and use **Test this step** below its settings. It runs as the automation's service account against fake data you can edit (the trigger payload and earlier step outputs, pre-filled from the example data). Picking other example data replaces your edits with the new values. **Preview inputs** shows exactly what the step would receive and runs nothing. **Dry run** simulates the step: it checks the target exists and that the service account may act on it, then shows a summary and the exact request, payload or before/after change the step would use. Nothing is written or sent, no external service is contacted, and secrets are hidden. Every step supports it except the script steps (**Run shell command** and **Run script**), which have their own test panel; the button is disabled for a step that cannot be simulated. **Run for real...** first shows the rendered inputs and asks you to confirm, because the step has real side effects. Save the automation first: the test needs its service account.
+**Test one step.** Open a step and use **Test this step** below its settings. It runs as the automation's service account against fake data you can edit (the trigger payload and earlier step outputs, pre-filled from the example data). Picking other example data replaces your edits with the new values. **Preview inputs** shows exactly what the step would receive and runs nothing. **Dry run** simulates the step: it checks the target exists and that the service account may act on it, then shows a summary and the exact request, payload or before/after change the step would use. Nothing is written or sent, no external service is contacted, and secrets are hidden. Every step supports it except the script steps (**Run shell command** and **Run script**), which have their own test panel; the button is disabled for a step that cannot be simulated. **Run for real...** first shows the rendered inputs and asks you to confirm, because the step has real side effects. When a step that produces an artifact returns output that does not match the artifact's type, the panel shows the output and every issue: a real run would fail the step with the same error. The test never records the artifact. Save the automation first: the test needs its service account.
 
 Steps with a dry run: Log message, Notify user, AI analysis (the model is not called), Update system metadata, Create / Resolve / Update status / Add update on an incident, Schedule / Update / Add update / Set system / Clear system maintenance, Send notification, Add / Remove dependency, Run now / Enable / Disable a health-check assignment, Send webhook, Post to Teams or Webex, and the Jira steps (create issue, transition, comment, search). Jira dry runs cannot check what only Jira knows (for example whether a transition is available on an issue), and the dry run says so.
 
@@ -300,7 +307,7 @@ A template's placeholders (`REPLACE_...`) and other problems are listed next to 
 
 When a step failed, its error is shown inline. A missing permission names the access rule the service account needs.
 
-Automations can also be declared in Git as an `Automation` entity kind. A Git-managed automation is read-only in the editor. See the [GitOps entity kinds reference](/checkstack/user-guide/reference/gitops-kinds/).
+Automations can also be declared in Git as an `Automation` entity kind. A Git-managed automation is read-only in the editor. When a file uses an outdated shape (for example a removed trigger or a renamed artifact reference), the import upgrades it before storing it and the sync shows a warning on the entity telling you what to change in your repository. See the [GitOps entity kinds reference](/checkstack/user-guide/reference/gitops-kinds/).
 
 ## Worked examples
 

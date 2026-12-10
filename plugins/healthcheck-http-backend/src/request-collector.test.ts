@@ -242,7 +242,11 @@ describe("RequestCollector", () => {
         timeout: 5000,
       });
 
-      const result = await collector.execute({ config, client, pluginId: "test" });
+      const result = await collector.execute({
+        config,
+        client,
+        pluginId: "test",
+      });
 
       const traceparent = lastRequest()?.headers?.traceparent;
       expect(traceparent).toMatch(TRACEPARENT_RE);
@@ -309,8 +313,16 @@ describe("RequestCollector", () => {
         timeout: 5000,
       });
 
-      const first = await collector.execute({ config, client, pluginId: "test" });
-      const second = await collector.execute({ config, client, pluginId: "test" });
+      const first = await collector.execute({
+        config,
+        client,
+        pluginId: "test",
+      });
+      const second = await collector.execute({
+        config,
+        client,
+        pluginId: "test",
+      });
 
       expect(first.result.traceId).toMatch(/^[0-9a-f]{32}$/);
       expect(second.result.traceId).toMatch(/^[0-9a-f]{32}$/);
@@ -332,7 +344,11 @@ describe("RequestCollector", () => {
         timeout: 5000,
       });
 
-      const result = await collector.execute({ config, client, pluginId: "test" });
+      const result = await collector.execute({
+        config,
+        client,
+        pluginId: "test",
+      });
 
       expect(result.result.statusCode).toBe(500);
       expect(result.error).toBeUndefined();

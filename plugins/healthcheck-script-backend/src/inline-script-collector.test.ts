@@ -388,9 +388,7 @@ describe("InlineScriptCollector", () => {
       });
 
       expect(result.result.success).toBe(true);
-      expect(result.result.message).toBe(
-        "production:https://prod.example.com",
-      );
+      expect(result.result.message).toBe("production:https://prod.example.com");
     });
 
     it("leaves `context.environment` undefined when the run has no environment", async () => {

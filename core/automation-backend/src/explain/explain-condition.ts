@@ -5,13 +5,14 @@ import {
   type TemplateContext,
 } from "@checkstack/template-engine";
 import { extractErrorMessage } from "@checkstack/common";
-import type {
-  Condition,
-  ExplanationClause,
-  NumericStateCondition,
-  OutcomeCondition,
-  StateCondition,
-  TimeCondition,
+import {
+  isSubjectTarget,
+  type Condition,
+  type ExplanationClause,
+  type NumericStateCondition,
+  type OutcomeCondition,
+  type StateCondition,
+  type TimeCondition,
 } from "@checkstack/automation-common";
 import { classifyCondition } from "../dispatch/condition";
 import { inspectOutcomeCondition } from "../outcomes/outcome-condition-inspect";
@@ -465,10 +466,40 @@ function explainOutcome({
   const dwell = condition.outcome.for;
   const requiredText =
     inspection.requiredMs === undefined ? undefined : formatDuration(inspection.requiredMs);
-  const scopeText = match === "all" ? "every targeted system" : "any targeted system";
+  const subjectTarget = isSubjectTarget(condition.outcome.target);
+  const scopeText = subjectTarget
+    ? match === "all"
+      ? "all of this run's systems"
+      : "this run's system"
+    : match === "all"
+      ? "every targeted system"
+      : "any targeted system";
   const expression = `${label} (${outcomeId}): ${scopeText}${
     dwell === undefined ? "" : ` for at least ${requiredText ?? "the configured duration"}`
   }`;
+
+  if (inspection.noSubject) {
+    const option = inspection.noSubject.ifNoSubject;
+    const outcomeText =
+      option === "pass"
+        ? "The condition is set to pass when the run has no system, so it passes."
+        : option === "stop"
+          ? "The condition is set to stop the run when the run has no system, so the run stops here without an error."
+          : "The condition is set to fail when the run has no system (the default), so it does not hold.";
+    return {
+      passed: inspection.passed,
+      clauses: [
+        {
+          expression,
+          passed: inspection.passed,
+          actual: "This run has no system",
+          expected: "the run is about at least one system",
+          detail: `${outcomeText} A run gets its system from an outcome trigger, a trigger about a system, or a set_subject step.`,
+          depth,
+        },
+      ],
+    };
+  }
 
   if (inspection.passed === undefined) {
     return {

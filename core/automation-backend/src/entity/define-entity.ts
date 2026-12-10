@@ -3,6 +3,7 @@ import type { Actor, EntityKind } from "@checkstack/common";
 
 import type { EntityChangePayloadMapper } from "./change-derivers";
 import type { AnyEntityTriggerSpec } from "./entity-triggers";
+import type { EntityType } from "./entity-type";
 
 /**
  * Plugin-owned read accessor (Model B). A kind declares where its CURRENT
@@ -19,10 +20,13 @@ export type EntityRead<TState extends Record<string, unknown>> = (
   ids: ReadonlyArray<string>,
 ) => Promise<Record<string, TState>>;
 
-export interface DefineEntityInput<TState extends Record<string, unknown>> {
+export interface DefineEntityInput<TState extends Record<string, unknown>>
+  extends EntityType<TState> {
   /**
    * Globally-unique entity kind (e.g. "incident", "maintenance", "health"),
-   * minted once with `entityKind("...")` next to the definition.
+   * minted once with `entityKind("...")` next to the definition. Usually
+   * spread in from the kind's `defineEntityType` declaration
+   * (`defineEntity({ ...incidentEntity, read, triggers })`).
    */
   kind: EntityKind;
   /**
@@ -40,18 +44,19 @@ export interface DefineEntityInput<TState extends Record<string, unknown>> {
    * The automation triggers this entity's changes fire, declared as data
    * (`defineEntityTrigger`). The extension point registers each one (ids are
    * qualified with the owning plugin id) and derives the fired trigger ids
-   * from every change by evaluating each trigger's `when`. Omit for an entity
-   * that is reactive state only (usable in `wait_until` / scope, fires no
-   * trigger).
+   * from every change by evaluating each trigger's `when`; each trigger builds
+   * its own typed payload (`toPayload`). Every trigger must be declared for
+   * THIS entity (`entity` of the same kind). Omit for an entity that is
+   * reactive state only (usable in `wait_until` / scope, fires no trigger).
    */
-  triggers?: ReadonlyArray<AnyEntityTriggerSpec>;
+  triggers?: ReadonlyArray<AnyEntityTriggerSpec<TState>>;
   /**
-   * Map a change to the domain-named `trigger.payload` the triggers declare via
-   * `payloadSchema` (`incidentId`, `systemId`, ...). Without it a run sees the
-   * generic `{ kind, id, prev, next, delta, ... }` change shape. Required in
-   * practice whenever `triggers` is set.
+   * Map a change to the kind's domain payload (`incidentId`, `systemId`, ...):
+   * what an OUTCOME trigger over this kind carries next to its outcome fields.
+   * Without it an outcome run sees the generic `{ kind, id, prev, next,
+   * delta, ... }` change shape.
    */
-  toPayload?: EntityChangePayloadMapper;
+  toPayload?: EntityChangePayloadMapper<TState>;
 }
 
 /** Mutation context so change events carry the causing actor (§3.1). */
@@ -121,7 +126,8 @@ export interface RemoveInput {
   apply: () => Promise<void>;
 }
 
-export interface EntityHandle<TState extends Record<string, unknown>> {
+export interface EntityHandle<TState extends Record<string, unknown>>
+  extends EntityType<TState> {
   readonly kind: EntityKind;
   /**
    * The single driven mutation entry point (Model B). Snapshots prev via

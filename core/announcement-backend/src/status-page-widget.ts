@@ -5,9 +5,9 @@ import {
   AnnouncementsWidgetConfigSchema,
   AnnouncementsWidgetDtoSchema,
 } from "@checkstack/announcement-common";
-import type {
-  WidgetTypeDefinition,
-  StatusWidgetTypeExtensionPoint,
+import {
+  defineWidgetType,
+  type StatusWidgetTypeExtensionPoint,
 } from "@checkstack/status-page-backend";
 
 function iso(value: string | Date): string {
@@ -24,7 +24,7 @@ function iso(value: string | Date): string {
  * timestamps) - never `id`, `createdBy`, `visibility`, or `displayMode`. It also
  * emits no `status`, so announcements never affect the page's status rollup.
  */
-const announcements: WidgetTypeDefinition = {
+const announcements = defineWidgetType({
   id: ANNOUNCEMENTS_WIDGET_ID,
   label: "Announcements",
   description: "Currently active public announcements.",
@@ -39,8 +39,7 @@ const announcements: WidgetTypeDefinition = {
   config: new Versioned({ version: 1, schema: AnnouncementsWidgetConfigSchema }),
   dtoSchema: AnnouncementsWidgetDtoSchema,
   boundResources: () => [],
-  async resolvePublic({ config, ctx }) {
-    const c = AnnouncementsWidgetConfigSchema.parse(config);
+  async resolvePublic({ config: c, ctx }) {
     const { announcements: active } = await ctx.rpcClient
       .forPlugin(AnnouncementApi)
       .getActiveAnnouncements({});
@@ -58,9 +57,9 @@ const announcements: WidgetTypeDefinition = {
         ...(a.startsAt ? { startsAt: iso(a.startsAt) } : {}),
         createdAt: iso(a.createdAt),
       }));
-    return AnnouncementsWidgetDtoSchema.parse({ announcements: items });
+    return { announcements: items };
   },
-};
+});
 
 /** Register the announcement-owned status-page widget. */
 export function registerAnnouncementStatusWidgets(

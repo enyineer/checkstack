@@ -756,6 +756,14 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "ifNoSubject": {
+                        "enum": [
+                          "pass",
+                          "fail",
+                          "stop"
+                        ],
+                        "type": "string"
+                      },
                       "match": {
                         "enum": [
                           "any",
@@ -823,6 +831,10 @@
                             },
                             "maxItems": 200,
                             "type": "array"
+                          },
+                          "subject": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "systems": {
                             "items": {
@@ -1342,6 +1354,52 @@
                   "sequence"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  },
+                  "set_subject": {
+                    "properties": {
+                      "from": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "mode": {
+                        "enum": [
+                          "replace",
+                          "add"
+                        ],
+                        "type": "string"
+                      },
+                      "systems": {
+                        "items": {
+                          "maxLength": 5000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "set_subject"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -1543,6 +1601,10 @@
                           },
                           "maxItems": 200,
                           "type": "array"
+                        },
+                        "subject": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "systems": {
                           "items": {
@@ -1959,6 +2021,14 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "ifNoSubject": {
+                        "enum": [
+                          "pass",
+                          "fail",
+                          "stop"
+                        ],
+                        "type": "string"
+                      },
                       "match": {
                         "enum": [
                           "any",
@@ -2028,6 +2098,10 @@
                             },
                             "maxItems": 200,
                             "type": "array"
+                          },
+                          "subject": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "systems": {
                             "items": {
@@ -2596,6 +2670,59 @@
                   "sequence"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  },
+                  "set_subject": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "mode": {
+                        "enum": [
+                          "replace",
+                          "add"
+                        ],
+                        "type": "string"
+                      },
+                      "systems": {
+                        "items": {
+                          "maxLength": 5000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "set_subject"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -2807,6 +2934,10 @@
                           },
                           "maxItems": 200,
                           "type": "array"
+                        },
+                        "subject": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "systems": {
                           "items": {
@@ -3065,6 +3196,29 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "subject": {
+            "additionalProperties": false,
+            "properties": {
+              "environment": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "systems": {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              }
+            },
+            "required": [
+              "systems"
+            ],
+            "type": "object"
           },
           "verdict": {
             "enum": [
@@ -3402,6 +3556,14 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "ifNoSubject": {
+                        "enum": [
+                          "pass",
+                          "fail",
+                          "stop"
+                        ],
+                        "type": "string"
+                      },
                       "match": {
                         "enum": [
                           "any",
@@ -3471,6 +3633,10 @@
                             },
                             "maxItems": 200,
                             "type": "array"
+                          },
+                          "subject": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "systems": {
                             "items": {
@@ -4039,6 +4205,59 @@
                   "sequence"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  },
+                  "set_subject": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "mode": {
+                        "enum": [
+                          "replace",
+                          "add"
+                        ],
+                        "type": "string"
+                      },
+                      "systems": {
+                        "items": {
+                          "maxLength": 5000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "set_subject"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -4250,6 +4469,10 @@
                           },
                           "maxItems": 200,
                           "type": "array"
+                        },
+                        "subject": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "systems": {
                           "items": {
@@ -4693,6 +4916,14 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "ifNoSubject": {
+                        "enum": [
+                          "pass",
+                          "fail",
+                          "stop"
+                        ],
+                        "type": "string"
+                      },
                       "match": {
                         "enum": [
                           "any",
@@ -4762,6 +4993,10 @@
                             },
                             "maxItems": 200,
                             "type": "array"
+                          },
+                          "subject": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "systems": {
                             "items": {
@@ -5330,6 +5565,59 @@
                   "sequence"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  },
+                  "set_subject": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "mode": {
+                        "enum": [
+                          "replace",
+                          "add"
+                        ],
+                        "type": "string"
+                      },
+                      "systems": {
+                        "items": {
+                          "maxLength": 5000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "set_subject"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -5546,6 +5834,10 @@
                           "maxItems": 200,
                           "type": "array"
                         },
+                        "subject": {
+                          "const": true,
+                          "type": "boolean"
+                        },
                         "systems": {
                           "items": {
                             "maxLength": 200,
@@ -5761,6 +6053,29 @@
             ],
             "type": "string"
           },
+          "subject": {
+            "additionalProperties": false,
+            "properties": {
+              "environment": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "systems": {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              }
+            },
+            "required": [
+              "systems"
+            ],
+            "type": "object"
+          },
           "trigger": {
             "additionalProperties": false,
             "properties": {
@@ -5902,6 +6217,36 @@
                 ],
                 "type": "string"
               },
+              "subject": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "environment": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "systems": {
+                        "items": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "systems"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "triggerEventId": {
                 "type": "string"
               },
@@ -6005,6 +6350,28 @@
           "run",
           "steps",
           "artifacts"
+        ],
+        "type": "object"
+      }
+    },
+    "getRunRetentionSettings": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "maximum": 3650,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "retentionDays"
         ],
         "type": "object"
       }
@@ -6537,6 +6904,14 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "ifNoSubject": {
+                        "enum": [
+                          "pass",
+                          "fail",
+                          "stop"
+                        ],
+                        "type": "string"
+                      },
                       "match": {
                         "enum": [
                           "any",
@@ -6606,6 +6981,10 @@
                             },
                             "maxItems": 200,
                             "type": "array"
+                          },
+                          "subject": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "systems": {
                             "items": {
@@ -7174,6 +7553,59 @@
                   "sequence"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  },
+                  "set_subject": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "mode": {
+                        "enum": [
+                          "replace",
+                          "add"
+                        ],
+                        "type": "string"
+                      },
+                      "systems": {
+                        "items": {
+                          "maxLength": 5000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "set_subject"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -7393,6 +7825,10 @@
                                 },
                                 "maxItems": 200,
                                 "type": "array"
+                              },
+                              "subject": {
+                                "const": true,
+                                "type": "boolean"
                               },
                               "systems": {
                                 "items": {
@@ -7904,6 +8340,14 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "ifNoSubject": {
+                        "enum": [
+                          "pass",
+                          "fail",
+                          "stop"
+                        ],
+                        "type": "string"
+                      },
                       "match": {
                         "enum": [
                           "any",
@@ -7973,6 +8417,10 @@
                             },
                             "maxItems": 200,
                             "type": "array"
+                          },
+                          "subject": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "systems": {
                             "items": {
@@ -8541,6 +8989,59 @@
                   "sequence"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  },
+                  "set_subject": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "mode": {
+                        "enum": [
+                          "replace",
+                          "add"
+                        ],
+                        "type": "string"
+                      },
+                      "systems": {
+                        "items": {
+                          "maxLength": 5000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "set_subject"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -8756,6 +9257,10 @@
                                 },
                                 "maxItems": 200,
                                 "type": "array"
+                              },
+                              "subject": {
+                                "const": true,
+                                "type": "boolean"
                               },
                               "systems": {
                                 "items": {
@@ -9177,6 +9682,36 @@
                   ],
                   "type": "string"
                 },
+                "subject": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "environment": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "systems": {
+                          "items": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 200,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "systems"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "triggerEventId": {
                   "type": "string"
                 },
@@ -9300,6 +9835,36 @@
                           "skipped"
                         ],
                         "type": "string"
+                      },
+                      "subject": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "environment": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "systems": {
+                                "items": {
+                                  "maxLength": 200,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "maxItems": 200,
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "systems"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "triggerEventId": {
                         "type": "string"
@@ -9427,6 +9992,14 @@
                   },
                   "type": "object"
                 },
+                "providesSubject": {
+                  "enum": [
+                    "one",
+                    "many",
+                    "none"
+                  ],
+                  "type": "string"
+                },
                 "qualifiedId": {
                   "type": "string"
                 }
@@ -9497,6 +10070,15 @@
             "minLength": 1,
             "type": "string"
           },
+          "subjectSystems": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
           "target": {
             "properties": {
               "environments": {
@@ -9557,6 +10139,10 @@
                 },
                 "maxItems": 200,
                 "type": "array"
+              },
+              "subject": {
+                "const": true,
+                "type": "boolean"
               },
               "systems": {
                 "items": {
@@ -9723,6 +10309,22 @@
           },
           "message": {
             "type": "string"
+          },
+          "subject": {
+            "additionalProperties": false,
+            "properties": {
+              "resolved": {
+                "type": "boolean"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "resolved",
+              "summary"
+            ],
+            "type": "object"
           },
           "systemCount": {
             "maximum": 9007199254740991,
@@ -9911,6 +10513,40 @@
           "dimension",
           "available",
           "options"
+        ],
+        "type": "object"
+      }
+    },
+    "setRunRetentionSettings": {
+      "input": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "maximum": 3650,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "maximum": 3650,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "retentionDays"
         ],
         "type": "object"
       }
@@ -10150,6 +10786,9 @@
         "additionalProperties": false,
         "properties": {
           "artifact": {},
+          "artifactError": {
+            "type": "string"
+          },
           "dryRun": {
             "additionalProperties": false,
             "properties": {
@@ -10526,6 +11165,14 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "ifNoSubject": {
+                        "enum": [
+                          "pass",
+                          "fail",
+                          "stop"
+                        ],
+                        "type": "string"
+                      },
                       "match": {
                         "enum": [
                           "any",
@@ -10595,6 +11242,10 @@
                             },
                             "maxItems": 200,
                             "type": "array"
+                          },
+                          "subject": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "systems": {
                             "items": {
@@ -11163,6 +11814,59 @@
                   "sequence"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  },
+                  "set_subject": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "mode": {
+                        "enum": [
+                          "replace",
+                          "add"
+                        ],
+                        "type": "string"
+                      },
+                      "systems": {
+                        "items": {
+                          "maxLength": 5000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "set_subject"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -11374,6 +12078,10 @@
                           },
                           "maxItems": 200,
                           "type": "array"
+                        },
+                        "subject": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "systems": {
                           "items": {
@@ -11784,6 +12492,14 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "ifNoSubject": {
+                        "enum": [
+                          "pass",
+                          "fail",
+                          "stop"
+                        ],
+                        "type": "string"
+                      },
                       "match": {
                         "enum": [
                           "any",
@@ -11851,6 +12567,10 @@
                             },
                             "maxItems": 200,
                             "type": "array"
+                          },
+                          "subject": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "systems": {
                             "items": {
@@ -12370,6 +13090,52 @@
                   "sequence"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  },
+                  "set_subject": {
+                    "properties": {
+                      "from": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "mode": {
+                        "enum": [
+                          "replace",
+                          "add"
+                        ],
+                        "type": "string"
+                      },
+                      "systems": {
+                        "items": {
+                          "maxLength": 5000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "set_subject"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -12571,6 +13337,10 @@
                           },
                           "maxItems": 200,
                           "type": "array"
+                        },
+                        "subject": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "systems": {
                           "items": {
@@ -12992,6 +13762,14 @@
                         "minLength": 1,
                         "type": "string"
                       },
+                      "ifNoSubject": {
+                        "enum": [
+                          "pass",
+                          "fail",
+                          "stop"
+                        ],
+                        "type": "string"
+                      },
                       "match": {
                         "enum": [
                           "any",
@@ -13061,6 +13839,10 @@
                             },
                             "maxItems": 200,
                             "type": "array"
+                          },
+                          "subject": {
+                            "const": true,
+                            "type": "boolean"
                           },
                           "systems": {
                             "items": {
@@ -13629,6 +14411,59 @@
                   "sequence"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  },
+                  "set_subject": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "mode": {
+                        "enum": [
+                          "replace",
+                          "add"
+                        ],
+                        "type": "string"
+                      },
+                      "systems": {
+                        "items": {
+                          "maxLength": 5000,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "mode"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "set_subject"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -13840,6 +14675,10 @@
                           },
                           "maxItems": 200,
                           "type": "array"
+                        },
+                        "subject": {
+                          "const": true,
+                          "type": "boolean"
                         },
                         "systems": {
                           "items": {

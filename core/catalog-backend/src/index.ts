@@ -37,10 +37,9 @@ import {
   teamGrantChangeToMembership,
 } from "./target-membership";
 import {
-  CATALOG_GROUP_ENTITY_KIND,
   CATALOG_SYSTEM_ENTITY_KIND,
-  CatalogGroupStateSchema,
-  CatalogSystemStateSchema,
+  catalogGroupEntity,
+  catalogSystemEntity,
   catalogGroupChangeToPayload,
   catalogSystemChangeToPayload,
   createCatalogGroupEntityRead,
@@ -135,7 +134,6 @@ export {
 // (incident, dependency, slo) can subscribe via onEntityChanged (§10.4).
 export {
   CATALOG_SYSTEM_ENTITY_KIND,
-  CATALOG_GROUP_ENTITY_KIND,
   type CatalogSystemState,
   type CatalogGroupState,
 } from "./catalog-entity";
@@ -252,18 +250,16 @@ export default createBackendPlugin({
         // `indexes` (those only apply to store-backed kinds).
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const systemEntity: EntityHandle<CatalogSystemState> =
-          entityPoint.defineEntity<CatalogSystemState>({
-          kind: CATALOG_SYSTEM_ENTITY_KIND,
-          state: CatalogSystemStateSchema,
+          entityPoint.defineEntity({
+          ...catalogSystemEntity,
           read: (ids) =>
             createCatalogSystemEntityRead(catalogEntityService)(ids),
           triggers: catalogTriggers,
           toPayload: catalogSystemChangeToPayload,
         });
         const groupEntity: EntityHandle<CatalogGroupState> =
-          entityPoint.defineEntity<CatalogGroupState>({
-          kind: CATALOG_GROUP_ENTITY_KIND,
-          state: CatalogGroupStateSchema,
+          entityPoint.defineEntity({
+          ...catalogGroupEntity,
           read: (ids) =>
             createCatalogGroupEntityRead(catalogEntityService)(ids),
           toPayload: catalogGroupChangeToPayload,

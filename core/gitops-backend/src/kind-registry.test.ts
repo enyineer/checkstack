@@ -1,6 +1,11 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { createEntityKindRegistry } from "./kind-registry";
+import {
+  createEntityKindRegistry,
+  eraseKindDefinition,
+  eraseKindExtension,
+} from "./kind-registry";
+import type { ReconcileContext } from "@checkstack/gitops-common";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 
 describe("EntityKindRegistry", () => {
@@ -448,5 +453,107 @@ describe("EntityKindRegistry", () => {
       // No base definition for "Unregistered" → not described.
       expect(registry.describeKinds()).toHaveLength(0);
     });
+  });
+});
+
+const reconcileContext: ReconcileContext = {
+  logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+  resolveEntityRef: async () => undefined,
+  resolveSecretsBySchema: async ({ value }) => ({ resolved: value, warnings: [] }),
+};
+const envelope = (spec: Record<string, unknown> | undefined) => ({
+  apiVersion: CHECKSTACK_API_VERSION,
+  kind: "Widget",
+  metadata: { name: "w" },
+  spec,
+});
+
+describe("erasing kind definitions", () => {
+  const specSchema = z.object({
+    size: z.number(),
+    color: z.string().default("blue"),
+  });
+
+  it("passes the authored spec to reconcile untransformed", async () => {
+    const seen: unknown[] = [];
+    const erased = eraseKindDefinition({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "Widget",
+      specSchema,
+      reconcile: async ({ entity }) => {
+        seen.push(entity.spec);
+        return { entityId: "id" };
+      },
+    });
+    await erased.reconcile({
+      entity: envelope({ size: 3 }),
+      context: reconcileContext,
+    });
+    expect(seen).toEqual([{ size: 3 }]);
+  });
+
+  it("rejects a spec its schema does not accept", async () => {
+    const erased = eraseKindDefinition({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "Widget",
+      specSchema,
+      reconcile: async () => ({ entityId: "id" }),
+    });
+    await expect(
+      erased.reconcile({
+        entity: envelope({ size: "big" }),
+        context: reconcileContext,
+      }),
+    ).rejects.toThrow(/does not match its schema/);
+  });
+
+  it("parses an extension's value (defaults applied) before reconcile", async () => {
+    const seen: unknown[] = [];
+    const erased = eraseKindExtension({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "Widget",
+      namespace: "extra",
+      specSchema: z.object({ on: z.boolean().default(true) }),
+      reconcile: async ({ extensionSpec }) => {
+        seen.push(extensionSpec);
+      },
+    });
+    await erased.reconcile({
+      entity: envelope({ extra: {} }),
+      entityId: "id",
+      extensionSpec: {},
+      context: reconcileContext,
+    });
+    expect(seen).toEqual([{ on: true }]);
+  });
+
+  it("type level: reconcile reading a field the schema lacks does not compile", () => {
+    const registry = createEntityKindRegistry();
+    registry.register({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "Widget",
+      specSchema,
+      reconcile: async ({ entity }) => {
+        // @ts-expect-error `weight` is not a field of the spec schema
+        const weight: number = entity.spec.weight;
+        return { entityId: String(weight) };
+      },
+    });
+    registry.register({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "Widget2",
+      specSchema,
+      reconcile: async ({ entity }) => {
+        // @ts-expect-error `color` is optional as authored (it has a default): parse to read the default
+        const color: string = entity.spec.color;
+        return { entityId: color };
+      },
+      validate: ({ entity }) => {
+        // @ts-expect-error validate also sees schema-rejected specs: the spec may be absent
+        const size: unknown = entity.spec.size;
+        return size === undefined ? [] : [];
+      },
+    });
+    expect(true).toBe(true);
   });
 });

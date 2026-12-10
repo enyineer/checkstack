@@ -1,5 +1,5 @@
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -27,10 +27,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  JenkinsTransportClient,
-  JenkinsRequest,
-  JenkinsResponse,
+import {
+  jenkinsTransportPlugin,
+  type JenkinsTransportClient,
+  type JenkinsRequest,
+  type JenkinsResponse,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -150,13 +151,14 @@ type JenkinsAggregatedResult = InferAggregatedResult<
 // STRATEGY
 // ============================================================================
 
-export class JenkinsHealthCheckStrategy implements HealthCheckStrategy<
+export class JenkinsHealthCheckStrategy extends HealthCheckStrategyBase<
   JenkinsConfig,
   JenkinsTransportClient,
   JenkinsResult,
   typeof jenkinsAggregatedFields
 > {
   id = "jenkins";
+  transport = jenkinsTransportPlugin;
   label = "Jenkins health check";
   description = "Monitor Jenkins CI/CD server health and job status";
   category = StrategyCategory.INTEGRATION;
@@ -179,11 +181,9 @@ export class JenkinsHealthCheckStrategy implements HealthCheckStrategy<
   /**
    * Create a Jenkins transport client for API requests.
    */
-  async createClient(
-    config: JenkinsConfig,
+  protected async connect(
+    validatedConfig: JenkinsConfig,
   ): Promise<ConnectedClient<JenkinsTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `baseUrl` is a templatable string, so `.url()` cannot
     // run at store time. The executor has already rendered `{{ environment.* }}`
     // into `config.baseUrl`; validate the CONCRETE rendered URL here so a bad

@@ -10,7 +10,7 @@
  * `incidentId` — the dispatch engine uses it to scope artifact lookups
  * and to match `wait_for_trigger` waits against the same incident.
  */
-import { defineArtifactType } from "@checkstack/automation-backend";
+import { defineArtifactType, entityRefArray } from "@checkstack/automation-backend";
 import { z } from "zod";
 import {
   configBoolean,
@@ -24,14 +24,16 @@ import {
   CatalogApi,
 } from "@checkstack/catalog-common";
 import type {
-  ActionDefinition,
-  EntityChanged,
+  DefinedAction,
+  EntityChangeOf,
   EntityHandle,
 } from "@checkstack/automation-backend";
 import {
+  defineAction,
   defineEntityTrigger,
   dryRunPlan,
   dryRunProblems,
+  readConsumedArtifact,
 } from "@checkstack/automation-backend";
 import {
   IncidentSeverityEnum,
@@ -43,6 +45,8 @@ import {
 import type { IncidentService } from "./service";
 import { emitIncidentLifecycleChanged } from "./hooks";
 import {
+  incidentChangeToPayload,
+  incidentEntity,
   toIncidentEntityState,
   writeIncidentEntity,
   type IncidentEntityState,
@@ -93,17 +97,20 @@ const incidentResolvedPayloadSchema = z.object({
 // `.resolved`) are what stored automations reference.
 
 /** Does this change flip the incident INTO `resolved`? */
-const becameResolved = (changed: EntityChanged): boolean =>
-  changed.next?.["status"] === "resolved" &&
-  changed.prev?.["status"] !== "resolved";
+const becameResolved = (
+  changed: EntityChangeOf<IncidentEntityState>,
+): boolean =>
+  changed.next?.status === "resolved" && changed.prev?.status !== "resolved";
 
 export const incidentCreatedTrigger = defineEntityTrigger({
+  entity: incidentEntity,
   id: "created",
   label: "Incident created",
   description: "Fires when a new incident is created",
   category: "Incidents",
   icon: "CircleAlert",
   payloadSchema: incidentCreatedPayloadSchema,
+  toPayload: incidentChangeToPayload,
   contextKey: (p) => p.incidentId,
   when: (changed) => changed.prev === null && changed.next !== null,
 });
@@ -111,6 +118,7 @@ export const incidentCreatedTrigger = defineEntityTrigger({
 // NOTE: a resolution fires only `incident.resolved`, never also the generic
 // `incident.updated`; a tombstone (delete) fires nothing.
 export const incidentUpdatedTrigger = defineEntityTrigger({
+  entity: incidentEntity,
   id: "updated",
   label: "Incident updated",
   description:
@@ -118,18 +126,21 @@ export const incidentUpdatedTrigger = defineEntityTrigger({
   category: "Incidents",
   icon: "CircleAlert",
   payloadSchema: incidentUpdatedPayloadSchema,
+  toPayload: incidentChangeToPayload,
   contextKey: (p) => p.incidentId,
   when: (changed) =>
     changed.prev !== null && changed.next !== null && !becameResolved(changed),
 });
 
 export const incidentResolvedTrigger = defineEntityTrigger({
+  entity: incidentEntity,
   id: "resolved",
   label: "Incident resolved",
   description: "Fires when an incident is marked as resolved",
   category: "Incidents",
   icon: "CircleCheck",
   payloadSchema: incidentResolvedPayloadSchema,
+  toPayload: incidentChangeToPayload,
   contextKey: (p) => p.incidentId,
   when: (changed) =>
     changed.prev !== null && changed.next !== null && becameResolved(changed),
@@ -156,7 +167,7 @@ const incidentDataSchema = z.object({
   incidentId: z.string(),
   status: z.string(),
   severity: z.string(),
-  systemIds: z.array(z.string()),
+  systemIds: entityRefArray("catalog.system"),
 });
 
 export const incidentArtifactType = defineArtifactType({
@@ -335,20 +346,6 @@ const incidentUpdateStatusConfigSchema = z.object({
     .describe("Note added with the status change (a generic note is used if empty)"),
 });
 
-// ─── Action artifact shapes ────────────────────────────────────────────
-
-interface IncidentArtifact {
-  incidentId: string;
-  status: string;
-  severity: string;
-  systemIds: string[];
-}
-
-interface IncidentUpdateArtifact {
-  updateId: string;
-  incidentId: string;
-}
-
 /**
  * Resolve an incident id from explicit config or fall back to the
  * upstream `incident` artifact in the run scope (config takes priority).
@@ -356,19 +353,11 @@ interface IncidentUpdateArtifact {
  */
 function resolveIncidentId(
   configId: string | undefined,
-  consumed: Record<string, unknown>,
+  consumedArtifacts: Record<string, unknown>,
 ): string | undefined {
   if (configId && configId.trim().length > 0) return configId;
-  const incident = consumed["incident"];
-  if (
-    incident &&
-    typeof incident === "object" &&
-    "incidentId" in incident &&
-    typeof (incident as { incidentId: unknown }).incidentId === "string"
-  ) {
-    return (incident as { incidentId: string }).incidentId;
-  }
-  return;
+  return readConsumedArtifact({ consumedArtifacts, type: incidentArtifactType })
+    ?.incidentId;
 }
 
 /**
@@ -426,13 +415,10 @@ export interface IncidentActionDeps {
 
 export function createIncidentActions(
   deps: IncidentActionDeps,
-): ActionDefinition<unknown, unknown>[] {
+): DefinedAction[] {
   const { service, getIncidentEntity, eventBus } = deps;
 
-  const createAction: ActionDefinition<
-    z.infer<typeof incidentCreateConfigSchema>,
-    IncidentArtifact
-  > = {
+  const createAction = defineAction({
     id: "create",
     label: "Create incident",
     description: "Open a new incident affecting one or more systems",
@@ -589,12 +575,9 @@ export function createIncidentActions(
         },
       };
     },
-  };
+  });
 
-  const resolveAction: ActionDefinition<
-    z.infer<typeof incidentResolveConfigSchema>,
-    IncidentArtifact
-  > = {
+  const resolveAction = defineAction({
     id: "resolve",
     label: "Resolve incident",
     description: "Mark an existing incident as resolved",
@@ -690,20 +673,11 @@ export function createIncidentActions(
       return {
         success: true,
         externalId: incident.id,
-        artifact: {
-          incidentId: incident.id,
-          status: incident.status,
-          severity: incident.severity,
-          systemIds: incident.systemIds,
-        },
       };
     },
-  };
+  });
 
-  const addUpdateAction: ActionDefinition<
-    z.infer<typeof incidentAddUpdateConfigSchema>,
-    IncidentUpdateArtifact
-  > = {
+  const addUpdateAction = defineAction({
     id: "add_update",
     label: "Add incident update",
     description: "Post a status update to an existing incident",
@@ -798,18 +772,11 @@ export function createIncidentActions(
       return {
         success: true,
         externalId: update.id,
-        artifact: {
-          updateId: update.id,
-          incidentId: update.incidentId,
-        },
       };
     },
-  };
+  });
 
-  const updateStatusAction: ActionDefinition<
-    z.infer<typeof incidentUpdateStatusConfigSchema>,
-    IncidentUpdateArtifact
-  > = {
+  const updateStatusAction = defineAction({
     id: "update_status",
     label: "Update incident status",
     description: "Change an incident's status and post an audit update",
@@ -898,18 +865,9 @@ export function createIncidentActions(
       return {
         success: true,
         externalId: update.id,
-        artifact: {
-          updateId: update.id,
-          incidentId: update.incidentId,
-        },
       };
     },
-  };
+  });
 
-  return [
-    createAction as ActionDefinition<unknown, unknown>,
-    resolveAction as ActionDefinition<unknown, unknown>,
-    addUpdateAction as ActionDefinition<unknown, unknown>,
-    updateStatusAction as ActionDefinition<unknown, unknown>,
-  ];
+  return [createAction, resolveAction, addUpdateAction, updateStatusAction];
 }

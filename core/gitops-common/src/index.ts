@@ -26,6 +26,7 @@ export * from "./kind-docs";
 export * from "./kind-description";
 export { projectKindForAi, projectKindListForAi } from "./kind-ai-projection";
 export * from "./manifest-validation";
+export * from "./lenient-read";
 export * from "./schema-endpoint";
 export {
   GITOPS_OVERVIEW_SECTIONS,

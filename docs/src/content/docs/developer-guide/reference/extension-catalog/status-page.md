@@ -49,7 +49,7 @@ Frontend counterpart of the backend `statusWidgetTypeExtensionPoint`. A plugin t
 Context (`StatusWidgetRendererProps`):
 
 ```ts
-data: unknown;
+data: TDto;
 label?: string;
 ```
 
@@ -89,7 +89,8 @@ Register a status page widget type owned by a domain plugin.
 Interface (`StatusWidgetTypeExtensionPoint`):
 
 ```ts
-register(definition: WidgetTypeDefinition): void;
+/** Register a widget built with `defineWidgetType`. */
+register(definition: WidgetTypeRegistration): void;
 ```
 
 Usage:
@@ -98,5 +99,5 @@ Usage:
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 
 // in createBackendPlugin({ register(env) { ... } })
-env.getExtensionPoint(statusWidgetTypeExtensionPoint).register(/* definition: WidgetTypeDefinition */);
+env.getExtensionPoint(statusWidgetTypeExtensionPoint).register(/* definition: WidgetTypeRegistration */);
 ```

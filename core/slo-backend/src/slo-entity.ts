@@ -31,7 +31,10 @@ import type {
   EntityMutationOpts,
   EntityRead,
 } from "@checkstack/automation-backend";
-import { withEntityWrite } from "@checkstack/automation-backend";
+import {
+  defineEntityType,
+  withEntityWrite,
+} from "@checkstack/automation-backend";
 
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
@@ -48,6 +51,12 @@ export const SloEntityStateSchema = z.object({
 });
 
 export type SloEntityState = z.infer<typeof SloEntityStateSchema>;
+
+/** The reactive `slo` entity: its kind and state schema. */
+export const sloEntity = defineEntityType({
+  kind: SLO_ENTITY_KIND,
+  state: SloEntityStateSchema,
+});
 
 
 /**

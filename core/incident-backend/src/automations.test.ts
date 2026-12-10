@@ -564,7 +564,12 @@ describe("incident automation actions", () => {
         // No incidentId in config — falls back to the consumed artifact.
         config: { message: "recovered" } as never,
         consumedArtifacts: {
-          incident: { incidentId: "INC-9", status: "investigating" },
+          incident: {
+            incidentId: "INC-9",
+            status: "investigating",
+            severity: "critical",
+            systemIds: ["sys-1"],
+          },
         },
       });
       expect(result.success).toBe(true);
@@ -714,7 +719,14 @@ describe("incident automation actions", () => {
       const service = makeServiceStub({ getIncident: mock(async () => withTitle) } as never);
       const result = await find(service, "add_update").dryRun!({
         ...actionContext,
-        consumedArtifacts: { incident: { incidentId: "INC-1" } },
+        consumedArtifacts: {
+          incident: {
+            incidentId: "INC-1",
+            status: "investigating",
+            severity: "major",
+            systemIds: ["sys-1"],
+          },
+        },
         config: { message: "Looking", statusChange: "identified" } as never,
       });
       expect(result.dryRun?.payload).toMatchObject({

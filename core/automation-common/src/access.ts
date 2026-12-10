@@ -1,4 +1,4 @@
-import { defineResource } from "@checkstack/common";
+import { defineAccessRule, defineResource } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -22,3 +22,14 @@ export const automationAccess = automationResource.rules;
 export const automationResourceTypes = {
   automation: automationResource.type,
 };
+
+/**
+ * Instance-wide automation settings (how long finished runs and their
+ * artifacts are kept). A standalone rule, not team-scoped: the settings belong
+ * to no automation. Not granted by default (admins hold every rule).
+ */
+export const automationSettingsAccess = defineAccessRule(pluginMetadata, {
+  resource: "settings",
+  level: "manage",
+  description: "Change instance-wide automation settings such as run retention",
+});

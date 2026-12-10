@@ -5,6 +5,7 @@ import fs from "node:fs";
 import { adminPool, db } from "./db";
 import { ServiceRegistry } from "./services/service-registry";
 import { registerPluginSettings } from "./plugin-manager/settings-registry";
+import { eraseInit } from "./plugin-manager/types";
 import type { CoreCollectorRegistry } from "./services/collector-registry";
 import type { CoreHealthCheckRegistry } from "./services/health-check-registry";
 import type { WebSocketRouteStoreImpl } from "./services/ws-route-registry";
@@ -1414,6 +1415,10 @@ export class PluginManager {
           });
           // Shared by init and afterPluginsReady, as in the boot loader.
           const resolvedDeps: Record<string, unknown> = {};
+          const erased = eraseInit({
+            init: args.init,
+            afterPluginsReady: args.afterPluginsReady,
+          });
           let initResult: unknown;
           pendingInits.push({
             pluginId: metaPluginId,
@@ -1444,19 +1449,19 @@ export class PluginManager {
                 );
               }
               await resources.wrapInit(async () => {
-                initResult = await args.init(resolvedDeps as never);
+                initResult = await erased.init(resolvedDeps);
               })();
             },
             // A runtime install gets the same afterPluginsReady phase as a
             // boot: every other plugin is already ready, so it runs right
             // after this plugin's init, with the boot loader's context.
-            afterPluginsReady: args.afterPluginsReady
+            afterPluginsReady: erased.afterPluginsReady
               ? async () => {
                   const eventBus = await this.registry.get(
                     coreServices.eventBus,
                     { pluginId: "core" },
                   );
-                  await args.afterPluginsReady?.(
+                  await erased.afterPluginsReady?.(
                     buildAfterPluginsReadyContext({
                       resolvedDeps,
                       initResult,
@@ -1469,7 +1474,7 @@ export class PluginManager {
                           `Hook subscription failed for ${metaPluginId}:`,
                           error,
                         ),
-                    }) as never,
+                    }),
                   );
                 }
               : undefined,

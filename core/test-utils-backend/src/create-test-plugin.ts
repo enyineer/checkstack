@@ -5,6 +5,8 @@ import {
   implementContract,
   isOptionalClient,
   resolveJobNames,
+  eraseWorker,
+  type ErasedWorker,
   type BackendPlugin,
   type BackendPluginRegistry,
   type ClientsSpec,
@@ -117,7 +119,10 @@ export interface CapturedResource {
 
 /** A worker the plugin registered, with the jobs enqueued on it. */
 export interface CapturedWorker {
-  definition: WorkerDefinition<never>;
+  /** The worker's id and persisted names (its typed handler is behind `worker`). */
+  definition: Pick<WorkerDefinition<unknown>, "id" | "names" | "retries">;
+  /** The worker erased the way the host erases it: parses, then handles. */
+  worker: ErasedWorker;
   /** The persisted queue, group and job key the framework would derive. */
   names: ReturnType<typeof resolveJobNames>;
   /** Every payload `handle.enqueue(...)` received, in order. */
@@ -458,13 +463,19 @@ export function createTestPlugin({
       jobs.push(job);
     },
     registerWorker: <T,>(definition: WorkerDefinition<T>): WorkerHandle<T> => {
+      const names = resolveJobNames({
+        pluginId: metadata.pluginId,
+        id: definition.id,
+        names: definition.names,
+      });
       const captured: CapturedWorker = {
-        definition: definition as unknown as WorkerDefinition<never>,
-        names: resolveJobNames({
-          pluginId: metadata.pluginId,
+        definition: {
           id: definition.id,
           names: definition.names,
-        }),
+          retries: definition.retries,
+        },
+        worker: eraseWorker({ definition, queue: names.queue }),
+        names,
         enqueued: [],
       };
       workers.push(captured);
@@ -673,15 +684,16 @@ export function createTestPlugin({
       if (!worker) {
         throw new Error(`${metadata.pluginId} registered no worker ${id}.`);
       }
-      const handler = worker.definition.handler as (
-        data: unknown,
-        job: unknown,
-      ) => Promise<void>;
-      await handler(data, {
-        id: `job-${worker.enqueued.length}`,
-        data,
-        timestamp: new Date(),
-        attempts: 0,
+      // The same parse-then-handle the host runs: data the worker's payload
+      // schema rejects throws an UnrecoverableJobError here too.
+      await worker.worker.run({
+        job: {
+          id: `job-${worker.enqueued.length}`,
+          data,
+          timestamp: new Date(),
+          attempts: 0,
+        },
+        logger: resolveService(coreServices.logger),
       });
     },
     deleteUser: async ({ userId, tx }) => {

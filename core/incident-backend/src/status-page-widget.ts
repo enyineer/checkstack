@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
 import { collectAllPages } from "@checkstack/common";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
@@ -10,18 +11,20 @@ import {
   pluginMetadata as statusPagePluginMetadata,
   IncidentsConfigSchema,
   IncidentsDtoSchema,
-  IncidentDtoItemSchema,
+  type IncidentDtoItem,
   toPublicUpdate,
   selectEvents,
   resolveEventFeedScope,
   type InternalUpdate,
   type PublicUpdate,
 } from "@checkstack/status-page-common";
-import type {
-  WidgetResolveContext,
-  WidgetTypeDefinition,
-  StatusWidgetTypeExtensionPoint,
+import {
+  defineWidgetType,
+  type WidgetResolveContext,
+  type StatusWidgetTypeExtensionPoint,
 } from "@checkstack/status-page-backend";
+
+type WidgetConfig = z.infer<typeof IncidentsConfigSchema>;
 
 const SYSTEM_TYPE = "catalog.system";
 const GROUP_TYPE = "catalog.group";
@@ -71,10 +74,9 @@ async function envVisibleSystems(
  * Empty when nothing is bound (fail closed).
  */
 async function effectiveScope(
-  config: unknown,
+  c: WidgetConfig,
   ctx: WidgetResolveContext,
 ): Promise<Set<string>> {
-  const c = IncidentsConfigSchema.parse(config);
   if (c.systemIds.length === 0 && c.groupIds.length === 0) return new Set();
   const scope = resolveEventFeedScope({
     systemIds: c.systemIds,
@@ -130,7 +132,9 @@ async function labelsFor(
   return out;
 }
 
-const incidents: WidgetTypeDefinition = {
+const incidents = defineWidgetType({
+  // Persisted page configs reference `statuspage.incidents`.
+  idNamespace: statusPagePluginMetadata.pluginId,
   id: "incidents",
   label: "Incidents",
   // Lets a public page turn a `#` reference to an incident into a link to its
@@ -142,15 +146,13 @@ const incidents: WidgetTypeDefinition = {
   binding: "systems",
   config: new Versioned({ version: 1, schema: IncidentsConfigSchema }),
   dtoSchema: IncidentsDtoSchema,
-  boundResources: (config) => {
-    const c = IncidentsConfigSchema.parse(config);
+  boundResources: (c) => {
     return [
       ...c.systemIds.map((id) => ({ resourceType: SYSTEM_TYPE, resourceId: id })),
       ...c.groupIds.map((id) => ({ resourceType: GROUP_TYPE, resourceId: id })),
     ];
   },
-  assertBindingsReadable: async ({ userClient, config }) => {
-    const c = IncidentsConfigSchema.parse(config);
+  assertBindingsReadable: async ({ userClient, config: c }) => {
     await assertCatalogResourcesReadable({
       client: userClient.forPlugin(CatalogApi),
       systemIds: c.systemIds,
@@ -166,8 +168,7 @@ const incidents: WidgetTypeDefinition = {
   // Same effective scope WITH public display names, so the subscribe form can
   // offer a per-system scope. Applies the same public label override the widget
   // renders with, so a name here never differs from what the page shows.
-  async resolveScopedSystemsDetailed({ config, ctx }) {
-    const c = IncidentsConfigSchema.parse(config);
+  async resolveScopedSystemsDetailed({ config: c, ctx }) {
     const bound = await effectiveScope(c, ctx);
     if (bound.size === 0) return [];
     const names = await labelsFor(ctx, [...bound]);
@@ -176,14 +177,13 @@ const incidents: WidgetTypeDefinition = {
       name: c.systemLabels[id] ?? names.get(id) ?? id,
     }));
   },
-  async resolvePublic({ config, ctx }) {
-    const c = IncidentsConfigSchema.parse(config);
+  async resolvePublic({ config: c, ctx }) {
     // FAIL CLOSED with NO read when nothing is bound: never fall back to "all
     // incidents" (that would be a trusted-service read of every incident). The
     // effective scope is resolved at read time (shared with resolveScopedSystems)
     // so group members added later are included.
     const bound = await effectiveScope(c, ctx);
-    if (bound.size === 0) return IncidentsDtoSchema.parse({ incidents: [] });
+    if (bound.size === 0) return { incidents: [] };
     const inc = ctx.rpcClient.forPlugin(IncidentApi);
     const { items: all } = await collectAllPages({
       fetchPage: ({ limit, offset }) =>
@@ -238,13 +238,12 @@ const incidents: WidgetTypeDefinition = {
         updates,
       };
     });
-    return IncidentsDtoSchema.parse({ incidents: items });
+    return { incidents: items };
   },
   // Full detail for the individual incident page: the ONE incident's ALL public
   // updates (no `maxUpdates` cap) + its description. Scope-checked the same way
   // as resolvePublic; returns null for an out-of-scope / unknown id.
-  async resolveDetail({ id, config, ctx }) {
-    const c = IncidentsConfigSchema.parse(config);
+  async resolveDetail({ id, config: c, ctx }) {
     const bound = await effectiveScope(c, ctx);
     if (bound.size === 0) return null;
     const inc = ctx.rpcClient.forPlugin(IncidentApi);
@@ -264,7 +263,7 @@ const incidents: WidgetTypeDefinition = {
     const bulk = await inc.getBulkIncidentUpdates({ incidentIds: [id] });
     const updates = latestUpdates(bulk.updates?.[id] ?? []);
     const resolved = found.status === "resolved";
-    return IncidentDtoItemSchema.parse({
+    const item: IncidentDtoItem = {
       id: found.id,
       title: found.title,
       status: found.status,
@@ -277,17 +276,14 @@ const incidents: WidgetTypeDefinition = {
       ...(resolved ? { resolvedAt: iso(found.updatedAt) } : {}),
       ...(found.description ? { description: found.description } : {}),
       updates,
-    });
+    };
+    return item;
   },
-};
+});
 
 /** Register the incident-owned status-page widget under the `statuspage.*` namespace. */
 export function registerIncidentStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
-  // Persisted page configs reference `statuspage.incidents`.
-  ext.register({
-    ...incidents,
-    idNamespace: statusPagePluginMetadata.pluginId,
-  });
+  ext.register(incidents);
 }

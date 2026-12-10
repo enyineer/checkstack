@@ -28,7 +28,11 @@ import {
 import type { AutomationStore } from "../automation-store";
 import type { ChangeDeriverRegistry } from "../entity/change-derivers";
 import { ENTITY_CHANGED_HOOK } from "../entity/hook";
-import { changedToPayload, DISPATCH_QUEUE_NAME } from "./stage2-dispatch";
+import {
+  changedToPayload,
+  DISPATCH_QUEUE_NAME,
+  payloadDriftMessage,
+} from "./stage2-dispatch";
 import type { DispatchDeps } from "./types";
 
 /** Worker group for the Stage-1 claim (reactive automation engine §13.1). */
@@ -102,8 +106,18 @@ export async function routeEntityChange(args: {
   for (const eventId of eventIds) {
     const registered = deps.registries.triggers.getTrigger(eventId);
     if (!registered || registered.outcome) continue;
-    const payload = changedToPayload(changeDerivers, changed);
-    const contextKey = registered.contextKey?.(payload) ?? null;
+    const built = changedToPayload({
+      changeDerivers,
+      changed,
+      triggerId: eventId,
+    });
+    if (!built.ok) {
+      deps.logger.warn(
+        payloadDriftMessage({ triggerId: eventId, changed, reason: built.reason }),
+      );
+      continue;
+    }
+    const contextKey = registered.contextKey?.(built.payload) ?? null;
     const locks = await deps.runStore.findWaitLocksFor(eventId, contextKey);
     for (const lock of locks) {
       if (lock.kind !== "trigger") continue;

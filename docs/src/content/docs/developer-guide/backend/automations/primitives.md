@@ -69,6 +69,25 @@ The editor makes these references discoverable:
 
 Name producing steps after what they create (`open_incident`, `file_ticket`), so references read as plain language.
 
+### Consumed artifacts (`consumes`)
+
+An action that declares `consumes` (for example `incident.resolve`) receives the newest matching artifact without a template reference. Which artifacts qualify depends on the run's context key:
+
+| Run | Artifacts handed to a consuming action |
+|-----|----------------------------------------|
+| With a context key | The newest artifact of the type for that context key, from this run or an earlier run of the automation. |
+| Without a context key | Only artifacts produced earlier in THIS run. An earlier run's artifact is never handed over: with nothing to correlate on, it could belong to another system's incident. |
+
+An action that runs before any producer in a run without a context key gets nothing for that type and falls back to its own config.
+
+### Open and closed artifacts
+
+Every artifact row has a `closed_at` column, and the lookups above (earlier-run seeding and `consumes`) skip artifacts that were explicitly closed. Nothing closes an artifact yet: a type's closing rules and a step that closes an artifact are planned as the artifact lifecycle. Until then every artifact counts as open, and "the newest artifact" is simply the newest one.
+
+### Artifact retention
+
+Finished runs (`success`, `failed`, `cancelled`, `skipped`) are deleted, with their steps and artifacts, once they are older than the run retention (default 90 days, **Settings > Organization > Automations**). A pending, running or waiting run is never deleted. A run is also kept, whatever its age, while it holds the newest not-closed artifact for a context key, per action id or per artifact type, so a lifecycle automation that opens something on one event and closes it months later still finds it. See [retention and limits](/checkstack/user-guide/reference/retention-and-limits/#automation-run-retention).
+
 ## Control-flow actions
 
 ### action

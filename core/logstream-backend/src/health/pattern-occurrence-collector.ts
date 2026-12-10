@@ -37,11 +37,13 @@ import {
   MIN_WINDOW_SECONDS,
 } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata,
   LOGSTREAM_PATTERN_OPTIONS_RESOLVER,
   PATTERN_OCCURRENCE_COLLECTOR_ID,
 } from "@checkstack/logstream-common";
-import type { LogStreamHealthClient } from "./strategy";
+import {
+  logstreamTransportPlugin,
+  type LogStreamHealthClient,
+} from "./strategy";
 import type { PatternAlertCounter } from "./pattern-alerts";
 import { buildPatternOccurrence } from "./window";
 
@@ -165,7 +167,7 @@ export class PatternOccurrenceCollector
       LogStreamHealthClient,
       PatternOccurrenceConfig,
       PatternOccurrenceResultShape,
-      PatternOccurrenceAggregatedResult
+      typeof patternOccurrenceAggregatedFields
     >
 {
   id = PATTERN_OCCURRENCE_COLLECTOR_ID;
@@ -174,7 +176,7 @@ export class PatternOccurrenceCollector
     "Count occurrences of one log pattern over a window (assertable). The " +
     "pattern can be a custom one defined before it has ever occurred.";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [logstreamTransportPlugin];
   allowMultiple = true;
 
   config = new Versioned({ version: 1, schema: patternOccurrenceConfigSchema });

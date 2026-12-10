@@ -20,6 +20,61 @@ import {
 } from "@checkstack/gitops-common";
 import { buildDocumentSchema } from "./kind-schemas";
 
+/**
+ * Narrow an authored spec to the kind's spec type: true when `specSchema`
+ * accepts it. Its INPUT type is the authored shape, so a value the schema
+ * accepts IS a `TSpec`; nothing is transformed (see
+ * {@link EntityKindDefinition}).
+ */
+function conformsToSpec<TSpec>(
+  schema: z.ZodType<unknown, TSpec>,
+  value: unknown,
+): value is TSpec {
+  return schema.safeParse(value).success;
+}
+
+/**
+ * Erase a kind's spec type for the registry. The ONLY place a kind definition
+ * loses its generic: `reconcile` gets the authored spec once `specSchema` has
+ * accepted it (the sync already validated the merged schema, so this never
+ * rejects a spec the sync accepted).
+ */
+export function eraseKindDefinition<TSpec>(
+  definition: EntityKindDefinition<TSpec>,
+): EntityKindDefinition<unknown> {
+  const { reconcile, ...rest } = definition;
+  return {
+    ...rest,
+    reconcile: async ({ entity, ...params }) => {
+      const { spec } = entity;
+      if (!conformsToSpec(definition.specSchema, spec)) {
+        throw new Error(
+          `Spec of ${definition.kind} "${entity.metadata.name}" does not match its schema`,
+        );
+      }
+      return reconcile({ ...params, entity: { ...entity, spec } });
+    },
+  };
+}
+
+/**
+ * Erase an extension's spec type for the registry: `reconcile` gets the
+ * namespace's value parsed with the extension's own `specSchema`.
+ */
+export function eraseKindExtension<TExtensionSpec>(
+  definition: EntityKindExtensionDefinition<TExtensionSpec>,
+): EntityKindExtensionDefinition<unknown> {
+  const { reconcile, ...rest } = definition;
+  return {
+    ...rest,
+    reconcile: async ({ extensionSpec, ...params }) =>
+      reconcile({
+        ...params,
+        extensionSpec: definition.specSchema.parse(extensionSpec),
+      }),
+  };
+}
+
 /** Internal storage for a registered kind with its extensions. */
 interface RegisteredKind {
   definition: EntityKindDefinition<unknown> | undefined;
@@ -223,14 +278,15 @@ export function createEntityKindRegistry() {
         );
       }
 
+      const erased = eraseKindDefinition(definition);
       if (existing) {
         // Extensions were registered before the kind — attach the definition
-        existing.definition = definition as EntityKindDefinition<unknown>;
+        existing.definition = erased;
         existing.plugin = toKindPlugin(pluginMetadata);
       } else {
         kinds.set(key, {
           ...emptyRegisteredKind(),
-          definition: definition as EntityKindDefinition<unknown>,
+          definition: erased,
           plugin: toKindPlugin(pluginMetadata),
         });
       }
@@ -243,15 +299,13 @@ export function createEntityKindRegistry() {
       const key = kindKey(definition);
       const registered = kinds.get(key);
       const extensionPlugin = toKindPlugin(pluginMetadata);
+      const erased = eraseKindExtension(definition);
 
       if (!registered) {
         // Allow registering extensions before the kind itself.
         // The kind might be registered by a plugin that loads later.
         const placeholder = emptyRegisteredKind();
-        placeholder.extensions.set(
-          definition.namespace,
-          definition as EntityKindExtensionDefinition<unknown>,
-        );
+        placeholder.extensions.set(definition.namespace, erased);
         if (extensionPlugin) {
           placeholder.extensionPlugins.set(definition.namespace, extensionPlugin);
         }
@@ -265,10 +319,7 @@ export function createEntityKindRegistry() {
         );
       }
 
-      registered.extensions.set(
-        definition.namespace,
-        definition as EntityKindExtensionDefinition<unknown>,
-      );
+      registered.extensions.set(definition.namespace, erased);
       if (extensionPlugin) {
         registered.extensionPlugins.set(definition.namespace, extensionPlugin);
       }
@@ -316,18 +367,22 @@ export function createEntityKindRegistry() {
         );
       }
 
-      // Start with the base spec schema
-      let merged = registered.definition
-        .specSchema as z.ZodObject<z.ZodRawShape>;
-
-      // Merge each extension's schema under its namespace key
-      for (const [namespace, ext] of registered.extensions) {
-        merged = merged.extend({
-          [namespace]: ext.specSchema,
-        }) as z.ZodObject<z.ZodRawShape>;
+      // Start with the base spec schema (kinds with extensions use an object
+      // schema; the extensions merge in under their namespace keys).
+      const base = registered.definition.specSchema;
+      if (registered.extensions.size === 0) return base;
+      if (!(base instanceof z.ZodObject)) {
+        throw new TypeError(
+          `Cannot build merged schema: kind "${params.kind}" (${params.apiVersion}) has a non-object spec schema`,
+        );
       }
-
-      return merged;
+      const extensionShape: z.ZodRawShape = Object.fromEntries(
+        [...registered.extensions].map(([namespace, ext]) => [
+          namespace,
+          ext.specSchema,
+        ]),
+      );
+      return base.extend(extensionShape);
     },
 
     getKinds() {

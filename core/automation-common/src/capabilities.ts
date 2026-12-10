@@ -1,7 +1,7 @@
 import { defineCapabilities } from "@checkstack/common";
 import { integrationCapabilities } from "@checkstack/integration-common";
 
-import { automationAccess } from "./access";
+import { automationAccess, automationSettingsAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -33,5 +33,12 @@ export const automationCapabilities = defineCapabilities(pluginMetadata, {
     level: "edit",
     rules: [automationAccess.manage],
     requires: ["run", integrationCapabilities.view.ref],
+  },
+  manageSettings: {
+    title: "Manage automation settings",
+    description:
+      "Change instance-wide automation settings, such as how long finished runs and their artifacts are kept.",
+    level: "admin",
+    rules: [automationSettingsAccess],
   },
 });

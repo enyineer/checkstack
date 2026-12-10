@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import type {
+  EntityChangeOf,
   EntityChanged,
   EntityHandle,
   MutateInput,
@@ -50,6 +51,18 @@ function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
     changedFields: ["status", "healthyChecks"],
     actor: SYSTEM_ACTOR,
     occurredAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+/** A typed `health` change (the shape `healthChangeToPayload` receives). */
+function healthChange(
+  overrides: Partial<EntityChangeOf<HealthEntityState>> = {},
+): EntityChangeOf<HealthEntityState> {
+  return {
+    ...change(),
+    prev: { status: "healthy", healthyChecks: 2, totalChecks: 2 },
+    next: { status: "unhealthy", healthyChecks: 0, totalChecks: 2 },
     ...overrides,
   };
 }
@@ -125,7 +138,7 @@ describe("deriveHealthTriggerEvents", () => {
 
 describe("healthChangeToPayload — payloadSchema parity", () => {
   it("a degradation payload validates against the degraded trigger's payloadSchema", () => {
-    const payload = healthChangeToPayload(change());
+    const payload = healthChangeToPayload(healthChange());
     const parsed = systemDegradedTrigger.payloadSchema.parse(payload);
     expect(parsed.systemId).toBe("sys-1");
     expect(parsed.previousStatus).toBe("healthy");
@@ -137,7 +150,7 @@ describe("healthChangeToPayload — payloadSchema parity", () => {
 
   it("a recovery payload validates against the healthy trigger's payloadSchema", () => {
     const payload = healthChangeToPayload(
-      change({
+      healthChange({
         prev: { status: "unhealthy", healthyChecks: 0, totalChecks: 2 },
         next: { status: "healthy", healthyChecks: 2, totalChecks: 2 },
       }),
@@ -150,7 +163,7 @@ describe("healthChangeToPayload — payloadSchema parity", () => {
   });
 
   it("any transition payload validates against the health_changed trigger's payloadSchema", () => {
-    const payload = healthChangeToPayload(change());
+    const payload = healthChangeToPayload(healthChange());
     const parsed = systemHealthChangedTrigger.payloadSchema.parse(payload);
     expect(parsed.systemId).toBe("sys-1");
     expect(parsed.previousStatus).toBe("healthy");
@@ -931,7 +944,7 @@ describe("computeHealthEntityState — environment-aware", () => {
 describe("healthChangeToPayload — env-qualified id", () => {
   it("sets payload.environmentId for a PER-ENV change and validates against the schema", () => {
     const payload = healthChangeToPayload(
-      change({ id: encodeHealthEntityId({ systemId: "sys-1", environmentId: "prod" }) }),
+      healthChange({ id: encodeHealthEntityId({ systemId: "sys-1", environmentId: "prod" }) }),
     );
     const parsed = systemDegradedTrigger.payloadSchema.parse(payload);
     // systemId is the bare systemId portion; environmentId is the env.
@@ -940,7 +953,7 @@ describe("healthChangeToPayload — env-qualified id", () => {
   });
 
   it("OMITS environmentId for the system ROLLUP change (back-compat: bare systemId)", () => {
-    const payload = healthChangeToPayload(change({ id: "sys-1" }));
+    const payload = healthChangeToPayload(healthChange({ id: "sys-1" }));
     const parsed = systemHealthChangedTrigger.payloadSchema.parse(payload);
     expect(parsed.systemId).toBe("sys-1");
     // Absent for the rollup — existing system-level automations are unaffected.

@@ -14,7 +14,6 @@ import {
   integrationProviderExtensionPoint,
   connectionStoreRef,
 } from "@checkstack/integration-backend";
-import type { IntegrationProvider } from "@checkstack/integration-backend";
 import type { OpenAiCompatibleConnection } from "@checkstack/ai-common";
 import {
   aiToolExtensionPoint,
@@ -356,7 +355,7 @@ export default createBackendPlugin({
         integrationExt.register(
           createOpenAiCompatibleProvider({
             skillResolver,
-          }) as IntegrationProvider<unknown>,
+          }),
         );
 
         // Expose the AI introspection + propose/apply + conversation contract.

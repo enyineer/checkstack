@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   CHECKSTACK_API_VERSION,
+  readLenient,
+  readLenientArray,
   type EntityKindExtensionDefinition,
   type EntityKindRegistry,
   type ReconcileContext,
@@ -56,6 +58,10 @@ type SystemDependenciesExtension = z.infer<
   typeof systemDependenciesExtensionSchema
 >;
 
+const dependencyTargetNameSchema = z.object({
+  targetRef: z.object({ name: z.string() }),
+});
+
 const edgeKey = (sourceId: string, targetId: string) =>
   `${sourceId}->${targetId}`;
 
@@ -71,17 +77,22 @@ export function buildSystemDependenciesExtension(
 
     // A system cannot depend on itself; catch it before the sync does.
     validate: ({ entity, extensionSpec }) =>
-      (Array.isArray(extensionSpec) ? extensionSpec : []).flatMap((entry, index) =>
-        entry.targetRef.name === entity.metadata.name
+      // May run on a spec the schema rejected: read each entry leniently.
+      readLenientArray(extensionSpec).flatMap((value, index) => {
+        const targetName = readLenient({
+          schema: dependencyTargetNameSchema,
+          value,
+        })?.targetRef.name;
+        return targetName === entity.metadata.name
           ? [
               {
                 path: `[${index}].targetRef.name`,
-                message: `A system cannot depend on itself ("${entry.targetRef.name}").`,
+                message: `A system cannot depend on itself ("${targetName}").`,
                 fix: "Point targetRef at the upstream system this one depends on.",
               },
             ]
-          : [],
-      ),
+          : [];
+      }),
 
     reconcile: async ({
       extensionSpec,

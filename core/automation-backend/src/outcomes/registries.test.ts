@@ -6,6 +6,7 @@ import { createOutcomeRegistry } from "./outcome-registry";
 import { createTargetProviderRegistry } from "./target-registry";
 import { createFakeProvider } from "./fake-target-providers";
 import type { StateOutcomeSpec } from "./outcome-types";
+import { entityKind } from "@checkstack/common";
 
 const healthPlugin = definePluginMetadata({ pluginId: "healthcheck" });
 const otherPlugin = definePluginMetadata({ pluginId: "other" });
@@ -18,7 +19,7 @@ const unhealthy = (
   domain: "health",
   label: "System becomes unhealthy",
   conditionLabel: "System is unhealthy",
-  entityKind: "health",
+  entityKind: entityKind("health"),
   targetDimensions: ["systems", "groups", "environments", "teams"],
   params: new Versioned({
     version: 1,
@@ -112,7 +113,7 @@ describe("outcome registry", () => {
     const registry = createOutcomeRegistry();
     registry.register(unhealthy(), healthPlugin);
     registry.register(
-      unhealthy({ id: "anomaly_detected", entityKind: "anomaly" }),
+      unhealthy({ id: "anomaly_detected", entityKind: entityKind("anomaly") }),
       otherPlugin,
     );
     const { dropped } = registry.validate({ knownEntityKinds: ["health"] });

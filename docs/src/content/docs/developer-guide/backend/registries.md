@@ -12,10 +12,10 @@ Every registry that plugins contribute to takes the same definition shape, every
 | Health-check strategies | `healthcheck.strategy` | `HealthCheckStrategy` |
 | Health-check collectors | `healthcheck.collector` | `CollectorStrategy` |
 | Notification strategies | `notification.strategy` | `NotificationStrategy` |
-| Automation actions | `automation.action` | `ActionDefinition` |
-| Automation triggers | `automation.trigger` | `TriggerDefinition` |
+| Automation actions | `automation.action` | `ActionDefinition` (built with `defineAction`) |
+| Automation triggers | `automation.trigger` | `TriggerDefinition` (built with `defineTrigger`) |
 | Telemetry sources | `telemetry.source` | `TelemetrySourceTypeDefinition` |
-| Status-page widgets | `statuspage.widgetType` | `WidgetTypeDefinition` |
+| Status-page widgets | `statuspage.widgetType` | `WidgetTypeRegistration` (built with `defineWidgetType`) |
 | Dashboard blocks | `dashboards.block` | a data source spec or widget spec plus an optional `snapshot` reader |
 | Integration providers | `integration.provider` | `IntegrationProvider` |
 | Auth strategies | `auth.strategy` | `AuthStrategy` |

@@ -1,4 +1,10 @@
-import type { Queue, QueueJob } from "@checkstack/queue-api";
+import { z } from "zod";
+import { extractErrorMessage } from "@checkstack/common";
+import {
+  UnrecoverableJobError,
+  type Queue,
+  type QueueJob,
+} from "@checkstack/queue-api";
 import type { Logger } from "./types";
 
 /**
@@ -75,9 +81,24 @@ export interface WorkerSpec {
   names?: Pick<JobNames, "queue" | "group">;
 }
 
-/** A queue worker: processes jobs somebody enqueues, once per job cluster-wide. */
+/**
+ * A queue worker: processes jobs somebody enqueues, once per job cluster-wide.
+ *
+ * `payload` is REQUIRED: queue data is persisted (Redis) and crosses pods and
+ * releases, so a job can reach a handler that was deployed after it was
+ * enqueued. The framework parses every job with `payload` before `handler`
+ * runs, and `T` is inferred from it, so the handler's data type and the
+ * runtime check cannot drift. A job whose data does not parse is logged (worker
+ * id, queue, job id, issues) and moved to `failed` without retries.
+ *
+ * Keep the schema accepting every shape an older release may still have
+ * queued (an added field is `.optional()` or has a `.default()`), or a deploy
+ * strands the jobs already in the queue.
+ */
 export interface WorkerDefinition<T> extends WorkerSpec {
-  /** Process one job. */
+  /** Zod schema of the job data; the handler's `data` type is inferred from it. */
+  payload: z.ZodType<T>;
+  /** Process one job, with data already parsed by `payload`. */
   handler: (data: T, job: QueueJob<T>) => Promise<void>;
 }
 
@@ -128,11 +149,13 @@ export function resolveJobNames({
 
 /**
  * The payload a scheduled job is stored with: its id, the dispatch key when
- * several jobs share one queue.
+ * several jobs share one queue. A schedule written before the dispatch key
+ * existed carries `{}`, so `job` is optional on read.
  */
-export interface JobPayload {
-  job: string;
-}
+export const JobPayloadSchema = z.object({ job: z.string().optional() });
+
+/** What `registerJob` stores with a schedule (always with the dispatch key). */
+export type JobPayload = Required<z.infer<typeof JobPayloadSchema>>;
 
 /**
  * The shape of `env.registerWorker`, for code that registers a worker but is
@@ -141,3 +164,59 @@ export interface JobPayload {
 export type WorkerRegistrar = <T>(
   worker: WorkerDefinition<T>,
 ) => WorkerHandle<T>;
+
+/**
+ * A registered worker with its payload type erased, for a registry that holds
+ * workers of many payload types. `run` closes over the typed definition: it
+ * parses the persisted job data with the worker's `payload` schema and only
+ * then calls the typed handler, so erasing `T` here loses no check.
+ */
+export interface ErasedWorker {
+  id: string;
+  run: (args: { job: QueueJob<unknown>; logger: Logger }) => Promise<void>;
+}
+
+/**
+ * Erase a typed worker definition into an {@link ErasedWorker}: the ONE place
+ * a worker's `T` is dropped. Every job is parsed with `definition.payload`
+ * first; data that does not parse (a shape no release of this worker accepts)
+ * is logged with the worker, queue and job id and thrown as an
+ * `UnrecoverableJobError`, so the queue moves it to `failed` instead of
+ * retrying a job that can never succeed. A failing handler is logged and
+ * rethrown so the queue can retry it.
+ */
+export function eraseWorker<T>({
+  definition,
+  queue,
+}: {
+  definition: WorkerDefinition<T>;
+  /** The resolved queue name, for the log line. */
+  queue: string;
+}): ErasedWorker {
+  return {
+    id: definition.id,
+    run: async ({ job, logger }) => {
+      const parsed = definition.payload.safeParse(job.data);
+      if (!parsed.success) {
+        const issues = parsed.error.issues
+          .map(
+            (issue) =>
+              `${issue.path.length > 0 ? issue.path.join(".") : "(root)"}: ${issue.message}`,
+          )
+          .join("; ");
+        const message = `Worker '${definition.id}' (queue '${queue}') received job '${job.id}' whose data does not match its payload schema; moved to failed without retry. Issues: ${issues}`;
+        logger.error(message);
+        throw new UnrecoverableJobError(message, { cause: parsed.error });
+      }
+      try {
+        await definition.handler(parsed.data, { ...job, data: parsed.data });
+      } catch (error) {
+        logger.error(
+          `Worker '${definition.id}' failed: ${extractErrorMessage(error)}`,
+          error,
+        );
+        throw error;
+      }
+    },
+  };
+}

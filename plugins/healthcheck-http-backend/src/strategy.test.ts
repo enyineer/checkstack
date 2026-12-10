@@ -19,9 +19,7 @@ describe("HttpHealthCheckStrategy", () => {
   // Inject a deterministic DNS resolver so the in-process SSRF guard does not
   // depend on real network DNS in unit tests. By default every host resolves
   // to a public IP (allowed); specific tests override with their own resolver.
-  const publicLookup = async () => [
-    { address: "93.184.216.34", family: 4 },
-  ];
+  const publicLookup = async () => [{ address: "93.184.216.34", family: 4 }];
   const strategy = new HttpHealthCheckStrategy(publicLookup);
 
   // A real local server backs the `client.exec` behaviour tests. The request is
@@ -177,7 +175,8 @@ describe("HttpHealthCheckStrategy", () => {
       // its holder. wait + transfer come from the fetch (always present); dns
       // is measured at the resolve step; connect/tls are best-effort.
       const timings = connectedClient.timings;
-      if (!timings) throw new Error("expected the HTTP client to surface timings");
+      if (!timings)
+        throw new Error("expected the HTTP client to surface timings");
       expect(timings.waitMs).toBeGreaterThanOrEqual(0);
       expect(timings.transferMs).toBeGreaterThanOrEqual(0);
       expect(timings.dnsMs).toBeGreaterThanOrEqual(0);
@@ -196,7 +195,8 @@ describe("HttpHealthCheckStrategy", () => {
       });
 
       const timings = connectedClient.timings;
-      if (!timings) throw new Error("expected the HTTP client to surface timings");
+      if (!timings)
+        throw new Error("expected the HTTP client to surface timings");
       // The 300ms server delay must surface as wait time (the bug was the
       // dominant phase vanishing, leaving only a sub-ms transfer).
       expect(timings.waitMs).toBeGreaterThanOrEqual(250);
@@ -649,8 +649,13 @@ describe("HttpHealthCheckStrategy", () => {
           ? [{ address: "169.254.169.254", family: 4 }]
           : [{ address: "127.0.0.1", family: 4 }],
       );
-      const redirectUrl = ({ to, status = 302 }: { to: string; status?: number }) =>
-        localUrl(`/redirect?status=${status}&to=${encodeURIComponent(to)}`);
+      const redirectUrl = ({
+        to,
+        status = 302,
+      }: {
+        to: string;
+        status?: number;
+      }) => localUrl(`/redirect?status=${status}&to=${encodeURIComponent(to)}`);
 
       async function execRedirect({
         url,
@@ -661,16 +666,25 @@ describe("HttpHealthCheckStrategy", () => {
         method?: "GET" | "POST" | "HEAD";
         body?: string;
       }) {
-        const connected = await redirectStrategy.createClient({ timeout: 5000 });
+        const connected = await redirectStrategy.createClient({
+          timeout: 5000,
+        });
         try {
-          return await connected.client.exec({ url, method, body, timeout: 5000 });
+          return await connected.client.exec({
+            url,
+            method,
+            body,
+            timeout: 5000,
+          });
         } finally {
           connected.close();
         }
       }
 
       it("still follows a redirect to an allowed host", async () => {
-        const result = await execRedirect({ url: redirectUrl({ to: "/text" }) });
+        const result = await execRedirect({
+          url: redirectUrl({ to: "/text" }),
+        });
         expect(result.statusCode).toBe(200);
         expect(result.body).toBe("Hello World");
       });
@@ -678,7 +692,9 @@ describe("HttpHealthCheckStrategy", () => {
       it("refuses a redirect to the cloud-metadata IP literal", async () => {
         await expect(
           execRedirect({
-            url: redirectUrl({ to: "http://169.254.169.254/latest/meta-data/" }),
+            url: redirectUrl({
+              to: "http://169.254.169.254/latest/meta-data/",
+            }),
           }),
         ).rejects.toThrow(/denied egress range/);
       });
@@ -694,7 +710,9 @@ describe("HttpHealthCheckStrategy", () => {
       it("refuses a redirect to a name that resolves to the metadata IP", async () => {
         await expect(
           execRedirect({
-            url: redirectUrl({ to: "http://metadata.evil.test/latest/meta-data/" }),
+            url: redirectUrl({
+              to: "http://metadata.evil.test/latest/meta-data/",
+            }),
           }),
         ).rejects.toThrow(/denied egress range/);
       });
@@ -705,7 +723,10 @@ describe("HttpHealthCheckStrategy", () => {
           method: "POST",
           body: "payload",
         });
-        const echoed = JSON.parse(result.body) as { method: string; body: string };
+        const echoed = JSON.parse(result.body) as {
+          method: string;
+          body: string;
+        };
         expect(echoed.method).toBe("GET");
         expect(echoed.body).toBe("");
       });
@@ -716,7 +737,10 @@ describe("HttpHealthCheckStrategy", () => {
           method: "POST",
           body: "payload",
         });
-        const echoed = JSON.parse(result.body) as { method: string; body: string };
+        const echoed = JSON.parse(result.body) as {
+          method: string;
+          body: string;
+        };
         expect(echoed).toMatchObject({ method: "POST", body: "payload" });
       });
 
@@ -826,13 +850,11 @@ describe("HttpHealthCheckStrategy", () => {
     const shape = () => {
       // `httpHealthCheckConfigSchema` is a ZodEffects (it has a superRefine),
       // so reach the inner object to read per-field metadata.
-      const inner = (
-        httpHealthCheckConfigSchema as unknown as {
-          innerType?: () => { shape: Record<string, unknown> };
-          def?: { schema?: { shape: Record<string, unknown> } };
-          shape?: Record<string, unknown>;
-        }
-      );
+      const inner = httpHealthCheckConfigSchema as unknown as {
+        innerType?: () => { shape: Record<string, unknown> };
+        def?: { schema?: { shape: Record<string, unknown> } };
+        shape?: Record<string, unknown>;
+      };
       return (
         inner.def?.schema?.shape ??
         inner.innerType?.().shape ??

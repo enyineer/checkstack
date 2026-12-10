@@ -18,8 +18,10 @@ import {
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { TcpTransportClient } from "./transport-client";
+import {
+  tcpTransportPlugin,
+  type TcpTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -119,13 +121,13 @@ export class BannerCollector implements CollectorStrategy<
   TcpTransportClient,
   BannerConfig,
   BannerResult,
-  BannerAggregatedResult
+  typeof bannerAggregatedFields
 > {
   id = "banner";
   label = "TCP banner";
   description = "Read the initial banner/greeting from the server";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [tcpTransportPlugin];
 
   allowMultiple = false;
 

@@ -7,6 +7,10 @@ import {
   TargetSchema,
   TriggerBehaviorSchema,
 } from "./target-schema";
+import {
+  RunSubjectSchema,
+  TriggerSubjectProvisionSchema,
+} from "./run-subject";
 
 /**
  * Schemas for the Automation platform.
@@ -293,6 +297,21 @@ export const StateConditionSchema = z.object({
 export type StateCondition = z.infer<typeof StateConditionSchema>;
 
 /**
+ * What an outcome condition on this run's system (`target: { subject: true }`)
+ * does when the run is about no system (an empty subject): `fail` (default,
+ * the condition is false), `pass` (the condition is true) or `stop` (the run
+ * stops without error). Applies to the outcome condition itself, before any
+ * surrounding `not`.
+ */
+export const IfNoSubjectSchema = z
+  .enum(["pass", "fail", "stop"])
+  .describe(
+    "Only for target subject: true. When the run is about no system: fail (default) makes the condition false, pass makes it true, stop ends the run without error. Applies before any surrounding not.",
+  );
+
+export type IfNoSubject = z.infer<typeof IfNoSubjectSchema>;
+
+/**
  * `outcome` - an outcome condition over a target. True when the registered
  * outcome `id` holds for `any` (default) or `all` of the readable systems the
  * `target` resolves to, optionally for at least `for`. `config` carries the
@@ -314,6 +333,7 @@ export const OutcomeConditionSchema = z.object({
     for: DurationSchema.optional().describe(
       "Optional minimum time the outcome must have held. Only for outcomes that know since when they hold.",
     ),
+    ifNoSubject: IfNoSubjectSchema.optional(),
   }),
 });
 
@@ -423,7 +443,8 @@ export type ActionInput =
   | StopInput
   | WaitForTriggerInput
   | WaitUntilInput
-  | SequenceInput;
+  | SequenceInput
+  | SetSubjectInput;
 
 export interface ChooseInput {
   id?: string;
@@ -486,6 +507,14 @@ export interface StopInput {
   enabled?: boolean;
   continue_on_error?: boolean;
   stop: { reason?: string; error?: boolean };
+}
+
+export interface SetSubjectInput {
+  id?: string;
+  description?: string;
+  enabled?: boolean;
+  continue_on_error?: boolean;
+  set_subject: SetSubjectConfig;
 }
 
 export interface WaitForTriggerInput {
@@ -638,6 +667,50 @@ export const StopActionSchema = z.object({
 });
 
 /**
+ * 12. Set subject - change which systems the run is about ("This run's
+ * system"). Either `from`: a template naming an artifact
+ * (`{{ artifacts.<actionId>.<name> }}`), whose `catalog.system` entity refs
+ * (read through the artifact type's schema) become the subject; or
+ * `systems`: a list of system ids or templates. `mode: add` widens the
+ * current subject instead of replacing it. A typical use: a run started by
+ * a Jira issue becomes about the systems of the incident it mirrors. The
+ * change is recorded in the run's trace (the step's result) and stored with
+ * the run.
+ */
+export const SetSubjectConfigSchema = z
+  .object({
+    from: z
+      .string()
+      .min(1)
+      .max(EXPRESSION_MAX)
+      .optional()
+      .describe(
+        "Template naming an artifact, e.g. {{ artifacts.open_incident.incident }}. The systems its schema marks as system references become the subject.",
+      ),
+    systems: z
+      .array(z.string().min(1).max(EXPRESSION_MAX))
+      .max(LIST_MAX)
+      .optional()
+      .describe(
+        "System ids, or templates rendering to a system id or a list of ids, e.g. {{ trigger.payload.systemIds }}.",
+      ),
+    mode: z
+      .enum(["replace", "add"])
+      .default("replace")
+      .describe("replace (default) sets the subject; add widens the current subject."),
+  })
+  .refine((config) => (config.from === undefined) !== (config.systems === undefined), {
+    message: "set_subject needs exactly one of from (an artifact) or systems (a list of system ids)",
+  });
+
+export type SetSubjectConfig = z.input<typeof SetSubjectConfigSchema>;
+
+export const SetSubjectActionSchema = z.object({
+  ...ActionBase,
+  set_subject: SetSubjectConfigSchema,
+});
+
+/**
  * 10. Sequence — wrap an ordered list of actions as a single action.
  *
  * Mirrors HA's `sequence:` wrapping. Primary use case: providing a
@@ -728,6 +801,7 @@ export const ActionSchema: z.ZodType<ActionInput> = z.lazy(() =>
     WaitForTriggerActionSchema,
     WaitUntilActionSchema,
     SequenceActionSchema,
+    SetSubjectActionSchema,
   ]),
 );
 
@@ -927,6 +1001,11 @@ export const AutomationRunSchema = z.object({
     .string()
     .nullable()
     .describe("Durable key linking this run to a domain entity (e.g. incidentId)"),
+  subject: RunSubjectSchema.nullable()
+    .optional()
+    .describe(
+      "The systems this run is about (\"This run's system\"), resolved when the run started. Null for runs from before subjects existed.",
+    ),
   status: RunStatusSchema,
   errorMessage: z.string().optional(),
   startedAt: z.coerce.date(),
@@ -1284,6 +1363,7 @@ export const TriggerInfoSchema = z.object({
   outcome: TriggerOutcomeInfoSchema.optional().describe(
     "Present when the trigger is an outcome (a purpose-specific trigger over a target of systems).",
   ),
+  providesSubject: TriggerSubjectProvisionSchema.optional(),
 });
 
 export type TriggerInfo = z.infer<typeof TriggerInfoSchema>;

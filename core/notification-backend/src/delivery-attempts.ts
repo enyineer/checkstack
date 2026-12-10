@@ -2,7 +2,7 @@ import { extractErrorMessage } from "@checkstack/common";
 import type {
   Logger,
   NotificationDeliveryResult,
-  NotificationSendContext,
+  ErasedNotificationSendContext,
   SafeDatabase,
 } from "@checkstack/backend-api";
 import * as schema from "./schema";
@@ -85,7 +85,7 @@ export const recordDeliveryAttempt = async ({
 export interface SendableStrategy {
   qualifiedId: string;
   send: (
-    context: NotificationSendContext<unknown, unknown, unknown>,
+    context: ErasedNotificationSendContext,
   ) => Promise<NotificationDeliveryResult>;
 }
 
@@ -95,7 +95,7 @@ export interface SendableStrategy {
  */
 export type DispatchTarget =
   | {
-      sendContext: NotificationSendContext<unknown, unknown, unknown>;
+      sendContext: ErasedNotificationSendContext;
       send?: never;
     }
   | { send: () => Promise<NotificationDeliveryResult>; sendContext?: never };

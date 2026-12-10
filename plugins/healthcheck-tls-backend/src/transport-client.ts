@@ -1,4 +1,5 @@
-import type { TransportClient } from "@checkstack/common";
+import { defineTransportPlugin, type TransportClient } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * TLS inspection request.
@@ -32,3 +33,11 @@ export type TlsTransportClient = TransportClient<
   TlsInspectRequest,
   TlsCertificateInfo
 >;
+
+/**
+ * The TLS strategy plugin, typed by its transport client. Collectors list
+ * it in `supportedPlugins`; the strategy declares it as its `transport`.
+ */
+export const tlsTransportPlugin = defineTransportPlugin<TlsTransportClient>({
+  pluginMetadata,
+});

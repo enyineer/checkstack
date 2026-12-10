@@ -73,7 +73,8 @@ const sloSpecSchema = z.object({
     .describe("When the SLO warns about spending its error budget."),
 });
 
-type SloSpec = z.infer<typeof sloSpecSchema>;
+/** The SLO spec as authored (defaults not yet applied). */
+type SloSpecInput = z.input<typeof sloSpecSchema>;
 
 // ─── Kind builder ───────────────────────────────────────────────────────────
 
@@ -100,26 +101,17 @@ const resolveRequiredRef = async ({
 
 export function buildSloKind(
   deps: SloGitOpsKindsDeps,
-): EntityKindDefinition<SloSpec> {
+): EntityKindDefinition<SloSpecInput> {
   return {
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "SLO",
     specSchema: sloSpecSchema,
     docs: sloKindDocs,
 
-    reconcile: async ({
-      entity,
-      existingEntityId,
-      context,
-    }: {
-      entity: {
-        metadata: { name: string; title?: string; description?: string };
-        spec: SloSpec;
-      };
-      existingEntityId?: string;
-      context: ReconcileContext;
-    }) => {
-      const { spec } = entity;
+    reconcile: async ({ entity, existingEntityId, context }) => {
+      // The spec arrives as authored; parse it so partial burn-rate thresholds
+      // get their defaults instead of reaching the service half-filled.
+      const spec = sloSpecSchema.parse(entity.spec);
       const service = deps.getService();
 
       const systemId = await resolveRequiredRef({

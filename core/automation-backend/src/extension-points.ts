@@ -8,9 +8,9 @@ import type {
 } from "@checkstack/automation-common";
 import type { Filter } from "@checkstack/template-engine";
 import type {
-  ActionDefinition,
   ArtifactTypeDefinition,
-  TriggerDefinition,
+  DefinedAction,
+  DefinedTrigger,
 } from "./action-types";
 import type { ActionRegistry } from "./action-registry";
 import type { ArtifactTypeRegistry } from "./artifact-type-registry";
@@ -19,10 +19,9 @@ import type { ArtifactStore } from "./artifact-store";
 import type { AutomationTriggerConfigReader } from "./trigger-config-reader";
 import type {
   AutomationTargetProvider,
-  OutcomeEntityState,
-  OutcomeSpec,
 } from "./outcomes/outcome-types";
 import type { OutcomeRegistry } from "./outcomes/outcome-registry";
+import type { DefinedOutcome } from "./outcomes/define-outcome";
 import type { TargetProviderRegistry } from "./outcomes/target-registry";
 
 /**
@@ -30,9 +29,8 @@ import type { TargetProviderRegistry } from "./outcomes/target-registry";
  * fire automations when their underlying event arrives.
  */
 export interface AutomationTriggerExtensionPoint {
-  register<TPayload, TConfig = void>(
-    definition: TriggerDefinition<TPayload, TConfig>,
-  ): void;
+  /** Register a trigger built with `defineTrigger`. */
+  register(definition: DefinedTrigger): void;
 }
 
 /**
@@ -49,9 +47,8 @@ export const automationTriggerExtensionPoint =
  * automation editor exposes to operators.
  */
 export interface AutomationActionExtensionPoint {
-  register<TConfig, TArtifact = unknown>(
-    definition: ActionDefinition<TConfig, TArtifact>,
-  ): void;
+  /** Register an action built with `defineAction`. */
+  register(definition: DefinedAction): void;
 }
 
 /**
@@ -149,9 +146,8 @@ export const automationTemplateExtensionPoint =
  * plugin's id and are persisted (rename = alias, never delete).
  */
 export interface AutomationOutcomeExtensionPoint {
-  register<TState extends OutcomeEntityState, TParams>(
-    spec: OutcomeSpec<TState, TParams>,
-  ): void;
+  /** Register an outcome built with `defineOutcome`. */
+  register(outcome: DefinedOutcome): void;
 }
 
 /** Register an outcome trigger / condition over a target of systems. */

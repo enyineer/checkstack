@@ -9,24 +9,31 @@ A plugin contributes to the automation platform by registering definitions into 
 
 A trigger is hook-backed (subscribes to one of your plugin's hooks) or setup-backed (manages its own emission, e.g. a cron schedule). Declare a `contextKey` extractor so the engine can scope artifact lookups and `wait_for_trigger` matches. A trigger that needs per-automation configuration declares a versioned `config` - exactly like an action's `config` (see [Registering an action](#registering-an-action)).
 
+Declare every trigger with `defineTrigger`. It infers the payload type from `payloadSchema` and the config type from `config`, types every callback (`contextKey`, `evaluateConfig`, `projectPayload`, `setup`'s `fire`) from them, and requires the `hook` to emit that same payload type. The registry only accepts what `defineTrigger` returns, so a plain object or a cast does not compile.
+
 ```ts
-import { automationTriggerExtensionPoint } from "@checkstack/automation-backend";
+import {
+  automationTriggerExtensionPoint,
+  defineTrigger,
+} from "@checkstack/automation-backend";
 import { Versioned } from "@checkstack/backend-api";
 import { z } from "zod";
 
 const triggers = env.getExtensionPoint(automationTriggerExtensionPoint);
 triggers.register(
-  {
+  defineTrigger({
     id: "incident_created",
     label: "Incident created",
     category: "Incidents",
     payloadSchema: z.object({ incidentId: z.string(), severity: z.string() }),
-    hook: incidentHooks.incidentCreated, // hook-backed
-    contextKey: (p) => p.incidentId,
-  },
+    hook: incidentHooks.incidentCreated, // must emit { incidentId, severity }
+    contextKey: (p) => p.incidentId, // p is typed from payloadSchema
+  }),
   pluginMetadata,
 );
 ```
+
+Use one zod schema for both the hook payload and `payloadSchema` where you can (`defineHook({ id, payload: payloadSchema })`), so the two cannot drift. A setup-backed trigger's stored per-automation config is parsed with its `config` schema before `setup` sees it; an invalid stored config is logged and that automation's subscription is skipped.
 
 ### Structured config gates (`evaluateConfig`)
 
@@ -34,7 +41,7 @@ A hook-backed trigger can carry an optional `evaluateConfig(payload, config)` pr
 
 ```ts
 triggers.register(
-  {
+  defineTrigger({
     id: "numeric_state",
     label: "Numeric threshold",
     payloadSchema: numericStatePayloadSchema,
@@ -46,7 +53,7 @@ triggers.register(
     contextKey: (p) => p.systemId,
     evaluateConfig: (payload, config) =>
       extractField(payload, config.field) > (config.above ?? Infinity),
-  },
+  }),
   pluginMetadata,
 );
 ```
@@ -57,7 +64,7 @@ A hook-backed trigger can also declare `projectPayload(payload, config)`. It run
 
 ```ts
 triggers.register(
-  {
+  defineTrigger({
     id: "issue_lifecycle",
     label: "Jira issue lifecycle",
     payloadSchema: issueLifecyclePayloadSchema, // adds `lifecycle`
@@ -66,7 +73,7 @@ triggers.register(
     contextKey: (p) => p.contextKey,
     evaluateConfig: (p, config) => issueLifecyclePhase(p, config) !== undefined,
     projectPayload: (p, config) => ({ ...p, lifecycle: issueLifecyclePhase(p, config) }),
-  },
+  }),
   pluginMetadata,
 );
 ```
@@ -119,7 +126,7 @@ A trigger whose config picks a connection and cascading provider options (a proj
 
 ```ts
 triggers.register(
-  {
+  defineTrigger({
     id: "issue_created",
     label: "Jira issue created",
     payloadSchema: issueChangedPayloadSchema,
@@ -128,7 +135,7 @@ triggers.register(
     contextKey: (p) => p.contextKey,
     connectionProviderId: "integration-jira.jira",
     evaluateConfig: isIssueCreated,
-  },
+  }),
   pluginMetadata,
 );
 ```
@@ -153,6 +160,8 @@ The Jira issue-lifecycle triggers combine both: a cluster-wide recurring queue j
 
 An action declares a versioned config schema and an `execute`. It may `produces` one artifact type and `consumes` several. `config` arrives already template-rendered; `consumedArtifacts` is the resolved upstream artifacts keyed by their local id.
 
+Declare every action with `defineAction`. It infers the config type from `config` and the artifact type from `produces`, so `execute` and `dryRun` may only return an artifact of the produced type, and an action without `produces` may return none. The registry only accepts what `defineAction` returns, so a plain object or a cast does not compile.
+
 > [!IMPORTANT]
 > To call another plugin's procedures, an action MUST use the
 > `rpcClient` handed to `execute` - it is bound to the automation's
@@ -164,20 +173,28 @@ An action declares a versioned config schema and an `execute`. It may `produces`
 > [Running as a service account](/checkstack/developer-guide/backend/automations/#running-as-a-service-account).
 
 ```ts
-import { automationActionExtensionPoint } from "@checkstack/automation-backend";
+import {
+  automationActionExtensionPoint,
+  defineAction,
+} from "@checkstack/automation-backend";
 import { Versioned } from "@checkstack/backend-api";
 
 const actions = env.getExtensionPoint(automationActionExtensionPoint);
 actions.register(
-  {
+  defineAction({
     id: "create_issue",
     label: "Create Jira issue",
     category: "Jira",
     config: new Versioned({
       version: 1,
-      schema: z.object({ connectionId: z.string(), summary: z.string() }),
+      schema: z.object({
+        connectionId: z.string().max(200).describe("Jira connection"),
+        summary: z.string().max(500).describe("Summary"),
+      }),
     }),
-    produces: issueArtifactType, // a defineArtifactType definition (namespaced on registration)
+    // A defineArtifactType definition (namespaced on registration). The
+    // returned `artifact` must match its schema, or this does not compile.
+    produces: issueArtifactType,
     execute: async ({ config, consumedArtifacts, logger, rpcClient }) => {
       // `rpcClient` is bound to the automation's `runAs` service account.
       const issue = await jira.create(config);
@@ -187,7 +204,7 @@ actions.register(
         artifact: { issueKey: issue.key, issueUrl: issue.url },
       };
     },
-  },
+  }),
   pluginMetadata,
 );
 ```
@@ -215,8 +232,8 @@ export function buildPostRequest({ config, token }: { config: PostConfig; token:
   };
 }
 
-const action: ActionDefinition<PostConfig, MessageArtifact> = {
-  // ...
+const action = defineAction({
+  // ... id, label, config, produces: messageArtifactType
   dryRun: async ({ config, getService }) => {
     const connection = await (await getService(connectionStoreRef)).getConnection(config.connectionId);
     if (!connection) {
@@ -229,7 +246,7 @@ const action: ActionDefinition<PostConfig, MessageArtifact> = {
     });
   },
   execute: async ({ config /* ... */ }) => { /* uses buildPostRequest too */ },
-};
+});
 ```
 
 A failed dry run returns `success: false` with the joined problems as `error`; the panel also lists them under the summary. Test each action for the expected summary and payload, that the write or `fetch` mock is never called, that secrets are redacted, and that a missing target or connection is reported.
@@ -255,19 +272,25 @@ retired their per-action `sandbox` key (the OS sandbox is now global-only)
 this way:
 
 ```ts
-import { Versioned, type Migration } from "@checkstack/backend-api";
+import { Versioned, migrationChain, z } from "@checkstack/backend-api";
 
-const dropSandboxMigration: Migration<Record<string, unknown>, unknown> = {
-  fromVersion: 1,
-  toVersion: 2,
-  description: "Drop the removed per-action `sandbox` override key",
-  migrate: ({ sandbox: _sandbox, ...rest }) => rest,
+// v1 is the current shape plus the removed key; the chain must end in the
+// current schema's input shape, which the compiler checks.
+type RunScriptConfigV1 = z.input<typeof runScriptConfigSchema> & {
+  sandbox?: unknown;
 };
 
 config: new Versioned({
   version: 2,
   schema: runScriptConfigSchema, // no longer mentions `sandbox`
-  migrations: [dropSandboxMigration],
+  migrations: migrationChain<RunScriptConfigV1>({
+    examples: [{ script: "echo hello", sandbox: "strict" }],
+  }).step({
+    fromVersion: 1,
+    toVersion: 2,
+    description: "Drop the removed per-action `sandbox` override key",
+    migrate: ({ sandbox: _sandbox, ...rest }) => rest,
+  }),
 }),
 ```
 
@@ -277,12 +300,12 @@ CI if one is missing.
 
 ### Consuming an artifact
 
-Declare `consumes: [issueArtifactType]` and read `consumedArtifacts["issue"]`. The convention is config-takes-priority-else-artifact, so an operator can pin a value explicitly or let it flow from upstream:
+Declare `consumes: [issueArtifactType]` and read the upstream artifact with `readConsumedArtifact({ consumedArtifacts, type: issueArtifactType })`. It is typed from the artifact type's schema and validates the stored value against it, returning `undefined` when there is none or it does not match. The engine hands over the newest artifact of that type for the run's context key, from this run or an earlier one; a run without a context key gets only artifacts produced earlier in the SAME run (see [consumed artifacts](/checkstack/developer-guide/backend/automations/primitives/#consumed-artifacts-consumes)). The convention is config-takes-priority-else-artifact, so an operator can pin a value explicitly or let it flow from upstream:
 
 ```ts
 consumes: [issueArtifactType],
 execute: async ({ config, consumedArtifacts }) => {
-  const upstream = consumedArtifacts["issue"] as { issueKey?: string } | undefined;
+  const upstream = readConsumedArtifact({ consumedArtifacts, type: issueArtifactType });
   const issueKey = config.issueKey ?? upstream?.issueKey;
   // …
 },
@@ -290,7 +313,7 @@ execute: async ({ config, consumedArtifacts }) => {
 
 ## Registering an artifact type
 
-An artifact type gives `produces` / `consumes` a typed schema. Mint it with `defineArtifactType`, register it in `register()` and pass the SAME object to the action's `produces` / `consumes`: the id is a branded `ArtifactTypeId`, so a hand-typed string does not compile and a rename cannot leave the two out of step.
+An artifact type gives `produces` / `consumes` a typed schema. Mint it with `defineArtifactType`, register it from your plugin's `init` and pass the SAME object to the action's `produces` / `consumes`: the id is a branded `ArtifactTypeId`, so a hand-typed string does not compile and a rename cannot leave the two out of step.
 
 ```ts
 import {
@@ -304,11 +327,73 @@ export const issueArtifactType = defineArtifactType({
   schema: z.object({ issueKey: z.string(), issueUrl: z.string().url() }),
 });
 
+// in init: the extension point qualifies the id with your plugin id
 const artifactTypes = env.getExtensionPoint(automationArtifactTypeExtensionPoint);
-artifactTypes.registerArtifactType(issueArtifactType, pluginMetadata);
+artifactTypes.register(issueArtifactType);
 ```
 
-The artifact's `data` is validated against this schema before persistence; the local id is namespaced to `{pluginId}.{id}` (e.g. `integration-jira.issue`).
+The local id is namespaced to `{pluginId}.{id}` (e.g. `integration-jira.issue`).
+
+### Marking system references (`entityRef`)
+
+Mark every field of a trigger payload or artifact schema that holds a system, group or environment id with `entityRef(kind)` (or `entityRefArray(kind)` for a list). The marker is zod metadata (`x-entity`) that survives `.describe()`, `.optional()` and `.min()` and appears in the JSON Schema, so the platform reads it without knowing your plugin:
+
+```ts
+import { entityRef, entityRefArray } from "@checkstack/automation-backend";
+
+const payloadSchema = z.object({
+  systemId: entityRef("catalog.system").describe("The system that changed."),
+  environmentId: entityRef("catalog.environment").optional(),
+});
+
+const incidentArtifactType = defineArtifactType({
+  id: "incident",
+  label: "Incident",
+  schema: z.object({ incidentId: z.string(), systemIds: entityRefArray("catalog.system") }),
+});
+```
+
+What the markers drive:
+
+- **`providesSubject`.** A trigger provides a run subject ("this run's system") when its payload schema has a `catalog.system` ref: one single ref is `one`, an array or several refs is `many`, none is `none`. It is derived at registration, never a hand list, and shown on `TriggerInfo.providesSubject`. Outcome triggers always provide one (the anchor); an outcome whose instance may cover several systems sets `subjectCardinality: "many"`. A trigger definition may override the derivation with `providesSubject`.
+- **The run subject.** When a run starts, the engine reads the systems (and an environment) from the payload refs and stores them on the run (`automation_runs.subject`), in scope as `subject.systems` / `subject.system`.
+- **`set_subject` and `setRunSubjectFromArtifact`.** A `set_subject: { from: "{{ artifacts.<id>.<name> }}" }` step reads the artifact's `catalog.system` refs through its type's schema. Engine code can call `setRunSubjectFromArtifact({ ctx, artifactType, data, mode })` for the same effect.
+- `extractEntityRefs({ schema, data, kind })` returns the marked values of any value against its schema.
+
+A plain `z.string()` named `systemId` is not a reference; only the marker counts.
+
+### Validation of produced artifacts
+
+The engine validates every artifact an action returns against its declared type's schema BEFORE it records it or exposes it as `artifacts.<id>.<name>`:
+
+- The schema MUST be a zod object (`z.object(...)`). Registering a type whose schema is not an object (`z.unknown()`, a scalar) throws at boot, because validation against it would accept anything.
+- An artifact the schema rejects fails the step with an error that names the action, the type and every zod issue, for example `Action "maintenance.clear_system" produced a "maintenance.window" artifact that its type rejects: maintenanceId: Invalid input`. Nothing is recorded. This is a bug in the action: fix the action or the schema, never loosen the check.
+- An action whose `produces` type was never registered fails the step too.
+- Validation is a check, not a transform: the stored data is exactly what the action returned.
+
+One action that can produce differently shaped results declares a separate type per shape (for example `maintenance.window` for one window, `maintenance.cleared_windows` for the windows a clear step closed). `scripts/automation-artifact-types.test.ts` loads every plugin and fails when a type is not a zod object or an action produces an unregistered type.
+
+The editor's **Test this step** panel (`automation.testStep`, mode `execute`) runs the same check on the artifact a real test run returns. It records nothing, but reports a rejected artifact as `artifactError` (and `error`) with the same message a real run fails the step with.
+
+### Changing a stored definition shape
+
+When a change makes stored automation definitions outdated (a removed trigger, a renamed artifact name such as `artifacts.<id>.window` to `.cleared_windows`), add a `DefinitionUpgrade` to `DEFINITION_UPGRADES` in `core/automation-backend/src/migration/definition-upgrades.ts`. Do not write a separate boot migration. The registry is applied on two paths:
+
+- On boot, `runDefinitionUpgradeMigration` rewrites every stored automation.
+- On GitOps import, the `Automation` kind's reconcile applies the same upgrades to the spec before it is stored, so a stale repository file cannot put the old shape back. The sync records a warning on the entity that names the automation and the change to make in the repository (`repositoryHint`).
+
+An upgrade is a pure, idempotent function and carries an `example` (`before` / `after`):
+
+```ts
+export const myUpgrade: DefinitionUpgrade = {
+  id: "my-upgrade",
+  upgrade: (definition) => ({ definition: rewrite(definition), changes: countOfRewrites }),
+  repositoryHint: "Change artifacts.<step id>.old to artifacts.<step id>.new.",
+  example: { before: { /* old shape */ }, after: { /* new shape */ } },
+};
+```
+
+`definition-upgrades.test.ts` runs every registered example through both paths, and fails when a file under `migration/` updates the automations table on its own.
 
 ## Registering a pure filter
 
@@ -340,12 +425,21 @@ A filter whose name collides with a built-in is skipped with a warning rather th
 Domain state (an incident's status, a maintenance window, a system's health) is made reactive through the separate `automation.entity` extension point, not as a hand-rolled change hook. `defineEntity` is a reactive wrapper: the plugin keeps owning its state and passes a `read` accessor, and every write goes through `handle.mutate`. Resolve `entityExtensionPoint` and call `defineEntity` to get a typed, reactive entity; declare `triggers` on the entity to map a change to the trigger event id(s) it fires, and use `onEntityChanged` to react to another plugin's changes.
 
 ```ts
-import { entityExtensionPoint } from "@checkstack/automation-backend";
+import { entityKind } from "@checkstack/common";
+import {
+  defineEntityType,
+  entityExtensionPoint,
+} from "@checkstack/automation-backend";
+
+// Kind + state schema, declared once; triggers and outcomes bind to it too.
+export const incidentEntity = defineEntityType({
+  kind: entityKind("incident"),
+  state: IncidentEntityStateSchema,
+});
 
 const entity = env.getExtensionPoint(entityExtensionPoint);
 const handle = entity.defineEntity({
-  kind: "incident",
-  state: IncidentEntityStateSchema,
+  ...incidentEntity,
   read: (ids) => incidentService.getManyEntityStates(ids),
 });
 ```
@@ -361,20 +455,23 @@ An outcome is a purpose-specific trigger over a target of systems, such as "Syst
 
 ### Registering an outcome
 
-`automationOutcomeExtensionPoint` takes a `StateOutcomeSpec` (`shape: "state"`, with `holds`) or an `EventOutcomeSpec` (`shape: "event"`, with `matches`; trigger only, behaviour `each` only). The id is qualified with the registering plugin's id and is persisted, so a rename keeps the old id as an alias. A plugin may contribute outcomes over an entity kind it does not own; an outcome whose `entityKind` no plugin defined is dropped with an error log in `afterPluginsReady`.
+Declare an outcome with `defineOutcome` and register it on `automationOutcomeExtensionPoint`. A state outcome (`shape: "state"`) has `holds`; an event outcome (`shape: "event"`) has `matches` and is trigger only, behaviour `each` only. The outcome names its entity type (`entity: healthEntity`, from `defineEntityType`), so `state` in `holds` / `anchor` / `heldSince` and `changed.prev` / `next` in `matches` are typed from the entity's state schema, and `params` from the params schema; reading a field the state does not have is a compile error. At runtime the state is parsed with the same schema before any callback runs. The id is qualified with the registering plugin's id and is persisted, so a rename keeps the old id as an alias. A plugin may contribute outcomes over an entity kind it does not own; an outcome whose entity kind no plugin defined is dropped with an error log in `afterPluginsReady`.
 
 ```ts
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
-import { automationOutcomeExtensionPoint } from "@checkstack/automation-backend";
+import {
+  automationOutcomeExtensionPoint,
+  defineOutcome,
+} from "@checkstack/automation-backend";
 
-env.getExtensionPoint(automationOutcomeExtensionPoint).register({
+env.getExtensionPoint(automationOutcomeExtensionPoint).register(defineOutcome({
+  entity: healthEntity, // types `state` below
   id: "system_becomes_unhealthy", // persisted as healthcheck.system_becomes_unhealthy
   shape: "state",
   domain: "health",
   label: "System becomes unhealthy",
   conditionLabel: "System is unhealthy",
-  entityKind: "health",
   targetDimensions: ["systems", "groups", "environments", "teams"],
   params: new Versioned({
     version: 1,
@@ -386,7 +483,7 @@ env.getExtensionPoint(automationOutcomeExtensionPoint).register({
     state.status === "unhealthy" || (params.includeDegraded && state.status === "degraded"),
   anchor: ({ state }) => ({ systemIds: [state.systemId], environmentId: state.environmentId }),
   instancesFor: ({ systemIds, environmentIds }) => health.instanceIds({ systemIds, environmentIds }),
-});
+}));
 ```
 
 | Field | Purpose |

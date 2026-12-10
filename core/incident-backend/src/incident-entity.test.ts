@@ -3,7 +3,10 @@ import type {
   EntityChanged,
   EntityHandle,
 } from "@checkstack/automation-backend";
-import { deriveEntityTriggerEvents } from "@checkstack/automation-backend";
+import {
+  deriveEntityTriggerEvents,
+  parseEntityChange,
+} from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
@@ -11,6 +14,7 @@ import {
   IncidentEntityStateSchema,
   createIncidentEntityRead,
   incidentChangeToPayload,
+  incidentEntity,
   removeIncidentEntity,
   toIncidentEntityState,
   writeIncidentEntity,
@@ -44,6 +48,16 @@ function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
     occurredAt: new Date().toISOString(),
     ...overrides,
   };
+}
+
+/** A change validated against the incident state, as triggers receive it. */
+function typedChange(overrides: Partial<EntityChanged> = {}) {
+  const parsed = parseEntityChange({
+    entity: incidentEntity,
+    changed: change(overrides),
+  });
+  if (!parsed.ok) throw new Error(parsed.reason);
+  return parsed.change;
 }
 
 describe("deriveIncidentTriggerEvents", () => {
@@ -94,7 +108,7 @@ describe("deriveIncidentTriggerEvents", () => {
 describe("incidentChangeToPayload — payloadSchema parity", () => {
   it("a create payload validates against the created trigger's payloadSchema", () => {
     const payload = incidentChangeToPayload(
-      change({
+      typedChange({
         prev: null,
         next: { status: "investigating", severity: "minor", systemIds: ["a", "b"] },
         delta: { status: "investigating" },
@@ -109,7 +123,7 @@ describe("incidentChangeToPayload — payloadSchema parity", () => {
   });
 
   it("a status-flip payload validates against the updated trigger's payloadSchema and carries statusChange", () => {
-    const payload = incidentChangeToPayload(change());
+    const payload = incidentChangeToPayload(typedChange());
     const parsed = incidentUpdatedTrigger.payloadSchema.parse(payload);
     expect(parsed.incidentId).toBe("inc-1");
     expect(parsed.status).toBe("monitoring");
@@ -119,7 +133,7 @@ describe("incidentChangeToPayload — payloadSchema parity", () => {
 
   it("a resolve payload validates against the resolved trigger's payloadSchema", () => {
     const payload = incidentChangeToPayload(
-      change({
+      typedChange({
         prev: { status: "monitoring", severity: "major", systemIds: ["a"] },
         next: { status: "resolved", severity: "major", systemIds: ["a"] },
       }),
@@ -132,7 +146,7 @@ describe("incidentChangeToPayload — payloadSchema parity", () => {
 
   it("omits statusChange when status did not change", () => {
     const payload = incidentChangeToPayload(
-      change({
+      typedChange({
         delta: { severity: "critical" },
         changedFields: ["severity"],
         next: { status: "monitoring", severity: "critical", systemIds: ["a"] },

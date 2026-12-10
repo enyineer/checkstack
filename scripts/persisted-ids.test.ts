@@ -40,6 +40,7 @@ import {
   delayResumeWorker,
   dispatchRunWorker,
   dwellFireWorker,
+  runRetentionJob,
   waitTimeoutWorker,
 } from "../core/automation-backend/src/jobs";
 import { pullReconcileJob, pullWorker } from "../core/telemetry-backend/src/jobs";
@@ -271,6 +272,15 @@ const EXPECTED_JOBS: ExpectedJob[] = [
     group: "automation-dispatch-run",
     jobId: "automation-dispatch",
     retries: 3,
+  },
+  {
+    pluginId: "automation",
+    spec: runRetentionJob,
+    queue: "automation-run-retention",
+    group: "automation-run-retention-worker",
+    jobId: "automation-run-retention",
+    schedule: "cron:23 4 * * *",
+    retries: 0,
   },
   {
     pluginId: "automation",

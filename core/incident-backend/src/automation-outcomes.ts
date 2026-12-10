@@ -13,19 +13,19 @@
  */
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
-import type {
-  AutomationOutcomeExtensionPoint,
-  EntityChanged,
-  EventOutcomeSpec,
-  OutcomeAnchor,
-  StateOutcomeSpec,
-  TargetDimension,
+import {
+  defineOutcome,
+  type AutomationOutcomeExtensionPoint,
+  type DefinedOutcome,
+  type EntityChangeOf,
+  type OutcomeAnchor,
+  type TargetDimension,
 } from "@checkstack/automation-backend";
 import {
   IncidentSeverityEnum,
   type IncidentSeverity,
 } from "@checkstack/incident-common";
-import { INCIDENT_ENTITY_KIND, type IncidentEntityState } from "./incident-entity";
+import { incidentEntity, type IncidentEntityState } from "./incident-entity";
 
 /** Local outcome ids (qualified to `incident.<id>` on registration). */
 export const INCIDENT_OUTCOME_IDS = {
@@ -109,32 +109,31 @@ export function isIncidentOpened({
   changed,
   params,
 }: {
-  changed: EntityChanged;
+  changed: EntityChangeOf<IncidentEntityState>;
   params: IncidentSeverityParams;
 }): boolean {
   if (changed.prev !== null || changed.next === null) return false;
   return (
-    changed.next["status"] !== "resolved" &&
+    changed.next.status !== "resolved" &&
     meetsSeverity({
-      severity: changed.next["severity"],
+      severity: changed.next.severity,
       minSeverity: params.minSeverity,
     })
   );
 }
 
 const base = {
+  entity: incidentEntity,
   domain: "incidents",
-  entityKind: INCIDENT_ENTITY_KIND,
   targetDimensions: INCIDENT_TARGET_DIMENSIONS,
   anchor: ({ state }: { state: IncidentEntityState }) =>
     anchorIncident({ state }),
+  // One window / incident covers several systems.
+  subjectCardinality: "many" as const,
 };
 
-export function createIncidentOpenedOutcome(): EventOutcomeSpec<
-  IncidentEntityState,
-  IncidentSeverityParams
-> {
-  return {
+export function createIncidentOpenedOutcome(): DefinedOutcome {
+  return defineOutcome({
     ...base,
     shape: "event",
     id: INCIDENT_OUTCOME_IDS.opened,
@@ -144,13 +143,13 @@ export function createIncidentOpenedOutcome(): EventOutcomeSpec<
     icon: "Siren",
     params: new Versioned({ version: 1, schema: incidentSeverityParamsSchema }),
     matches: ({ changed, params }) => isIncidentOpened({ changed, params }),
-  };
+  });
 }
 
 export function createIncidentOpenOutcome(
   deps: IncidentOutcomeDeps,
-): StateOutcomeSpec<IncidentEntityState, IncidentSeverityParams> {
-  return {
+): DefinedOutcome {
+  return defineOutcome({
     ...base,
     shape: "state",
     id: INCIDENT_OUTCOME_IDS.open,
@@ -168,14 +167,11 @@ export function createIncidentOpenOutcome(
       isOpenIncident({ state, params })
         ? deps.openAtSeveritySince({ incidentId: entityId })
         : undefined,
-  };
+  });
 }
 
-export function createIncidentResolvedOutcome(): StateOutcomeSpec<
-  IncidentEntityState,
-  undefined
-> {
-  return {
+export function createIncidentResolvedOutcome(): DefinedOutcome {
+  return defineOutcome({
     ...base,
     shape: "state",
     id: INCIDENT_OUTCOME_IDS.resolved,
@@ -184,7 +180,7 @@ export function createIncidentResolvedOutcome(): StateOutcomeSpec<
       "Fires when an incident affecting the system is resolved (closed, fixed, over).",
     icon: "CircleCheck",
     holds: ({ state }) => state.status === "resolved",
-  };
+  });
 }
 
 /** Register every incident outcome through the automation outcome point. */

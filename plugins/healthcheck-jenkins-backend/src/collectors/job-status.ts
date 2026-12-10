@@ -18,8 +18,10 @@ import {
   healthResultString,
   healthResultBoolean,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { JenkinsTransportClient } from "../transport-client";
+import {
+  jenkinsTransportPlugin,
+  type JenkinsTransportClient,
+} from "../transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -180,13 +182,13 @@ export class JobStatusCollector implements CollectorStrategy<
   JenkinsTransportClient,
   JobStatusConfig,
   JobStatusResult,
-  JobStatusAggregatedResult
+  typeof jobStatusAggregatedFields
 > {
   id = "job-status";
   label = "Job status";
   description = "Monitor Jenkins job status and last build information";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [jenkinsTransportPlugin];
   allowMultiple = true;
 
   config = new Versioned({ version: 1, schema: jobStatusConfigSchema });

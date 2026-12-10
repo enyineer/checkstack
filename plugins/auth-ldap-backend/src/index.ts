@@ -1,6 +1,7 @@
 import {
   createBackendPlugin,
   type AuthStrategy,
+  migrationChain,
   configString,
   coreServices,
   configBoolean,
@@ -41,9 +42,7 @@ const _ldapConfigV1 = z.object({
     .describe(
       "Service account DN for searching (e.g., cn=admin,dc=example,dc=com)",
     ),
-  bindPassword: secret()
-    .describe("Service account password")
-    .optional(),
+  bindPassword: secret().describe("Service account password").optional(),
   baseDN: configString({})
     .default("ou=users,dc=example,dc=com")
     .describe("Base DN for user searches (e.g., ou=users,dc=example,dc=com)"),
@@ -108,9 +107,7 @@ const _ldapConfigV2 = z.object({
     .describe(
       "Service account DN for searching (e.g., cn=admin,dc=example,dc=com)",
     ),
-  bindPassword: secret()
-    .describe("Service account password")
-    .optional(),
+  bindPassword: secret().describe("Service account password").optional(),
   baseDN: configString({})
     .default("ou=users,dc=example,dc=com")
     .describe("Base DN for user searches (e.g., ou=users,dc=example,dc=com)"),
@@ -349,8 +346,10 @@ Map LDAP groups to Checkstack roles for automatic role assignment:
 
 > **Active Directory**: Use \`ldaps://\` with port 636, \`sAMAccountName\` for username, and \`userPrincipalName\` for email.
 `.trim(),
-  migrations: [
-    {
+  migrations: migrationChain<z.infer<typeof _ldapConfigV1>>({
+    examples: [_ldapConfigV1.parse({ enabled: true })],
+  })
+    .step({
       description: "Migrate LDAP configuration to version 2",
       fromVersion: 1,
       toVersion: 2,
@@ -359,8 +358,8 @@ Map LDAP groups to Checkstack roles for automatic role assignment:
         const { enabled, ...rest } = oldConfig;
         return rest;
       },
-    },
-    {
+    })
+    .step({
       description: "Add group-to-role mapping configuration",
       fromVersion: 2,
       toVersion: 3,
@@ -372,19 +371,19 @@ Map LDAP groups to Checkstack roles for automatic role assignment:
           mappings: [],
         },
       }),
-    },
-    {
+    })
+    .step({
       // Configs saved before the setting existed keep the historical behavior
       // (link by email). NEW configs get the schema default (false).
-      description: "Add linkExistingAccountsByEmail (true for existing configs)",
+      description:
+        "Add linkExistingAccountsByEmail (true for existing configs)",
       fromVersion: 3,
       toVersion: 4,
       migrate: (oldConfig: z.infer<typeof ldapConfigV3>) => ({
         ...oldConfig,
         linkExistingAccountsByEmail: true,
       }),
-    },
-  ],
+    }),
 };
 
 export default createBackendPlugin({
@@ -399,7 +398,9 @@ export default createBackendPlugin({
       },
       init: async ({ clients: { auth: authClient }, rpc, logger }) => {
         // Register the LDAP strategy
-        const extensionPoint = env.getExtensionPoint(authStrategyExtensionPoint);
+        const extensionPoint = env.getExtensionPoint(
+          authStrategyExtensionPoint,
+        );
         extensionPoint.register(ldapStrategy);
 
         logger.debug("[auth-ldap-backend] Initializing LDAP authentication...");

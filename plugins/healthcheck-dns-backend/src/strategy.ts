@@ -1,6 +1,6 @@
 import * as dns from "node:dns/promises";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -15,6 +15,7 @@ import {
   type InferAggregatedResult,
   baseStrategyConfigSchema,
   MAX_HOSTNAME_CHARS,
+  migrationChain,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -23,10 +24,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  DnsTransportClient,
-  DnsLookupRequest,
-  DnsLookupResult,
+import {
+  dnsTransportPlugin,
+  type DnsTransportClient,
+  type DnsLookupRequest,
+  type DnsLookupResult,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -59,6 +61,17 @@ export type DnsConfig = z.infer<typeof dnsConfigSchema>;
 /** Type guard: the migrate input is a plain object whose keys can be probed. */
 function isRecord(data: unknown): data is Record<string, unknown> {
   return typeof data === "object" && data !== null;
+}
+
+/** A genuine v1 config blob: still carries `hostname` / `recordType`. */
+type DnsConfigV1 = Record<string, unknown> &
+  ({ hostname: unknown } | { recordType: unknown });
+
+/** The stored v1 config: a genuine v1 blob or one already in the v2 shape. */
+type DnsConfigStoredV1 = DnsConfigV1 | z.input<typeof dnsConfigSchema>;
+
+function isDnsConfigV1(data: DnsConfigStoredV1): data is DnsConfigV1 {
+  return isRecord(data) && ("hostname" in data || "recordType" in data);
 }
 
 /** Read a numeric `timeout` field from a legacy/current config blob. */
@@ -188,13 +201,14 @@ const defaultResolverFactory: ResolverFactory = () => new dns.Resolver();
 // STRATEGY
 // ============================================================================
 
-export class DnsHealthCheckStrategy implements HealthCheckStrategy<
+export class DnsHealthCheckStrategy extends HealthCheckStrategyBase<
   DnsConfig,
   DnsTransportClient,
   DnsResult,
   typeof dnsAggregatedFields
 > {
   id = "dns";
+  transport = dnsTransportPlugin;
   label = "DNS health check";
   description = "DNS record resolution with response validation";
   category = StrategyCategory.NETWORKING;
@@ -202,43 +216,42 @@ export class DnsHealthCheckStrategy implements HealthCheckStrategy<
   private resolverFactory: ResolverFactory;
 
   constructor(resolverFactory: ResolverFactory = defaultResolverFactory) {
+    super();
     this.resolverFactory = resolverFactory;
   }
 
   config: Versioned<DnsConfig> = new Versioned({
     version: 2,
     schema: dnsConfigSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Remove hostname/recordType (moved to LookupCollector)",
-        // IDEMPOTENT: only a genuine v1 blob still carries hostname/recordType.
-        // An already-v2 blob (`{ nameserver?, timeout }`) passes through.
-        migrate: (data: unknown): unknown => {
-          if (isRecord(data) && ("hostname" in data || "recordType" in data)) {
-            return {
-              nameserver: readNameserver(data),
-              timeout: readTimeout(data),
-            };
-          }
-          return data;
-        },
+    migrations: migrationChain<DnsConfigStoredV1>({
+      examples: [{ hostname: "example.com", recordType: "A", timeout: 5000 }],
+    }).step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Remove hostname/recordType (moved to LookupCollector)",
+      // IDEMPOTENT: only a genuine v1 blob still carries hostname/recordType.
+      // An already-v2 blob (`{ nameserver?, timeout }`) passes through.
+      migrate: (data) => {
+        if (isDnsConfigV1(data)) {
+          return {
+            nameserver: readNameserver(data),
+            timeout: readTimeout(data),
+          };
+        }
+        return data;
       },
-    ],
+    }),
   });
 
   result: Versioned<DnsResult> = new Versioned({
     version: 2,
     schema: dnsResultSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+    migrations: migrationChain<z.input<typeof dnsResultSchema>>().step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Migrate to createClient pattern (no result changes)",
+      migrate: (data) => data,
+    }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -269,10 +282,9 @@ export class DnsHealthCheckStrategy implements HealthCheckStrategy<
     return { avgResolutionTime, failureCount, errorCount };
   }
 
-  async createClient(
-    config: DnsConfig,
+  protected async connect(
+    validatedConfig: DnsConfig,
   ): Promise<ConnectedClient<DnsTransportClient>> {
-    const validatedConfig = this.config.validate(config);
     const resolver = this.resolverFactory();
 
     if (validatedConfig.nameserver) {

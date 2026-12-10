@@ -19,8 +19,10 @@ import {
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { RedisTransportClient } from "./transport-client";
+import {
+  redisTransportPlugin,
+  type RedisTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -128,13 +130,13 @@ export class CommandCollector implements CollectorStrategy<
   RedisTransportClient,
   CommandConfig,
   CommandResult,
-  CommandAggregatedResult
+  typeof commandAggregatedFields
 > {
   id = "command";
   label = "Redis command";
   description = "Execute a Redis command and check the result";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [redisTransportPlugin];
 
   allowMultiple = true;
 

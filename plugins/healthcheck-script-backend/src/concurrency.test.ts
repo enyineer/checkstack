@@ -32,9 +32,8 @@ async function isolatedScope(): Promise<{
   cleanup: () => Promise<void>;
 }> {
   const base = await mkdtemp(join(tmpdir(), "cs-concurrency-test-"));
-  const collector = new InlineScriptCollector(
-    undefined,
-    () => Promise.resolve({ mode: "ready" as const, root: base }),
+  const collector = new InlineScriptCollector(undefined, () =>
+    Promise.resolve({ mode: "ready" as const, root: base }),
   );
   return {
     collector,

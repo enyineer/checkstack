@@ -17,8 +17,10 @@ import {
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import type { ContainerTransportClient } from "@checkstack/healthcheck-container-common";
-import { pluginMetadata } from "../plugin-metadata";
+import {
+  containerTransportPlugin,
+  type ContainerTransportClient,
+} from "@checkstack/healthcheck-container-common";
 
 // ============================================================================
 // CONFIG
@@ -118,7 +120,7 @@ export class ContainerStatusCollector
       ContainerTransportClient,
       ContainerStatusConfig,
       ContainerStatusResult,
-      ContainerStatusAggregatedResult
+      typeof statusAggregatedFields
     >
 {
   id = "container-status";
@@ -126,7 +128,7 @@ export class ContainerStatusCollector
   description =
     "State, health, exit code and restart count of the container (all assertable)";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [containerTransportPlugin];
 
   allowMultiple = false;
 

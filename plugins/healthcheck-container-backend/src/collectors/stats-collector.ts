@@ -13,8 +13,10 @@ import {
   healthResultNumber,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import type { ContainerTransportClient } from "@checkstack/healthcheck-container-common";
-import { pluginMetadata } from "../plugin-metadata";
+import {
+  containerTransportPlugin,
+  type ContainerTransportClient,
+} from "@checkstack/healthcheck-container-common";
 
 // ============================================================================
 // CONFIG
@@ -101,14 +103,14 @@ export class ContainerStatsCollector
       ContainerTransportClient,
       ContainerStatsConfig,
       ContainerStatsResult,
-      ContainerStatsAggregatedResult
+      typeof statsAggregatedFields
     >
 {
   id = "container-stats";
   label = "Container stats";
   description = "CPU and memory usage of the container";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [containerTransportPlugin];
 
   allowMultiple = false;
 

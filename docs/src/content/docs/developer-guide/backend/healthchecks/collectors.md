@@ -63,7 +63,7 @@ interface CollectorStrategy<
   TClient extends TransportClient<unknown, unknown>,
   TConfig = unknown,
   TResult = Record<string, unknown>,
-  TAggregated = Record<string, unknown>
+  TAggregatedFields extends AggregatedResultShape = AggregatedResultShape
 > {
   /** Unique identifier for this collector */
   id: string;
@@ -74,8 +74,8 @@ interface CollectorStrategy<
   /** Optional description */
   description?: string;
 
-  /** PluginMetadata of transport strategies this collector supports */
-  supportedPlugins: PluginMetadata[];
+  /** Transport refs of the strategies this collector supports (typed by TClient) */
+  supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>;
 
   /** Allow multiple instances per health check config (default: false) */
   allowMultiple?: boolean;
@@ -86,8 +86,8 @@ interface CollectorStrategy<
   /** Per-execution result schema (with x-chart-* metadata) */
   result: Versioned<TResult>;
 
-  /** Aggregated result schema for bucket storage */
-  aggregatedResult: Versioned<TAggregated>;
+  /** Aggregated result fields for bucket storage */
+  aggregatedResult: VersionedAggregated<TAggregatedFields>;
 
   /** Execute the collector using the provided transport client */
   execute(params: {
@@ -111,11 +111,13 @@ interface CollectorStrategy<
 
   /** Incrementally merge a new run into the aggregated result */
   mergeResult(
-    existing: TAggregated | undefined,
+    existing: InferAggregatedResult<TAggregatedFields> | undefined,
     run: HealthCheckRunForAggregation<TResult>
-  ): TAggregated;
+  ): InferAggregatedResult<TAggregatedFields>;
 }
 ```
+
+Pass `typeof myAggregatedFields` as the fourth generic, so `mergeResult` is checked against the fields `aggregatedResult` declares.
 
 A collector can also guard against creating a second check for the same target with the optional `checkDuplicate`:
 
@@ -386,13 +388,16 @@ Each transport strategy provides a specific client interface:
 | **PostgreSQL** | `PostgresTransportClient` | `SqlQueryRequest` | `SqlQueryResult` |
 | **Redis** | `RedisTransportClient` | `RedisCommand` | `RedisCommandResult` |
 
-Collectors declare compatibility via `supportedPlugins`:
+Collectors declare compatibility via `supportedPlugins`, listing each strategy's transport ref (`defineTransportPlugin<TClient>`, see [strategies](/checkstack/developer-guide/backend/healthchecks/strategies/#declaring-the-transport)). The ref carries the client type, so listing a strategy whose client the collector does not accept is a compile error:
 
 ```typescript
-import { pluginMetadata as sshPluginMetadata } from "@checkstack/healthcheck-ssh-common";
+import {
+  sshTransportPlugin,
+  type SshTransportClient,
+} from "@checkstack/healthcheck-ssh-common";
 
 export class CpuCollector implements CollectorStrategy<SshTransportClient, ...> {
-  supportedPlugins = [sshPluginMetadata];
+  supportedPlugins = [sshTransportPlugin];
   // ...
 }
 ```
@@ -527,17 +532,18 @@ const cpuAggregatedSchema = z.object({
 ```typescript
 import {
   Versioned,
+  VersionedAggregated,
+  aggregatedAverage,
   z,
   mergeAverage,
-  averageStateSchema,
-  type AverageState,
+  type InferAggregatedResult,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
 } from "@checkstack/backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata as sshPluginMetadata,
+  sshTransportPlugin,
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
 
@@ -563,36 +569,39 @@ const cpuResultSchema = z.object({
 
 type CpuResult = z.infer<typeof cpuResultSchema>;
 
-// Aggregated display schema (what's shown in charts)
-const cpuAggregatedDisplaySchema = z.object({
-  avgUsagePercent: healthResultNumber({
+// Aggregated fields: chart metadata plus the incremental merge state
+const cpuAggregatedFields = {
+  avgUsagePercent: aggregatedAverage({
     "x-chart-type": "line",
     "x-chart-label": "Avg CPU usage",
     "x-chart-unit": "%",
+    "x-anomaly-enabled": false,
   }),
-});
-
-// Aggregated internal schema (includes state for incremental aggregation)
-const cpuAggregatedInternalSchema = z.object({
-  _usage: averageStateSchema, // Tracks sum, count, avg internally
-});
-
-const cpuAggregatedSchema = cpuAggregatedDisplaySchema.merge(cpuAggregatedInternalSchema);
-type CpuAggregatedResult = z.infer<typeof cpuAggregatedSchema>;
+};
+type CpuAggregatedResult = InferAggregatedResult<typeof cpuAggregatedFields>;
 
 // Collector implementation
 export class CpuCollector
-  implements CollectorStrategy<SshTransportClient, CpuConfig, CpuResult, CpuAggregatedResult>
+  implements
+    CollectorStrategy<
+      SshTransportClient,
+      CpuConfig,
+      CpuResult,
+      typeof cpuAggregatedFields
+    >
 {
   id = "cpu";
   label = "CPU metrics";
   description = "Collects CPU usage via SSH";
 
-  supportedPlugins = [sshPluginMetadata];
+  supportedPlugins = [sshTransportPlugin];
 
   config = new Versioned({ version: 1, schema: cpuConfigSchema });
   result = new Versioned({ version: 1, schema: cpuResultSchema });
-  aggregatedResult = new Versioned({ version: 1, schema: cpuAggregatedSchema });
+  aggregatedResult = new VersionedAggregated({
+    version: 1,
+    fields: cpuAggregatedFields,
+  });
 
   async execute({
     config,
@@ -623,12 +632,11 @@ export class CpuCollector
     existing: CpuAggregatedResult | undefined,
     run: HealthCheckRunForAggregation<CpuResult>,
   ): CpuAggregatedResult {
-    const metadata = run.metadata;
-    const usage = mergeAverage(existing?._usage, metadata?.usagePercent);
-
     return {
-      _usage: usage,
-      avgUsagePercent: usage.avg,
+      avgUsagePercent: mergeAverage(
+        existing?.avgUsagePercent,
+        run.metadata?.usagePercent,
+      ),
     };
   }
 

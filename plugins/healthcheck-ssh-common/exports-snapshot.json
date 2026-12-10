@@ -5,7 +5,8 @@
     ".": {
       "SshResult": "interface",
       "SshTransportClient": "type",
-      "pluginMetadata": "const"
+      "pluginMetadata": "const",
+      "sshTransportPlugin": "const"
     }
   },
   "patterns": []

@@ -14,6 +14,7 @@ import {
 } from "@checkstack/integration-common";
 import { resolveRoute } from "@checkstack/common";
 import type { IntegrationProvider } from "./provider-types";
+import { defineIntegrationProvider } from "./define-provider";
 
 import * as schema from "./schema";
 import { createIntegrationProviderRegistry } from "./provider-registry";
@@ -80,11 +81,9 @@ export default createBackendPlugin({
     env.registerCapabilities(Object.values(integrationCapabilities));
 
     env.registerExtensionPoint(integrationProviderExtensionPoint, ({ plugin }) => ({
+      // Erased at the registry boundary through the typed helper (no cast).
       register: (provider) => {
-        providerRegistry.register(
-          provider as IntegrationProvider<unknown>,
-          plugin,
-        );
+        providerRegistry.register(defineIntegrationProvider(provider), plugin);
       },
     }));
 
@@ -181,8 +180,17 @@ export type {
   ProviderDocumentation,
   ConnectionOption,
   GetConnectionOptionsParams,
+  ErasedGetConnectionOptionsParams,
   IntegrationProvider,
+  ErasedIntegrationProvider,
   RegisteredIntegrationProvider,
+  TypedProviderConnection,
 } from "./provider-types";
+
+export {
+  defineIntegrationProvider,
+  parseConnectionConfig,
+  ConnectionConfigInvalidError,
+} from "./define-provider";
 
 export type { ConnectionStore } from "./connection-store";

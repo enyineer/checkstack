@@ -7,7 +7,12 @@
  * the operator pasting the issue key — this is the "close-Jira-on-
  * incident-resolve" showcase flow.
  */
-import { defineArtifactType } from "@checkstack/automation-backend";
+import {
+  defineAction,
+  defineArtifactType,
+  readConsumedArtifact,
+  type DefinedAction,
+} from "@checkstack/automation-backend";
 import { z } from "zod";
 import {
   configString,
@@ -20,7 +25,6 @@ import {
   dryRunPlan,
   dryRunProblems,
   redactHeaders,
-  type ActionDefinition,
 } from "@checkstack/automation-backend";
 import {
   connectionStoreRef,
@@ -44,8 +48,12 @@ import {
 } from "./jira-requests";
 import type { JiraAuthMode } from "./provider";
 import { buildAdditionalFields } from "./additional-fields";
-import type { JiraConnectionConfig } from "./provider";
-import { JIRA_RESOLVERS, JIRA_PROVIDER_QUALIFIED_ID } from "./provider";
+import {
+  JIRA_RESOLVERS,
+  JIRA_PROVIDER_QUALIFIED_ID,
+  JiraConnectionConfigSchema,
+  jiraProvider,
+} from "./provider";
 
 // ─── jira.issue artifact type ──────────────────────────────────────────
 
@@ -389,23 +397,18 @@ export const jiraSearchIssuesConfigSchema = z
 
 /**
  * Resolve a Jira issue key from explicit config or fall back to the
- * most recent upstream `jira.issue` artifact in the run scope.
+ * most recent upstream `jira.issue` artifact in the run scope (validated
+ * against the artifact type's schema; a malformed one counts as absent).
  */
 function resolveIssueKey(
   configKey: string | undefined,
-  consumed: Record<string, unknown>,
+  consumedArtifacts: Record<string, unknown>,
 ): string | undefined {
   if (configKey && configKey.trim().length > 0) return configKey;
-  const jiraIssue = consumed["issue"];
-  if (
-    jiraIssue &&
-    typeof jiraIssue === "object" &&
-    "issueKey" in jiraIssue &&
-    typeof (jiraIssue as { issueKey: unknown }).issueKey === "string"
-  ) {
-    return (jiraIssue as { issueKey: string }).issueKey;
-  }
-  return;
+  return readConsumedArtifact({
+    consumedArtifacts,
+    type: jiraIssueArtifactType,
+  })?.issueKey;
 }
 
 async function loadJiraClient(
@@ -413,12 +416,14 @@ async function loadJiraClient(
   connectionStore: ConnectionStore,
   logger: Logger,
 ) {
-  const connection =
-    await connectionStore.getConnectionWithCredentials(connectionId);
+  const connection = await connectionStore.getConnectionForProvider({
+    provider: jiraProvider,
+    connectionId,
+  });
   if (!connection) {
     return { error: `Jira connection not found: ${connectionId}` as const };
   }
-  const config = connection.config as JiraConnectionConfig;
+  const { config } = connection;
   return { client: createJiraClientFromConfig(config, logger), config };
 }
 
@@ -448,6 +453,15 @@ function emptySearchFilterMessage(name: string): string {
 }
 
 /**
+ * The non-secret fields of a REDACTED Jira connection the dry run reads,
+ * derived from the connection schema (secrets are stripped from the preview).
+ */
+const JiraConnectionPreviewSchema = z.object({
+  baseUrl: JiraConnectionConfigSchema.shape.baseUrl.optional(),
+  authMode: JiraConnectionConfigSchema.shape.authMode,
+});
+
+/**
  * Dry-run connection check. Reads the REDACTED connection (no credential
  * resolution, no network): it must exist, belong to the Jira provider and carry
  * a base URL. Returns the non-secret bits the request builders need.
@@ -471,16 +485,18 @@ async function loadDryRunConnection({
       problem: `Connection "${connection.name}" is not a Jira connection (provider ${connection.providerId}).`,
     };
   }
-  const config = connection.configPreview as Partial<JiraConnectionConfig>;
-  if (!config.baseUrl) {
+  const preview = JiraConnectionPreviewSchema.safeParse(
+    connection.configPreview,
+  );
+  if (!preview.success || !preview.data.baseUrl) {
     return {
       problem: `Jira connection "${connection.name}" has no base URL configured.`,
     };
   }
   return {
     name: connection.name,
-    baseUrl: config.baseUrl,
-    authMode: config.authMode ?? "cloud",
+    baseUrl: preview.data.baseUrl,
+    authMode: preview.data.authMode,
   };
 }
 
@@ -509,7 +525,7 @@ const MISSING_ISSUE_KEY =
 
 // ─── Actions ───────────────────────────────────────────────────────────
 
-export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
+export function createJiraActions(): DefinedAction[] {
   // Each action resolves the connection store lazily inside `execute`
   // via `getService(connectionStoreRef)`. Doing it at execute time
   // (rather than baking it in at registration time) lets this plugin's
@@ -517,10 +533,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
   // integration-backend registers that service inside its own `init()`,
   // so the topological sort can't statically order this plugin's init
   // after that.
-  const createIssueAction: ActionDefinition<
-    z.infer<typeof jiraCreateIssueConfigSchema>,
-    z.infer<typeof jiraIssueDataSchema>
-  > = {
+  const createIssueAction = defineAction({
     id: "create_issue",
     label: "Create Jira issue",
     description: "Create a new issue in a Jira project",
@@ -645,12 +658,9 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
         };
       }
     },
-  };
+  });
 
-  const transitionIssueAction: ActionDefinition<
-    z.infer<typeof jiraTransitionIssueConfigSchema>,
-    z.infer<typeof jiraIssueDataSchema>
-  > = {
+  const transitionIssueAction = defineAction({
     id: "transition_issue",
     label: "Transition Jira issue",
     description: "Apply a workflow transition to an existing Jira issue",
@@ -743,12 +753,9 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
         };
       }
     },
-  };
+  });
 
-  const addCommentAction: ActionDefinition<
-    z.infer<typeof jiraAddCommentConfigSchema>,
-    { commentId: string; issueKey: string }
-  > = {
+  const addCommentAction = defineAction({
     id: "add_comment",
     label: "Add Jira comment",
     description: "Post a comment on an existing Jira issue",
@@ -808,11 +815,9 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
       try {
         const result = await client.addComment(issueKey, config.body);
         logger.info(`Posted Jira comment ${result.id} on ${issueKey}`);
-        return {
-          success: true,
-          externalId: result.id,
-          artifact: { commentId: result.id, issueKey },
-        };
+        // No `produces`: the comment id travels as `externalId` (the engine
+        // discards an artifact from an action that declares none).
+        return { success: true, externalId: result.id };
       } catch (error) {
         const message = extractErrorMessage(error, "Unknown error");
         return {
@@ -821,12 +826,9 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
         };
       }
     },
-  };
+  });
 
-  const searchIssuesAction: ActionDefinition<
-    z.infer<typeof jiraSearchIssuesConfigSchema>,
-    z.infer<typeof jiraIssueSearchDataSchema>
-  > = {
+  const searchIssuesAction = defineAction({
     id: "search_issues",
     label: "Search Jira issues",
     description:
@@ -936,12 +938,12 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
         };
       }
     },
-  };
+  });
 
   return [
-    createIssueAction as ActionDefinition<unknown, unknown>,
-    transitionIssueAction as ActionDefinition<unknown, unknown>,
-    addCommentAction as ActionDefinition<unknown, unknown>,
-    searchIssuesAction as ActionDefinition<unknown, unknown>,
+    createIssueAction,
+    transitionIssueAction,
+    addCommentAction,
+    searchIssuesAction,
   ];
 }

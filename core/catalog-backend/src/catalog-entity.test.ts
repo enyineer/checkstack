@@ -3,13 +3,17 @@ import type {
   EntityChanged,
   EntityHandle,
 } from "@checkstack/automation-backend";
-import { deriveEntityTriggerEvents } from "@checkstack/automation-backend";
+import {
+  deriveEntityTriggerEvents,
+  parseEntityChange,
+} from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
   CATALOG_GROUP_ENTITY_KIND,
   CATALOG_SYSTEM_ENTITY_KIND,
   catalogSystemChangeToPayload,
+  catalogSystemEntity,
   createCatalogGroupEntityRead,
   createCatalogSystemEntityRead,
   removeCatalogEntity,
@@ -50,6 +54,16 @@ function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
   };
 }
 
+/** A change validated against the system state, as triggers receive it. */
+function typedChange(overrides: Partial<EntityChanged> = {}) {
+  const parsed = parseEntityChange({
+    entity: catalogSystemEntity,
+    changed: change(overrides),
+  });
+  if (!parsed.ok) throw new Error(parsed.reason);
+  return parsed.change;
+}
+
 describe("catalog-system triggers (qualified ids a change fires)", () => {
   it("maps a create (prev === null) to system.created", () => {
     expect(
@@ -73,7 +87,7 @@ describe("catalog-system triggers (qualified ids a change fires)", () => {
 describe("catalogSystemChangeToPayload — payloadSchema parity", () => {
   it("a create payload validates against the created trigger's payloadSchema", () => {
     const payload = catalogSystemChangeToPayload(
-      change({
+      typedChange({
         prev: null,
         next: { name: "new", description: null, metadata: {} },
         delta: { name: "new" },
@@ -87,7 +101,7 @@ describe("catalogSystemChangeToPayload — payloadSchema parity", () => {
 
   it("an update payload validates against the updated trigger's payloadSchema with changedFields", () => {
     const payload = catalogSystemChangeToPayload(
-      change({ changedFields: ["name", "metadata"] }),
+      typedChange({ changedFields: ["name", "metadata"] }),
     );
     const parsed = systemUpdatedTrigger.payloadSchema.parse(payload);
     expect(parsed.systemId).toBe("sys-1");
@@ -96,7 +110,7 @@ describe("catalogSystemChangeToPayload — payloadSchema parity", () => {
   });
 
   it("a delete payload validates against the deleted trigger's payloadSchema (systemName omitted on tombstone)", () => {
-    const payload = catalogSystemChangeToPayload(change({ next: null }));
+    const payload = catalogSystemChangeToPayload(typedChange({ next: null }));
     const parsed = systemDeletedTrigger.payloadSchema.parse(payload);
     expect(parsed.systemId).toBe("sys-1");
     expect(parsed.systemName).toBeUndefined();
@@ -104,7 +118,7 @@ describe("catalogSystemChangeToPayload — payloadSchema parity", () => {
 
   it("drops non-enum changedFields (only name/description/metadata survive)", () => {
     const payload = catalogSystemChangeToPayload(
-      change({ changedFields: ["name", "ownerId", "metadata"] }),
+      typedChange({ changedFields: ["name", "ownerId", "metadata"] }),
     );
     const parsed = systemUpdatedTrigger.payloadSchema.parse(payload);
     expect(parsed.changedFields).toEqual(["name", "metadata"]);

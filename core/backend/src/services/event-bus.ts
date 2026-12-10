@@ -1,4 +1,8 @@
-import type { Queue, QueueManager } from "@checkstack/queue-api";
+import {
+  UnrecoverableJobError,
+  type Queue,
+  type QueueManager,
+} from "@checkstack/queue-api";
 import type {
   Hook,
   HookEventMeta,
@@ -51,12 +55,55 @@ function unwrapHookData(data: unknown): {
   return { payload: data, meta: { actor: SYSTEM_ACTOR } };
 }
 
+/**
+ * A listener with its payload type erased for the per-hook registry. `deliver`
+ * closes over the typed hook and listener: it parses the delivered data with
+ * the hook's `payload` schema and only then calls the listener, so erasing `T`
+ * here loses no check.
+ */
+type DeliverHook = (data: unknown, meta: HookEventMeta) => Promise<void>;
+
+/** Thrown by {@link bindHookListener} when a payload does not match its hook. */
+class HookPayloadMismatchError extends UnrecoverableJobError {}
+
+/**
+ * Bind a typed listener to its hook: the ONE place a hook listener's `T` is
+ * erased. A payload the hook's schema rejects (a queued event from an older
+ * release whose shape no longer parses, a producer that bypassed the types) is
+ * reported as a {@link HookPayloadMismatchError}, which the queue backends move
+ * to `failed` without retrying.
+ */
+export function bindHookListener<T>({
+  hook,
+  listener,
+}: {
+  hook: Hook<T>;
+  listener: HookListener<T>;
+}): DeliverHook {
+  return async (data, meta) => {
+    const parsed = hook.payload.safeParse(data);
+    if (!parsed.success) {
+      const issues = parsed.error.issues
+        .map(
+          (issue) =>
+            `${issue.path.length > 0 ? issue.path.join(".") : "(root)"}: ${issue.message}`,
+        )
+        .join("; ");
+      throw new HookPayloadMismatchError(
+        `Hook '${hook.id}' delivered a payload that does not match its schema; dropped without retry. Issues: ${issues}`,
+        { cause: parsed.error },
+      );
+    }
+    await listener(parsed.data, meta);
+  };
+}
+
 interface ListenerRegistration {
   id: string;
   pluginId: string;
   hookId: string;
   consumerGroup: string;
-  listener: HookListener<unknown>;
+  deliver: DeliverHook;
   mode: "broadcast" | "work-queue";
 }
 
@@ -64,7 +111,7 @@ interface LocalListenerRegistration {
   id: string;
   pluginId: string;
   hookId: string;
-  listener: HookListener<unknown>;
+  deliver: DeliverHook;
 }
 
 /**
@@ -137,7 +184,7 @@ export class EventBus implements IEventBus {
       pluginId,
       hookId: hook.id,
       consumerGroup,
-      listener: listener as HookListener<unknown>,
+      deliver: bindHookListener({ hook, listener }),
       mode,
     };
 
@@ -315,7 +362,7 @@ export class EventBus implements IEventBus {
     const results = await Promise.allSettled(
       registrations.map(async (reg) => {
         try {
-          await reg.listener(payload, resolvedMeta);
+          await reg.deliver(payload, resolvedMeta);
           this.logger.debug(
             `Local listener ${reg.id} (${reg.pluginId}) processed successfully`
           );
@@ -355,7 +402,7 @@ export class EventBus implements IEventBus {
       id: listenerId,
       pluginId,
       hookId: hook.id,
-      listener: listener as HookListener<unknown>,
+      deliver: bindHookListener({ hook, listener }),
     };
 
     const registrations = this.localListeners.get(hook.id) || [];
@@ -392,7 +439,7 @@ export class EventBus implements IEventBus {
   ): Promise<void> {
     const { payload, meta } = unwrapHookData(data);
     try {
-      await registration.listener(payload, meta);
+      await registration.deliver(payload, meta);
       this.logger.debug(
         `Listener ${registration.id} (${registration.consumerGroup}) processed successfully`
       );

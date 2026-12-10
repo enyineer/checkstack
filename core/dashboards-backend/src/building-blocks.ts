@@ -62,6 +62,36 @@ export interface DashboardBlockExtensionPoint {
 export const dashboardBlockExtensionPoint =
   createExtensionPoint<DashboardBlockExtensionPoint>("dashboards.block");
 
+/** A data source block erased for the registries (see {@link eraseDataSourceBlock}). */
+export interface ErasedDataSourceBlock {
+  spec: DashboardDataSourceSpec;
+  reader?: DashboardSnapshotReader;
+}
+
+/**
+ * Erase a data source block's query type for the registries, keeping every
+ * part of it checked against `Q` up to here. The erased snapshot reader parses
+ * the stored query with the block's own `querySchema` before calling the typed
+ * reader, so the reader only ever sees a `Q`.
+ */
+export function eraseDataSourceBlock<Q extends DataSourceQuery>(
+  block: DashboardDataSourceBlock<Q>,
+): ErasedDataSourceBlock {
+  const { snapshot, querySchema, requiredFields, ai, ...rest } = block;
+  const spec: DashboardDataSourceSpec = {
+    ...rest,
+    querySchema,
+    requiredFields: [...requiredFields],
+    ai,
+  };
+  if (!snapshot) return { spec };
+  const reader: DashboardSnapshotReader = {
+    read: ({ query, ...args }) =>
+      snapshot.read({ ...args, query: querySchema.parse(query) }),
+  };
+  return { spec, reader };
+}
+
 /** The data sources and widgets registered on this instance. */
 export interface BuildingBlocksRegistry {
   registerDataSource(spec: DashboardDataSourceSpec): void;

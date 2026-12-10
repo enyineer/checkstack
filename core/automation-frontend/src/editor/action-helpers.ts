@@ -7,6 +7,7 @@ import type {
   ProviderAction,
   RepeatInput,
   SequenceInput,
+  SetSubjectInput,
   StopInput,
   VariablesInput,
   WaitForTriggerInput,
@@ -30,7 +31,8 @@ export type ActionKind =
   | "wait_for_trigger"
   | "wait_until"
   | "sequence"
-  | "delay";
+  | "delay"
+  | "set_subject";
 
 export const ACTION_KINDS: ActionKind[] = [
   "action",
@@ -44,6 +46,7 @@ export const ACTION_KINDS: ActionKind[] = [
   "wait_until",
   "sequence",
   "delay",
+  "set_subject",
 ];
 
 export interface ActionKindMeta {
@@ -124,6 +127,13 @@ export const ACTION_KIND_META: Record<ActionKind, ActionKindMeta> = {
     description: "Sleep for a fixed or templated number of seconds.",
     icon: "Timer",
   },
+  set_subject: {
+    kind: "set_subject",
+    label: "Set this run's system",
+    description:
+      "Make the run about the systems of an earlier step's output (an incident) or a list, for conditions on this run's system.",
+    icon: "Crosshair",
+  },
 };
 
 /**
@@ -143,6 +153,7 @@ export function actionKindOf(action: ActionInput): ActionKind {
   if ("wait_for_trigger" in action) return "wait_for_trigger";
   if ("wait_until" in action) return "wait_until";
   if ("sequence" in action) return "sequence";
+  if ("set_subject" in action) return "set_subject";
   return "delay";
 }
 
@@ -217,6 +228,12 @@ export function makeEmptyAction(kind: ActionKind): ActionInput {
     }
     case "delay": {
       return { ...BASE, delay: { seconds: 30 } } satisfies DelayInput;
+    }
+    case "set_subject": {
+      return {
+        ...BASE,
+        set_subject: { from: "", mode: "replace" },
+      } satisfies SetSubjectInput;
     }
   }
 }

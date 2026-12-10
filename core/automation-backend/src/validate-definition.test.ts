@@ -19,6 +19,7 @@ import {
   collectDefinitionIssues,
   type IntegrationConnectionLookup,
 } from "./validate-definition";
+import { defineAction, defineTrigger } from "./action-types";
 
 const meta = definePluginMetadata({ pluginId: "test" });
 
@@ -27,7 +28,7 @@ function makeDeps() {
   const actionRegistry = createActionRegistry();
 
   triggerRegistry.register(
-    {
+    defineTrigger({
       id: "fired",
       label: "Fired",
       payloadSchema: z.object({ id: z.string() }),
@@ -45,12 +46,12 @@ function makeDeps() {
       // A trigger must be reachable via a hook or setup; this validator
       // only cares about the config schema, so a no-op setup suffices.
       setup: async () => async () => {},
-    },
+    }),
     meta,
   );
 
   actionRegistry.register(
-    {
+    defineAction({
       id: "log",
       label: "Log",
       config: new Versioned({
@@ -64,7 +65,7 @@ function makeDeps() {
         }),
       }),
       execute: async () => ({ success: true }),
-    },
+    }),
     meta,
   );
 
@@ -81,13 +82,13 @@ const issueType = defineArtifactType({ id: "issue", label: "Issue", schema: z.un
 function makeProducerDeps() {
   const { triggerRegistry, actionRegistry } = makeDeps();
   actionRegistry.register(
-    {
+    defineAction({
       id: "create",
       label: "Create Thing",
       config: new Versioned({ version: 1, schema: z.object({}) }),
       produces: thingType,
       execute: async () => ({ success: true, artifact: { ok: true } }),
-    },
+    }),
     meta,
   );
   return { triggerRegistry, actionRegistry };
@@ -100,7 +101,7 @@ function makeProducerDeps() {
 function makeConnectionDeps() {
   const { triggerRegistry, actionRegistry } = makeProducerDeps();
   actionRegistry.register(
-    {
+    defineAction({
       id: "create_issue",
       label: "Create Jira issue",
       config: new Versioned({
@@ -112,7 +113,7 @@ function makeConnectionDeps() {
       connectionProviderId: "integration-jira.jira",
       produces: issueType,
       execute: async () => ({ success: true, artifact: { key: "X-1" } }),
-    },
+    }),
     meta,
   );
   return { triggerRegistry, actionRegistry };

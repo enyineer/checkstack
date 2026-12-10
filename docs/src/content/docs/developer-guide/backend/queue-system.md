@@ -371,7 +371,7 @@ Use these metrics for monitoring, alerting, and capacity planning.
 Queue plugins support versioned configurations with automatic migrations:
 
 - **config.version**: The current schema version
-- **config.migrations**: Array of migration functions to upgrade old configs
+- **config.migrations**: The typed migration chain (`migrationChain<V1>().step(...)`) that upgrades old configs
 
 When loading a config, the system:
 
@@ -388,11 +388,16 @@ This ensures backward compatibility when queue configuration evolves.
 Most plugins never touch `queueManager`. Declare a scheduled job or a queue worker on the plugin environment and the platform wires the queue, the consumer group, the recurring schedule and the error handling.
 
 ```ts
+import { z } from "zod";
 import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
 
 // jobs.ts - a plain spec, so tests and the persisted-ids guard can read it
 export const sweepJob = { id: "sweep", cron: "17 * * * *" } satisfies JobSpec;
 export const exportWorker = { id: "export", retries: 3 } satisfies WorkerSpec;
+
+// The payload schema is the single source of the job's shape.
+export const ExportRequestSchema = z.object({ reportId: z.string() });
+export type ExportRequest = z.infer<typeof ExportRequestSchema>;
 
 // index.ts
 register(env) {
@@ -406,8 +411,9 @@ register(env) {
         },
       });
 
-      const exports = env.registerWorker<ExportRequest>({
+      const exports = env.registerWorker({
         ...exportWorker,
+        payload: ExportRequestSchema,
         handler: async (request) => {
           await buildExport(request);
         },
@@ -418,6 +424,39 @@ register(env) {
   });
 }
 ```
+
+### Payload schemas
+
+A job is enqueued on one pod and handled on whichever pod claims it, possibly
+by a newer release after a deploy. So the data a handler receives is
+**untrusted input**, not a value the compiler has seen. Every worker declares
+a required `payload` zod schema; the handler's type and the typed `enqueue`
+are both inferred from it, and the platform parses every job with it before
+the handler runs:
+
+- A valid job reaches the handler as the PARSED value (unknown keys stripped,
+  defaults applied).
+- A job that does not match is logged with the worker id, the queue and the
+  job id, and moved straight to **failed without retries** (it can never
+  succeed, so retrying would only repeat the error). Both queue backends
+  honour this through `UnrecoverableJobError` from `@checkstack/queue-api`.
+
+Keep the schema accepting every shape an older release may have enqueued and
+that is still in the queue at deploy time. Add new fields as optional or with
+a `.default(...)`, never as a new required field:
+
+```ts
+export const HealthCheckJobPayloadSchema = z.object({
+  configId: z.string(),
+  systemId: z.string(),
+  // Added later: jobs queued before the field existed read as env-less.
+  environmentId: z.string().nullable().default(null),
+});
+```
+
+Event-bus hooks follow the same rule: a hook's `payload` schema parses every
+delivery before a listener runs, and a mismatch fails the delivery without
+retries.
 
 ### Naming and persisted ids
 

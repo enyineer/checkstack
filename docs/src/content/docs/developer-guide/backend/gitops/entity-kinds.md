@@ -90,7 +90,8 @@ export default createBackendPlugin({
           }),
 
           reconcile: async ({ entity, existingEntityId, context }) => {
-            // `entity.spec` is fully validated and typed.
+            // `entity.spec` has passed `specSchema` and is typed as the
+            // schema's INPUT (as authored, defaults not applied).
             // `existingEntityId` is set when updating an existing resource.
             // Must return { entityId: string }, the plugin-specific ID.
             const id = existingEntityId ?? (await items.create(entity)).id;
@@ -133,11 +134,13 @@ updateSystem: proc({
 |----------|------|-------------|
 | `apiVersion` | `string` | API version (e.g., `"checkstack.io/v1alpha1"`) |
 | `kind` | `string` | Unique kind name (e.g., `"System"`, `"Healthcheck"`) |
-| `specSchema` | `z.ZodType<TSpec>` | Zod schema for the `spec` section |
+| `specSchema` | `z.ZodType<unknown, TSpec>` | Zod schema for the `spec` section; `TSpec` is its INPUT type (`z.input<typeof schema>`) |
 | `reconcile` | `(params) => Promise<{ entityId }>` | Create/update handler |
 | `delete` | `(params) => Promise<void>` | Optional cleanup handler |
 | `docs` | `KindDocs` | Self-documentation shown in the Kind registry, the docs and to AI agents (see [Documenting a kind](#documenting-a-kind)) |
 | `validate` | `(params) => KindSpecIssue[]` | Optional semantic checks that need live data; shared by sync and the validator |
+
+`reconcile` receives the spec exactly as the manifest wrote it, once the registry has checked it against `specSchema`: it is not transformed, so a kind that upgrades old shapes sees them. Type the definition as `EntityKindDefinition<z.input<typeof mySpecSchema>>` and, when you need the schema's defaults applied, parse it yourself (`const spec = mySpecSchema.parse(entity.spec)`, as the `SLO` kind does). Reading a field the schema does not declare, or relying on a default without parsing, is a compile error.
 
 `register(definition)` takes only the definition. The handle from `env.getExtensionPoint(entityKindExtensionPoint)` is bound to your plugin, so the registry groups kinds by the plugin's `title` and links each kind to its owner without you passing metadata.
 
@@ -145,7 +148,7 @@ updateSystem: proc({
 
 ```typescript
 reconcile: async ({
-  entity,            // Full envelope (metadata + validated spec)
+  entity,            // Full envelope (metadata + the spec as authored, schema-checked)
   existingEntityId,  // Set on updates (from previous reconcile)
   context,           // Logger + resolveEntityRef helper
 }) => { ... }
@@ -182,7 +185,7 @@ kindRegistry.registerKindExtension({
 
   reconcile: async ({ entity, extensionSpec, entityId, context }) => {
     // `entityId` is the System's plugin-specific ID (from the base reconciler).
-    // `extensionSpec` is the validated data from spec.healthcheck.
+    // `extensionSpec` is spec.healthcheck PARSED with specSchema (defaults applied).
     for (const entry of extensionSpec) {
       const configId = await context.resolveEntityRef({
         kind: entry.ref.kind,
@@ -203,7 +206,7 @@ kindRegistry.registerKindExtension({
 | `apiVersion` | `string` | API version of the kind being extended |
 | `kind` | `string` | The kind being extended (e.g., `"System"`) |
 | `namespace` | `string` | Unique namespace under `spec` (convention: your plugin ID) |
-| `specSchema` | `z.ZodType<TExtensionSpec>` | Zod schema for the extension fields (should be `.optional()`) |
+| `specSchema` | `z.ZodType<TExtensionSpec>` | Zod schema for the extension fields (should be `.optional()`); `reconcile` gets the namespace's value parsed with it |
 | `reconcile` | `(params) => Promise<void>` | Called with the base kind's `entityId` |
 | `docs` | `KindExtensionDocs` | Summary, description and an example of the namespace |
 | `validate` | `(params) => KindSpecIssue[]` | Optional semantic checks of the namespace |
@@ -433,10 +436,21 @@ Keep the schema and docs as exported constants apart from the `reconcile` code, 
 
 A schema cannot express "this strategy exists" or "a system cannot depend on itself". Add an optional `validate` hook on the kind or the extension that returns issues with a path and a fix. The reconciler runs it on every sync and the manifest validator runs the same function, so the two cannot disagree. A thrown error becomes an issue.
 
+The manifest validator also runs `validate` on a spec the schema REJECTED, so it can report a semantic problem together with the missing fields. The hook therefore gets the unvalidated value: a kind's `entity.spec` is `Record<string, unknown> | undefined` and an extension's `extensionSpec` is `unknown`. Narrow what you read with a lenient zod schema, where a malformed field reads as absent instead of failing:
+
 ```typescript
+const targetNamesSchema = z
+  .array(
+    z
+      .object({ targetRef: z.object({ name: z.string() }) })
+      .transform((entry): string | undefined => entry.targetRef.name)
+      .catch(() => undefined),
+  )
+  .catch([]);
+
 validate: ({ entity, extensionSpec }) =>
-  extensionSpec.flatMap((entry, index) =>
-    entry.targetRef.name === entity.metadata.name
+  targetNamesSchema.parse(extensionSpec ?? []).flatMap((name, index) =>
+    name === entity.metadata.name
       ? [{ path: `[${index}].targetRef.name`, message: "A system cannot depend on itself.", fix: "Point targetRef at the upstream system." }]
       : [],
   ),

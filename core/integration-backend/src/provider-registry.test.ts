@@ -12,6 +12,7 @@ import {
   type IntegrationProviderRegistry,
 } from "./provider-registry";
 import type { IntegrationProvider } from "./provider-types";
+import { defineIntegrationProvider } from "./define-provider";
 
 const testPlugin = { pluginId: "test-plugin" } as const;
 
@@ -39,7 +40,7 @@ describe("IntegrationProviderRegistry", () => {
   });
 
   it("namespaces ids by plugin", () => {
-    registry.register(sampleProvider, testPlugin);
+    registry.register(defineIntegrationProvider(sampleProvider), testPlugin);
     const registered = registry.getProvider("test-plugin.sample");
     expect(registered).toBeDefined();
     expect(registered?.qualifiedId).toBe("test-plugin.sample");
@@ -47,22 +48,22 @@ describe("IntegrationProviderRegistry", () => {
   });
 
   it("returns all registered providers", () => {
-    registry.register(sampleProvider, testPlugin);
+    registry.register(defineIntegrationProvider(sampleProvider), testPlugin);
     registry.register(
-      { ...sampleProvider, id: "other" } as IntegrationProvider<SampleConnection>,
+      defineIntegrationProvider({ ...sampleProvider, id: "other" }),
       testPlugin,
     );
     expect(registry.getProviders()).toHaveLength(2);
   });
 
   it("reports presence via hasProvider", () => {
-    registry.register(sampleProvider, testPlugin);
+    registry.register(defineIntegrationProvider(sampleProvider), testPlugin);
     expect(registry.hasProvider("test-plugin.sample")).toBe(true);
     expect(registry.hasProvider("test-plugin.missing")).toBe(false);
   });
 
   it("exposes the connection JSON schema when present", () => {
-    registry.register(sampleProvider, testPlugin);
+    registry.register(defineIntegrationProvider(sampleProvider), testPlugin);
     const schema = registry.getProviderConnectionSchema("test-plugin.sample");
     expect(schema).toBeDefined();
     expect((schema as Record<string, unknown>).type).toBe("object");
@@ -73,12 +74,20 @@ describe("IntegrationProviderRegistry", () => {
       id: "minimal",
       label: "Minimal",
     };
-    registry.register(
-      minimal as IntegrationProvider<unknown>,
-      testPlugin,
-    );
+    registry.register(defineIntegrationProvider(minimal), testPlugin);
     expect(
       registry.getProviderConnectionSchema("test-plugin.minimal"),
+    ).toBeUndefined();
+  });
+
+  it("finds the registered provider by its typed definition", () => {
+    const erased = defineIntegrationProvider(sampleProvider);
+    registry.register(erased, testPlugin);
+    expect(registry.getProviderByDefinition(sampleProvider)?.qualifiedId).toBe(
+      "test-plugin.sample",
+    );
+    expect(
+      registry.getProviderByDefinition({ ...sampleProvider }),
     ).toBeUndefined();
   });
 });

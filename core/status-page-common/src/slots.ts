@@ -1,4 +1,9 @@
-import type React from "react";
+import {
+  createElement,
+  type ComponentType,
+  type ReactElement,
+} from "react";
+import type { z } from "zod";
 import type {
   AccessRule,
   PluginMetadata,
@@ -13,13 +18,39 @@ import {
 /**
  * Props a status-page widget renderer receives. A renderer is a PURE, prop-only
  * component: it draws the already-resolved, field-allow-listed `data` DTO and
- * makes no data call of its own. `data` is `unknown` here (each widget type
- * defines its own DTO); the renderer narrows it (typically by parsing the
- * widget's DTO schema).
+ * makes no data call of its own. Write renderers against the widget's DTO type
+ * (`StatusWidgetRendererProps<MyDto>`) and register them with
+ * {@link defineStatusWidgetRenderer} / {@link statusWidgetRenderer}, which
+ * parse the incoming data with the widget's DTO schema first. The slot itself
+ * stores the erased form (`data: unknown`).
  */
-export interface StatusWidgetRendererProps {
-  data: unknown;
+export interface StatusWidgetRendererProps<TDto = unknown> {
+  data: TDto;
   label?: string;
+}
+
+/**
+ * Erase a typed renderer for the slot / renderer map. The returned component
+ * parses `data` with `dtoSchema` (the SAME schema the backend widget validates
+ * its output against, from the widget's `*-common` package) and renders nothing
+ * when it does not match, so the typed component only ever sees a `TDto`.
+ */
+export function statusWidgetRenderer<TDto>({
+  dtoSchema,
+  component,
+}: {
+  dtoSchema: z.ZodType<TDto>;
+  component: ComponentType<StatusWidgetRendererProps<NoInfer<TDto>>>;
+}): (props: StatusWidgetRendererProps) => ReactElement | null {
+  function ParsedStatusWidgetRenderer({
+    data,
+    label,
+  }: StatusWidgetRendererProps): ReactElement | null {
+    const parsed = dtoSchema.safeParse(data);
+    if (!parsed.success) return null;
+    return createElement(component, { data: parsed.data, label });
+  }
+  return ParsedStatusWidgetRenderer;
 }
 
 /** Identifies which widget type a contributed renderer draws. */
@@ -65,10 +96,12 @@ export const StatusWidgetRendererSlot = createSlot<
  * your plugin metadata; the qualified id (`${pluginId}.${id}`) is computed for
  * you, exactly like the backend registry — so the renderer always matches the
  * block type and there is no prefix to keep in sync by hand. Put the result in
- * your frontend plugin's `extensions: [...]`:
+ * your frontend plugin's `extensions: [...]`. Pass the widget's DTO schema (the
+ * one its backend `defineWidgetType` declares, shared through your `*-common`
+ * package): the component is typed from it and only renders data that parses.
  *
  * ```tsx
- * import { pluginMetadata } from "@checkstack/myplugin-common";
+ * import { pluginMetadata, LatencyDtoSchema } from "@checkstack/myplugin-common";
  *
  * createFrontendPlugin({
  *   metadata: pluginMetadata,
@@ -76,7 +109,8 @@ export const StatusWidgetRendererSlot = createSlot<
  *     defineStatusWidgetRenderer({
  *       pluginMetadata,
  *       id: "latency", // -> resolves "myplugin.latency"
- *       component: LatencyRenderer,
+ *       dtoSchema: LatencyDtoSchema,
+ *       component: LatencyRenderer, // React.FC<StatusWidgetRendererProps<LatencyDto>>
  *     }),
  *   ],
  * });
@@ -85,18 +119,23 @@ export const StatusWidgetRendererSlot = createSlot<
  * The component MUST be pure and prop-only (it only ever receives the resolved
  * DTO) — that is what keeps a third-party widget unable to leak data.
  */
-export function defineStatusWidgetRenderer(input: {
+export function defineStatusWidgetRenderer<TDto>(input: {
   pluginMetadata: PluginMetadata;
   /** Local widget-type id, e.g. `latency` (qualified to `${pluginId}.latency`). */
   id: string;
-  component: React.ComponentType<StatusWidgetRendererProps>;
+  /** The widget's public DTO schema; `component` receives its parsed value. */
+  dtoSchema: z.ZodType<TDto>;
+  component: ComponentType<StatusWidgetRendererProps<NoInfer<TDto>>>;
   /** Optional builder link to where the widget's content is managed. */
   manageLink?: StatusWidgetManageLink;
 }) {
   const widgetTypeId = `${input.pluginMetadata.pluginId}.${input.id}`;
   return createSlotExtension(StatusWidgetRendererSlot, {
     id: `${widgetTypeId}.renderer`,
-    component: input.component,
+    component: statusWidgetRenderer({
+      dtoSchema: input.dtoSchema,
+      component: input.component,
+    }),
     metadata: input.manageLink
       ? { widgetTypeId, manageLink: input.manageLink }
       : { widgetTypeId },

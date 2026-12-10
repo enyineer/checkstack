@@ -3,7 +3,10 @@ import type {
   EntityChanged,
   EntityHandle,
 } from "@checkstack/automation-backend";
-import { deriveEntityTriggerEvents } from "@checkstack/automation-backend";
+import {
+  deriveEntityTriggerEvents,
+  parseEntityChange,
+} from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
@@ -11,6 +14,7 @@ import {
   DependencyEdgeStateSchema,
   createDependencyEntityRead,
   dependencyChangeToPayload,
+  dependencyEdgeEntity,
   removeDependencyEdge,
   toDependencyEdgeState,
   writeDependencyEdge,
@@ -56,10 +60,20 @@ function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
   };
 }
 
+/** A change validated against the edge state, as triggers receive it. */
+function typedChange(overrides: Partial<EntityChanged> = {}) {
+  const parsed = parseEntityChange({
+    entity: dependencyEdgeEntity,
+    changed: change(overrides),
+  });
+  if (!parsed.ok) throw new Error(parsed.reason);
+  return parsed.change;
+}
+
 describe("dependencyChangeToPayload — payloadSchema parity", () => {
   it("a create payload validates against the created trigger's payloadSchema", () => {
     const payload = dependencyChangeToPayload(
-      change({
+      typedChange({
         prev: null,
         next: {
           sourceSystemId: "a",
@@ -78,7 +92,7 @@ describe("dependencyChangeToPayload — payloadSchema parity", () => {
 
   it("an update payload validates against the updated trigger's payloadSchema", () => {
     const parsed = dependencyUpdatedTrigger.payloadSchema.parse(
-      dependencyChangeToPayload(change()),
+      dependencyChangeToPayload(typedChange()),
     );
     expect(parsed.dependencyId).toBe("dep-1");
     expect(parsed.impactType).toBe("critical");
@@ -86,7 +100,7 @@ describe("dependencyChangeToPayload — payloadSchema parity", () => {
 
   it("a delete payload validates against the deleted trigger's payloadSchema (endpoints from prev)", () => {
     const parsed = dependencyDeletedTrigger.payloadSchema.parse(
-      dependencyChangeToPayload(change({ next: null })),
+      dependencyChangeToPayload(typedChange({ next: null })),
     );
     expect(parsed.dependencyId).toBe("dep-1");
     // The deleted edge's endpoints come from `prev` (next is the tombstone).

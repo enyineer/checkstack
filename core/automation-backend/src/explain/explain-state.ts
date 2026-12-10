@@ -2,6 +2,11 @@ import type { Logger } from "@checkstack/backend-api";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import type { AutomationHealthStateProvider } from "../health-state-provider";
 import {
+  SUBJECT_SCOPE_ROOT,
+  runSubjectScope,
+  type RunSubject,
+} from "@checkstack/automation-common";
+import {
   enrichRunScopeWithOutcomes,
   enrichScopeWithState,
 } from "../dispatch/state-scope";
@@ -37,8 +42,11 @@ export async function resolveExplainState({
   healthStateProvider,
   logger,
   outcomes,
+  subject,
 }: {
   snapshot?: Record<string, unknown>;
+  /** The run's subject, for conditions on "this run's system" (live reads only). */
+  subject?: RunSubject;
   definition: AutomationDefinition;
   contextKey: string | null;
   healthStateProvider: AutomationHealthStateProvider | undefined;
@@ -57,6 +65,7 @@ export async function resolveExplainState({
 }): Promise<ExplainStateScope> {
   if (snapshot) return { values: snapshot, source: "run-snapshot" };
   const values: Record<string, unknown> = {};
+  if (subject) values[SUBJECT_SCOPE_ROOT] = runSubjectScope(subject);
   const hasOutcomes =
     outcomes !== undefined && collectOutcomeConditions(definition).length > 0;
   if (!healthStateProvider && !hasOutcomes) return { values, source: "none" };

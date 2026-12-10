@@ -18,6 +18,7 @@ import {
   redactActionConfigSecrets,
 } from "./action-config-secrets";
 import { REDACTED } from "./dry-run";
+import { checkProducedArtifact } from "./dispatch/artifact-validation";
 
 export interface RunStepTestArgs {
   deps: DispatchDeps;
@@ -210,6 +211,34 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
       rpcClient: await deps.rpcClientForApplication(runAs),
       runAs,
     });
+    // A real run validates the produced artifact against its type and fails
+    // the step when the type rejects it. Nothing is recorded here, but the
+    // panel shows the same error so a passing test means a passing run.
+    if (
+      mode === "execute" &&
+      result.success &&
+      registered.produces &&
+      result.artifact !== undefined
+    ) {
+      const checked = checkProducedArtifact({
+        artifactTypes: deps.registries.artifactTypes,
+        actionId: registered.qualifiedId,
+        artifactType: registered.produces,
+        data: result.artifact,
+      });
+      if (!checked.ok) {
+        const artifactError = maskText(checked.error);
+        return {
+          ...base,
+          executed: true,
+          renderedConfig: shown,
+          success: false,
+          artifact: maskDeep(result.artifact),
+          artifactError,
+          error: artifactError,
+        };
+      }
+    }
     return {
       ...base,
       executed: true,

@@ -5,7 +5,7 @@ import {
   type NotificationDigest,
   type NotificationDigestReason,
   type NotificationPayload,
-  type NotificationSendContext,
+  type ErasedNotificationSendContext,
   type NotificationStrategyRegistry,
   type RpcClient,
   type SafeDatabase,
@@ -37,6 +37,7 @@ import { buildDigestPlainPayload, DIGEST_MAX_ITEMS } from "./rich-digest";
 import { resolveContact } from "./resolve-contact";
 import { resolveStrategyUserConfig } from "./resolve-user-config";
 import type { StrategyService } from "./strategy-service";
+import { HeldNotificationPayloadSchema } from "./held-payload";
 
 /** The RECIPIENT-INDEPENDENT config of one strategy, resolved once per fan-out. */
 export interface PreparedStrategyConfig {
@@ -250,7 +251,11 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
   }: {
     userId: string;
     notificationId: string;
-    notification: { title: string; body?: string; importance: string };
+    notification: {
+      title: string;
+      body?: string;
+      importance: NotificationPayload["importance"];
+    };
     preparedConfigs: Map<string, PreparedStrategyConfig>;
     qualifiedAction: NotificationPayload["action"];
     qualifiedSubjects: NotificationPayload["subjects"];
@@ -295,7 +300,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
           continue;
         }
 
-        const importance = notification.importance as NotificationPayload["importance"];
+        const { importance } = notification;
         const payload: NotificationPayload = {
           title: notification.title,
           body: notification.body,
@@ -363,7 +368,9 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
           userConfigSchema: strategy.userConfig,
           storedUserConfig: pref?.userConfig,
         });
-        const sendContext: NotificationSendContext<unknown, unknown, unknown> = {
+        // Erased context: the registered strategy's `send` parses each config
+        // through the strategy's own schema before its typed `send` runs.
+        const sendContext: ErasedNotificationSendContext = {
           user: {
             userId: user.id,
             email: user.email,
@@ -454,12 +461,12 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     const meta = await strategyService.getStrategyMeta(strategyQualifiedId);
     if (!meta.enabled) return { outcome: "dropped", reason: "channel disabled" };
     const strategyConfig =
-      await strategyService.getStrategyConfig(strategyQualifiedId);
+      await strategyService.getStrategyConfig({ strategy });
     if (!strategyConfig) {
       return { outcome: "dropped", reason: "channel not configured" };
     }
     const layoutConfig =
-      await strategyService.getLayoutConfig(strategyQualifiedId);
+      await strategyService.getLayoutConfig({ strategy });
 
     const pref = await strategyService.getUserPreference(
       userId,
@@ -482,7 +489,13 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     });
 
     const digest = buildDigest({ items, now: clock() });
-    const sendContext: NotificationSendContext<unknown, unknown, unknown> = {
+    if (digest.items.length === 0) {
+      // Every held row was unreadable (logged in buildDigest): never send an
+      // empty or malformed digest.
+      return { outcome: "dropped", reason: "no readable held notification" };
+    }
+    // Erased context, parsed by the registered strategy's `send`/`sendDigest`.
+    const sendContext: ErasedNotificationSendContext = {
       user: {
         userId: user.id,
         email: user.email,
@@ -524,13 +537,36 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       : { outcome: "failed", error: result.error ?? "Delivery failed" };
   };
 
-  function buildDigest({
+  /**
+   * Parse each held row's jsonb payload. A row an older release wrote that no
+   * longer matches the payload schema is logged and left out, never sent
+   * malformed.
+   */
+  function readableHeldItems({
     items,
+  }: {
+    items: HeldItem[];
+  }): Array<HeldItem & { notification: NotificationPayload }> {
+    return items.flatMap((item) => {
+      const parsed = HeldNotificationPayloadSchema.safeParse(item.payload);
+      if (parsed.success) return [{ ...item, notification: parsed.data }];
+      logger.warn(
+        `[external-delivery] Skipping unreadable held notification ${item.id} (${item.strategyQualifiedId}): ${parsed.error.issues
+          .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+          .join("; ")}`,
+      );
+      return [];
+    });
+  }
+
+  function buildDigest({
+    items: heldItems,
     now,
   }: {
     items: HeldItem[];
     now: Date;
   }): NotificationDigest {
+    const items = readableHeldItems({ items: heldItems });
     // Show the most important, then the most recent, in time order.
     const ranked = items.toSorted(
       (a, b) =>
@@ -541,10 +577,13 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       .slice(0, DIGEST_MAX_ITEMS)
       .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     const baseUrl = getBaseUrl();
-    const oldest = Math.min(...items.map((i) => i.createdAt.getTime()));
+    const oldest =
+      items.length === 0
+        ? now.getTime()
+        : Math.min(...items.map((i) => i.createdAt.getTime()));
     return {
       reason: digestReason({ items }),
-      items: shown.map((item) => item.payload as unknown as NotificationPayload),
+      items: shown.map((item) => item.notification),
       totalCount: items.length,
       importance: maxImportance({ items }),
       windowStart: new Date(oldest).toISOString(),

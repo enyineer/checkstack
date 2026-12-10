@@ -16,7 +16,7 @@
  * `outcome-trigger-validation.ts`.
  */
 import type { RpcClient, Versioned } from "@checkstack/backend-api";
-import type { LucideIconName, Text } from "@checkstack/common";
+import type { EntityKind, LucideIconName, Text } from "@checkstack/common";
 import type {
   EntityChanged,
   TargetDimension,
@@ -49,14 +49,25 @@ interface OutcomeSpecBase<TState extends OutcomeEntityState, TParams> {
   label: Text;
   description?: Text;
   icon?: LucideIconName;
-  /** Entity kind (from `defineEntity`) the outcome is evaluated on. */
-  entityKind: string;
+  /**
+   * Entity kind (from `defineEntity`) the outcome is evaluated on. Derived
+   * from the definition's `entity` by `defineOutcome`.
+   */
+  entityKind: EntityKind;
   /** Target dimensions this outcome accepts. At least one. */
   targetDimensions: ReadonlyArray<TargetDimension>;
   /** The outcome's parameters, versioned like trigger config. */
   params?: Versioned<TParams>;
   /** Where an instance of `entityKind` sits in the target space. */
   anchor(input: { entityId: string; state: TState }): OutcomeAnchor;
+  /**
+   * How many systems `anchor` returns for one instance: `one` (default; a
+   * health slice, an anomaly) or `many` (a maintenance window or an incident
+   * covering several systems). Becomes the outcome trigger's
+   * `providesSubject`, which the editor uses to phrase "this run's system"
+   * versus "any of this run's systems".
+   */
+  subjectCardinality?: "one" | "many";
   /**
    * The instance ids of `entityKind` inside a resolved target. Required for
    * `first` / `all` behaviour and outcome conditions; also powers the

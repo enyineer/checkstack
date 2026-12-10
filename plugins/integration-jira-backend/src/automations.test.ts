@@ -65,7 +65,7 @@ function setupFetchSequence(responses: StagedResponse[]) {
  * action factory doesn't reach into the real DB.
  */
 function makeConnectionStore(): ConnectionStore {
-  return {
+  const store = {
     listConnections: mock(async () => []),
     getConnection: mock(async () => undefined),
     getConnectionWithCredentials: mock(async (id: string) =>
@@ -93,6 +93,15 @@ function makeConnectionStore(): ConnectionStore {
     }),
     deleteConnection: mock(async () => false),
     findConnectionProvider: mock(async () => undefined),
+  };
+  // The actions read through the typed accessor; the stub resolves it from
+  // the same canned connection (the real store parses it via the schema).
+  return {
+    ...store,
+    getConnectionForProvider: mock(
+      async ({ connectionId }: { connectionId: string }) =>
+        store.getConnectionWithCredentials(connectionId),
+    ),
   } as unknown as ConnectionStore;
 }
 
@@ -283,7 +292,7 @@ describe("jira automation actions", () => {
         config: { connectionId: "conn-1", body: "Resolved" } as never,
       });
       expect(result.success).toBe(true);
-      expect((result.artifact as { commentId: string }).commentId).toBe("5001");
+      expect(result.externalId).toBe("5001");
     });
   });
 

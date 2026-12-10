@@ -33,11 +33,13 @@ import {
   MIN_WINDOW_SECONDS,
 } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata,
   TRACESTREAM_SERVICE_OPTIONS_RESOLVER,
   TRACESTREAM_OPERATION_OPTIONS_RESOLVER,
 } from "@checkstack/tracestream-common";
-import type { TraceStreamHealthClient } from "./strategy";
+import {
+  tracestreamTransportPlugin,
+  type TraceStreamHealthClient,
+} from "./strategy";
 import { buildOperationLatency } from "./window";
 
 /** Longest evaluation window a health collector accepts (one day). */
@@ -214,7 +216,7 @@ export class OperationLatencyCollector
       TraceStreamHealthClient,
       OperationLatencyConfig,
       OperationLatencyResultShape,
-      OperationLatencyAggregatedResult
+      typeof operationLatencyAggregatedFields
     >
 {
   id = OPERATION_LATENCY_COLLECTOR_ID;
@@ -222,7 +224,7 @@ export class OperationLatencyCollector
   description =
     "Windowed p95/avg latency + error rate for one service/operation (assertable)";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [tracestreamTransportPlugin];
   allowMultiple = true;
 
   config = new Versioned({ version: 1, schema: operationLatencyConfigSchema });

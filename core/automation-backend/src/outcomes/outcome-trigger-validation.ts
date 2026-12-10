@@ -17,6 +17,7 @@
  */
 import {
   TARGET_DIMENSIONS,
+  isSubjectTarget,
   type AutomationDefinition,
   type TargetSelection,
 } from "@checkstack/automation-common";
@@ -33,6 +34,9 @@ export const TRIGGER_TARGET_REQUIRED_MESSAGE =
 
 export const TRIGGER_TARGET_FORBIDDEN_MESSAGE =
   "Only outcome triggers take a target. Remove target, or pick an outcome trigger.";
+
+export const TRIGGER_SUBJECT_TARGET_MESSAGE =
+  "A trigger cannot target this run's system: the trigger decides what the run is about, so there is no run yet. Remove subject and pick the systems, groups, environments or teams to watch. Use subject: true in conditions instead.";
 
 export const TRIGGER_BEHAVIOR_FORBIDDEN_MESSAGE =
   "Only outcome triggers take a behavior. Remove behavior, or pick an outcome trigger.";
@@ -76,6 +80,11 @@ export function collectOutcomeTriggerIssues({
       issues.push({
         path: ["triggers", i, "target"],
         message: TRIGGER_TARGET_REQUIRED_MESSAGE,
+      });
+    } else if (isSubjectTarget(trigger.target)) {
+      issues.push({
+        path: ["triggers", i, "target", "subject"],
+        message: TRIGGER_SUBJECT_TARGET_MESSAGE,
       });
     } else {
       const allowed = new Set(outcome.targetDimensions);

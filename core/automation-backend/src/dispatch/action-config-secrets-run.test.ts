@@ -16,7 +16,7 @@ import {
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import { createActionRegistry } from "../action-registry";
-import type { ActionDefinition } from "../action-types";
+import { defineAction, type DefinedActionOf } from "../action-types";
 import { prepareDefinitionSecrets } from "../action-config-secrets";
 import { runStepTest } from "../step-test";
 import { dispatchTrigger } from "./engine";
@@ -35,13 +35,13 @@ const hookSchema = z.object({
 });
 
 function createHookAction(): {
-  definition: ActionDefinition<HookConfig>;
+  definition: DefinedActionOf<HookConfig, never>;
   sent: HookConfig[];
 } {
   const sent: HookConfig[] = [];
   return {
     sent,
-    definition: {
+    definition: defineAction({
       id: "hook",
       label: "Hook",
       config: new Versioned({ version: 1, schema: hookSchema }),
@@ -57,7 +57,7 @@ function createHookAction(): {
           payload: { authorization: `Bearer ${config.token}` },
         },
       }),
-    },
+    }),
   };
 }
 

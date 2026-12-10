@@ -5,13 +5,14 @@ import { assertTargetsReadable, listOutcomeInfos } from "./router-outcomes";
 import { healthOutcome, HEALTH_OUTCOME_ID } from "../dispatch/outcome-test-fixtures";
 import { fakeReader, lookupOf, sampleCatalog } from "./fake-target-providers";
 import type { EventOutcomeSpec } from "./outcome-types";
+import { entityKind } from "@checkstack/common";
 
 const incidentOpened: EventOutcomeSpec = {
   id: "incident_opened",
   shape: "event",
   domain: "incident",
   label: "Incident opened",
-  entityKind: "incident",
+  entityKind: entityKind("incident"),
   targetDimensions: ["systems", "groups"],
   matches: ({ changed }) => changed.prev === null,
   anchor: () => ({ systemIds: ["s1"] }),

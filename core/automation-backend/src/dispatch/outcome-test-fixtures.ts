@@ -10,6 +10,7 @@ import {
   AutomationDefinitionSchema,
   type EntityChanged,
 } from "@checkstack/automation-common";
+import { entityKind } from "@checkstack/common";
 
 import { createActionRegistry } from "../action-registry";
 import { createTriggerRegistry } from "../trigger-registry";
@@ -55,7 +56,7 @@ export function healthOutcome(): StateOutcomeSpec<
     domain: "health",
     label: "System becomes unhealthy",
     conditionLabel: "System is unhealthy",
-    entityKind: "health",
+    entityKind: entityKind("health"),
     targetDimensions: ["systems", "groups", "environments", "teams"],
     params: new Versioned({
       version: 1,

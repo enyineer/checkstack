@@ -43,7 +43,7 @@ export function redactSecretsInText({
 }
 
 /** A successful dry run: what would happen plus the exact payload. */
-export function dryRunPlan<TArtifact = unknown>({
+export function dryRunPlan<TArtifact = never>({
   summary,
   payload,
   externalId,
@@ -64,7 +64,7 @@ export function dryRunPlan<TArtifact = unknown>({
  * A dry run that found the step would fail: every problem at once, so the
  * author fixes them in one pass.
  */
-export function dryRunProblems<TArtifact = unknown>({
+export function dryRunProblems<TArtifact = never>({
   problems,
 }: {
   problems: string[];

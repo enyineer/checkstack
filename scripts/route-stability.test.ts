@@ -31,9 +31,16 @@ interface BaselineRoute {
 const SECTION_ROUTE =
   "The synthesized /settings/<page>/:section route of a settings page that had none before (deep link to one section).";
 
+/** A settings page added after the refactor: its page route and `:section` route. */
+const NEW_SETTINGS_PAGE =
+  "A settings page added after the refactor (synthesized from its descriptor).";
+
 export const ADDED_ROUTES: Readonly<Record<string, string>> = {
   "announcement.manageSection": SECTION_ROUTE,
   "auth.apiTokensSection": SECTION_ROUTE,
+  // Settings > Organization > Automations (run retention).
+  "automation.settings": NEW_SETTINGS_PAGE,
+  "automation.settingsSection": NEW_SETTINGS_PAGE,
   "pluginmanager.installedSection": SECTION_ROUTE,
   "satellite.listSection": SECTION_ROUTE,
   "triage.wallLinksSection": SECTION_ROUTE,

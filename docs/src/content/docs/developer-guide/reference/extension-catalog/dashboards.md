@@ -96,6 +96,9 @@ icon?: DashboardIcon;
 acceptsQueries: boolean;
 /** Frame kinds this visualization renders well (used for suggestions). */
 accepts: DataFrameKind[];
+/** Validates `panel.options`; every field is defaulted. */
+optionsSchema: VisualizationOptionsSchema;
+/** Options a new panel starts with (typed from `optionsSchema`). */
 defaultOptions: Record<string, unknown>;
 /** Default grid size for a new panel. */
 defaultSize: { w: number; h: number };

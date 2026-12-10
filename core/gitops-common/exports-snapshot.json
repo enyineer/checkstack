@@ -81,7 +81,10 @@
       "provenanceEventSchema": "const",
       "provenanceSchema": "const",
       "provenanceStatusSchema": "const",
-      "provenanceStatusToKind": "function"
+      "provenanceStatusToKind": "function",
+      "readLenient": "function",
+      "readLenientArray": "function",
+      "readLenientRecord": "function"
     }
   },
   "patterns": []

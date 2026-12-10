@@ -35,3 +35,11 @@ export function useAutomationDefinitionContext(): AutomationDefinitionContextVal
   }
   return ctx;
 }
+
+/**
+ * The live definition when rendered inside the editor, else `undefined`
+ * (a card mounted on its own, e.g. in a test or a read-only preview).
+ */
+export function useOptionalAutomationDefinition(): AutomationDefinition | undefined {
+  return React.useContext(AutomationDefinitionContext)?.definition;
+}

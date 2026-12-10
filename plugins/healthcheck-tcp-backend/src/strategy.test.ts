@@ -228,7 +228,11 @@ describe("TcpHealthCheckStrategy", () => {
         timeout: 5000,
         readBanner: true,
       });
-      expect(migrated).toEqual({ host: "example.com", port: 443, timeout: 5000 });
+      expect(migrated).toEqual({
+        host: "example.com",
+        port: 443,
+        timeout: 5000,
+      });
     });
 
     it("is idempotent: an already-current {host, port, timeout} blob is unchanged", async () => {
@@ -237,7 +241,11 @@ describe("TcpHealthCheckStrategy", () => {
         port: 5432,
         timeout: 3000,
       });
-      expect(migrated).toEqual({ host: "db.internal", port: 5432, timeout: 3000 });
+      expect(migrated).toEqual({
+        host: "db.internal",
+        port: 5432,
+        timeout: 3000,
+      });
     });
 
     it("passes through a v1 row that omitted readBanner (already v2-shaped)", async () => {

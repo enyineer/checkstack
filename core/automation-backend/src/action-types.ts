@@ -22,22 +22,12 @@ import {
   type ArtifactTypeId,
   type RegistryDefinition,
 } from "@checkstack/common";
-import type { TriggerOutcomeInfo } from "@checkstack/automation-common";
+import type {
+  TriggerOutcomeInfo,
+  TriggerSubjectProvision,
+} from "@checkstack/automation-common";
 
 // ─── Artifact types ────────────────────────────────────────────────────────
-
-/**
- * Reference to an artifact type from an action's `produces` / `consumes`: the
- * artifact type DEFINITION itself (anything minted by
- * {@link defineArtifactType}), never a hand-typed string. The action registry
- * qualifies its local id with the owning plugin's id at registration, exactly
- * as it qualifies the action's own `id` (`"issue"` becomes
- * `"integration-jira.issue"`). On a {@link RegisteredAction} `produces` is
- * that qualified string and `consumes` the local ids.
- */
-export interface ArtifactTypeRef {
-  readonly id: ArtifactTypeId;
-}
 
 /**
  * Definition of an artifact type. Plugins register these so their actions
@@ -78,6 +68,27 @@ export function defineArtifactType<T>({
   return { id: artifactTypeId(id), label, description, schema };
 }
 
+/**
+ * Read an upstream artifact an action declared in `consumes`, typed from the
+ * artifact type's own schema. The stored value is validated against that
+ * schema (it was written by another step and read back from storage), so a
+ * value that does not match is treated as "not found" rather than trusted.
+ */
+export function readConsumedArtifact<T>({
+  consumedArtifacts,
+  type,
+}: {
+  consumedArtifacts: Record<string, unknown>;
+  type: ArtifactTypeDefinition<T>;
+}): T | undefined {
+  const raw = consumedArtifacts[type.id];
+  if (raw === undefined || raw === null) return undefined;
+  // A plain zod schema (artifact types are not versioned).
+  const { schema } = type;
+  const parsed = schema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
+}
+
 export interface RegisteredArtifactType<T = unknown>
   extends ArtifactTypeDefinition<T> {
   /** Fully qualified id (`{pluginId}.{id}`). */
@@ -106,8 +117,11 @@ export type TriggerSetupFn<TPayload, TConfig> = (params: {
     automationId: string;
     triggerId: string;
   };
-  /** Fire the trigger. Dispatch engine will route the payload. */
-  fire: (payload: TPayload) => Promise<void>;
+  /**
+   * Fire the trigger. Dispatch engine will route the payload. (Declared as a
+   * method so a typed setup stays assignable to the registry's erased form.)
+   */
+  fire(payload: TPayload): Promise<void>;
   logger: Logger;
 }) => Promise<TriggerTeardown>;
 
@@ -160,7 +174,7 @@ export interface TriggerDefinition<TPayload = unknown, TConfig = void>
    * Used to scope artifact lookups and to match `wait_for_trigger` waits
    * to the right incoming event.
    */
-  contextKey?: (payload: TPayload) => string | undefined;
+  contextKey?(payload: TPayload): string | undefined;
 
   /**
    * Human label for the dimension `contextKey` extracts (e.g. `"system"` for
@@ -173,6 +187,17 @@ export interface TriggerDefinition<TPayload = unknown, TConfig = void>
   contextKeyLabel?: string;
 
   /**
+   * Override how many systems a run started by this trigger is about (the
+   * run's subject, "This run's system"). Normally DERIVED from the payload
+   * schema: every field marked `entityRef("catalog.system")` (single or
+   * array) feeds the subject, so a trigger provides a subject simply by
+   * marking its system field. Set this only when the derived cardinality is
+   * wrong, e.g. an outcome whose anchor is an array that always holds one
+   * system. Never set it to claim a subject the payload does not carry.
+   */
+  providesSubject?: "one" | "many";
+
+  /**
    * Fully-qualified integration provider id (e.g. `integration-jira.jira`)
    * whose connection store + option resolvers back this trigger's config
    * dropdowns (`x-options-resolver` fields such as a connection or project
@@ -181,10 +206,17 @@ export interface TriggerDefinition<TPayload = unknown, TConfig = void>
    */
   connectionProviderId?: QualifiedProviderId;
 
-  /** Hook-backed flavour. */
-  hook?: Hook<TPayload>;
+  /**
+   * Hook-backed flavour. The payload type is taken from `payloadSchema` (the
+   * documented contract), so the hook's emitted payload must be assignable to
+   * it: a hook that emits a different shape than the trigger documents does
+   * not compile.
+   */
+  hook?: Hook<NoInfer<TPayload>>;
   /** Setup-backed flavour. */
-  setup?: TriggerSetupFn<TPayload, TConfig>;
+  setup?(
+    params: Parameters<TriggerSetupFn<TPayload, TConfig>>[0],
+  ): Promise<TriggerTeardown>;
 
   /**
    * Optional structured config gate for hook-backed triggers. When set,
@@ -197,7 +229,7 @@ export interface TriggerDefinition<TPayload = unknown, TConfig = void>
    * on typed config (`field` / `above` / `below`) rather than a
    * hand-written filter expression. Pure + synchronous — no I/O.
    */
-  evaluateConfig?: (payload: TPayload, config: TConfig) => boolean;
+  evaluateConfig?(payload: TPayload, config: TConfig): boolean;
 
   /**
    * Optional per-automation payload projection for hook-backed triggers.
@@ -209,7 +241,7 @@ export interface TriggerDefinition<TPayload = unknown, TConfig = void>
    * filter. The result must still satisfy `payloadSchema` (declare the added
    * fields there so the editor offers them). Pure + synchronous - no I/O.
    */
-  projectPayload?: (payload: TPayload, config: TConfig) => TPayload;
+  projectPayload?(payload: TPayload, config: TConfig): TPayload;
 
   /**
    * Set when the trigger is a compiled OUTCOME (see
@@ -218,6 +250,39 @@ export interface TriggerDefinition<TPayload = unknown, TConfig = void>
    * Not set by plugins directly; register an outcome instead.
    */
   outcome?: TriggerOutcomeDescriptor;
+}
+
+/**
+ * Marks a trigger definition that went through {@link defineTrigger}. The
+ * trigger registry and extension point only accept a definition carrying it,
+ * so every trigger is type-checked with its full payload and config generics
+ * before it is erased for storage.
+ */
+export const DEFINED_TRIGGER: unique symbol = Symbol("automation.definedTrigger");
+
+/** A trigger definition checked by {@link defineTrigger}, generics kept. */
+export type DefinedTriggerOf<TPayload, TConfig> = TriggerDefinition<
+  TPayload,
+  TConfig
+> & { readonly [DEFINED_TRIGGER]: true };
+
+/**
+ * The erased form the trigger registry stores. A `DefinedTriggerOf<P, C>` is
+ * assignable to it (the callbacks are declared as methods); nothing else is.
+ */
+export type DefinedTrigger = DefinedTriggerOf<unknown, unknown>;
+
+/**
+ * Define an automation trigger. THE way to declare one: the payload type is
+ * inferred from `payloadSchema` (and the `hook`, `contextKey`, `setup`,
+ * `evaluateConfig` and `projectPayload` callbacks are checked against it), the
+ * config type from `config`. The result is what `automationTriggerExtensionPoint`
+ * and the trigger registry accept.
+ */
+export function defineTrigger<TPayload, TConfig = void>(
+  definition: TriggerDefinition<TPayload, TConfig>,
+): DefinedTriggerOf<TPayload, TConfig> {
+  return { ...definition, [DEFINED_TRIGGER]: true };
 }
 
 /**
@@ -235,6 +300,12 @@ export interface RegisteredTrigger<TPayload = unknown, TConfig = unknown>
   ownerPluginId: string;
   payloadJsonSchema: Record<string, unknown>;
   configJsonSchema?: Record<string, unknown>;
+  /**
+   * Whether runs of this trigger have a subject: derived from the payload
+   * schema's `entityRef("catalog.system")` fields, or the definition's
+   * override. See `resolveRunSubject`.
+   */
+  subjectProvision: TriggerSubjectProvision;
 }
 
 // ─── Actions ───────────────────────────────────────────────────────────────
@@ -409,16 +480,20 @@ export interface ActionDefinition<TConfig = unknown, TArtifact = unknown>
   config: Versioned<TConfig>;
 
   /**
-   * The artifact type this action produces, if any. The registry qualifies
-   * its id with the owning plugin id.
+   * The artifact type this action produces, if any: the artifact type
+   * DEFINITION (from {@link defineArtifactType}), never a hand-typed id. Its
+   * schema's type IS the type of `artifact` that `execute` / `dryRun` return
+   * ({@link defineAction} infers `TArtifact` from it), so an action returning a
+   * different shape does not compile. The registry qualifies its id with the
+   * owning plugin id.
    */
-  produces?: ArtifactTypeRef;
+  produces?: ArtifactTypeDefinition<TArtifact>;
   /**
    * The artifact types this action consumes - resolved from upstream scope
    * within the owning plugin's namespace. `consumedArtifacts` is keyed by
-   * their local ids.
+   * their local ids; read one typed with {@link readConsumedArtifact}.
    */
-  consumes?: ArtifactTypeRef[];
+  consumes?: ReadonlyArray<ArtifactTypeDefinition<unknown>>;
 
   /**
    * Connection-backed actions (e.g. Jira) set this to the fully-qualified
@@ -457,16 +532,50 @@ export interface ActionDefinition<TConfig = unknown, TArtifact = unknown>
    * side effects and no dry run can only be previewed (rendered inputs) or
    * executed after an explicit confirmation.
    */
-  dryRun?: (
+  dryRun?(
     context: ActionExecutionContext<TConfig>,
-  ) => Promise<ActionResult<TArtifact>>;
+  ): Promise<ActionResult<NoInfer<TArtifact>>>;
 
   /**
    * Run the action.
    */
-  execute: (
+  execute(
     context: ActionExecutionContext<TConfig>,
-  ) => Promise<ActionResult<TArtifact>>;
+  ): Promise<ActionResult<NoInfer<TArtifact>>>;
+}
+
+/**
+ * Marks an action definition that went through {@link defineAction}. The
+ * action registry and extension point only accept a definition carrying it,
+ * so every action is type-checked with its full config and artifact generics
+ * before it is erased for storage.
+ */
+export const DEFINED_ACTION: unique symbol = Symbol("automation.definedAction");
+
+/** An action definition checked by {@link defineAction}, generics kept. */
+export type DefinedActionOf<TConfig, TArtifact> = ActionDefinition<
+  TConfig,
+  TArtifact
+> & { readonly [DEFINED_ACTION]: true };
+
+/**
+ * The erased form the action registry stores. A `DefinedActionOf<C, A>` is
+ * assignable to it (the callbacks are declared as methods); nothing else is.
+ */
+export type DefinedAction = DefinedActionOf<unknown, unknown>;
+
+/**
+ * Define an automation action. THE way to declare one: the config type is
+ * inferred from `config`, the artifact type from `produces` (an action without
+ * `produces` may not return an `artifact`), and `execute` / `dryRun` are
+ * checked against both. The result is what `automationActionExtensionPoint`
+ * and the action registry accept, so no definition is ever cast to an erased
+ * `ActionDefinition<unknown, unknown>`.
+ */
+export function defineAction<TConfig, TArtifact = never>(
+  definition: ActionDefinition<TConfig, TArtifact>,
+): DefinedActionOf<TConfig, TArtifact> {
+  return { ...definition, [DEFINED_ACTION]: true };
 }
 
 export interface RegisteredAction<TConfig = unknown, TArtifact = unknown>

@@ -31,8 +31,10 @@ import {
   computeWindowBounds,
   MIN_WINDOW_SECONDS,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "@checkstack/tracestream-common";
-import type { TraceStreamHealthClient } from "./strategy";
+import {
+  tracestreamTransportPlugin,
+  type TraceStreamHealthClient,
+} from "./strategy";
 import { buildTraceWindowMetrics, type TraceWindowResult } from "./window";
 
 /** Longest evaluation window a health collector accepts (one day). */
@@ -210,7 +212,7 @@ export class TraceWindowCollector
       TraceStreamHealthClient,
       TraceWindowConfig,
       TraceWindowResultShape,
-      TraceWindowAggregatedResult
+      typeof traceWindowAggregatedFields
     >
 {
   id = TRACE_WINDOW_COLLECTOR_ID;
@@ -218,7 +220,7 @@ export class TraceWindowCollector
   description =
     "Windowed trace span + error metrics for a stream (assertable)";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [tracestreamTransportPlugin];
 
   config = new Versioned({ version: 1, schema: traceWindowConfigSchema });
   result = new Versioned({ version: 1, schema: traceWindowResultSchema });

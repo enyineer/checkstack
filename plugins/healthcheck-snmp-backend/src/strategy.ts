@@ -1,5 +1,5 @@
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   Versioned,
   type ConnectedClient,
   type HealthCheckRunForAggregation,
@@ -22,23 +22,25 @@ import {
   type SnmpSessionFactory,
 } from "./snmp-session";
 import { normalizeVarbind } from "./snmp-varbind";
-import type {
-  SnmpTransportClient,
-  SnmpRequest,
-  SnmpResult as SnmpTransportResult,
+import {
+  snmpTransportPlugin,
+  type SnmpTransportClient,
+  type SnmpRequest,
+  type SnmpResult as SnmpTransportResult,
 } from "./transport-client";
 
 // ============================================================================
 // STRATEGY
 // ============================================================================
 
-export class SnmpHealthCheckStrategy implements HealthCheckStrategy<
+export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
   SnmpConfig,
   SnmpTransportClient,
   SnmpResult,
   typeof snmpAggregatedFields
 > {
   id = "snmp";
+  transport = snmpTransportPlugin;
   label = "SNMP health check";
   description = "Query an SNMP agent OID and assert on the returned value";
   category = StrategyCategory.NETWORKING;
@@ -46,6 +48,7 @@ export class SnmpHealthCheckStrategy implements HealthCheckStrategy<
   private sessionFactory: SnmpSessionFactory;
 
   constructor(sessionFactory: SnmpSessionFactory = defaultSnmpSessionFactory) {
+    super();
     this.sessionFactory = sessionFactory;
   }
 
@@ -68,11 +71,9 @@ export class SnmpHealthCheckStrategy implements HealthCheckStrategy<
     return mergeSnmpAggregated(existing, run);
   }
 
-  async createClient(
-    config: unknown,
+  protected async connect(
+    validatedConfig: SnmpConfig,
   ): Promise<ConnectedClient<SnmpTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
     // into `config.host`; reject a render that collapsed to empty here so the

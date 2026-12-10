@@ -1,7 +1,7 @@
 import React from "react";
 import {
-  AnnouncementsWidgetDtoSchema,
   announcementSeverityToKind,
+  type AnnouncementsWidgetDto,
   type AnnouncementSeverity,
 } from "@checkstack/announcement-common";
 import {
@@ -46,12 +46,10 @@ function SeverityIcon({
   }
 }
 
-export const StatusAnnouncementsWidget: React.FC<StatusWidgetRendererProps> = ({
-  data,
-  label,
-}) => {
-  const parsed = AnnouncementsWidgetDtoSchema.safeParse(data);
-  if (!parsed.success || parsed.data.announcements.length === 0) return null;
+export const StatusAnnouncementsWidget: React.FC<
+  StatusWidgetRendererProps<AnnouncementsWidgetDto>
+> = ({ data, label }) => {
+  if (data.announcements.length === 0) return null;
   return (
     <section className="overflow-hidden rounded-[var(--d-card-r)] border border-border bg-surface">
       <div className="flex items-center gap-2 border-b border-border bg-surface px-5 py-3">
@@ -61,7 +59,7 @@ export const StatusAnnouncementsWidget: React.FC<StatusWidgetRendererProps> = ({
         </h3>
       </div>
       <div className="space-y-3 p-5">
-        {parsed.data.announcements.map((a, i) => {
+        {data.announcements.map((a, i) => {
           const kind = announcementSeverityToKind({ severity: a.severity });
           return (
             <article

@@ -37,6 +37,7 @@ import {
   sampleEventPayload,
   findAutomationTemplate,
   AutomationDefinitionSchema,
+  normaliseRunSubject,
   type TriggerInfo,
 } from "@checkstack/automation-common";
 import {
@@ -71,6 +72,8 @@ import type { ActionConfigSecrets } from "./action-config-secret-store";
 import { ActionSecretError } from "./action-config-secrets";
 import { assertAutomationDestinationSecretsAllowed } from "./destination-secret-access";
 import { explainRun } from "./explain/explain-run";
+import { resolveRunSubject } from "./dispatch/run-subject";
+import { collectSubjectWarnings } from "./outcomes/subject-checks";
 import { checkEvent } from "./explain/check-event";
 import { resolveExplainState } from "./explain/explain-state";
 import { resolveExampleScope } from "./example-scope-source";
@@ -158,6 +161,7 @@ function mapRunRow(
     triggerEventId: row.triggerEventId,
     triggerPayload: row.triggerPayload,
     contextKey: row.contextKey,
+    subject: row.subject === null ? null : normaliseRunSubject(row.subject),
     status: row.status as AutomationRun["status"],
     errorMessage: row.errorMessage ?? undefined,
     startedAt: row.startedAt,
@@ -678,6 +682,12 @@ export function createAutomationRouter(deps: RouterDeps) {
       // non-blocking target warnings, as the caller sees the targets.
       const warnings: typeof issues = [];
       const parsed = AutomationDefinitionSchema.safeParse(input.definition);
+      // Conditions on "this run's system" that can never see a system.
+      if (parsed.success) {
+        warnings.push(
+          ...collectSubjectWarnings({ definition: parsed.data, triggerRegistry }),
+        );
+      }
       const reader =
         targets && parsed.success ? await targets.readerFor(context.user) : undefined;
       if (targets && parsed.success && reader) {
@@ -986,6 +996,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           configSchema: t.configJsonSchema,
           contextKeyLabel: t.contextKeyLabel,
           connectionProviderId: t.connectionProviderId,
+          providesSubject: t.subjectProvision,
           outcome: t.outcome
             ? {
                 domain: t.outcome.domain,
@@ -1205,6 +1216,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         healthStateProvider: dispatchDeps.healthStateProvider,
         logger,
         outcomes: { deps: dispatchDeps, runAs: automation.runAs },
+        subject: loaded.run.subject ?? undefined,
       });
       return explainRun({
         run: loaded.run,
@@ -1283,6 +1295,10 @@ export function createAutomationRouter(deps: RouterDeps) {
         healthStateProvider: dispatchDeps.healthStateProvider,
         logger,
         outcomes: { deps: dispatchDeps, runAs: automation.runAs },
+        subject: resolveRunSubject({
+          trigger: firstTrigger ? triggerRegistry.getTrigger(firstTrigger.event) : undefined,
+          payload: picked.payload,
+        }),
       });
       return checkEvent({
         definition: automation.definition,

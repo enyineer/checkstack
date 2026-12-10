@@ -19,7 +19,7 @@
  * Templates inside `config.script` are expanded by the dispatch engine
  * before `execute` runs.
  */
-import { defineArtifactType } from "@checkstack/automation-backend";
+import { defineAction, defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import {
   configNumber,
@@ -32,15 +32,15 @@ import {
   Versioned,
   withConfigMeta,
   type EffectiveSandbox,
-  type Migration,
+  migrationChain,
   type EsmScriptRunner,
   type Logger,
   type ServiceRef,
   type ShellScriptRunner,
 } from "@checkstack/backend-api";
 import type {
-  ActionDefinition,
   ActionRunScope,
+  DefinedActionOf,
 } from "@checkstack/automation-backend";
 import type { ResolutionRootStatus } from "@checkstack/script-packages-backend";
 import { extractErrorMessage, SYSTEM_ACTOR } from "@checkstack/common";
@@ -188,12 +188,21 @@ export type ShellRunConfig = z.infer<typeof shellRunConfigSchema>;
  * sandbox" error. The drop is idempotent — a fresh config without the key
  * is unchanged.
  */
-const dropSandboxMigration: Migration<Record<string, unknown>, unknown> = {
-  fromVersion: 1,
-  toVersion: 2,
-  description: "Drop the removed per-action `sandbox` override key",
-  migrate: ({ sandbox: _sandbox, ...rest }) => rest,
-};
+function dropSandboxChain<TConfig extends object>({
+  example,
+}: {
+  example: TConfig & { sandbox?: unknown };
+}) {
+  // v1 is the current shape plus the removed key; v2 is the current shape.
+  return migrationChain<TConfig & { sandbox?: unknown }>({
+    examples: [example],
+  }).step({
+    fromVersion: 1,
+    toVersion: 2,
+    description: "Drop the removed per-action `sandbox` override key",
+    migrate: ({ sandbox: _sandbox, ...rest }): Omit<TConfig, "sandbox"> => rest,
+  });
+}
 
 const shellResultDataSchema = z.object({
   exitCode: z.number().int(),
@@ -223,9 +232,9 @@ export interface ShellActionDeps {
 
 export function createShellRunAction(
   deps: ShellActionDeps = {},
-): ActionDefinition<ShellRunConfig, ShellResultArtifact> {
+): DefinedActionOf<ShellRunConfig, ShellResultArtifact> {
   const runner = deps.runner ?? defaultShellScriptRunner;
-  return {
+  return defineAction({
     id: "run_shell",
     // No `dryRun` on purpose: running a script IS its side effect, and the
     // editor hides the generic "Test this step" panel for actions with a code
@@ -239,7 +248,9 @@ export function createShellRunAction(
     config: new Versioned({
       version: 2,
       schema: shellRunConfigSchema,
-      migrations: [dropSandboxMigration],
+      migrations: dropSandboxChain<z.input<typeof shellRunConfigSchema>>({
+        example: { script: "echo hello", sandbox: "strict" },
+      }),
     }),
     produces: shellResultArtifactType,
     execute: async ({ config, logger, scope = EMPTY_SCOPE, getService }) => {
@@ -346,7 +357,7 @@ export function createShellRunAction(
         };
       }
     },
-  };
+  });
 }
 
 export const shellRunAction = createShellRunAction();
@@ -487,9 +498,9 @@ export interface ScriptActionDeps {
 
 export function createScriptRunAction(
   deps: ScriptActionDeps = {},
-): ActionDefinition<ScriptRunConfig, ScriptResultArtifact> {
+): DefinedActionOf<ScriptRunConfig, ScriptResultArtifact> {
   const runner = deps.runner ?? defaultEsmScriptRunner;
-  return {
+  return defineAction({
     id: "run_script",
     // No `dryRun` on purpose: running a script IS its side effect, and the
     // editor hides the generic "Test this step" panel for actions with a code
@@ -504,7 +515,9 @@ export function createScriptRunAction(
     config: new Versioned({
       version: 2,
       schema: scriptRunConfigSchema,
-      migrations: [dropSandboxMigration],
+      migrations: dropSandboxChain<z.input<typeof scriptRunConfigSchema>>({
+        example: { script: "export default () => 1;", sandbox: "strict" },
+      }),
     }),
     produces: scriptResultArtifactType,
     execute: async ({
@@ -647,7 +660,7 @@ export function createScriptRunAction(
         };
       }
     },
-  };
+  });
 }
 
 export const scriptRunAction = createScriptRunAction();

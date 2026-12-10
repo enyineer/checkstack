@@ -8,7 +8,7 @@ import {
   setDefaultTimeout,
 } from "bun:test";
 import { InMemoryQueue } from "./memory-queue";
-import type { QueueJob } from "@checkstack/queue-api";
+import { UnrecoverableJobError, type QueueJob } from "@checkstack/queue-api";
 import type { Logger } from "@checkstack/backend-api";
 
 // Retry/backoff tests poll real timers, which fire arbitrarily late when the
@@ -295,6 +295,32 @@ describe("InMemoryQueue Consumer Groups", () => {
         // terminal signal is observed attempts is already 3 and a 4th retry is
         // structurally impossible (the else-branch does not re-enqueue).
         expect(attempts).toBe(3);
+        expect((await queue.getStats()).failed).toBe(1);
+      },
+      RETRY_TEST_TIMEOUT_MS,
+    );
+
+    it(
+      "moves an unrecoverable job straight to failed without retrying",
+      async () => {
+        let attempts = 0;
+
+        await queue.consume(
+          async () => {
+            attempts++;
+            throw new UnrecoverableJobError("payload does not match");
+          },
+          { consumerGroup: "unrecoverable-group", maxRetries: 3 },
+        );
+
+        await queue.enqueue("test");
+
+        const deadline = Date.now() + RETRY_POLL_CEILING_MS;
+        while ((await queue.getStats()).failed < 1 && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+
+        expect(attempts).toBe(1);
         expect((await queue.getStats()).failed).toBe(1);
       },
       RETRY_TEST_TIMEOUT_MS,

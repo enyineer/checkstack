@@ -36,11 +36,13 @@ import {
   MIN_WINDOW_SECONDS,
 } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata,
   LOGSTREAM_PATTERN_OPTIONS_RESOLVER,
   LOGSTREAM_VARIABLE_OPTIONS_RESOLVER,
 } from "@checkstack/logstream-common";
-import type { LogStreamHealthClient } from "./strategy";
+import {
+  logstreamTransportPlugin,
+  type LogStreamHealthClient,
+} from "./strategy";
 import { buildPatternMetric, type PatternMetricResult } from "./window";
 
 /** Longest evaluation window a health collector accepts (one day). */
@@ -193,7 +195,7 @@ export class PatternMetricCollector
       LogStreamHealthClient,
       PatternMetricConfig,
       PatternMetricResultShape,
-      PatternMetricAggregatedResult
+      typeof patternMetricAggregatedFields
     >
 {
   id = PATTERN_METRIC_COLLECTOR_ID;
@@ -201,7 +203,7 @@ export class PatternMetricCollector
   description =
     "Aggregate one log pattern's numeric `<*>` value over a window (assertable)";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [logstreamTransportPlugin];
   allowMultiple = true;
 
   config = new Versioned({ version: 1, schema: patternMetricConfigSchema });

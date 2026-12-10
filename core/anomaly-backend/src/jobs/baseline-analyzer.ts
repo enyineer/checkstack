@@ -12,7 +12,7 @@ import type { CacheProvider } from "@checkstack/cache-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type { NotificationApi } from "@checkstack/notification-common";
 import type { InferClient } from "@checkstack/common";
-import type { HealthCheckApi, HealthCheckRunResult } from "@checkstack/healthcheck-common";
+import type { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { getHealthResultMeta } from "@checkstack/healthcheck-common";
 import {
   ANOMALY_BASELINE_UPDATED,
@@ -26,8 +26,16 @@ import {
   type PartialAnomalySettings,
 } from "@checkstack/anomaly-common";
 import type { SignalService } from "@checkstack/signal-common";
-import type { z } from "zod";
+import { z } from "zod";
 import * as schema from "../schema";
+
+/**
+ * Stored run results (`HealthCheckRunResult`) span every past version of the
+ * run shape, so the analyzer reads only the fields it uses, each on its own: a
+ * field that is missing or malformed reads as absent instead of dropping the
+ * whole run.
+ */
+const RunResultRecordSchema = z.record(z.string(), z.unknown());
 import { AnomalyService, anomalyAssignmentKey } from "../service";
 import { evaluateDrift, loadExistingDriftRows } from "../drift-evaluator";
 import type { AnomalyEntityWriter } from "../anomaly-entity";
@@ -144,7 +152,9 @@ export function createBaselineAnalyzerJob({
             const row = envRuns[i];
             if (!row.result) continue;
 
-            const result = row.result as HealthCheckRunResult;
+            const parsed = RunResultRecordSchema.safeParse(row.result);
+            if (!parsed.success) continue;
+            const result = parsed.data;
 
             if (typeof result.latencyMs === "number") {
               const fullPath = "latencyMs";
@@ -152,12 +162,16 @@ export function createBaselineAnalyzerJob({
               fieldValues[fullPath].push(result.latencyMs);
             }
 
-            const collectors = result.metadata?.collectors;
-            if (!collectors) continue;
+            const metadata = RunResultRecordSchema.safeParse(result.metadata);
+            const collectors = metadata.success
+              ? RunResultRecordSchema.safeParse(metadata.data.collectors)
+              : undefined;
+            if (!collectors?.success) continue;
 
-            for (const collectorData of Object.values(collectors)) {
-              if (typeof collectorData !== "object" || collectorData === null) continue;
-              const data = collectorData as Record<string, unknown>;
+            for (const collectorData of Object.values(collectors.data)) {
+              const parsedData = RunResultRecordSchema.safeParse(collectorData);
+              if (!parsedData.success) continue;
+              const data = parsedData.data;
               const realCollectorId = data._collectorId;
               if (typeof realCollectorId !== "string") continue;
 

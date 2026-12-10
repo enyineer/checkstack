@@ -10,7 +10,7 @@ import type {
 import type { AutomationTriggerConfigReader } from "@checkstack/automation-backend";
 import type { ConnectionStore } from "@checkstack/integration-backend";
 import { createJiraClientFromConfig } from "../jira-client";
-import type { JiraConnectionConfig } from "../provider";
+import { jiraProvider } from "../provider";
 import { issuePollJob } from "./jobs";
 import { extractWatchKey } from "./issue-filter";
 import { runPollTick } from "./poller";
@@ -58,12 +58,14 @@ export function createIssueLifecycleJob({
       await runPollTick({
         listWatches: () => listWatches({ triggerConfigs }),
         loadClient: async (connectionId) => {
-          const connection =
-            await connectionStore.getConnectionWithCredentials(connectionId);
+          const connection = await connectionStore.getConnectionForProvider({
+            provider: jiraProvider,
+            connectionId,
+          });
           if (!connection) {
             return { error: `Jira connection not found: ${connectionId}` };
           }
-          const config = connection.config as JiraConnectionConfig;
+          const { config } = connection;
           return {
             client: createJiraClientFromConfig(config, logger),
             baseUrl: config.baseUrl,

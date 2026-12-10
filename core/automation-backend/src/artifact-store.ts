@@ -14,25 +14,10 @@ export interface RecordArtifactInput {
   actionId: string | null;
   /** Fully qualified artifact type (e.g. "jira.issue"). */
   artifactType: string;
-  /** Free-form data — caller is responsible for prior validation. */
+  /** Artifact data; the engine validated it against the type's schema. */
   data: Record<string, unknown>;
   /** Durable lookup key (typically incidentId). */
   contextKey: string | null;
-}
-
-/**
- * Lookup parameters for finding an artifact. Each field narrows the
- * search; at minimum `automationId` is required. The most recent match
- * (by `created_at`) is returned, optionally restricted to still-open
- * artifacts (i.e. `closed_at` is NULL).
- */
-export interface FindArtifactInput {
-  automationId: string;
-  contextKey?: string | null;
-  artifactType?: string;
-  actionId?: string;
-  /** When true, ignore artifacts that have been closed. Defaults to true. */
-  onlyOpen?: boolean;
 }
 
 export interface PersistedArtifact {
@@ -49,43 +34,54 @@ export interface PersistedArtifact {
 }
 
 /**
- * Persistence interface for artifacts. The dispatch engine writes a row
- * on every successful action that declares `produces`; consumers
- * (downstream actions, the run-detail UI) read through `find` and
- * `markClosed`.
+ * Persistence interface for artifacts. The dispatch engine writes a row on
+ * every successful action that declares `produces` (after validating it
+ * against the type's schema); consumers read through the lookups below.
+ *
+ * "Open" here means NOT EXPLICITLY CLOSED (`closed_at IS NULL`). The lookups
+ * skip closed artifacts, but nothing closes one yet: the artifact lifecycle (a
+ * type's closing rules, a `close_artifact` step) is the next workstream, so
+ * today every artifact counts as open. The filter is what
+ * {@link ArtifactStore.markClosed} will drive.
  */
 export interface ArtifactStore {
   record(input: RecordArtifactInput): Promise<PersistedArtifact>;
-  find(input: FindArtifactInput): Promise<PersistedArtifact | undefined>;
-  findAll(input: FindArtifactInput): Promise<PersistedArtifact[]>;
   /**
-   * Batched sibling of {@link find} for resolving several artifact types at
-   * once (a consuming action's `consumes` list). Returns, per requested type,
-   * the SAME most-recent match {@link find} would return for that type in
-   * isolation — keyed by `artifactType` — in a SINGLE `inArray` query instead
-   * of one `find` per type. Types with no match are simply absent from the map.
+   * Resolve several artifact types at once (a consuming action's `consumes`
+   * list): per requested type, the most recent not-closed match, keyed by
+   * `artifactType`, in a SINGLE `inArray` query. Types with no match are
+   * absent from the map.
+   *
+   * Exactly one correlation applies:
+   * - `contextKey` set: artifacts of that context key from ANY run of the
+   *   automation (the lifecycle case: the run for an issue's close reads the
+   *   incident the run for its creation opened);
+   * - otherwise `runId`: only artifacts of THAT run. A run without a context
+   *   key has no entity to correlate on, so an earlier run's artifact (another
+   *   system's incident) must never be handed to it.
    */
-  findLatestByTypes(input: {
-    automationId: string;
-    contextKey?: string | null;
-    artifactTypes: ReadonlyArray<string>;
-    /** When true, ignore artifacts that have been closed. Defaults to true. */
-    onlyOpen?: boolean;
-  }): Promise<Map<string, PersistedArtifact>>;
+  findLatestByTypes(
+    input: {
+      automationId: string;
+      artifactTypes: ReadonlyArray<string>;
+    } & ({ contextKey: string } | { runId: string }),
+  ): Promise<Map<string, PersistedArtifact>>;
   /**
-   * The most recent artifact EACH action (by `actionId`) produced for one
-   * context key across every run of the automation - one row per action id.
-   * Seeds `artifacts.<actionId>` at run start so a later run for the same
-   * entity (e.g. the same Jira issue) can reference what an earlier run
-   * produced (e.g. the incident it opened). Rows without an action id are
+   * The most recent not-closed artifact EACH action (by `actionId`) produced
+   * for one context key across every run of the automation - one row per
+   * action id. Seeds `artifacts.<actionId>` at run start so a later run for
+   * the same entity (e.g. the same Jira issue) can reference what an earlier
+   * run produced (e.g. the incident it opened). Rows without an action id are
    * never referenceable and are skipped.
    */
   findLatestPerAction(input: {
     automationId: string;
     contextKey: string;
-    /** When true, ignore artifacts that have been closed. Defaults to true. */
-    onlyOpen?: boolean;
   }): Promise<PersistedArtifact[]>;
+  /**
+   * Mark an artifact closed so the lookups above skip it. No production code
+   * calls this yet; the artifact lifecycle workstream adds the callers.
+   */
   markClosed(artifactId: string): Promise<void>;
 }
 
@@ -143,52 +139,19 @@ export function createArtifactStore(
       return mapRow(row);
     },
 
-    async find(input) {
-      const rows = await this.findAll(input);
-      return rows[0];
-    },
-
-    async findAll(input) {
-      const onlyOpen = input.onlyOpen ?? true;
-      const filters = [eq(automationArtifacts.automationId, input.automationId)];
-      if (input.contextKey !== undefined && input.contextKey !== null) {
-        filters.push(eq(automationArtifacts.contextKey, input.contextKey));
-      }
-      if (input.artifactType) {
-        filters.push(eq(automationArtifacts.artifactType, input.artifactType));
-      }
-      if (input.actionId) {
-        filters.push(eq(automationArtifacts.actionId, input.actionId));
-      }
-      if (onlyOpen) {
-        filters.push(isNull(automationArtifacts.closedAt));
-      }
-
-      const rows = await db
-        .select()
-        .from(automationArtifacts)
-        .where(and(...filters))
-        .orderBy(desc(automationArtifacts.createdAt));
-
-      return rows.map((row) => mapRow(row));
-    },
-
     async findLatestByTypes(input) {
       if (input.artifactTypes.length === 0) return new Map();
-      const onlyOpen = input.onlyOpen ?? true;
       const filters = [
         eq(automationArtifacts.automationId, input.automationId),
         inArray(automationArtifacts.artifactType, [...input.artifactTypes]),
+        "contextKey" in input
+          ? eq(automationArtifacts.contextKey, input.contextKey)
+          : eq(automationArtifacts.runId, input.runId),
+        isNull(automationArtifacts.closedAt),
       ];
-      if (input.contextKey !== undefined && input.contextKey !== null) {
-        filters.push(eq(automationArtifacts.contextKey, input.contextKey));
-      }
-      if (onlyOpen) {
-        filters.push(isNull(automationArtifacts.closedAt));
-      }
 
       // Ordered newest-first so the FIRST row seen per type is the most recent
-      // — matching `find`'s per-type "most recent match wins" contract.
+      // (per-type "most recent match wins").
       const rows = await db
         .select()
         .from(automationArtifacts)
@@ -205,15 +168,12 @@ export function createArtifactStore(
     },
 
     async findLatestPerAction(input) {
-      const onlyOpen = input.onlyOpen ?? true;
       const filters = [
         eq(automationArtifacts.automationId, input.automationId),
         eq(automationArtifacts.contextKey, input.contextKey),
         isNotNull(automationArtifacts.actionId),
+        isNull(automationArtifacts.closedAt),
       ];
-      if (onlyOpen) {
-        filters.push(isNull(automationArtifacts.closedAt));
-      }
       // DISTINCT ON keeps the first row per action id; ordering by
       // `created_at DESC` within each action makes that the newest. Served by
       // the (automation_id, context_key, artifact_type, created_at) index.

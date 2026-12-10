@@ -19,8 +19,10 @@ import {
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { GrpcTransportClient } from "./transport-client";
+import {
+  grpcTransportPlugin,
+  type GrpcTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -127,13 +129,13 @@ export class HealthCollector implements CollectorStrategy<
   GrpcTransportClient,
   HealthConfig,
   HealthResult,
-  HealthAggregatedResult
+  typeof healthAggregatedFields
 > {
   id = "health";
   label = "gRPC Health Check";
   description = "Check gRPC service health status";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [grpcTransportPlugin];
 
   allowMultiple = true;
 

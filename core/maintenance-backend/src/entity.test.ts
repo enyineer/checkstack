@@ -6,7 +6,10 @@
  * helpers route to the service (no framework `entity_state`).
  */
 import { describe, expect, it } from "bun:test";
-import { deriveEntityTriggerEvents } from "@checkstack/automation-backend";
+import {
+  deriveEntityTriggerEvents,
+  parseEntityChange,
+} from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import type {
   EntityChanged,
@@ -17,6 +20,7 @@ import {
   MAINTENANCE_ENTITY_KIND,
   createMaintenanceEntityRead,
   maintenanceChangeToPayload,
+  maintenanceEntity,
   maintenanceEntityStateSchema,
   removeMaintenanceEntity,
   toMaintenanceEntityState,
@@ -52,11 +56,21 @@ function makeChange(over: Partial<EntityChanged>): EntityChanged {
   };
 }
 
+/** A change validated against the maintenance state, as triggers receive it. */
+function typedChange(over: Partial<EntityChanged>) {
+  const parsed = parseEntityChange({
+    entity: maintenanceEntity,
+    changed: makeChange(over),
+  });
+  if (!parsed.ok) throw new Error(parsed.reason);
+  return parsed.change;
+}
+
 describe("maintenanceChangeToPayload — payloadSchema parity", () => {
   it("a create payload validates against the created trigger's payloadSchema", () => {
     const parsed = maintenanceCreatedTrigger.payloadSchema.parse(
       maintenanceChangeToPayload(
-        makeChange({
+        typedChange({
           prev: null,
           next: {
             status: "scheduled",
@@ -77,7 +91,7 @@ describe("maintenanceChangeToPayload — payloadSchema parity", () => {
   it("an update payload validates against the updated trigger's payloadSchema", () => {
     const parsed = maintenanceUpdatedTrigger.payloadSchema.parse(
       maintenanceChangeToPayload(
-        makeChange({
+        typedChange({
           prev: {
             status: "scheduled",
             systemIds: ["sys-1"],

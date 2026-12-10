@@ -13,12 +13,13 @@ import { reconcileProvider } from "./reconciler";
 import { githubScraper } from "../scrapers/github-scraper";
 import { gitlabScraper } from "../scrapers/gitlab-scraper";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 
 type Db = SafeDatabase<typeof schema>;
 
-export interface SyncJobPayload {
-  providerId: string;
-}
+/** The recurring per-provider sync payload (the provider row is re-read). */
+export const SyncJobPayloadSchema = z.object({ providerId: z.string() });
+export type SyncJobPayload = z.infer<typeof SyncJobPayloadSchema>;
 
 interface SyncWorkerDeps {
   db: Db;
@@ -37,6 +38,7 @@ export function createSyncWorker(
   const { db, logger, kindRegistry, secretStore } = deps;
   return {
     ...syncWorker,
+    payload: SyncJobPayloadSchema,
     handler: async ({ providerId }) => {
       logger.info(`GitOps sync: starting sync for provider ${providerId}`);
 

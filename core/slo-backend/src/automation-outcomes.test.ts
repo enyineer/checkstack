@@ -5,7 +5,16 @@ import {
   registerSloOutcomes,
   type SloOutcomeDeps,
 } from "./automation-outcomes";
+import type {
+  DefinedOutcome,
+  StateOutcomeSpec,
+} from "@checkstack/automation-backend";
 import type { SloEntityState } from "./slo-entity";
+
+function asState(outcome: DefinedOutcome): StateOutcomeSpec {
+  if (outcome.shape !== "state") throw new Error("expected a state outcome");
+  return outcome;
+}
 
 const state = (budget: number): SloEntityState => ({
   objectiveId: "obj-1",
@@ -34,7 +43,7 @@ describe("slo outcomes", () => {
   });
 
   it("holds strictly below the percentage", () => {
-    const outcome = createErrorBudgetBelowOutcome(deps);
+    const outcome = asState(createErrorBudgetBelowOutcome(deps));
     expect(outcome.holds({ state: state(19.9), params: { percent: 20 } })).toBe(true);
     expect(outcome.holds({ state: state(20), params: { percent: 20 } })).toBe(false);
     expect(outcome.holds({ state: state(-5), params: { percent: 0 } })).toBe(true);

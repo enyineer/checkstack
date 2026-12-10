@@ -17,8 +17,10 @@ import {
   healthResultNumber,
   healthResultString,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { JenkinsTransportClient } from "../transport-client";
+import {
+  jenkinsTransportPlugin,
+  type JenkinsTransportClient,
+} from "../transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -172,13 +174,13 @@ export class NodeHealthCollector implements CollectorStrategy<
   JenkinsTransportClient,
   NodeHealthConfig,
   NodeHealthResult,
-  NodeHealthAggregatedResult
+  typeof nodeHealthAggregatedFields
 > {
   id = "node-health";
   label = "Node health";
   description = "Monitor Jenkins agent/node availability and executor usage";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [jenkinsTransportPlugin];
   allowMultiple = true;
 
   config = new Versioned({ version: 1, schema: nodeHealthConfigSchema });

@@ -14,6 +14,7 @@ import {
   automationContract,
   automationRoutes,
   pluginMetadata,
+  runRetentionSettings,
 } from "@checkstack/automation-common";
 import { resolveRoute, extractErrorMessage } from "@checkstack/common";
 import { inArray, ilike } from "drizzle-orm";
@@ -56,11 +57,6 @@ import { automationKindDocs } from "./gitops-kind-docs";
 import { registerAutomationGitOpsDocumentation } from "./gitops-docs";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 
-import type {
-  ActionDefinition,
-  ArtifactTypeDefinition,
-  TriggerDefinition,
-} from "./action-types";
 import { createTriggerRegistry } from "./trigger-registry";
 import { createActionRegistry } from "./action-registry";
 import { createArtifactTypeRegistry } from "./artifact-type-registry";
@@ -73,7 +69,7 @@ import {
 } from "./action-config-secret-store";
 import { createAutomationRouter } from "./router";
 import { runWebhookSubscriptionMigration } from "./migration/from-webhook-subscriptions";
-import { runFlappingAutomationMigration } from "./migration/flapping-to-window";
+import { runDefinitionUpgradeMigration } from "./migration/definition-upgrades";
 import { createDelayQueueWorker } from "./dispatch/delay-queue";
 import { createDwellQueueWorker } from "./dispatch/dwell-queue";
 import { createWaitTimeoutQueueWorker } from "./dispatch/wait-timeout-queue";
@@ -134,9 +130,10 @@ import { createIntegrationConnectionDirectory } from "./template-connection-dire
 import {
   runBuiltinTriggerTick,
   registerBuiltinTriggers,
-  type BuiltinTriggerTickPayload,
+  BuiltinTriggerTickPayloadSchema,
 } from "./builtin-triggers";
-import { builtinTriggerWorker } from "./jobs";
+import { builtinTriggerWorker, runRetentionJob } from "./jobs";
+import { runRunRetention } from "./retention";
 import {
   createChangeDeriverRegistry,
   createChangeEmitter,
@@ -146,10 +143,8 @@ import {
   entityExtensionPoint,
 } from "./entity";
 import { ENTITY_CHANGED_HOOK } from "./entity/hook";
-import {
-  deriveEntityTriggerEvents,
-  toTriggerDefinition,
-} from "./entity/entity-triggers";
+import { toTriggerDefinition } from "./entity/entity-triggers";
+import { entityChangeRegistration } from "./entity/entity-change-registration";
 import {
   notifyUserAction,
   logAction,
@@ -243,24 +238,23 @@ export default createBackendPlugin({
     // resolve it and call `defineEntity` during their own register/init.
     env.registerExtensionPoint(entityExtensionPoint, ({ plugin }) => ({
       defineEntity: (input) => {
-        const handle = entityRegistry.defineEntity(input);
         const triggers = input.triggers ?? [];
+        // Validates that every trigger is defined for THIS entity kind.
+        const registration = entityChangeRegistration({
+          pluginId: plugin.pluginId,
+          entity: input,
+          triggers,
+          toPayload: input.toPayload,
+        });
+        const handle = entityRegistry.defineEntity(input);
         // The entity's triggers register under the owning plugin's id and
         // Stage-1 routing derives the fired ids from them: one declaration,
-        // no hand-kept deriver or `trigger.event` constant.
+        // no hand-kept deriver or `trigger.event` constant. Each trigger
+        // builds (and validates) its own payload.
         for (const trigger of triggers) {
           triggerRegistry.register(toTriggerDefinition(trigger), plugin);
         }
-        changeDerivers.register({
-          kind: input.kind,
-          derive: (changed) =>
-            deriveEntityTriggerEvents({
-              pluginId: plugin.pluginId,
-              triggers,
-              changed,
-            }),
-          toPayload: input.toPayload,
-        });
+        changeDerivers.register(registration);
         return handle;
       },
       declareNonReactiveState: entityRegistry.declareNonReactiveState,
@@ -268,35 +262,22 @@ export default createBackendPlugin({
     }));
 
     env.registerExtensionPoint(automationTriggerExtensionPoint, ({ plugin }) => ({
-      register: <TPayload, TConfig = void>(
-        definition: TriggerDefinition<TPayload, TConfig>,
-      ) => {
-        triggerRegistry.register(
-          definition as TriggerDefinition<unknown, unknown>,
-          plugin,
-        );
+      register: (definition) => {
+        triggerRegistry.register(definition, plugin);
       },
     }));
 
     env.registerExtensionPoint(automationActionExtensionPoint, ({ plugin }) => ({
-      register: <TConfig, TArtifact = unknown>(
-        definition: ActionDefinition<TConfig, TArtifact>,
-      ) => {
-        actionRegistry.register(
-          definition as ActionDefinition<unknown, unknown>,
-          plugin,
-        );
+      register: (definition) => {
+        actionRegistry.register(definition, plugin);
       },
     }));
 
     env.registerExtensionPoint(
       automationArtifactTypeExtensionPoint,
       ({ plugin }) => ({
-        register: <T>(definition: ArtifactTypeDefinition<T>) => {
-          artifactTypeRegistry.register(
-            definition as ArtifactTypeDefinition<unknown>,
-            plugin,
-          );
+        register: (definition) => {
+          artifactTypeRegistry.register(definition, plugin);
         },
       }),
     );
@@ -380,6 +361,7 @@ export default createBackendPlugin({
         queueManager: coreServices.queueManager,
         signalService: coreServices.signalService,
         advisoryLock: coreServices.advisoryLock,
+        settings: coreServices.settings,
       },
       init: async ({ clients,
         logger,
@@ -391,6 +373,7 @@ export default createBackendPlugin({
         queueManager,
         signalService,
         advisoryLock,
+        settings,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(automationTourContribution);
@@ -572,28 +555,14 @@ export default createBackendPlugin({
             triggerRegistry.register(trigger, metadata);
           },
         });
-        actionRegistry.register(
-          logAction as ActionDefinition<unknown, unknown>,
-          pluginMetadata,
-        );
-        actionRegistry.register(
-          notifyUserAction as ActionDefinition<unknown, unknown>,
-          pluginMetadata,
-        );
-        actionRegistry.register(
-          aiAnalyzeAction as ActionDefinition<unknown, unknown>,
-          pluginMetadata,
-        );
-        artifactTypeRegistry.register(
-          notifyUserArtifactType as ArtifactTypeDefinition<unknown>,
-          pluginMetadata,
-        );
-        artifactTypeRegistry.register(
-          aiAnalysisArtifactType as ArtifactTypeDefinition<unknown>,
-          pluginMetadata,
-        );
-        env.registerWorker<BuiltinTriggerTickPayload>({
+        actionRegistry.register(logAction, pluginMetadata);
+        actionRegistry.register(notifyUserAction, pluginMetadata);
+        actionRegistry.register(aiAnalyzeAction, pluginMetadata);
+        artifactTypeRegistry.register(notifyUserArtifactType, pluginMetadata);
+        artifactTypeRegistry.register(aiAnalysisArtifactType, pluginMetadata);
+        env.registerWorker({
           ...builtinTriggerWorker,
+          payload: BuiltinTriggerTickPayloadSchema,
           handler: (data) => runBuiltinTriggerTick({ data, logger }),
         });
 
@@ -726,7 +695,23 @@ export default createBackendPlugin({
             }),
           },
         });
+        // The run-retention get / update procedures are served by the platform.
+        env.registerSettings(runRetentionSettings);
         rpc.registerRouter(router, automationContract);
+
+        // Run retention: once a day ONE pod deletes finished runs (and their
+        // steps and artifacts) older than the configured window. Live runs and
+        // the newest artifact per context key are always kept.
+        env.registerJob({
+          ...runRetentionJob,
+          run: async ({ logger: jobLogger }) => {
+            await runRunRetention({
+              db: typedDb,
+              settings,
+              logger: jobLogger,
+            });
+          },
+        });
 
         // Contribute recently failed runs to triage: a Home issue on the
         // run's system (gated on `automation.read` per automation) and a
@@ -1036,16 +1021,16 @@ export default createBackendPlugin({
           );
         }
 
-        // One-time migration: rewrite legacy `healthcheck.flapping_detected`
-        // triggers onto the generic windowed-count gate over
-        // `healthcheck.system_health_changed` (the flapping trigger + hook
-        // were removed). Idempotent — already-migrated / non-flapping rows are
-        // skipped — so it is safe to run on every boot.
+        // Definition upgrades (legacy flapping trigger -> windowed
+        // system_health_changed, clear_system `.window` -> `.cleared_windows`,
+        // ...): every stored automation is brought to the current shape. The
+        // GitOps reconcile applies the same registry to imported specs.
+        // Idempotent, so it is safe to run on every boot.
         try {
-          await runFlappingAutomationMigration({ db: database, logger });
+          await runDefinitionUpgradeMigration({ db: database, logger });
         } catch (error) {
           logger.error(
-            `Flapping automation migration failed unexpectedly: ${extractErrorMessage(error, "unknown error")}`,
+            `Automation definition upgrade failed unexpectedly: ${extractErrorMessage(error, "unknown error")}`,
           );
         }
 
@@ -1108,6 +1093,16 @@ export type {
   DroppedOutcome,
   OutcomeRegistry,
 } from "./outcomes/outcome-registry";
+export {
+  defineOutcome,
+  DEFINED_OUTCOME,
+  type DefinedOutcome,
+  type DefinedStateOutcome,
+  type DefinedEventOutcome,
+  type EventOutcomeDefinition,
+  type OutcomeDefinition,
+  type StateOutcomeDefinition,
+} from "./outcomes/define-outcome";
 export type {
   RegisteredTargetProvider,
   TargetProviderRegistry,
@@ -1133,7 +1128,12 @@ export {
   withEntityWrite,
   withEntityRemove,
   defineEntityTrigger,
+  defineEntityType,
   deriveEntityTriggerEvents,
+  entityTriggerPayload,
+  parseEntityChange,
+  entityChangeRegistration,
+  DEFINED_ENTITY_TRIGGER,
 } from "./entity";
 export type {
   EntityExtensionPoint,
@@ -1150,6 +1150,12 @@ export type {
   EntityChangePayloadMapper,
   EntityTriggerSpec,
   AnyEntityTriggerSpec,
+  DefinedEntityTrigger,
+  EntityTriggerPayloadResult,
+  EntityType,
+  EntityStateOf,
+  EntityChangeOf,
+  ParsedEntityChange,
   OnEntityChanged,
   OnEntityChangedInput,
   EntityChangedHandler,
@@ -1161,7 +1167,24 @@ export type {
 // consumers type against this). Re-exported from automation-common so a
 // domain plugin needs only the automation-backend dependency.
 export type { EntityChanged } from "@checkstack/automation-common";
-export { defineArtifactType } from "./action-types";
+export {
+  defineArtifactType,
+  defineAction,
+  defineTrigger,
+  readConsumedArtifact,
+  DEFINED_ACTION,
+  DEFINED_TRIGGER,
+} from "./action-types";
+// Typed entity references for artifact and trigger payload schemas (a
+// `catalog.system` ref on a trigger payload makes the trigger provide the
+// run's subject). Re-exported so a domain plugin needs only automation-backend.
+export {
+  entityRef,
+  entityRefArray,
+  extractEntityRefs,
+  type EntityRefKind,
+} from "@checkstack/automation-common";
+export { setRunSubjectFromArtifact } from "./dispatch/run-subject";
 
 export type {
   TriggerDefinition,
@@ -1171,7 +1194,10 @@ export type {
   ActionRunScope,
   ActionResult,
   DryRunReport,
-  ArtifactTypeRef,
+  DefinedAction,
+  DefinedActionOf,
+  DefinedTrigger,
+  DefinedTriggerOf,
   RegisteredTrigger,
   RegisteredAction,
   RegisteredArtifactType,

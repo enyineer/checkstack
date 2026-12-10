@@ -275,17 +275,17 @@ describe("outcome capabilities (AI parity)", () => {
     });
     expect(condition?.displayName).toBe("System is unhealthy");
     expect(condition?.outcome?.conditionFor).toBe(true);
+    // Conditions prefer "this run's system" over hard-coded ids.
     expect(condition?.example).toEqual({
       outcome: {
         id: OUTCOME.qualifiedId,
-        target: {
-          groups: ["REPLACE_WITH_GROUP_ID"],
-          exclude: { systems: ["REPLACE_WITH_SYSTEM_ID"] },
-        },
+        target: { subject: true },
         match: "any",
+        ifNoSubject: "fail",
         config: { includeDegraded: false },
       },
     });
+    expect(condition?.description).toContain("subject: true");
     // A condition-only outcome has no trigger entry.
     expect(
       out.entries

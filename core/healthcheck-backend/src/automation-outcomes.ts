@@ -15,13 +15,14 @@
  */
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
-import type {
-  AutomationOutcomeExtensionPoint,
-  OutcomeAnchor,
-  StateOutcomeSpec,
-  TargetDimension,
+import {
+  defineOutcome,
+  type AutomationOutcomeExtensionPoint,
+  type DefinedOutcome,
+  type OutcomeAnchor,
+  type TargetDimension,
 } from "@checkstack/automation-backend";
-import { HEALTH_ENTITY_KIND, type HealthEntityState } from "./health-entity";
+import { healthEntity, type HealthEntityState } from "./health-entity";
 import { encodeHealthEntityId, parseHealthEntityId } from "./health-entity-id";
 
 /** Local outcome ids (qualified to `healthcheck.<id>` on registration). */
@@ -199,7 +200,7 @@ export async function healthInstancesFor({
 function baseSpec(deps: HealthOutcomeDeps) {
   return {
     domain: "health",
-    entityKind: HEALTH_ENTITY_KIND,
+    entity: healthEntity,
     targetDimensions: HEALTH_TARGET_DIMENSIONS,
     anchor: ({ entityId }: { entityId: string }) =>
       anchorHealthEntity({ entityId }),
@@ -231,8 +232,8 @@ async function heldSinceStatus({
 
 export function createSystemBecomesUnhealthyOutcome(
   deps: HealthOutcomeDeps,
-): StateOutcomeSpec<HealthEntityState, SystemBecomesUnhealthyParams> {
-  return {
+): DefinedOutcome {
+  return defineOutcome({
     ...baseSpec(deps),
     shape: "state",
     id: HEALTH_OUTCOME_IDS.becomesUnhealthy,
@@ -252,13 +253,13 @@ export function createSystemBecomesUnhealthyOutcome(
         entityId,
         holds: isUnhealthy({ state, params }),
       }),
-  };
+  });
 }
 
 export function createSystemBecomesDegradedOutcome(
   deps: HealthOutcomeDeps,
-): StateOutcomeSpec<HealthEntityState, undefined> {
-  return {
+): DefinedOutcome {
+  return defineOutcome({
     ...baseSpec(deps),
     shape: "state",
     id: HEALTH_OUTCOME_IDS.becomesDegraded,
@@ -270,13 +271,13 @@ export function createSystemBecomesDegradedOutcome(
     holds: ({ state }) => state.status === "degraded",
     heldSince: ({ entityId, state }) =>
       heldSinceStatus({ deps, entityId, holds: state.status === "degraded" }),
-  };
+  });
 }
 
 export function createSystemRecoversOutcome(
   deps: HealthOutcomeDeps,
-): StateOutcomeSpec<HealthEntityState, undefined> {
-  return {
+): DefinedOutcome {
+  return defineOutcome({
     ...baseSpec(deps),
     shape: "state",
     id: HEALTH_OUTCOME_IDS.recovers,
@@ -288,7 +289,7 @@ export function createSystemRecoversOutcome(
     holds: ({ state }) => state.status === "healthy",
     heldSince: ({ entityId, state }) =>
       heldSinceStatus({ deps, entityId, holds: state.status === "healthy" }),
-  };
+  });
 }
 
 /** Register every health outcome through the automation outcome point. */

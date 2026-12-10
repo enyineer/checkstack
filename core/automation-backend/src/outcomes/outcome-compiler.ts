@@ -23,11 +23,12 @@
 import { z } from "zod";
 import type { Logger } from "@checkstack/backend-api";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
-import { TargetDimensionSchema } from "@checkstack/automation-common";
+import { entityRef, TargetDimensionSchema } from "@checkstack/automation-common";
 
-import type {
-  TriggerDefinition,
-  TriggerOutcomeDescriptor,
+import {
+  defineTrigger,
+  type DefinedTriggerOf,
+  type TriggerOutcomeDescriptor,
 } from "../action-types";
 import { makeEntityDrivenTriggerSetup } from "../entity-driven-trigger";
 import type { ChangeDeriverRegistry } from "../entity/change-derivers";
@@ -53,6 +54,19 @@ export const OutcomeTriggerPayloadSchema = z
     target: z
       .object({ matchedBy: z.array(TargetDimensionSchema) })
       .describe("Which target dimensions matched the instance's systems."),
+    anchor: z
+      .object({
+        systemIds: z
+          .array(entityRef("catalog.system"))
+          .describe("The systems the changed instance is about, as the target matched them."),
+        environmentId: entityRef("catalog.environment")
+          .optional()
+          .describe("The instance's environment, for per-environment outcomes."),
+      })
+      .optional()
+      .describe(
+        "Where the changed instance sits in the target. The run's subject (\"This run's system\") comes from it. Absent when a target membership change fired the trigger.",
+      ),
     members: z
       .object({ holding: z.number().int(), total: z.number().int() })
       .optional()
@@ -87,8 +101,8 @@ export function outcomeDescriptor(
 /** The trigger definition an outcome compiles to (local id = outcome id). */
 export function outcomeTriggerDefinition(
   outcome: CatalogOutcome,
-): TriggerDefinition<OutcomeTriggerPayload, unknown> {
-  return {
+): DefinedTriggerOf<OutcomeTriggerPayload, unknown> {
+  return defineTrigger<OutcomeTriggerPayload, unknown>({
     id: outcome.id,
     label: outcome.label,
     description: outcome.description ?? outcome.label,
@@ -98,9 +112,11 @@ export function outcomeTriggerDefinition(
     config: outcome.params,
     contextKey: (payload) => payload.entity?.id,
     contextKeyLabel: outcome.entityKind,
+    // The anchor is a list; most outcomes anchor an instance to one system.
+    providesSubject: outcome.subjectCardinality ?? "one",
     setup: makeEntityDrivenTriggerSetup<OutcomeTriggerPayload, unknown>(),
     outcome: outcomeDescriptor(outcome),
-  };
+  });
 }
 
 /**
@@ -135,7 +151,7 @@ export function compileOutcomes({
     }
     try {
       triggerRegistry.register(
-        outcomeTriggerDefinition(outcome) as TriggerDefinition<unknown, unknown>,
+        outcomeTriggerDefinition(outcome),
         { pluginId: outcome.ownerPluginId },
       );
     } catch (error) {

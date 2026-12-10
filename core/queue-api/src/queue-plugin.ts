@@ -47,6 +47,12 @@ export interface QueueManager {
    * Get or create a queue proxy.
    * Returns a stable reference that survives backend switches.
    * Subscriptions are automatically re-applied when backend changes.
+   *
+   * `T` is the transport's type only: a queue backend stores JSON and cannot
+   * check it, and jobs outlive the release that enqueued them. A consumer
+   * must parse what it is handed - `env.registerWorker` does so with the
+   * worker's `payload` schema, the event bus with the hook's `payload`.
+   * Producers should name the type inferred from that same schema.
    */
   getQueue<T>(name: string): Queue<T>;
 

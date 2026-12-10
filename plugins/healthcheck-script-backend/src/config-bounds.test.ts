@@ -47,7 +47,14 @@ describe("script config bounds", () => {
     expectRejected({
       role: "inline",
       base: { script: "export default {}" },
-      patch: { secretEnv: Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`K${i}`, "${{ secrets.token }}"])) },
+      patch: {
+        secretEnv: Object.fromEntries(
+          Array.from({ length: 101 }, (_, i) => [
+            `K${i}`,
+            "${{ secrets.token }}",
+          ]),
+        ),
+      },
     });
   });
 
@@ -79,7 +86,11 @@ describe("script config bounds", () => {
     expectRejected({
       role: "execute",
       base: { script: "true" },
-      patch: { env: Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`K${i}`, "v"])) },
+      patch: {
+        env: Object.fromEntries(
+          Array.from({ length: 101 }, (_, i) => [`K${i}`, "v"]),
+        ),
+      },
     });
   });
 
@@ -95,7 +106,14 @@ describe("script config bounds", () => {
     expectRejected({
       role: "execute",
       base: { script: "true" },
-      patch: { secretEnv: Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`K${i}`, "${{ secrets.token }}"])) },
+      patch: {
+        secretEnv: Object.fromEntries(
+          Array.from({ length: 101 }, (_, i) => [
+            `K${i}`,
+            "${{ secrets.token }}",
+          ]),
+        ),
+      },
     });
   });
 });

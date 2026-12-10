@@ -14,6 +14,7 @@
  *      concurrent sweeper / consumer can't double-fire.
  */
 import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
+import { z } from "zod";
 import { delayResumeWorker } from "../jobs";
 
 import type { AutomationStore } from "../automation-store";
@@ -34,6 +35,8 @@ export function createDelayQueueWorker(
 ): WorkerDefinition<DelayResumeJob> {
   return {
     ...delayResumeWorker,
+    // Parsed before the handler runs; typed against `DelayResumeJob`.
+    payload: z.object({ runId: z.string(), waitLockId: z.string() }),
     handler: async (data) => {
       const { runId, waitLockId } = data;
       const lock = await args.deps.runStore.loadWaitLock(waitLockId);

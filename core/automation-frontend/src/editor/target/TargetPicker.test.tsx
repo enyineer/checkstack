@@ -7,7 +7,7 @@ import type {
   Target,
   TargetDimension,
 } from "@checkstack/automation-common";
-import { TargetPickerView, type TargetPreviewState } from "./TargetPicker";
+import { TargetPickerView, type SubjectChoice, type TargetPreviewState } from "./TargetPicker";
 
 const NAMES: Record<string, string> = {
   s1: "payments-api",
@@ -43,8 +43,9 @@ const Harness: React.FC<{
   dimensions?: TargetDimension[];
   readOnly?: boolean;
   preview?: TargetPreviewState;
+  subject?: SubjectChoice;
   changes: Array<Target | undefined>;
-}> = ({ initial, dimensions = ["systems", "groups", "environments"], readOnly, preview, changes }) => {
+}> = ({ initial, dimensions = ["systems", "groups", "environments"], readOnly, preview, subject, changes }) => {
   const [value, setValue] = React.useState<Target | undefined>(initial);
   const [dimension, setDimension] = React.useState<TargetDimension>(dimensions[0]!);
   const [query, setQuery] = React.useState("");
@@ -72,6 +73,7 @@ const Harness: React.FC<{
       }}
       nameOf={({ id }) => NAMES[id]}
       preview={preview}
+      subject={subject}
     />
   );
 };
@@ -81,6 +83,9 @@ const buttonNamed = (name: string) =>
   [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as
     | HTMLButtonElement
     | undefined;
+
+const subjectChip = () =>
+  [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("This run's system"));
 
 describe("TargetPickerView", () => {
   afterEach(() => cleanup());
@@ -155,5 +160,36 @@ describe("TargetPickerView", () => {
     expect(document.body.textContent).toContain("payments-api");
     expect(searchBox()).toBeNull();
     expect(document.querySelector('[aria-label^="Remove"]')).toBeNull();
+  });
+
+  it("offers This run's system as the first choice and switches it on and off", () => {
+    const changes: Array<Target | undefined> = [];
+    render(<Harness changes={changes} initial={{ groups: ["g1"], environments: ["e1"] }} subject={{ available: true }} />);
+    const first = document.querySelector('[role="group"] button') as HTMLButtonElement;
+    expect(first.textContent).toContain("This run's system");
+    expect(first.getAttribute("aria-pressed")).toBe("false");
+    act(() => first.click());
+    expect(changes.at(-1)).toEqual({ subject: true, environments: ["e1"] });
+    const pressed = subjectChip();
+    expect(pressed?.getAttribute("aria-pressed")).toBe("true");
+    act(() => (pressed as HTMLButtonElement).click());
+    expect(changes.at(-1)).toEqual({ environments: ["e1"] });
+  });
+
+  it("disables This run's system with the reason when the automation never has one", () => {
+    render(
+      <Harness
+        changes={[]}
+        subject={{ available: false, reason: "No trigger of this automation is about a system." }}
+      />,
+    );
+    const chip = subjectChip()!;
+    expect(chip.disabled).toBe(true);
+    expect(document.body.textContent).toContain("No trigger of this automation is about a system.");
+  });
+
+  it("does not offer This run's system without the subject prop (triggers)", () => {
+    render(<Harness changes={[]} />);
+    expect(subjectChip()).toBeUndefined();
   });
 });

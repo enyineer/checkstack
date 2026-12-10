@@ -19,7 +19,6 @@ import { makeDispatchDeps, makeRecordingAction, testPlugin } from "./test-fixtur
 import { createActionRegistry } from "../action-registry";
 import { createTriggerRegistry } from "../trigger-registry";
 import { createNumericStateTrigger } from "../builtin-triggers";
-import type { TriggerDefinition } from "../action-types";
 import type { LoadedAutomation } from "./types";
 
 const EVENT = "test.event";
@@ -671,7 +670,7 @@ describe("numeric_state trigger + for: via handleTriggerFiring", () => {
       {
         ...createNumericStateTrigger(),
         id: "numeric_state",
-      } as unknown as TriggerDefinition<unknown, unknown>,
+      },
       testPlugin,
     );
     const actionsReg = createActionRegistry();

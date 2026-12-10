@@ -22,6 +22,7 @@ import type {
   TriggerDefinition,
 } from "./action-types";
 import { createMockRpcClient } from "@checkstack/test-utils-backend";
+import { defineAction, defineTrigger } from "./action-types";
 
 const testPlugin = { pluginId: "test-plugin" } as const;
 const otherPlugin = { pluginId: "other-plugin" } as const;
@@ -53,14 +54,14 @@ describe("TriggerRegistry", () => {
   });
 
   it("registers a hook-backed trigger with fully qualified id", () => {
-    const def: TriggerDefinition<z.infer<typeof incidentPayload>> = {
+    const def = defineTrigger({
       id: "incident.created",
       label: "Incident created",
       category: "Incidents",
       payloadSchema: incidentPayload,
       hook: incidentHook,
       contextKey: (p) => p.incidentId,
-    };
+    });
     registry.register(def, testPlugin);
 
     expect(registry.hasTrigger("test-plugin.incident.created")).toBe(true);
@@ -73,12 +74,12 @@ describe("TriggerRegistry", () => {
 
   it("defaults category to Uncategorized", () => {
     registry.register(
-      {
+      defineTrigger({
         id: "x",
         label: "X",
         payloadSchema: incidentPayload,
         hook: incidentHook,
-      },
+      }),
       testPlugin,
     );
     expect(registry.getTrigger("test-plugin.x")?.category).toBe("Uncategorized");
@@ -86,12 +87,12 @@ describe("TriggerRegistry", () => {
 
   it("generates JSON Schema from zod payload schema", () => {
     registry.register(
-      {
+      defineTrigger({
         id: "x",
         label: "X",
         payloadSchema: incidentPayload,
         hook: incidentHook,
-      },
+      }),
       testPlugin,
     );
     const jsonSchema = registry.getTrigger("test-plugin.x")?.payloadJsonSchema;
@@ -101,13 +102,13 @@ describe("TriggerRegistry", () => {
 
   it("preserves the contextKey extractor", () => {
     registry.register(
-      {
+      defineTrigger({
         id: "x",
         label: "X",
         payloadSchema: incidentPayload,
         hook: incidentHook,
         contextKey: (p) => p.incidentId,
-      },
+      }),
       testPlugin,
     );
     const t = registry.getTrigger("test-plugin.x");
@@ -119,34 +120,34 @@ describe("TriggerRegistry", () => {
   it("rejects a trigger without hook or setup (unreachable)", () => {
     expect(() =>
       registry.register(
-        {
+        defineTrigger({
           id: "broken",
           label: "Broken",
           payloadSchema: incidentPayload,
-        },
+        }),
         testPlugin,
       ),
     ).toThrow(/neither a hook nor a setup callback/);
   });
 
   it("rejects duplicate registrations", () => {
-    const def: TriggerDefinition<z.infer<typeof incidentPayload>> = {
+    const def = defineTrigger({
       id: "dup",
       label: "D",
       payloadSchema: incidentPayload,
       hook: incidentHook,
-    };
+    });
     registry.register(def, testPlugin);
     expect(() => registry.register(def, testPlugin)).toThrow(/already registered/);
   });
 
   it("namespaces by plugin id (no collision across plugins)", () => {
-    const def: TriggerDefinition<z.infer<typeof incidentPayload>> = {
+    const def = defineTrigger({
       id: "x",
       label: "X",
       payloadSchema: incidentPayload,
       hook: incidentHook,
-    };
+    });
     registry.register(def, testPlugin);
     registry.register(def, otherPlugin);
     expect(registry.getTriggers().map((t) => t.qualifiedId).sort()).toEqual([
@@ -157,23 +158,23 @@ describe("TriggerRegistry", () => {
 
   it("groups triggers by category", () => {
     registry.register(
-      {
+      defineTrigger({
         id: "a",
         label: "A",
         category: "Incidents",
         payloadSchema: incidentPayload,
         hook: incidentHook,
-      },
+      }),
       testPlugin,
     );
     registry.register(
-      {
+      defineTrigger({
         id: "b",
         label: "B",
         category: "Time",
         payloadSchema: incidentPayload,
         hook: incidentHook,
-      },
+      }),
       testPlugin,
     );
     const byCat = registry.getTriggersByCategory();
@@ -185,7 +186,7 @@ describe("TriggerRegistry", () => {
   it("supports setup-backed (non-hook) triggers", () => {
     let cleanupCalled = false;
     registry.register(
-      {
+      defineTrigger({
         id: "time.cron",
         label: "Cron",
         payloadSchema: z.object({ scheduledAt: z.string() }),
@@ -196,7 +197,7 @@ describe("TriggerRegistry", () => {
         setup: async () => async () => {
           cleanupCalled = true;
         },
-      },
+      }),
       testPlugin,
     );
 
@@ -215,7 +216,7 @@ describe("ActionRegistry", () => {
     registry = createActionRegistry();
   });
 
-  const jiraCreate: ActionDefinition<z.infer<typeof jiraConfig>, { issueKey: string; url: string }> = {
+  const jiraCreate = defineAction({
     id: "jira.create_issue",
     label: "Create Jira issue",
     category: "Jira",
@@ -227,7 +228,7 @@ describe("ActionRegistry", () => {
       schema: z.unknown(),
     }),
     execute: async () => ({ success: true }),
-  };
+  });
 
   it("registers an action with namespaced id and qualifies its produces", () => {
     registry.register(jiraCreate, testPlugin);
@@ -257,13 +258,13 @@ describe("ActionRegistry", () => {
   it("groups actions by category", () => {
     registry.register(jiraCreate, testPlugin);
     registry.register(
-      {
+      defineAction({
         id: "incident.create",
         label: "Create incident",
         category: "Incident",
         config: new Versioned({ version: 1, schema: z.object({}) }),
         execute: async () => ({ success: true }),
-      },
+      }),
       testPlugin,
     );
 
@@ -276,7 +277,7 @@ describe("ActionRegistry", () => {
   it("calls execute with the typed context shape", async () => {
     let captured: ActionExecutionContext<z.infer<typeof jiraConfig>> | undefined;
     registry.register(
-      {
+      defineAction({
         id: "captured",
         label: "Captured",
         config: new Versioned({ version: 1, schema: jiraConfig }),
@@ -284,7 +285,7 @@ describe("ActionRegistry", () => {
           captured = ctx;
           return { success: true };
         },
-      },
+      }),
       testPlugin,
     );
 

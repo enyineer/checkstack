@@ -25,10 +25,11 @@ import { entityKind } from "@checkstack/common";
 import { z } from "zod";
 import { SystemHealthStatusSchema } from "@checkstack/healthcheck-common";
 import type { AdvisoryLockService } from "@checkstack/backend-api";
-import type {
-  EntityChangePayloadMapper,
-  EntityHandle,
-  EntityRead,
+import {
+  defineEntityType,
+  type EntityChangeOf,
+  type EntityHandle,
+  type EntityRead,
 } from "@checkstack/automation-backend";
 import type { HealthCheckService } from "./service";
 import { parseHealthEntityId } from "./health-entity-id";
@@ -57,6 +58,16 @@ export const HealthEntityStateSchema = z.object({
 export type HealthEntityState = z.infer<typeof HealthEntityStateSchema>;
 
 /**
+ * The `health` entity type: kind + state schema. Its triggers
+ * (`defineEntityTrigger({ entity: healthEntity })`), its outcomes
+ * (`defineOutcome({ entity: healthEntity })`) and `defineEntity` all bind to it.
+ */
+export const healthEntity = defineEntityType({
+  kind: HEALTH_ENTITY_KIND,
+  state: HealthEntityStateSchema,
+});
+
+/**
  * Read `status` off a serialized entity-state record (the change payload's
  * `prev` / `next` are plain JSON records, not the typed state).
  */
@@ -64,15 +75,6 @@ function readStatus(state: Record<string, unknown> | null): string | null {
   if (state === null) return null;
   const status = state["status"];
   return typeof status === "string" ? status : null;
-}
-
-function readNumber(
-  state: Record<string, unknown> | null,
-  field: string,
-): number | undefined {
-  if (state === null) return undefined;
-  const value = state[field];
-  return typeof value === "number" ? value : undefined;
 }
 
 /**
@@ -92,20 +94,22 @@ function readNumber(
  * derivable from a health change (it lives in the catalog) and is OPTIONAL on the
  * schemas, so it is omitted.
  */
-export const healthChangeToPayload: EntityChangePayloadMapper = (changed) => {
+export function healthChangeToPayload(
+  changed: EntityChangeOf<HealthEntityState>,
+) {
   const { systemId, environmentId } = parseHealthEntityId(changed.id);
   return {
     systemId,
     // Present only for a per-env change; omitted for the rollup so the field
     // is `undefined` (the optional schema accepts both).
     ...(environmentId === null ? {} : { environmentId }),
-    previousStatus: readStatus(changed.prev) ?? undefined,
-    newStatus: readStatus(changed.next) ?? undefined,
-    healthyChecks: readNumber(changed.next, "healthyChecks") ?? 0,
-    totalChecks: readNumber(changed.next, "totalChecks") ?? 0,
+    previousStatus: changed.prev?.status,
+    newStatus: changed.next?.status,
+    healthyChecks: changed.next?.healthyChecks ?? 0,
+    totalChecks: changed.next?.totalChecks ?? 0,
     timestamp: changed.occurredAt,
   };
-};
+}
 
 /**
  * Classify a `health` entity change for cross-plugin consumers (slo,

@@ -79,8 +79,7 @@ import {
 import { healthCheckAutomationTemplates } from "./automation-templates";
 import { registerHealthOutcomes } from "./automation-outcomes";
 import {
-  HEALTH_ENTITY_KIND,
-  HealthEntityStateSchema,
+  healthEntity as healthEntityType,
   createHealthEntityRead,
   healthChangeToPayload,
   type HealthEntityState,
@@ -360,9 +359,8 @@ export default createBackendPlugin({
         // automations firing off the computed state.
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const healthEntity: EntityHandle<HealthEntityState> =
-          entityPoint.defineEntity<HealthEntityState>({
-          kind: HEALTH_ENTITY_KIND,
-          state: HealthEntityStateSchema,
+          entityPoint.defineEntity({
+          ...healthEntityType,
           read: (ids) => createHealthEntityRead({ service })(ids),
           triggers: healthEntityTriggers,
           toPayload: healthChangeToPayload,

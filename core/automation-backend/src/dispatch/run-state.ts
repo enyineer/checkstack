@@ -10,6 +10,10 @@
 import { automationRunsCounter } from "../usage-counter";
 import { and, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import {
+  normaliseRunSubject,
+  type RunSubject,
+} from "@checkstack/automation-common";
 
 import {
   automationRunState,
@@ -119,6 +123,7 @@ export function createRunStore(
           triggerEventId: input.triggerEventId,
           triggerPayload: input.triggerPayload,
           contextKey: input.contextKey,
+          subject: input.subject ?? { systems: [] },
           status: "running",
         })
         .returning({ id: automationRuns.id });
@@ -177,11 +182,19 @@ export function createRunStore(
         triggerEventId: row.triggerEventId,
         triggerPayload: row.triggerPayload,
         contextKey: row.contextKey,
+        subject: row.subject === null ? null : normaliseRunSubject(row.subject),
         status: row.status,
         errorMessage: row.errorMessage,
         startedAt: row.startedAt,
         finishedAt: row.finishedAt,
       };
+    },
+
+    async updateRunSubject(runId: string, subject: RunSubject): Promise<void> {
+      await db
+        .update(automationRuns)
+        .set({ subject: normaliseRunSubject(subject) })
+        .where(eq(automationRuns.id, runId));
     },
 
     async countActiveRuns(

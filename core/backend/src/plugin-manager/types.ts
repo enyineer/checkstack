@@ -1,6 +1,8 @@
 import type {
+  AfterPluginsReadyContext,
   ClientsSpec,
   ExtensionPoint,
+  InitResultContext,
   ServiceRef,
 } from "@checkstack/backend-api";
 import type { UserDeletedHandler } from "./plugin-user-deleted";
@@ -8,6 +10,38 @@ import type { PluginMetadata } from "@checkstack/common";
 
 /** Erased callback type used in PendingInit storage */
 export type InitCallback = (deps: Record<string, unknown>) => Promise<unknown>;
+
+/**
+ * Erase a plugin's typed `init` / `afterPluginsReady` into {@link InitCallback}s:
+ * the single registry boundary both plugin loaders store callbacks through.
+ *
+ * The loader builds the dependency object at runtime from the SAME `deps` /
+ * `clients` / `schema` declaration the plugin passed to `registerInit` (one
+ * value per declared key, resolved from its service ref), so the object it
+ * hands back has the shape the callback's parameter type was derived from.
+ * That correspondence holds by construction of the loader, not by the type
+ * system: a per-key resolution over a mapped type still needs one assertion,
+ * and this is where it lives. Every other call site stays typed.
+ */
+export function eraseInit<TDeps, R>({
+  init,
+  afterPluginsReady,
+}: {
+  init: (deps: TDeps) => Promise<R>;
+  afterPluginsReady?: (
+    deps: TDeps & AfterPluginsReadyContext & InitResultContext<R>,
+  ) => Promise<void>;
+}): { init: InitCallback; afterPluginsReady?: InitCallback } {
+  return {
+    init: (deps) => init(deps as TDeps),
+    afterPluginsReady: afterPluginsReady
+      ? (deps) =>
+          afterPluginsReady(
+            deps as TDeps & AfterPluginsReadyContext & InitResultContext<R>,
+          )
+      : undefined,
+  };
+}
 
 export interface PendingInit {
   metadata: PluginMetadata;

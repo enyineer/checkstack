@@ -366,6 +366,17 @@ function walkArtifactRefs(
       continue;
     }
 
+    if ("set_subject" in action) {
+      // `from: {{ artifacts.<id>.<name> }}` must name an earlier producer.
+      scanValueForArtifactRefs(
+        action.set_subject,
+        [...path, "set_subject"],
+        producers,
+        issues,
+      );
+      continue;
+    }
+
     if ("variables" in action) {
       scanValueForArtifactRefs(
         action.variables,

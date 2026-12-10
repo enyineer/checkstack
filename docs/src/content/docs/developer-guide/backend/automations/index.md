@@ -41,7 +41,7 @@ How it works:
 - **Dry run.** An action may declare `dryRun(context)`, a simulation that receives the same rendered context as `execute`. Declaring it sets `supportsDryRun` on the action's registry info and enables the editor's **Dry run** button and `automation.testStep` mode `dryRun`. An action without it can only be previewed (rendered inputs) or executed after an explicit `confirm`. The `testStep` procedure re-checks `requiredAccessRules` against the service account, so a test cannot do more than a real run. Every leaf action that makes sense to simulate declares one; see [How to add a dry run](/checkstack/developer-guide/backend/automations/extending/#adding-a-dry-run-to-an-action).
 
 ```ts
-export const logAction: ActionDefinition<LogConfig, undefined> = {
+export const logAction = defineAction({
   id: "log",
   // ...
   dryRun: async ({ config }) =>
@@ -50,7 +50,7 @@ export const logAction: ActionDefinition<LogConfig, undefined> = {
       payload: { level: config.level, message: config.message },
     }),
   execute: async ({ config, logger }) => { /* writes the log line */ },
-};
+});
 ```
 
 > [!NOTE]

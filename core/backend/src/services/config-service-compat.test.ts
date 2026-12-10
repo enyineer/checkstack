@@ -6,7 +6,7 @@ import {
   type Logger,
   type SafeDatabase,
 } from "@checkstack/backend-api";
-import { Versioned } from "@checkstack/common";
+import { Versioned, migrationChain } from "@checkstack/common";
 import { ConfigServiceImpl } from "./config-service";
 
 const logger: Logger = {
@@ -77,14 +77,12 @@ describe("stored rows written before the unified secret() / object-signature for
       config: new Versioned({
         version: 2,
         schema: z.object({ baseUrl: z.string() }),
-        migrations: [
-          {
-            fromVersion: 1,
-            toVersion: 2,
-            description: "rename url",
-            migrate: (old: { url: string }) => ({ baseUrl: old.url }),
-          },
-        ],
+        migrations: migrationChain<{ url: string }>().step({
+          fromVersion: 1,
+          toVersion: 2,
+          description: "rename url",
+          migrate: (old) => ({ baseUrl: old.url }),
+        }),
       }),
     });
     expect(result).toEqual({ baseUrl: "https://x" });

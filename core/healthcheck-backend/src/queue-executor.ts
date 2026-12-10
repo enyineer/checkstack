@@ -35,6 +35,7 @@ import {
   type SystemHealthStatus,
   stripEphemeralFields,
   HEALTH_CHECK_QUEUE,
+  HealthCheckJobPayloadSchema,
   type HealthCheckJobPayload,
 } from "@checkstack/healthcheck-common";
 // The run-queue contract (queue name + payload) now lives in the common leaf so
@@ -1418,9 +1419,14 @@ async function executeHealthCheckJob(props: {
                   runSecretValues.add(value);
                 }
               }
-              // `parseAssumingV1` returns the collector's own (generic
-              // `unknown`) config type; the engine templates it as a record, so
-              // narrow to the object shape every collector config actually is.
+              // Deliberate erase AFTER a parse: the registry holds collectors
+              // with their config generic erased (`unknown`), and
+              // `parseStoredAssumingV1` just validated `rawCollectorConfig`
+              // against this collector's own versioned schema, which is
+              // an object schema for every collector (a config is a set of
+              // named fields the editor renders). The cast
+              // only restores the record shape the engine templates; it does
+              // not skip validation.
               const parsed =
                 await registered.collector.config.parseStoredAssumingV1({
                   rawData: rawCollectorConfig,
@@ -1435,6 +1441,12 @@ async function executeHealthCheckJob(props: {
               const collectorError = collectorResult.error;
               let assertionFailed: string | undefined;
               let assertionOutcomes: AssertionOutcome[] = [];
+              // The two `collectorResult.result as Record<string, unknown>`
+              // casts below are the same deliberate erase: the registry erases
+              // each collector's TResult generic, and a collector's result is
+              // its `result.schema` object (built with `healthResultSchema`),
+              // never a primitive. Assertions and ephemeral-field stripping
+              // read it field by field against that schema.
               if (collectorResult.result) {
                 const evaluation = evaluateCollectorAssertionOutcomes({
                   assertions: entry.assertions,
@@ -1985,8 +1997,9 @@ export async function setupHealthCheckWorker(props: {
 
   // The one consumer of the health-check queue (work-queue mode: one pod runs
   // each job). Schedules are created per assignment by the reconciler.
-  registerWorker<HealthCheckJobPayload>({
+  registerWorker({
     ...healthCheckExecutorWorker,
+    payload: HealthCheckJobPayloadSchema,
     handler: async (data) => {
       await executeHealthCheckJob({
         payload: data,

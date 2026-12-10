@@ -6,7 +6,16 @@ import {
   registerMaintenanceOutcomes,
   type MaintenanceOutcomeDeps,
 } from "./automation-outcomes";
+import type {
+  DefinedOutcome,
+  StateOutcomeSpec,
+} from "@checkstack/automation-backend";
 import type { MaintenanceEntityState } from "./entity";
+
+function asState(outcome: DefinedOutcome): StateOutcomeSpec {
+  if (outcome.shape !== "state") throw new Error("expected a state outcome");
+  return outcome;
+}
 
 const state = (
   overrides: Partial<MaintenanceEntityState> = {},
@@ -28,15 +37,15 @@ function fakeDeps(since: Date | null = null): MaintenanceOutcomeDeps {
 
 describe("maintenance outcomes", () => {
   it("anchors a window to the systems it covers", () => {
-    const outcome = createMaintenanceStartsOutcome(fakeDeps());
+    const outcome = asState(createMaintenanceStartsOutcome(fakeDeps()));
     expect(
       outcome.anchor({ entityId: "mnt-1", state: state({ systemIds: ["a", "b"] }) }),
     ).toEqual({ systemIds: ["a", "b"] });
   });
 
   it("starts holds while in progress, ends holds once completed", () => {
-    const starts = createMaintenanceStartsOutcome(fakeDeps());
-    const ends = createMaintenanceEndsOutcome();
+    const starts = asState(createMaintenanceStartsOutcome(fakeDeps()));
+    const ends = asState(createMaintenanceEndsOutcome());
     expect(starts.holds({ state: state(), params: undefined })).toBe(true);
     expect(starts.holds({ state: state({ status: "scheduled" }), params: undefined })).toBe(false);
     expect(ends.holds({ state: state({ status: "completed" }), params: undefined })).toBe(true);
@@ -45,18 +54,18 @@ describe("maintenance outcomes", () => {
   });
 
   it("lists in-progress windows on the target systems", async () => {
-    const outcome = createMaintenanceStartsOutcome(fakeDeps());
+    const outcome = asState(createMaintenanceStartsOutcome(fakeDeps()));
     expect(await outcome.instancesFor?.({ systemIds: ["sys-1"] })).toEqual(["mnt-1"]);
     expect(await outcome.instancesFor?.({ systemIds: ["sys-2"] })).toEqual([]);
   });
 
   it("heldSince uses the status transition, else the window start", async () => {
     const since = new Date("2026-12-01T08:01:00Z");
-    const withTransition = createMaintenanceStartsOutcome(fakeDeps(since));
+    const withTransition = asState(createMaintenanceStartsOutcome(fakeDeps(since)));
     expect(
       await withTransition.heldSince?.({ entityId: "mnt-1", state: state(), params: undefined }),
     ).toEqual(since);
-    const withoutTransition = createMaintenanceStartsOutcome(fakeDeps(null));
+    const withoutTransition = asState(createMaintenanceStartsOutcome(fakeDeps(null)));
     expect(
       await withoutTransition.heldSince?.({ entityId: "mnt-1", state: state(), params: undefined }),
     ).toEqual(new Date("2026-12-01T08:00:00.000Z"));

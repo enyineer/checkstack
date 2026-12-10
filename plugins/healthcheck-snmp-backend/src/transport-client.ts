@@ -1,4 +1,5 @@
-import type { TransportClient } from "@checkstack/common";
+import { defineTransportPlugin, type TransportClient } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * A single SNMP GET operation: which OID to read from the already-connected
@@ -49,3 +50,11 @@ export interface SnmpResult {
  * SNMP transport client for collector execution.
  */
 export type SnmpTransportClient = TransportClient<SnmpRequest, SnmpResult>;
+
+/**
+ * The SNMP strategy plugin, typed by its transport client. Collectors list
+ * it in `supportedPlugins`; the strategy declares it as its `transport`.
+ */
+export const snmpTransportPlugin = defineTransportPlugin<SnmpTransportClient>({
+  pluginMetadata,
+});

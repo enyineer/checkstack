@@ -1,5 +1,5 @@
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -35,6 +35,7 @@ import {
 import type { SshTransportClient, SshCommandResult } from "./transport-client";
 import { createSsh2Client, type SshClient } from "./ssh2-client";
 import { parseHostKeyFingerprint } from "./host-key";
+import { sshTransportPlugin } from "@checkstack/healthcheck-ssh-common";
 
 // ============================================================================
 // SCHEMAS
@@ -192,13 +193,14 @@ const defaultSshClient: SshClient = createSsh2Client();
 // STRATEGY
 // ============================================================================
 
-export class SshHealthCheckStrategy implements HealthCheckStrategy<
+export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
   SshConfig,
   SshTransportClient,
   SshResult,
   typeof sshAggregatedFields
 > {
   id = "ssh";
+  transport = sshTransportPlugin;
   label = "SSH health check";
   description = "SSH server connectivity and command execution health check";
   category = StrategyCategory.INFRASTRUCTURE;
@@ -206,6 +208,7 @@ export class SshHealthCheckStrategy implements HealthCheckStrategy<
   private sshClient: SshClient;
 
   constructor(sshClient: SshClient = defaultSshClient) {
+    super();
     this.sshClient = sshClient;
   }
 
@@ -252,11 +255,10 @@ export class SshHealthCheckStrategy implements HealthCheckStrategy<
   /**
    * Create a connected SSH transport client.
    */
-  async createClient(
-    config: SshConfigInput,
+  protected async connect(
+    validatedConfig: SshConfig,
     options?: HealthCheckClientOptions,
   ): Promise<ConnectedClient<SshTransportClient>> {
-    const validatedConfig = this.config.validate(config);
     // Parsed up front: a malformed pin is a config error (transport failure)
     // and must never silently disable verification.
     const hostKeyFingerprint = parseHostKeyFingerprint({

@@ -9,17 +9,30 @@ export type { EntityExtensionPoint } from "./extension-point";
 export {
   defineEntityTrigger,
   deriveEntityTriggerEvents,
+  entityTriggerPayload,
+  DEFINED_ENTITY_TRIGGER,
 } from "./entity-triggers";
 export type {
   AnyEntityTriggerSpec,
+  DefinedEntityTrigger,
+  EntityTriggerPayloadResult,
   EntityTriggerSpec,
 } from "./entity-triggers";
+export { defineEntityType, parseEntityChange } from "./entity-type";
+export { entityChangeRegistration } from "./entity-change-registration";
+export type {
+  EntityChangeOf,
+  EntityStateOf,
+  EntityType,
+  ParsedEntityChange,
+} from "./entity-type";
 export {
   createChangeDeriverRegistry,
 } from "./change-derivers";
 export type {
   ChangeDeriverRegistry,
   EntityChangeDeriver,
+  EntityChangePayloadBuilder,
   EntityChangePayloadMapper,
 } from "./change-derivers";
 export {

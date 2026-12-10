@@ -7,6 +7,7 @@ import type {
   Trigger,
 } from "@checkstack/automation-common";
 import { buildInitialScope } from "../dispatch/scope";
+import { resolveRunSubject } from "../dispatch/run-subject";
 import { deriveTriggerId } from "../dispatch/trigger-subscriber";
 import type { RegisteredTrigger } from "../action-types";
 import { explainFilter } from "./explain-filter";
@@ -92,6 +93,10 @@ function scopeFor({
     triggerEventId: trigger.event,
     payload: args.payload,
     startedAt: new Date(),
+    subject: resolveRunSubject({
+      trigger: args.getTrigger(trigger.event),
+      payload: args.payload,
+    }),
   });
   // Pre-run gates read live health and outcome-condition snapshots only.
   const health = args.state?.values.health;

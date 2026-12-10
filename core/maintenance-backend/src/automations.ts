@@ -22,7 +22,7 @@
  *     covers a given system. The convenient "let it back into rotation
  *     even if maintenance was over-scheduled" operation.
  */
-import { defineArtifactType } from "@checkstack/automation-backend";
+import { defineArtifactType, entityRefArray } from "@checkstack/automation-backend";
 import { z } from "zod";
 import {
   configBoolean,
@@ -37,10 +37,11 @@ import {
   CatalogApi,
 } from "@checkstack/catalog-common";
 import type {
-  ActionDefinition,
+  DefinedAction,
   EntityHandle,
 } from "@checkstack/automation-backend";
 import {
+  defineAction,
   dryRunPlan,
   dryRunProblems,
   defineEntityTrigger,
@@ -59,6 +60,8 @@ import type {
 } from "@checkstack/automation-backend";
 import type { MaintenanceService } from "./service";
 import {
+  maintenanceChangeToPayload,
+  maintenanceEntity,
   toMaintenanceEntityState,
   writeMaintenanceEntity,
   type MaintenanceEntityState,
@@ -94,17 +97,20 @@ const maintenanceUpdatedPayloadSchema = z.object({
 });
 
 export const maintenanceCreatedTrigger = defineEntityTrigger({
+  entity: maintenanceEntity,
   id: "created",
   label: "Maintenance created",
   description: "Fires when a new maintenance window is scheduled",
   category: "Maintenance",
   icon: "Wrench",
   payloadSchema: maintenanceCreatedPayloadSchema,
+  toPayload: maintenanceChangeToPayload,
   contextKey: (p) => p.maintenanceId,
   when: (changed) => changed.prev === null && changed.next !== null,
 });
 
 export const maintenanceUpdatedTrigger = defineEntityTrigger({
+  entity: maintenanceEntity,
   id: "updated",
   label: "Maintenance updated",
   description:
@@ -112,6 +118,7 @@ export const maintenanceUpdatedTrigger = defineEntityTrigger({
   category: "Maintenance",
   icon: "Wrench",
   payloadSchema: maintenanceUpdatedPayloadSchema,
+  toPayload: maintenanceChangeToPayload,
   contextKey: (p) => p.maintenanceId,
   when: (changed) => changed.prev !== null && changed.next !== null,
 });
@@ -326,7 +333,7 @@ const clearSystemConfigSchema = z.object({
 const maintenanceArtifactSchema = z.object({
   maintenanceId: z.string(),
   status: MaintenanceStatusEnum,
-  systemIds: z.array(z.string()),
+  systemIds: entityRefArray("catalog.system"),
   startAt: z.string(),
   endAt: z.string(),
 });
@@ -338,6 +345,27 @@ export const maintenanceArtifactType = defineArtifactType({
   label: "Maintenance window",
   description: "Maintenance row touched (created/updated/closed) by an automation",
   schema: maintenanceArtifactSchema,
+});
+
+const clearedWindowsArtifactSchema = z.object({
+  systemId: z.string(),
+  closedMaintenanceIds: z
+    .array(z.string())
+    .describe("Ids of the maintenance windows this step closed"),
+});
+
+export type ClearedWindowsArtifact = z.infer<typeof clearedWindowsArtifactSchema>;
+
+/**
+ * What `clear_system` produces: the system it cleared and every window it
+ * closed. A separate type from {@link maintenanceArtifactType} because one
+ * step can close several windows (or none), so it has no single window shape.
+ */
+export const clearedWindowsArtifactType = defineArtifactType({
+  id: "cleared_windows",
+  label: "Cleared maintenance windows",
+  description: "The maintenance windows a clear-system step closed for one system",
+  schema: clearedWindowsArtifactSchema,
 });
 
 // ─── Action factory ────────────────────────────────────────────────────
@@ -495,13 +523,10 @@ function windowProblems({
 
 export function createMaintenanceActions(
   deps: MaintenanceActionDeps,
-): ActionDefinition<unknown, unknown>[] {
+): DefinedAction[] {
   const now = deps.now ?? (() => new Date());
 
-  const createAction: ActionDefinition<
-    z.infer<typeof createConfigSchema>,
-    MaintenanceArtifact
-  > = {
+  const createAction = defineAction({
     id: "create",
     label: "Schedule maintenance",
     description: "Schedule a new maintenance window",
@@ -556,12 +581,9 @@ export function createMaintenanceActions(
         artifact,
       };
     },
-  };
+  });
 
-  const updateAction: ActionDefinition<
-    z.infer<typeof updateConfigSchema>,
-    MaintenanceArtifact
-  > = {
+  const updateAction = defineAction({
     id: "update",
     label: "Update maintenance",
     description: "Update an existing maintenance window's metadata or schedule",
@@ -643,12 +665,9 @@ export function createMaintenanceActions(
       logger.info(`Automation updated maintenance ${updated.id}`);
       return { success: true, externalId: updated.id, artifact };
     },
-  };
+  });
 
-  const addUpdateAction: ActionDefinition<
-    z.infer<typeof addUpdateConfigSchema>,
-    MaintenanceArtifact
-  > = {
+  const addUpdateAction = defineAction({
     id: "add_update",
     label: "Add maintenance update",
     description: "Append a status-update note to a maintenance window",
@@ -725,12 +744,9 @@ export function createMaintenanceActions(
       logger.info(`Automation added update to maintenance ${refreshed.id}`);
       return { success: true, externalId: refreshed.id, artifact };
     },
-  };
+  });
 
-  const setSystemAction: ActionDefinition<
-    z.infer<typeof setSystemConfigSchema>,
-    MaintenanceArtifact
-  > = {
+  const setSystemAction = defineAction({
     id: "set_system",
     label: "Set system maintenance",
     description:
@@ -782,17 +798,9 @@ export function createMaintenanceActions(
       );
       return { success: true, externalId: created.id, artifact };
     },
-  };
+  });
 
-  interface ClearSystemArtifact {
-    systemId: string;
-    closedMaintenanceIds: string[];
-  }
-
-  const clearSystemAction: ActionDefinition<
-    z.infer<typeof clearSystemConfigSchema>,
-    ClearSystemArtifact
-  > = {
+  const clearSystemAction = defineAction({
     id: "clear_system",
     label: "Clear system maintenance",
     description:
@@ -800,7 +808,7 @@ export function createMaintenanceActions(
     category: "Maintenance",
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: clearSystemConfigSchema }),
-    produces: maintenanceArtifactType,
+    produces: clearedWindowsArtifactType,
     dryRun: async ({ config }) => {
       const active = await deps.service.getMaintenancesForSystem(config.systemId);
       const message = config.message ?? "Cleared by automation";
@@ -859,13 +867,13 @@ export function createMaintenanceActions(
         artifact: { systemId: config.systemId, closedMaintenanceIds: closedIds },
       };
     },
-  };
+  });
 
   return [
-    createAction as ActionDefinition<unknown, unknown>,
-    updateAction as ActionDefinition<unknown, unknown>,
-    addUpdateAction as ActionDefinition<unknown, unknown>,
-    setSystemAction as ActionDefinition<unknown, unknown>,
-    clearSystemAction as ActionDefinition<unknown, unknown>,
+    createAction,
+    updateAction,
+    addUpdateAction,
+    setSystemAction,
+    clearSystemAction,
   ];
 }

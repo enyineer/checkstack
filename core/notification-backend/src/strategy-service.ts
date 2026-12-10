@@ -10,12 +10,11 @@ import {
   configBoolean,
   configString,
   type ConfigService,
-  type Migration,
+  migrationChain,
   secret,
   Versioned,
 } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import type { NotificationStrategyRegistry } from "@checkstack/backend-api";
 import type * as schema from "./schema";
 
 // Config ID patterns (module-level for lint compliance)
@@ -68,7 +67,9 @@ const USER_PREFERENCE_VERSION = 1;
  * call site. Omitting the argument would silently drop the migrate-then-validate
  * capability and leave reads validate-only.
  */
-const USER_PREFERENCE_MIGRATIONS: Migration<unknown, unknown>[] = [];
+const USER_PREFERENCE_MIGRATIONS = migrationChain<
+  z.input<typeof UserPreferenceConfigSchema>
+>();
 
 const userPreferenceConfig = new Versioned({
   version: USER_PREFERENCE_VERSION,
@@ -96,7 +97,9 @@ const STRATEGY_META_VERSION = 1;
  * threaded through the read so future reshapes migrate-then-validate. See
  * {@link USER_PREFERENCE_MIGRATIONS}.
  */
-const STRATEGY_META_MIGRATIONS: Migration<unknown, unknown>[] = [];
+const STRATEGY_META_MIGRATIONS = migrationChain<
+  z.input<typeof StrategyMetaConfigSchema>
+>();
 
 const strategyMetaConfig = new Versioned({
   version: STRATEGY_META_VERSION,
@@ -111,7 +114,22 @@ const strategyMetaConfig = new Versioned({
 export interface StrategyServiceDeps {
   db: SafeDatabase<typeof schema>;
   configService: ConfigService;
-  strategyRegistry: NotificationStrategyRegistry;
+}
+
+/**
+ * The parts of a (registered) strategy the admin-config accessors need. The
+ * config type is inferred from the strategy's own `config` schema, never
+ * chosen by the caller.
+ */
+export interface StrategyConfigRef<TConfig> {
+  qualifiedId: string;
+  config: Versioned<TConfig>;
+}
+
+/** The parts of a strategy the layout-config accessors need (see {@link StrategyConfigRef}). */
+export interface StrategyLayoutRef<TLayoutConfig> {
+  qualifiedId: string;
+  layoutConfig?: Versioned<TLayoutConfig>;
 }
 
 export interface StrategyService {
@@ -125,27 +143,41 @@ export interface StrategyService {
   /** Update meta-config (enabled state) for a strategy */
   setStrategyMeta(strategyId: string, meta: StrategyMetaConfig): Promise<void>;
 
-  /** Get strategy config (parsed via strategy's Versioned config) */
-  getStrategyConfig<T>(strategyId: string): Promise<T | undefined>;
+  /**
+   * Get strategy config, migrated and parsed through the strategy's own
+   * `config` schema (the type is inferred from it). A strategy whose config is
+   * empty or fully defaulted counts as configured even when never saved.
+   */
+  getStrategyConfig<TConfig>(args: {
+    strategy: StrategyConfigRef<TConfig>;
+  }): Promise<TConfig | undefined>;
 
   /** Get strategy config redacted (for frontend - secrets stripped) */
-  getStrategyConfigRedacted<T>(
-    strategyId: string
-  ): Promise<Partial<T> | undefined>;
+  getStrategyConfigRedacted<TConfig>(args: {
+    strategy: StrategyConfigRef<TConfig>;
+  }): Promise<Partial<TConfig> | undefined>;
 
-  /** Set strategy config (stored via ConfigService) */
-  setStrategyConfig<T>(strategyId: string, config: T): Promise<void>;
+  /** Set strategy config (stored via ConfigService, typed by the strategy's schema) */
+  setStrategyConfig<TConfig>(args: {
+    strategy: StrategyConfigRef<TConfig>;
+    config: TConfig;
+  }): Promise<void>;
 
-  /** Get layout config (parsed via strategy's layoutConfig schema) */
-  getLayoutConfig<T>(strategyId: string): Promise<T | undefined>;
+  /** Get layout config (parsed via the strategy's layoutConfig schema) */
+  getLayoutConfig<TLayoutConfig>(args: {
+    strategy: StrategyLayoutRef<TLayoutConfig>;
+  }): Promise<TLayoutConfig | undefined>;
 
   /** Get layout config redacted (for frontend - secrets stripped) */
-  getLayoutConfigRedacted<T>(
-    strategyId: string
-  ): Promise<Partial<T> | undefined>;
+  getLayoutConfigRedacted<TLayoutConfig>(args: {
+    strategy: StrategyLayoutRef<TLayoutConfig>;
+  }): Promise<Partial<TLayoutConfig> | undefined>;
 
-  /** Set layout config (stored via ConfigService) */
-  setLayoutConfig<T>(strategyId: string, config: T): Promise<void>;
+  /** Set layout config; throws when the strategy has no layout config. */
+  setLayoutConfig<TLayoutConfig>(args: {
+    strategy: StrategyLayoutRef<TLayoutConfig>;
+    config: TLayoutConfig;
+  }): Promise<void>;
 
   // ─────────────────────────────────────────────────────────────────────────
   // User Preferences
@@ -244,7 +276,7 @@ export interface StrategyService {
 export function createStrategyService(
   deps: StrategyServiceDeps
 ): StrategyService {
-  const { configService, strategyRegistry } = deps;
+  const { configService } = deps;
 
   return {
     // ─────────────────────────────────────────────────────────────────────────
@@ -263,72 +295,63 @@ export function createStrategyService(
       await configService.set({ id: strategyMetaId(strategyId), config: strategyMetaConfig, data: meta });
     },
 
-    async getStrategyConfig<T>(strategyId: string): Promise<T | undefined> {
-      const strategy = strategyRegistry.getStrategy(strategyId);
-      if (!strategy) return undefined;
-
+    async getStrategyConfig({ strategy }) {
       const versioned = strategy.config;
-      const config = await configService.get({ id: strategyConfigId(strategyId), config: versioned });
-      if (config !== undefined) return config as T;
+      const config = await configService.get({
+        id: strategyConfigId(strategy.qualifiedId),
+        config: versioned,
+      });
+      if (config !== undefined) return config;
 
       // Nothing stored. Strategies whose admin config is empty or fully
       // defaulted (e.g. Discord, where each user brings their own webhook)
       // never get an admin save, so treat "no required fields" as configured.
       const defaults = versioned.safeValidate({});
-      return defaults.success ? (defaults.data as T) : undefined;
+      return defaults.success ? defaults.data : undefined;
     },
 
-    async getStrategyConfigRedacted<T>(
-      strategyId: string
-    ): Promise<Partial<T> | undefined> {
-      const strategy = strategyRegistry.getStrategy(strategyId);
-      if (!strategy) return undefined;
-
-      const versioned = strategy.config;
-      const config = await configService.getRedacted({ id: strategyConfigId(strategyId), config: versioned });
-      return config as Partial<T> | undefined;
+    async getStrategyConfigRedacted({ strategy }) {
+      return configService.getRedacted({
+        id: strategyConfigId(strategy.qualifiedId),
+        config: strategy.config,
+      });
     },
 
-    async setStrategyConfig<T>(strategyId: string, config: T): Promise<void> {
-      const strategy = strategyRegistry.getStrategy(strategyId);
-      if (!strategy) {
-        throw new Error(`Strategy not found: ${strategyId}`);
-      }
-
-      const versioned = strategy.config;
-      await configService.set({ id: strategyConfigId(strategyId), config: versioned, data: config });
+    async setStrategyConfig({ strategy, config }) {
+      await configService.set({
+        id: strategyConfigId(strategy.qualifiedId),
+        config: strategy.config,
+        data: config,
+      });
     },
 
-    async getLayoutConfig<T>(strategyId: string): Promise<T | undefined> {
-      const strategy = strategyRegistry.getStrategy(strategyId);
-      if (!strategy?.layoutConfig) return undefined;
-
-      const versioned = strategy.layoutConfig;
-      const config = await configService.get({ id: strategyLayoutConfigId(strategyId), config: versioned });
-      return config as T | undefined;
+    async getLayoutConfig({ strategy }) {
+      if (!strategy.layoutConfig) return;
+      return configService.get({
+        id: strategyLayoutConfigId(strategy.qualifiedId),
+        config: strategy.layoutConfig,
+      });
     },
 
-    async getLayoutConfigRedacted<T>(
-      strategyId: string
-    ): Promise<Partial<T> | undefined> {
-      const strategy = strategyRegistry.getStrategy(strategyId);
-      if (!strategy?.layoutConfig) return undefined;
-
-      const versioned = strategy.layoutConfig;
-      const config = await configService.getRedacted({ id: strategyLayoutConfigId(strategyId), config: versioned });
-      return config as Partial<T> | undefined;
+    async getLayoutConfigRedacted({ strategy }) {
+      if (!strategy.layoutConfig) return;
+      return configService.getRedacted({
+        id: strategyLayoutConfigId(strategy.qualifiedId),
+        config: strategy.layoutConfig,
+      });
     },
 
-    async setLayoutConfig<T>(strategyId: string, config: T): Promise<void> {
-      const strategy = strategyRegistry.getStrategy(strategyId);
-      if (!strategy?.layoutConfig) {
+    async setLayoutConfig({ strategy, config }) {
+      if (!strategy.layoutConfig) {
         throw new Error(
-          `Strategy ${strategyId} does not support layout configuration`
+          `Strategy ${strategy.qualifiedId} does not support layout configuration`
         );
       }
-
-      const versioned = strategy.layoutConfig;
-      await configService.set({ id: strategyLayoutConfigId(strategyId), config: versioned, data: config });
+      await configService.set({
+        id: strategyLayoutConfigId(strategy.qualifiedId),
+        config: strategy.layoutConfig,
+        data: config,
+      });
     },
 
     // ─────────────────────────────────────────────────────────────────────────

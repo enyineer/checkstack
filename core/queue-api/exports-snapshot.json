@@ -20,6 +20,8 @@
       "RecurringJobSpec": "interface",
       "RecurringSchedule": "type",
       "SwitchResult": "interface",
+      "UnrecoverableJobError": "class",
+      "isUnrecoverableJobError": "function",
       "reconcileRecurringJobs": "function"
     }
   },

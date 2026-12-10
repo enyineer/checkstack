@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RunSubjectSchema } from "./run-subject";
 import { ResourceIdSchema } from "@checkstack/common";
 
 /**
@@ -76,6 +77,9 @@ export const RunExplanationSchema = z.object({
   ]),
   headline: z.string().describe("The whole run in one sentence."),
   items: z.array(ExplanationItemSchema).describe("Ordered: trigger, filter, conditions, then each step."),
+  subject: RunSubjectSchema.optional().describe(
+    "The systems the run is about (\"This run's system\"), as stored with the run. Absent for runs from before subjects existed.",
+  ),
 });
 export type RunExplanation = z.infer<typeof RunExplanationSchema>;
 
@@ -229,6 +233,12 @@ export const StepTestResultSchema = z.object({
     .describe("Exactly what the action would receive. Secret fields stay as references."),
   success: z.boolean().optional(),
   artifact: z.unknown().optional(),
+  artifactError: z
+    .string()
+    .optional()
+    .describe(
+      "Only for mode execute: the action ran, but its artifact does not match its artifact type. A real run fails the step with this error. Nothing was recorded.",
+    ),
   dryRun: z
     .object({
       summary: z.string().describe("What the step would do if it ran for real."),
@@ -281,5 +291,8 @@ export const ExampleScopeResultSchema = z.object({
     payload: z.record(z.string(), z.unknown()),
   }),
   artifacts: z.record(z.string(), z.unknown()),
+  subject: RunSubjectSchema.optional().describe(
+    "The systems the run is about (\"This run's system\"), when the values come from a run that stored one.",
+  ),
 });
 export type ExampleScopeResult = z.infer<typeof ExampleScopeResultSchema>;

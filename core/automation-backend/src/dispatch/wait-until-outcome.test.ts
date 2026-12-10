@@ -11,6 +11,7 @@ import {
   type EntityChanged,
 } from "@checkstack/automation-common";
 import { definePluginMetadata, SYSTEM_ACTOR } from "@checkstack/common";
+import { entityKind } from "@checkstack/common";
 
 import { createActionRegistry } from "../action-registry";
 import type { AutomationStore } from "../automation-store";
@@ -77,7 +78,7 @@ describe("wait_until on an outcome condition", () => {
         domain: "maintenance",
         label: "Maintenance starts",
         conditionLabel: "System is in maintenance",
-        entityKind: "maint",
+        entityKind: entityKind("maint"),
         targetDimensions: ["groups"],
         params: new Versioned({ version: 1, schema: z.object({}) }),
         holds: ({ state }) => state.active === true,

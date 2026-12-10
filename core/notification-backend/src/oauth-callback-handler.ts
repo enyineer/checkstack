@@ -66,7 +66,6 @@ export function createOAuthCallbackHandler(
   const strategyService = createStrategyService({
     db,
     configService,
-    strategyRegistry,
   });
 
   return async (req: Request): Promise<Response> => {
@@ -171,9 +170,7 @@ export function createOAuthCallbackHandler(
 
     try {
       // Get strategy config to pass to OAuth functions
-      const strategyConfig = await strategyService.getStrategyConfig(
-        strategyId
-      );
+      const strategyConfig = await strategyService.getStrategyConfig({ strategy });
       if (!strategyConfig) {
         return Response.redirect(
           `${baseUrl}${finalReturnUrl}?error=${encodeURIComponent(

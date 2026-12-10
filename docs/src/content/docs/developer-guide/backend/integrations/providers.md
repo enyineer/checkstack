@@ -507,7 +507,7 @@ export const myServiceProvider: IntegrationProvider<MyServiceConfig> = {
    * Called by the frontend when a field with optionsResolver needs options.
    */
   async getConnectionOptions(
-    params: GetConnectionOptionsParams
+    params: GetConnectionOptionsParams<MyServiceConnectionConfig>
   ): Promise<ConnectionOption[]> {
     const {
       connectionId,
@@ -517,14 +517,15 @@ export const myServiceProvider: IntegrationProvider<MyServiceConfig> = {
       logger,
     } = params;
 
-    // Get the connection with credentials
+    // A connection of THIS provider, its config parsed through the
+    // connection schema and typed from it (no cast). `undefined` when the id
+    // is unknown or belongs to another provider.
     const connection = await getConnectionWithCredentials(connectionId);
     if (!connection) {
       return [];
     }
 
-    const config = connection.config as MyServiceConnectionConfig;
-    const client = createApiClient(config, logger);
+    const client = createApiClient(connection.config, logger);
 
     try {
       switch (resolverName) {
@@ -576,6 +577,46 @@ export const myServiceProvider: IntegrationProvider<MyServiceConfig> = {
 };
 ```
 
+### Reading a connection from an action
+
+An automation action that acts through a connection reads it with
+`connectionStore.getConnectionForProvider`. Pass the SAME provider object you
+registered: the store finds the registered provider by identity, checks that
+the connection belongs to it, and parses the stored config through the
+provider's versioned schema. The config type is inferred from that schema, so
+reading a field the schema does not declare is a compile error.
+
+```typescript
+import { connectionStoreRef } from "@checkstack/integration-backend";
+import { myServiceProvider } from "./provider";
+
+execute: async ({ config, getService }) => {
+  const connectionStore = await getService(connectionStoreRef);
+  const connection = await connectionStore.getConnectionForProvider({
+    provider: myServiceProvider,
+    connectionId: config.connectionId,
+  });
+  if (!connection) {
+    return { success: false, error: `Connection not found: ${config.connectionId}` };
+  }
+  // connection.config: MyServiceConnectionConfig, parsed, credentials resolved
+  return callApi({ token: connection.config.apiToken });
+},
+```
+
+> [!IMPORTANT]
+> Never cast `connection.config` to a hand-written type. A stored config that
+> no longer matches the schema throws `ConnectionConfigInvalidError` (field
+> paths only, never values) instead of reaching your code malformed.
+> `getConnectionWithCredentials` stays for platform code that handles every
+> provider generically (masking, secret reporting).
+
+The extension point erases each provider at the registry boundary with
+`defineIntegrationProvider`, which wraps `testConnection` and
+`getConnectionOptions` so they receive configs parsed through the provider's
+schema. You only call `defineIntegrationProvider` yourself to register into a
+registry directly in a test.
+
 ### How Dynamic Options Flow Works
 
 1. **Frontend renders form** with `optionsResolver` fields
@@ -589,7 +630,7 @@ export const myServiceProvider: IntegrationProvider<MyServiceConfig> = {
 
 Automation actions that act through a connection (Jira, Teams, Webex)
 opt into a connection picker plus cascading dropdowns by setting one
-field on their `ActionDefinition`:
+field on their action definition (built with `defineAction`):
 
 ```typescript
 import { pluginMetadata } from "@checkstack/integration-myservice-common";
@@ -600,7 +641,7 @@ import { pluginMetadata } from "@checkstack/integration-myservice-common";
 export const MYSERVICE_PROVIDER_LOCAL_ID = "myservice";
 export const MYSERVICE_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${MYSERVICE_PROVIDER_LOCAL_ID}`;
 
-const postMessage: ActionDefinition<Config, Artifact> = {
+const postMessage = defineAction({
   id: "post_message",
   label: "Post Message",
   // Tells the automation editor which provider backs this action's
@@ -608,7 +649,7 @@ const postMessage: ActionDefinition<Config, Artifact> = {
   connectionProviderId: MYSERVICE_PROVIDER_QUALIFIED_ID,
   config: new Versioned({ version: 1, schema: postMessageConfigSchema }),
   // ...
-};
+});
 ```
 
 The action's `connectionId` field uses

@@ -18,8 +18,10 @@ import {
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { MysqlTransportClient } from "./transport-client";
+import {
+  mysqlTransportPlugin,
+  type MysqlTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -132,13 +134,13 @@ export class QueryCollector implements CollectorStrategy<
   MysqlTransportClient,
   QueryConfig,
   QueryResult,
-  QueryAggregatedResult
+  typeof queryAggregatedFields
 > {
   id = "query";
   label = "SQL query";
   description = "Execute a SQL query and check the result";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [mysqlTransportPlugin];
 
   allowMultiple = true;
 

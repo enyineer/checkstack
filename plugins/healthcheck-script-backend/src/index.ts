@@ -24,8 +24,12 @@ export default createBackendPlugin({
         logger: coreServices.logger,
       },
       init: async ({ logger }) => {
-        const strategies = env.getExtensionPoint(healthCheckStrategyExtensionPoint);
-        const collectors = env.getExtensionPoint(healthCheckCollectorExtensionPoint);
+        const strategies = env.getExtensionPoint(
+          healthCheckStrategyExtensionPoint,
+        );
+        const collectors = env.getExtensionPoint(
+          healthCheckCollectorExtensionPoint,
+        );
         logger.debug("🔌 Registering Script Health Check Strategy...");
         // The GLOBAL sandbox policy is owned by `script-packages` (the single
         // source of truth). On the CORE pod it registers the one process-wide
@@ -52,9 +56,8 @@ export default createBackendPlugin({
         // guaranteed by the runner (auto-install disabled); this just points
         // it at the synced tree when present.
         collectors.register(
-          new InlineScriptCollector(
-            defaultInlineScriptExecutor,
-            () => resolveResolutionRootFromStore(resolveScriptPackagesDir()),
+          new InlineScriptCollector(defaultInlineScriptExecutor, () =>
+            resolveResolutionRootFromStore(resolveScriptPackagesDir()),
           ),
         );
       },

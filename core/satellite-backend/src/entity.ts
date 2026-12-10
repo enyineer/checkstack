@@ -38,9 +38,10 @@
  */
 import { entityKind } from "@checkstack/common";
 import { z } from "zod";
-import type {
-  EntityChangePayloadMapper,
-  EntityRead,
+import {
+  defineEntityType,
+  type EntityChangeOf,
+  type EntityRead,
 } from "@checkstack/automation-backend";
 import type { SatelliteService } from "./service";
 import { computeStatus } from "./status";
@@ -94,14 +95,11 @@ export type SatelliteConnectionState = z.infer<
   typeof satelliteConnectionStateSchema
 >;
 
-function readString(
-  state: Record<string, unknown> | null,
-  field: string,
-): string | undefined {
-  if (state === null) return undefined;
-  const value = state[field];
-  return typeof value === "string" ? value : undefined;
-}
+/** The reactive `satellite-connection` entity: its kind and state schema. */
+export const satelliteConnectionEntity = defineEntityType({
+  kind: SATELLITE_CONNECTION_ENTITY_KIND,
+  state: satelliteConnectionStateSchema,
+});
 
 /**
  * Map a `satellite-connection` entity change to the domain-named
@@ -115,17 +113,24 @@ function readString(
  * tombstone fires no event, so `next` is always present when a trigger fires).
  * `lastSeenAt` is nullable (`null` after a clean disconnect).
  */
-export const satelliteChangeToPayload: EntityChangePayloadMapper = (changed) => {
-  const next = changed.next;
-  const lastSeenAt = next === null ? null : next["lastSeenAt"];
+export function satelliteChangeToPayload(
+  changed: EntityChangeOf<SatelliteConnectionState>,
+): Omit<SatelliteConnectionState, "lastEvent"> & { satelliteId: string } {
+  // A tombstone carries no `next`; it describes the connection as it was.
+  const state = changed.next ?? changed.prev;
+  if (!state) {
+    throw new Error(
+      `satellite-connection change ${changed.id} has neither prev nor next`,
+    );
+  }
   return {
     satelliteId: changed.id,
-    name: readString(next, "name"),
-    region: readString(next, "region"),
-    status: readString(next, "status"),
-    lastSeenAt: typeof lastSeenAt === "string" ? lastSeenAt : null,
+    name: state.name,
+    region: state.region,
+    status: state.status,
+    lastSeenAt: state.lastSeenAt,
   };
-};
+}
 
 /**
  * The durable connection columns of a satellite row, as read from the shared

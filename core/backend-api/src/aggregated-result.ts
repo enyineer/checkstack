@@ -23,7 +23,7 @@ import {
   type MinMaxState,
   type MinMaxStateInput,
 } from "./incremental-aggregation";
-import { Versioned, type Migration } from "./config-versioning";
+import { Versioned, type MigrationChain } from "./config-versioning";
 
 // =============================================================================
 // AGGREGATION TYPE ENUM
@@ -407,8 +407,11 @@ export interface VersionedAggregatedOptions<T extends AggregatedResultShape> {
   version: number;
   /** Aggregated result field definitions */
   fields: T;
-  /** Optional migrations for backward compatibility */
-  migrations?: Migration<unknown, unknown>[];
+  /**
+   * The typed migration chain from version 1 (built with `migrationChain`),
+   * ending in the aggregated record shape.
+   */
+  migrations?: MigrationChain<Record<string, unknown>>;
 }
 
 /**

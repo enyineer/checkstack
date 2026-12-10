@@ -10,15 +10,16 @@
  */
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
-import type {
-  AutomationOutcomeExtensionPoint,
-  OutcomeAnchor,
-  StateOutcomeSpec,
-  TargetDimension,
+import {
+  defineOutcome,
+  type AutomationOutcomeExtensionPoint,
+  type DefinedOutcome,
+  type OutcomeAnchor,
+  type TargetDimension,
 } from "@checkstack/automation-backend";
 import {
-  ANOMALY_ENTITY_KIND,
   AnomalySeverityEnum,
+  anomalyEntity,
   type AnomalyEntityState,
   type AnomalySeverity,
 } from "./anomaly-entity";
@@ -83,12 +84,12 @@ export function isActiveAnomaly({
 
 export function createAnomalyDetectedOutcome(
   deps: AnomalyOutcomeDeps,
-): StateOutcomeSpec<AnomalyEntityState, AnomalyDetectedParams> {
-  return {
+): DefinedOutcome {
+  return defineOutcome({
+    entity: anomalyEntity,
     id: ANOMALY_OUTCOME_IDS.detected,
     shape: "state",
     domain: "anomalies",
-    entityKind: ANOMALY_ENTITY_KIND,
     targetDimensions: ANOMALY_TARGET_DIMENSIONS,
     label: "Anomaly detected",
     conditionLabel: "System has an active anomaly",
@@ -109,7 +110,7 @@ export function createAnomalyDetectedOutcome(
           : state.confirmedAt;
       return since ? new Date(since) : undefined;
     },
-  };
+  });
 }
 
 /** Register the anomaly outcome through the automation outcome point. */

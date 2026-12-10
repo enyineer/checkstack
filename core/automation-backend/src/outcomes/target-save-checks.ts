@@ -24,6 +24,7 @@
 import { resolveText } from "@checkstack/common";
 import {
   TARGET_DIMENSIONS,
+  isSubjectTarget,
   type AutomationDefinition,
   type Target,
   type TargetDimension,
@@ -222,6 +223,8 @@ export async function collectTargetWarnings({
 }): Promise<TargetCheckIssue[]> {
   const warnings: TargetCheckIssue[] = [];
   for (const located of collectTargets(definition)) {
+    // "This run's system" resolves per run; `collectSubjectWarnings` covers it.
+    if (isSubjectTarget(located.target)) continue;
     const outcome = outcomes.getOutcome(located.outcomeId);
     if (!outcome) continue;
     if (

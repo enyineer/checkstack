@@ -1,5 +1,5 @@
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -13,6 +13,7 @@ import {
   type ConnectedClient,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  migrationChain,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -20,10 +21,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  PingTransportClient,
-  PingRequest,
-  PingResult as PingResultType,
+import {
+  pingTransportPlugin,
+  type PingTransportClient,
+  type PingRequest,
+  type PingResult as PingResultType,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -45,6 +47,17 @@ export type PingConfig = z.infer<typeof pingConfigSchema>;
 /** Type guard: the migrate input is a plain object whose keys can be probed. */
 function isRecord(data: unknown): data is Record<string, unknown> {
   return typeof data === "object" && data !== null;
+}
+
+/** A genuine v1 config blob: still carries `host` / `count`. */
+type PingConfigV1 = Record<string, unknown> &
+  ({ host: unknown } | { count: unknown });
+
+/** The stored v1 config: a genuine v1 blob or one already in the v2 shape. */
+type PingConfigStoredV1 = PingConfigV1 | z.input<typeof pingConfigSchema>;
+
+function isPingConfigV1(data: PingConfigStoredV1): data is PingConfigV1 {
+  return isRecord(data) && ("host" in data || "count" in data);
 }
 
 /** Read a numeric `timeout` field from a legacy/current config blob. */
@@ -187,13 +200,14 @@ type PingAggregatedResult = InferAggregatedResult<typeof pingAggregatedFields>;
 // STRATEGY
 // ============================================================================
 
-export class PingHealthCheckStrategy implements HealthCheckStrategy<
+export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
   PingConfig,
   PingTransportClient,
   PingResult,
   typeof pingAggregatedFields
 > {
   id = "ping";
+  transport = pingTransportPlugin;
   label = "Ping health check";
   description = "ICMP ping check for network reachability and latency";
   category = StrategyCategory.NETWORKING;
@@ -201,34 +215,32 @@ export class PingHealthCheckStrategy implements HealthCheckStrategy<
   config: Versioned<PingConfig> = new Versioned({
     version: 2,
     schema: pingConfigSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Remove host/count (moved to PingCollector)",
-        // IDEMPOTENT: only a genuine v1 blob still carries host/count. An
-        // already-v2 blob (just `{ timeout }`) passes through untouched.
-        migrate: (data: unknown): unknown => {
-          if (isRecord(data) && ("host" in data || "count" in data)) {
-            return { timeout: readTimeout(data) };
-          }
-          return data;
-        },
+    migrations: migrationChain<PingConfigStoredV1>({
+      examples: [{ host: "10.0.0.1", count: 3, timeout: 5000 }],
+    }).step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Remove host/count (moved to PingCollector)",
+      // IDEMPOTENT: only a genuine v1 blob still carries host/count. An
+      // already-v2 blob (just `{ timeout }`) passes through untouched.
+      migrate: (data) => {
+        if (isPingConfigV1(data)) {
+          return { timeout: readTimeout(data) };
+        }
+        return data;
       },
-    ],
+    }),
   });
 
   result: Versioned<PingResult> = new Versioned({
     version: 2,
     schema: pingResultSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+    migrations: migrationChain<z.input<typeof pingResultSchema>>().step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Migrate to createClient pattern (no result changes)",
+      migrate: (data) => data,
+    }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -257,11 +269,9 @@ export class PingHealthCheckStrategy implements HealthCheckStrategy<
     return { avgPacketLoss, avgLatency, maxLatency, errorCount };
   }
 
-  async createClient(
-    config: PingConfig,
+  protected async connect(
+    validatedConfig: PingConfig,
   ): Promise<ConnectedClient<PingTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     const client: PingTransportClient = {
       exec: async (request: PingRequest): Promise<PingResultType> => {
         return this.runPing(

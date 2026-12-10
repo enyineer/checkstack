@@ -46,7 +46,7 @@ import {
   syncPluginsToDatabase,
 } from "../utils/plugin-discovery";
 import { verifyAndBackfillArtifactDigest } from "../services/plugin-installers/reload-verification";
-import type { InitCallback, PendingInit } from "./types";
+import { eraseInit, type PendingInit } from "./types";
 import { sortPlugins } from "./dependency-sorter";
 import { importBackendModule } from "./backend-module";
 import {
@@ -308,6 +308,10 @@ export function registerPlugin({
           InitResultContext<R>,
       ) => Promise<void>;
     }) => {
+      const erased = eraseInit({
+        init: args.init,
+        afterPluginsReady: args.afterPluginsReady,
+      });
       pendingInits.push({
         metadata: backendPlugin.metadata,
         pluginPath: pluginPath,
@@ -316,8 +320,8 @@ export function registerPlugin({
         jobs,
         userDeletedHandlers,
         contributes: args.contributes,
-        init: resources.wrapInit(args.init as InitCallback),
-        afterPluginsReady: args.afterPluginsReady as InitCallback | undefined,
+        init: resources.wrapInit(erased.init),
+        afterPluginsReady: erased.afterPluginsReady,
         schema: args.schema,
       });
     },

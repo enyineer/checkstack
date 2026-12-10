@@ -1,5 +1,5 @@
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -16,6 +16,7 @@ import {
   type InferAggregatedResult,
   baseStrategyConfigSchema,
   MAX_HOSTNAME_CHARS,
+  migrationChain,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -24,10 +25,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  TcpTransportClient,
-  TcpConnectRequest,
-  TcpConnectResult,
+import {
+  tcpTransportPlugin,
+  type TcpTransportClient,
+  type TcpConnectRequest,
+  type TcpConnectResult,
 } from "./transport-client";
 
 // ============================================================================
@@ -62,27 +64,14 @@ const renderedHostSchema = z.string().trim().min(1);
 
 export type TcpConfig = z.infer<typeof tcpConfigSchema>;
 
-// The migrate input is `unknown` per the versioning chain, so narrowing is
-// done with `typeof`/`in` guards (no casts).
-
-/** Type guard: the migrate input is a plain object whose keys can be probed. */
-function isRecord(data: unknown): data is Record<string, unknown> {
-  return typeof data === "object" && data !== null;
-}
-
-/** Read a string field from a config blob. */
-function readString(data: unknown, key: string): string | undefined {
-  if (!isRecord(data)) return undefined;
-  const value = data[key];
-  return typeof value === "string" ? value : undefined;
-}
-
-/** Read a numeric field from a config blob. */
-function readNumber(data: unknown, key: string): number | undefined {
-  if (!isRecord(data)) return undefined;
-  const value = data[key];
-  return typeof value === "number" ? value : undefined;
-}
+/**
+ * The stored v1 config: the v1 schema enforced `host`/`port` at write time and
+ * carried the `readBanner` flag that moved to BannerCollector. A row already
+ * in the v2 shape simply has no `readBanner`.
+ */
+type TcpConfigStoredV1 = z.input<typeof tcpConfigSchema> & {
+  readBanner?: unknown;
+};
 
 /**
  * Per-run result metadata.
@@ -262,7 +251,7 @@ export const defaultSocketFactory: SocketFactory = () => {
 // STRATEGY
 // ============================================================================
 
-export class TcpHealthCheckStrategy implements HealthCheckStrategy<
+export class TcpHealthCheckStrategy extends HealthCheckStrategyBase<
   TcpConfig,
   TcpTransportClient,
   TcpResult,
@@ -275,46 +264,46 @@ export class TcpHealthCheckStrategy implements HealthCheckStrategy<
 
   private socketFactory: SocketFactory;
 
+  transport = tcpTransportPlugin;
+
   constructor(socketFactory: SocketFactory = defaultSocketFactory) {
+    super();
     this.socketFactory = socketFactory;
   }
 
   config: Versioned<TcpConfig> = new Versioned({
     version: 2,
     schema: tcpConfigSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Remove readBanner (moved to BannerCollector)",
-        // IDEMPOTENT: only a genuine v1 blob still carries `readBanner`. A v1
-        // row that happened to omit `readBanner` already matches the v2 shape
-        // (`{ host, port, timeout }`), so passthrough is correct there too.
-        migrate: (data: unknown): unknown => {
-          if (isRecord(data) && "readBanner" in data) {
-            return {
-              host: readString(data, "host"),
-              port: readNumber(data, "port"),
-              timeout: readNumber(data, "timeout"),
-            };
-          }
-          return data;
-        },
+    migrations: migrationChain<TcpConfigStoredV1>({
+      examples: [
+        { host: "db.internal", port: 5432, timeout: 5000, readBanner: true },
+      ],
+    }).step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Remove readBanner (moved to BannerCollector)",
+      // IDEMPOTENT: only a genuine v1 blob still carries `readBanner`. A v1
+      // row that happened to omit `readBanner` already matches the v2 shape
+      // (`{ host, port, timeout }`), so passthrough is correct there too.
+      // The v2 schema re-validates `host`/`port` after the migration.
+      migrate: (data) => {
+        if ("readBanner" in data) {
+          return { host: data.host, port: data.port, timeout: data.timeout };
+        }
+        return data;
       },
-    ],
+    }),
   });
 
   result: Versioned<TcpResult> = new Versioned({
     version: 2,
     schema: tcpResultSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+    migrations: migrationChain<z.input<typeof tcpResultSchema>>().step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Migrate to createClient pattern (no result changes)",
+      migrate: (data) => data,
+    }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -342,11 +331,9 @@ export class TcpHealthCheckStrategy implements HealthCheckStrategy<
     return { avgConnectionTime, successRate, errorCount };
   }
 
-  async createClient(
-    config: TcpConfig,
+  protected async connect(
+    validatedConfig: TcpConfig,
   ): Promise<ConnectedClient<TcpTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `host` is a templatable string, so `.min(1)` cannot run
     // at store time. The executor has already rendered `{{ environment.* }}`
     // into `config.host`; reject a render that collapsed to empty here so the

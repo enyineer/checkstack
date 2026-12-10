@@ -1,5 +1,5 @@
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -26,10 +26,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  ContainerCommand,
-  ContainerCommandResult,
-  ContainerTransportClient,
+import {
+  containerTransportPlugin,
+  type ContainerCommand,
+  type ContainerCommandResult,
+  type ContainerTransportClient,
 } from "@checkstack/healthcheck-container-common";
 import { createRuntimeApi, type ContainerFetch } from "./runtime-api";
 import { containerSetupInstructions } from "./setup-instructions";
@@ -149,15 +150,15 @@ type ContainerAggregatedResult = InferAggregatedResult<
 // ============================================================================
 
 export class ContainerHealthCheckStrategy
-  implements
-    HealthCheckStrategy<
-      ContainerConfig,
-      ContainerTransportClient,
-      ContainerResult,
-      typeof containerAggregatedFields
-    >
+  extends HealthCheckStrategyBase<
+    ContainerConfig,
+    ContainerTransportClient,
+    ContainerResult,
+    typeof containerAggregatedFields
+  >
 {
   id = "container";
+  transport = containerTransportPlugin;
   label = "Container";
   description =
     "Monitor a Docker or Podman container via a read-only socket-proxy (no raw socket exposure)";
@@ -167,6 +168,7 @@ export class ContainerHealthCheckStrategy
   private fetchImpl?: ContainerFetch;
 
   constructor(fetchImpl?: ContainerFetch) {
+    super();
     this.fetchImpl = fetchImpl;
   }
 
@@ -201,12 +203,10 @@ export class ContainerHealthCheckStrategy
     return { avgConnectionTime, successRate, errorCount };
   }
 
-  async createClient(
-    config: ContainerConfig,
+  protected async connect(
+    validated: ContainerConfig,
     options?: HealthCheckClientOptions,
   ): Promise<ConnectedClient<ContainerTransportClient>> {
-    const validated = this.config.validate(config);
-
     // Post-render guards: `endpoint` and `container` are templatable strings, so
     // presence cannot be checked at store time. The executor has already
     // rendered `{{ environment.* }}` into them; reject a render that collapsed to

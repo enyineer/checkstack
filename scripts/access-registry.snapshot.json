@@ -23,6 +23,7 @@
     "automation.automation.manage",
     "automation.automation.operate",
     "automation.automation.read",
+    "automation.settings.manage",
     "cache.cache.manage",
     "cache.cache.read",
     "catalog.environment.manage",

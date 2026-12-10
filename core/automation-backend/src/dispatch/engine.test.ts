@@ -14,6 +14,7 @@ import {
   recordedArtifactType,
 } from "./test-fixtures";
 import type { LoadedAutomation } from "./types";
+import { defineAction } from "../action-types";
 
 /**
  * Build a minimal automation around a list of actions for tests.
@@ -182,7 +183,7 @@ describe("dispatch engine — action primitive", () => {
     // Consumer
     const consumed: Array<Record<string, unknown>> = [];
     actionsReg.register(
-      {
+      defineAction({
         id: "consumer",
         label: "Consumer",
         config: new Versioned({ version: 1, schema: z.object({}) }),
@@ -193,7 +194,7 @@ describe("dispatch engine — action primitive", () => {
           consumed.push(ctx.consumedArtifacts);
           return { success: true };
         },
-      },
+      }),
       testPlugin,
     );
 

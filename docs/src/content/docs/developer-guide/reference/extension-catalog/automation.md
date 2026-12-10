@@ -50,7 +50,8 @@ Register an automation action, callable work the automation editor offers to ope
 Interface (`AutomationActionExtensionPoint`):
 
 ```ts
-register<TConfig, TArtifact = unknown>(definition: ActionDefinition<TConfig, TArtifact>): void;
+/** Register an action built with `defineAction`. */
+register(definition: DefinedAction): void;
 ```
 
 Usage:
@@ -59,7 +60,7 @@ Usage:
 import { automationActionExtensionPoint } from "@checkstack/automation-backend";
 
 // in createBackendPlugin({ register(env) { ... } })
-env.getExtensionPoint(automationActionExtensionPoint).register(/* definition: ActionDefinition<TConfig, TArtifact> */);
+env.getExtensionPoint(automationActionExtensionPoint).register(/* definition: DefinedAction */);
 ```
 
 ### `automation.artifactType`
@@ -168,7 +169,8 @@ Register an outcome trigger / condition over a target of systems.
 Interface (`AutomationOutcomeExtensionPoint`):
 
 ```ts
-register<TState extends OutcomeEntityState, TParams>(spec: OutcomeSpec<TState, TParams>): void;
+/** Register an outcome built with `defineOutcome`. */
+register(outcome: DefinedOutcome): void;
 ```
 
 Usage:
@@ -177,7 +179,7 @@ Usage:
 import { automationOutcomeExtensionPoint } from "@checkstack/automation-backend";
 
 // in createBackendPlugin({ register(env) { ... } })
-env.getExtensionPoint(automationOutcomeExtensionPoint).register(/* spec: OutcomeSpec<TState, TParams> */);
+env.getExtensionPoint(automationOutcomeExtensionPoint).register(/* outcome: DefinedOutcome */);
 ```
 
 ### `automation.targetProvider`
@@ -239,7 +241,8 @@ Register an automation trigger, an entry point that fires automations when its u
 Interface (`AutomationTriggerExtensionPoint`):
 
 ```ts
-register<TPayload, TConfig = void>(definition: TriggerDefinition<TPayload, TConfig>): void;
+/** Register a trigger built with `defineTrigger`. */
+register(definition: DefinedTrigger): void;
 ```
 
 Usage:
@@ -248,5 +251,5 @@ Usage:
 import { automationTriggerExtensionPoint } from "@checkstack/automation-backend";
 
 // in createBackendPlugin({ register(env) { ... } })
-env.getExtensionPoint(automationTriggerExtensionPoint).register(/* definition: TriggerDefinition<TPayload, TConfig> */);
+env.getExtensionPoint(automationTriggerExtensionPoint).register(/* definition: DefinedTrigger */);
 ```

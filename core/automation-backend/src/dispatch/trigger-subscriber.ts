@@ -26,9 +26,11 @@ import {
 } from "@checkstack/common";
 
 import type { AutomationStore } from "../automation-store";
+import type { RegisteredTrigger } from "../action-types";
 import { evaluate, parseCondition } from "@checkstack/template-engine";
 
 import { dispatchTrigger, resumeRun } from "./engine";
+import { resolveRunSubject } from "./run-subject";
 import { evaluateCondition } from "./condition";
 import { renderString } from "./render";
 import { buildInitialScope, seedContextArtifacts } from "./scope";
@@ -74,6 +76,37 @@ export interface SetupTriggerSubscriptionsArgs {
   logger: Logger;
 }
 
+function isPayloadRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Parse a setup-backed trigger's stored per-automation config with the
+ * trigger's versioned config schema (migrate, then validate leniently, like
+ * every other stored-config read). A trigger without `config` gets
+ * `undefined`.
+ */
+export async function parseTriggerSetupConfig({
+  trigger,
+  rawConfig,
+}: {
+  trigger: Pick<RegisteredTrigger, "config">;
+  rawConfig: unknown;
+}): Promise<{ ok: true; config: unknown } | { ok: false; reason: string }> {
+  if (!trigger.config) return { ok: true, config: undefined };
+  try {
+    const config = await trigger.config.parseStoredAssumingV1({
+      rawData: rawConfig ?? {},
+    });
+    return { ok: true, config };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: `its config is invalid (${extractErrorMessage(error)})`,
+    };
+  }
+}
+
 export async function setupTriggerSubscriptions(
   args: SetupTriggerSubscriptionsArgs,
 ): Promise<TriggerSubscriptions> {
@@ -89,11 +122,17 @@ export async function setupTriggerSubscriptions(
       const teardown = args.onHook(
         trigger.hook,
         async (payload, meta) => {
+          if (!isPayloadRecord(payload)) {
+            args.logger.warn(
+              `Trigger ${trigger.qualifiedId} received a non-object payload; skipping firing.`,
+            );
+            return;
+          }
           await handleTriggerFiring({
             deps: args.deps,
             automationStore: args.automationStore,
             qualifiedEventId: trigger.qualifiedId,
-            triggerPayload: payload as Record<string, unknown>,
+            triggerPayload: payload,
             actor: meta?.actor ?? SYSTEM_ACTOR,
             contextKey:
               (trigger.contextKey?.(payload) ?? null),
@@ -121,18 +160,38 @@ export async function setupTriggerSubscriptions(
           (t) => t.event === trigger.qualifiedId,
         )) {
           const triggerId = t.id ?? deriveTriggerId(t);
+          // The stored config is raw JSON from the automation definition:
+          // migrate + validate it with the trigger's own versioned schema
+          // before `setup` sees it. An invalid config skips this automation's
+          // setup (logged) instead of scheduling on a malformed value.
+          const parsedConfig = await parseTriggerSetupConfig({
+            trigger,
+            rawConfig: t.config,
+          });
+          if (!parsedConfig.ok) {
+            args.logger.warn(
+              `Trigger ${trigger.qualifiedId} not set up for automation ${automation.id}: ${parsedConfig.reason}`,
+            );
+            continue;
+          }
           const teardown = await trigger.setup({
-            config: t.config as never,
+            config: parsedConfig.config,
             identity: {
               automationId: automation.id,
               triggerId,
             },
             fire: async (payload) => {
+              if (!isPayloadRecord(payload)) {
+                args.logger.warn(
+                  `Trigger ${trigger.qualifiedId} fired a non-object payload; skipping firing.`,
+                );
+                return;
+              }
               await handleTriggerFiring({
                 deps: args.deps,
                 automationStore: args.automationStore,
                 qualifiedEventId: trigger.qualifiedId,
-                triggerPayload: payload as Record<string, unknown>,
+                triggerPayload: payload,
                 // Setup-backed triggers (cron / interval / template) fire on a
                 // schedule with no acting caller — the system is the actor.
                 actor: SYSTEM_ACTOR,
@@ -512,6 +571,7 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
       payload: args.triggerPayload,
       actor: args.actor,
       startedAt: new Date(),
+      subject: resolveRunSubject({ trigger: registered, payload: args.triggerPayload }),
     });
     await enrichScopeWithState({
       scope: filterScope,
@@ -619,6 +679,12 @@ export const startRunRespectingMode: StartRunFromDwell = async (args) => {
       payload: args.triggerPayload,
       actor: args.actor,
       startedAt: new Date(),
+      // The same subject the run will get, so a gate condition on "this
+      // run's system" reads the systems the run is about.
+      subject: resolveRunSubject({
+        trigger: args.deps.registries.triggers.getTrigger(args.eventId),
+        payload: args.triggerPayload,
+      }),
     });
     // Conditions may gate on what an earlier run produced for this context
     // (e.g. "only if this issue already has an incident").
@@ -815,6 +881,10 @@ async function resolvePartitionKey(
       payload: args.triggerPayload,
       actor: args.actor,
       startedAt: new Date(),
+      subject: resolveRunSubject({
+        trigger: args.deps.registries.triggers.getTrigger(args.eventId),
+        payload: args.triggerPayload,
+      }),
     });
     await enrichScopeWithState({
       scope,

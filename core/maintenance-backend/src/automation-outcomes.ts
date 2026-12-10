@@ -9,16 +9,14 @@
  * Outcome ids are persisted (stored automations name them): never rename or
  * remove one.
  */
-import type {
-  AutomationOutcomeExtensionPoint,
-  OutcomeAnchor,
-  StateOutcomeSpec,
-  TargetDimension,
-} from "@checkstack/automation-backend";
 import {
-  MAINTENANCE_ENTITY_KIND,
-  type MaintenanceEntityState,
-} from "./entity";
+  defineOutcome,
+  type AutomationOutcomeExtensionPoint,
+  type DefinedOutcome,
+  type OutcomeAnchor,
+  type TargetDimension,
+} from "@checkstack/automation-backend";
+import { maintenanceEntity, type MaintenanceEntityState } from "./entity";
 
 /** Local outcome ids (qualified to `maintenance.<id>` on registration). */
 export const MAINTENANCE_OUTCOME_IDS = {
@@ -51,17 +49,19 @@ export function anchorMaintenance({
 }
 
 const base = {
+  entity: maintenanceEntity,
   domain: "maintenance",
-  entityKind: MAINTENANCE_ENTITY_KIND,
   targetDimensions: MAINTENANCE_TARGET_DIMENSIONS,
   anchor: ({ state }: { state: MaintenanceEntityState }) =>
     anchorMaintenance({ state }),
+  // One window / incident covers several systems.
+  subjectCardinality: "many" as const,
 };
 
 export function createMaintenanceStartsOutcome(
   deps: MaintenanceOutcomeDeps,
-): StateOutcomeSpec<MaintenanceEntityState, undefined> {
-  return {
+): DefinedOutcome {
+  return defineOutcome({
     ...base,
     shape: "state",
     id: MAINTENANCE_OUTCOME_IDS.starts,
@@ -78,14 +78,11 @@ export function createMaintenanceStartsOutcome(
       const since = await deps.statusSince({ maintenanceId: entityId });
       return since ?? new Date(state.startAt);
     },
-  };
+  });
 }
 
-export function createMaintenanceEndsOutcome(): StateOutcomeSpec<
-  MaintenanceEntityState,
-  undefined
-> {
-  return {
+export function createMaintenanceEndsOutcome(): DefinedOutcome {
+  return defineOutcome({
     ...base,
     shape: "state",
     id: MAINTENANCE_OUTCOME_IDS.ends,
@@ -94,7 +91,7 @@ export function createMaintenanceEndsOutcome(): StateOutcomeSpec<
       "Fires when a maintenance window for the system is completed (finished, closed, back from maintenance).",
     icon: "CalendarCheck",
     holds: ({ state }) => state.status === "completed",
-  };
+  });
 }
 
 /** Register every maintenance outcome through the automation outcome point. */

@@ -18,6 +18,7 @@ import {
   MAX_KEY_CHARS,
   MAX_VALUE_CHARS,
   maxEntries,
+  migrationChain,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -25,8 +26,10 @@ import {
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { ScriptTransportClient } from "./transport-client";
+import {
+  scriptTransportPlugin,
+  type ScriptTransportClient,
+} from "./transport-client";
 import {
   secretEnvMappingSchema,
   maskScriptRunOutput,
@@ -155,8 +158,8 @@ const executeConfigSchemaV2 = z.object({
   })
     .max(MAX_SCRIPT_CHARS)
     .describe(
-    "Shell script source. Executed via `sh -c`, so pipes, redirects, `if`/`for`/`while`, variable expansion, command substitution etc. all work. Exit non-zero to fail the check.",
-  ),
+      "Shell script source. Executed via `sh -c`, so pipes, redirects, `if`/`for`/`while`, variable expansion, command substitution etc. all work. Exit non-zero to fail the check.",
+    ),
   // Templatable: a per-environment working directory (e.g.
   // `{{ environment.workdir }}`) so one check config fans out across N
   // environments. This is a plain path VALUE substitution - unlike the `script`
@@ -169,7 +172,11 @@ const executeConfigSchemaV2 = z.object({
     ),
   env: maxEntries({
     schema: z.record(
-      z.string().min(1).max(MAX_KEY_CHARS).describe("Environment variable name"),
+      z
+        .string()
+        .min(1)
+        .max(MAX_KEY_CHARS)
+        .describe("Environment variable name"),
       z.string().max(MAX_VALUE_CHARS).describe("Environment variable value"),
     ),
   })
@@ -298,6 +305,22 @@ export type ExecuteAggregatedResult = InferAggregatedResult<
 // EXECUTE COLLECTOR
 // ============================================================================
 
+/** A genuine v1 config blob: carries `command` and no `script`. */
+type ExecuteConfigV1 = Record<string, unknown> & {
+  command: unknown;
+  script?: undefined;
+};
+
+/** The stored v1 config: a genuine v1 blob or one already in the v2 shape. */
+type ExecuteConfigStoredV1 =
+  ExecuteConfigV1 | z.input<typeof executeConfigSchemaV2>;
+
+function isExecuteConfigV1(
+  data: ExecuteConfigStoredV1,
+): data is ExecuteConfigV1 {
+  return isRecord(data) && "command" in data && !("script" in data);
+}
+
 /**
  * Shell-script execute collector.
  *
@@ -321,46 +344,46 @@ export class ExecuteCollector implements CollectorStrategy<
   ScriptTransportClient,
   ExecuteConfig,
   ExecuteResult,
-  ExecuteAggregatedResult
+  typeof executeAggregatedFields
 > {
   id = "execute";
   label = "Shell script";
   description =
     "Run a shell script and expose its exit code as an assertable metric";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [scriptTransportPlugin];
 
   allowMultiple = true;
 
   config = new Versioned({
     version: 2,
     schema: executeConfigSchemaV2,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description:
-          "Collapse {command, args} into a single shell script executed via `sh -c`",
-        // IDEMPOTENT + HIGHEST RISK: only reshape a genuine v1 blob — one that
-        // has `command` but NO `script`. An already-v2 blob carries `script`,
-        // so this guard prevents fabricating `script: "undefined"` from it by
-        // shell-quoting a missing `command`. Already-v2 data passes through.
-        migrate: (data: unknown): unknown => {
-          if (isRecord(data) && "command" in data && !("script" in data)) {
-            const parts = [readCommand(data), ...readArgs(data)].map((arg) =>
-              shellQuote(arg),
-            );
-            return {
-              script: parts.join(" "),
-              cwd: readCwd(data),
-              env: readEnv(data),
-              timeout: readTimeout(data),
-            };
-          }
-          return data;
-        },
+    migrations: migrationChain<ExecuteConfigStoredV1>({
+      examples: [{ command: "echo", args: ["hello world"], timeout: 5000 }],
+    }).step({
+      fromVersion: 1,
+      toVersion: 2,
+      description:
+        "Collapse {command, args} into a single shell script executed via `sh -c`",
+      // IDEMPOTENT + HIGHEST RISK: only reshape a genuine v1 blob — one that
+      // has `command` but NO `script`. An already-v2 blob carries `script`,
+      // so this guard prevents fabricating `script: "undefined"` from it by
+      // shell-quoting a missing `command`. Already-v2 data passes through.
+      migrate: (data) => {
+        if (isExecuteConfigV1(data)) {
+          const parts = [readCommand(data), ...readArgs(data)].map((arg) =>
+            shellQuote(arg),
+          );
+          return {
+            script: parts.join(" "),
+            cwd: readCwd(data),
+            env: readEnv(data),
+            timeout: readTimeout(data),
+          };
+        }
+        return data;
       },
-    ],
+    }),
   });
   result = new Versioned({ version: 1, schema: executeResultSchema });
   aggregatedResult = new VersionedAggregated({

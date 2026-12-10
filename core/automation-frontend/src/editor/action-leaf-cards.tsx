@@ -7,6 +7,7 @@ import {
   DynamicForm,
   Input,
   Label,
+  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
@@ -25,6 +26,7 @@ import type {
   ConditionInput,
   DelayInput,
   ProviderAction,
+  SetSubjectInput,
   StopInput,
   VariablesInput,
   WaitForTriggerInput,
@@ -302,6 +304,97 @@ export const StopActionBody: React.FC<{
     </div>
   </div>
 );
+
+/**
+ * `set_subject` card: make the run about the systems of an earlier step's
+ * output (`from`) or a list of system ids (`systems`), replacing or adding
+ * to what the run is about.
+ */
+export const SetSubjectActionBody: React.FC<{
+  value: SetSubjectInput;
+  onChange: (next: SetSubjectInput) => void;
+  completionProvider: TemplateCompletionProvider;
+  disabled?: boolean;
+}> = ({ value, onChange, completionProvider, disabled }) => {
+  const config = value.set_subject;
+  const source = config.systems === undefined ? "from" : "systems";
+  const mode = config.mode ?? "replace";
+  const update = (next: SetSubjectInput["set_subject"]) =>
+    onChange({ ...value, set_subject: next });
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <HelpLabel helpId="action.setSubject" subject="Set this run's system">
+          Systems from
+        </HelpLabel>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Systems from"
+          value={source}
+          onValueChange={(next) =>
+            update(
+              next === "from"
+                ? { from: "", mode }
+                : { systems: [], mode },
+            )
+          }
+          options={[
+            { value: "from", label: "An earlier step's output", disabled },
+            { value: "systems", label: "A list of systems", disabled },
+          ]}
+        />
+      </div>
+      {source === "from" ? (
+        <div className="space-y-1">
+          <Label className="text-xs">Step output</Label>
+          <TemplateValueInput
+            value={config.from ?? ""}
+            onChange={(next) => update({ from: next, mode })}
+            placeholder="e.g. {{ artifacts.open_incident.incident }}"
+            completionProvider={completionProvider}
+            disabled={disabled}
+          />
+          <p className="text-xs text-muted-foreground">
+            The systems that output refers to (for example an incident&apos;s
+            affected systems) become this run&apos;s systems.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-1">
+          <Label className="text-xs">System ids, one per line</Label>
+          <textarea
+            className="min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+            value={(config.systems ?? []).join("\n")}
+            onChange={(event) =>
+              update({
+                systems: event.target.value
+                  .split("\n")
+                  .map((line) => line.trim())
+                  .filter((line) => line.length > 0),
+                mode,
+              })
+            }
+            placeholder={"{{ trigger.payload.systemIds }}"}
+            disabled={disabled}
+          />
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Label className="text-xs">Mode</Label>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Mode"
+          value={mode}
+          onValueChange={(next) => update({ ...config, mode: next })}
+          options={[
+            { value: "replace", label: "Replace", title: "The run is about these systems only.", disabled },
+            { value: "add", label: "Add", title: "Keep the run's current systems and add these.", disabled },
+          ]}
+        />
+      </div>
+    </div>
+  );
+};
 
 export const DelayActionBody: React.FC<{
   value: DelayInput;

@@ -15,13 +15,18 @@
  */
 import { createHash } from "node:crypto";
 import { extractErrorMessage } from "@checkstack/common";
-import type {
-  EntityChanged,
-  Target,
-  TargetDimension,
-  TargetMembershipChanged,
-  Trigger,
+import {
+  isSubjectTarget,
+  type EntityChanged,
+  type Target,
+  type TargetDimension,
+  type TargetMembershipChanged,
+  type Trigger,
 } from "@checkstack/automation-common";
+
+/** Why a trigger whose target is "This run's system" never fires (save-time validation rejects it). */
+const TRIGGER_SUBJECT_TARGET_SKIP =
+  "A trigger cannot target this run's system: the trigger decides what the run is about. Pick systems, groups, environments or teams.";
 
 import { stableStringify } from "../entity/stable-stringify";
 import type {
@@ -322,6 +327,7 @@ export async function evaluateOutcomeGate(
   }
   const target = trigger.target;
   if (!target) return skip("The outcome trigger has no target.");
+  if (isSubjectTarget(target)) return skip(TRIGGER_SUBJECT_TARGET_SKIP);
   const behavior = trigger.behavior ?? "each";
   if (behavior !== "each" && outcome.shape !== "state") {
     return skip(`Behavior ${behavior} needs a state outcome.`);
@@ -385,6 +391,15 @@ export async function evaluateOutcomeGate(
       entity: { kind: changed.kind, id: changed.id },
       outcome: outcomeInfo,
       target: { matchedBy: membership.matchedBy },
+      // Where the instance sits in the target: becomes the run's subject
+      // ("This run's system"). Only the anchor systems the run-as can read
+      // and the target matched.
+      anchor: {
+        systemIds: membership.systemIds,
+        ...(anchor.environmentId === undefined
+          ? {}
+          : { environmentId: anchor.environmentId }),
+      },
     };
 
     if (outcome.shape === "event") {
@@ -453,6 +468,7 @@ async function settleAggregate({
 }): Promise<OutcomeGateResult> {
   const target = trigger.target;
   if (!target) return skip("The outcome trigger has no target.");
+  if (isSubjectTarget(target)) return skip(TRIGGER_SUBJECT_TARGET_SKIP);
   const fingerprint = outcomeTriggerFingerprint(trigger);
   const lockKey = `automation.outcome-latch:${automation.id}:${triggerId}`;
   const locked = outcomeDeps.withLatchLock

@@ -3,14 +3,15 @@ import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
 import type { DispatchDeps } from "./dispatch/types";
-import type { RegisteredAction } from "./action-types";
+import { defineArtifactType, type RegisteredAction } from "./action-types";
 import { runStepTest } from "./step-test";
+import { createArtifactTypeRegistry } from "./artifact-type-registry";
 
 const schema = z.object({ message: z.string() });
 let executed = 0;
 let dryRuns = 0;
 
-function action(over: Partial<RegisteredAction<{ message: string }>> = {}) {
+function action(over: Partial<RegisteredAction> = {}): RegisteredAction {
   return {
     id: "say",
     qualifiedId: "t.say",
@@ -23,19 +24,31 @@ function action(over: Partial<RegisteredAction<{ message: string }>> = {}) {
       return { success: true, artifact: { ok: true } };
     },
     ...over,
-  } as unknown as RegisteredAction;
+  };
 }
 
 function deps(registered: RegisteredAction | undefined): DispatchDeps {
   return {
     filters: createDefaultFilterRegistry(),
-    registries: { actions: { getAction: () => registered } },
+    registries: {
+      actions: { getAction: () => registered },
+      artifactTypes: artifactTypes(),
+    },
     getService: async () => {
       throw new Error("unused");
     },
     rpcClientForApplication: async () => ({}) as never,
     resolveRunAsAccessRules: async () => [],
   } as unknown as DispatchDeps;
+}
+
+function artifactTypes() {
+  const registry = createArtifactTypeRegistry();
+  registry.register(
+    defineArtifactType({ id: "thing", label: "Thing", schema: z.object({ id: z.string() }) }),
+    { pluginId: "t" } as never,
+  );
+  return registry;
 }
 
 const logger = { info() {}, warn() {}, error() {}, debug() {} } as never;
@@ -155,5 +168,39 @@ describe("runStepTest dry-run report", () => {
     expect(result.success).toBe(false);
     expect(result.error).toBe("Target missing.");
     expect(result.dryRun?.payload).toEqual({ problems: ["Target missing."] });
+  });
+});
+
+describe("runStepTest artifact validation", () => {
+  const producing = (artifact: unknown) =>
+    action({
+      produces: "t.thing",
+      execute: async () => ({ success: true, artifact }),
+    });
+
+  it("fails a real run whose artifact its type rejects, with the engine's error", async () => {
+    const result = await run({ registered: producing({ id: 7 }), mode: "execute", confirm: true });
+    expect(result.executed).toBe(true);
+    expect(result.success).toBe(false);
+    expect(result.artifactError).toContain('produced a "t.thing" artifact that its type rejects');
+    expect(result.artifactError).toContain("id");
+    expect(result.error).toBe(result.artifactError);
+    expect(result.artifact).toEqual({ id: 7 });
+  });
+
+  it("passes a conforming artifact", async () => {
+    const result = await run({ registered: producing({ id: "x" }), mode: "execute", confirm: true });
+    expect(result.success).toBe(true);
+    expect(result.artifactError).toBeUndefined();
+  });
+
+  it("reports an unregistered artifact type", async () => {
+    const registered = action({
+      produces: "t.missing",
+      execute: async () => ({ success: true, artifact: { id: "x" } }),
+    });
+    const result = await run({ registered, mode: "execute", confirm: true });
+    expect(result.success).toBe(false);
+    expect(result.artifactError).toContain("not registered");
   });
 });

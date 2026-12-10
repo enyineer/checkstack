@@ -15,6 +15,7 @@ const writes = {
   updateConnection: mock(async () => undefined),
   deleteConnection: mock(async () => false),
   getConnectionWithCredentials: mock(async () => undefined),
+  getConnectionForProvider: mock(async () => undefined),
 };
 
 function ctx({ providerId }: { providerId: string }) {
@@ -76,6 +77,7 @@ describe("webex post_message dryRun", () => {
       expect(writes.updateConnection).not.toHaveBeenCalled();
       expect(writes.deleteConnection).not.toHaveBeenCalled();
       expect(writes.getConnectionWithCredentials).not.toHaveBeenCalled();
+      expect(writes.getConnectionForProvider).not.toHaveBeenCalled();
     } finally {
       globalThis.fetch = originalFetch;
     }

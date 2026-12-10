@@ -6,8 +6,17 @@
  *
  * Kept free of React and `@checkstack/ui` runtime imports so bun can test it.
  */
+import {
+  
+  isSubjectTarget,
+  subjectAvailableFor,
+  type TriggerSubjectProvision,
+} from "@checkstack/automation-common";
 import type {
+  ActionInput,
+  AutomationDefinition,
   ConditionMatch,
+  IfNoSubject,
   OutcomeCondition,
   OutcomeInfo,
   PreviewTargetResult,
@@ -199,11 +208,39 @@ function cleanSelection(selection: TargetSelection): TargetSelection | undefined
  */
 export function normalizeTarget(target: Target | undefined): Target | undefined {
   if (!target) return undefined;
-  const { exclude, ...include } = target;
+  const { exclude, subject, ...include } = target;
   const cleanInclude = cleanSelection(include) ?? {};
   const cleanExclude = exclude ? cleanSelection(exclude) : undefined;
-  const next: Target = { ...cleanInclude, ...(cleanExclude ? { exclude: cleanExclude } : {}) };
+  const next: Target = {
+    ...(subject === true ? { subject: true as const } : {}),
+    ...cleanInclude,
+    ...(cleanExclude ? { exclude: cleanExclude } : {}),
+  };
   return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/** Dimensions "This run's system" replaces (environments stay a scope). */
+const SUBJECT_REPLACES: readonly TargetDimension[] = ["systems", "groups", "teams"];
+
+/**
+ * Switch "This run's system" on or off. On, it replaces picked systems,
+ * groups and teams (a subject target lists none) and keeps environments
+ * (a scope) and exclude.
+ */
+export function setSubjectTarget({
+  target,
+  on,
+}: {
+  target: Target | undefined;
+  on: boolean;
+}): Target | undefined {
+  const base: Target = { ...target };
+  if (!on) {
+    delete base.subject;
+    return normalizeTarget(base);
+  }
+  for (const dimension of SUBJECT_REPLACES) delete base[dimension];
+  return normalizeTarget({ ...base, subject: true });
 }
 
 /** Add or remove one id in the include part or in `exclude`. */
@@ -224,7 +261,10 @@ export function toggleTargetId({
     : [...current, id];
   const base: Target = target ?? {};
   if (mode === "include") {
-    return normalizeTarget({ ...base, [dimension]: nextIds });
+    // Picking systems, groups or teams replaces "This run's system".
+    const { subject: _subject, ...rest } = base;
+    const keepSubject = !SUBJECT_REPLACES.includes(dimension) || nextIds.length === 0;
+    return normalizeTarget({ ...(keepSubject ? base : rest), [dimension]: nextIds });
   }
   return normalizeTarget({
     ...base,
@@ -271,6 +311,7 @@ export function allOutcomeDimensions(
 /** True when a target lists at least one id to include. */
 export function hasInclude(target: Target | undefined): boolean {
   if (!target) return false;
+  if (isSubjectTarget(target)) return true;
   return TARGET_DIMENSION_ORDER.some((dimension) => (target[dimension]?.length ?? 0) > 0);
 }
 
@@ -402,6 +443,9 @@ export function describeTarget({
   names?: TargetNameLookup;
 }): string {
   if (!target || !hasInclude(target)) return "no target";
+  if (isSubjectTarget(target)) {
+    return describeSubjectTarget({ target, names, provision: "one", match: "any" });
+  }
   const include = selectionPhrase({
     selection: target,
     dimensions: ["systems", "groups", "teams"],
@@ -466,13 +510,19 @@ export function summarizeOutcomeCondition({
   condition,
   label,
   names,
+  provision = "one",
 }: {
   condition: OutcomeCondition;
   label: string | undefined;
   names?: TargetNameLookup;
+  /** Whether runs are about one system or may be about several. */
+  provision?: SubjectCardinality;
 }): string {
   const { outcome } = condition;
   const match = outcome.match ?? "any";
+  if (isSubjectTarget(outcome.target)) {
+    return subjectConditionSentence({ condition, label, names, provision });
+  }
   const target = hasInclude(outcome.target)
     ? describeTarget({ target: outcome.target, names })
     : "(no systems picked)";
@@ -486,6 +536,7 @@ export function summarizeOutcomeCondition({
  */
 export function previewChipText(result: PreviewTargetResult): string | undefined {
   if (!result.available) return undefined;
+  if (result.subject && !result.subject.resolved) return "Resolved when the automation runs";
   const systems = `${result.systemCount} ${result.systemCount === 1 ? "system" : "systems"}`;
   const parts = [`Matches ${systems}`];
   if (result.hiddenCount > 0) parts.push(`${result.hiddenCount} hidden`);
@@ -521,3 +572,169 @@ export function heldForControl({
   const unsupported = supportsHeldSince === false;
   return { visible: !unsupported || hasValue, canEnable: !unsupported, unsupported };
 }
+
+// ─── This run's system (the run subject) ─────────────────────────────────
+
+
+
+/** Whether a run is about one system or may be about several. */
+export type SubjectCardinality = "one" | "many";
+
+/** "this run's system" or "any of / all of this run's systems". */
+export function subjectWho({
+  provision,
+  match,
+}: {
+  provision: SubjectCardinality;
+  match: ConditionMatch;
+}): string {
+  if (provision === "one") return "this run's system";
+  return match === "all" ? "all of this run's systems" : "any of this run's systems";
+}
+
+/** The subject target with its scope: "this run's system in env Prod, except ...". */
+function describeSubjectTarget({
+  target,
+  names,
+  provision,
+  match,
+}: {
+  target: Target;
+  names?: TargetNameLookup;
+  provision: SubjectCardinality;
+  match: ConditionMatch;
+}): string {
+  const scope = selectionPhrase({ selection: target, dimensions: ["environments"], names });
+  const exclude = selectionPhrase({
+    selection: target.exclude,
+    dimensions: TARGET_DIMENSION_ORDER,
+    names,
+  });
+  let text = subjectWho({ provision, match });
+  if (scope.length > 0) text += ` in ${scope.join(", ")}`;
+  if (exclude.length > 0) text += `, except ${exclude.join(", ")}`;
+  return text;
+}
+
+/** "is in maintenance" from "System is in maintenance"; else ': "<label>"'. */
+function conditionPredicate({ label, plural }: { label: string; plural: boolean }): string {
+  const match = /^system\s+(.+)$/i.exec(label.trim());
+  if (!match) return `: ${label}`;
+  const rest = match[1]!;
+  return ` ${plural ? rest.replace(/^is /, "are ").replace(/^has /, "have ") : rest}`;
+}
+
+function capitalize(text: string): string {
+  return text.length === 0 ? text : text[0]!.toUpperCase() + text.slice(1);
+}
+
+export const IF_NO_SUBJECT_OPTIONS: ReadonlyArray<{
+  value: IfNoSubject;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: "fail",
+    label: "Fail",
+    description: "The condition is false when the run has no system (the default).",
+  },
+  {
+    value: "pass",
+    label: "Pass",
+    description: "The condition is true when the run has no system.",
+  },
+  {
+    value: "stop",
+    label: "Stop the run",
+    description: "The run stops here, without an error, when it has no system.",
+  },
+];
+
+/**
+ * A condition on this run's system as a sentence: "This run's system is in
+ * maintenance", "All of this run's systems are in maintenance in environment
+ * Prod · for 10m · no system: pass".
+ */
+export function subjectConditionSentence({
+  condition,
+  label,
+  names,
+  provision,
+}: {
+  condition: OutcomeCondition;
+  label: string | undefined;
+  names?: TargetNameLookup;
+  provision: SubjectCardinality;
+}): string {
+  const { outcome } = condition;
+  const match = outcome.match ?? "any";
+  const who = describeSubjectTarget({ target: outcome.target, names, provision, match });
+  const plural = provision === "many" && match === "all";
+  let text = `${capitalize(who)}${conditionPredicate({ label: label ?? outcome.id, plural })}`;
+  if (outcome.for) text += ` · for ${durationPhrase(outcome.for)}`;
+  const ifNoSubject = outcome.ifNoSubject ?? "fail";
+  if (ifNoSubject !== "fail") {
+    text += ` · no system: ${ifNoSubject === "pass" ? "pass" : "stop the run"}`;
+  }
+  return text;
+}
+
+function containsSetSubject(actions: readonly ActionInput[]): boolean {
+  for (const action of actions) {
+    if (action.enabled === false) continue;
+    if ("set_subject" in action) return true;
+    if ("choose" in action) {
+      if (action.choose.some((branch) => containsSetSubject(branch.sequence))) return true;
+      if (action.else && containsSetSubject(action.else)) return true;
+    } else if ("parallel" in action) {
+      if (containsSetSubject(action.parallel)) return true;
+    } else if ("sequence" in action) {
+      if (containsSetSubject(action.sequence)) return true;
+    } else if ("repeat" in action && containsSetSubject(action.repeat.sequence)) return true;
+  }
+  return false;
+}
+
+export interface SubjectAvailability {
+  /** False: no trigger is about a system and no set_subject step may run before the condition. */
+  available: boolean;
+  /** How many systems a run can be about, for the sentences. */
+  cardinality: SubjectCardinality;
+  /** Why the "This run's system" chip is disabled. */
+  reason?: string;
+}
+
+export const SUBJECT_UNAVAILABLE_REASON =
+  "No trigger of this automation is about a system and no \"Set this run's system\" step runs before this condition, so the run never has a system here. Use a trigger about a system (an outcome trigger) or add a \"Set this run's system\" step before it.";
+
+/**
+ * Whether "This run's system" can be used for a condition, from each
+ * trigger's `providesSubject` and the `set_subject` steps that may run
+ * before it. The rule is `subjectAvailableFor` from automation-common, the
+ * same one the backend's save warning uses. Without `body` (a summary row),
+ * only the cardinality matters and it is always available.
+ */
+export function subjectAvailability({
+  definition,
+  triggers,
+  body,
+}: {
+  definition: Pick<AutomationDefinition, "triggers" | "conditions" | "actions">;
+  triggers: readonly TriggerInfo[];
+  /** The condition's `outcome` object, as held by the definition. */
+  body?: OutcomeCondition["outcome"];
+}): SubjectAvailability {
+  const provisions: Array<TriggerSubjectProvision | undefined> = definition.triggers.map(
+    (trigger) => triggers.find((info) => info.qualifiedId === trigger.event)?.providesSubject,
+  );
+  const setsSubject = containsSetSubject(definition.actions);
+  const available =
+    body === undefined || subjectAvailableFor({ definition, provisions, body });
+  const cardinality: SubjectCardinality =
+    setsSubject || provisions.includes("many") ? "many" : "one";
+  return available
+    ? { available, cardinality }
+    : { available, cardinality, reason: SUBJECT_UNAVAILABLE_REASON };
+}
+
+export { SUBJECT_TARGET_LABEL } from "@checkstack/automation-common";

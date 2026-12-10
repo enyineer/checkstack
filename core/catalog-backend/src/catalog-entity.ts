@@ -17,12 +17,13 @@
 import { z } from "zod";
 import { entityKind } from "@checkstack/common";
 import type {
-  EntityChangePayloadMapper,
+  EntityChangeOf,
   EntityHandle,
   EntityMutationOpts,
   EntityRead,
 } from "@checkstack/automation-backend";
 import {
+  defineEntityType,
   withEntityRemove,
   withEntityWrite,
 } from "@checkstack/automation-backend";
@@ -47,13 +48,29 @@ export const CatalogGroupStateSchema = z.object({
 });
 export type CatalogGroupState = z.infer<typeof CatalogGroupStateSchema>;
 
+/** The reactive `catalog-system` entity: its kind and state schema. */
+export const catalogSystemEntity = defineEntityType({
+  kind: CATALOG_SYSTEM_ENTITY_KIND,
+  state: CatalogSystemStateSchema,
+});
+
+/** The reactive `catalog-group` entity: its kind and state schema. */
+export const catalogGroupEntity = defineEntityType({
+  kind: CATALOG_GROUP_ENTITY_KIND,
+  state: CatalogGroupStateSchema,
+});
+
 /** The catalog `system.updated` trigger's `changedFields` enum members. */
 const CATALOG_SYSTEM_CHANGED_FIELDS = ["name", "description", "metadata"] as const;
 
-function readName(state: Record<string, unknown> | null): string | undefined {
-  if (state === null) return undefined;
-  const name = state["name"];
-  return typeof name === "string" ? name : undefined;
+type CatalogSystemChangedField = (typeof CATALOG_SYSTEM_CHANGED_FIELDS)[number];
+
+function systemChangedFields(
+  changed: EntityChangeOf<CatalogSystemState>,
+): CatalogSystemChangedField[] {
+  return changed.changedFields.filter((f): f is CatalogSystemChangedField =>
+    (CATALOG_SYSTEM_CHANGED_FIELDS as readonly string[]).includes(f),
+  );
 }
 
 /**
@@ -68,20 +85,40 @@ function readName(state: Record<string, unknown> | null): string | undefined {
  * the change's `changedFields` intersected with the system trigger enum
  * (`name` / `description` / `metadata`).
  */
-export const catalogSystemChangeToPayload: EntityChangePayloadMapper = (
-  changed,
-) => {
-  const changedFields = changed.changedFields.filter(
-    (f): f is (typeof CATALOG_SYSTEM_CHANGED_FIELDS)[number] =>
-      (CATALOG_SYSTEM_CHANGED_FIELDS as readonly string[]).includes(f),
-  );
-  const systemName = readName(changed.next);
+export function catalogSystemChangeToPayload(
+  changed: EntityChangeOf<CatalogSystemState>,
+): {
+  systemId: string;
+  systemName?: string;
+  changedFields: CatalogSystemChangedField[];
+} {
   return {
     systemId: changed.id,
-    ...(systemName === undefined ? {} : { systemName }),
-    changedFields,
+    ...(changed.next === null ? {} : { systemName: changed.next.name }),
+    changedFields: systemChangedFields(changed),
   };
-};
+}
+
+/**
+ * The payload of a change that keeps the system (create / update): like
+ * {@link catalogSystemChangeToPayload}, with `systemName` always present.
+ */
+export function catalogLiveSystemChangeToPayload(
+  changed: EntityChangeOf<CatalogSystemState>,
+): {
+  systemId: string;
+  systemName: string;
+  changedFields: CatalogSystemChangedField[];
+} {
+  if (changed.next === null) {
+    throw new Error(`catalog-system change ${changed.id} is a tombstone`);
+  }
+  return {
+    systemId: changed.id,
+    systemName: changed.next.name,
+    changedFields: systemChangedFields(changed),
+  };
+}
 
 /**
  * Map a `catalog-group` change to a domain-named `trigger.payload`
@@ -90,15 +127,14 @@ export const catalogSystemChangeToPayload: EntityChangePayloadMapper = (
  * compatibility + parity so a group change carries the same domain shape the
  * other kinds do when group triggers are added.
  */
-export const catalogGroupChangeToPayload: EntityChangePayloadMapper = (
-  changed,
-) => {
-  const groupName = readName(changed.next);
+export function catalogGroupChangeToPayload(
+  changed: EntityChangeOf<CatalogGroupState>,
+): { groupId: string; groupName?: string } {
   return {
     groupId: changed.id,
-    ...(groupName === undefined ? {} : { groupName }),
+    ...(changed.next === null ? {} : { groupName: changed.next.name }),
   };
-};
+}
 
 /**
  * Build the PLUGIN-BACKED `read` accessor for the `catalog-system` entity.

@@ -68,6 +68,15 @@ export function describeStepTestResult({
       detail: result.message,
     };
   }
+  if (result.artifactError) {
+    // The action really ran (side effects happened), but a real run would
+    // fail the step: its output does not match its artifact type.
+    return {
+      tone: "error",
+      title: "The step ran, but a real run would fail: its output does not match its artifact type",
+      detail: result.artifactError,
+    };
+  }
   if (result.error) {
     return { tone: "error", title: "The step failed", detail: result.error };
   }

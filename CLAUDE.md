@@ -17,4 +17,5 @@
 @.claude/rules/rlac.md
 @.claude/rules/state-and-scale.md
 @.claude/rules/testing.md
+@.claude/rules/type-safety.md
 @.claude/rules/typecheck.md

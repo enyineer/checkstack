@@ -12,6 +12,11 @@ import { Versioned } from "@checkstack/common";
 import type { ConfigService, Logger } from "@checkstack/backend-api";
 import type { IntegrationProviderRegistry } from "./provider-registry";
 import type {
+  IntegrationProvider,
+  TypedProviderConnection,
+} from "./provider-types";
+import { parseConnectionConfig } from "./define-provider";
+import type {
   ProviderConnection,
   ProviderConnectionRedacted,
 } from "@checkstack/integration-common";
@@ -40,6 +45,10 @@ const ConnectionMetadataSchema = z.object({
 const ConnectionIndexSchema = z.object({
   connectionIds: z.array(z.string()),
 });
+
+// Every provider's connection schema is an object; the store handles the
+// stored config generically as a record (secret extraction / inflation).
+const ConnectionConfigRecordSchema = z.record(z.string(), z.unknown());
 
 const CONNECTION_STORAGE_VERSION = 1;
 
@@ -99,10 +108,31 @@ export interface ConnectionStore {
     connectionId: string
   ): Promise<ProviderConnectionRedacted | undefined>;
 
-  /** Get a connection with full credentials (internal use only) */
+  /**
+   * Get a connection with full credentials as a generic record (platform
+   * use: masking, secret reporting). Provider plugins use
+   * {@link ConnectionStore.getConnectionForProvider} instead, which types and
+   * parses the config through the provider's schema.
+   */
   getConnectionWithCredentials(
     connectionId: string
   ): Promise<ProviderConnection | undefined>;
+
+  /**
+   * Get a connection of `provider` with full credentials, its config parsed
+   * through the provider's own versioned connection schema (the type is
+   * inferred from `provider.config`). `undefined` when the id does not resolve
+   * to a connection of this provider. Throws when `provider` was never
+   * registered or the stored config no longer matches its schema.
+   *
+   * Resolves through `getConnectionWithCredentials` on the same object, so a
+   * wrapper that intercepts that method (the automation run's secret masking)
+   * also sees these reads. Call it as a method, never detached.
+   */
+  getConnectionForProvider<TConnection>(params: {
+    provider: IntegrationProvider<TConnection>;
+    connectionId: string;
+  }): Promise<TypedProviderConnection<TConnection> | undefined>;
 
   /** Create a new connection */
   createConnection(params: {
@@ -232,7 +262,9 @@ export function createConnectionStore(
 
     const key = getConnectionConfigKey(providerId, connectionId);
     const config = await configService.get({ id: key, config: provider.config });
-    return config as Record<string, unknown> | undefined;
+    return config === undefined
+      ? undefined
+      : ConnectionConfigRecordSchema.parse(config);
   }
 
   /**
@@ -247,7 +279,9 @@ export function createConnectionStore(
 
     const key = getConnectionConfigKey(providerId, connectionId);
     const config = await configService.getRedacted({ id: key, config: provider.config });
-    return config as Record<string, unknown> | undefined;
+    return config === undefined
+      ? undefined
+      : ConnectionConfigRecordSchema.parse(config);
   }
 
   /**
@@ -460,6 +494,28 @@ export function createConnectionStore(
         config: resolvedConfig,
         createdAt: metadata.createdAt,
         updatedAt: metadata.updatedAt,
+      };
+    },
+
+    async getConnectionForProvider({ provider, connectionId }) {
+      const registered = providerRegistry.getProviderByDefinition(provider);
+      if (!registered || !provider.config) {
+        throw new Error(
+          `Integration provider "${provider.id}" is not registered with a connection schema; pass the same definition object you registered.`
+        );
+      }
+      // Through `this` (not the closure) so a proxy over the store sees it.
+      const connection = await this.getConnectionWithCredentials(connectionId);
+      if (!connection || connection.providerId !== registered.qualifiedId) {
+        return;
+      }
+      return {
+        ...connection,
+        config: parseConnectionConfig({
+          config: provider.config,
+          raw: connection.config,
+          providerId: registered.qualifiedId,
+        }),
       };
     },
 

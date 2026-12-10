@@ -1,11 +1,13 @@
 import { describe, expect, it, mock } from "bun:test";
+import { z } from "zod";
 import type { Logger } from "@checkstack/backend-api";
 import { resolveJobNames } from "@checkstack/backend-api";
-import type {
-  Queue,
-  QueueConsumer,
-  QueueJob,
-  QueueManager,
+import {
+  isUnrecoverableJobError,
+  type Queue,
+  type QueueConsumer,
+  type QueueJob,
+  type QueueManager,
 } from "@checkstack/queue-api";
 import { createPluginJobs } from "./plugin-jobs";
 
@@ -85,11 +87,12 @@ function createHarness() {
   const queueManager = {
     getQueue: (name: string) => queueFor(name).queue,
   } as unknown as QueueManager;
+  const errors = mock((_message: string, ..._args: unknown[]) => {});
   const logger = {
     debug: mock(),
     info: mock(),
     warn: mock(),
-    error: mock(),
+    error: errors,
     child: () => logger,
   } as unknown as Logger;
   const jobs = createPluginJobs({
@@ -97,7 +100,7 @@ function createHarness() {
     queueManager,
     getLogger: async () => logger,
   });
-  return { jobs, queueFor, logger, queues };
+  return { jobs, queueFor, logger, errors, queues };
 }
 
 describe("resolveJobNames", () => {
@@ -341,7 +344,7 @@ describe("registerJob", () => {
         run: async () => {},
       }),
     ).toThrow("same recurring-job key");
-    jobs.registerWorker({ id: "w", handler: async () => {} });
+    jobs.registerWorker({ id: "w", payload: z.object({}), handler: async () => {} });
     expect(() =>
       jobs.registerJob({
         id: "d",
@@ -360,11 +363,14 @@ describe("registerJob", () => {
   });
 });
 
+const SyncPayload = z.object({ id: z.string() });
+
 describe("registerWorker", () => {
   it("returns a typed enqueue on the derived queue", async () => {
     const { jobs, queueFor } = createHarness();
-    const worker = jobs.registerWorker<{ id: string }>({
+    const worker = jobs.registerWorker({
       id: "sync",
+      payload: SyncPayload,
       handler: async () => {},
     });
     await worker.enqueue({ id: "x" });
@@ -374,7 +380,7 @@ describe("registerWorker", () => {
   it("consumes in the derived group with the queue's default retries", async () => {
     const { jobs, queueFor } = createHarness();
     const handler = mock(async (_data: { id: string }) => {});
-    jobs.registerWorker<{ id: string }>({ id: "sync", handler });
+    jobs.registerWorker({ id: "sync", payload: SyncPayload, handler });
     await jobs.activate();
     const queue = queueFor("demo-sync");
     expect(queue.consumeOptions.get("demo-sync-worker")).toEqual({
@@ -389,6 +395,7 @@ describe("registerWorker", () => {
     jobs.registerWorker({
       id: "sync",
       retries: 5,
+      payload: z.object({}),
       handler: async () => {
         throw new Error("remote 500");
       },
@@ -402,14 +409,22 @@ describe("registerWorker", () => {
 
   it("exposes the queue for per-record recurring schedules", async () => {
     const { jobs, queueFor } = createHarness();
-    const worker = jobs.registerWorker({ id: "sync", handler: async () => {} });
-    expect(worker.queue).toBe(queueFor("demo-sync").queue);
+    const worker = jobs.registerWorker({
+      id: "sync",
+      payload: SyncPayload,
+      handler: async () => {},
+    });
+    expect(Object.is(worker.queue, queueFor("demo-sync").queue)).toBe(true);
   });
 
   it("reports the persisted strings of everything registered", () => {
     const { jobs } = createHarness();
     jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
-    jobs.registerWorker({ id: "sync", handler: async () => {} });
+    jobs.registerWorker({
+      id: "sync",
+      payload: SyncPayload,
+      handler: async () => {},
+    });
     expect(jobs.describe()).toEqual([
       {
         queue: "demo-sweep",
@@ -427,13 +442,79 @@ describe("registerWorker", () => {
   });
 });
 
+describe("registerWorker payload parsing", () => {
+  it("hands the handler the PARSED data (unknown keys stripped, defaults applied)", async () => {
+    const { jobs, queueFor } = createHarness();
+    const handler = mock(
+      async (_data: { id: string; attempt: number }) => {},
+    );
+    jobs.registerWorker({
+      id: "sync",
+      payload: z.object({ id: z.string(), attempt: z.number().default(1) }),
+      handler,
+    });
+    await jobs.activate();
+    // A job enqueued by an older release: no `attempt`, an extra stale key.
+    await queueFor("demo-sync").deliver({
+      group: "demo-sync-worker",
+      data: { id: "a", legacy: true },
+    });
+    expect(handler.mock.calls[0]?.[0]).toEqual({ id: "a", attempt: 1 });
+  });
+
+  it("logs a malformed job with worker, queue and job id and fails it without retry", async () => {
+    const { jobs, queueFor, errors } = createHarness();
+    const handler = mock(async (_data: { id: string }) => {});
+    jobs.registerWorker({ id: "sync", payload: SyncPayload, handler });
+    await jobs.activate();
+
+    let thrown: unknown;
+    try {
+      await queueFor("demo-sync").deliver({
+        group: "demo-sync-worker",
+        data: { id: 42 },
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(handler).not.toHaveBeenCalled();
+    // The queue backends move an UnrecoverableJobError straight to failed.
+    expect(isUnrecoverableJobError(thrown)).toBe(true);
+    const logged = String(errors.mock.calls[0]?.[0]);
+    expect(logged).toContain("Worker 'sync'");
+    expect(logged).toContain("queue 'demo-sync'");
+    expect(logged).toContain("job 'j'");
+    expect(logged).toContain("id:");
+  });
+
+  it("does not compile a handler whose data disagrees with the payload schema", () => {
+    const { jobs } = createHarness();
+    jobs.registerWorker({
+      id: "typed",
+      // @ts-expect-error -- the handler expects `count`, the schema yields `id`.
+      payload: SyncPayload,
+      handler: async (_data: { count: number }) => {},
+    });
+    // @ts-expect-error -- `payload` is required on every worker.
+    jobs.registerWorker({ id: "untyped", handler: async () => {} });
+    const handle = jobs.registerWorker({
+      id: "enqueue-typed",
+      payload: SyncPayload,
+      handler: async () => {},
+    });
+    // @ts-expect-error -- enqueue takes the schema's type.
+    void handle.enqueue({ count: 1 });
+  });
+});
+
 describe("deactivate (plugin uninstalled at runtime)", () => {
   it("cancels the recurring schedules and drops what its consumers are still handed", async () => {
     const { jobs, queueFor } = createHarness();
     const run = mock(async (_context: { logger: Logger }) => {});
     const handler = mock(async () => {});
     jobs.registerJob({ id: "sweep", cron: "* * * * *", run });
-    jobs.registerWorker({ id: "sync", handler });
+    jobs.registerWorker({ id: "sync", payload: z.object({}), handler });
     await jobs.activate();
     expect(queueFor("demo-sweep").recurring.size).toBe(1);
 

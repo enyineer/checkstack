@@ -595,7 +595,7 @@ export interface CheckstackClient {
      */
     writeRelation: InferClient<typeof AuthApi>["writeRelation"];
   };
-  automation: Omit<InferClient<typeof AutomationApi>, "acknowledgeMigrationFailure" | "cancelRun" | "checkEvent" | "createAutomation" | "deleteAutomation" | "explainRun" | "getAutomation" | "getAutomationTemplate" | "getExampleScope" | "getRun" | "getRunScopeForReplay" | "listActions" | "listArtifactTypes" | "listAutomationGroups" | "listAutomationTemplates" | "listAutomations" | "listMigrationFailures" | "listOutcomes" | "listRuns" | "listRunsForSystem" | "listTriggers" | "manualRun" | "previewTarget" | "renderTemplate" | "searchTargetOptions" | "testScript" | "testStep" | "toggleAutomation" | "updateAutomation" | "validateDefinition"> & {
+  automation: Omit<InferClient<typeof AutomationApi>, "acknowledgeMigrationFailure" | "cancelRun" | "checkEvent" | "createAutomation" | "deleteAutomation" | "explainRun" | "getAutomation" | "getAutomationTemplate" | "getExampleScope" | "getRun" | "getRunRetentionSettings" | "getRunScopeForReplay" | "listActions" | "listArtifactTypes" | "listAutomationGroups" | "listAutomationTemplates" | "listAutomations" | "listMigrationFailures" | "listOutcomes" | "listRuns" | "listRunsForSystem" | "listTriggers" | "manualRun" | "previewTarget" | "renderTemplate" | "searchTargetOptions" | "setRunRetentionSettings" | "testScript" | "testStep" | "toggleAutomation" | "updateAutomation" | "validateDefinition"> & {
     /**
      * Mark a migration failure as handled so it no longer appears in automation.listMigrationFailures.
      * Side effects: Writes data.
@@ -640,6 +640,10 @@ export interface CheckstackClient {
      * Get one automation run with every step's status, error and result, plus the artifacts it produced.
      */
     getRun: InferClient<typeof AutomationApi>["getRun"];
+    /**
+     * Get how long finished automation runs and their artifacts are kept before cleanup.
+     */
+    getRunRetentionSettings: InferClient<typeof AutomationApi>["getRunRetentionSettings"];
     /**
      * Reconstruct the template context (trigger data, artifacts and, while the run is in flight, variables) a past run saw, with fields that look like secrets redacted exactly as in….
      */
@@ -701,6 +705,11 @@ export interface CheckstackClient {
      * Search the systems, groups, environments or teams an automation can target.
      */
     searchTargetOptions: InferClient<typeof AutomationApi>["searchTargetOptions"];
+    /**
+     * Change automation run retention: whether finished runs (and their steps and artifacts) are deleted and after how many days.
+     * Side effects: Writes data.
+     */
+    setRunRetentionSettings: InferClient<typeof AutomationApi>["setRunRetentionSettings"];
     /**
      * Run a script in the sandbox against sample input without saving anything.
      * Side effects: Executes the script in the sandbox; no automation state is written.

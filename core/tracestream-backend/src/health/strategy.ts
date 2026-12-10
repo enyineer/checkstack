@@ -1,4 +1,4 @@
-import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
+import { MAX_RESOURCE_ID_CHARS, defineTransportPlugin } from "@checkstack/common";
 /**
  * The `tracestream` health-check strategy. Unlike a network strategy it probes
  * NOTHING: a trace stream's health is derived by the collectors from
@@ -10,7 +10,7 @@ import { MAX_RESOURCE_ID_CHARS } from "@checkstack/common";
  */
 
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -29,6 +29,7 @@ import {
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
 import {
+  pluginMetadata,
   TRACESTREAM_STRATEGY_ID as TRACESTREAM_STRATEGY_ID_SHARED,
   TRACESTREAM_STREAM_OPTIONS_RESOLVER,
 } from "@checkstack/tracestream-common";
@@ -82,6 +83,11 @@ export interface TraceStreamHealthClient extends TransportClient<never, never> {
   readonly reader: TraceStreamHealthReader;
 }
 
+/** The tracestream strategy plugin, typed by its client; collectors list it. */
+export const tracestreamTransportPlugin = defineTransportPlugin<TraceStreamHealthClient>({
+  pluginMetadata,
+});
+
 // ============================================================================
 // RESULT / AGGREGATION (strategy-level; metrics come from collectors)
 // ============================================================================
@@ -124,15 +130,15 @@ debounced fast-path also re-evaluates within seconds of an error burst.`;
 // ============================================================================
 
 export class TraceStreamHealthStrategy
-  implements
-    HealthCheckStrategy<
-      TraceStreamStrategyConfig,
-      TraceStreamHealthClient,
-      TraceStreamResult,
-      typeof traceStreamAggregatedFields
-    >
+  extends HealthCheckStrategyBase<
+    TraceStreamStrategyConfig,
+    TraceStreamHealthClient,
+    TraceStreamResult,
+    typeof traceStreamAggregatedFields
+  >
 {
   id = TRACESTREAM_STRATEGY_ID;
+  transport = tracestreamTransportPlugin;
   label = "Trace stream";
   description = "Assert on windowed metrics derived from a trace stream";
   // MUST be a StrategyCategory enum VALUE (lowercase): the getStrategies
@@ -145,6 +151,7 @@ export class TraceStreamHealthStrategy
   private readonly storage: Storage;
 
   constructor({ storage }: { storage: Storage }) {
+    super();
     this.storage = storage;
   }
 
@@ -172,11 +179,9 @@ export class TraceStreamHealthStrategy
     };
   }
 
-  async createClient(
-    config: unknown,
+  protected async connect(
+    { streamId }: TraceStreamStrategyConfig,
   ): Promise<ConnectedClient<TraceStreamHealthClient>> {
-    const { streamId } = this.config.validate(config);
-
     const handle = await loadStreamHandle({ storage: this.storage, streamId });
     if (!handle) {
       // Config error: the referenced stream was deleted. Treated by the executor

@@ -7,15 +7,18 @@ import {
   type CollectorStrategy,
   MAX_PATH_CHARS,
 } from "@checkstack/backend-api";
-import { pluginMetadata } from "./plugin-metadata";
 import {
   snmpResultSchema,
   createSnmpAggregatedResult,
+  snmpAggregatedFields,
   mergeSnmpAggregated,
   type SnmpResult,
   type SnmpAggregatedResult,
 } from "./schemas";
-import type { SnmpTransportClient } from "./transport-client";
+import {
+  snmpTransportPlugin,
+  type SnmpTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -62,13 +65,13 @@ export class SnmpCollector implements CollectorStrategy<
   SnmpTransportClient,
   SnmpCollectorConfig,
   SnmpResult,
-  SnmpAggregatedResult
+  typeof snmpAggregatedFields
 > {
   id = "snmp";
   label = "SNMP GET";
   description = "Read an SNMP OID and check its value";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [snmpTransportPlugin];
 
   allowMultiple = true;
 

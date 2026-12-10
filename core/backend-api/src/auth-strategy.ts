@@ -1,11 +1,12 @@
 import { z } from "zod";
-import type { Migration } from "./config-versioning";
+import type { MigrationChain } from "./config-versioning";
 import type { IconName } from "@checkstack/common";
 
 /**
- * Migration chain for auth strategy configurations.
+ * Migration chain for auth strategy configurations: a typed
+ * `migrationChain<V1>()` that must end in the strategy's `Config`.
  */
-export type AuthStrategyMigrationChain<_T> = Migration<unknown, unknown>[];
+export type AuthStrategyMigrationChain<T> = MigrationChain<T>;
 
 /**
  * Defines an authentication strategy for better-auth integration.

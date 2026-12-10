@@ -13,7 +13,7 @@ import {
 } from "@checkstack/backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata as sshPluginMetadata,
+  sshTransportPlugin,
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
 
@@ -143,13 +143,13 @@ export class CpuCollector implements CollectorStrategy<
   SshTransportClient,
   CpuConfig,
   CpuResult,
-  CpuAggregatedResult
+  typeof cpuAggregatedFields
 > {
   id = "cpu";
   label = "CPU metrics";
   description = "Collects CPU usage, load averages, and core count via SSH";
 
-  supportedPlugins = [sshPluginMetadata];
+  supportedPlugins = [sshTransportPlugin];
 
   config = new Versioned({ version: 1, schema: cpuConfigSchema });
   result = new Versioned({ version: 1, schema: cpuResultSchema });

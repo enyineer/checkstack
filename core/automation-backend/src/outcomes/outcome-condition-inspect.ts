@@ -7,7 +7,12 @@
  * and its explanation cannot drift.
  */
 import type { TemplateContext } from "@checkstack/template-engine";
-import { durationToMs, type OutcomeCondition } from "@checkstack/automation-common";
+import {
+  durationToMs,
+  subjectFromScope,
+  type IfNoSubject,
+  type OutcomeCondition,
+} from "@checkstack/automation-common";
 import {
   MAX_LISTED_MEMBERS,
   OUTCOME_SCOPE_ROOT,
@@ -47,6 +52,13 @@ export interface OutcomeConditionInspection {
   /** All members that do not satisfy it (listed or not). */
   failingCount: number;
   snapshot?: OutcomeConditionSnapshot;
+  /**
+   * Set when the target is this run's system and the run is about no
+   * system: the verdict came from `ifNoSubject`.
+   */
+  noSubject?: { ifNoSubject: IfNoSubject };
+  /** `ifNoSubject: stop`: the run must stop (without error). */
+  stop?: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -97,7 +109,10 @@ export function inspectOutcomeCondition(
     failingCount: 0,
   } satisfies Partial<OutcomeConditionInspection>;
 
-  const snapshot = readSnapshot({ context, key: outcomeConditionKey(body) });
+  const snapshot = readSnapshot({
+    context,
+    key: outcomeConditionKey(body, { subject: subjectFromScope(context) }),
+  });
   if (!snapshot) {
     return {
       ...base,
@@ -108,6 +123,15 @@ export function inspectOutcomeCondition(
   const withSnapshot = { ...base, label: snapshot.label, snapshot };
   if (snapshot.error) {
     return { ...withSnapshot, passed: undefined, error: snapshot.error };
+  }
+  if (snapshot.noSubject) {
+    const ifNoSubject = body.ifNoSubject ?? "fail";
+    return {
+      ...withSnapshot,
+      passed: ifNoSubject === "pass",
+      noSubject: { ifNoSubject },
+      ...(ifNoSubject === "stop" ? { stop: true } : {}),
+    };
   }
 
   const total = snapshot.total;
@@ -180,6 +204,23 @@ export class OutcomeConditionUnavailableError extends Error {
 }
 
 /**
+ * Thrown by the evaluator when an outcome condition on this run's system
+ * has `ifNoSubject: stop` and the run is about no system. The engine stops
+ * the run WITHOUT error (like a `stop` step); a trigger gate does not start
+ * the run.
+ */
+export class NoSubjectStopError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NoSubjectStopError";
+  }
+}
+
+/** The message a no-subject stop carries (and the run's stop reason). */
+export const NO_SUBJECT_STOP_REASON =
+  "This run has no system, and a condition on this run's system is set to stop the run.";
+
+/**
  * The evaluator's verdict: `passed`, or a thrown
  * {@link OutcomeConditionUnavailableError} (fail closed: callers block the run
  * or fail the step rather than act on a guessed verdict, which a surrounding
@@ -191,6 +232,7 @@ export function evaluateOutcomeCondition(
   now?: Date,
 ): boolean {
   const inspection = inspectOutcomeCondition(condition, context, now);
+  if (inspection.stop) throw new NoSubjectStopError(NO_SUBJECT_STOP_REASON);
   if (inspection.passed === undefined) {
     throw new OutcomeConditionUnavailableError(
       inspection.error ?? `Outcome "${condition.outcome.id}" could not be evaluated.`,

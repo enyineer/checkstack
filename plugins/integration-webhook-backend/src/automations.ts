@@ -13,7 +13,7 @@
  * native fetch), but every hop's host is re-validated and credentials are
  * dropped on a cross-origin hop.
  */
-import { defineArtifactType } from "@checkstack/automation-backend";
+import { defineAction, defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import {
   configNumber,
@@ -32,7 +32,7 @@ import {
   dryRunProblems,
   REDACTED,
   redactHeaders,
-  type ActionDefinition,
+  type DefinedActionOf,
 } from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -259,8 +259,8 @@ export function createWebhookSendAction({
 }: {
   lookupFn?: GuardedLookupFn;
   fetchImpl?: typeof fetch;
-} = {}): ActionDefinition<WebhookSendConfig, WebhookDeliveryArtifact> {
-  return {
+} = {}): DefinedActionOf<WebhookSendConfig, WebhookDeliveryArtifact> {
+  return defineAction({
     id: "send",
     label: "Send webhook",
     description: "Deliver a payload to an HTTP endpoint",
@@ -392,11 +392,8 @@ export function createWebhookSendAction({
         return { success: false, error: message };
       }
     },
-  };
+  });
 }
 
-export const webhookSendAction: ActionDefinition<
-  WebhookSendConfig,
-  WebhookDeliveryArtifact
-> = createWebhookSendAction();
+export const webhookSendAction = createWebhookSendAction();
 
