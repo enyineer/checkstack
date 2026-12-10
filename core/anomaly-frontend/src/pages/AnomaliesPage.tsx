@@ -11,10 +11,10 @@ import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
   Button,
   PageLayout,
-  QueryErrorState,
   Skeleton,
   TabPanel,
   Tabs,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { DetectedAnomalies } from "./DetectedAnomalies";
 import { AnomalyRulesTable } from "./AnomalyRulesTable";
@@ -171,21 +171,17 @@ const AnomaliesPageContent: React.FC = () => {
         />
       </TabPanel>
       <TabPanel id="rules" activeTab={tab}>
-        {rulesQuery.isLoading ? (
-          <Skeleton className="h-32 w-full" />
-        ) : rulesQuery.isError ? (
-          <QueryErrorState
-            error={rulesQuery.error}
-            onRetry={() => void rulesQuery.refetch()}
-            resource="anomaly rules"
-          />
-        ) : (
-          <AnomalyRulesTable
+        <QueryBoundary
+          query={rulesQuery}
+          resource="anomaly rules"
+          loading={<Skeleton className="h-32 w-full" />}
+        >
+          {() => (<AnomalyRulesTable
             rules={rules}
             checkNames={checkNames}
             systemNames={systemNames}
-          />
-        )}
+          />)}
+        </QueryBoundary>
       </TabPanel>
     </PageLayout>
   );

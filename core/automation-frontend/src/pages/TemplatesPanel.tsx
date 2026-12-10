@@ -12,9 +12,9 @@ import {
   Badge,
   DynamicIcon,
   LoadingSpinner,
-  QueryErrorState,
   cn,
   focusRing,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 
@@ -75,14 +75,13 @@ export const TemplatesPanel: React.FC = () => {
         </Button>
       </div>
 
-      {query.isLoading ? (
-        <div className="p-6">
+      <QueryBoundary
+        query={query}
+        loading={<div className="p-6">
           <LoadingSpinner />
-        </div>
-      ) : query.isError ? (
-        <QueryErrorState error={query.error} onRetry={() => query.refetch()} />
-      ) : (
-        grouped.map(([category, items]) => (
+        </div>}
+      >
+        {() => (grouped.map(([category, items]) => (
           <section key={category} className="space-y-3">
             <h2 className="text-sm font-semibold text-muted-foreground">
               {category}
@@ -124,8 +123,8 @@ export const TemplatesPanel: React.FC = () => {
               ))}
             </div>
           </section>
-        ))
-      )}
+        )))}
+      </QueryBoundary>
     </div>
   );
 };

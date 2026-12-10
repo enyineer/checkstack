@@ -32,11 +32,11 @@ import {
   DialogDescription,
   DialogFooter,
   LoadingSpinner,
-  QueryErrorState,
   EmptyState,
   ConfirmationModal,
   useToast,
   cn,
+  QueryBoundary,
 } from "@checkstack/ui";
 
 const TARGETS: { value: AiSkillTarget; label: string }[] = [
@@ -253,20 +253,19 @@ const SkillsContent: React.FC = () => {
           </Card>
         )}
 
-        {query.isLoading ? (
-          <div className="p-6">
+        <QueryBoundary
+          query={query}
+          loading={<div className="p-6">
             <LoadingSpinner />
-          </div>
-        ) : query.isError ? (
-          <QueryErrorState error={query.error} onRetry={() => query.refetch()} />
-        ) : skills.length === 0 ? (
-          <EmptyState
+          </div>}
+          empty={<EmptyState
             icon={<Lightbulb className="h-8 w-8 text-muted-foreground" />}
             title="No skills yet"
             description="Publish a reusable prompt so you and your teammates can start from it in chat or the AI Analyze action."
-          />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          />}
+          isEmpty={() => skills.length === 0}
+        >
+          {() => (<div className="grid gap-3 sm:grid-cols-2">
             {skills.map((skill) => {
               const builtin = skill.source === "builtin";
               return (
@@ -313,8 +312,8 @@ const SkillsContent: React.FC = () => {
                 </div>
               );
             })}
-          </div>
-        )}
+          </div>)}
+        </QueryBoundary>
       </div>
 
       {/* Skill details: full prompts + output fields. Edit/Delete (user skills)
