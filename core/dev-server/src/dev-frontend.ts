@@ -14,7 +14,11 @@ import os from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import type { ViteDevServer } from "vite";
-import type { DevPersona } from "@checkstack/common";
+import {
+  PLUGIN_PART_SOURCES,
+  frontendEntryFile,
+  type DevPersona,
+} from "@checkstack/common";
 import { buildDevTailwindContent } from "./dev-frontend-css";
 import { createPersonaShellPlugin } from "./dev-persona-shell";
 import {
@@ -129,7 +133,11 @@ export async function startFrontendDevServer({
   // narrows to `undefined` rather than crashing.
   const pluginPkg = JSON.parse(
     fs.readFileSync(path.join(pluginCwd, "package.json"), "utf8"),
-  ) as { main?: string; checkstack?: { type?: string; bundle?: string[] } };
+  ) as {
+    main?: string;
+    exports?: unknown;
+    checkstack?: { type?: string; bundle?: string[] };
+  };
   // Bundle primaries point at their own backend main, but the frontend
   // entry lives in a sibling. Best-effort: if the cwd's checkstack.type
   // is "frontend", use cwd; else look for a sibling -frontend package
@@ -553,6 +561,7 @@ export function pickFrontendEntry({
   pluginCwd: string;
   pluginPkg: {
     main?: string;
+    exports?: unknown;
     checkstack?: { type?: string; bundle?: string[] };
   };
   /**
@@ -569,6 +578,13 @@ export function pickFrontendEntry({
   findSiblingDir?: (siblingName: string) => string | undefined;
   readFile?: (p: string) => string;
 }): string | undefined {
+  if (pluginPkg.checkstack?.type === "plugin") {
+    // A single-package plugin: the frontend part is its `./frontend` entry.
+    return path.resolve(
+      pluginCwd,
+      frontendEntryFile({ pkg: pluginPkg }) ?? PLUGIN_PART_SOURCES.frontend,
+    );
+  }
   if (pluginPkg.checkstack?.type === "frontend") {
     return path.resolve(pluginCwd, pluginPkg.main ?? "src/index.tsx");
   }

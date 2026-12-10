@@ -155,7 +155,7 @@ export function createMockSignalService(): MockSignalService {
       signal: Signal<T>,
       userIds: string[],
       payload: T,
-      pluginMetadata: { pluginId: string },
+      _pluginMetadata: { pluginId: string },
       accessRule: { qualifiedId: string }
     ): Promise<void> {
       // Construct fully-qualified access rule ID

@@ -129,3 +129,71 @@ describe("plugin id discovery in a module", () => {
     ).toEqual(["A", undefined]);
   });
 });
+
+describe("auditManifest: single-package plugin", () => {
+  const single = {
+    name: "@acme/widget",
+    version: "1.0.0",
+    description: "Widgets",
+    author: "ACME",
+    license: "MIT",
+    exports: {
+      "./common": { import: "./src/common/index.ts" },
+      "./backend": { import: "./src/backend/index.ts" },
+      "./frontend": { import: "./src/frontend/index.tsx" },
+    },
+    files: ["src", "dist", "drizzle"],
+    scripts: { build: "vite build" },
+    checkstack: { type: "plugin" },
+  };
+
+  it("accepts a plugin with the three entry points, files and a build script", () => {
+    expect(auditManifest({ pkg: single, fileExists: () => true })).toEqual([]);
+  });
+
+  it("flags every missing entry point file", () => {
+    const messages = auditManifest({
+      pkg: single,
+      fileExists: (file) => file === "src/common/index.ts",
+    }).map((finding) => finding.message);
+    expect(messages.some((m) => m.includes("backend entry point"))).toBe(true);
+    expect(messages.some((m) => m.includes("frontend entry point"))).toBe(true);
+    expect(messages.some((m) => m.includes("common entry point"))).toBe(false);
+  });
+
+  it("requires files to ship src and dist, plus drizzle when migrations exist", () => {
+    const withoutFiles = auditManifest({
+      pkg: { ...single, files: ["src"] },
+      fileExists: () => true,
+    });
+    expect(withoutFiles.map((f) => f.message).join()).toContain("dist, drizzle");
+    const noMigrations = auditManifest({
+      pkg: { ...single, files: ["src", "dist"] },
+      fileExists: (file) => file !== "drizzle",
+    });
+    expect(noMigrations).toEqual([]);
+  });
+
+  it("requires a build script for the frontend remote", () => {
+    const findings = auditManifest({
+      pkg: { ...single, scripts: {} },
+      fileExists: () => true,
+    });
+    expect(findings.map((f) => f.message).join()).toContain("`build` script");
+  });
+
+  it("rejects a plugin without the ./backend export or with a bundle", () => {
+    const messages = auditManifest({
+      pkg: {
+        ...single,
+        exports: { "./common": "./src/common/index.ts" },
+        checkstack: { type: "plugin", bundle: ["@acme/other"] },
+      },
+      fileExists: () => true,
+    })
+      .map((finding) => finding.message)
+      .join("\n");
+    expect(messages).toContain("./backend");
+    expect(messages).toContain("bundle");
+  });
+});

@@ -7,7 +7,7 @@ import checkstack from "@checkstack/eslint-plugin";
 // monorepo's rules that apply to plugin source. The monorepo-only custom
 // `checkstack/*` rules and the project-references plumbing are intentionally
 // omitted - they depend on the monorepo's internal tooling. The published
-// `@checkstack/eslint-plugin` is applied to the frontend package only: its
+// `@checkstack/eslint-plugin` is applied to the frontend {{#if singlePackage}}part (`src/frontend`){{else}}package{{/if}} only: its
 // Porcelain visual rules flag Tailwind classes that break the app's flat,
 // token-based look (gradients, shadows, palette colours, ...).
 export default tseslint.config(
@@ -26,7 +26,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     ...checkstack.configs.recommended,
-    files: ["packages/*-frontend/**/*.{ts,tsx}"],
+    files: ["packages/{{#if singlePackage}}*/src/frontend{{else}}*-frontend{{/if}}/**/*.{ts,tsx}"],
   },
   {
     plugins: {

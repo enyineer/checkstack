@@ -3,15 +3,18 @@ import path from "node:path";
 import {
   rewriteWorkspaceVersions,
   scaffoldPluginSet,
+  scaffoldSinglePackage,
   scaffoldStandaloneRoot,
   FULL_PLUGIN_TYPES,
+  type PluginLayout,
   type VersionResolver,
   type ScaffoldIo,
 } from "@checkstack/scripts/scaffold";
 
 /**
  * Compose the full standalone plugin workspace: the root workspace files
- * plus the `common` + `backend` + `frontend` trio under `packages/`.
+ * plus the plugin under `packages/` - ONE package by default (`layout:
+ * "single"`), or the `common` + `backend` + `frontend` trio.
  *
  * This is the monorepo-decoupled orchestration the `create-checkstack-plugin`
  * CLI runs (the CLI itself only adds prompts + `git init` on top). It is a
@@ -19,7 +22,7 @@ import {
  * unit-tested against a tmpdir with an injected resolver and IO.
  */
 
-/** The three package types the standalone default emits, in dependency order. */
+/** The three package types the three-package layout emits, in dependency order. */
 export const STANDALONE_PLUGIN_TYPES = FULL_PLUGIN_TYPES;
 
 export type StandalonePluginType = (typeof STANDALONE_PLUGIN_TYPES)[number];
@@ -32,6 +35,12 @@ export interface ScaffoldStandaloneWorkspaceOptions {
   description: string;
   /** npm scope without `@` (e.g. `acme`); empty string for unscoped. */
   packageScope: string;
+  /**
+   * `single` (the default of `create-checkstack-plugin`): ONE package with
+   * `src/{common,backend,frontend}`. `packages`: the common/backend/frontend
+   * trio.
+   */
+  layout: PluginLayout;
   /**
    * Resolves concrete versions for the rendered `workspace:*` ranges.
    * `@checkstack/*` deps resolve from the registry; local trio siblings are
@@ -55,11 +64,14 @@ export interface ScaffoldStandaloneWorkspaceResult {
 export function localSiblingNames({
   baseName,
   packageScope,
+  layout,
 }: {
   baseName: string;
   packageScope: string;
+  layout: PluginLayout;
 }): Set<string> {
   const prefix = packageScope ? `@${packageScope}/` : "";
+  if (layout === "single") return new Set([`${prefix}${baseName}`]);
   return new Set(
     STANDALONE_PLUGIN_TYPES.map((type) => `${prefix}${baseName}-${type}`),
   );
@@ -103,6 +115,7 @@ export async function scaffoldStandaloneWorkspace({
   baseName,
   description,
   packageScope,
+  layout,
   resolveVersion,
   io,
 }: ScaffoldStandaloneWorkspaceOptions): Promise<ScaffoldStandaloneWorkspaceResult> {
@@ -113,6 +126,7 @@ export async function scaffoldStandaloneWorkspace({
     baseName,
     description,
     packageScope,
+    layout,
     io,
   });
   createdFiles.push(...root.createdFiles);
@@ -120,16 +134,27 @@ export async function scaffoldStandaloneWorkspace({
 
   const packagesDir = path.join(rootDir, "packages");
 
-  const set = await scaffoldPluginSet({
-    mode: { kind: "standalone", targetDir: packagesDir },
-    baseName,
-    description,
-    types: STANDALONE_PLUGIN_TYPES,
-    packageScope,
-    resolveVersion,
-    io,
-  });
-  createdFiles.push(...set.createdFiles);
+  const mode = { kind: "standalone", targetDir: packagesDir } as const;
+  const scaffolded =
+    layout === "single"
+      ? await scaffoldSinglePackage({
+          mode,
+          baseName,
+          description,
+          packageScope,
+          resolveVersion,
+          io,
+        })
+      : await scaffoldPluginSet({
+          mode,
+          baseName,
+          description,
+          types: STANDALONE_PLUGIN_TYPES,
+          packageScope,
+          resolveVersion,
+          io,
+        });
+  createdFiles.push(...scaffolded.createdFiles);
 
   return { rootDir, packagesDir, createdFiles };
 }

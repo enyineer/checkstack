@@ -6,6 +6,7 @@ import {
   copyTemplate,
   prepareTemplateData,
   registerHelpers,
+  type PluginLayout,
   scopedPackageName,
   type TemplateData,
 } from "../utils/template";
@@ -255,6 +256,12 @@ export const PACKAGE_TYPES = [
 
 export type PackageType = (typeof PACKAGE_TYPES)[number];
 
+/** The layouts a full plugin can be scaffolded in. */
+export const PLUGIN_LAYOUTS = ["single", "packages"] as const;
+
+/** Directory holding the single-package plugin's own files (package.json, vite config, README). */
+export const SINGLE_PACKAGE_TEMPLATE_DIR = path.join(TEMPLATES_DIR, "plugin");
+
 /** The `full` plugin kind: contract + backend + frontend. */
 export const FULL_PLUGIN_TYPES = ["common", "backend", "frontend"] as const;
 
@@ -326,6 +333,96 @@ export async function scaffoldPluginSet({
       }),
     ),
   };
+}
+
+export interface ScaffoldSinglePackageOptions {
+  mode: ScaffoldMode;
+  baseName: string;
+  description: string;
+  packageScope?: string;
+  resolveVersion?: VersionResolver;
+  io?: Partial<ScaffoldIo>;
+}
+
+/**
+ * Render a whole plugin as ONE package (`checkstack.type: "plugin"`): the
+ * package's own files from `templates/plugin`, plus the `common`, `backend` and
+ * `frontend` templates' sources placed under `src/<part>` (the backend's
+ * migrations under `drizzle/`). Reusing the three part templates keeps the
+ * starter code single-sourced; only the imports between the parts differ (the
+ * `{{commonImport}}` helper).
+ */
+export async function scaffoldSinglePackage({
+  mode,
+  baseName,
+  description,
+  packageScope = "checkstack",
+  resolveVersion,
+  io,
+}: ScaffoldSinglePackageOptions): Promise<ScaffoldPluginResult> {
+  registerHelpers();
+  const resolvedIo: ScaffoldIo = { ...defaultIo(), ...io };
+
+  const templateData = prepareTemplateData({
+    baseName,
+    pluginType: "plugin",
+    description,
+    packageScope,
+    layout: "single",
+  });
+  const targetDir = resolveTargetDir({
+    mode,
+    pluginName: templateData.pluginName,
+  });
+
+  const render = ({
+    templateDir,
+    into,
+  }: {
+    templateDir: string;
+    into: string;
+  }): string[] =>
+    resolvedIo.copyTemplate({
+      templateDir,
+      targetDir: path.join(targetDir, into),
+      data: templateData,
+    });
+
+  const createdFiles = [
+    ...render({ templateDir: SINGLE_PACKAGE_TEMPLATE_DIR, into: "" }),
+    ...render({
+      templateDir: path.join(TEMPLATES_DIR, "common", "src"),
+      into: "src/common",
+    }),
+    ...render({
+      templateDir: path.join(TEMPLATES_DIR, "backend", "src"),
+      into: "src/backend",
+    }),
+    ...render({
+      templateDir: path.join(TEMPLATES_DIR, "backend", "drizzle"),
+      into: "drizzle",
+    }),
+    ...render({
+      templateDir: path.join(TEMPLATES_DIR, "frontend", "src"),
+      into: "src/frontend",
+    }),
+  ];
+
+  if (mode.kind === "standalone") {
+    if (!resolveVersion) {
+      throw new Error(
+        "scaffoldSinglePackage in standalone mode requires a `resolveVersion` " +
+          "resolver to rewrite workspace ranges to concrete versions.",
+      );
+    }
+    await rewriteRenderedPackageJson({
+      targetDir,
+      resolveVersion,
+      io: resolvedIo,
+    });
+  }
+
+  return { targetDir, createdFiles, templateData };
 }
 
 function siblingExists({
@@ -419,12 +516,15 @@ export function scaffoldStandaloneRoot({
   baseName,
   description,
   packageScope = "checkstack",
+  layout = "packages",
   io,
 }: {
   rootDir: string;
   baseName: string;
   description: string;
   packageScope?: string;
+  /** `single` wires the root around one `packages/<name>` package. */
+  layout?: PluginLayout;
   io?: Partial<ScaffoldIo>;
 }): ScaffoldStandaloneRootResult {
   registerHelpers();
@@ -438,6 +538,7 @@ export function scaffoldStandaloneRoot({
     pluginType: "plugin",
     description,
     packageScope,
+    layout,
   });
 
   const createdFiles = resolvedIo.copyTemplate({

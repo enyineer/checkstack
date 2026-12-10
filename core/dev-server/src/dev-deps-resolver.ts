@@ -1,6 +1,7 @@
 import path from "node:path";
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import { backendEntryFile, hasBackendPart } from "@checkstack/common";
 
 /**
  * Walks the plugin's `package.json#dependencies` and returns the file paths
@@ -19,7 +20,8 @@ import { createRequire } from "node:module";
  *   1. Recursively walk `dependencies` (and `peerDependencies`) of the
  *      plugin under dev.
  *   2. Only follow packages whose name starts with `@checkstack/`.
- *   3. Only include packages whose `package.json#checkstack.type === "backend"`.
+ *   3. Only include packages with a backend part: `checkstack.type` `backend`,
+ *      or `plugin` (a single-package plugin, loaded from its `./backend` entry).
  *      Common-type packages provide types and are pulled in automatically
  *      by the TS importer; frontend-type packages are loaded by the Vite
  *      dev server, not the backend.
@@ -50,9 +52,11 @@ interface PackageJson {
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   checkstack?: {
-    type?: "backend" | "frontend" | "common" | "tooling";
+    type?: "backend" | "frontend" | "common" | "plugin" | "tooling";
     pluginId?: string;
   };
+  main?: string;
+  exports?: unknown;
 }
 
 interface ResolvedPlugin {
@@ -154,7 +158,7 @@ export function resolveCorePluginDeps({
       // can transitively depend on a backend-type package.
       seedFromPkg({ pkg, fromDir: packageDir });
 
-      if (pkg.checkstack?.type !== "backend") continue;
+      if (!hasBackendPart({ type: pkg.checkstack?.type ?? "" })) continue;
 
       const main = readMain(pkg, pkgJsonPath, readFile);
       resolved.set(depName, {
@@ -205,8 +209,11 @@ function readMain(
   pkgJsonPath: string,
   readFile: (p: string) => string,
 ): string {
-  const raw = JSON.parse(readFile(pkgJsonPath)) as { main?: string };
-  return raw.main ?? "src/index.ts";
+  const raw = JSON.parse(readFile(pkgJsonPath)) as Record<string, unknown>;
+  // A single-package plugin's backend is its `./backend` entry point.
+  const backendEntry = backendEntryFile({ pkg: raw });
+  if (backendEntry) return backendEntry;
+  return typeof raw.main === "string" ? raw.main : "src/index.ts";
 }
 
 /**
@@ -248,7 +255,7 @@ function ensureProvider({
     );
   if (!pkgJsonPath) return undefined;
   const pkg = JSON.parse(readFile(pkgJsonPath)) as PackageJson;
-  if (pkg.checkstack?.type !== "backend") return undefined;
+  if (!hasBackendPart({ type: pkg.checkstack?.type ?? "" })) return undefined;
   const packageDir = path.dirname(pkgJsonPath);
   const main = readMain(pkg, pkgJsonPath, readFile);
   resolved.set(fqNeedle, {

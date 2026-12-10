@@ -42,7 +42,8 @@ import type {
   PluginMetadata,
   ProcedureMetadata,
 } from "@checkstack/common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, hasBackendPart } from "@checkstack/common";
+import { importBackendModule } from "./plugin-manager/backend-module";
 
 // Extracted modules
 import { assertCapabilitiesOwnedBy } from "./plugin-manager/capability-registration";
@@ -880,8 +881,8 @@ export class PluginManager {
 
     // Fast path: monorepo-local plugin, just load by package name / path.
     if (!row.isUninstallable) {
-      if (row.type === "backend") {
-        await this.loadSinglePlugin(pluginId, row.path);
+      if (hasBackendPart({ type: row.type })) {
+        await this.loadSinglePlugin(pluginId, row.path, row.type);
       }
       return;
     }
@@ -952,8 +953,8 @@ export class PluginManager {
     // but they export no `BackendPlugin`, so loading them here would throw.
     // This mirrors the fresh-instance bootstrap, which installs every package
     // but only imports `type = 'backend'` rows.
-    if (row.type === "backend") {
-      await this.loadSinglePlugin(pluginId, pkgDir);
+    if (hasBackendPart({ type: row.type })) {
+      await this.loadSinglePlugin(pluginId, pkgDir, row.type);
     }
   }
 
@@ -1037,7 +1038,11 @@ export class PluginManager {
    * source via the workspace, or installed under `runtime_plugins/node_modules`
    * by `hydrateAndLoadPlugin`).
    */
-  async loadSinglePlugin(pluginId: string, pluginPath: string): Promise<void> {
+  async loadSinglePlugin(
+    pluginId: string,
+    pluginPath: string,
+    packageType: string = "backend",
+  ): Promise<void> {
     rootLogger.info(`🔌 Loading plugin at runtime: ${pluginId}`);
 
     const eventBus = await this.registry.get(coreServices.eventBus, {
@@ -1049,16 +1054,16 @@ export class PluginManager {
       let pluginModule;
 
       try {
-        pluginModule = await import(pluginId);
-      } catch {
-        try {
-          pluginModule = await import(pluginPath);
-        } catch (error) {
-          throw new Error(
-            `Plugin ${pluginId} module not available locally — call hydrateAndLoadPlugin instead, or check that the plugin is correctly installed.`,
-            { cause: error },
-          );
-        }
+        pluginModule = await importBackendModule({
+          name: pluginId,
+          path: pluginPath,
+          type: packageType,
+        });
+      } catch (error) {
+        throw new Error(
+          `Plugin ${pluginId} module not available locally — call hydrateAndLoadPlugin instead, or check that the plugin is correctly installed.`,
+          { cause: error },
+        );
       }
 
       const backendPlugin: BackendPlugin = pluginModule.default;

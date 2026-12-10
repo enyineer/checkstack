@@ -76,6 +76,9 @@ export async function loadLocalPlugins(): Promise<void> {
   const loaders = {
     ...import.meta.glob("../../*-frontend/src/index.tsx"),
     ...import.meta.glob("../../../plugins/*-frontend/src/index.tsx"),
+    // Single-package plugins (`checkstack.type: "plugin"`) keep their frontend
+    // part under `src/frontend`.
+    ...import.meta.glob("../../../plugins/*/src/frontend/index.tsx"),
   } as Record<string, () => Promise<unknown>>;
 
   console.log(

@@ -9,6 +9,7 @@ export * from "./hooks";
 export * from "./routes";
 export * from "./ia";
 export * from "./plugin-metadata";
+export * from "./plugin-package";
 export * from "./api-version";
 export * from "./plugin-source";
 export * from "./client-definition";

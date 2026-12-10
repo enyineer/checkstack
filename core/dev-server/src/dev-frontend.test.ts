@@ -20,6 +20,29 @@ describe("pickFrontendEntry", () => {
     expect(entry).toBe(path.resolve(ROOT, "src/index.tsx"));
   });
 
+  it("resolves the ./frontend entry point of a single-package plugin", () => {
+    const entry = pickFrontendEntry({
+      pluginCwd: ROOT,
+      pluginPkg: {
+        exports: {
+          "./common": "./src/common/index.ts",
+          "./backend": "./src/backend/index.ts",
+          "./frontend": { import: "./src/frontend/index.tsx" },
+        },
+        checkstack: { type: "plugin" },
+      },
+    });
+    expect(entry).toBe(path.resolve(ROOT, "src/frontend/index.tsx"));
+  });
+
+  it("uses the conventional src/frontend entry when a single-package plugin declares none", () => {
+    const entry = pickFrontendEntry({
+      pluginCwd: ROOT,
+      pluginPkg: { checkstack: { type: "plugin" } },
+    });
+    expect(entry).toBe(path.resolve(ROOT, "src/frontend/index.tsx"));
+  });
+
   it("falls back to src/index.tsx when no main field on a -frontend plugin", () => {
     const entry = pickFrontendEntry({
       pluginCwd: ROOT,

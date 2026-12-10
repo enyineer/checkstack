@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 import { extract } from "tar";
-import { runPluginPack } from "./plugin-pack";
+import { outDirIsShipped, runPluginPack, SINGLE_PACKAGE_PACK_DIR } from "./plugin-pack";
 
 /**
  * Fixtures live under this package (not the OS temp dir) so the modules
@@ -221,5 +221,161 @@ describe("plugin-pack", () => {
     expect(result).toBe(0);
     expect(fs.existsSync(path.join(pkg, "typecheck.marker"))).toBe(false);
     expect(fs.existsSync(path.join(pkg, "dist"))).toBe(false);
+  });
+});
+
+/** A single-package plugin: three parts, one package, a `build` that writes `dist/`. */
+function writeSinglePackage({
+  dir,
+  pluginId = "packsingle",
+}: {
+  dir: string;
+  pluginId?: string;
+}): void {
+  writeFile({
+    file: path.join(dir, "package.json"),
+    content: JSON.stringify({
+      name: "pack-single",
+      version: "1.2.3",
+      description: "Fixture plugin",
+      author: "Tests",
+      license: "MIT",
+      exports: {
+        "./common": { import: "./src/common/index.ts" },
+        "./backend": { import: "./src/backend/index.ts" },
+        "./frontend": { import: "./src/frontend/index.tsx" },
+      },
+      files: ["src", "dist"],
+      checkstack: { type: "plugin" },
+      scripts: {
+        typecheck: MARK("typecheck"),
+        lint: MARK("lint"),
+        build: `bun -e "const fs=require('node:fs');fs.mkdirSync('dist',{recursive:true});fs.writeFileSync('dist/mf-manifest.json','{}');fs.writeFileSync('build.marker','1')"`,
+      },
+    }),
+  });
+  writeFile({
+    file: path.join(dir, "src/common/index.ts"),
+    content: `import { definePluginMetadata } from "@checkstack/common";
+export const pluginMetadata = definePluginMetadata({ pluginId: "${pluginId}", title: "Pack single" });
+`,
+  });
+  writeFile({
+    file: path.join(dir, "src/backend/index.ts"),
+    content: `import { createBackendPlugin } from "@checkstack/backend-api";
+import { pluginMetadata } from "../common";
+export default createBackendPlugin({ metadata: pluginMetadata, register() {} });
+`,
+  });
+  writeFile({
+    file: path.join(dir, "src/frontend/index.tsx"),
+    content: `import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { pluginMetadata } from "../common";
+export default createFrontendPlugin({ metadata: pluginMetadata });
+`,
+  });
+}
+
+async function tarballEntries({ tarball }: { tarball: string }): Promise<string[]> {
+  const entries: string[] = [];
+  const { list } = await import("tar");
+  await list({ file: tarball, onReadEntry: (entry) => entries.push(entry.path) });
+  return entries;
+}
+
+describe("plugin-pack: single-package plugin", () => {
+  it("runs checks, builds the frontend remote and packs ONE tarball into .checkstack/pack", async () => {
+    const root = newRoot();
+    const pkg = path.join(root, "pkg");
+    writeSinglePackage({ dir: pkg });
+
+    const { result, errors } = await quietly({
+      run: () => runPluginPack(["--cwd", pkg]),
+    });
+    expect(result, errors).toBe(0);
+
+    for (const marker of ["typecheck", "lint", "build"]) {
+      expect(fs.existsSync(path.join(pkg, `${marker}.marker`)), marker).toBe(true);
+    }
+
+    const out = path.join(pkg, SINGLE_PACKAGE_PACK_DIR);
+    const tarballs = fs.readdirSync(out).filter((file) => file.endsWith(".tgz"));
+    expect(tarballs).toHaveLength(1);
+    const entries = await tarballEntries({ tarball: path.join(out, tarballs[0]!) });
+    for (const expected of [
+      "package/package.json",
+      "package/src/common/index.ts",
+      "package/src/backend/index.ts",
+      "package/src/frontend/index.tsx",
+      "package/dist/mf-manifest.json",
+    ]) {
+      expect(entries, expected).toContain(expected);
+    }
+    // The pack output is not shipped inside the tarball it produced.
+    expect(entries.some((entry) => entry.includes(".checkstack"))).toBe(false);
+  });
+
+  it("writes the plugin id from the code into the packed manifest", async () => {
+    const root = newRoot();
+    const pkg = path.join(root, "pkg");
+    writeSinglePackage({ dir: pkg });
+    const out = path.join(root, "out");
+    const { result } = await quietly({
+      run: () => runPluginPack(["--cwd", pkg, "--out-dir", out, "--skip-checks"]),
+    });
+    expect(result).toBe(0);
+    const tarball = fs.readdirSync(out).find((file) => file.endsWith(".tgz"))!;
+    expect(
+      (await packedManifest({ tarball: path.join(out, tarball) })).checkstack.pluginId,
+    ).toBe("packsingle");
+  });
+
+  it("refuses --bundle, which is for the three-package form", async () => {
+    const root = newRoot();
+    const pkg = path.join(root, "pkg");
+    writeSinglePackage({ dir: pkg });
+    const { result, errors } = await quietly({
+      run: () => runPluginPack(["--bundle", "--cwd", pkg, "--skip-checks"]),
+    });
+    expect(result).toBe(1);
+    expect(errors).toContain("--bundle");
+  });
+
+  it("refuses an --out-dir inside a shipped directory", async () => {
+    const root = newRoot();
+    const pkg = path.join(root, "pkg");
+    writeSinglePackage({ dir: pkg });
+    const { result, errors } = await quietly({
+      run: () =>
+        runPluginPack(["--cwd", pkg, "--out-dir", path.join(pkg, "dist"), "--skip-checks"]),
+    });
+    expect(result).toBe(1);
+    expect(errors).toContain("--out-dir");
+  });
+
+  it("refuses to pack when a part breaks the layering", async () => {
+    const root = newRoot();
+    const pkg = path.join(root, "pkg");
+    writeSinglePackage({ dir: pkg });
+    writeFile({
+      file: path.join(pkg, "src/frontend/leak.ts"),
+      content: 'export { default } from "../backend";\n',
+    });
+    const { result, errors } = await quietly({
+      run: () => runPluginPack(["--cwd", pkg, "--skip-checks"]),
+    });
+    expect(result).toBe(1);
+    expect(errors).toContain("[layering]");
+  });
+});
+
+describe("outDirIsShipped", () => {
+  it("is true for src, dist and drizzle (and below), false otherwise", () => {
+    const cwd = "/plugin";
+    expect(outDirIsShipped({ cwd, outDir: "/plugin/dist" })).toBe(true);
+    expect(outDirIsShipped({ cwd, outDir: "/plugin/src/out" })).toBe(true);
+    expect(outDirIsShipped({ cwd, outDir: "/plugin/drizzle" })).toBe(true);
+    expect(outDirIsShipped({ cwd, outDir: "/plugin/.checkstack/pack" })).toBe(false);
+    expect(outDirIsShipped({ cwd, outDir: "/elsewhere" })).toBe(false);
   });
 });

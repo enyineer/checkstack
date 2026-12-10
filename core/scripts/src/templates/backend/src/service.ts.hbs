@@ -6,7 +6,7 @@ import { {{pluginNameCamel}}Items } from "./schema";
 import type {
   Create{{pluginNamePascal}}Item,
   Update{{pluginNamePascal}}Item,
-} from "{{scoped pluginBaseName}}-common";
+} from "{{commonImport}}";
 
 export class {{pluginNamePascal}}Service {
   constructor(private readonly database: SafeDatabase<typeof schema>) {}

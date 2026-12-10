@@ -1,0 +1,61 @@
+{
+  "name": "{{scoped pluginName}}",
+  "version": "0.0.1",
+  "description": "{{pluginDescription}}",
+  "author": "Checkstack contributors",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "exports": {
+    "./common": { "import": "./src/common/index.ts" },
+    "./backend": { "import": "./src/backend/index.ts" },
+    "./frontend": { "import": "./src/frontend/index.tsx" }
+  },
+  "files": ["src", "dist", "drizzle"],
+  "checkstack": {
+    "type": "plugin"
+  },
+  "scripts": {
+    "dev": "checkstack-dev",
+    "build": "vite build --configLoader runner",
+    "pack": "checkstack-scripts plugin-pack",
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "generate": "checkstack-migrate-generate",
+    "test": "bun test src/common src/backend && cd src/frontend && bun test",
+    "test:e2e": "bunx playwright test"
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/ui": "workspace:*",
+    "@orpc/contract": "^1.13.2",
+    "@orpc/server": "^1.13.2",
+    "@tanstack/react-query": "^5.100.14",
+    "drizzle-orm": "^0.45.1",
+    "lucide-react": "^0.469.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router": "^8.5.1",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@checkstack/backend": "workspace:*",
+    "@checkstack/dev-server": "workspace:*",
+    "@checkstack/drizzle-helper": "workspace:*",
+    "@checkstack/frontend": "workspace:*",
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/test-utils-frontend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@module-federation/vite": "1.16.15",
+    "@playwright/test": "^1.49.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.2",
+    "drizzle-kit": "^0.28.1",
+    "typescript": "^5.7.2",
+    "vite": "^8.0.16"
+  }
+}

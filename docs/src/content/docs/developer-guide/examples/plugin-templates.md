@@ -157,6 +157,22 @@ instead.
 
 ---
 
+## Single-package layout
+
+`create-checkstack-plugin` (and `bun run create --single`) renders the same
+common, backend and frontend templates into ONE package, under
+`src/common`, `src/backend` and `src/frontend`. Only the imports between the
+parts differ: the backend and the frontend import the contract with a relative
+path instead of a package name.
+
+```ts
+// src/backend/router.ts (single package)
+import { widgetContract } from "../common";
+
+// src/backend/router.ts (three packages)
+import { widgetContract } from "@acme/widget-common";
+```
+
 ## See Also
 
 - [Backend Plugin Guide](/checkstack/developer-guide/backend/plugins/)

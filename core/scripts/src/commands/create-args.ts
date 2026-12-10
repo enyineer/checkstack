@@ -13,6 +13,8 @@ export const createArgsSchema = z.object({
   kind: z.enum(KINDS).optional(),
   location: z.enum(LOCATIONS).optional(),
   description: z.string().optional(),
+  /** Scaffold the whole plugin as ONE package (`checkstack.type: "plugin"`). */
+  single: z.boolean(),
   yes: z.boolean(),
   help: z.boolean(),
 });
@@ -31,6 +33,7 @@ export function parseCreateArgs({ argv }: { argv: string[] }): CreateArgs {
       kind: { type: "string" },
       location: { type: "string" },
       description: { type: "string" },
+      single: { type: "boolean", default: false },
       yes: { type: "boolean", short: "y", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -45,6 +48,7 @@ export function parseCreateArgs({ argv }: { argv: string[] }): CreateArgs {
     kind: values.kind,
     location: values.location,
     description: values.description,
+    single: values.single,
     yes: values.yes,
     help: values.help,
   });
@@ -53,6 +57,11 @@ export function parseCreateArgs({ argv }: { argv: string[] }): CreateArgs {
       parsed.error.issues
         .map((issue) => `--${issue.path.join(".")}: ${issue.message}`)
         .join("; "),
+    );
+  }
+  if (parsed.data.single && parsed.data.kind !== undefined && parsed.data.kind !== "full") {
+    throw new Error(
+      `--single scaffolds a whole plugin as one package; it cannot be combined with --kind ${parsed.data.kind}.`,
     );
   }
   const { name } = parsed.data;
@@ -75,11 +84,15 @@ export function typesForKind({ kind }: { kind: CreateArgs["kind"] }): PackageTyp
 
 export const CREATE_HELP = `Usage: bun run create [name] [options]
 
-Scaffold a plugin (common + backend + frontend) or a single package in this
-monorepo. Missing values are prompted for unless --yes is given.
+Scaffold a plugin (common + backend + frontend) or one package in this
+monorepo. A whole plugin is three packages (widget-common, widget-backend,
+widget-frontend) unless --single asks for ONE package with all three parts.
+Missing values are prompted for unless --yes is given.
 
 Options:
   --kind <kind>          full (default), backend, frontend, common, node, react
+  --single               Scaffold the whole plugin as ONE package
+                         (checkstack.type "plugin", src/{common,backend,frontend})
   --location <dir>       plugins (default) or core
   --description <text>   Package description (default: "<Name> plugin")
   --yes, -y              Accept defaults, never prompt (a name is required)
@@ -87,4 +100,5 @@ Options:
 
 Example:
   bun run create widget --kind full --location plugins --yes
+  bun run create widget --single --yes
 `;

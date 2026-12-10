@@ -5,7 +5,11 @@ import {
   createRecordingProxy as deepProxy,
   type RegistrationRecorder,
 } from "@checkstack/backend-api/recording-proxy";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  PLUGIN_PART_SOURCES,
+  backendEntryFile,
+  extractErrorMessage,
+} from "@checkstack/common";
 
 /**
  * Loads every backend plugin in the repo against a RECORDING environment and
@@ -56,12 +60,28 @@ export function listBackendPackages({ root }: { root: string }): string[] {
         checkstack?: { type?: string };
       };
       // `core/backend` is the host itself (importing it starts the server).
-      if (pkg.checkstack?.type === "backend" && entry !== "backend") {
+      if (
+        (pkg.checkstack?.type === "backend" ||
+          pkg.checkstack?.type === "plugin") &&
+        entry !== "backend"
+      ) {
         dirs.push(path.join(groupDir, entry));
       }
     }
   }
   return dirs.toSorted();
+}
+
+/** The source file of a package's backend part: `src/backend/index.ts` for a single-package plugin, `src/index.ts` otherwise. */
+function backendSourceFile({ dir }: { dir: string }): string {
+  const pkgPath = path.join(dir, "package.json");
+  const pkg = existsSync(pkgPath)
+    ? (JSON.parse(readFileSync(pkgPath, "utf8")) as Record<string, unknown>)
+    : {};
+  const type = (pkg.checkstack as { type?: string } | undefined)?.type;
+  return type === "plugin"
+    ? path.join(dir, backendEntryFile({ pkg }) ?? PLUGIN_PART_SOURCES.backend)
+    : path.join(dir, "src", "index.ts");
 }
 
 function definitionIdOf({ arg }: { arg: unknown }): string | undefined {
@@ -106,7 +126,7 @@ export async function captureRegistrations(
     "dirs" in args ? args.dirs : listBackendPackages({ root: args.root });
   for (const dir of dirs) {
     if (process.env.CAPTURE_TRACE) console.error(`loading ${dir}`);
-    const module = (await import(path.join(dir, "src", "index.ts"))) as {
+    const module = (await import(backendSourceFile({ dir }))) as {
       default?: BackendPlugin;
     };
     const plugin = module.default;

@@ -67,11 +67,12 @@ in well under a second for a single plugin, so the loop stays tight.
 
 Working inside the Checkstack monorepo instead? Run
 `bun run create <name> --kind full --location plugins --yes` to scaffold the
-same trio into `plugins/`. This section covers the standalone bootstrapper.
+three-package form into `plugins/`, or add `--single` for one package. This
+section covers the standalone bootstrapper.
 
-Use `create-checkstack-plugin` to scaffold a complete standalone workspace
-(a `common` contract package, a `backend` implementing it, and a `frontend`
-consuming it) in one command:
+Use `create-checkstack-plugin` to scaffold a complete standalone workspace in
+one command. The plugin is ONE package with a `common` contract part, a
+`backend` implementing it and a `frontend` consuming it:
 
 ```bash
 bunx create-checkstack-plugin@latest widget
@@ -82,12 +83,30 @@ bun create checkstack-plugin@latest widget
 Always pin `@latest`. Bun caches the package per `name@version` and may serve a
 stale copy otherwise - see [Keep the tooling current](#keep-the-tooling-current).
 
-You will be prompted for an npm scope (e.g. `acme` for `@acme/widget-*`).
+You will be prompted for an npm scope (e.g. `acme` for `@acme/widget`).
 To accept defaults without prompts, pass `--yes`:
 
 ```bash
 bunx create-checkstack-plugin@latest widget --scope acme --yes
 ```
+
+The result is one package under `packages/widget`:
+
+```text
+widget/
+  package.json               # root workspace: dev, pack, lint, typecheck
+  packages/widget/
+    package.json             # checkstack.type "plugin"; exports ./common ./backend ./frontend
+    src/common/              # contract, schemas, access rules, plugin metadata
+    src/backend/             # router, service, Drizzle schema, tests
+    src/frontend/            # list page, plugin entry, tests
+    drizzle/                 # migrations (bun run generate adds the next one)
+```
+
+From the root, `bun run dev` boots the plugin with hot reload for the backend
+and the frontend, and `bun run pack` writes ONE tarball you upload in the
+Plugin Manager. Pass `--packages` to scaffold the three-package form
+(`widget-common`, `widget-backend`, `widget-frontend`) instead.
 
 The scaffolder resolves the concrete published `@checkstack/*` versions from
 the registry at scaffold time (each package independently - they are 0.x and
@@ -95,7 +114,8 @@ not lockstepped) and writes them as caret ranges in the generated
 `package.json` files. It then runs `git init` in the new directory.
 
 The generated root `eslint.config.mjs` also applies `checkstack.configs.recommended`
-from `@checkstack/eslint-plugin` (a root dev dependency) to the frontend package,
+from `@checkstack/eslint-plugin` (a root dev dependency) to the frontend part
+(`src/frontend`, or the frontend package in the three-package form),
 so `bun run lint` flags Tailwind classes that break the Porcelain look. See
 [Plugin templates](/checkstack/developer-guide/examples/plugin-templates/#generated-lint-config).
 

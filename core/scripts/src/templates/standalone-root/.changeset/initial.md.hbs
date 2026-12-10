@@ -1,7 +1,11 @@
 ---
+{{#if singlePackage}}
+"{{scoped pluginBaseName}}": patch
+{{else}}
 "{{scoped pluginBaseName}}-common": patch
 "{{scoped pluginBaseName}}-backend": patch
 "{{scoped pluginBaseName}}-frontend": patch
+{{/if}}
 ---
 
 Initial release of the {{pluginNamePascal}} plugin.

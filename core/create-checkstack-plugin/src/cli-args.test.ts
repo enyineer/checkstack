@@ -11,6 +11,11 @@ describe("parseCliArgs", () => {
     expect(args.scope).toBeUndefined();
   });
 
+  it("scaffolds ONE package by default and the three-package form with --packages", () => {
+    expect(parseCliArgs({ argv: [] }).layout).toBe("single");
+    expect(parseCliArgs({ argv: ["w", "--packages"] }).layout).toBe("packages");
+  });
+
   it("captures the positional target dir", () => {
     expect(parseCliArgs({ argv: ["my-widget"] }).targetDir).toBe("my-widget");
   });

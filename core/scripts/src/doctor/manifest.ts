@@ -7,24 +7,63 @@
  * code's id into the packed manifest, and when the source declares one it MUST
  * equal the code's.
  */
+import path from "node:path";
 import {
+  PLUGIN_PARTS,
+  PLUGIN_PART_EXPORTS,
+  PLUGIN_PART_SOURCES,
+  exportTarget,
   installPackageMetadataSchema,
-  type PluginPackageType,
+  type PluginPart,
 } from "@checkstack/common";
 
-export type ManifestCheck = "manifest" | "metadata" | "plugin-id";
+export type ManifestCheck = "manifest" | "metadata" | "plugin-id" | "layering";
 
 export interface ManifestFinding {
   check: ManifestCheck;
   message: string;
 }
 
-/** The source file a package type loads as its entry point. */
-export const ENTRY_POINT_BY_TYPE: Record<PluginPackageType, string> = {
+/** The source file a package of the three-package form loads as its entry point. */
+export const ENTRY_POINT_BY_TYPE: Record<PluginPart, string> = {
   common: "src/index.ts",
   backend: "src/index.ts",
   frontend: "src/index.tsx",
 };
+
+/**
+ * The source file of each part of a single-package plugin: what its
+ * `exports` map declares (`./common`, `./backend`, `./frontend`), falling
+ * back to the conventional `src/<part>/index.ts(x)`. Paths are relative to the
+ * package, without a leading `./`.
+ */
+export function pluginPartEntries({
+  pkg,
+}: {
+  pkg: Record<string, unknown>;
+}): Record<PluginPart, string> {
+  const entry = (part: PluginPart): string =>
+    (
+      exportTarget({ exports: pkg.exports, subpath: PLUGIN_PART_EXPORTS[part] }) ??
+      PLUGIN_PART_SOURCES[part]
+    ).replace(/^\.\//, "");
+  return {
+    common: entry("common"),
+    backend: entry("backend"),
+    frontend: entry("frontend"),
+  };
+}
+
+/** The directory a single-package plugin part keeps its modules in. */
+export function pluginPartDir({
+  pkg,
+  part,
+}: {
+  pkg: Record<string, unknown>;
+  part: PluginPart;
+}): string {
+  return path.dirname(pluginPartEntries({ pkg })[part]);
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -82,23 +121,27 @@ export function auditManifest({
   const raw = pkg as Record<string, unknown>;
   const type = manifest.checkstack.type;
 
-  const entry = declaredEntryPoint({ pkg: raw });
-  if (!entry) {
-    findings.push({
-      check: "manifest",
-      message: `package.json declares no entry point. Add \`"main": "${ENTRY_POINT_BY_TYPE[type]}"\` and an \`exports["."]\` entry.`,
-    });
-  } else if (!fileExists(entry.replace(/^\.\//, ""))) {
-    findings.push({
-      check: "manifest",
-      message: `The entry point \`${entry}\` does not exist.`,
-    });
-  }
-  if (!fileExists(ENTRY_POINT_BY_TYPE[type])) {
-    findings.push({
-      check: "manifest",
-      message: `A ${type} plugin needs \`${ENTRY_POINT_BY_TYPE[type]}\` (the module the host loads).`,
-    });
+  if (type === "plugin") {
+    findings.push(...auditSinglePackage({ raw, fileExists }));
+  } else {
+    const entry = declaredEntryPoint({ pkg: raw });
+    if (!entry) {
+      findings.push({
+        check: "manifest",
+        message: `package.json declares no entry point. Add \`"main": "${ENTRY_POINT_BY_TYPE[type]}"\` and an \`exports["."]\` entry.`,
+      });
+    } else if (!fileExists(entry.replace(/^\.\//, ""))) {
+      findings.push({
+        check: "manifest",
+        message: `The entry point \`${entry}\` does not exist.`,
+      });
+    }
+    if (!fileExists(ENTRY_POINT_BY_TYPE[type])) {
+      findings.push({
+        check: "manifest",
+        message: `A ${type} plugin needs \`${ENTRY_POINT_BY_TYPE[type]}\` (the module the host loads).`,
+      });
+    }
   }
 
   if (knownPackages) {
@@ -110,6 +153,48 @@ export function auditManifest({
         });
       }
     }
+  }
+  return findings;
+}
+
+/**
+ * The single-package checks: the three `exports` entry points exist, and the
+ * packed tarball ships the built frontend remote (`dist`), the sources the
+ * backend runs from and the migrations.
+ */
+function auditSinglePackage({
+  raw,
+  fileExists,
+}: {
+  raw: Record<string, unknown>;
+  fileExists: (relativePath: string) => boolean;
+}): ManifestFinding[] {
+  const findings: ManifestFinding[] = [];
+  const entries = pluginPartEntries({ pkg: raw });
+  for (const part of PLUGIN_PARTS) {
+    if (!fileExists(entries[part])) {
+      findings.push({
+        check: "manifest",
+        message: `The ${part} entry point \`${entries[part]}\` (exports \`${PLUGIN_PART_EXPORTS[part]}\`) does not exist.`,
+      });
+    }
+  }
+  const files = Array.isArray(raw.files) ? raw.files : undefined;
+  const shipped = ["src", "dist", ...(fileExists("drizzle") ? ["drizzle"] : [])];
+  const missing = shipped.filter((entry) => !files?.includes(entry));
+  if (missing.length > 0) {
+    findings.push({
+      check: "manifest",
+      message: `package.json \`files\` must list ${shipped.map((entry) => `\`${entry}\``).join(", ")} so the packed plugin carries its sources, its built frontend remote and its migrations (missing: ${missing.join(", ")}).`,
+    });
+  }
+  const scripts = (raw.scripts ?? {}) as Record<string, unknown>;
+  if (typeof scripts.build !== "string") {
+    findings.push({
+      check: "manifest",
+      message:
+        "package.json needs a `build` script that builds the frontend remote (`vite build`), which `plugin-pack` runs before packing.",
+    });
   }
   return findings;
 }

@@ -220,13 +220,14 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       // siblings stay workspace:* (resolved from the local Bun workspace).
       const resolveVersion = createNpmViewResolver({
         registry: registryUrl,
-        localSiblings: localSiblingNames({ baseName: BASE_NAME, packageScope: PACKAGE_SCOPE }),
+        localSiblings: localSiblingNames({ baseName: BASE_NAME, packageScope: PACKAGE_SCOPE, layout: "packages" }),
       });
       await scaffoldStandaloneWorkspace({
         rootDir: workspaceDir,
         baseName: BASE_NAME,
         description: "Widget e2e plugin",
         packageScope: PACKAGE_SCOPE,
+        layout: "packages",
         resolveVersion,
       });
 
@@ -279,7 +280,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       // Every @checkstack/* dep must be a concrete (caret) version, never
       // workspace:* — install rejects workspace ranges. Only the local trio
       // siblings keep workspace:* (they resolve from the local workspace).
-      const siblings = localSiblingNames({ baseName: BASE_NAME, packageScope: PACKAGE_SCOPE });
+      const siblings = localSiblingNames({ baseName: BASE_NAME, packageScope: PACKAGE_SCOPE, layout: "packages" });
       for (const type of ["common", "backend", "frontend"]) {
         const pkg = JSON.parse(
           fs.readFileSync(

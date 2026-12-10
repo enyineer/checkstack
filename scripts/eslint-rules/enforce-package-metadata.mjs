@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const validatedPackages = new Set();
-const VALID_TYPES = ["backend", "frontend", "common", "tooling"];
+const VALID_TYPES = ["backend", "frontend", "common", "plugin", "tooling"];
 
 const findPackageJson = (filePath) => {
   let currentDir = path.dirname(filePath);

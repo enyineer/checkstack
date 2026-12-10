@@ -101,6 +101,88 @@ function commonFiles({
   };
 }
 
+describe("doctor: single-package plugin", () => {
+  const singleManifest = JSON.stringify({
+    name: "fixture-single",
+    version: "0.0.1",
+    description: "Fixture plugin",
+    author: "Tests",
+    license: "MIT",
+    exports: {
+      "./common": { import: "./src/common/index.ts" },
+      "./backend": { import: "./src/backend/index.ts" },
+      "./frontend": { import: "./src/frontend/index.tsx" },
+    },
+    files: ["src", "dist"],
+    scripts: { build: "vite build" },
+    checkstack: { type: "plugin" },
+  });
+
+  const backendIndex = `
+import { createBackendPlugin } from "@checkstack/backend-api";
+import { pluginMetadata } from "../common";
+export default createBackendPlugin({ metadata: pluginMetadata, register() {} });
+`;
+  const frontendIndex = `
+import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { pluginMetadata } from "../common";
+export default createFrontendPlugin({ metadata: pluginMetadata });
+`;
+
+  function singleFiles(extra: Record<string, string> = {}): Record<string, string> {
+    return {
+      "package.json": singleManifest,
+      "src/common/plugin-metadata.ts": GOOD_METADATA,
+      "src/common/rpc-contract.ts": GOOD_CONTRACT,
+      "src/common/index.ts":
+        'export * from "./plugin-metadata";\nexport * from "./rpc-contract";\n',
+      "src/backend/index.ts": backendIndex,
+      "src/frontend/index.tsx": frontendIndex,
+      ...extra,
+    };
+  }
+
+  it("audits the three parts of one package and passes a sound plugin", async () => {
+    const dir = newFixture({ name: "single-good" });
+    writeFiles({ dir, files: singleFiles() });
+    const report = await runDoctor({ dir });
+    expect(report.findings).toEqual([]);
+    expect(report.packages.map((pkg) => [pkg.name, pkg.type, pkg.single])).toEqual([
+      ["fixture-single", "common", true],
+      ["fixture-single", "backend", true],
+      ["fixture-single", "frontend", true],
+    ]);
+    expect(formatReport({ report })).toContain(
+      "Checked 1 package(s): fixture-single (plugin: common, backend, frontend)",
+    );
+  });
+
+  it("reports a layering violation across parts", async () => {
+    const dir = newFixture({ name: "single-layering" });
+    writeFiles({
+      dir,
+      files: singleFiles({
+        "src/frontend/api.ts": 'import { x } from "../backend";\nexport { x };\n',
+      }),
+    });
+    const report = await runDoctor({ dir });
+    expect(report.findings.map((f) => f.check)).toContain("layering");
+    expect(formatReport({ report })).toContain("[layering]");
+  });
+
+  it("reports a missing entry point once, against the package", async () => {
+    const dir = newFixture({ name: "single-missing" });
+    const files = singleFiles();
+    delete files["src/frontend/index.tsx"];
+    writeFiles({ dir, files });
+    const report = await runDoctor({ dir });
+    const manifestFindings = report.findings.filter((f) => f.check === "manifest");
+    expect(
+      manifestFindings.filter((f) => f.message.includes("frontend entry point")),
+    ).toHaveLength(1);
+  });
+});
+
 describe("doctor", () => {
   it("passes a plugin whose contract, metadata and manifest are sound", async () => {
     const dir = newFixture({ name: "good" });
