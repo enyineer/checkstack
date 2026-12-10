@@ -24,7 +24,6 @@ import {
   Button,
   LoadingSpinner,
   EmptyState,
-  QueryErrorState,
   DataTable,
   useDataTableFilters,
   parsedFacetValue,
@@ -37,6 +36,7 @@ import {
   PageLayout,
   StatusGlyph,
   resolveSystemLabel,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { Plus, Wrench, Trash2, Edit2, CheckCircle2 } from "lucide-react";
 import { MaintenanceEditor } from "../components/MaintenanceEditor";
@@ -483,17 +483,16 @@ const MaintenancesPageContent: React.FC = () => {
         </div>
       )}
 
-      {loading ? (
-        <div className="flex justify-center p-12">
-          <LoadingSpinner />
-        </div>
-      ) : maintenancesQuery.isError ? (
-        <QueryErrorState
-          error={maintenancesQuery.error}
-          onRetry={() => void maintenancesQuery.refetch()}
-          resource="maintenances"
-        />
-      ) : (
+      <QueryBoundary
+        query={{ ...maintenancesQuery, isLoading: loading }}
+        resource="maintenances"
+        loading={
+          <div className="flex justify-center p-12">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        {() => (
         <>
           {canManageAny && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-2">
@@ -649,7 +648,8 @@ const MaintenancesPageContent: React.FC = () => {
             )}
           />
         </>
-      )}
+        )}
+      </QueryBoundary>
 
       <MaintenanceEditor
         presetSystemIds={presetSystemIds}

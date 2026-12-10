@@ -25,7 +25,6 @@ import {
   ListEmptyState,
   LoadingSpinner,
   PageLayout,
-  QueryErrorState,
   RowAction,
   RowActions,
   SloScale,
@@ -33,6 +32,7 @@ import {
   type DataTableColumn,
   HIDDEN_SYSTEM_LABEL,
   resolveSystemLabel,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { Edit2, Plus, Trash2 } from "lucide-react";
 import { SloEditor } from "../components/SloEditor";
@@ -292,17 +292,16 @@ const SlosPageContent: React.FC = () => {
           </Button>
         </div>
       )}
-      {loading ? (
-        <div className="flex justify-center p-12">
-          <LoadingSpinner />
-        </div>
-      ) : objectivesQuery.isError ? (
-        <QueryErrorState
-          error={objectivesQuery.error}
-          onRetry={() => void objectivesQuery.refetch()}
-          resource="SLOs"
-        />
-      ) : (
+      <QueryBoundary
+        query={{ ...objectivesQuery, isLoading: loading }}
+        resource="SLOs"
+        loading={
+          <div className="flex justify-center p-12">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        {() => (
         <DataTable
           data={rows}
           columns={columns}
@@ -351,7 +350,8 @@ const SlosPageContent: React.FC = () => {
             </div>
           )}
         />
-      )}
+        )}
+      </QueryBoundary>
 
       {objectives.length > 0 && <MilestoneFeed />}
 
