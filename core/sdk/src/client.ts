@@ -149,7 +149,7 @@ export interface CheckstackClient {
      */
     searchEndpoints: InferClient<typeof ApiDocsApi>["searchEndpoints"];
   };
-  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createPersonalAccessToken" | "createSession" | "createTeam" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getRegistrationSchema" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isTeamManager" | "listAccessibleObjectIds" | "listMyAccessibleResources" | "listMySessions" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserSessions" | "myAccessibleTypes" | "myManageableTypes" | "previewRoleChange" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
+  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createPersonalAccessToken" | "createSession" | "createTeam" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isTeamManager" | "listAccessibleObjectIds" | "listMyAccessibleResources" | "listMySessions" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserSessions" | "myAccessibleTypes" | "myManageableTypes" | "previewRoleChange" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
     /**
      * Make a user a manager of a team.
      * Side effects: Adds the user as a team manager, who can then manage the team's membership.
@@ -303,7 +303,7 @@ export interface CheckstackClient {
      */
     getMcpConnectionInfo: InferClient<typeof AuthApi>["getMcpConnectionInfo"];
     /**
-     * Get the OAuth and MCP server settings: whether the MCP server is enabled, dynamic client registration and its rate limit.
+     * Get the OAuth and MCP server settings: whether the MCP server is enabled, dynamic client registration and its rate limit, the write-tool cap and the token lifetimes.
      */
     getMcpOAuthSettings: InferClient<typeof AuthApi>["getMcpOAuthSettings"];
     /**
@@ -335,9 +335,9 @@ export interface CheckstackClient {
      */
     getOwnStrategyConfig: InferClient<typeof AuthApi>["getOwnStrategyConfig"];
     /**
-     * Get the JSON schema describing the registration settings that can be set with auth.setRegistrationStatus.
+     * Get the platform registration settings, for example whether new users may sign up.
      */
-    getRegistrationSchema: InferClient<typeof AuthApi>["getRegistrationSchema"];
+    getRegistrationSettings: InferClient<typeof AuthApi>["getRegistrationSettings"];
     /**
      * Report whether self-registration is currently allowed (public, used by the login page).
      */
@@ -531,8 +531,8 @@ export interface CheckstackClient {
      */
     setCreateGrant: InferClient<typeof AuthApi>["setCreateGrant"];
     /**
-     * Change the MCP server's OAuth settings.
-     * Side effects: Stores the settings (enabled flag, dynamic client registration, rate limit, write-tool cap, token lifetimes) and reloads the authentication stack.
+     * Change the OAuth and MCP server settings and reload authentication to apply them (for example enable the MCP server or cap the write tools).
+     * Side effects: Writes data.
      */
     setMcpOAuthSettings: InferClient<typeof AuthApi>["setMcpOAuthSettings"];
     /**
@@ -546,8 +546,8 @@ export interface CheckstackClient {
      */
     setOwner: InferClient<typeof AuthApi>["setOwner"];
     /**
-     * Allow or forbid self-registration.
-     * Side effects: Stores the setting and reloads the authentication stack.
+     * Change the platform registration settings, for example whether new users may sign up.
+     * Side effects: Writes data.
      */
     setRegistrationStatus: InferClient<typeof AuthApi>["setRegistrationStatus"];
     /**
@@ -1441,7 +1441,7 @@ export interface CheckstackClient {
      */
     updateMaintenance: InferClient<typeof MaintenanceApi>["updateMaintenance"];
   };
-  notification: Omit<InferClient<typeof NotificationApi>, "confirmChatLink" | "deleteNotification" | "deleteNotificationThread" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getGroups" | "getMyDeliverySchedule" | "getMySubscriptionStatus" | "getNotificationThreads" | "getNotifications" | "getRetentionSchema" | "getRetentionSettings" | "getSubscriptions" | "getUnreadCount" | "getUserDeliveryChannels" | "listMyChatAccounts" | "listNotificationResources" | "listNotificationTargets" | "listSubscriptionSpecs" | "markAsRead" | "notifyForSubscription" | "registerNotificationTarget" | "registerSubscriptionSpec" | "removeNotificationResource" | "resolveSubscriptionInheritance" | "sendRawEmail" | "sendTestNotification" | "sendTransactional" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setUserDeliveryPreference" | "subscribe" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "unsubscribe" | "updateDeliveryStrategy" | "upsertNotificationResource" | "upsertNotificationResources"> & {
+  notification: Omit<InferClient<typeof NotificationApi>, "confirmChatLink" | "deleteNotification" | "deleteNotificationThread" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getGroups" | "getMyDeliverySchedule" | "getMySubscriptionStatus" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getSubscriptions" | "getUnreadCount" | "getUserDeliveryChannels" | "listMyChatAccounts" | "listNotificationResources" | "listNotificationTargets" | "listSubscriptionSpecs" | "markAsRead" | "notifyForSubscription" | "registerNotificationTarget" | "registerSubscriptionSpec" | "removeNotificationResource" | "resolveSubscriptionInheritance" | "sendRawEmail" | "sendTestNotification" | "sendTransactional" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setUserDeliveryPreference" | "subscribe" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "unsubscribe" | "updateDeliveryStrategy" | "upsertNotificationResource" | "upsertNotificationResources"> & {
     /**
      * Bind a chat account to the signed-in user from a link request.
      * Side effects: Links the chat identity to the caller so notifications and chat commands reach them.
@@ -1494,10 +1494,6 @@ export interface CheckstackClient {
      * List the current user's in-app notifications, newest first, with optional unread-only filtering and paging.
      */
     getNotifications: InferClient<typeof NotificationApi>["getNotifications"];
-    /**
-     * Get the form schema describing the notification retention settings.
-     */
-    getRetentionSchema: InferClient<typeof NotificationApi>["getRetentionSchema"];
     /**
      * Get how long notifications are retained before cleanup.
      */
@@ -1585,7 +1581,7 @@ export interface CheckstackClient {
      */
     setNotificationResourceParents: InferClient<typeof NotificationApi>["setNotificationResourceParents"];
     /**
-     * Change the notification retention settings.
+     * Change the notification retention settings (whether old notifications are cleaned up and after how many days).
      * Side effects: Writes data.
      */
     setRetentionSettings: InferClient<typeof NotificationApi>["setRetentionSettings"];

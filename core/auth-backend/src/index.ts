@@ -32,6 +32,8 @@ import {
   apiTokensSettingsPage,
   profileSettingsPage,
   signInSettingsPage,
+  mcpOAuthSettings,
+  registrationSettings,
 } from "@checkstack/auth-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
@@ -59,14 +61,6 @@ import { createAuthCache, type AuthCache } from "./auth-cache";
 import {
   strategyMetaConfig,
 } from "./meta-config";
-import {
-  PLATFORM_REGISTRATION_CONFIG_ID,
-  platformRegistrationVersioned,
-} from "./platform-registration-config";
-import {
-  MCP_OAUTH_CONFIG_ID,
-  mcpOAuthVersioned,
-} from "./mcp-oauth-config";
 import {
   narrowedPrincipalFromSession,
   introspectOpaqueToken,
@@ -457,6 +451,7 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         auth: coreServices.auth,
         config: coreServices.config,
+        settings: coreServices.settings,
         resourceResolverRegistry: coreServices.resourceResolverRegistry,
         cacheManager: coreServices.cacheManager,
         contractRegistry: coreServices.contractRegistry,
@@ -468,6 +463,7 @@ export default createBackendPlugin({
         logger,
         auth: _auth,
         config,
+        settings,
         resourceResolverRegistry,
         cacheManager,
         contractRegistry,
@@ -571,14 +567,13 @@ export default createBackendPlugin({
           const credentialMetaConfig = credentialStrategy
             ? await config.get({ id: "credential.meta", config: strategyMetaConfig })
             : undefined;
-          const platformRegistrationConfig = await config.get({ id: PLATFORM_REGISTRATION_CONFIG_ID, config: platformRegistrationVersioned });
-          const mcpOAuthConfig = await config.get({ id: MCP_OAUTH_CONFIG_ID, config: mcpOAuthVersioned });
+          const platformRegistrationConfig = await settings.get(registrationSettings);
+          const mcpOAuthConfig = await settings.get(mcpOAuthSettings);
           return {
             strategySettings,
             // Default to true on fresh installs (no meta config)
             credentialEnabled: credentialMetaConfig?.enabled ?? true,
-            registrationAllowed:
-              platformRegistrationConfig?.allowRegistration ?? true,
+            registrationAllowed: platformRegistrationConfig.allowRegistration,
             mcpOAuthConfig,
           };
         };
@@ -590,8 +585,7 @@ export default createBackendPlugin({
 
         /** Live registration flag (never a value closed over at build time). */
         const isRegistrationAllowedLive = async (): Promise<boolean> => {
-          const cfg = await config.get({ id: PLATFORM_REGISTRATION_CONFIG_ID, config: platformRegistrationVersioned });
-          return cfg?.allowRegistration ?? true;
+          return (await settings.get(registrationSettings)).allowRegistration;
         };
 
         const trustedProxyHops = trustedProxyHopsFromEnv();
@@ -726,7 +720,7 @@ export default createBackendPlugin({
           };
 
           // AI platform OAuth AS + MCP server settings (off by default).
-          const mcpEnabled = mcpOAuthConfig?.enabled ?? false;
+          const mcpEnabled = mcpOAuthConfig.enabled;
           mcpOAuthEnabled = mcpEnabled;
 
           // The OAuth AS + MCP plugin. Enabled only when an operator opts in.
@@ -743,14 +737,14 @@ export default createBackendPlugin({
                   buildMcpProviderOptions({
                     baseUrl,
                     allowDynamicClientRegistration:
-                      mcpOAuthConfig?.allowDynamicClientRegistration ?? false,
+                      mcpOAuthConfig.allowDynamicClientRegistration,
                     accessRuleIds: env.pluginManager
                       .getAllAccessRules()
                       .map((rule) => rule.id),
                     hashToken: (token: string) => hashOAuthToken(token),
-                    accessTokenTtlSeconds: mcpOAuthConfig?.accessTokenTtlSeconds,
+                    accessTokenTtlSeconds: mcpOAuthConfig.accessTokenTtlSeconds,
                     refreshTokenTtlSeconds:
-                      mcpOAuthConfig?.refreshTokenTtlSeconds,
+                      mcpOAuthConfig.refreshTokenTtlSeconds,
                   }),
                 ),
               ]
@@ -1005,6 +999,10 @@ export default createBackendPlugin({
             },
           },
         );
+        // The registration and MCP get / update procedures are served by the
+        // platform; a saved change reloads authentication on every pod.
+        env.registerSettings(registrationSettings, { onChange: reloadAuth });
+        env.registerSettings(mcpOAuthSettings, { onChange: reloadAuth });
         rpc.registerRouter(authRouter, authContract);
 
         // 5. Register Better Auth native handler.
@@ -1033,13 +1031,13 @@ export default createBackendPlugin({
             req.method === "POST" &&
             url.pathname.endsWith("/oauth2/register")
           ) {
-            const cfg = await config.get({ id: MCP_OAUTH_CONFIG_ID, config: mcpOAuthVersioned });
+            const cfg = await settings.get(mcpOAuthSettings);
             const ip = clientIpOf(req);
             const result = await checkRateLimit({
               db: database as SafeDatabase<typeof schema>,
               key: `dcr:${ip}`,
-              max: cfg?.dcrRateLimitMax ?? 5,
-              windowSeconds: cfg?.dcrRateLimitWindowSeconds ?? 3600,
+              max: cfg.dcrRateLimitMax,
+              windowSeconds: cfg.dcrRateLimitWindowSeconds,
             });
             if (!result.allowed) {
               return Response.json(
@@ -1380,9 +1378,3 @@ export {
   windowStartFor,
   type RateLimitResult,
 } from "./rate-limit";
-export {
-  mcpOAuthConfigV1,
-  MCP_OAUTH_CONFIG_ID,
-  MCP_OAUTH_CONFIG_VERSION,
-  type McpOAuthConfig,
-} from "./mcp-oauth-config";

@@ -1,9 +1,6 @@
 import { z } from "zod";
-import {
-  type ConfigService,
-  secret,
-  Versioned,
-} from "@checkstack/backend-api";
+import { type SettingsService, secret } from "@checkstack/backend-api";
+import { defineSettings } from "@checkstack/common";
 import { vaultAuthMethodSchema } from "@checkstack/secrets-common";
 
 /**
@@ -29,9 +26,17 @@ export const storedVaultConfigSchema = z.object({
   credential: secret().optional(),
 });
 
-export const vaultConfigVersioned = new Versioned({
+/**
+ * The Vault connection as an INTERNAL settings store (no procedures: the
+ * secrets plugin's `setBackendConfig` writes it through the backend). `default`
+ * is a placeholder: a row that was never saved means "Vault is not configured",
+ * which is why the store reads with `find`, not `get`.
+ */
+export const vaultConfigSettings = defineSettings({
+  id: VAULT_CONFIG_ID,
   version: VAULT_CONFIG_VERSION,
   schema: storedVaultConfigSchema,
+  default: { address: "", mount: "secret", authMethod: "token" },
 });
 
 export type StoredVaultConfig = z.infer<typeof storedVaultConfigSchema>;
@@ -45,15 +50,13 @@ export interface VaultConfigStore {
 }
 
 export function createVaultConfigStore({
-  config,
+  settings,
 }: {
-  config: ConfigService;
+  settings: SettingsService;
 }): VaultConfigStore {
   return {
-    load: () => config.get({ id: VAULT_CONFIG_ID, config: vaultConfigVersioned }),
-    loadRedacted: () =>
-      config.getRedacted({ id: VAULT_CONFIG_ID, config: vaultConfigVersioned }),
-    save: (data) =>
-      config.set({ id: VAULT_CONFIG_ID, config: vaultConfigVersioned, data }),
+    load: () => settings.find(vaultConfigSettings),
+    loadRedacted: () => settings.findRedacted(vaultConfigSettings),
+    save: (data) => settings.set(vaultConfigSettings, data),
   };
 }

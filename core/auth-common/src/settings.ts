@@ -279,7 +279,7 @@ export const signInSettingsPage = defineSettingsPage({
       gate: { anyRule: [authAccess.registration] },
       fields: [{ id: "allow-registration", label: "Allow registration" }],
       order: 1,
-      aiTools: ["auth.getRegistrationSchema", "auth.setRegistrationStatus"],
+      aiTools: ["auth.getRegistrationSettings", "auth.setRegistrationStatus"],
     },
     {
       id: "mcp",

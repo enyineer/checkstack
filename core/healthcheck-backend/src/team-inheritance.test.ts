@@ -205,7 +205,7 @@ function buildRouter({ assigned }: { assigned: string[] }) {
     signalService: { broadcast: mock(() => Promise.resolve()) } as never,
     getEmitHook: () => undefined,
     cache: createStubHealthCheckCache(),
-    configService: {
+    settings: {
       get: mock(async () => undefined),
       set: mock(async () => {}),
     } as never,

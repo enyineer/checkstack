@@ -156,17 +156,17 @@ export default createBackendPlugin({
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
-        config: coreServices.config,
+        settings: coreServices.settings,
       },
       init: async ({ clients,
         logger,
         rpc,
-        config,
+        settings,
         database,
       }) => {
         logger.debug("🔐 Initializing Secrets Backend...");
 
-        const resolvedConfigStore = createBackendConfigStore({ config });
+        const resolvedConfigStore = createBackendConfigStore({ settings });
         configStore = resolvedConfigStore;
         const resolvedPolicyStore = createSecretPolicyStore({ db: database });
 

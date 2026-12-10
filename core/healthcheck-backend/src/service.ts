@@ -11,6 +11,7 @@ import {
   type NotificationPolicy,
   NotificationPolicySchema,
   DEFAULT_NOTIFICATION_POLICY,
+  notificationDefaultsSettings,
   type CollectorConfigEntry,
   type HealthcheckSignalStatuses,
   type RunStats,
@@ -23,13 +24,9 @@ import {
 import { evaluateCollectorAssertionOutcomes } from "./collector-assertions";
 import { notifyLinksChanged } from "./links-changed";
 import { summarizeRuns, type StatRun } from "./run-stats.logic";
-import type { ConfigService } from "@checkstack/backend-api";
+import type { SettingsService } from "@checkstack/backend-api";
 import type { InferClient, ReadScope } from "@checkstack/common";
 import type { CatalogApi, Environment } from "@checkstack/catalog-common";
-import {
-  NOTIFICATION_DEFAULTS_CONFIG_ID,
-  notificationDefaultsConfig,
-} from "./notification-defaults-config";
 import {
   healthCheckConfigurations,
   systemHealthChecks,
@@ -169,7 +166,7 @@ export class HealthCheckService {
      * Kept optional so existing GitOps-only / test constructions don't
      * have to plumb it through.
      */
-    private configService?: ConfigService,
+    private settings?: SettingsService,
     /**
      * Optional — used to resolve human-readable system names when building
      * satellite assignment run-context. When absent (e.g. GitOps-only /
@@ -197,34 +194,16 @@ export class HealthCheckService {
   }
 
   /**
-   * Resolve the platform-wide notification policy defaults. Returns
-   * the compile-time defaults when no `configService` was provided or
-   * nothing has ever been persisted. Stored values are passed through
-   * the schema so missing fields default in.
+   * Resolve the platform-wide notification policy defaults
+   * (`notificationDefaultsSettings`). Returns the compile-time defaults when
+   * no settings service was provided or nothing has ever been saved. The
+   * get / update procedures are served by the platform.
    */
   async getPlatformNotificationDefaults(): Promise<NotificationPolicy> {
-    if (!this.configService) {
+    if (!this.settings) {
       return DEFAULT_NOTIFICATION_POLICY;
     }
-    const stored = await this.configService.get({ id: NOTIFICATION_DEFAULTS_CONFIG_ID, config: notificationDefaultsConfig });
-    return stored ?? DEFAULT_NOTIFICATION_POLICY;
-  }
-
-  /**
-   * Persist platform-wide notification policy defaults. Per-assignment
-   * rows with `notificationPolicy = null` will read the new defaults
-   * on their next evaluation. In-flight auto-incidents are unaffected
-   * (their cooldown is snapshotted per-row at open time).
-   */
-  async setPlatformNotificationDefaults(
-    policy: NotificationPolicy,
-  ): Promise<void> {
-    if (!this.configService) {
-      throw new Error(
-        "ConfigService not configured; cannot persist platform notification defaults",
-      );
-    }
-    await this.configService.set({ id: NOTIFICATION_DEFAULTS_CONFIG_ID, config: notificationDefaultsConfig, data: policy });
+    return this.settings.get(notificationDefaultsSettings);
   }
 
   async createConfiguration(
@@ -1239,7 +1218,7 @@ export class HealthCheckService {
    *   1. Per-assignment override (`systemHealthChecks.notificationPolicy`)
    *      when non-null. Stored as a full policy; missing keys defaulted
    *      via zod parse.
-   *   2. Platform-wide defaults via `ConfigService`.
+   *   2. Platform-wide defaults via `notificationDefaultsSettings`.
    *   3. Compile-time `DEFAULT_NOTIFICATION_POLICY`.
    *
    * The all-or-nothing semantic is intentional: assignment rows are

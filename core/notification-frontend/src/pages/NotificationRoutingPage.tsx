@@ -1,11 +1,9 @@
 import { useState } from "react";
 import {
-  Button,
-  DynamicForm,
   LoadingSpinner,
+  SettingsForm,
   SettingsPageLayout,
   SettingsSection,
-  useInitOnceForKey,
   useToast,
   toastError,
   toastSuccess,
@@ -14,7 +12,10 @@ import {
   usePluginClient,
   useSettingsSectionShown,
 } from "@checkstack/frontend-api";
-import { NotificationApi } from "@checkstack/notification-common";
+import {
+  NotificationApi,
+  retentionSettings,
+} from "@checkstack/notification-common";
 import {
   StrategyCard,
   type DeliveryStrategy,
@@ -100,19 +101,10 @@ function DeliveryChannelsSection() {
 function RetentionSection() {
   const notificationClient = usePluginClient(NotificationApi);
   const toast = useToast();
-  const [value, setValue] = useState<Record<string, unknown>>({
-    retentionDays: 30,
-    enabled: false,
-  });
-  const [valid, setValid] = useState(true);
-  const { data: schema } = notificationClient.getRetentionSchema.useQuery({});
-  // gcTime: 0 so a warm cache cannot race the one-shot seed below.
-  const { data: fetched, isLoading } =
-    notificationClient.getRetentionSettings.useQuery({}, { gcTime: 0 });
-  useInitOnceForKey(
-    fetched,
-    fetched ? "notification-retention-loaded" : null,
-    (settings) => setValue(settings),
+  // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
+  const { data: fetched } = notificationClient.getRetentionSettings.useQuery(
+    {},
+    { gcTime: 0 },
   );
   const save = notificationClient.setRetentionSettings.useMutation({
     onSuccess: () => toastSuccess(toast, "Retention saved"),
@@ -125,26 +117,13 @@ function RetentionSection() {
       title="Retention"
       description="How long notifications are kept before they are deleted."
     >
-      {isLoading || !schema ? (
-        <LoadingSpinner />
-      ) : (
-        <div className="space-y-4">
-          <DynamicForm
-            schema={schema as Record<string, unknown>}
-            value={value}
-            onChange={setValue}
-            onValidChange={setValid}
-          />
-          <Button
-            onClick={() =>
-              save.mutate(value as { enabled: boolean; retentionDays: number })
-            }
-            disabled={save.isPending || !valid}
-          >
-            {save.isPending ? "Saving..." : "Save retention"}
-          </Button>
-        </div>
-      )}
+      <SettingsForm
+        settings={retentionSettings}
+        value={fetched}
+        onSave={(value) => save.mutate(value)}
+        saving={save.isPending}
+        saveLabel="Save retention"
+      />
     </SettingsSection>
   );
 }

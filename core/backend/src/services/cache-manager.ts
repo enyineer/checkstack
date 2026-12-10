@@ -6,22 +6,29 @@ import type {
   ListEntriesResult,
 } from "@checkstack/cache-api";
 import type { CachePluginRegistryImpl } from "./cache-plugin-registry";
-import type { Logger, ConfigService } from "@checkstack/backend-api";
+import {
+  createSettingsService,
+  type Logger,
+  type ConfigService,
+  type SettingsService,
+} from "@checkstack/backend-api";
 import { z } from "zod";
-import { extractErrorMessage, Versioned } from "@checkstack/common";
+import { defineSettings, extractErrorMessage } from "@checkstack/common";
 
 /**
- * Schema for the active cache plugin pointer.
- * Stored in the ConfigService for persistence and multi-instance coordination.
+ * The active cache plugin pointer, with a version for multi-instance
+ * coordination. An INTERNAL settings store: a row that was never saved means
+ * "no backend chosen yet" (the in-memory default), so it is read with `find`.
+ * The id is the PERSISTED config id.
  */
-const activeCachePointerSchema = z.object({
-  activePluginId: z.string(),
-  version: z.number(),
-});
-
-const activeCachePointerConfig = new Versioned({
+const activeCachePointerSettings = defineSettings({
+  id: "cache:active",
   version: 1,
-  schema: activeCachePointerSchema,
+  schema: z.object({
+    activePluginId: z.string(),
+    version: z.number(),
+  }),
+  default: { activePluginId: "memory", version: 0 },
 });
 
 /**
@@ -66,12 +73,15 @@ export class CacheManagerImpl implements CacheManager {
   private configVersion: number = 0;
   private activeProvider: CacheProvider = nullProvider;
   private readonly providerProxy: CacheProvider;
+  /** Typed reads of the pointer over the same config store. */
+  private readonly settings: SettingsService;
 
   constructor(
     private registry: CachePluginRegistryImpl,
     private configService: ConfigService,
     private logger: Logger,
   ) {
+    this.settings = createSettingsService({ config: configService });
     this.providerProxy = this.createProviderProxy();
   }
 
@@ -111,7 +121,7 @@ export class CacheManagerImpl implements CacheManager {
 
   async loadConfiguration(): Promise<void> {
     try {
-      const pointer = await this.configService.get({ id: "cache:active", config: activeCachePointerConfig });
+      const pointer = await this.settings.find(activeCachePointerSettings);
 
       if (pointer) {
         this.activePluginId = pointer.activePluginId;
@@ -214,10 +224,9 @@ export class CacheManagerImpl implements CacheManager {
 
     await this.configService.set({ id: pluginId, config: newPlugin.config, data: config });
 
-    await this.configService.set({
-      id: "cache:active",
-      config: activeCachePointerConfig,
-      data: { activePluginId: pluginId, version: this.configVersion },
+    await this.settings.set(activeCachePointerSettings, {
+      activePluginId: pluginId,
+      version: this.configVersion,
     });
 
     this.logger.info(`✅ Cache backend switched: ${oldPluginId} → ${pluginId}`);

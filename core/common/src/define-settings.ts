@@ -79,6 +79,13 @@ export interface DefineSettingsOptions<
   update?: "merge" | "replace";
   /** Descriptions agents search by; required whenever `access` is set. */
   ai?: { get: string; update: string };
+  /**
+   * Who the READ procedure reaches. `global` (default): callers holding the
+   * read rule globally. `type`: also callers holding ANY team grant of the
+   * rule's resource type, for a read-only platform value a team-scoped
+   * manager's editor needs (the write stays global). See `rlac.md`.
+   */
+  readScope?: "global" | "type";
 }
 
 /** A settings definition. See {@link defineSettings}. */
@@ -133,17 +140,19 @@ function buildGetProcedure<Redacted>({
   description,
   settingsId,
   output,
+  readScope,
 }: {
   access: AccessRule;
   description: string;
   settingsId: string;
   output: z.ZodType<Redacted, Redacted>;
+  readScope: "global" | "type";
 }) {
   return proc({
     userType: "user",
     operationType: "query",
     access: [access],
-    instanceAccess: { by: "global" },
+    instanceAccess: readScope === "type" ? { by: "type" } : { by: "global" },
     settings: { id: settingsId, kind: "get" } as const,
     ai: { effect: "read", description },
   }).output(output);
@@ -186,9 +195,12 @@ export function redactSchema<T extends z.ZodTypeAny>(schema: T): z.ZodTypeAny {
     return redactSchema(schema.unwrap() as z.ZodTypeAny).nullable();
   }
   if (schema instanceof z.ZodDefault) {
-    // A default would re-add a value the stored row may lack; the redacted
-    // shape is for output only, so drop it and keep the field optional.
-    return redactSchema(schema.def.innerType as z.ZodTypeAny).optional();
+    // Keep the default: a read always returns the stored value with the
+    // defaults of fields an older row lacks filled in, so the output field is
+    // required (not optional) for the callers that consume it.
+    return redactSchema(schema.def.innerType as z.ZodTypeAny).default(
+      schema.def.defaultValue as never,
+    );
   }
   if (schema instanceof z.ZodArray) {
     return z.array(redactSchema(schema.element as z.ZodTypeAny));
@@ -280,6 +292,7 @@ export function defineSettings<
         description: ai.get,
         settingsId: id,
         output: redactedSchema,
+        readScope: options.readScope ?? "global",
       }),
       [names.update]: buildUpdateProcedure({
         access: write,

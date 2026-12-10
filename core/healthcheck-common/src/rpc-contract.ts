@@ -4,6 +4,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { projectRunHistoryForModel } from "./ai-projections";
 import { healthCheckAccess, healthCheckResourceTypes } from "./access";
+import { notificationDefaultsSettings } from "./notification-defaults-settings";
 import {
   HealthCheckStrategyDtoSchema,
   CollectorDtoSchema,
@@ -845,49 +846,9 @@ export const healthCheckContract = {
     .input(CreateAndAssignHealthCheckSchema)
     .output(HealthCheckConfigurationSchema),
 
-  /**
-   * Read the platform-wide notification policy defaults. Per-assignment
-   * rows with no override inherit these values; admin tooling reads
-   * them to populate the defaults editor. Compile-time defaults fill
-   * in any unset fields.
-   */
-  getPlatformNotificationDefaults: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get the platform-wide default notification policy that assignments inherit when they carry no override of their own.",
-    },
-    operationType: "query",
-    userType: "authenticated",
-    access: [healthCheckAccess.configuration.read],
-    // Read-only platform default: fetched on every assignment-editor mount, which
-    // team-scoped healthcheck managers reach. Not sensitive (a fallback policy
-    // value), so gate by ANY healthcheck grant (type-scoped read), not the global
-    // rule. NOTE: the WRITE (setPlatformNotificationDefaults) stays `global: true`
-    // on purpose - it rewrites instance-wide defaults for every team, so a single
-    // team grant must NOT authorize it (that would be privilege escalation).
-    instanceAccess: { by: "type" },
-  }).output(NotificationPolicySchema),
-
-  /**
-   * Update the platform-wide notification policy defaults. Per-
-   * assignment rows that inherit (notificationPolicy = null) will pick
-   * up the new values on the next read.
-   */
-  setPlatformNotificationDefaults: proc({
-    ai: {
-      effect: "mutate",
-      description:
-        "Replace the platform-wide default notification policy. This changes the notifications sent for every assignment that inherits the defaults, across all teams.",
-    },
-    operationType: "mutation",
-    userType: "authenticated",
-    access: [healthCheckAccess.configuration.manage],
-    // Global utility: updates platform-wide defaults, not scoped to any config or system instance.
-    instanceAccess: { by: "global" },
-  })
-    .input(NotificationPolicySchema)
-    .output(z.void()),
+  // `getPlatformNotificationDefaults` / `setPlatformNotificationDefaults` come from
+  // `notificationDefaultsSettings` (the read is type-scoped, the write global).
+  ...notificationDefaultsSettings.procedures,
 
   disassociateSystem: proc({
     docs: {

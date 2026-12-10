@@ -101,7 +101,7 @@ function buildRouter(captured: CapturedInsert[]) {
     gitOpsClient: { getProvenance: mock(() => Promise.resolve(null)) } as never,
     getEmitHook: () => undefined,
     cache: passthroughCache,
-    configService: { get: mock(async () => undefined), set: mock(async () => {}) } as never,
+    settings: { get: mock(async () => undefined), set: mock(async () => {}) } as never,
     catalogClient: { getSystem: mock(async () => null) } as never,
     maintenanceClient: {
       hasActiveMaintenance: mock(async () => ({ active: false })),

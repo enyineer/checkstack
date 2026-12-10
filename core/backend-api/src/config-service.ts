@@ -58,6 +58,25 @@ export interface SettingsService {
     def: SettingsStoreDefinition<T>,
   ): Promise<z.infer<T>>;
 
+  /**
+   * The stored value (decrypted, migrated), or `undefined` when the row was
+   * never saved. Use it where "never saved" is meaningful (an active-provider
+   * pointer, a default that depends on the host): `get` hides the difference
+   * behind the definition's `default`. Fields an older row lacks are NOT
+   * filled from the default here; the value is exactly what was stored.
+   */
+  find<T extends z.ZodObject>(
+    def: SettingsStoreDefinition<T>,
+  ): Promise<z.infer<T> | undefined>;
+
+  /**
+   * The stored value with every secret removed, or `undefined` when the row
+   * was never saved (the redacted counterpart of {@link SettingsService.find}).
+   */
+  findRedacted<T extends z.ZodObject>(
+    def: SettingsStoreDefinition<T>,
+  ): Promise<Partial<z.infer<T>> | undefined>;
+
   /** The stored value with every secret removed (what a read procedure returns). */
   getRedacted<T extends z.ZodObject>(
     def: SettingsStoreDefinition<T>,

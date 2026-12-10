@@ -51,11 +51,6 @@ import {
   teardownGroupsForResource,
 } from "./subscription-engine";
 import {
-  retentionConfigV1,
-  retentionConfig,
-  RETENTION_CONFIG_ID,
-} from "./retention-config";
-import {
   createStrategyService,
   type StrategyService,
 } from "./strategy-service";
@@ -675,22 +670,10 @@ export const createNotificationRouter = ({
     ),
 
     // ==========================================================================
-    // ADMIN SETTINGS ENDPOINTS
+    // ADMIN ENDPOINTS
     // Contract meta: userType: "user", accessRules: [notificationAdmin]
+    // The retention settings are served by the platform (`retentionSettings`).
     // ==========================================================================
-
-    getRetentionSchema: os.getRetentionSchema.handler(() => {
-      return toJsonSchema(retentionConfigV1);
-    }),
-
-    getRetentionSettings: os.getRetentionSettings.handler(async () => {
-      const config = await configService.get({ id: RETENTION_CONFIG_ID, config: retentionConfig });
-      return config ?? { enabled: false, retentionDays: 30 };
-    }),
-
-    setRetentionSettings: os.setRetentionSettings.handler(async ({ input }) => {
-      await configService.set({ id: RETENTION_CONFIG_ID, config: retentionConfig, data: input });
-    }),
 
     /**
      * Read-only admin endpoint listing recent per-channel delivery

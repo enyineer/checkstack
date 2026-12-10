@@ -136,7 +136,7 @@ function buildRouter(
     signalService,
     getEmitHook: () => undefined,
     cache: passthroughCache,
-    configService: {
+    settings: {
       get: mock(async () => undefined),
       set: mock(async () => {}),
     } as never,

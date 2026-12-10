@@ -1,12 +1,14 @@
 import { z } from "zod";
+import { defineSettings } from "@checkstack/common";
+import { authAccess } from "./access";
 
 /**
  * Operator-facing help text for each MCP / OAuth Authorization Server setting.
  *
- * Single source of truth: the backend's persisted config schema
- * (`mcpOAuthConfigV1` in auth-backend), the RPC contract schema below, and the
- * admin UI all read these strings, so the help text an admin sees can never
- * drift from the schema that is stored.
+ * Single source of truth: the persisted settings schema
+ * (`mcpOAuthSettings` below), the RPC contract it emits, and the admin UI all
+ * read these strings, so the help text an admin sees can never drift from the
+ * schema that is stored.
  */
 export const MCP_OAUTH_SETTING_DESCRIPTIONS = {
   enabled:
@@ -78,30 +80,81 @@ export const refreshTokenTtlSecondsSchema = z
   .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.refreshTokenTtlSeconds);
 
 /**
- * The AI platform OAuth AS + MCP server settings as exchanged over RPC
- * (`getMcpOAuthSettings` / `setMcpOAuthSettings`). All fields are required on
- * the wire; defaults live in the backend's persisted config schema.
+ * The AI platform OAuth AS + MCP server settings: the persisted shape AND the
+ * wire shape of `getMcpOAuthSettings` / `setMcpOAuthSettings`. Every field has
+ * a default, so a row stored before a field existed still parses and keeps the
+ * previous behavior (token lifetimes were added later with Better Auth's own
+ * defaults, 1h / 30d).
  */
 export const mcpOAuthSettingsSchema = z.object({
-  enabled: z.boolean().describe(MCP_OAUTH_SETTING_DESCRIPTIONS.enabled),
+  enabled: z
+    .boolean()
+    .default(false)
+    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.enabled),
   allowDynamicClientRegistration: z
     .boolean()
+    .default(false)
     .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.allowDynamicClientRegistration),
+  /**
+   * Enforced by a shared-Postgres counter (never in-memory) so the cap holds
+   * across all pods.
+   */
   dcrRateLimitMax: z
     .number()
     .int()
     .positive()
+    .default(5)
     .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitMax),
   dcrRateLimitWindowSeconds: z
     .number()
     .int()
     .positive()
+    .default(3600)
     .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds),
-  writeTools: mcpWriteToolsPolicySchema.describe(
-    MCP_OAUTH_SETTING_DESCRIPTIONS.writeTools,
+  /**
+   * Cap on the tools that change data over MCP. Read by ai-backend's MCP
+   * handler on every list/call (through `getMcpWriteToolsPolicy`), so a change
+   * takes effect on every pod immediately.
+   */
+  writeTools: mcpWriteToolsPolicySchema
+    .default(DEFAULT_MCP_WRITE_TOOLS_POLICY)
+    .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.writeTools),
+  accessTokenTtlSeconds: accessTokenTtlSecondsSchema.default(
+    OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
   ),
-  accessTokenTtlSeconds: accessTokenTtlSecondsSchema,
-  refreshTokenTtlSeconds: refreshTokenTtlSecondsSchema,
+  refreshTokenTtlSeconds: refreshTokenTtlSecondsSchema.default(
+    OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
+  ),
 });
 
 export type McpOAuthSettings = z.infer<typeof mcpOAuthSettingsSchema>;
+
+/** Defaults of {@link mcpOAuthSettingsSchema}: off until an operator opts in. */
+export const DEFAULT_MCP_OAUTH_SETTINGS: McpOAuthSettings = {
+  enabled: false,
+  allowDynamicClientRegistration: false,
+  dcrRateLimitMax: 5,
+  dcrRateLimitWindowSeconds: 3600,
+  writeTools: DEFAULT_MCP_WRITE_TOOLS_POLICY,
+  accessTokenTtlSeconds: OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
+  refreshTokenTtlSeconds: OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
+};
+
+/**
+ * The MCP / OAuth Authorization Server settings. `id` is the PERSISTED config
+ * id of the auth plugin's row; the platform serves the get / update
+ * procedures and reloads authentication when a change is saved.
+ */
+export const mcpOAuthSettings = defineSettings({
+  id: "ai.mcp-oauth",
+  version: 1,
+  schema: mcpOAuthSettingsSchema,
+  default: DEFAULT_MCP_OAUTH_SETTINGS,
+  access: authAccess.strategies,
+  names: { get: "getMcpOAuthSettings", update: "setMcpOAuthSettings" },
+  ai: {
+    get: "Get the OAuth and MCP server settings: whether the MCP server is enabled, dynamic client registration and its rate limit, the write-tool cap and the token lifetimes.",
+    update:
+      "Change the OAuth and MCP server settings and reload authentication to apply them (for example enable the MCP server or cap the write tools). Only the fields you pass change.",
+  },
+});

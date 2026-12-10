@@ -67,6 +67,27 @@ describe("settings service", () => {
     });
   });
 
+  it("find is undefined for a row that was never saved and the stored value otherwise", async () => {
+    const { service, rows } = memoryConfig();
+    const svc = createSettingsService({ config: service });
+    expect(await svc.find(settings)).toBeUndefined();
+    rows.set("demo-settings", { enabled: true });
+    // find returns exactly what was stored: no default is filled in.
+    expect(await svc.find(settings)).toEqual({ enabled: true } as never);
+    await svc.reset(settings);
+    expect(await svc.find(settings)).toBeUndefined();
+  });
+
+  it("findRedacted is undefined for a row that was never saved and never carries a secret", async () => {
+    const { service } = memoryConfig();
+    const svc = createSettingsService({ config: service });
+    expect(await svc.findRedacted(settings)).toBeUndefined();
+    await svc.set(settings, { enabled: true, retentionDays: 5, apiKey: "sk" });
+    const redacted = await svc.findRedacted(settings);
+    expect(redacted).toMatchObject({ enabled: true, retentionDays: 5 });
+    expect(redacted).not.toHaveProperty("apiKey");
+  });
+
   it("fills fields an older row lacks from the default", async () => {
     const { service, rows } = memoryConfig();
     rows.set("demo-settings", { enabled: true });

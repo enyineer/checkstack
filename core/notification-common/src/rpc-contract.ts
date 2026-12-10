@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { notificationAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
+import { retentionSettings } from "./retention-settings";
 import {
   createClientDefinition,
   PaginatedResult,
@@ -12,7 +13,6 @@ import {
   NotificationThreadSchema,
   NotificationGroupSchema,
   EnrichedSubscriptionSchema,
-  RetentionSettingsSchema,
   ListNotificationsInputSchema,
   NotificationSubjectSchema,
   DeliveryAttemptSchema,
@@ -364,43 +364,8 @@ export const notificationContract = {
   // ADMIN SETTINGS ENDPOINTS (userType: "user" with admin access)
   // ==========================================================================
 
-  // Get retention schema for DynamicForm
-  getRetentionSchema: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get the form schema describing the notification retention settings. Rarely needed; use {{tool:notification.getRetentionSettings}} for the values.",
-    },
-    operationType: "query",
-    userType: "user",
-    access: [notificationAccess.admin],
-  }).output(z.record(z.string(), z.unknown())),
-
-  // Get retention settings
-  getRetentionSettings: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get how long notifications are retained before cleanup.",
-    },
-    operationType: "query",
-    userType: "user",
-    access: [notificationAccess.admin],
-  }).output(RetentionSettingsSchema),
-
-  // Update retention settings
-  setRetentionSettings: proc({
-    ai: {
-      effect: "mutate",
-      description:
-        "Change the notification retention settings. Read the current values with {{tool:notification.getRetentionSettings}} first.",
-    },
-    operationType: "mutation",
-    userType: "user",
-    access: [notificationAccess.admin],
-  })
-    .input(RetentionSettingsSchema)
-    .output(z.void()),
+  // The retention get / update procedures come from `retentionSettings`.
+  ...retentionSettings.procedures,
 
   /**
    * List per-channel delivery attempts (paginated, newest first).

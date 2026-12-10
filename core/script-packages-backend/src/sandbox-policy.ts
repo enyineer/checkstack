@@ -1,5 +1,5 @@
 import {
-  type ConfigService,
+  type SettingsService,
   readGlobalSandboxDefault,
   writeGlobalSandboxDefault,
   registerSandboxPolicyProvider,
@@ -13,7 +13,7 @@ import {
  * SINGLE SOURCE OF TRUTH (state-and-scale rule):
  *  1. WHERE IT LIVES: one durable row in the shared Postgres `plugin_configs`
  *     table, scoped to the `script-packages` plugin id (this plugin's own
- *     {@link ConfigService}). It is NOT pod-local and NOT duplicated.
+ *     {@link SettingsService}). It is NOT pod-local and NOT duplicated.
  *  2. SAME ANSWER ON EVERY POD: every core pod reads the same row, so the
  *     resolved policy is identical everywhere.
  *  3. NOT DUPLICATED: previously BOTH script plugins
@@ -38,17 +38,17 @@ export interface SandboxPolicyService {
 
 /**
  * Build the global sandbox-policy service over the `script-packages` plugin's
- * {@link ConfigService}. Thin wrapper around the platform read/write helpers so
+ * {@link SettingsService}. Thin wrapper around the platform read/write helpers so
  * the single owning row is the only place the policy is read or written.
  */
 export function createSandboxPolicyService({
-  configService,
+  settings,
 }: {
-  configService: ConfigService;
+  settings: SettingsService;
 }): SandboxPolicyService {
   return {
-    read: () => readGlobalSandboxDefault({ configService }),
-    write: (policy) => writeGlobalSandboxDefault({ configService, policy }),
+    read: () => readGlobalSandboxDefault({ settings }),
+    write: (policy) => writeGlobalSandboxDefault({ settings, policy }),
   };
 }
 

@@ -30,9 +30,9 @@ import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
 import type { StatusOrNeutral } from "@checkstack/common";
 import {
   AuthApi,
+  DEFAULT_MCP_OAUTH_SETTINGS,
   MCP_OAUTH_SETTING_DESCRIPTIONS,
   mcpWriteToolsPolicySchema,
-  OAUTH_TOKEN_TTL_BOUNDS,
   type McpOAuthSettings,
 } from "@checkstack/auth-common";
 import { OAuthClientsCard } from "./sessions/OAuthClientsCard";
@@ -53,16 +53,6 @@ export interface McpServerTabProps {
   /** Caller holds `authAccess.strategies` (the rule the RPCs are gated on). */
   canManage: boolean;
 }
-
-const DEFAULT_DRAFT: McpOAuthSettings = {
-  enabled: false,
-  allowDynamicClientRegistration: false,
-  dcrRateLimitMax: 5,
-  dcrRateLimitWindowSeconds: 3600,
-  writeTools: "all",
-  accessTokenTtlSeconds: OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
-  refreshTokenTtlSeconds: OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
-};
 
 const STATE_BADGE: Record<
   McpServerState,
@@ -144,7 +134,7 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
     { enabled: canManage, gcTime: 0 },
   );
 
-  const [draft, setDraft] = useState<McpOAuthSettings>(DEFAULT_DRAFT);
+  const [draft, setDraft] = useState<McpOAuthSettings>(DEFAULT_MCP_OAUTH_SETTINGS);
   useInitOnceForKey(saved, saved ? "mcp-settings-loaded" : null, setDraft);
 
   // The mutation invalidates the auth plugin's queries on success, so `saved`

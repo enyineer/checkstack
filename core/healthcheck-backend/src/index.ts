@@ -35,7 +35,8 @@ import {
   healthMetricsDataSourceSpec,
   healthStatusDataSourceSpec,
   SYSTEM_STATUS_CHANGED,
-  HEALTHCHECK_CONFIG_CHANGED } from "@checkstack/healthcheck-common";
+  HEALTHCHECK_CONFIG_CHANGED,
+  notificationDefaultsSettings } from "@checkstack/healthcheck-common";
 import {
   NotificationApi,
 } from "@checkstack/notification-common";
@@ -158,7 +159,7 @@ export default createBackendPlugin({
         queueManager: coreServices.queueManager,
         signalService: coreServices.signalService,
         cacheManager: coreServices.cacheManager,
-        config: coreServices.config,
+        settings: coreServices.settings,
         secrets: coreServices.secrets,
         advisoryLock: coreServices.advisoryLock,
       },
@@ -172,7 +173,7 @@ export default createBackendPlugin({
         queueManager,
         signalService: rawSignalService,
         cacheManager,
-        config,
+        settings,
         advisoryLock,
         secrets,
       }) => {
@@ -555,7 +556,7 @@ export default createBackendPlugin({
           gitOpsClient,
           getEmitHook: () => storedEmitHook,
           cache,
-          configService: config,
+          settings,
           catalogClient,
           maintenanceClient,
           logger,
@@ -603,6 +604,9 @@ export default createBackendPlugin({
             });
           },
         });
+        // The platform notification defaults get / update procedures are
+        // served by the platform.
+        env.registerSettings(notificationDefaultsSettings);
         rpc.registerRouter(healthCheckRouter, healthCheckContract);
 
         // One service wired exactly like the router's (config secrets, catalog),
@@ -612,7 +616,7 @@ export default createBackendPlugin({
           database as SafeDatabase<typeof schema>,
           healthCheckRegistry,
           collectorRegistry,
-          config,
+          settings,
           catalogClient,
           configSecrets,
         );

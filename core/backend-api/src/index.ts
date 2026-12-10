@@ -21,7 +21,7 @@ export * from "./config-audit";
 export * from "./auth-strategy";
 export * from "./zod-config";
 export * from "./encryption";
-export * from "./schema-utils";
+export { toJsonSchema, toInputJsonSchema } from "@checkstack/common";
 export * from "./render-templatable-config";
 export * from "./config-service";
 export * from "zod";

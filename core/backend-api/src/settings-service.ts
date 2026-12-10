@@ -37,6 +37,9 @@ export function createSettingsService({
   return {
     get,
     set,
+    find: (def) => config.get({ id: def.id, config: def.config }),
+    findRedacted: (def) =>
+      config.getRedacted({ id: def.id, config: def.config }),
     async getRedacted(def) {
       const stored = await config.getRedacted({
         id: def.id,

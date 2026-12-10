@@ -5,6 +5,8 @@ import {
   type RealUser,
   type AuthStrategy,
   type ConfigService,
+  type SettingsService,
+  createSettingsService,
   toJsonSchema,
   implementContract,
   coreHooks,
@@ -15,8 +17,8 @@ import {
   passwordSchema,
   authAccess,
   isApplicationBindable,
-  DEFAULT_MCP_WRITE_TOOLS_POLICY,
-  OAUTH_TOKEN_TTL_BOUNDS } from "@checkstack/auth-common";
+  mcpOAuthSettings,
+  registrationSettings } from "@checkstack/auth-common";
 import {
   isAccessRuleSatisfied,
   isRuleGranted,
@@ -90,15 +92,6 @@ function isRealUser(user: AuthUser | undefined): user is RealUser {
 import {
   strategyMetaConfig,
 } from "./meta-config";
-import {
-  platformRegistrationConfigV1,
-  PLATFORM_REGISTRATION_CONFIG_ID,
-  platformRegistrationVersioned,
-} from "./platform-registration-config";
-import {
-  MCP_OAUTH_CONFIG_ID,
-  mcpOAuthVersioned,
-} from "./mcp-oauth-config";
 
 import {
   ADMIN_ROLE_ID,
@@ -195,14 +188,13 @@ async function setStrategyEnabled(
 /**
  * Check if platform-wide registration is currently allowed.
  *
- * @param configService - The ConfigService instance
+ * @param settings - The auth plugin's settings service
  * @returns true if registration is allowed, false otherwise
  */
 async function isRegistrationAllowed(
-  configService: ConfigService,
+  settings: SettingsService,
 ): Promise<boolean> {
-  const config = await configService.get({ id: PLATFORM_REGISTRATION_CONFIG_ID, config: platformRegistrationVersioned });
-  return config?.allowRegistration ?? true;
+  return (await settings.get(registrationSettings)).allowRegistration;
 }
 
 export interface AuthStrategyInfo {
@@ -385,6 +377,8 @@ export const createAuthRouter = (
     resolveProcedure?: ProcedureResolver;
   } = {},
 ) => {
+  // Typed reads of the auth plugin's `defineSettings` rows (registration, MCP).
+  const settings = createSettingsService({ config: configService });
   const accountSessions =
     sessionDeps.accountSessions ??
     createAccountSessionService({ db: internalDb });
@@ -996,69 +990,24 @@ export const createAuthRouter = (
     return { success: true };
   });
 
-  const getRegistrationSchema = os.getRegistrationSchema.handler(() => {
-    return toJsonSchema(platformRegistrationConfigV1);
-  });
-
   const getRegistrationStatus = os.getRegistrationStatus.handler(async () => {
-    const allowRegistration = await isRegistrationAllowed(configService);
+    const allowRegistration = await isRegistrationAllowed(settings);
     return { allowRegistration };
   });
 
-  const setRegistrationStatus = os.setRegistrationStatus.handler(
-    async ({ input }) => {
-      await configService.set({ id: PLATFORM_REGISTRATION_CONFIG_ID, config: platformRegistrationVersioned, data: { allowRegistration: input.allowRegistration } });
-      // Trigger auth reload to apply new settings
-      await reloadAuthFn();
-      return { success: true };
-    },
-  );
-
-  const getMcpOAuthSettings = os.getMcpOAuthSettings.handler(async () => {
-    const cfg = await configService.get({ id: MCP_OAUTH_CONFIG_ID, config: mcpOAuthVersioned });
-    // Defaults mirror the schema (off by default).
-    return {
-      enabled: cfg?.enabled ?? false,
-      allowDynamicClientRegistration:
-        cfg?.allowDynamicClientRegistration ?? false,
-      dcrRateLimitMax: cfg?.dcrRateLimitMax ?? 5,
-      dcrRateLimitWindowSeconds: cfg?.dcrRateLimitWindowSeconds ?? 3600,
-      writeTools: cfg?.writeTools ?? DEFAULT_MCP_WRITE_TOOLS_POLICY,
-      accessTokenTtlSeconds:
-        cfg?.accessTokenTtlSeconds ??
-        OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
-      refreshTokenTtlSeconds:
-        cfg?.refreshTokenTtlSeconds ??
-        OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
-    };
-  });
+  // `getRegistrationSettings` / `setRegistrationStatus` and
+  // `getMcpOAuthSettings` / `setMcpOAuthSettings` are served by the platform
+  // (`env.registerSettings`); the reads below are derived views of them.
 
   const getMcpWriteToolsPolicy = os.getMcpWriteToolsPolicy.handler(async () => {
-    const cfg = await configService.get({ id: MCP_OAUTH_CONFIG_ID, config: mcpOAuthVersioned });
-    return { writeTools: cfg?.writeTools ?? DEFAULT_MCP_WRITE_TOOLS_POLICY };
+    const { writeTools } = await settings.get(mcpOAuthSettings);
+    return { writeTools };
   });
 
   const getMcpConnectionInfo = os.getMcpConnectionInfo.handler(async () => {
-    const cfg = await configService.get({ id: MCP_OAUTH_CONFIG_ID, config: mcpOAuthVersioned });
-    return { enabled: cfg?.enabled ?? false };
+    const { enabled } = await settings.get(mcpOAuthSettings);
+    return { enabled };
   });
-
-  const setMcpOAuthSettings = os.setMcpOAuthSettings.handler(
-    async ({ input }) => {
-      await configService.set({ id: MCP_OAUTH_CONFIG_ID, config: mcpOAuthVersioned, data: {
-          enabled: input.enabled,
-          allowDynamicClientRegistration: input.allowDynamicClientRegistration,
-          dcrRateLimitMax: input.dcrRateLimitMax,
-          dcrRateLimitWindowSeconds: input.dcrRateLimitWindowSeconds,
-          writeTools: input.writeTools,
-          accessTokenTtlSeconds: input.accessTokenTtlSeconds,
-          refreshTokenTtlSeconds: input.refreshTokenTtlSeconds,
-        } });
-      // Enabling/disabling the plugins requires re-initializing better-auth.
-      await reloadAuthFn();
-      return { success: true };
-    },
-  );
 
   // ==========================================================================
   // ONBOARDING ENDPOINTS
@@ -1457,7 +1406,7 @@ export const createAuthRouter = (
 
       if (decision.kind === "create") {
         // Check if registration is allowed before creating new user
-        const registrationAllowed = await isRegistrationAllowed(configService);
+        const registrationAllowed = await isRegistrationAllowed(settings);
         if (!registrationAllowed) {
           throw new ORPCError("FORBIDDEN", {
             message:
@@ -3581,11 +3530,7 @@ export const createAuthRouter = (
     getStrategies,
     updateStrategy,
     reloadAuth,
-    getRegistrationSchema,
     getRegistrationStatus,
-    setRegistrationStatus,
-    getMcpOAuthSettings,
-    setMcpOAuthSettings,
     getMcpWriteToolsPolicy,
     getMcpConnectionInfo,
     getOnboardingStatus,

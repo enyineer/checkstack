@@ -359,7 +359,7 @@ export async function unsubscribeFromGroup(
 
 /**
  * Purge old notifications based on retention policy.
- * Retention settings should be fetched from ConfigService and passed in.
+ * Retention settings (`retentionSettings`) should be read through `coreServices.settings` and passed in.
  */
 export async function purgeOldNotifications({
   db,

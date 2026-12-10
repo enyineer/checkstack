@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { ConfigService } from "../config-service";
+import { createSettingsService } from "../settings-service";
 import {
   GLOBAL_SANDBOX_DEFAULT_CONFIG_ID,
   readGlobalSandboxDefault,
@@ -36,11 +37,16 @@ function fakeConfigService(store: Map<string, unknown>): ConfigService {
   };
 }
 
+/** The settings service over a fake store (what the plugin hands the helpers). */
+function fakeSettings(store: Map<string, unknown>) {
+  return createSettingsService({ config: fakeConfigService(store) });
+}
+
 describe("readGlobalSandboxDefault", () => {
   it("falls back to the shipped safe default when no row exists (on-by-default holds)", async () => {
     delete process.env[SANDBOX_UID_ENV];
-    const configService = fakeConfigService(new Map());
-    const policy = await readGlobalSandboxDefault({ configService });
+    const settings = fakeSettings(new Map());
+    const policy = await readGlobalSandboxDefault({ settings });
     expect(policy).toEqual(resolveDefaultSandboxProfile());
     expect(policy.enabled).toBe(true);
     expect(policy.filesystem.mode).toBe("scratch-plus-ro");
@@ -48,12 +54,12 @@ describe("readGlobalSandboxDefault", () => {
 
   it("returns the stored durable policy when present", async () => {
     const store = new Map<string, unknown>();
-    const configService = fakeConfigService(store);
+    const settings = fakeSettings(store);
     await writeGlobalSandboxDefault({
-      configService,
+      settings,
       policy: { enabled: false },
     });
-    const policy = await readGlobalSandboxDefault({ configService });
+    const policy = await readGlobalSandboxDefault({ settings });
     expect(policy.enabled).toBe(false);
   });
 });
@@ -62,17 +68,17 @@ describe("global default is shared, not pod-local (scale-correctness)", () => {
   it("a write on one pod is visible identically on another pod", async () => {
     // ONE shared backing store = the durable Postgres row both pods read.
     const store = new Map<string, unknown>();
-    const podA = fakeConfigService(store);
-    const podB = fakeConfigService(store);
+    const podA = fakeSettings(store);
+    const podB = fakeSettings(store);
 
     // Admin configures the global default via pod A.
     const written = await writeGlobalSandboxDefault({
-      configService: podA,
+      settings: podA,
       policy: { network: { mode: "deny" }, resources: { cpuSeconds: 30 } },
     });
 
     // Pod B reads the SAME value (not a pod-local copy / default).
-    const onB = await readGlobalSandboxDefault({ configService: podB });
+    const onB = await readGlobalSandboxDefault({ settings: podB });
     expect(onB).toEqual(written);
     expect(onB.network.mode).toBe("deny");
     expect(onB.resources.cpuSeconds).toBe(30);
@@ -80,9 +86,9 @@ describe("global default is shared, not pod-local (scale-correctness)", () => {
 
   it("stores under the well-known, stable config id", async () => {
     const store = new Map<string, unknown>();
-    const configService = fakeConfigService(store);
+    const settings = fakeSettings(store);
     await writeGlobalSandboxDefault({
-      configService,
+      settings,
       policy: { enabled: false },
     });
     expect(store.has(GLOBAL_SANDBOX_DEFAULT_CONFIG_ID)).toBe(true);
@@ -92,9 +98,9 @@ describe("global default is shared, not pod-local (scale-correctness)", () => {
 describe("writeGlobalSandboxDefault", () => {
   it("merges a partial input over the safe default before storing", async () => {
     const store = new Map<string, unknown>();
-    const configService = fakeConfigService(store);
+    const settings = fakeSettings(store);
     const resolved = await writeGlobalSandboxDefault({
-      configService,
+      settings,
       policy: { network: { mode: "deny" } },
     });
     expect(resolved.enabled).toBe(true);
@@ -106,11 +112,11 @@ describe("writeGlobalSandboxDefault", () => {
 
   it("a PARTIAL global write does NOT reset the unspecified layers (MINOR fix)", async () => {
     const store = new Map<string, unknown>();
-    const configService = fakeConfigService(store);
+    const settings = fakeSettings(store);
     // Admin loosens only memory; everything else must keep the safe default,
     // NOT collapse to the bare zod field defaults (filesystem off, etc.).
     const resolved = await writeGlobalSandboxDefault({
-      configService,
+      settings,
       policy: { resources: { memoryBytes: 2 * 1024 * 1024 * 1024 } },
     });
     expect(resolved.resources.memoryBytes).toBe(2 * 1024 * 1024 * 1024);
@@ -124,9 +130,9 @@ describe("writeGlobalSandboxDefault", () => {
 
   it("a global { enabled: false } persists as a disable while keeping the rest", async () => {
     const store = new Map<string, unknown>();
-    const configService = fakeConfigService(store);
+    const settings = fakeSettings(store);
     const resolved = await writeGlobalSandboxDefault({
-      configService,
+      settings,
       policy: { enabled: false },
     });
     expect(resolved.enabled).toBe(false);
@@ -136,10 +142,10 @@ describe("writeGlobalSandboxDefault", () => {
 
   it("rejects an invalid policy (bad bounds) instead of persisting garbage", async () => {
     const store = new Map<string, unknown>();
-    const configService = fakeConfigService(store);
+    const settings = fakeSettings(store);
     await expect(
       writeGlobalSandboxDefault({
-        configService,
+        settings,
         policy: { resources: { cpuSeconds: -1 } },
       }),
     ).rejects.toThrow();

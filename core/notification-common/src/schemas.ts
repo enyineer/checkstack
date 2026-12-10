@@ -184,18 +184,6 @@ export type SubscriptionInheritance = z.infer<
   typeof SubscriptionInheritanceSchema
 >;
 
-// Retention settings
-export const RetentionSettingsSchema = z.object({
-  retentionDays: z
-    .number()
-    .int()
-    .min(1)
-    .max(365)
-    .describe("Delete notifications older than this many days."),
-  enabled: z.boolean().describe("Whether old notifications are cleaned up."),
-});
-export type RetentionSettings = z.infer<typeof RetentionSettingsSchema>;
-
 // --- Input Schemas ---
 
 // Notification list input — extends the canonical `PaginationInput` from

@@ -3,6 +3,7 @@ export * from "./capabilities";
 export * from "./cache-keys";
 export * from "./rpc-contract";
 export * from "./mcp-oauth-settings";
+export * from "./registration-settings";
 export * from "./sessions";
 export * from "./personal-access-tokens";
 export * from "./settings";

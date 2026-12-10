@@ -44,4 +44,5 @@ export * from "./stored-config";
 export * from "./config-versioning";
 export * from "./zod-config";
 export * from "./define-settings";
+export * from "./schema-utils";
 export * from "./registry-definition";

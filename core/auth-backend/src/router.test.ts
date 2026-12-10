@@ -267,21 +267,6 @@ describe("Auth Router", () => {
     expect(result.allowRegistration).toBe(true);
   });
 
-  it("setRegistrationStatus updates flag and requires access", async () => {
-    const context = createMockRpcContext({ user: mockUser });
-    const result = await call(
-      router.setRegistrationStatus,
-      { allowRegistration: false },
-      { context },
-    );
-    expect(result.success).toBe(true);
-    expect(mockConfigService.set).toHaveBeenCalledWith({
-      id: "platform.registration",
-      config: expect.anything(),
-      data: { allowRegistration: false },
-    });
-  });
-
   // ==========================================================================
   // SERVICE-TO-SERVICE TESTS
   // ==========================================================================

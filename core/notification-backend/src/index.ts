@@ -10,6 +10,7 @@ import {
   notificationRoutes,
   pluginMetadata,
   notificationContract,
+  retentionSettings,
   notificationRoutingSettingsPage,
   notificationsSettingsPage } from "@checkstack/notification-common";
 import { resolveRoute, type AccessRule } from "@checkstack/common";
@@ -299,6 +300,8 @@ export default createBackendPlugin({
           acknowledgeActions,
           externalDelivery,
         });
+        // The retention get / update procedures are served by the platform.
+        env.registerSettings(retentionSettings);
         rpc.registerRouter(router, notificationContract);
 
         // Buttons on chat messages call back here:

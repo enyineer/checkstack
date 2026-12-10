@@ -7,7 +7,7 @@ import {
   type HealthCheckRegistry,
   type SafeDatabase,
   type CollectorRegistry,
-  type ConfigService,
+  type SettingsService,
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
@@ -88,7 +88,7 @@ export const createHealthCheckRouter = (opts: {
   gitOpsClient: InferClient<typeof GitOpsApi>;
   getEmitHook: () => ((hook: { id: string }, payload: Record<string, unknown>) => Promise<void>) | undefined;
   cache: HealthCheckCache;
-  configService: ConfigService;
+  settings: SettingsService;
   catalogClient: InferClient<typeof CatalogApi>;
   maintenanceClient: InferClient<typeof MaintenanceApi>;
   logger: Logger;
@@ -134,7 +134,7 @@ export const createHealthCheckRouter = (opts: {
     collectorRegistry,
     getEmitHook,
     cache,
-    configService,
+    settings,
     catalogClient,
     maintenanceClient,
     logger,
@@ -147,7 +147,7 @@ export const createHealthCheckRouter = (opts: {
     database,
     registry,
     collectorRegistry,
-    configService,
+    settings,
     catalogClient,
     opts.configSecrets,
   );
@@ -981,16 +981,6 @@ export const createHealthCheckRouter = (opts: {
         systemId: input.systemId,
       });
     }),
-
-    getPlatformNotificationDefaults:
-      os.getPlatformNotificationDefaults.handler(async () => {
-        return service.getPlatformNotificationDefaults();
-      }),
-
-    setPlatformNotificationDefaults:
-      os.setPlatformNotificationDefaults.handler(async ({ input }) => {
-        await service.setPlatformNotificationDefaults(input);
-      }),
 
     getRetentionConfig: os.getRetentionConfig.handler(async ({ input }) => {
       return service.getRetentionConfig(input.systemId, input.configurationId);

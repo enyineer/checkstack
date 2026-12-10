@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeEach } from "bun:test";
 import {
   type ConfigService,
+  createSettingsService,
   resolveActiveSandboxPolicy,
   resetSandboxPolicyProvider,
   FAIL_CLOSED_SANDBOX_PROFILE,
@@ -37,10 +38,15 @@ function fakeConfigService(store: Map<string, unknown>): ConfigService {
   };
 }
 
+/** The settings service over a fake store. */
+function fakeSettings(store: Map<string, unknown>) {
+  return createSettingsService({ config: fakeConfigService(store) });
+}
+
 describe("createSandboxPolicyService", () => {
   it("read falls back to the shipped safe default when nothing is stored", async () => {
     const service = createSandboxPolicyService({
-      configService: fakeConfigService(new Map()),
+      settings: fakeSettings(new Map()),
     });
     const policy = await service.read();
     expect(policy).toEqual(resolveDefaultSandboxProfile());
@@ -49,7 +55,7 @@ describe("createSandboxPolicyService", () => {
   it("write persists a partial over the safe default and read returns it", async () => {
     const store = new Map<string, unknown>();
     const service = createSandboxPolicyService({
-      configService: fakeConfigService(store),
+      settings: fakeSettings(store),
     });
     const written = await service.write({ network: { mode: "deny" } });
     expect(written.network.mode).toBe("deny");
@@ -70,7 +76,7 @@ describe("single source of truth across both script plugins", () => {
     // ONE shared store = the single durable row owned by script-packages.
     const store = new Map<string, unknown>();
     const service = createSandboxPolicyService({
-      configService: fakeConfigService(store),
+      settings: fakeSettings(store),
     });
 
     // Admin sets a distinctive policy through the (single) write path.

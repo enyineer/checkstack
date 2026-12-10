@@ -12,8 +12,8 @@ import * as schema from "./schema";
  * resolution through Vault. The local backend remains the default.
  *
  * Owns its own `secret_index` table (name → KV v2 path/key) and its own
- * ConfigService config (address / auth / encrypted credential). The backend
- * is built in `init()` (where `database` + `config` are injected) and
+ * settings (address / auth / encrypted credential). The backend
+ * is built in `init()` (where `database` + `settings` are injected) and
  * registered with the host's `secretBackendExtensionPoint`.
  */
 export default createBackendPlugin({
@@ -24,12 +24,12 @@ export default createBackendPlugin({
       schema,
       deps: {
         logger: coreServices.logger,
-        config: coreServices.config,
+        settings: coreServices.settings,
       },
-      init: async ({ logger, database, config }) => {
+      init: async ({ logger, database, settings }) => {
         const backend = createVaultBackend({
           indexStore: createVaultIndexStore({ db: database }),
-          configStore: createVaultConfigStore({ config }),
+          configStore: createVaultConfigStore({ settings }),
         });
         env
           .getExtensionPoint(secretBackendExtensionPoint)

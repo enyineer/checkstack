@@ -9,9 +9,10 @@ import { z } from "zod";
 import { authAccess } from "./access";
 import { projectCreatedApplicationForModel } from "./ai-projections";
 import {
-  mcpOAuthSettingsSchema,
+  mcpOAuthSettings,
   mcpWriteToolsPolicySchema,
 } from "./mcp-oauth-settings";
+import { registrationSettings } from "./registration-settings";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   ExplainAccessInputSchema,
@@ -115,9 +116,6 @@ const EnabledStrategyDtoSchema = z.object({
 const RegistrationStatusSchema = z.object({
   allowRegistration: z.boolean(),
 });
-
-/** AI platform OAuth AS + MCP server settings (admin-managed). */
-const McpOAuthSettingsSchema = mcpOAuthSettingsSchema;
 
 // Service-to-service schemas
 const FindUserByEmailInputSchema = z.object({
@@ -1060,73 +1058,16 @@ export const authContract = {
   // REGISTRATION MANAGEMENT (userType: "user" with access)
   // ==========================================================================
 
-  getRegistrationSchema: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get the JSON schema describing the registration settings that can be set with {{tool:auth.setRegistrationStatus}}.",
-    },
-    operationType: "query",
-    userType: "user",
-    access: [authAccess.registration],
-  }).output(z.record(z.string(), z.unknown())),
-
-  setRegistrationStatus: proc({
-    docs: {
-      summary: "Allow or forbid self-registration",
-      sideEffects: [
-        "Stores the setting and reloads the authentication stack.",
-      ],
-      idempotent: true,
-    },
-    ai: {
-      effect: "mutate",
-      description:
-        "Change the platform registration settings, for example whether new users may sign up.",
-    },
-    operationType: "mutation",
-    userType: "user",
-    access: [authAccess.registration],
-  })
-    .input(RegistrationStatusSchema)
-    .output(z.object({ success: z.boolean() })),
+  // The get / update procedures of the registration settings (`getRegistrationSettings`,
+  // `setRegistrationStatus`) come from `registrationSettings`.
+  ...registrationSettings.procedures,
 
   // ==========================================================================
   // AI PLATFORM: OAuth AS + MCP server settings (admin-gated)
   // ==========================================================================
 
-  /** Current OAuth-AS / MCP server settings (enable, DCR toggle, rate-limit). */
-  getMcpOAuthSettings: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get the OAuth and MCP server settings: whether the MCP server is enabled, dynamic client registration and its rate limit.",
-    },
-    operationType: "query",
-    userType: "user",
-    access: [authAccess.strategies],
-  }).output(McpOAuthSettingsSchema),
-
-  /** Update the OAuth-AS / MCP server settings; reloads better-auth to apply. */
-  setMcpOAuthSettings: proc({
-    docs: {
-      summary: "Change the MCP server's OAuth settings",
-      sideEffects: [
-        "Stores the settings (enabled flag, dynamic client registration, rate limit, write-tool cap, token lifetimes) and reloads the authentication stack.",
-      ],
-      idempotent: true,
-    },
-    ai: {
-      effect: "mutate",
-      description:
-        "Update the OAuth and MCP server settings and reload authentication to apply them. Read the current values with {{tool:auth.getMcpOAuthSettings}} first and send the complete settings object.",
-    },
-    operationType: "mutation",
-    userType: "user",
-    access: [authAccess.strategies],
-  })
-    .input(McpOAuthSettingsSchema)
-    .output(z.object({ success: z.boolean() })),
+  // `getMcpOAuthSettings` / `setMcpOAuthSettings` come from `mcpOAuthSettings`.
+  ...mcpOAuthSettings.procedures,
 
   /** Admin: every OAuth client registered with the Authorization Server. */
   listOAuthClients: proc({

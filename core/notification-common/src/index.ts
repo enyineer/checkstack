@@ -1,4 +1,5 @@
 export * from "./schemas";
+export * from "./retention-settings";
 export * from "./access";
 export { notificationCapabilities } from "./capabilities";
 export * from "./rpc-contract";

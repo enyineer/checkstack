@@ -110,7 +110,7 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
         auth: coreServices.auth,
         advisoryLock: coreServices.advisoryLock,
-        config: coreServices.config,
+        settings: coreServices.settings,
         secrets: coreServices.secrets,
       },
       init: async ({ clients: { auth: authClient, notification: notificationClient },
@@ -120,7 +120,7 @@ export default createBackendPlugin({
         signalService,
         auth,
         advisoryLock,
-        config,
+        settings,
         secrets,
       }) => {
         const { internal: internalSecrets } = secrets;
@@ -359,14 +359,14 @@ export default createBackendPlugin({
         };
 
         // GLOBAL sandbox policy: the single owning row lives in THIS plugin's
-        // ConfigService (shared Postgres, NOT pod-local). script-packages is
+        // settings store (shared Postgres, NOT pod-local). script-packages is
         // the single source of truth — it registers the one process-wide policy
         // provider that every script runner on this pod resolves through, so
         // both script plugins read the identical value (no more last-writer-wins
         // across two plugin-scoped rows). The runners FAIL CLOSED if this read
         // throws, so a transient DB error never widens the sandbox.
         const sandboxPolicy = createSandboxPolicyService({
-          configService: config,
+          settings,
         });
         registerScriptPackagesSandboxProvider({ service: sandboxPolicy });
 
