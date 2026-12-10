@@ -10,13 +10,13 @@ import {
   SettingsPageLayout,
   SettingsSection,
   useToast,
+  withToast,
   formatDateTime,
 } from "@checkstack/ui";
 import {
   usePluginClient,
   useSettingsSectionShown,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage } from "@checkstack/common";
 import {
   UsageReportingApi,
   type UsageReportingLevel,
@@ -97,13 +97,12 @@ function LevelSection({
   const changed = selected !== status.level;
 
   const save = async (): Promise<void> => {
-    try {
-      await setLevel.mutateAsync({ level: selected });
-      setPicked(undefined);
-      toast.success("Usage reporting updated");
-    } catch (error) {
-      toast.error(extractErrorMessage(error, "Could not update usage reporting"));
-    }
+    const saved = await withToast(
+      toast,
+      setLevel.mutateAsync({ level: selected }),
+      { ok: "Usage reporting updated", fail: "Could not update usage reporting" },
+    );
+    if (saved.ok) setPicked(undefined);
   };
 
   return (

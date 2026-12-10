@@ -124,8 +124,9 @@ const create = healthCheckClient.create.useMutation({
 });
 ```
 
-`toastSuccess` / `toastError` remain for flows that are not a mutation (a
-`try`/`catch` around several awaits, a clipboard copy).
+For a flow that is not one mutation (several awaits, a non-oRPC call) use
+`withToast(toast, promise, { ok, fail })`; `toastSuccess` / `toastError` remain
+for clipboard feedback and validation messages.
 
 > [!IMPORTANT]
 > There is intentionally **no** toast factory, DSL, or key-based
@@ -227,20 +228,18 @@ panel and a "low-power" solid variant; use the solid surface everywhere (see the
 The failure toast is `"{action}: {message}"`; the action is a verb phrase
 ending **without** a colon, because the `": "` separator is added for you.
 Set it on the mutation (`toast: { fail: "Failed to create secret" }`). For a
-flow that is not a single mutation use `toastError(toast, action, error)`,
-which applies the same voice and the same 100-character truncation.
+flow that is not a single mutation use `withToast`, which applies the same
+voice and the same 100-character truncation.
 
 ```tsx
-import { useToast, toastError } from "@checkstack/ui";
+import { useToast, withToast } from "@checkstack/ui";
 
 const toast = useToast();
 
-try {
-  await updateConfigMutation.mutateAsync(payload);
-  toast.success("Configuration saved");
-} catch (error) {
-  toastError(toast, "Failed to save configuration", error);
-}
+const saved = await withToast(toast, updateConfig(payload), {
+  ok: "Configuration saved",
+  fail: "Failed to save configuration",
+});
 ```
 
 Leave terse one-liners like `toast.error("Title is required")` alone.

@@ -18,7 +18,20 @@ const remove = client.deleteSecret.useMutation({
 });
 ```
 
-Omit `ok` when the UI change is the feedback (an optimistic row flip). A flow that is not one mutation (several awaits in a `try`, a clipboard copy) keeps `toastSuccess` / `toastError`.
+Omit `ok` when the UI change is the feedback (an optimistic row flip).
+
+Omit `fail` when the caller reports the failure itself (an inline field error). A flow that is several awaits, or a non-oRPC call, uses `withToast`, which awaits the promise, shows the same `"{fail}: {message}"` toast and resolves `{ ok, value }` or `{ ok: false, error }` without throwing. `suppress` skips the toast for an error you show inline.
+
+```tsx
+const created = await withToast(toast, createThenAssign(), {
+  ok: "Check created",
+  fail: "Could not create the health check",
+  suppress: (error) => Boolean(teamCreateErrorMessage(error)),
+});
+if (created.ok) onClose();
+```
+
+`toastError` remains for validation messages that are not the outcome of a promise.
 
 ## Confirmations
 

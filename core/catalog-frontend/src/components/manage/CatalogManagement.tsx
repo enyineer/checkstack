@@ -18,8 +18,6 @@ import {
   useConfirm,
   LoadingSpinner,
   AccessDenied,
-  useToast,
-  toastSuccess,
 } from "@checkstack/ui";
 import { ExternalLink } from "lucide-react";
 
@@ -75,7 +73,6 @@ export const CatalogManagement = ({
 }) => {
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   // Create capability: gates the "Add System" action and the ?action=create
   // deep-link. A team-scoped user needs a `creator` grant to create systems.
@@ -233,8 +230,8 @@ export const CatalogManagement = ({
 
   // Mutations
   const createSystemMutation = catalogClient.createSystem.useMutation({
+    toast: { ok: "System created successfully" },
     onSuccess: () => {
-      toastSuccess(toast, "System created successfully");
       setIsSystemEditorOpen(false);
     },
     // Error is handled in SystemEditor's catch block (inline for team-create
@@ -255,8 +252,8 @@ export const CatalogManagement = ({
   });
 
   const createGroupMutation = catalogClient.createGroup.useMutation({
+    toast: { ok: "Group created successfully" },
     onSuccess: () => {
-      toastSuccess(toast, "Group created successfully");
       setIsGroupEditorOpen(false);
       setEditingGroup(undefined);
     },
@@ -291,8 +288,8 @@ export const CatalogManagement = ({
     });
 
   const createEnvironmentMutation = catalogClient.createEnvironment.useMutation({
+    toast: { ok: "Environment created successfully" },
     onSuccess: () => {
-      toastSuccess(toast, "Environment created successfully");
       setIsEnvironmentEditorOpen(false);
       setEditingEnvironment(undefined);
     },

@@ -40,7 +40,7 @@ import {
   usePerformance,
   cn,
 } from "@checkstack/ui";
-import { useToast, toastError } from "@checkstack/ui";
+import { useToast, withToast } from "@checkstack/ui";
 import { authApiRef, EnabledAuthStrategy } from "../api";
 import { useEnabledStrategies } from "../hooks/useEnabledStrategies";
 import { useAccessRules } from "../hooks/useAccessRules";
@@ -110,12 +110,12 @@ export const LoginPage = () => {
 
     // Use default OAuth flow if no clientFlow provided (backward compat)
     if (!flow || flow.type === "oauth") {
-      try {
-        await authApi.signInWithSocial(strategy.id);
-      } catch (error) {
-        setError("Failed to initialize social login");
-        toastError(toast, "Failed to initialize social login", error);
-      }
+      const started = await withToast(
+        toast,
+        authApi.signInWithSocial(strategy.id),
+        { fail: "Failed to initialize social login" },
+      );
+      if (!started.ok) setError("Failed to initialize social login");
       return;
     }
 
@@ -138,34 +138,36 @@ export const LoginPage = () => {
 
     setLoading(true);
     setError(undefined);
-    try {
-      const response = await fetch(flow.target, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formValues),
-      });
+    await withToast(
+      toast,
+      (async () => {
+        const response = await fetch(flow.target, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(formValues),
+        });
 
-      if (response.redirected) {
-        globalThis.location.href = response.url;
-        return;
-      }
-
-      if (response.ok) {
-        const data = await response.json().catch(() => ({ success: true }));
-        if (data.success) {
-          globalThis.location.href = safeReturnPath({
-            search: globalThis.location.search,
-          });
+        if (response.redirected) {
+          globalThis.location.href = response.url;
           return;
         }
-        setError(data.error?.message || "Authentication failed");
-      } else {
-        const data = await response.json().catch(() => ({}));
-        setError(data.error?.message || "Authentication failed");
-      }
-    } catch (error) {
-      toastError(toast, "Social login failed", error);
-    }
+
+        if (response.ok) {
+          const data = await response.json().catch(() => ({ success: true }));
+          if (data.success) {
+            globalThis.location.href = safeReturnPath({
+              search: globalThis.location.search,
+            });
+            return;
+          }
+          setError(data.error?.message || "Authentication failed");
+        } else {
+          const data = await response.json().catch(() => ({}));
+          setError(data.error?.message || "Authentication failed");
+        }
+      })(),
+      { fail: "Social login failed" },
+    );
   };
 
   const credentialStrategy = strategies.find(

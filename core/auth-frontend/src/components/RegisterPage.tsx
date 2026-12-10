@@ -21,7 +21,7 @@ import {
   AlertTitle,
   AlertDescription,
   useToast,
-  toastError,
+  withToast,
   usePerformance,
   cn,
 } from "@checkstack/ui";
@@ -64,32 +64,27 @@ export const RegisterPage = () => {
     }
 
     setLoading(true);
-    try {
-      const res = await authBetterClient.signUp.email({
-        name,
-        email,
-        password,
-      });
-      if (res.error) {
-        toast.error(res.error.message ?? "Registration failed");
+    const signUp = await withToast(
+      toast,
+      authBetterClient.signUp.email({ name, email, password }),
+      { fail: "Registration failed" },
+    );
+    if (signUp.ok) {
+      if (signUp.value.error) {
+        toast.error(signUp.value.error.message ?? "Registration failed");
       } else {
         // Use full page navigation to ensure session state refreshes in navbar
         globalThis.location.href = "/";
       }
-    } catch (error) {
-      toastError(toast, "Registration failed", error);
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   const handleSocialRegister = async (provider: string) => {
-    try {
-      await authApi.signInWithSocial(provider);
-      // Navigation will happen automatically after OAuth redirect
-    } catch (error) {
-      toastError(toast, "Social registration failed", error);
-    }
+    // Navigation will happen automatically after OAuth redirect
+    await withToast(toast, authApi.signInWithSocial(provider), {
+      fail: "Social registration failed",
+    });
   };
 
   const credentialStrategy = strategies.find(

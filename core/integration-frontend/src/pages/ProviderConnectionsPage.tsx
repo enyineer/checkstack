@@ -144,11 +144,11 @@ export const ProviderConnectionsPage = () => {
   // Gate-fused mutations: each verdict comes from the procedure's own contract,
   // so a viewer (read) sees the list without any edit control.
   const createMutation = client.createConnection.useGatedMutation({
+    toast: { ok: "Connection created successfully" },
     onSuccess: () => {
       setCreateDialogOpen(false);
       setFormName("");
       setFormConfig({});
-      toast.success("Connection created successfully");
       setSaving(false);
     },
     onError: (error) => {
@@ -158,10 +158,10 @@ export const ProviderConnectionsPage = () => {
   });
 
   const updateMutation = client.updateConnection.useGatedMutation({
+    toast: { ok: "Connection updated successfully" },
     onSuccess: () => {
       setEditDialogOpen(false);
       setSelectedConnection(undefined);
-      toast.success("Connection updated successfully");
       setSaving(false);
     },
     onError: (error) => {

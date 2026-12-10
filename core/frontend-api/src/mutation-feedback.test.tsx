@@ -129,6 +129,33 @@ describe("wrapped useMutation toast option", () => {
     expect(onErrorCalls).toBe(1);
   });
 
+  it("shows only the ok toast when `fail` is omitted (the caller reports failures)", async () => {
+    const { wrapper, shown } = harness();
+    const failing = makeMutationHook({
+      run: async () => {
+        throw new Error("boom");
+      },
+    });
+    const first = renderHook(
+      () => failing.useMutation({ toast: { ok: "Created" } }),
+      { wrapper },
+    );
+    await act(async () => {
+      await first.result.current.mutateAsync({ id: "1" }).catch(() => {});
+    });
+    expect(shown).toEqual([]);
+
+    const passing = makeMutationHook({ run: async () => ({ done: true }) });
+    const second = renderHook(
+      () => passing.useMutation({ toast: { ok: "Created" } }),
+      { wrapper },
+    );
+    await act(async () => {
+      await second.result.current.mutateAsync({ id: "1" });
+    });
+    expect(shown).toEqual([{ kind: "ok", message: "Created" }]);
+  });
+
   it("is silent without a toast option and without a provider", async () => {
     const queryClient = new QueryClient();
     const doIt = makeMutationHook({ run: async () => ({ done: true }) });

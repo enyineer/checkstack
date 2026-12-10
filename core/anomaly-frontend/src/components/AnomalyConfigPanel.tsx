@@ -7,7 +7,6 @@ import {
   CardContent,
   CardFooter,
   Button,
-  useToast,
 } from "@checkstack/ui";
 import { Activity, Save } from "lucide-react";
 import type { AssignmentIDEContext } from "@checkstack/healthcheck-frontend";
@@ -30,7 +29,6 @@ const DEFAULT_VALUES: AnomalySettingsFormValues = {
 };
 
 export function AnomalyConfigPanel({ context }: { context: AssignmentIDEContext }) {
-  const toast = useToast();
   const anomalyClient = usePluginClient(AnomalyApi);
 
   const [values, setValues] = useState<AnomalySettingsFormValues>(DEFAULT_VALUES);
@@ -83,8 +81,10 @@ export function AnomalyConfigPanel({ context }: { context: AssignmentIDEContext 
   }, [configRecord, templateRecord]);
 
   const updateMutation = anomalyClient.updateAnomalyAssignmentConfig.useMutation({
-    onSuccess: () => toast.success("Assignment exceptions saved"),
-    onError: () => toast.error("Failed to save assignment exceptions"),
+    toast: {
+      ok: "Assignment exceptions saved",
+      fail: "Failed to save assignment exceptions",
+    },
   });
 
   const handleChange = <K extends keyof AnomalySettingsFormValues>(

@@ -13,14 +13,12 @@ import {
   pluginMetadata as navigationMetadata,
 } from "@checkstack/navigation-common";
 import { authApiRef } from "@checkstack/auth-frontend/api";
-import { extractErrorMessage } from "@checkstack/common";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
   cn,
   focusRing,
-  useToast,
 } from "@checkstack/ui";
 import { environmentPickerLabel } from "./environment-scope.logic";
 
@@ -37,7 +35,6 @@ export function EnvironmentScopePicker() {
   const catalogClient = usePluginClient(CatalogApi);
   const navigationClient = usePluginClient(NavigationApi);
   const queryClient = useQueryClient();
-  const toast = useToast();
   const authApi = useApi(authApiRef);
   const { data: session } = authApi.useSession();
   const [open, setOpen] = useState(false);
@@ -64,10 +61,11 @@ export function EnvironmentScopePicker() {
       void queryClient.invalidateQueries({
         queryKey: [[navigationMetadata.pluginId]],
       });
-      toast.success("Default environment saved");
     },
-    onError: (error) =>
-      toast.error(extractErrorMessage(error, "Could not save the default")),
+    toast: {
+      ok: "Default environment saved",
+      fail: "Could not save the default",
+    },
   });
 
   if (environments.length === 0) return null;

@@ -102,9 +102,9 @@ const SettingsContent: React.FC = () => {
   const [conflict, setConflict] = React.useState<string | null>(null);
 
   const createMutation = client.createSecret.useGatedMutation({
-    onSuccess: ({ name }) => {
+    toast: { ok: ({ name }) => `Added ${name}` },
+    onSuccess: () => {
       setAddOpen(false);
-      toast.success(`Added ${name}`);
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);

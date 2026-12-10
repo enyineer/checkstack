@@ -11,6 +11,7 @@ import {
   cn,
   useTheme,
   useToast,
+  withToast,
   type Theme,
 } from "@checkstack/ui";
 import {
@@ -19,7 +20,6 @@ import {
   useSettingsSectionShown,
 } from "@checkstack/frontend-api";
 import { ThemeApi } from "@checkstack/theme-common";
-import { extractErrorMessage } from "@checkstack/common";
 import { ThemeModeSelector } from "./ThemeModeSelector";
 import { buildTimeZoneOptions } from "./time-zone-options.logic";
 import { useUiPreferences } from "../hooks/useUiPreferences";
@@ -66,14 +66,13 @@ function ThemeSection() {
     // Apply immediately; roll back if the server refuses.
     setTheme(next);
     setSaving(true);
-    try {
-      await setThemeMutation.mutateAsync({ theme: next });
-    } catch (error) {
-      toast.error(extractErrorMessage(error, "Failed to save theme"));
-      setTheme(previous);
-    } finally {
-      setSaving(false);
-    }
+    const saved = await withToast(
+      toast,
+      setThemeMutation.mutateAsync({ theme: next }),
+      { fail: "Failed to save theme" },
+    );
+    if (!saved.ok) setTheme(previous);
+    setSaving(false);
   };
 
   return (
