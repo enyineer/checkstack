@@ -59,21 +59,25 @@ export const myFeatureContract = {
 
 ```typescript
 // plugins/my-feature-common/src/access.ts
-import { accessPair } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 /**
- * Access rules for my-feature plugin.
- * Uses accessPair() to create read/manage pairs.
+ * The team-scopable resource, declared once. Rule ids, the resource type and
+ * (in the backend) the resolver and default capabilities derive from it.
  */
-export const myFeatureAccess = {
-  ...accessPair("myfeature", {
-    readDescription: "View items",
-    manageDescription: "Create, update, delete items",
-    isDefault: true, // inert since 1.0: declare a view capability to put read in Viewer
-  }),
-};
+export const myFeatureResource = defineResource(pluginMetadata, "myfeature", {
+  label: "My feature",
+  levels: {
+    read: { description: "View items" },
+    manage: { description: "Create, update, delete items" },
+  },
+});
 
-export const myFeatureAccessRules = Object.values(myFeatureAccess);
+export const myFeatureAccess = myFeatureResource.rules;
+export const myFeatureResourceTypes = { myfeature: myFeatureResource.type };
+
+// Backend: env.registerResource(myFeatureResource);
 ```
 
 ---

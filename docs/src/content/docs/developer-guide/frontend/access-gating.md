@@ -107,17 +107,21 @@ only fail with 401 "Authentication required".
 ## Reference resource types by constant, never a string
 
 `objectType` and `parentType` are typed `ResourceType` values, not raw strings.
-Each `*-common` package exports plugin-qualified constants built with the
-`resourceType(pluginMetadata, localType)` factory from `@checkstack/common`:
+Each `*-common` package exports plugin-qualified constants taken from the `type`
+of its `defineResource(...)` declaration (the only place a `ResourceType` is minted):
 
 ```ts
 // e.g. catalog-common/src/access.ts
-import { resourceType } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
+export const catalogSystemResource = defineResource(pluginMetadata, "system", {
+  label: "System",
+  levels: { read: { description: "View systems" }, manage: { description: "Manage systems" } },
+});
+
 export const catalogResourceTypes = {
-  system: resourceType(pluginMetadata, "system"), // "catalog.system"
-  group: resourceType(pluginMetadata, "group"),   // "catalog.group"
+  system: catalogSystemResource.type, // "catalog.system"
 };
 ```
 

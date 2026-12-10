@@ -134,22 +134,18 @@ The generated plugin is a working example. Customize it for your domain:
 **src/access.ts:**
 
 ```typescript
-import { accessPair } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
-export const access = {
-  myFeatureRead: accessPair(
-    "myfeature",
-    "read",
-    "Read myfeature data"
-  ),
-  myFeatureManage: accessPair(
-    "myfeature",
-    "manage",
-    "Manage myfeature data"
-  ),
-};
+export const myFeatureResource = defineResource(pluginMetadata, "myfeature", {
+  label: "My feature",
+  levels: {
+    read: { description: "Read myfeature data" },
+    manage: { description: "Manage myfeature data" },
+  },
+});
 
-export const accessRuleList = Object.values(access);
+export const myFeatureAccess = myFeatureResource.rules;
 ```
 
 #### Define Your Schemas
@@ -227,7 +223,7 @@ The `@checkstack/common` package is a special core package located in `core/comm
 
 **What it contains:**
 - Core type definitions (e.g., `AccessRule`, `PluginMetadata`)
-- Access rule utilities (`accessPair`, `qualifyAccessRuleId`)
+- Access rule utilities (`defineResource`, `defineAccessRule`, `qualifyAccessRuleId`)
 - Fundamental interfaces used across plugins
 - Zero runtime dependencies
 
@@ -259,25 +255,28 @@ interface ResourceAccessRule extends AccessRule {
 }
 ```
 
-### accessPair
+### defineResource and defineAccessRule
 
-Creates a standardized resource access rule with automatic ID generation:
+`defineResource` declares a team-scopable resource once: its rule ids, its resource type and its labels.
 
 ```typescript
-import { accessPair } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
-const accessRule = accessPair(
-  "catalog",           // resource name
-  "read",              // action ("read" | "manage")
-  "Read catalog data", // optional description
-  {                    // optional options
-    isAuthenticatedDefault: true,  // inert since 1.0; declare a view capability instead
-    isPublicDefault: false,        // assign to "anonymous" role
-  }
-);
+const catalogResource = defineResource(pluginMetadata, "catalog", {
+  label: "Catalog entry",
+  levels: {
+    read: { description: "Read catalog data" },
+    manage: { description: "Manage catalog data" },
+  },
+});
 
-// Result: { id: "catalog.read", resource: "catalog", action: "read", ... }
+catalogResource.type;      // "catalog.catalog" (branded ResourceType)
+catalogResource.rules;     // { read, manage } with ids "catalog.read" and "catalog.manage"
+catalogResource.allRules;  // [read, manage], for registration
 ```
+
+`defineAccessRule(pluginMetadata, { resource, level, description })` declares ONE rule that guards no team-scopable resource (a settings page, an admin surface). `flattenAccessRules(record)` returns every rule found in a record.
 
 ### qualifyAccessRuleId
 
@@ -286,9 +285,9 @@ Creates a fully-qualified access rule ID by prefixing with the plugin ID. This i
 ```typescript
 import { qualifyAccessRuleId } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
-import { access } from "./access";
+import { catalogAccess } from "./access";
 
-const qualifiedId = qualifyAccessRuleId(pluginMetadata, access.catalogRead);
+const qualifiedId = qualifyAccessRuleId(pluginMetadata, catalogAccess.read);
 // Result: "catalog.catalog.read" (format: ${pluginId}.${accessRule.id})
 ```
 
@@ -379,7 +378,7 @@ To prevent circular dependencies (which cause `ReferenceError: Cannot access 'X'
 
 ### File Organization
 
-1. **`src/access.ts`**: Define access rules using `accessPair`
+1. **`src/access.ts`**: Define access rules using `defineResource` / `defineAccessRule`
 2. **`src/schemas.ts`**: Define all Zod schemas and derive types
 3. **`src/rpc-contract.ts`**: Define the oRPC contract
 4. **`src/index.ts`**: Barrel file that exports everything
@@ -392,33 +391,29 @@ Doing so creates a circular loop when the barrel file also exports the contract,
 
 ```typescript
 // ✅ Good - Import from specific files
-import { access } from "./access";
+import { catalogAccess } from "./access";
 import { SystemSchema } from "./schemas";
 
 // ❌ Bad - Creates circular dependency
-import { access, SystemSchema } from "./index";
+import { catalogAccess, SystemSchema } from "./index";
 ```
 
 ### Example Structure
 
 **src/access.ts:**
 ```typescript
-import { accessPair } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
-export const access = {
-  catalogRead: accessPair(
-    "catalog",
-    "read",
-    "Read catalog entities"
-  ),
-  catalogManage: accessPair(
-    "catalog",
-    "manage",
-    "Manage catalog entities"
-  ),
-};
+export const catalogResource = defineResource(pluginMetadata, "catalog", {
+  label: "Catalog entry",
+  levels: {
+    read: { description: "Read catalog entities" },
+    manage: { description: "Manage catalog entities" },
+  },
+});
 
-export const accessRuleList = Object.values(access);
+export const catalogAccess = catalogResource.rules;
 ```
 
 **src/schemas.ts:**
@@ -447,7 +442,7 @@ export const CreateSystemSchema = z.object({
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { SystemSchema, CreateSystemSchema } from "./schemas"; // Direct import
-import { access } from "./access"; // Direct import
+import { catalogAccess } from "./access"; // Direct import
 
 // 1. Define metadata type (must match backend-api's ProcedureMetadata structure)
 export interface CatalogMetadata {
@@ -474,7 +469,7 @@ export type CatalogContract = typeof catalogContract;
 **src/index.ts:**
 ```typescript
 // Export access rules
-export { access, accessRuleList } from "./access";
+export { catalogResource, catalogAccess } from "./access";
 
 // Export schemas and types
 export * from "./schemas";
@@ -663,40 +658,34 @@ This approach:
 ### In Common Plugin (`catalog-common/src/access.ts`)
 
 ```typescript
-import { accessPair } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
-export const access = {
-  catalogRead: accessPair(
-    "catalog",
-    "read",
-    "Read catalog entities",
-    { isAuthenticatedDefault: true } // Inert since 1.0; declare a view capability
-  ),
-  catalogManage: accessPair(
-    "catalog",
-    "manage",
-    "Manage catalog entities"
-  ),
-};
+export const catalogResource = defineResource(pluginMetadata, "catalog", {
+  label: "Catalog entry",
+  levels: {
+    read: { description: "Read catalog entities" },
+    manage: { description: "Manage catalog entities" },
+  },
+});
 
-// Export as array for backend registration
-export const accessRuleList = Object.values(access);
+export const catalogAccess = catalogResource.rules;
 ```
 
-> **Note**: The `isDefault` flag is inert since 1.0 and no "users" role exists. Roles get access through capabilities. See [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/#roles-get-access-through-capabilities) for details.
+> **Note**: There is no per-rule default flag and no "users" role. Roles get access through capabilities. See [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/#roles-get-access-through-capabilities) for details.
 
 ### In Backend Plugin
 
 ```typescript
 import { implement } from "@orpc/server";
 import { autoAuthMiddleware, type RpcContext, type RealUser } from "@checkstack/backend-api";
-import { catalogContract, accessRuleList } from "@checkstack/catalog-common";
+import { catalogContract, catalogResource } from "@checkstack/catalog-common";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Register all access rules with the core
-    env.registerAccessRules(accessRuleList);
+    // Register the resource (its rules, resolver and inheritance) with the core
+    env.registerResource(catalogResource);
 
     env.registerInit({
       // ...
@@ -849,16 +838,16 @@ Since common plugins have minimal runtime dependencies, they're easy to test:
 
 ```typescript
 import { describe, expect, test } from "bun:test";
-import { access, accessRuleList } from "./access";
+import { catalogResource } from "./access";
 import { SystemSchema } from "./schemas";
 
 describe("Access Rules", () => {
-  test("access rule list contains all access rules", () => {
-    expect(accessRuleList).toHaveLength(2);
+  test("the resource contains all access rules", () => {
+    expect(catalogResource.allRules).toHaveLength(2);
   });
 
   test("access rule IDs are correctly formatted", () => {
-    expect(access.catalogRead.id).toBe("catalog.read");
+    expect(catalogResource.rules.read.id).toBe("catalog.read");
   });
 });
 

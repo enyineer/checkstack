@@ -23,28 +23,65 @@ Two CI guards enforce most of this; the rest is convention:
 
 A resource type's team grants are keyed on
 `qualifyResourceType(pluginId, rule.resource)` - derived from the **access rule's
-`resource`**, NOT from a separate name. So the frontend `ResourceType` constant a
-plugin exports MUST equal that value, or the capability gate checks a type the
-backend never writes.
+`resource`**, NOT from a separate name. `defineResource` makes that agreement
+structural: the rules and the branded `ResourceType` (`resource.type`) both come
+from the ONE noun you pass, so the frontend constant and the backend grant key
+cannot differ. `resourceResolverRegistry` only accepts that branded type.
 
 > [!CAUTION]
-> `accessPair("healthcheck", ...)` (resource `"healthcheck"`) keys grants on
+> `defineResource(meta, "healthcheck", ...)` keys grants on
 > `healthcheck.healthcheck`, NOT `healthcheck.configuration`. Health-check
-> team-scoping was invisible for exactly this reason. Name the access-rule
-> `resource` the same clean noun you use for the `ResourceType` constant
-> (`accessPair("system", ...)` ↔ `resourceType(pluginMetadata, "system")`), so
-> the two agree by construction.
+> team-scoping was invisible for exactly this reason when the rule noun and the
+> type constant were two separate strings. Name the noun the clean thing the
+> user manages and use `resource.type` everywhere.
 
 ```ts
 // *-common/access.ts
-export const fooResourceTypes = {
-  // MUST equal qualifyResourceType(pluginId, <the manage rule's resource>).
-  widget: resourceType(pluginMetadata, "widget"),
-};
-export const fooAccess = {
-  widget: accessPair("widget", { read: {...}, manage: {...} }, { pluginId }),
-};
+export const fooResource = defineResource(pluginMetadata, "widget", {
+  label: "Widget",
+  levels: {
+    read: { description: "View widgets" },
+    // operate: { description: "Run widgets" },   // optional middle level
+    manage: { description: "Edit widgets" },
+  },
+});
+export const fooAccess = { widget: fooResource.rules };        // for proc({ access })
+export const fooResourceTypes = { widget: fooResource.type };  // for capability gates
+// A rule that guards no team-scopable object (a settings page, an admin
+// surface) is a standalone rule:
+export const fooSettingsRule = defineAccessRule(pluginMetadata, {
+  resource: "settings",
+  level: "manage",
+  description: "Change foo settings",
+});
 ```
+
+```ts
+// *-backend/index.ts: rules, resolver and inheritance registered together.
+register(env) {
+  const registration = env.registerResource(fooResource, {
+    inherits: { parent: catalogSystemResource.type, kind: "operational" },
+  });
+  env.registerAccessRules([fooSettingsRule]);
+  env.registerInit({
+    deps: { /* ... */ },
+    init: async ({ database }) => {
+      registration.provide({
+        resolver: { resolveNames, search },        // read rule id is derived
+        links: { parentsOf, childrenOf },          // required when `inherits` is set
+      });
+      // after a link write: registration.linksChanged()
+    },
+  });
+}
+```
+
+Rule ids, resource type strings and capability ids are persisted (roles,
+`relation_tuple` grants). Never change a noun or plugin id without a forward-only
+data migration; `scripts/access-registry.test.ts` guards the set. Declare
+capabilities for a resource's rules yourself, or none: `registerResource`
+derives `<noun>View/Operate/Manage` capabilities only when none claims the
+resource, and fails boot on a partial claim.
 
 ## Backend: pick the instanceAccess mode deliberately
 
@@ -177,13 +214,14 @@ authorization - it needs neither a mode nor an `accessNote`.
 
 ## Adding a new team-scoped resource - checklist
 
-1. `*-common/access.ts`: `accessPair("<noun>", ...)` + `resourceType(
-   pluginMetadata, "<noun>")` with the SAME noun; export both.
+1. `*-common/access.ts`: `defineResource(pluginMetadata, "<noun>", { label,
+   levels })`; export its `.rules` (for contracts) and `.type` (for gates).
 2. `*-common/rpc-contract.ts`: give each write proc the right instanceAccess mode.
 3. `*-frontend`: `manageCapability` on the route/nav; capability hooks on
    buttons/rows; filter every picker.
-4. Register a `resourceResolverRegistry` entry under the SAME qualified type so
-   Teams can render grant names.
+4. `env.registerResource(resource, { inherits? })` in the backend, then
+   `registration.provide({ resolver, links? })` in `init`, so Teams can render
+   grant names.
 5. Run `bun run check:manage-capabilities` and the backend conformance test.
 
 If a management surface is intentionally GLOBAL-only (no team grants), simply
