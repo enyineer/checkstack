@@ -5,9 +5,12 @@ import path from "node:path";
 import {
   buildReport,
 } from "../.github/scripts/pr-checks-report.mjs";
+import { execFileSync } from "node:child_process";
 import {
   changesetPackages,
+  gitReader,
   globToRegex,
+  uncoveredPackages,
 } from "../.github/scripts/changeset-coverage.mjs";
 
 type Needs = Record<string, { result: string }>;
@@ -182,5 +185,72 @@ describe("changeset coverage helpers", () => {
 
   it("returns nothing for a file without frontmatter", () => {
     expect(coverage.changesetPackages("just text")).toEqual([]);
+  });
+});
+
+describe("changeset coverage from git", () => {
+  const findUncovered = uncoveredPackages as (props: {
+    reader: unknown;
+    base: string;
+    head: string;
+    configRef: string;
+  }) => string[];
+  const readGit = gitReader as (props: { cwd: string }) => unknown;
+
+  /** A repo with `main`, then a PR branch on top; returns both SHAs. */
+  function repoWith({
+    pr,
+    config,
+  }: {
+    pr: Record<string, string>;
+    config?: object;
+  }) {
+    const cwd = mkdtempSync(path.join(tmpdir(), "coverage-"));
+    const git = (...args: string[]) =>
+      execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+    const write = (file: string, content: string) => {
+      mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
+      writeFileSync(path.join(cwd, file), content);
+    };
+    git("init", "-q", "-b", "main");
+    git("config", "user.email", "ci@example.com");
+    git("config", "user.name", "ci");
+    write("core/a/package.json", JSON.stringify({ name: "@x/a" }));
+    write("core/b/package.json", JSON.stringify({ name: "@x/b" }));
+    write("core/p/package.json", JSON.stringify({ name: "@x/p", private: true }));
+    write(".changeset/README.md", "readme");
+    if (config) write(".changeset/coverage-config.json", JSON.stringify(config));
+    git("add", "-A");
+    git("commit", "-q", "-m", "base");
+    const base = git("rev-parse", "HEAD");
+    for (const [file, content] of Object.entries(pr)) write(file, content);
+    git("add", "-A");
+    git("commit", "-q", "-m", "pr");
+    return { reader: readGit({ cwd }), base, head: git("rev-parse", "HEAD") };
+  }
+
+  it("lists public packages changed without a changeset", () => {
+    const { reader, base, head } = repoWith({
+      pr: {
+        "core/a/src/x.ts": "a",
+        "core/b/src/x.ts": "b",
+        "core/p/src/x.ts": "p",
+        ".changeset/one.md": '---\n"@x/a": patch\n---\n\nFix.',
+      },
+    });
+    expect(findUncovered({ reader, base, head, configRef: base })).toEqual(["@x/b"]);
+  });
+
+  it("honours ignored files from the base branch config only", () => {
+    const { reader, base, head } = repoWith({
+      config: { ignoredFiles: ["**/*.test.ts"], ignoredPackages: [] },
+      pr: {
+        "core/a/src/x.test.ts": "test only",
+        // A PR cannot widen its own exemptions.
+        ".changeset/coverage-config.json": JSON.stringify({ ignoredFiles: [], ignoredPackages: ["@x/b"] }),
+        "core/b/src/x.ts": "b",
+      },
+    });
+    expect(findUncovered({ reader, base, head, configRef: base })).toEqual(["@x/b"]);
   });
 });

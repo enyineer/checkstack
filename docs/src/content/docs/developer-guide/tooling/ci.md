@@ -17,7 +17,7 @@ must follow.
 | `release-candidate.yml` | Push of a `v<major>.<minor>.<patch>-rc.<n>` tag | Versions the tagged commit as a release candidate, builds both Docker images tagged with the candidate version only (never `latest`), publishes the npm packages under the `rc` dist-tag and creates a GitHub pre-release, so a branch can be deployed and tried before it is merged. The npm job runs in the `npm-publish` environment |
 | `deploy-docs.yml` | Push to `main` touching `docs/` or `core/ui/` | Builds the docs and Storybook, then deploys them to GitHub Pages |
 | `deploy-usage-ingest.yml` | Called by `release.yml` when a stable release was published (never for a release candidate), or manual | Tests the usage-reporting ingest Worker, applies its D1 migrations and deploys it to Cloudflare (environment `usage-ingest`, secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`), then applies the rate-limiting rules from `core/usage-ingest/edge/rate-limits.ts` |
-| `security-maintenance.yml` | Daily, 06:00 UTC | Scans the published image and the dependency graph, prunes redundant overrides, opens remediation PRs (see [Security maintenance](/checkstack/developer-guide/tooling/security-maintenance/)) |
+| `security-maintenance.yml` | Daily, 06:00 UTC | Scans the published image and the dependency graph, runs zizmor's online workflow audits, prunes redundant overrides, opens remediation PRs (see [Security maintenance](/checkstack/developer-guide/tooling/security-maintenance/)) |
 | `renovate-changeset.yml` | Renovate lock-file-maintenance PR | Writes the changeset that makes a lockfile refresh release |
 | `issue-labeler.yml` | Issue opened | Adds the `criticality-*` label chosen in the bug form |
 
@@ -32,7 +32,7 @@ must follow.
   runs `bun install`. Every installing job `needs:` it, so dependency code with
   a fixable CVE never runs in a job that holds a token.
 - `security` scans the OS packages of the production image, in parallel.
-- `workflows` lints `.github/` with actionlint and zizmor.
+- `workflows` lints `.github/` with actionlint and zizmor. zizmor runs with `--offline` here: its online audits query the GitHub API for every pinned action, and every job of the repository shares one hourly API budget. They run daily in `security-maintenance.yml` instead.
 - `checks` runs the repository guards: generated files are current
   (`generate:*:check`), IA placement, RLAC gating, dependency direction, AI
   exposure, API stability, Storybook coverage and docs paths. Every guard runs
@@ -131,5 +131,5 @@ Run the same checks locally before pushing a workflow change:
 ```bash
 brew install actionlint zizmor
 actionlint
-zizmor .github
+zizmor --offline .github
 ```

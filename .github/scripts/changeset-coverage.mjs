@@ -3,14 +3,17 @@
  * PR must be named in some changeset. Informational: posts (or updates) one
  * comment listing the uncovered packages and deletes it once all are covered.
  *
- * Source data is read through the GitHub API at the PR head (JSON config and
- * changeset frontmatter are data, never executed). Files ignored per package
- * come from `.changeset/coverage-config.json` on the DEFAULT branch, so a PR
- * cannot widen its own exemptions.
+ * Source data is read from the local git checkout of the PR (JSON config and
+ * changeset frontmatter are data, never executed). Reading it through the
+ * REST API cost one call per touched package and per changeset file (700+ on a
+ * large PR), which exhausted the repository's hourly API budget for every
+ * other job. Only the comment uses the API now. Files ignored per package come
+ * from `.changeset/coverage-config.json` on the BASE branch, so a PR cannot
+ * widen its own exemptions.
  *
  * Imported from `actions/github-script` in `.github/workflows/pr-checks.yml`.
  */
-import { Buffer } from "node:buffer";
+import { execFileSync } from "node:child_process";
 
 const MARKER = "<!-- changeset-coverage -->";
 
@@ -38,69 +41,86 @@ export function changesetPackages(content) {
 }
 
 /**
- * @param {{ github: object, context: object, core: object }} props - the actions/github-script globals
+ * Reads a repository through the `git` CLI (no shell, so refs are never
+ * interpreted). `cwd` must hold the full history of both refs.
+ * @param {{ cwd: string }} props
  */
-export default async function changesetCoverage({ github, context, core }) {
-  const { owner, repo } = context.repo;
-  const pr = context.payload.pull_request;
-  const headSha = pr.head.sha;
-  const canComment = pr.head.repo?.full_name === context.payload.repository.full_name;
+export function gitReader({ cwd }) {
+  const git = (/** @type {string[]} */ args) =>
+    execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      // stderr is kept on the error, not printed: a missing path is expected.
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  return {
+    /** @param {{ ref: string, path: string }} props */
+    readFile({ ref, path }) {
+      try {
+        return git(["show", `${ref}:${path}`]);
+      } catch {
+        return null;
+      }
+    },
+    /** File names directly inside `path` at `ref`. @param {{ ref: string, path: string }} props */
+    listFiles({ ref, path }) {
+      try {
+        return git(["ls-tree", "--name-only", ref, `${path}/`])
+          .split("\n")
+          .filter(Boolean)
+          .map((entry) => entry.slice(path.length + 1));
+      } catch {
+        return [];
+      }
+    },
+    /** Files changed between the merge base of `base` and `head`, and `head`. @param {{ base: string, head: string }} props */
+    changedFiles({ base, head }) {
+      return git(["diff", "--name-only", `${base}...${head}`]).split("\n").filter(Boolean);
+    },
+  };
+}
 
-  /** @param {string} filePath @param {string} [ref] */
-  async function fetchFileText(filePath, ref) {
-    try {
-      const res = await github.rest.repos.getContent({ owner, repo, path: filePath, ref });
-      if (Array.isArray(res.data) || res.data.type !== "file" || !res.data.content) return null;
-      return Buffer.from(res.data.content, "base64").toString("utf8");
-    } catch (error) {
-      if (error.status === 404) return null;
-      throw error;
-    }
-  }
-
-  /** @param {string} dirPath @param {string} ref */
-  async function listDir(dirPath, ref) {
-    try {
-      const res = await github.rest.repos.getContent({ owner, repo, path: dirPath, ref });
-      return Array.isArray(res.data) ? res.data : [];
-    } catch (error) {
-      if (error.status === 404) return [];
-      throw error;
-    }
-  }
-
-  // 1. Coverage config from the default branch (trusted).
+/**
+ * The public packages with a non-ignored code change that no changeset names.
+ * @param {{
+ *   reader: ReturnType<typeof gitReader>,
+ *   base: string,
+ *   head: string,
+ *   configRef: string,
+ *   warn?: (message: string) => void,
+ * }} props
+ * @returns {string[]}
+ */
+export function uncoveredPackages({ reader, base, head, configRef, warn = () => {} }) {
+  // 1. Coverage config from the base branch (trusted).
   let config = { ignoredFiles: [], ignoredPackages: [] };
-  const configText = await fetchFileText(".changeset/coverage-config.json");
+  const configText = reader.readFile({ ref: configRef, path: ".changeset/coverage-config.json" });
   if (configText) {
     try {
-      config = JSON.parse(configText);
+      config = { ...config, ...JSON.parse(configText) };
     } catch (error) {
-      core.warning(`Could not parse coverage config: ${error.message}. Using defaults.`);
+      warn(`Could not parse coverage config: ${error.message}. Using defaults.`);
     }
   }
   const ignoredFilePatterns = config.ignoredFiles.map((glob) => globToRegex(glob));
   const ignoredPackages = new Set(config.ignoredPackages);
 
   // 2. Public workspace packages touched by this PR.
-  const changedFiles = await github.paginate(github.rest.pulls.listFiles, {
-    owner,
-    repo,
-    pull_number: pr.number,
-  });
+  const changedFiles = reader.changedFiles({ base, head });
   const workspaceRe = /^(core|plugins)\/([^/]+)\//;
   const touchedDirs = new Set(
-    changedFiles.map((f) => workspaceRe.exec(f.filename)).filter(Boolean).map((m) => `${m[1]}/${m[2]}`),
+    changedFiles.map((f) => workspaceRe.exec(f)).filter(Boolean).map((m) => `${m[1]}/${m[2]}`),
   );
   const packageByDir = new Map();
   for (const dir of touchedDirs) {
-    const text = await fetchFileText(`${dir}/package.json`, headSha);
+    const text = reader.readFile({ ref: head, path: `${dir}/package.json` });
     if (!text) continue;
     try {
       const pkg = JSON.parse(text);
       if (pkg.name && !pkg.private) packageByDir.set(dir, pkg.name);
     } catch (error) {
-      core.warning(`Could not parse ${dir}/package.json: ${error.message}`);
+      warn(`Could not parse ${dir}/package.json: ${error.message}`);
     }
   }
 
@@ -108,8 +128,8 @@ export default async function changesetCoverage({ github, context, core }) {
   const changedPackages = new Set();
   for (const file of changedFiles) {
     for (const [dir, name] of packageByDir) {
-      if (!file.filename.startsWith(`${dir}/`)) continue;
-      const relative = file.filename.slice(dir.length + 1);
+      if (!file.startsWith(`${dir}/`)) continue;
+      const relative = file.slice(dir.length + 1);
       if (!ignoredPackages.has(name) && !ignoredFilePatterns.some((re) => re.test(relative))) {
         changedPackages.add(name);
       }
@@ -120,13 +140,29 @@ export default async function changesetCoverage({ github, context, core }) {
   // 4. Packages named by the changesets at the PR head.
   const covered = new Set();
   if (changedPackages.size > 0) {
-    for (const entry of await listDir(".changeset", headSha)) {
-      if (entry.type !== "file" || !entry.name.endsWith(".md") || entry.name === "README.md") continue;
-      const content = await fetchFileText(`.changeset/${entry.name}`, headSha);
-      for (const name of changesetPackages(content ?? "")) covered.add(name);
+    for (const name of reader.listFiles({ ref: head, path: ".changeset" })) {
+      if (!name.endsWith(".md") || name === "README.md") continue;
+      const content = reader.readFile({ ref: head, path: `.changeset/${name}` });
+      for (const pkg of changesetPackages(content ?? "")) covered.add(pkg);
     }
   }
-  const missing = [...changedPackages].filter((name) => !covered.has(name)).toSorted();
+  return [...changedPackages].filter((name) => !covered.has(name)).toSorted();
+}
+
+/**
+ * @param {{ github: object, context: object, core: object }} props - the actions/github-script globals
+ */
+export default async function changesetCoverage({ github, context, core }) {
+  const { owner, repo } = context.repo;
+  const pr = context.payload.pull_request;
+  const canComment = pr.head.repo?.full_name === context.payload.repository.full_name;
+  const missing = uncoveredPackages({
+    reader: gitReader({ cwd: process.env.GITHUB_WORKSPACE }),
+    base: pr.base.sha,
+    head: pr.head.sha,
+    configRef: pr.base.sha,
+    warn: (message) => core.warning(message),
+  });
 
   // 5. Keep one informational comment in sync.
   const issue = { owner, repo, issue_number: pr.number };

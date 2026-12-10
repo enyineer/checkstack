@@ -16,7 +16,12 @@ PR CI.
 [`security-maintenance.yml`](https://github.com/enyineer/checkstack/blob/main/.github/workflows/security-maintenance.yml)
 runs at 06:00 UTC (and on `workflow_dispatch`). It is intentionally separate
 from PR CI so a newly-disclosed CVE or a newly-available upstream fix surfaces
-even when nobody opens a PR. The workflow has two jobs.
+even when nobody opens a PR. The workflow has three jobs.
+
+The `workflow-audit` job runs zizmor's online audits over `.github/`
+(known-vulnerable actions, impostor commits, stale refs). They query the GitHub
+API for every pinned action, so PR Checks runs zizmor with `--offline` and
+leaves these lookups to this daily job. A finding fails the job.
 
 The `maintain` job:
 
