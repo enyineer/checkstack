@@ -2,7 +2,6 @@ import {
   createFrontendPlugin,
   createSlotExtension,
   TopBarActionsSlot,
-  UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
 import {
   notificationAccess,
@@ -12,7 +11,6 @@ import {
   pluginMetadata,
 } from "@checkstack/notification-common";
 import { Bell, Send } from "lucide-react";
-import { NotificationPreferencesMenuItem } from "./components/NotificationPreferencesMenuItem";
 import { NotificationBell } from "./components/NotificationBell";
 import {
   FIRST_STEPS_CHAPTER_ID,
@@ -118,13 +116,6 @@ export const notificationPlugin = createFrontendPlugin({
       id: "notification.topbar.bell",
       metadata: { position: "notifications" },
       component: NotificationBell,
-    }),
-    // Account menu order: Profile 10, Notification preferences 20,
-    // Appearance 30, Help 40, About 50, Sign out 100.
-    createSlotExtension(UserMenuItemsSlot, {
-      id: "notification.user-menu.preferences",
-      metadata: { priority: 20 },
-      component: NotificationPreferencesMenuItem,
     }),
   ],
 });

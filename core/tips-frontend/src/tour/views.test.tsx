@@ -118,15 +118,14 @@ describe("TourChapterListView and the help menu section", () => {
     expect(getByText(/nothing to tour with your current access/i)).not.toBeNull();
   });
 
-  it("lists the chapters in the help menu with the new ones counted", () => {
-    const onOpenChapter = mock();
+  it("offers one tour entry in the account menu with the new chapters counted", () => {
     const onOpenAll = mock();
-    const { getByText } = render(
-      <TourHelpMenuSectionView chapters={chapters} onOpenAll={onOpenAll} onOpenChapter={onOpenChapter} />,
+    const { getByText, queryByText } = render(
+      <TourHelpMenuSectionView chapters={chapters} onOpenAll={onOpenAll} />,
     );
     expect(getByText("1 new for you")).not.toBeNull();
-    fireEvent.click(getByText("Incidents (new)"));
-    expect(onOpenChapter).toHaveBeenCalledWith({ chapterId: "incident.respond" });
+    // The chapters are listed in the tour panel, not in the menu.
+    expect(queryByText("Incidents (new)")).toBeNull();
     fireEvent.click(getByText("Open the tour"));
     expect(onOpenAll).toHaveBeenCalled();
   });

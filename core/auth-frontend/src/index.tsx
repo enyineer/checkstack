@@ -13,7 +13,7 @@ import {
   LoginPage,
   LoginNavbarAction,
   LogoutMenuItem,
-  ProfileMenuItem,
+  SettingsMenuItem,
 } from "./components/LoginPage";
 import { RegisterPage } from "./components/RegisterPage";
 import { AuthErrorPage } from "./components/AuthErrorPage";
@@ -355,12 +355,11 @@ export const authPlugin = createFrontendPlugin({
       metadata: { position: "account" },
       component: LoginNavbarAction,
     }),
-    // Account menu order: Profile 10, Notification preferences 20,
-    // Appearance 30, Help 40, About 50, Sign out 100.
+    // Account menu order: Settings 10, Help 40, About 50, Sign out 100.
     createSlotExtension(UserMenuItemsSlot, {
-      id: "auth.user-menu.profile",
+      id: "auth.user-menu.settings",
       metadata: { priority: 10 },
-      component: ProfileMenuItem,
+      component: SettingsMenuItem,
     }),
     createSlotExtension(UserMenuItemsSlot, {
       id: "auth.user-menu.logout",

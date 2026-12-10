@@ -14,11 +14,11 @@
  *
  * Bounds the popover to the space the trigger leaves below it
  * (`--radix-popover-content-available-height`) and makes the body scroll, so
- * on short viewports the lower menu items stay reachable. The two-column grid
- * (`sm:grid-cols-2`) is retained.
+ * on short viewports the lower menu items stay reachable. One narrow column:
+ * the menu only holds a few entries (Settings, Help, About, Sign out).
  */
 export const DESKTOP_POPOVER_CONTENT_CLASS =
-  "w-[400px] md:w-[460px] p-2 grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto";
+  "w-72 p-1.5 flex flex-col gap-0.5 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto";
 
 /**
  * The name/email header renders as a clickable profile link only when a

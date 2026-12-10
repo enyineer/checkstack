@@ -4,7 +4,7 @@ import { useTourActions } from "./useTourActions";
 import { useTourModel } from "./useTourModel";
 import { chapterPromise } from "@checkstack/tips-common";
 
-/** The Help menu's tour section for the signed-in person. */
+/** The account menu's "Open the tour" entry for the signed-in person. */
 export function TourHelpMenuSection(): React.ReactElement | null {
   const model = useTourModel();
   const actions = useTourActions({ model });
@@ -26,7 +26,6 @@ export function TourHelpMenuSection(): React.ReactElement | null {
     <TourHelpMenuSectionView
       chapters={cards}
       onOpenAll={() => actions.open()}
-      onOpenChapter={({ chapterId }) => actions.open({ chapterId })}
     />
   );
 }

@@ -6,7 +6,7 @@ import {
   AlertCircle,
   ArrowLeft,
   Lock,
-  UserRound,
+  Settings,
 } from "lucide-react";
 import {
   useApi,
@@ -16,7 +16,7 @@ import {
   UserMenuItemsContext,
 } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
-import { resolveRoute } from "@checkstack/common";
+import { SETTINGS_ROOT_PATH, resolveRoute } from "@checkstack/common";
 import {
   hasSignedOAuthQuery,
   resolveOAuthRedirect,
@@ -465,15 +465,19 @@ export const LogoutMenuItem = (_props: UserMenuItemsContext) => {
   );
 };
 
-/** Account menu link to the profile page (SPA navigation). */
-export const ProfileMenuItem = (_props: UserMenuItemsContext) => {
+/**
+ * Account menu link to Settings (SPA navigation). One entry for every
+ * personal page (profile, notifications, appearance, API tokens): the menu
+ * header already links the profile itself.
+ */
+export const SettingsMenuItem = (_props: UserMenuItemsContext) => {
   const navigate = useNavigate();
   return (
     <DropdownMenuItem
-      onClick={() => void navigate(resolveRoute(authRoutes.routes.profile))}
-      icon={<UserRound className="h-4 w-4" />}
+      onClick={() => void navigate(SETTINGS_ROOT_PATH)}
+      icon={<Settings className="h-4 w-4" />}
     >
-      Profile
+      Settings
     </DropdownMenuItem>
   );
 };

@@ -3,7 +3,6 @@ import {
   createSlotExtension,
   ShellHeadlessSlot,
   TopBarActionsSlot,
-  UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
 import {
   appearanceSettingsPage,
@@ -14,7 +13,6 @@ import { ThemeSynchronizer } from "./components/ThemeSynchronizer";
 import { NavbarThemeToggle } from "./components/NavbarThemeToggle";
 import { NavbarPerformanceToggle } from "./components/NavbarPerformanceToggle";
 import { UiPreferencesSynchronizer } from "./components/UiPreferencesSynchronizer";
-import { AppearanceMenuItem } from "./components/AppearanceMenuItem";
 
 export {
   useUiPreferences,
@@ -44,15 +42,6 @@ export const themePlugin = createFrontendPlugin({
     pages: [{ descriptor: appearanceSettingsPage, sectionLayout: "stack" }],
   },
   extensions: [
-    // Account menu link to Settings > Appearance (signed-in users). Order:
-    // Profile 10, Notification preferences 20, Appearance 30, Help 40,
-    // About 50, Sign out 100.
-    {
-      id: "theme.user-menu.appearance",
-      slot: UserMenuItemsSlot,
-      metadata: { priority: 30 },
-      component: AppearanceMenuItem,
-    },
     // Theme synchronizer - headless component that syncs theme from backend on load
     {
       id: "theme.shell.synchronizer",

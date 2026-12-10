@@ -243,7 +243,7 @@ export const NewForYouPrompt: Story = {
   render: () => <TourPromptView items={promptItems} onShow={noop} onLater={noop} onNeverAgain={noop} onDismiss={noop} />,
 };
 
-/** "Tour: what you can do" in the Help menu, new chapters marked. */
+/** "Open the tour" in the account menu, new chapters counted. */
 export const HelpMenuList: Story = {
   render: () => (
     <div
@@ -254,7 +254,6 @@ export const HelpMenuList: Story = {
       <TourHelpMenuSectionView
         chapters={chapters}
         onOpenAll={noop}
-        onOpenChapter={noop}
       />
     </div>
   ),
