@@ -8,7 +8,8 @@
  */
 import { ORPCError } from "@orpc/server";
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import type { SafeDatabase, Logger, RpcClient } from "@checkstack/backend-api";
+import type { SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { InferClient } from "@checkstack/common";
 import {
   readScopeOf,
   readScopeSql,
@@ -21,7 +22,6 @@ import { AuthApi, isApplicationBindable } from "@checkstack/auth-common";
 import type { SignalService } from "@checkstack/signal-common";
 import { extractErrorMessage } from "@checkstack/common";
 import {
-  AUTOMATION_DEFINITION_CHANGED,
   AUTOMATION_RUN_COMPLETED,
   automationContract,
   type Automation,
@@ -89,7 +89,7 @@ interface RouterDeps {
    * application's live access rules for the bind-authority check below. This
    * is an S2S read of the app's rules, not an automation action.
    */
-  rpcClient: RpcClient;
+  authClient: InferClient<typeof AuthApi>;
 }
 
 /**
@@ -211,9 +211,9 @@ export function createAutomationRouter(deps: RouterDeps) {
       context.user && "accessRules" in context.user
         ? (context.user.accessRules ?? [])
         : [];
-    const enriched = await deps.rpcClient
-      .forPlugin(AuthApi)
-      .enrichApplicationPrincipal({ applicationId: runAs });
+    const enriched = await deps.authClient.enrichApplicationPrincipal({
+      applicationId: runAs,
+    });
     if (!enriched) {
       // Re-checking an automation's EXISTING account that has since been
       // deleted confers no authority (its runs fail anyway), so editing the
@@ -436,10 +436,6 @@ export function createAutomationRouter(deps: RouterDeps) {
         }
         throw error;
       }
-      await signalService.broadcast(AUTOMATION_DEFINITION_CHANGED, {
-        action: "created",
-        automationId: created.id,
-      });
       logger.info(`Created automation "${created.name}" (${created.id})`);
       return created;
     }),
@@ -486,10 +482,6 @@ export function createAutomationRouter(deps: RouterDeps) {
         }
         throw error;
       }
-      await signalService.broadcast(AUTOMATION_DEFINITION_CHANGED, {
-        action: "updated",
-        automationId: updated.id,
-      });
       return updated;
     }),
 
@@ -499,10 +491,6 @@ export function createAutomationRouter(deps: RouterDeps) {
         throw notFound("Automation", { id: input.id });
       }
       await automationStore.delete(input.id);
-      await signalService.broadcast(AUTOMATION_DEFINITION_CHANGED, {
-        action: "deleted",
-        automationId: input.id,
-      });
       logger.info(`Deleted automation ${input.id}`);
       return { success: true };
     }),
@@ -513,10 +501,6 @@ export function createAutomationRouter(deps: RouterDeps) {
         throw notFound("Automation", { id: input.id });
       }
       const updated = await automationStore.toggle(input.id, input.enabled);
-      await signalService.broadcast(AUTOMATION_DEFINITION_CHANGED, {
-        action: "updated",
-        automationId: input.id,
-      });
       return updated;
     }),
 

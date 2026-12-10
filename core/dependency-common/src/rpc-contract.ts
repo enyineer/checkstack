@@ -10,6 +10,8 @@ import {
   UpdateDependencyInputSchema,
   NodePositionSchema,
 } from "./schemas";
+import { emitsSignal } from "@checkstack/signal-common";
+import { DEPENDENCY_CHANGED, DEPENDENCY_WARNINGS_CHANGED } from "./realtime-signals";
 
 
 export const dependencyContract = {
@@ -141,6 +143,35 @@ export const dependencyContract = {
       description:
         "Declare that a source system depends on a target system. Rejects edges that would create a cycle. System ids come from {{tool:catalog.listSystems}}.",
     },
+    emits: [
+      emitsSignal({
+        signal: DEPENDENCY_CHANGED,
+        payload: ({
+          output,
+        }: {
+          input: unknown;
+          output: {
+            id: string;
+            sourceSystemId: string;
+            targetSystemId: string;
+          };
+        }) => ({
+          dependencyId: output.id,
+          sourceSystemId: output.sourceSystemId,
+          targetSystemId: output.targetSystemId,
+          action: "created",
+        }),
+      }),
+      emitsSignal({
+        signal: DEPENDENCY_WARNINGS_CHANGED,
+        payload: ({
+          output,
+        }: {
+          input: unknown;
+          output: { sourceSystemId: string };
+        }) => ({ affectedSystemIds: [output.sourceSystemId] }),
+      }),
+    ],
     operationType: "mutation",
     userType: "authenticated",
     access: [dependencyAccess.dependency.manage],
@@ -179,6 +210,35 @@ export const dependencyContract = {
       description:
         "Change an existing dependency edge. Get the dependency id and its source system id from {{tool:dependency.listSystemDependencies}}.",
     },
+    emits: [
+      emitsSignal({
+        signal: DEPENDENCY_CHANGED,
+        payload: ({
+          output,
+        }: {
+          input: unknown;
+          output: {
+            id: string;
+            sourceSystemId: string;
+            targetSystemId: string;
+          };
+        }) => ({
+          dependencyId: output.id,
+          sourceSystemId: output.sourceSystemId,
+          targetSystemId: output.targetSystemId,
+          action: "updated",
+        }),
+      }),
+      emitsSignal({
+        signal: DEPENDENCY_WARNINGS_CHANGED,
+        payload: ({
+          output,
+        }: {
+          input: unknown;
+          output: { sourceSystemId: string };
+        }) => ({ affectedSystemIds: [output.sourceSystemId] }),
+      }),
+    ],
     operationType: "mutation",
     userType: "authenticated",
     access: [dependencyAccess.dependency.manage],

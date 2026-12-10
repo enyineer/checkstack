@@ -21,7 +21,8 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { type RpcClient, type SafeDatabase } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
-import { createMockSignalService, stubRpcClient } from "@checkstack/test-utils-backend";
+import { AuthApi } from "@checkstack/auth-common";
+import { createMockSignalService, mockClient } from "@checkstack/test-utils-backend";
 import type {
   Automation,
   CreateAutomationInput,
@@ -201,10 +202,8 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         logger: dispatchDeps.logger,
         // Only used by the runAs bind-authority check, which the run handlers
         // never invoke; the same minimal stub the unit test uses.
-        rpcClient: stubRpcClient({
-          forPlugin: () => ({
-            enrichApplicationPrincipal: async () => undefined,
-          }),
+        authClient: mockClient(AuthApi, {
+          enrichApplicationPrincipal: async () => null,
         }),
       });
     });

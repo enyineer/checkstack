@@ -195,18 +195,6 @@ export function createRouter({
             },
           });
 
-          // Broadcast signal
-          await signalService.broadcast(DEPENDENCY_CHANGED, {
-            dependencyId: result.id,
-            sourceSystemId: result.sourceSystemId,
-            targetSystemId: result.targetSystemId,
-            action: "created",
-          });
-
-          // Notify affected systems about warning changes
-          await signalService.broadcast(DEPENDENCY_WARNINGS_CHANGED, {
-            affectedSystemIds: [result.sourceSystemId],
-          });
 
           return result;
         } catch (error) {
@@ -254,16 +242,6 @@ export function createRouter({
           },
         });
 
-        await signalService.broadcast(DEPENDENCY_CHANGED, {
-          dependencyId: result.id,
-          sourceSystemId: result.sourceSystemId,
-          targetSystemId: result.targetSystemId,
-          action: "updated",
-        });
-
-        await signalService.broadcast(DEPENDENCY_WARNINGS_CHANGED, {
-          affectedSystemIds: [result.sourceSystemId],
-        });
 
         return result;
       },

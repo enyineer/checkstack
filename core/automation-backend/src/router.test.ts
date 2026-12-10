@@ -13,10 +13,13 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
+import { AuthApi } from "@checkstack/auth-common";
+import { resolveProcedureEmissions } from "@checkstack/backend-api";
 import { createHook, Versioned, type RpcClient, type RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import {
   AUTOMATION_DEFINITION_CHANGED,
+  automationContract,
   AUTOMATION_RUN_COMPLETED,
   type Automation,
   type AutomationDefinition,
@@ -25,7 +28,7 @@ import {
 } from "@checkstack/automation-common";
 import {
   createMockSignalService,
-  type MockSignalService, stubRpcClient } from "@checkstack/test-utils-backend";
+  type MockSignalService, mockClient } from "@checkstack/test-utils-backend";
 
 import {
   createActionRegistry,
@@ -322,13 +325,13 @@ function makeRouter({
     // Trusted client used only by the bind-authority check: returns a
     // service account whose access rules are a subset of the caller's (the
     // mock RPC context has no access rules), so binding `runAs` is allowed.
-    rpcClient: stubRpcClient({
-      forPlugin: () => ({
-        enrichApplicationPrincipal: async ({
-          applicationId,
-        }: {
-          applicationId: string;
-        }) => ({ name: applicationId, accessRules: appAccessRules }),
+    authClient: mockClient(AuthApi, {
+      enrichApplicationPrincipal: async ({ applicationId }) => ({
+        id: applicationId,
+        name: applicationId,
+        roles: [],
+        teamIds: [],
+        accessRules: appAccessRules,
       }),
     }),
   });
@@ -579,7 +582,7 @@ describe("Automation Router", () => {
   });
 
   describe("createAutomation", () => {
-    it("persists and broadcasts a `created` signal", async () => {
+    it("persists the automation", async () => {
       const res = await call(
         h.router.createAutomation,
         {
@@ -591,21 +594,11 @@ describe("Automation Router", () => {
         { context: h.context },
       );
       expect(res.name).toBe("New");
-      expect(h.signalService.wasSignalEmitted(AUTOMATION_DEFINITION_CHANGED.id)).toBe(
-        true,
-      );
-      const emitted = h.signalService.getRecordedSignalsById(
-        AUTOMATION_DEFINITION_CHANGED.id,
-      );
-      expect(emitted[0]?.payload).toMatchObject({
-        action: "created",
-        automationId: res.id,
-      });
     });
   });
 
   describe("updateAutomation", () => {
-    it("updates and broadcasts an `updated` signal", async () => {
+    it("updates the automation", async () => {
       const created = await h.automationStore.create({
         name: "Old",
         status: "enabled",
@@ -618,11 +611,6 @@ describe("Automation Router", () => {
         { context: h.context },
       );
       expect(res.name).toBe("New");
-      expect(
-        h.signalService
-          .getRecordedSignalsById(AUTOMATION_DEFINITION_CHANGED.id)[0]
-          ?.payload,
-      ).toMatchObject({ action: "updated", automationId: created.id });
     });
 
     it("404s when the automation does not exist", async () => {
@@ -637,7 +625,7 @@ describe("Automation Router", () => {
   });
 
   describe("deleteAutomation", () => {
-    it("removes the row and broadcasts a `deleted` signal", async () => {
+    it("removes the row", async () => {
       const created = await h.automationStore.create({
         name: "Doomed",
         status: "enabled",
@@ -651,11 +639,6 @@ describe("Automation Router", () => {
       );
       expect(res.success).toBe(true);
       expect(await h.automationStore.getById(created.id)).toBeUndefined();
-      expect(
-        h.signalService
-          .getRecordedSignalsById(AUTOMATION_DEFINITION_CHANGED.id)[0]
-          ?.payload,
-      ).toMatchObject({ action: "deleted", automationId: created.id });
     });
 
     it("404s when missing", async () => {
@@ -1264,5 +1247,53 @@ describe("automation secret references", () => {
       { context: teamManager },
     );
     expect(res.name).toBe("Renamed");
+  });
+});
+
+describe("automation mutations declare their signal via meta.emits", () => {
+  const payloadOf = ({
+    procedure,
+    input,
+    output,
+  }: {
+    procedure:
+      | "createAutomation"
+      | "updateAutomation"
+      | "deleteAutomation"
+      | "toggleAutomation";
+    input: unknown;
+    output: unknown;
+  }) => {
+    const { emits } = automationContract[procedure]["~orpc"].meta as {
+      emits: Parameters<typeof resolveProcedureEmissions>[0]["emits"];
+    };
+    const { emissions, problems } = resolveProcedureEmissions({
+      emits,
+      input,
+      output,
+    });
+    expect(problems).toEqual([]);
+    expect(emissions.map((e) => e.signal)).toEqual([
+      AUTOMATION_DEFINITION_CHANGED,
+    ]);
+    return emissions[0]?.payload;
+  };
+
+  it("create and update announce the stored automation's id", () => {
+    expect(
+      payloadOf({ procedure: "createAutomation", input: {}, output: { id: "a1" } }),
+    ).toEqual({ action: "created", automationId: "a1" });
+    expect(
+      payloadOf({ procedure: "updateAutomation", input: {}, output: { id: "a1" } }),
+    ).toEqual({ action: "updated", automationId: "a1" });
+  });
+
+  it("delete announces deleted and toggle announces updated, by input id", () => {
+    expect(
+      payloadOf({ procedure: "deleteAutomation", input: { id: "a2" }, output: {} }),
+    ).toEqual({ action: "deleted", automationId: "a2" });
+    expect(
+      payloadOf({ procedure: "toggleAutomation", input: { id: "a2" }, output: {} }),
+    ).toEqual({ action: "updated", automationId: "a2" });
   });
 });

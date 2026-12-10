@@ -592,7 +592,7 @@ export default createBackendPlugin({
           dispatchDeps,
           signalService,
           logger,
-          rpcClient,
+          authClient: clients.auth,
         });
         rpc.registerRouter(router, automationContract);
 
