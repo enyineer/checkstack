@@ -34,7 +34,7 @@ import {
   Input,
   Label,
   useToast,
-  ConfirmationModal,
+  useConfirm,
   toastError,
   Spinner,
   deriveServerFieldErrors,
@@ -61,7 +61,7 @@ export const ProviderConnectionsPage = () => {
   // Dialog states
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const confirm = useConfirm();
   const [selectedConnection, setSelectedConnection] = useState<
     ProviderConnectionRedacted | undefined
   >();
@@ -177,8 +177,6 @@ export const ProviderConnectionsPage = () => {
     toast: { ok: "Connection deleted", fail: "Failed to delete connection" },
     onSuccess: () => {
       void refetchConnections();
-      setDeleteConfirmOpen(false);
-      setSelectedConnection(undefined);
     },
   });
 
@@ -254,10 +252,6 @@ export const ProviderConnectionsPage = () => {
     });
   };
 
-  const handleDelete = () => {
-    if (!selectedConnection) return;
-    deleteMutation.mutate({ id: selectedConnection.id });
-  };
 
   const handleTest = (connectionId: string) => {
     setTestingId(connectionId);
@@ -273,9 +267,14 @@ export const ProviderConnectionsPage = () => {
     setEditDialogOpen(true);
   };
 
-  const openDeleteConfirm = (connection: ProviderConnectionRedacted) => {
-    setSelectedConnection(connection);
-    setDeleteConfirmOpen(true);
+  const openDeleteConfirm = async (connection: ProviderConnectionRedacted) => {
+    const confirmed = await confirm({
+      title: "Delete connection",
+      description: `Are you sure you want to delete "${connection.name}"? This action cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: connection.id });
   };
 
   const connectionActionGates: ConnectionActionGates = {
@@ -324,7 +323,7 @@ export const ProviderConnectionsPage = () => {
           can={connectionActionGates}
           onTest={handleTest}
           onEdit={openEditDialog}
-          onDelete={openDeleteConfirm}
+          onDelete={(connection) => void openDeleteConfirm(connection)}
         />
       ),
     },
@@ -455,7 +454,7 @@ export const ProviderConnectionsPage = () => {
                     can={connectionActionGates}
                     onTest={handleTest}
                     onEdit={openEditDialog}
-                    onDelete={openDeleteConfirm}
+                    onDelete={(connection) => void openDeleteConfirm(connection)}
                   />
                 </div>
               </div>
@@ -553,17 +552,6 @@ export const ProviderConnectionsPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Delete confirmation */}
-      <ConfirmationModal
-        isOpen={deleteConfirmOpen}
-        onClose={() => setDeleteConfirmOpen(false)}
-        title="Delete connection"
-        message={`Are you sure you want to delete "${selectedConnection?.name}"? This action cannot be undone.`}
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={() => void handleDelete()}
-      />
     </SettingsPageLayout>
   );
 };

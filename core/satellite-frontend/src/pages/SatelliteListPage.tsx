@@ -22,7 +22,7 @@ import {
   type DataTableColumn,
   RowActions,
   RowAction,
-  ConfirmationModal,
+  useConfirm,
   SettingsPageLayout,
   SettingsSection,
   formatRelativeTime,
@@ -58,9 +58,7 @@ const SatelliteListPageContent: React.FC = () => {
   const [editTarget, setEditTarget] = useState<
     SatelliteWithStatus | undefined
   >();
-  const [deleteTarget, setDeleteTarget] = useState<
-    SatelliteWithStatus | undefined
-  >();
+  const confirm = useConfirm();
   const [rotateTarget, setRotateTarget] = useState<
     SatelliteWithStatus | undefined
   >();
@@ -74,13 +72,17 @@ const SatelliteListPageContent: React.FC = () => {
     toast: { ok: "Satellite deleted", fail: "Failed to delete satellite" },
     onSuccess: () => {
       void refetch();
-      setDeleteTarget(undefined);
     },
   });
 
-  const handleDelete = () => {
-    if (!deleteTarget) return;
-    deleteMutation.mutate({ id: deleteTarget.id });
+  const handleDelete = async (satellite: SatelliteWithStatus) => {
+    const confirmed = await confirm({
+      title: "Delete satellite",
+      description: `Are you sure you want to delete satellite "${satellite.name}"? This will remove all satellite assignments from health checks.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: satellite.id });
   };
 
   const satelliteList = satellites?.satellites ?? [];
@@ -185,7 +187,7 @@ const SatelliteListPageContent: React.FC = () => {
               label={`Delete ${sat.name}`}
               disabled={lock.isLocked}
               title={lock.isLocked ? "Managed by GitOps" : "Delete satellite"}
-              onClick={() => setDeleteTarget(sat)}
+              onClick={() => void handleDelete(sat)}
             />
           </RowActions>
         );
@@ -280,7 +282,7 @@ const SatelliteListPageContent: React.FC = () => {
                   lock={getLock({ kind: "Satellite", entityId: sat.id })}
                   onEdit={canManage ? setEditTarget : undefined}
                   onRotate={canManage ? setRotateTarget : undefined}
-                  onDelete={canManage ? setDeleteTarget : undefined}
+                  onDelete={canManage ? (sat) => void handleDelete(sat) : undefined}
                 />
               )}
             />
@@ -298,17 +300,6 @@ const SatelliteListPageContent: React.FC = () => {
         satellite={editTarget}
         onClose={() => setEditTarget(undefined)}
         onUpdated={() => void refetch()}
-      />
-
-      <ConfirmationModal
-        isOpen={!!deleteTarget}
-        onClose={() => setDeleteTarget(undefined)}
-        title="Delete satellite"
-        message={`Are you sure you want to delete satellite "${deleteTarget?.name}"? This will remove all satellite assignments from health checks.`}
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={handleDelete}
-        isLoading={deleteMutation.isPending}
       />
 
       <RotateSatelliteTokenDialog

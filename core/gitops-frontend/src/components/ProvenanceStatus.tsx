@@ -14,7 +14,7 @@ import {
   CardContent,
   Button,
   EmptyState,
-  ConfirmationModal,
+  useConfirm,
   usePerformance,
   cn,
   KpiValue,
@@ -111,11 +111,7 @@ export const ProvenanceStatus = () => {
 
   const { allowed: canManage } = accessApi.useAccess(gitopsAccess.provider.manage);
 
-  const [confirmModal, setConfirmModal] = useState<{
-    isOpen: boolean;
-    provenanceId: string;
-    entityName: string;
-  }>({ isOpen: false, provenanceId: "", entityName: "" });
+  const confirm = useConfirm();
 
   const [syncedOffset, setSyncedOffset] = useState(0);
   const [errorOffset, setErrorOffset] = useState(0);
@@ -150,10 +146,21 @@ export const ProvenanceStatus = () => {
   const confirmDeleteMutation = client.confirmOrphanDeletion.useMutation({
     toast: { ok: "Orphan deleted successfully", fail: "Failed to delete orphan" },
     onSuccess: () => {
-      setConfirmModal({ isOpen: false, provenanceId: "", entityName: "" });
       refetch();
     },
   });
+  const requestOrphanDeletion = async (entry: {
+    id: string;
+    entityName: string;
+  }) => {
+    const confirmed = await confirm({
+      title: "Confirm orphan deletion",
+      description: `Are you sure you want to permanently delete "${entry.entityName}"? This will remove the entity from the system.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) confirmDeleteMutation.mutate({ provenanceId: entry.id });
+  };
 
   const dismissMutation = client.dismissOrphan.useMutation({
     toast: { ok: "Orphan dismissed - entity is no longer tracked by GitOps", fail: "Failed to dismiss orphan" },
@@ -262,9 +269,8 @@ export const ProvenanceStatus = () => {
                   variant="ghost"
                   size="icon"
                   onClick={() =>
-                    setConfirmModal({
-                      isOpen: true,
-                      provenanceId: entry.id,
+                    void requestOrphanDeletion({
+                      id: entry.id,
                       entityName: `${entry.kind}/${entry.entityName}`,
                     })
                   }
@@ -413,16 +419,6 @@ export const ProvenanceStatus = () => {
           </CardContent>
         </Card>
       </div>
-
-      <ConfirmationModal
-        isOpen={confirmModal.isOpen}
-        onClose={() => setConfirmModal({ isOpen: false, provenanceId: "", entityName: "" })}
-        onConfirm={() => confirmDeleteMutation.mutate({ provenanceId: confirmModal.provenanceId })}
-        title="Confirm orphan deletion"
-        message={`Are you sure you want to permanently delete "${confirmModal.entityName}"? This will remove the entity from the system.`}
-        confirmText="Delete"
-        variant="danger"
-      />
     </>
   );
 };

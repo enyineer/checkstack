@@ -22,7 +22,7 @@ import {
   RowActions,
   RowAction,
   EmptyState,
-  ConfirmationModal,
+  useConfirm,
   Badge,
   formatDateTime,
   StatusBadge,
@@ -62,11 +62,7 @@ export const ProviderList = () => {
     syncInterval: number;
     deletionPolicy: "orphan" | "auto";
   }>();
-  const [confirmModal, setConfirmModal] = useState<{
-    isOpen: boolean;
-    providerId: string;
-    providerTarget: string;
-  }>({ isOpen: false, providerId: "", providerTarget: "" });
+  const confirm = useConfirm();
 
   const {
     data: providers,
@@ -94,10 +90,18 @@ export const ProviderList = () => {
   const deleteMutation = client.deleteProvider.useMutation({
     toast: { ok: "Provider deleted successfully", fail: "Failed to delete provider" },
     onSuccess: () => {
-      setConfirmModal({ isOpen: false, providerId: "", providerTarget: "" });
       void refetch();
     },
   });
+  const requestDelete = async (provider: { id: string; target: string }) => {
+    const confirmed = await confirm({
+      title: "Delete provider",
+      description: `Are you sure you want to delete the provider for "${provider.target}"? All provenance tracking will be removed.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: provider.id });
+  };
 
   // Gate-fused: "sync now" is the operate level, so a responder can sync a
   // provider they cannot edit.
@@ -187,11 +191,7 @@ export const ProviderList = () => {
             label="Delete provider"
             tone="destructive"
             onClick={() =>
-              setConfirmModal({
-                isOpen: true,
-                providerId: provider.id,
-                providerTarget: provider.target,
-              })
+              void requestDelete({ id: provider.id, target: provider.target })
             }
           />
         )}
@@ -406,18 +406,6 @@ export const ProviderList = () => {
         }}
         onSave={handleSave}
         initialData={editingProvider}
-      />
-
-      <ConfirmationModal
-        isOpen={confirmModal.isOpen}
-        onClose={() =>
-          setConfirmModal({ isOpen: false, providerId: "", providerTarget: "" })
-        }
-        onConfirm={() => deleteMutation.mutate({ id: confirmModal.providerId })}
-        title="Delete provider"
-        message={`Are you sure you want to delete the provider for "${confirmModal.providerTarget}"? All provenance tracking will be removed.`}
-        confirmText="Delete"
-        variant="danger"
       />
     </>
   );
