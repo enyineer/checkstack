@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   Card,
   CardHeader,
@@ -7,8 +6,7 @@ import {
   CardContent,
   CardFooter,
   Button,
-  useToast,
-  useInitOnceForKey,
+  useEditorForm,
 } from "@checkstack/ui";
 import { Activity, Save } from "lucide-react";
 import type { HealthCheckConfigIDEContext } from "@checkstack/healthcheck-frontend";
@@ -31,39 +29,43 @@ const DEFAULT_VALUES: AnomalySettingsFormValues = {
 };
 
 export function AnomalyTemplatePanel({ context }: { context: HealthCheckConfigIDEContext }) {
-  const toast = useToast();
   const anomalyClient = usePluginClient(AnomalyApi);
 
-  const [values, setValues] = useState<AnomalySettingsFormValues>(DEFAULT_VALUES);
-
-  const { data: configRecord, isLoading } = anomalyClient.getAnomalyConfig.useQuery(
-    { configurationId: context.configurationId },
-    { enabled: !!context.configurationId, gcTime: 0 },
-  );
+  const editor = useEditorForm({
+    useLoader: (options) =>
+      anomalyClient.getAnomalyConfig.useQuery(
+        { configurationId: context.configurationId },
+        { ...options, enabled: !!context.configurationId },
+      ),
+    // Seeded once per configuration id; background refetches never wipe edits.
+    key: () => context.configurationId,
+    toForm: (record): AnomalySettingsFormValues => ({
+      enabled: record?.data?.enabled ?? true,
+      baselineWindow: record?.data?.baselineWindow ?? "7d",
+      notify: record?.data?.notify ?? true,
+      fieldOverrides:
+        (record?.data?.fieldOverrides as Record<string, AnomalyFieldConfig>) ??
+        {},
+    }),
+    initial: DEFAULT_VALUES,
+  });
+  const values = editor.form;
+  const isLoading = editor.isLoading;
 
   const availableFields = useAnomalyFields(context.configurationId);
 
   const updateMutation = anomalyClient.updateAnomalyConfig.useMutation({
-    onSuccess: () => toast.success("Anomaly detection settings saved"),
-    onError: () => toast.error("Failed to save settings"),
-  });
-
-  // Seed the form once per configuration id; ignores background refetches so
-  // in-progress edits aren't wiped by a realtime-driven query update.
-  useInitOnceForKey(configRecord?.data, context.configurationId, (data) => {
-    setValues({
-      enabled: data.enabled ?? true,
-      baselineWindow: data.baselineWindow ?? "7d",
-      notify: data.notify ?? true,
-      fieldOverrides: (data.fieldOverrides as Record<string, AnomalyFieldConfig>) ?? {},
-    });
+    toast: {
+      ok: "Anomaly detection settings saved",
+      fail: "Failed to save settings",
+    },
   });
 
   const handleChange = <K extends keyof AnomalySettingsFormValues>(
     key: K,
     value: AnomalySettingsFormValues[K],
   ) => {
-    setValues((prev) => ({ ...prev, [key]: value }));
+    editor.patch({ [key]: value } as Partial<AnomalySettingsFormValues>);
   };
 
   const handleSave = () => {
