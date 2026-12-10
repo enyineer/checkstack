@@ -425,7 +425,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     icon: "Ticket",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
     requiredAccessRules: [
-      jiraAccess.createIssue.qualifiedId,
+      jiraAccess.createIssue
     ],
     config: new Versioned({
       version: 1,
@@ -555,7 +555,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     icon: "ArrowRightLeft",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
     requiredAccessRules: [
-      jiraAccess.transitionIssue.qualifiedId,
+      jiraAccess.transitionIssue
     ],
     config: new Versioned({
       version: 1,
@@ -653,7 +653,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     icon: "MessageSquare",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
     requiredAccessRules: [
-      jiraAccess.addComment.qualifiedId,
+      jiraAccess.addComment
     ],
     config: new Versioned({
       version: 1,
@@ -732,7 +732,7 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
     icon: "Search",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
     requiredAccessRules: [
-      jiraAccess.searchIssues.qualifiedId,
+      jiraAccess.searchIssues
     ],
     config: new Versioned({
       version: 1,

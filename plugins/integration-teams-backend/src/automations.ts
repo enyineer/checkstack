@@ -209,7 +209,7 @@ export function createTeamsActions(): ActionDefinition<unknown, unknown>[] {
     icon: "MessageSquareMore",
     connectionProviderId: TEAMS_PROVIDER_QUALIFIED_ID,
     requiredAccessRules: [
-      teamsAccess.postMessage.qualifiedId,
+      teamsAccess.postMessage
     ],
     config: new Versioned({
       version: 1,

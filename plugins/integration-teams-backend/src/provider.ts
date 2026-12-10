@@ -21,7 +21,7 @@ export const TEAMS_PROVIDER_LOCAL_ID = "teams";
  * the editor knows which integration provider backs their dropdowns, and it
  * matches the `qualifiedId` the integration provider registry assigns.
  */
-export const TEAMS_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${TEAMS_PROVIDER_LOCAL_ID}`;
+export const TEAMS_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${TEAMS_PROVIDER_LOCAL_ID}` as const;
 
 // ─── Resolver names ─────────────────────────────────────────────────────
 

@@ -21,7 +21,7 @@ export const WEBEX_PROVIDER_LOCAL_ID = "webex";
  * the editor knows which integration provider backs their dropdowns, and it
  * matches the `qualifiedId` the integration provider registry assigns.
  */
-export const WEBEX_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${WEBEX_PROVIDER_LOCAL_ID}`;
+export const WEBEX_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${WEBEX_PROVIDER_LOCAL_ID}` as const;
 
 // ─── Resolver names ─────────────────────────────────────────────────────
 

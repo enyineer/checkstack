@@ -144,7 +144,7 @@ export function createWebexActions(): ActionDefinition<unknown, unknown>[] {
     icon: "MessageSquare",
     connectionProviderId: WEBEX_PROVIDER_QUALIFIED_ID,
     requiredAccessRules: [
-      webexAccess.postMessage.qualifiedId,
+      webexAccess.postMessage
     ],
     config: new Versioned({
       version: 1,

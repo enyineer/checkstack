@@ -41,6 +41,9 @@ export function createActionRegistry(): ActionRegistry {
 
       const registered: RegisteredAction<TConfig, TArtifact> = {
         ...definition,
+        requiredAccessRules: definition.requiredAccessRules?.map(
+          (rule) => rule.qualifiedId,
+        ),
         qualifiedId,
         ownerPluginId: pluginMetadata.pluginId,
         configJsonSchema,
