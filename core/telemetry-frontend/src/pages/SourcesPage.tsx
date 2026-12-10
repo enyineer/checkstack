@@ -14,10 +14,10 @@ import {
   useConfirm,
   DynamicIcon,
   Skeleton,
-  QueryErrorState,
   formatRelativeTime,
   type DataTableColumn,
   type LucideIconName,
+  QueryBoundary,
 } from "@checkstack/ui";
 import {
   Cable,
@@ -279,19 +279,24 @@ export function SourcesPage() {
 
       actions={sources.length > 0 ? createButton : undefined}
     >
-      {isLoading || typesLoading ? (
-        <div className="space-y-2" aria-busy="true">
+      <QueryBoundary
+        query={{
+          data: sourcesData,
+          isLoading: isLoading || typesLoading,
+          isError,
+          error,
+          refetch,
+        }}
+        resource="sources"
+        loading={
+          <div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
         </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="sources"
-          onRetry={() => void refetch()}
-        />
-      ) : sources.length === 0 ? (
+        }
+        isEmpty={() => sources.length === 0}
+        empty={
         <EmptyState
           icon={<Cable className="h-8 w-8" />}
           title="Ingest telemetry from anywhere"
@@ -307,7 +312,9 @@ export function SourcesPage() {
           }
           actions={sourceTypes.length > 0 ? createButton : undefined}
         />
-      ) : (
+        }
+      >
+        {() => (
         <DataTable
           data={sources}
           columns={columns}
@@ -316,7 +323,8 @@ export function SourcesPage() {
           searchPlaceholder="Search sources..."
           defaultSort={{ columnId: "name", direction: "asc" }}
         />
-      )}
+        )}
+      </QueryBoundary>
 
       <AddSourceDialog
         sourceTypes={sourceTypes}
