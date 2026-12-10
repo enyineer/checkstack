@@ -83,6 +83,7 @@
     "@typescript/native-preview": "^7.0.0-dev.20260707.2",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-regexp": "3.3.3",
     "eslint-plugin-unicorn": "^62.0.0",
     "js-yaml": "^4.3.2",
     "semver": "^7.8.5",

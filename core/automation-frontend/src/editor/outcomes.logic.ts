@@ -618,7 +618,9 @@ function describeSubjectTarget({
 
 /** "is in maintenance" from "System is in maintenance"; else ': "<label>"'. */
 function conditionPredicate({ label, plural }: { label: string; plural: boolean }): string {
-  const match = /^system\s+(.+)$/i.exec(label.trim());
+  // `\S` keeps the quantifiers disjoint (no polynomial backtracking); a trimmed
+  // label never ends in whitespace, so it is the same match as `\s+(.+)`.
+  const match = /^system\s+(\S.*)$/i.exec(label.trim());
   if (!match) return `: ${label}`;
   const rest = match[1]!;
   return ` ${plural ? rest.replace(/^is /, "are ").replace(/^has /, "have ") : rest}`;

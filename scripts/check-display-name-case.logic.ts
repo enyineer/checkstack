@@ -105,7 +105,7 @@ export function findTitleCaseLabels({ source }: { source: string }): string[] {
 export function toSentenceCase({ label }: { label: string }): string {
   const [first = "", ...rest] = label.split(" ");
   const words = rest.map((word) => {
-    const core = word.replaceAll(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
+    const core = trimNonAlphanumeric({ word });
     if (core === "" || PROPER_NOUNS.has(core)) return word;
     if (/[A-Z]/.test(core.slice(1))) return word;
     if (core.length > 1 && core === core.toUpperCase()) return word;
@@ -113,4 +113,20 @@ export function toSentenceCase({ label }: { label: string }): string {
     return word.slice(0, index) + core.charAt(0).toLowerCase() + word.slice(index + 1);
   });
   return [first, ...words].join(" ");
+}
+
+function isAlphanumeric(char: string): boolean {
+  return /[A-Za-z0-9]/.test(char);
+}
+
+/**
+ * `word` without leading and trailing non-alphanumeric characters, in linear
+ * time (`/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g` rescans every inner run).
+ */
+function trimNonAlphanumeric({ word }: { word: string }): string {
+  let start = 0;
+  let end = word.length;
+  while (start < end && !isAlphanumeric(word.charAt(start))) start++;
+  while (end > start && !isAlphanumeric(word.charAt(end - 1))) end--;
+  return word.slice(start, end);
 }

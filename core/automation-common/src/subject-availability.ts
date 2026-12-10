@@ -16,12 +16,29 @@
  * - a `repeat` body starts from what ran before (its first iteration);
  * - a disabled step never runs.
  */
-import type { ActionInput, AutomationDefinition, ConditionInput, OutcomeCondition } from "./schemas";
+import {
+  FIND_ARTIFACT_KEY_SUBJECT,
+  type ActionInput,
+  type AutomationDefinition,
+  type ConditionInput,
+  type OutcomeCondition,
+} from "./schemas";
 import { isSubjectTarget } from "./target-schema";
 import { anyTriggerProvidesSubject, type TriggerSubjectProvision } from "./run-subject";
 
 export const NO_SUBJECT_SOURCE_MESSAGE =
   "This condition is about this run's system, but no trigger of this automation is about a system and no set_subject step runs before it, so the run never has a system here and the condition always uses its \"If the run has no system\" setting. Use a trigger that is about a system (an outcome trigger), add a set_subject step before it, or target specific systems.";
+
+export const NO_SUBJECT_FOR_FIND_KEY_MESSAGE =
+  "This step looks for an artifact about this run's system, but no trigger of this automation is about a system and no set_subject step runs before it, so the run never has a system here and the step never finds anything. Use a trigger that is about a system, add a set_subject step before it, or use a key template.";
+
+/** A `find_artifact` step with `key: subject`, in document order. */
+export interface SubjectKeyFindPlacement {
+  /** Path to `find_artifact.key`. */
+  path: Array<string | number>;
+  /** Whether a `set_subject` step may have run before this step. */
+  subjectSetBefore: boolean;
+}
 
 /** One outcome condition in a definition, in document order. */
 export interface OutcomeConditionPlacement {
@@ -67,10 +84,11 @@ function walkSteps(
   basePath: Array<string | number>,
   setBefore: boolean,
   out: OutcomeConditionPlacement[],
+  finds: SubjectKeyFindPlacement[] = [],
 ): boolean {
   let set = setBefore;
   for (const [i, action] of actions.entries()) {
-    set = walkStep(action, [...basePath, i], set, out);
+    set = walkStep(action, [...basePath, i], set, out, finds);
   }
   return set;
 }
@@ -81,16 +99,23 @@ function walkStep(
   path: Array<string | number>,
   set: boolean,
   out: OutcomeConditionPlacement[],
+  finds: SubjectKeyFindPlacement[],
 ): boolean {
   if (action.enabled === false) return set;
   if ("set_subject" in action) return true;
+  if ("find_artifact" in action) {
+    if (action.find_artifact.key?.trim() === FIND_ARTIFACT_KEY_SUBJECT) {
+      finds.push({ path: [...path, "find_artifact", "key"], subjectSetBefore: set });
+    }
+    return set;
+  }
   if ("choose" in action) {
     let after = set;
     for (const [b, branch] of action.choose.entries()) {
       placeCondition(branch.when, [...path, "choose", b, "when"], set, out);
-      after = walkSteps(branch.sequence, [...path, "choose", b, "sequence"], set, out) || after;
+      after = walkSteps(branch.sequence, [...path, "choose", b, "sequence"], set, out, finds) || after;
     }
-    if (action.else) after = walkSteps(action.else, [...path, "else"], set, out) || after;
+    if (action.else) after = walkSteps(action.else, [...path, "else"], set, out, finds) || after;
     return after;
   }
   if ("condition" in action) {
@@ -104,13 +129,13 @@ function walkStep(
   if ("parallel" in action) {
     let after = set;
     for (const [b, branch] of action.parallel.entries()) {
-      after = walkStep(branch, [...path, "parallel", b], set, out) || after;
+      after = walkStep(branch, [...path, "parallel", b], set, out, finds) || after;
     }
     return after;
   }
-  if ("sequence" in action) return walkSteps(action.sequence, [...path, "sequence"], set, out);
+  if ("sequence" in action) return walkSteps(action.sequence, [...path, "sequence"], set, out, finds);
   if ("repeat" in action) {
-    return walkSteps(action.repeat.sequence, [...path, "repeat", "sequence"], set, out) || set;
+    return walkSteps(action.repeat.sequence, [...path, "repeat", "sequence"], set, out, finds) || set;
   }
   return set;
 }
@@ -144,12 +169,23 @@ export function subjectConditionWarnings({
   provisions: ReadonlyArray<TriggerSubjectProvision | undefined>;
 }): Array<{ path: Array<string | number>; message: string }> {
   if (anyTriggerProvidesSubject(provisions)) return [];
-  return placeOutcomeConditions(definition)
-    .filter((placement) => isSubjectTarget(placement.body.target) && !placement.subjectSetBefore)
-    .map((placement) => ({
-      path: [...placement.path, "target", "subject"],
-      message: NO_SUBJECT_SOURCE_MESSAGE,
-    }));
+  const finds: SubjectKeyFindPlacement[] = [];
+  const conditions: OutcomeConditionPlacement[] = [];
+  for (const [i, condition] of definition.conditions.entries()) {
+    placeCondition(condition, ["conditions", i], false, conditions);
+  }
+  walkSteps(definition.actions, ["actions"], false, conditions, finds);
+  return [
+    ...conditions
+      .filter((placement) => isSubjectTarget(placement.body.target) && !placement.subjectSetBefore)
+      .map((placement) => ({
+        path: [...placement.path, "target", "subject"],
+        message: NO_SUBJECT_SOURCE_MESSAGE,
+      })),
+    ...finds
+      .filter((placement) => !placement.subjectSetBefore)
+      .map((placement) => ({ path: placement.path, message: NO_SUBJECT_FOR_FIND_KEY_MESSAGE })),
+  ];
 }
 
 /**

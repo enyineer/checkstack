@@ -6,8 +6,13 @@ import { createTriggerRegistry } from "./trigger-registry";
 import { createAutomationTemplateRegistry } from "./template-registry";
 import { validateTemplates, type TemplateValidationResult } from "./validate-templates";
 import { registerBuiltinTriggers } from "./builtin-triggers";
-import { logAction, notifyUserAction } from "./builtin-actions";
-import { aiAnalyzeAction } from "./ai-action";
+import {
+  logAction,
+  notifyUserAction,
+  notifyUserArtifactType,
+} from "./builtin-actions";
+import { aiAnalysisArtifactType, aiAnalyzeAction } from "./ai-action";
+import { createArtifactTypeRegistry } from "./artifact-type-registry";
 import { toTriggerDefinition, type AnyEntityTriggerSpec } from "./entity/entity-triggers";
 import { createOutcomeRegistry } from "./outcomes/outcome-registry";
 import { createTargetProviderRegistry } from "./outcomes/target-registry";
@@ -95,6 +100,22 @@ export async function validateTemplateContributions({
   const actionRegistry = createActionRegistry();
   const outcomeRegistry = createOutcomeRegistry();
   const targetRegistry = createTargetProviderRegistry();
+  // Artifact types come from the actions' own `produces` / `consumes`
+  // definitions (what each plugin registers next to them), so a template's
+  // `find_artifact.type` resolves exactly when its producer is installed.
+  const artifactTypes = createArtifactTypeRegistry();
+  const registerArtifactTypesOf = (
+    action: DefinedAction,
+    metadata: PluginMetadata,
+  ): void => {
+    for (const type of [action.produces, ...(action.consumes ?? [])]) {
+      if (type && !artifactTypes.hasArtifactType(`${metadata.pluginId}.${type.id}`)) {
+        artifactTypes.register(type, metadata);
+      }
+    }
+  };
+  artifactTypes.register(notifyUserArtifactType, AUTOMATION_PLUGIN);
+  artifactTypes.register(aiAnalysisArtifactType, AUTOMATION_PLUGIN);
 
   registerBuiltinTriggers({
     // The trigger `setup` (the only consumer) never runs in validation.
@@ -118,6 +139,7 @@ export async function validateTemplateContributions({
     }
     for (const action of contribution.actions ?? []) {
       actionRegistry.register(action, metadata);
+      registerArtifactTypesOf(action, metadata);
     }
     for (const outcome of contribution.outcomes ?? []) {
       outcomeRegistry.register(outcome, metadata);
@@ -144,6 +166,7 @@ export async function validateTemplateContributions({
     templates: templateRegistry.list(),
     triggerRegistry,
     actionRegistry,
+    artifactTypes,
     outcomes: { outcomes: outcomeRegistry, targets: targetRegistry },
   });
 }

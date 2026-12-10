@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "@checkstack/common";
 import {
   HOME_ROUTE_ID,
   isReportableRouteId,
@@ -25,7 +26,7 @@ export function resolveCountedRouteId({
   pathname: string;
 }): string | undefined {
   if (matchedRouteId !== undefined) return matchedRouteId;
-  return pathname.replaceAll(/\/+$/g, "") === "" ? HOME_ROUTE_ID : undefined;
+  return trimTrailingSlashes(pathname) === "" ? HOME_ROUTE_ID : undefined;
 }
 
 /**

@@ -38,6 +38,8 @@ const NEW_SETTINGS_PAGE =
 export const ADDED_ROUTES: Readonly<Record<string, string>> = {
   "announcement.manageSection": SECTION_ROUTE,
   "auth.apiTokensSection": SECTION_ROUTE,
+  // An automation's Artifacts tab (the records its steps produced).
+  "automation.artifacts": "A new page added after the refactor: an automation's Artifacts tab.",
   // Settings > Organization > Automations (run retention).
   "automation.settings": NEW_SETTINGS_PAGE,
   "automation.settingsSection": NEW_SETTINGS_PAGE,

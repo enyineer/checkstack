@@ -5,6 +5,7 @@
  * exhaustively unit-tested.
  */
 
+import { trimCharsEnd } from "@checkstack/common";
 import {
   bandFromLevelName,
   bandFromSeverityNumber,
@@ -205,7 +206,7 @@ export function truncateBody({
   // `fatal: false` (default) replaces a trailing partial sequence; strip the
   // replacement char so we never emit U+FFFD from a clean cut.
   const sliced = encoded.subarray(0, maxBytes);
-  return new TextDecoder().decode(sliced).replace(/�+$/u, "");
+  return trimCharsEnd({ value: new TextDecoder().decode(sliced), chars: "\uFFFD" });
 }
 
 /**

@@ -155,11 +155,16 @@ export function leadingJsDocParagraphs({
 }
 
 /** `{@link Foo}` / `{@link Foo | label}` -> `` `Foo` `` / `` `label` ``. */
-function renderLinks({ text }: { text: string }): string {
+export function renderLinks({ text }: { text: string }): string {
+  // The target ends at its run's end, so the rest (`[|\s][^}]*`) cannot
+  // overlap it; the label is the rest without its `\s*\|?\s*` separator.
   return text.replaceAll(
-    /\{@link\s+([^}|\s]+)(?:\s*\|?\s*([^}]*))?\}/g,
-    (_match, target: string, label: string | undefined) =>
-      `\`${label !== undefined && label.trim() !== "" ? label.trim() : target}\``,
+    /\{@link\s+([^}|\s]+)((?:[|\s][^}]*)?)\}/g,
+    (_match, target: string, rest: string) => {
+      const afterSpace = rest.trimStart();
+      const label = (afterSpace.startsWith("|") ? afterSpace.slice(1) : afterSpace).trim();
+      return `\`${label === "" ? target : label}\``;
+    },
   );
 }
 

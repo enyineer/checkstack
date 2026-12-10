@@ -20,7 +20,6 @@ import {
 } from "@checkstack/frontend-api";
 import {
   AutomationApi,
-  automationAccess,
 } from "@checkstack/automation-common";
 import type { StepStatus, RunStatus } from "@checkstack/automation-common";
 import {
@@ -111,8 +110,11 @@ const RunDetailContent: React.FC = () => {
   const client = usePluginClient(AutomationApi);
   const names = useRunNames();
   const accessApi = useApi(accessApiRef);
-  const { allowed, loading: accessLoading } = accessApi.useAccess(
-    automationAccess.read,
+  // The same gate as the route (`getRun` on the owning automation): a team
+  // grant on the automation opens it, not only the global read rule.
+  const { allowed, loading: accessLoading } = accessApi.useProcedureAccess(
+    AutomationApi.contract.getRun,
+    { id: runId ?? "", automationId: automationId ?? "" },
   );
 
   const query = client.getRun.useQuery(

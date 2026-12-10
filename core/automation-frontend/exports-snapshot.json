@@ -3,9 +3,12 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
+      "ArtifactDataView": "const",
       "GenerateAutomationContextTypesInput": "interface",
       "GenerateAutomationContextTypesResult": "interface",
       "RunStatusPill": "const",
+      "artifactFiltersToParams": "function",
+      "artifactTypeLabel": "function",
       "automationsForSystemHref": "function",
       "default": "const",
       "formatDuration": "function",

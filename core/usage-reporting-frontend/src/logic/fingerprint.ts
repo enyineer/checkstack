@@ -1,5 +1,9 @@
 import type { ClientErrorEntry } from "./types";
 import {
+  isLineTerminator,
+  isRegexWhitespace,
+  lastLineTerminatorBefore,
+  lineColumnTailStart,
   MAX_CLIENT_ERROR_ENTRIES,
   MAX_UI_COUNT,
   normalizeErrorClass,
@@ -15,8 +19,81 @@ export interface ParsedFrame {
   fn: string;
 }
 
-const V8_FRAME = /^\s*at (?:(.+?) \()?(.+?):\d+:\d+\)?\s*$/;
-const GECKO_FRAME = /^\s*(.*?)@(.+?):\d+:\d+\s*$/;
+/** A frame line split into its function name (if any) and its location. */
+interface FrameParts {
+  fn: string | undefined;
+  location: string;
+}
+
+function skipWhitespace({ line, from }: { line: string; from: number }): number {
+  let index = from;
+  while (index < line.length && isRegexWhitespace(line.charAt(index))) index++;
+  return index;
+}
+
+function firstLineTerminatorFrom({ line, from }: { line: string; from: number }): number {
+  for (let index = from; index < line.length; index++) {
+    if (isLineTerminator(line.charAt(index))) return index;
+  }
+  return line.length;
+}
+
+/**
+ * The first `separator` at or after `minEnd` that can end the function name
+ * starting at `nameStart`:
+ * its location (after the separator, up to `tail`) is non-empty and has no line
+ * terminator, and the name before it has none either. `-1` when none.
+ */
+function nameEnd({
+  line,
+  nameStart,
+  minEnd,
+  separator,
+  tail,
+}: {
+  line: string;
+  nameStart: number;
+  minEnd: number;
+  separator: string;
+  tail: number;
+}): number {
+  const lastTerminator = lastLineTerminatorBefore({ line, end: tail });
+  const firstTerminator = firstLineTerminatorFrom({ line, from: nameStart });
+  const from = Math.max(minEnd, lastTerminator + 1 - separator.length);
+  const end = line.indexOf(separator, from);
+  if (end === -1 || end + separator.length >= tail || end > firstTerminator) return -1;
+  return end;
+}
+
+/**
+ * V8 / JavaScriptCore `at fn (location:1:2)` or `at location:1:2`: the
+ * captures of `/^\s*at (?:(.+?) \()?(.+?):\d+:\d+\)?\s*$/`, in linear time
+ * (the regex backtracks polynomially on a crafted line).
+ */
+export function parseV8Frame({ line }: { line: string }): FrameParts | undefined {
+  const head = skipWhitespace({ line, from: 0 });
+  if (!line.startsWith("at ", head)) return undefined;
+  const start = head + 3;
+  const tail = lineColumnTailStart({ line, paren: "optional" });
+  if (tail === -1) return undefined;
+  const end = nameEnd({ line, nameStart: start, minEnd: start + 1, separator: " (", tail });
+  if (end !== -1) return { fn: line.slice(start, end), location: line.slice(end + 2, tail) };
+  if (start >= tail || lastLineTerminatorBefore({ line, end: tail }) >= start) return undefined;
+  return { fn: undefined, location: line.slice(start, tail) };
+}
+
+/**
+ * Gecko `fn@location:1:2`: the captures of `/^\s*(.*?)@(.+?):\d+:\d+\s*$/`,
+ * in linear time.
+ */
+export function parseGeckoFrame({ line }: { line: string }): FrameParts | undefined {
+  const start = skipWhitespace({ line, from: 0 });
+  const tail = lineColumnTailStart({ line, paren: "none" });
+  if (tail === -1) return undefined;
+  const end = nameEnd({ line, nameStart: start, minEnd: start, separator: "@", tail });
+  if (end === -1) return undefined;
+  return { fn: line.slice(start, end), location: line.slice(end + 1, tail) };
+}
 const NO_LOCATION = new Set(["<anonymous>", "native", "[native code]", "unknown"]);
 
 /**
@@ -32,14 +109,14 @@ export function parseTopFrame({
 }): ParsedFrame | undefined {
   if (stack === undefined) return undefined;
   for (const line of stack.split("\n")) {
-    const match = V8_FRAME.exec(line) ?? GECKO_FRAME.exec(line);
-    if (match === null) continue;
-    const location = match[2] ?? "";
+    const match = parseV8Frame({ line }) ?? parseGeckoFrame({ line });
+    if (match === undefined) continue;
+    const { location } = match;
     if (location === "" || NO_LOCATION.has(location)) continue;
     const parsed = splitLocation({ location });
     return {
       ...parsed,
-      fn: normalizeFunction({ fn: match[1] }),
+      fn: normalizeFunction({ fn: match.fn }),
     };
   }
   return undefined;

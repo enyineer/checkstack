@@ -1172,3 +1172,48 @@ describe("flattenScope ordering", () => {
     expect(payloadIdx).toBeLessThan(titleIdx);
   });
 });
+
+describe("resolveVariableScope — find_artifact", () => {
+  it("binds the found artifact as artifacts.<id>.<localName> for later steps", () => {
+    const definition = basicDefinition({
+      actions: [
+        {
+          id: "open_issue",
+          find_artifact: { type: "integration-jira.issue", key: "subject" },
+        },
+        provider("automation.notify_user"),
+      ],
+    });
+    const scope = resolveVariableScope({
+      definition,
+      triggers: [triggerInfo],
+      actions: [notifyAction],
+      artifactTypes: [dottedArtifact],
+      path: [{ slot: "root", index: 1 }],
+    });
+    const byPath = new Map(flattenScope(scope).map((e) => [e.path, e]));
+    expect(byPath.get("artifact.open_issue.issue.issueKey")?.templateRef).toBe(
+      "artifacts.open_issue.issue.issueKey",
+    );
+    expect(byPath.get("artifact.open_issue")?.description).toContain("Found by step");
+  });
+
+  it("is not in scope before the finder runs, nor without an id", () => {
+    const definition = basicDefinition({
+      actions: [
+        provider("automation.notify_user"),
+        { find_artifact: { type: "integration-jira.issue" } },
+        { id: "later", find_artifact: { type: "integration-jira.issue" } },
+      ],
+    });
+    const scope = resolveVariableScope({
+      definition,
+      triggers: [triggerInfo],
+      actions: [notifyAction],
+      artifactTypes: [dottedArtifact],
+      path: [{ slot: "root", index: 2 }],
+    });
+    const paths = flattenScope(scope).map((e) => e.path);
+    expect(paths.some((p) => p.startsWith("artifact."))).toBe(false);
+  });
+});

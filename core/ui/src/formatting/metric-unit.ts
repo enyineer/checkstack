@@ -10,6 +10,7 @@
  * Pure and locale-independent on purpose: chart labels must be stable and
  * testable, and a "1.2K" / "250ms" style reads the same in every locale.
  */
+import { trimCharsEnd } from "@checkstack/common";
 
 /** Options for {@link formatMetricUnitValue}. */
 export interface FormatMetricUnitValueOptions {
@@ -24,7 +25,12 @@ export const NO_VALUE = "–";
 
 /** Drop trailing zeros of a fixed-decimals string ("1.50" -> "1.5", "2.0" -> "2"). */
 function trimZeros(text: string): string {
-  return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
+  if (!text.includes(".")) return text;
+  // `text.replace(/\.?0+$/, "")` without the unanchored regex (quadratic on
+  // long zero runs): drop the trailing zeros, then a dot they leave behind.
+  const stripped = trimCharsEnd({ value: text, chars: "0" });
+  if (stripped === text) return text;
+  return stripped.endsWith(".") ? stripped.slice(0, -1) : stripped;
 }
 
 /**

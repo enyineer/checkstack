@@ -308,7 +308,8 @@ export function extractSourceAnchors({
 }): string[] {
   const out: string[] = [];
   for (const match of source.matchAll(
-    /(?:tourAnchor\(\s*|data-tour=)\{?\s*["']([^"'`${}]+)["']/g,
+    // `\(\s*(?:\{\s*)?` is `\(\s*\{?\s*` without two adjacent `\s*`.
+    /(?:tourAnchor\(\s*(?:\{\s*)?|data-tour=\{?\s*)["']([^"'`${}]+)["']/g,
   )) {
     const id = match[1];
     if (!id.startsWith(NAV_PREFIX)) out.push(id);

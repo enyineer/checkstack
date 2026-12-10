@@ -347,7 +347,9 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
   ): PingResultType {
     // Parse packet statistics
     const statsMatch = output.match(
-      /(\d+) packets transmitted, (\d+) (?:packets )?received/,
+      // `(?<!\d)`: the count starts at the start of its digit run (a start
+      // inside the run fails exactly when the run's own start does).
+      /(?<!\d)(\d+) packets transmitted, (\d+) (?:packets )?received/,
     );
     const packetsSent = statsMatch
       ? Number.parseInt(statsMatch[1], 10)

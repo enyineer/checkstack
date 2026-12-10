@@ -95,6 +95,26 @@ describe.skipIf(!isIntegrationEnabled())("MyService (real Postgres)", () => {
 });
 ```
 
+Build the tables from the package's real migrations, never with a hand-written `CREATE TABLE`. Drizzle selects and inserts every column the schema declares, so a hand-written copy of a schema table breaks the moment a migration adds a column, and only the integration job on CI notices. `scripts/it-test-tables-match-schema.test.ts` fails when an `*.it.test.ts` hand-writes a table its package's `schema.ts` declares. Seed parent rows the real foreign keys require (for example the `automations` row a run references), and use `TRUNCATE ... CASCADE` to clear a table other tables reference. Ad-hoc fixture tables that no schema declares are fine; a test that deliberately builds an older shape to exercise a data migration is listed in that guard's `LEGACY_SHAPE_TESTS` with a reason.
+
+To simulate several pods on one database, open more pools on the same schema with `testDb.openPool()`. Each returns an independent `{ pool, db }` that `dispose()` closes; `testDb.pool` is the raw pool behind `testDb.db`, for raw SQL such as seeding a backdated row:
+
+```ts
+let podA: TestDbPool<typeof schema>;
+let podB: TestDbPool<typeof schema>;
+
+beforeAll(async () => {
+  testDb = await withTestDb({ schema, migrationsFolder });
+  podA = testDb.openPool();
+  podB = testDb.openPool({ max: 2 });
+});
+
+it("enforces one shared cap across pods", async () => {
+  await consume({ db: podA.db, key: "k" });
+  expect((await consume({ db: podB.db, key: "k" })).allowed).toBe(false);
+});
+```
+
 Reference query-correctness suites:
 
 | Suite | File | Asserts |

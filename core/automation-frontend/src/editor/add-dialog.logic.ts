@@ -203,7 +203,7 @@ export const BUILDING_BLOCK_GROUPS: ReadonlyArray<{
   { category: "Flow", kinds: ["choose", "sequence", "parallel", "repeat"] },
   { category: "Timing", kinds: ["delay", "wait_for_trigger", "wait_until"] },
   { category: "Control", kinds: ["condition", "stop"] },
-  { category: "Data", kinds: ["variables", "set_subject"] },
+  { category: "Data", kinds: ["variables", "set_subject", "find_artifact", "close_artifact"] },
 ];
 
 export function isBuildingBlockKind(kind: ActionKind): boolean {

@@ -56,6 +56,10 @@ import type {
   ProviderAction,
   RepeatInput,
   SequenceInput,
+  CloseArtifactInput,
+  CloseArtifactStepResult,
+  FindArtifactInput,
+  FindArtifactStepResult,
   SetSubjectInput,
   StopInput,
   VariablesInput,
@@ -64,6 +68,7 @@ import type {
 } from "@checkstack/automation-common";
 import {
   applyRunSubject,
+  artifactTypeOfActionId,
   resolveRunSubject,
   resolveSetSubject,
   setSubjectLookups,
@@ -79,7 +84,21 @@ import type {
   TemplateContext,
 } from "@checkstack/template-engine";
 
-import type { ActionRunScope, RegisteredAction } from "../action-types";
+import {
+  lifecycleEntityOf,
+  type ActionRunScope,
+  type ArtifactLifecycle,
+  type RegisteredAction,
+} from "../action-types";
+import type { PersistedArtifact } from "../artifact-store";
+import {
+  artifactRowOf,
+  bindArtifact,
+  resolveArtifactKey,
+  resolveFindArtifactKeys,
+  resolveFindArtifactSource,
+  unbindArtifact,
+} from "./find-artifact";
 import { detectActionKind, type ActionKind } from "./action-kind";
 import { checkProducedArtifact } from "./artifact-validation";
 import { wrapGetServiceForRun } from "./run-secret-registry";
@@ -101,6 +120,7 @@ import {
 import {
   buildInitialScope,
   extendVariables,
+  localArtifactName,
   resolveConsumedArtifacts,
   withRepeatContext,
   seedContextArtifacts,
@@ -1110,6 +1130,12 @@ async function executeAction(
         options.resumeRemainder,
       );
     }
+    case "find_artifact": {
+      return await executeFindArtifact(action as FindArtifactInput, path, ctx);
+    }
+    case "close_artifact": {
+      return await executeCloseArtifact(action as CloseArtifactInput, path, ctx);
+    }
     case "set_subject": {
       return await executeSetSubject(action as SetSubjectInput, path, ctx);
     }
@@ -1386,7 +1412,11 @@ async function executeProviderAction(
       });
       return { kind: "failed", error: checked.error };
     }
-    await ctx.deps.artifactStore.record({
+    const artifactType = ctx.deps.registries.artifactTypes.getArtifactType(
+      registered.produces,
+    );
+    const lifecycle = artifactType?.lifecycle;
+    const recorded = await ctx.deps.artifactStore.record({
       automationId: ctx.run.automation.id,
       runId: ctx.run.runId,
       stepId,
@@ -1394,27 +1424,23 @@ async function executeProviderAction(
       artifactType: registered.produces,
       data: checked.data,
       contextKey: ctx.run.contextKey,
+      key: resolveArtifactKey({
+        explicit: result.artifactKey,
+        scope: ctx.scope,
+        contextKey: ctx.run.contextKey,
+      }),
+      lifecycleEntity: lifecycleEntityOf({ lifecycle, data: checked.data }),
     });
-    // The local artifact name is `produces` with the owning plugin prefix
-    // stripped (e.g. `integration-jira.issue` → `issue`). Falls back to the
-    // full `produces` if it somehow lacks the expected prefix.
-    const prefix = `${registered.ownerPluginId}.`;
-    const localName = registered.produces.startsWith(prefix)
-      ? registered.produces.slice(prefix.length)
-      : registered.produces;
-    const existingArtifacts =
-      (ctx.scope.artifacts as Record<string, unknown>) ?? {};
-    const existingForAction = existingArtifacts[action.id];
-    const nestedForAction =
-      existingForAction !== null &&
-      typeof existingForAction === "object" &&
-      !Array.isArray(existingForAction)
-        ? (existingForAction as Record<string, unknown>)
-        : {};
-    ctx.scope.artifacts = {
-      ...existingArtifacts,
-      [action.id]: { ...nestedForAction, [localName]: result.artifact },
-    };
+    await closeIfEntityAlreadyDone({ ctx, lifecycle, artifact: recorded });
+    // The local artifact name is the registered type's own id
+    // (e.g. `integration-jira.issue` → `issue`).
+    bindArtifact({
+      scope: ctx.scope,
+      actionId: action.id,
+      localName: localArtifactName(ctx.deps, registered.produces),
+      data: result.artifact,
+      ref: { artifactId: recorded.id, automationId: recorded.automationId },
+    });
   }
 
   await ctx.deps.runStore.updateStep(stepId, {
@@ -2211,6 +2237,232 @@ async function executeSetSubject(
   }
   await checkpoint(ctx, path);
   return { kind: "ok" };
+}
+
+// ─── Artifact lifecycle at record time ───────────────────────────────────
+
+/**
+ * Close a just-recorded lifecycle artifact whose entity is ALREADY done (the
+ * entity change that ends it may have been handled before the insert
+ * committed). One read through the kind's plugin `read`; fail-open: a read
+ * error leaves the artifact open for the entity-change closer.
+ */
+async function closeIfEntityAlreadyDone({
+  ctx,
+  lifecycle,
+  artifact,
+}: {
+  ctx: DispatchContext;
+  lifecycle: ArtifactLifecycle | undefined;
+  artifact: PersistedArtifact;
+}): Promise<void> {
+  if (!lifecycle || artifact.lifecycleEntity === null) return;
+  const read = ctx.deps.entityResolverFor?.(lifecycle.entityKind);
+  const entityId = artifact.data[lifecycle.idField];
+  if (!read || typeof entityId !== "string") return;
+  try {
+    const states = await read([entityId]);
+    // Only an entity that EXISTS in a final state closes it here: a miss
+    // right after the producing action created the entity is more likely a
+    // read lag than a deletion (a real deletion arrives as a tombstone change).
+    const state = states[entityId];
+    if (state !== undefined && lifecycle.isClosed(state)) {
+      await ctx.deps.artifactStore.close({
+        artifactId: artifact.id,
+        automationId: artifact.automationId,
+      });
+    }
+  } catch (error) {
+    ctx.deps.logger.warn(
+      `Could not check whether ${lifecycle.entityKind} ${entityId} is already done; its artifact stays open until the entity changes: ${extractErrorMessage(error)}`,
+    );
+  }
+}
+
+// ─── Primitive: `find_artifact` ──────────────────────────────────────────
+
+/**
+ * Look up the newest artifact of one type (this automation, every readable
+ * automation, or one named automation; optionally by key and state) and bind
+ * it to `artifacts.<id>.<localName>`. A search that matches nothing unbinds
+ * that reference (so `{{ artifacts.<id>.<localName> }}` is empty) and still
+ * succeeds. What was searched and what matched is the step's result.
+ */
+async function executeFindArtifact(
+  action: FindArtifactInput,
+  path: ActionPath,
+  ctx: DispatchContext,
+): Promise<StepOutcome> {
+  const stepId = await ctx.deps.runStore.createStep({
+    runId: ctx.run.runId,
+    actionPath: formatActionPath(path),
+    actionId: action.id ?? null,
+    actionKind: "find_artifact",
+    providerActionId: null,
+  });
+  const fail = async (message: string): Promise<StepOutcome> => {
+    await ctx.deps.runStore.updateStep(stepId, {
+      status: "failed",
+      errorMessage: message,
+    });
+    return { kind: "failed", error: message };
+  };
+  const config = action.find_artifact;
+  if (!action.id) {
+    return fail("find_artifact needs an id: the match is read as artifacts.<id>.<name>.");
+  }
+  const artifactType = ctx.deps.registries.artifactTypes.getArtifactType(config.type);
+  if (!artifactType) {
+    return fail(`Artifact type "${config.type}" is not registered on this instance.`);
+  }
+  const keys = resolveFindArtifactKeys({
+    key: config.key,
+    scope: ctx.scope,
+    filters: ctx.deps.filters,
+  });
+  if ("problem" in keys) return fail(keys.problem);
+  const runAs = ctx.run.automation.runAs;
+  const source = await resolveFindArtifactSource({
+    from: config.from ?? "this_automation",
+    ownAutomationId: ctx.run.automation.id,
+    // Fails closed: no run-as account or no resolver reads no other automation.
+    readScope: async () =>
+      runAs && ctx.deps.artifactReadScopeFor
+        ? ctx.deps.artifactReadScopeFor(runAs)
+        : { kind: "ids", ids: [] },
+  });
+  if ("problem" in source) return fail(source.problem);
+  const state = config.state ?? "open";
+
+  let match: PersistedArtifact | undefined;
+  try {
+    match = await ctx.deps.artifactStore.findLatest({
+      artifactType: config.type,
+      source: source.source,
+      keys: keys.keys,
+      state,
+    });
+  } catch (error) {
+    return fail(`Failed to search artifacts: ${extractErrorMessage(error)}`);
+  }
+
+  const localName = artifactType.id;
+  if (match) {
+    bindArtifact({
+      scope: ctx.scope,
+      actionId: action.id,
+      localName,
+      data: match.data,
+      ref: { artifactId: match.id, automationId: match.automationId },
+    });
+  } else {
+    unbindArtifact({ scope: ctx.scope, actionId: action.id, localName });
+  }
+  const result: FindArtifactStepResult = {
+    search: {
+      type: config.type,
+      source: source.description,
+      keys: keys.keys ?? null,
+      keyDescription: keys.description,
+      state,
+    },
+    match: match
+      ? {
+          artifactId: match.id,
+          automationId: match.automationId,
+          runId: match.runId,
+          key: match.key,
+          createdAt: match.createdAt.toISOString(),
+          closed: match.closedAt !== null,
+        }
+      : null,
+    boundTo: `artifacts.${action.id}.${localName}`,
+  };
+  await ctx.deps.runStore.updateStep(stepId, {
+    status: "success",
+    resultPayload: { find: result },
+  });
+  await checkpoint(ctx, path);
+  return { kind: "ok" };
+}
+
+// ─── Primitive: `close_artifact` ─────────────────────────────────────────
+
+const CLOSE_ARTIFACT_REF =
+  /^\s*\{\{\s*artifacts\.([A-Za-z_]\w*)(?:\.([A-Za-z_][\w-]*))?\s*\}\}\s*$/;
+
+/**
+ * Close an artifact of THIS automation named by a template
+ * (`{{ artifacts.<step id>.<name> }}`). Not set in this run, or already
+ * closed: a no-op success with the reason recorded. Another automation's
+ * artifact (bound by a cross-automation find) is never closed here.
+ */
+async function executeCloseArtifact(
+  action: CloseArtifactInput,
+  path: ActionPath,
+  ctx: DispatchContext,
+): Promise<StepOutcome> {
+  const stepId = await ctx.deps.runStore.createStep({
+    runId: ctx.run.runId,
+    actionPath: formatActionPath(path),
+    actionId: action.id ?? null,
+    actionKind: "close_artifact",
+    providerActionId: null,
+  });
+  const finish = async (result: CloseArtifactStepResult): Promise<StepOutcome> => {
+    await ctx.deps.runStore.updateStep(stepId, {
+      status: "success",
+      resultPayload: { close: result },
+    });
+    await checkpoint(ctx, path);
+    return { kind: "ok" };
+  };
+  const match = CLOSE_ARTIFACT_REF.exec(action.close_artifact.artifact);
+  if (!match) {
+    const message = `close_artifact.artifact must name an artifact, like {{ artifacts.<step id>.<name> }}; got "${action.close_artifact.artifact}".`;
+    await ctx.deps.runStore.updateStep(stepId, { status: "failed", errorMessage: message });
+    return { kind: "failed", error: message };
+  }
+  const actionId = match[1]!;
+  const typeOfStep = artifactTypeOfActionId({
+    definition: ctx.run.automation.definition,
+    actionId,
+    ...setSubjectLookups(ctx.deps),
+  });
+  const localName =
+    match[2] ?? (typeOfStep ? localArtifactName(ctx.deps, typeOfStep) : undefined);
+  const row = localName
+    ? artifactRowOf({ scope: ctx.scope, actionId, localName })
+    : undefined;
+  if (!row) {
+    return finish({
+      artifactId: null,
+      closed: false,
+      reason: `artifacts.${actionId}${localName ? `.${localName}` : ""} is not set in this run, so there is nothing to close.`,
+    });
+  }
+  if (row.automationId !== ctx.run.automation.id) {
+    return finish({
+      artifactId: row.artifactId,
+      closed: false,
+      reason: "The artifact belongs to another automation; an automation only closes its own artifacts.",
+    });
+  }
+  try {
+    const closed = await ctx.deps.artifactStore.close({
+      artifactId: row.artifactId,
+      automationId: row.automationId,
+    });
+    return finish(
+      closed
+        ? { artifactId: row.artifactId, closed: true }
+        : { artifactId: row.artifactId, closed: false, reason: "The artifact was already closed." },
+    );
+  } catch (error) {
+    const message = `Failed to close the artifact: ${extractErrorMessage(error)}`;
+    await ctx.deps.runStore.updateStep(stepId, { status: "failed", errorMessage: message });
+    return { kind: "failed", error: message };
+  }
 }
 
 // ─── Primitive: `stop` ───────────────────────────────────────────────────

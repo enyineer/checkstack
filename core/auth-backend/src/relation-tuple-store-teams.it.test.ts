@@ -7,19 +7,25 @@
  * Gated on CHECKSTACK_IT, like the other *.it.test.ts files here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import type { Pool } from "pg";
 import * as schema from "./schema";
 import { RelationTupleStore } from "./relation-tuple-store";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "rts_it_objects_for_teams";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 const TYPE = "catalog.system";
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let store: RelationTupleStore;
 
@@ -31,61 +37,31 @@ async function insertTuple([objectId, relation, subjectType, subjectId, objectTy
   string?,
 ]): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".relation_tuple
+    `INSERT INTO relation_tuple
        (object_type, object_id, relation, subject_type, subject_id)
      VALUES ($1, $2, $3, $4, $5)`,
     [objectType, objectId, relation, subjectType, subjectId],
   );
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "RelationTupleStore team scopes (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".relation_tuple (
-          object_type text NOT NULL,
-          object_id text NOT NULL,
-          relation text NOT NULL,
-          subject_type text NOT NULL,
-          subject_id text NOT NULL,
-          created_at timestamp NOT NULL DEFAULT now(),
-          PRIMARY KEY (object_type, object_id, relation, subject_type, subject_id)
-        )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".team (
-          id text PRIMARY KEY,
-          name text NOT NULL,
-          description text,
-          created_at timestamp NOT NULL DEFAULT now(),
-          updated_at timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle(pool, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
-      store = new RelationTupleStore(db);
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      store = new RelationTupleStore(testDb.db);
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
-      await pool.query(`DELETE FROM "${SCHEMA}".relation_tuple`);
-      await pool.query(`DELETE FROM "${SCHEMA}".team`);
+      await pool.query(`DELETE FROM relation_tuple`);
+      await pool.query(`DELETE FROM team`);
       await pool.query(
-        `INSERT INTO "${SCHEMA}".team (id, name) VALUES ('t1', 'Payments'), ('t2', 'Search')`,
+        `INSERT INTO team (id, name) VALUES ('t1', 'Payments'), ('t2', 'Search')`,
       );
       await insertTuple(["s1", "owner", "team", "t1"]);
       await insertTuple(["s2", "editor", "team", "t1"]);

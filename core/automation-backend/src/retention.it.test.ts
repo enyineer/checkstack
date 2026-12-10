@@ -8,24 +8,30 @@
  * `*.it.test.ts` files here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { fileURLToPath } from "node:url";
+import { dirname, join, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import type { Pool } from "pg";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import { purgeFinishedRuns } from "./retention";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "automation_it_retention";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
 const NOW = new Date("2026-06-01T00:00:00Z");
 const OLD = new Date("2026-01-01T00:00:00Z"); // 151 days before NOW
 const RECENT = new Date("2026-05-20T00:00:00Z"); // 12 days before NOW
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let db: SafeDatabase<typeof schema>;
 
@@ -61,6 +67,8 @@ async function insertArtifact({
   actionId = "opener",
   artifactType = "test.recorded",
   contextKey,
+  key = null,
+  lifecycleEntity = null,
   createdAt,
   closedAt = null,
 }: {
@@ -69,13 +77,15 @@ async function insertArtifact({
   actionId?: string | null;
   artifactType?: string;
   contextKey: string | null;
+  key?: string | null;
+  lifecycleEntity?: string | null;
   createdAt: Date;
   closedAt?: Date | null;
 }): Promise<void> {
   await pool.query(
     `INSERT INTO automation_artifacts
-       (id, automation_id, run_id, step_id, action_id, artifact_type, data, context_key, closed_at, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, '{}'::jsonb, $7, $8, $9)`,
+       (id, automation_id, run_id, step_id, action_id, artifact_type, data, context_key, key, lifecycle_entity, closed_at, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, '{}'::jsonb, $7, $8, $9, $10, $11)`,
     [
       `${runId}-${actionId ?? "none"}-${artifactType}`,
       automationId,
@@ -84,6 +94,8 @@ async function insertArtifact({
       actionId,
       artifactType,
       contextKey,
+      key,
+      lifecycleEntity,
       closedAt,
       createdAt,
     ],
@@ -95,62 +107,18 @@ async function remainingRuns(): Promise<string[]> {
   return res.rows.map((row: { id: string }) => row.id);
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)("run retention (shared Postgres)", () => {
+describe.skipIf(!isIntegrationEnabled())("run retention (shared Postgres)", () => {
   beforeAll(async () => {
-    admin = new Pool({ connectionString: PG_URL });
-    await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-    await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-    // The tables retention reads and the cascades it relies on.
-    await admin.query(
-      `CREATE TABLE "${SCHEMA}".automation_runs (
-        id text PRIMARY KEY,
-        automation_id text NOT NULL,
-        trigger_id text NOT NULL,
-        trigger_event_id text NOT NULL,
-        trigger_payload jsonb NOT NULL,
-        context_key text,
-        subject jsonb,
-        status text NOT NULL DEFAULT 'pending',
-        error_message text,
-        started_at timestamp NOT NULL DEFAULT now(),
-        finished_at timestamp
-      )`,
+    // The real migrations build the tables retention reads and the cascades
+    // it relies on.
+    testDb = await withTestDb({ schema, migrationsFolder });
+    pool = testDb.pool;
+    db = testDb.db;
+    // The parent automations every seeded run references.
+    await pool.query(
+      `INSERT INTO automations (id, name, definition)
+       VALUES ('auto-1', 'One', '{}'), ('auto-2', 'Two', '{}')`,
     );
-    await admin.query(
-      `CREATE TABLE "${SCHEMA}".automation_run_steps (
-        id text PRIMARY KEY,
-        run_id text NOT NULL REFERENCES "${SCHEMA}".automation_runs(id) ON DELETE CASCADE,
-        action_path text NOT NULL,
-        action_id text,
-        action_kind text NOT NULL,
-        provider_action_id text,
-        status text NOT NULL DEFAULT 'pending',
-        attempts integer NOT NULL DEFAULT 0,
-        error_message text,
-        result_payload jsonb,
-        started_at timestamp NOT NULL DEFAULT now(),
-        finished_at timestamp
-      )`,
-    );
-    await admin.query(
-      `CREATE TABLE "${SCHEMA}".automation_artifacts (
-        id text PRIMARY KEY,
-        automation_id text NOT NULL,
-        run_id text NOT NULL REFERENCES "${SCHEMA}".automation_runs(id) ON DELETE CASCADE,
-        step_id text NOT NULL REFERENCES "${SCHEMA}".automation_run_steps(id) ON DELETE CASCADE,
-        action_id text,
-        artifact_type text NOT NULL,
-        data jsonb NOT NULL,
-        context_key text,
-        closed_at timestamp,
-        created_at timestamp NOT NULL DEFAULT now()
-      )`,
-    );
-    pool = new Pool({
-      connectionString: PG_URL,
-      options: `-c search_path=${SCHEMA}`,
-    });
-    db = drizzle(pool, { schema }) as unknown as SafeDatabase<typeof schema>;
   });
 
   beforeEach(async () => {
@@ -158,9 +126,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)("run retention (shared Postgres)", (
   });
 
   afterAll(async () => {
-    await pool?.end();
-    await admin?.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-    await admin?.end();
+    await testDb?.dispose();
   });
 
   it("deletes old finished runs and keeps recent and live ones", async () => {
@@ -252,6 +218,110 @@ describe.skipIf(!process.env.CHECKSTACK_IT)("run retention (shared Postgres)", (
     await purgeFinishedRuns({ db, retentionDays: 90, now: NOW });
 
     expect(await remainingRuns()).toEqual(["typed-new"]);
+  });
+
+  it("keeps every run holding an open lifecycle artifact, however old", async () => {
+    // Two open incident artifacts for the same system: both incidents are
+    // still open, so both are kept until their incident resolves.
+    for (const id of ["inc-1", "inc-2"]) {
+      await insertRun({ id, status: "success", finishedAt: OLD });
+      await insertArtifact({
+        runId: id,
+        artifactType: "incident.incident",
+        contextKey: null,
+        key: "sys-1",
+        lifecycleEntity: `incident:${id}`,
+        createdAt: id === "inc-1" ? OLD : new Date("2026-01-02T00:00:00Z"),
+      });
+    }
+    // The lifecycle closed it: nothing holds the run any more.
+    await insertRun({ id: "inc-closed", status: "success", finishedAt: OLD });
+    await insertArtifact({
+      runId: "inc-closed",
+      artifactType: "incident.incident",
+      contextKey: null,
+      lifecycleEntity: "incident:inc-closed",
+      createdAt: OLD,
+      closedAt: OLD,
+    });
+
+    await purgeFinishedRuns({ db, retentionDays: 90, now: NOW });
+
+    expect(await remainingRuns()).toEqual(["inc-1", "inc-2"]);
+  });
+
+  it("keeps the newest open artifact per automation, type and key", async () => {
+    // Without a context key, key sys-1: only the newer issue is what
+    // find_artifact { key: subject } returns.
+    await insertRun({ id: "k-old", status: "success", finishedAt: OLD });
+    await insertArtifact({
+      runId: "k-old",
+      artifactType: "jira.issue",
+      contextKey: null,
+      key: "sys-1",
+      createdAt: OLD,
+    });
+    await insertRun({ id: "k-new", status: "success", finishedAt: OLD });
+    await insertArtifact({
+      runId: "k-new",
+      artifactType: "jira.issue",
+      contextKey: null,
+      key: "sys-1",
+      createdAt: new Date("2026-01-02T00:00:00Z"),
+    });
+    // Another automation's artifact of the same key is its own newest.
+    await insertRun({ id: "k-other", automationId: "auto-2", status: "success", finishedAt: OLD });
+    await insertArtifact({
+      runId: "k-other",
+      automationId: "auto-2",
+      artifactType: "jira.issue",
+      contextKey: null,
+      key: "sys-1",
+      createdAt: OLD,
+    });
+
+    await purgeFinishedRuns({ db, retentionDays: 90, now: NOW });
+
+    expect(await remainingRuns()).toEqual(["k-new", "k-other"]);
+  });
+
+  it("migration 0018 backfills the key from the single subject system, else the context key", async () => {
+    await pool.query(
+      `INSERT INTO automation_runs (id, automation_id, trigger_id, trigger_event_id, trigger_payload, context_key, subject, status)
+       VALUES
+         ('one', 'auto-1', 't', 'e', '{}'::jsonb, 'ctx-1', '{"systems":["sys-1"]}'::jsonb, 'success'),
+         ('many', 'auto-1', 't', 'e', '{}'::jsonb, 'ctx-2', '{"systems":["a","b"]}'::jsonb, 'success'),
+         ('none', 'auto-1', 't', 'e', '{}'::jsonb, NULL, NULL, 'success')`,
+    );
+    for (const id of ["one", "many", "none"]) {
+      await pool.query(
+        `INSERT INTO automation_run_steps (id, run_id, action_path, action_kind) VALUES ($1, $2, 'a', 'action')`,
+        [`${id}-s`, id],
+      );
+      await pool.query(
+        `INSERT INTO automation_artifacts (id, automation_id, run_id, step_id, artifact_type, data, context_key)
+         SELECT $1, 'auto-1', $1, $2, 'test.recorded', '{}'::jsonb, context_key FROM automation_runs WHERE id = $1`,
+        [id, `${id}-s`],
+      );
+    }
+    const migration = readFileSync(
+      join(import.meta.dir, "..", "drizzle", "0018_bored_black_queen.sql"),
+      "utf8",
+    );
+    // Only the data statement (the column adds already ran with the test
+    // schema's migrations; the index statements are not under test here).
+    const backfill = migration
+      .split("--> statement-breakpoint")
+      .find((statement) => statement.includes("UPDATE"));
+    expect(backfill).toBeDefined();
+    await pool.query(backfill!);
+    await pool.query(backfill!); // idempotent
+    const res = await pool.query(`SELECT id, key FROM automation_artifacts ORDER BY id`);
+    expect(res.rows).toEqual([
+      { id: "many", key: "ctx-2" },
+      { id: "none", key: null },
+      { id: "one", key: "sys-1" },
+    ]);
   });
 
   it("migration 0017 re-types only the clear_system artifacts", async () => {

@@ -28,6 +28,7 @@
 
 import { isExemptPlacement, type IaPlacement } from "../core/common/src/ia.ts";
 import { isMessageRef, resolveText, type Text } from "../core/common/src/text.ts";
+import { trimCharsEnd } from "../core/common/src/trim-chars.ts";
 import { buildIaTree, iaTrail } from "../core/frontend-api/src/ia-tree.ts";
 
 /** One route pattern, e.g. `/healthcheck/config/:configId/edit`. */
@@ -137,7 +138,7 @@ export function extractMentions({
   }
   for (const match of scanned.matchAll(APP_URL)) {
     // Drop sentence punctuation that follows a bare URL.
-    const raw = (match[1] ?? "").replace(/[.,;:!]+$/, "");
+    const raw = trimCharsEnd({ value: match[1] ?? "", chars: ".,;:!" });
     paths.push({
       file,
       line: lineOf({ text: scanned, index: match.index }),

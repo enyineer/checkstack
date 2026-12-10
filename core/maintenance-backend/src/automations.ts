@@ -345,6 +345,15 @@ export const maintenanceArtifactType = defineArtifactType({
   label: "Maintenance window",
   description: "Maintenance row touched (created/updated/closed) by an automation",
   schema: maintenanceArtifactSchema,
+  // Open while the window is: it closes when the window completes, is
+  // cancelled or is deleted.
+  closesWhen: {
+    entity: maintenanceEntity,
+    idField: "maintenanceId",
+    description: "when the maintenance window completes, is cancelled or is deleted",
+    isClosed: (state) =>
+      state === null || state.status === "completed" || state.status === "cancelled",
+  },
 });
 
 const clearedWindowsArtifactSchema = z.object({

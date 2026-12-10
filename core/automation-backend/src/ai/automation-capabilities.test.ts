@@ -307,3 +307,20 @@ describe("outcome capabilities (AI parity)", () => {
     expect(out.example).toMatchObject({ event: OUTCOME.qualifiedId });
   });
 });
+
+describe("builtinStepCatalogEntries", () => {
+  test("lists find_artifact and close_artifact with schema-valid examples", async () => {
+    const { builtinStepCatalogEntries } = await import("./automation-capabilities");
+    const { FindArtifactActionSchema, CloseArtifactActionSchema } = await import(
+      "@checkstack/automation-common"
+    );
+    const entries = builtinStepCatalogEntries();
+    expect(entries.map((e) => [e.id, e.role])).toEqual([
+      ["find_artifact", "step"],
+      ["close_artifact", "step"],
+    ]);
+    expect(FindArtifactActionSchema.safeParse(entries[0]?.example).success).toBe(true);
+    expect(CloseArtifactActionSchema.safeParse(entries[1]?.example).success).toBe(true);
+    expect(entries[0]?.configSummary?.map((f) => f.name)).toContain("key");
+  });
+});

@@ -1,6 +1,7 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import unicorn from "eslint-plugin-unicorn";
+import regexp from "eslint-plugin-regexp";
 import reactHooks from "eslint-plugin-react-hooks";
 import checkstackPlugin from "./scripts/eslint-rules/checkstack-plugin.mjs";
 
@@ -51,6 +52,7 @@ export default tseslint.config(
   {
     plugins: {
       unicorn,
+      regexp,
       "react-hooks": reactHooks,
       checkstack: checkstackPlugin,
     },
@@ -64,6 +66,11 @@ export default tseslint.config(
       // default) so the convention is self-documenting and cannot silently
       // regress if the preset default changes. This block has no `files`
       // restriction, so the rule applies to both backend and frontend source.
+      // Regular expressions that can backtrack super-linearly on long input
+      // (polynomial ReDoS, the class CodeQL reports as js/polynomial-redos).
+      // Caught here so it fails `bun run lint`, not only CodeQL after a push.
+      "regexp/no-super-linear-backtracking": "error",
+      "regexp/no-super-linear-move": "error",
       "no-empty": ["error", { allowEmptyCatch: false }],
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unused-vars": [

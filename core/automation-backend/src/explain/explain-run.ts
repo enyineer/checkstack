@@ -9,7 +9,11 @@ import type {
   RunSubject,
   Trigger,
 } from "@checkstack/automation-common";
-import { normaliseRunSubject } from "@checkstack/automation-common";
+import {
+  CloseArtifactStepResultSchema,
+  FindArtifactStepResultSchema,
+  normaliseRunSubject,
+} from "@checkstack/automation-common";
 import { buildInitialScope } from "../dispatch/scope";
 import { explainFilter } from "./explain-filter";
 import {
@@ -264,6 +268,14 @@ function explainStep({
   if (step.status === "success" && step.actionKind === "set_subject") {
     return subjectChangeItem({ step, title, base });
   }
+  if (step.status === "success" && step.actionKind === "find_artifact") {
+    const item = findArtifactItem({ step, title, base });
+    if (item) return item;
+  }
+  if (step.status === "success" && step.actionKind === "close_artifact") {
+    const item = closeArtifactItem({ step, title, base });
+    if (item) return item;
+  }
   if (step.status === "success" && isRecord(step.resultPayload) && typeof step.resultPayload.stopped === "string") {
     return {
       ...base,
@@ -365,6 +377,68 @@ function subjectChangeItem({
     title: `${title} changed this run's system`,
     detail: `Before: ${describeSubject(before)}. After: ${describeSubject(after)}${source}.`,
   };
+}
+
+/** A find_artifact step: what it searched and what it bound. */
+function findArtifactItem({
+  step,
+  title,
+  base,
+}: {
+  step: AutomationRunStep;
+  title: string;
+  base: { kind: "step"; actionPath: string };
+}): ExplanationItem | undefined {
+  const recorded = isRecord(step.resultPayload) ? step.resultPayload.find : undefined;
+  const parsed = FindArtifactStepResultSchema.safeParse(recorded);
+  if (!parsed.success) return undefined;
+  const { search, match, boundTo } = parsed.data;
+  const searched = `Searched ${search.state === "any" ? "open and closed" : search.state} ${search.type} artifacts of ${search.source}, ${search.keyDescription}.`;
+  if (!match) {
+    return {
+      ...base,
+      tone: "info",
+      title: `${title} found nothing`,
+      detail: `${searched} Nothing matched, so ${boundTo} is empty.`,
+      suggestion:
+        "Branch on it with a choose step, e.g. when {{ " + boundTo + " }} is set, so the run handles the not-found case.",
+    };
+  }
+  const from = search.source === "this automation" ? "" : ` of automation ${match.automationId}`;
+  return {
+    ...base,
+    tone: "ok",
+    title: `${title} found an artifact`,
+    detail: `${searched} Matched the newest one${from}: produced by run ${match.runId}${match.key ? ` with key ${match.key}` : ""} at ${match.createdAt}${match.closed ? " (closed)" : ""}. It is readable as ${boundTo}.`,
+  };
+}
+
+/** A close_artifact step: what it closed, or why nothing. */
+function closeArtifactItem({
+  step,
+  title,
+  base,
+}: {
+  step: AutomationRunStep;
+  title: string;
+  base: { kind: "step"; actionPath: string };
+}): ExplanationItem | undefined {
+  const recorded = isRecord(step.resultPayload) ? step.resultPayload.close : undefined;
+  const parsed = CloseArtifactStepResultSchema.safeParse(recorded);
+  if (!parsed.success) return undefined;
+  return parsed.data.closed
+    ? {
+        ...base,
+        tone: "ok",
+        title: `${title} closed artifact ${parsed.data.artifactId ?? ""}`.trim(),
+        detail: "Later find_artifact steps looking for open artifacts no longer match it.",
+      }
+    : {
+        ...base,
+        tone: "info",
+        title: `${title} closed nothing`,
+        detail: parsed.data.reason ?? "There was nothing to close.",
+      };
 }
 
 function skipReason(message: string | undefined): string {

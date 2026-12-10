@@ -17,6 +17,7 @@ export const APP_DOC_SLUGS = {
   healthChecks: "user-guide/concepts/health-checks",
   slo: "user-guide/concepts/slo",
   incidents: "user-guide/concepts/incidents",
+  automations: "user-guide/concepts/automations",
   findabilityTelemetry: "user-guide/reference/findability-telemetry",
 } as const;
 

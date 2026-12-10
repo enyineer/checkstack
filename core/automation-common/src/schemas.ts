@@ -444,7 +444,9 @@ export type ActionInput =
   | WaitForTriggerInput
   | WaitUntilInput
   | SequenceInput
-  | SetSubjectInput;
+  | SetSubjectInput
+  | FindArtifactInput
+  | CloseArtifactInput;
 
 export interface ChooseInput {
   id?: string;
@@ -515,6 +517,22 @@ export interface SetSubjectInput {
   enabled?: boolean;
   continue_on_error?: boolean;
   set_subject: SetSubjectConfig;
+}
+
+export interface FindArtifactInput {
+  id?: string;
+  description?: string;
+  enabled?: boolean;
+  continue_on_error?: boolean;
+  find_artifact: FindArtifactConfig;
+}
+
+export interface CloseArtifactInput {
+  id?: string;
+  description?: string;
+  enabled?: boolean;
+  continue_on_error?: boolean;
+  close_artifact: CloseArtifactConfig;
 }
 
 export interface WaitForTriggerInput {
@@ -710,6 +728,133 @@ export const SetSubjectActionSchema = z.object({
   set_subject: SetSubjectConfigSchema,
 });
 
+/** Where `find_artifact` searches: this automation, every readable one, or one by id. */
+export const FIND_ARTIFACT_FROM_THIS = "this_automation";
+export const FIND_ARTIFACT_FROM_ANY = "any_automation";
+/** `find_artifact.key: subject` - the artifact is about this run's system. */
+export const FIND_ARTIFACT_KEY_SUBJECT = "subject";
+
+export const ArtifactStateFilterSchema = z
+  .enum(["open", "closed", "any"])
+  .describe("open (default): not closed yet; closed: closed only; any: both.");
+
+export type ArtifactStateFilter = z.infer<typeof ArtifactStateFilterSchema>;
+
+/**
+ * 13. Find artifact - look up an artifact an EARLIER run (of this automation
+ * or another one) produced, and bind the newest match to
+ * `artifacts.<id>.<localName>` (the same place a producing step writes), so
+ * later steps read it exactly like an in-run artifact. Binds nothing (the
+ * reference is empty) when nothing matches, so a `choose` on
+ * `{{ artifacts.<id>.<localName> }}` can branch on "found".
+ *
+ * `key` narrows to artifacts about one thing: `subject` (any of this run's
+ * systems) or a template rendering to a key. Reading another automation's
+ * artifacts requires the run-as account to have read access on it.
+ */
+export const FindArtifactConfigSchema = z.object({
+  type: z
+    .string()
+    .min(1)
+    .max(REF_MAX)
+    .describe(
+      "Qualified artifact type, e.g. integration-jira.issue or incident.incident. List them with listArtifactTypes.",
+    ),
+  from: z
+    .string()
+    .min(1)
+    .max(REF_MAX)
+    .default(FIND_ARTIFACT_FROM_THIS)
+    .describe(
+      "this_automation (default), any_automation (every automation the run-as account can read), or the id of one automation.",
+    ),
+  key: z
+    .string()
+    .max(EXPRESSION_MAX)
+    .optional()
+    .describe(
+      "subject: an artifact about this run's system; or a template rendering to the artifact key, e.g. {{ trigger.payload.issueKey }}. Omit to match any key.",
+    ),
+  state: ArtifactStateFilterSchema.default("open"),
+  latest: z
+    .literal(true)
+    .default(true)
+    .describe("Bind the newest match. Always true."),
+});
+
+export type FindArtifactConfig = z.input<typeof FindArtifactConfigSchema>;
+
+export const FindArtifactActionSchema = z.object({
+  ...ActionBase,
+  find_artifact: FindArtifactConfigSchema,
+});
+
+/**
+ * 14. Close artifact - mark an artifact of THIS automation closed, e.g. the
+ * Jira issue artifact once the issue was resolved by a step. `artifact` names
+ * it like set_subject.from: `{{ artifacts.<step id>.<name> }}` (a producing
+ * step, a `find_artifact` step, or an earlier run's seeded artifact). Closing
+ * an artifact that is already closed, or that is not set in this run, is a
+ * no-op recorded in the step result.
+ */
+export const CloseArtifactConfigSchema = z.object({
+  artifact: z
+    .string()
+    .min(1)
+    .max(EXPRESSION_MAX)
+    .describe(
+      "Template naming the artifact to close, e.g. {{ artifacts.open_issue.issue }}.",
+    ),
+});
+
+export type CloseArtifactConfig = z.input<typeof CloseArtifactConfigSchema>;
+
+export const CloseArtifactActionSchema = z.object({
+  ...ActionBase,
+  close_artifact: CloseArtifactConfigSchema,
+});
+
+/**
+ * What a `find_artifact` step records as its result (the run trace): what it
+ * searched for and what it bound. Read back by the run explanation.
+ */
+export const FindArtifactStepResultSchema = z.object({
+  search: z.object({
+    type: z.string(),
+    /** Human description of the searched automations. */
+    source: z.string(),
+    /** The keys matched; null = any key. */
+    keys: z.array(z.string()).nullable(),
+    /** Human description of the key (e.g. "this run's system sys-1"). */
+    keyDescription: z.string(),
+    state: ArtifactStateFilterSchema,
+  }),
+  match: z
+    .object({
+      artifactId: z.string(),
+      automationId: z.string(),
+      runId: z.string(),
+      key: z.string().nullable(),
+      createdAt: z.string(),
+      closed: z.boolean(),
+    })
+    .nullable(),
+  /** Where the match is readable, e.g. artifacts.open_issue.issue. */
+  boundTo: z.string(),
+});
+
+export type FindArtifactStepResult = z.infer<typeof FindArtifactStepResultSchema>;
+
+/** What a `close_artifact` step records as its result. */
+export const CloseArtifactStepResultSchema = z.object({
+  artifactId: z.string().nullable(),
+  closed: z.boolean(),
+  /** Why nothing was closed, when `closed` is false. */
+  reason: z.string().optional(),
+});
+
+export type CloseArtifactStepResult = z.infer<typeof CloseArtifactStepResultSchema>;
+
 /**
  * 10. Sequence — wrap an ordered list of actions as a single action.
  *
@@ -802,6 +947,8 @@ export const ActionSchema: z.ZodType<ActionInput> = z.lazy(() =>
     WaitUntilActionSchema,
     SequenceActionSchema,
     SetSubjectActionSchema,
+    FindArtifactActionSchema,
+    CloseArtifactActionSchema,
   ]),
 );
 
@@ -1080,7 +1227,17 @@ export const AutomationArtifactSchema = z.object({
   data: z.record(z.string(), z.unknown()),
   /** Durable lookup key (typically `incidentId`). */
   contextKey: z.string().nullable(),
-  /** When the upstream artifact was closed/resolved (set by close actions). */
+  /**
+   * Stable identity of the artifact: what it is about. Defaults to the run's
+   * system when the run is about exactly one, else the run's context key;
+   * an action may set it explicitly. `find_artifact` and `listArtifacts`
+   * filter by it. Null when the run had neither.
+   */
+  key: z.string().nullable(),
+  /**
+   * When the artifact was closed: by its type's lifecycle (e.g. the incident
+   * resolved) or by a `close_artifact` step. Absent while open.
+   */
   closedAt: z.coerce.date().optional(),
   createdAt: z.coerce.date(),
 });
@@ -1185,6 +1342,60 @@ export const ValidateDefinitionResultSchema = z.object({
 });
 
 export type ValidateDefinitionResult = z.infer<typeof ValidateDefinitionResultSchema>;
+
+/**
+ * `listArtifacts` input: artifacts of every automation the caller can read,
+ * newest first, keyset-paged (`cursor` = the previous page's `nextCursor`).
+ */
+export const ListArtifactsInputSchema = z.object({
+  automationId: ResourceIdSchema.optional().describe(
+    "Only artifacts of this automation.",
+  ),
+  key: z
+    .string()
+    .min(1)
+    .max(REF_MAX)
+    .optional()
+    .describe(
+      "Only artifacts with this key (what they are about, usually a system id).",
+    ),
+  type: z
+    .string()
+    .min(1)
+    .max(REF_MAX)
+    .optional()
+    .describe("Only artifacts of this qualified type, e.g. incident.incident."),
+  state: ArtifactStateFilterSchema.default("open"),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(200)
+    .default(50)
+    .describe("Maximum number of artifacts to return."),
+  cursor: z
+    .string()
+    .max(500)
+    .optional()
+    .describe("nextCursor of the previous page."),
+});
+
+export type ListArtifactsInput = z.input<typeof ListArtifactsInputSchema>;
+
+/** One `listArtifacts` row: the artifact plus its automation's name. */
+export const ListedArtifactSchema = AutomationArtifactSchema.extend({
+  automationName: z.string(),
+});
+
+export type ListedArtifact = z.infer<typeof ListedArtifactSchema>;
+
+export const ListArtifactsResultSchema = z.object({
+  items: z.array(ListedArtifactSchema),
+  /** Pass as `cursor` to read the next page; null on the last page. */
+  nextCursor: z.string().nullable(),
+});
+
+export type ListArtifactsResult = z.infer<typeof ListArtifactsResultSchema>;
 
 export const ListRunsInputSchema = z.object({
   automationId: z
@@ -1408,6 +1619,17 @@ export const ArtifactTypeInfoSchema = z.object({
   description: z.string().optional(),
   ownerPluginId: z.string(),
   schema: z.record(z.string(), z.unknown()).describe("JSON Schema for the data field"),
+  /**
+   * How an artifact of this type closes on its own, when its type declares a
+   * lifecycle (e.g. the incident artifact closes when the incident resolves).
+   * Absent: it closes only through a close_artifact step.
+   */
+  closesWhen: z
+    .object({
+      entityKind: z.string(),
+      description: z.string(),
+    })
+    .optional(),
 });
 
 export type ArtifactTypeInfo = z.infer<typeof ArtifactTypeInfoSchema>;

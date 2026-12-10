@@ -211,9 +211,12 @@ export function containsTemplateDelimiters(value: string): boolean {
  * `trigger.payload.x == 1`.
  */
 export function stripTemplateDelimiters(value: string): string {
-  return value
-    .replaceAll(/\{\{\s*/g, "")
-    .replaceAll(/\s*\}\}/g, "")
+  // `}}` and the whitespace before it, removed by splitting: the equivalent
+  // `/\s*\}\}/g` rescans every whitespace run (quadratic on long runs).
+  const pieces = value.replaceAll(/\{\{\s*/g, "").split("}}");
+  return pieces
+    .map((piece, index) => (index < pieces.length - 1 ? piece.trimEnd() : piece))
+    .join("")
     .trim();
 }
 

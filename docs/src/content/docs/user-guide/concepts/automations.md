@@ -123,15 +123,64 @@ Some actions also pick up the matching artifact on their own. **Resolve incident
 
 Most triggers are about one thing: a system, an incident, a Jira issue. That thing is the run's **context** (internally, its *context key*). Context matters in three places:
 
-- **Artifacts from earlier runs.** When a run starts, `artifacts.<step id>` already holds what that step produced *for the same context* in an earlier run of the same automation. That is how the "recovered" run in the first example finds the incident the "degraded" run created, and how the Jira template's "closed" run finds the incident for that ticket. Runs about other systems or issues never see it. In the editor these references are marked *From step "Create incident" in an earlier run for the same issue*.
+- **Artifacts from earlier runs.** When a run starts, `artifacts.<step id>` already holds what that step produced *for the same context* in an earlier run of the same automation. That is how the "recovered" run in the first example finds the incident the "degraded" run created. Runs about other systems or issues never see it. In the editor these references are marked *From step "Create incident" in an earlier run for the same issue*.
 - **Concurrency.** With `concurrency_scope: context_key`, the mode applies per system or per issue instead of to the whole automation.
 - **Waiting.** A **Wait for trigger** step waits for the next event about the same context by default.
 
 Schedules and other triggers that are not about one thing have no context. Their runs start with no artifacts, and a step that picks up an artifact on its own (such as **Resolve incident** without an id) only sees what an earlier step of the same run produced.
 
-Finished runs and their artifacts are deleted after the run retention (90 days by default, see [retention and limits](/checkstack/user-guide/reference/retention-and-limits/#automation-run-retention)). The newest artifact for each context is kept regardless, so a later run for the same system or issue still finds it.
+Finished runs and their artifacts are deleted after the run retention (90 days by default, see [retention and limits](/checkstack/user-guide/reference/retention-and-limits/#automation-run-retention)). The newest artifact for each context, the newest open artifact for each key, and every open incident or maintenance window artifact are kept regardless, so a later run still finds them.
 
 Separately from the context, a run has a **subject**: the set of systems it is about. An outcome trigger or a trigger whose event names a system sets it when the run starts, and a **Set this run's system** step (`set_subject`) can set it later, for example from the incident an earlier step opened. Conditions on **This run's system** (`target: { subject: true }`) read it, and **Explain run** shows it. Runs from before subjects existed have none.
+
+### Continue work across runs
+
+Each artifact also gets a **key**: what it is about. By default it is the run's system when the run is about exactly one system, otherwise the run's context, otherwise none. An artifact is **open** until it is closed. Incident artifacts close on their own when the incident is resolved or deleted, and maintenance window artifacts when the window ends or is cancelled. Other artifacts stay open until a **Close artifact** step closes them.
+
+To continue work an earlier run started, add a **Find artifact** step (`find_artifact`). It looks up the newest artifact of a type and binds it as `artifacts.<step id>.<name>`, exactly like a step that produced it:
+
+```yaml
+actions:
+  # The open Jira issue an earlier run of this automation filed for this system.
+  - id: open_issue
+    find_artifact:
+      type: integration-jira.issue
+      key: subject        # this run's system; or a template, or leave out for any key
+      state: open         # open (default), closed, or any
+      from: this_automation  # or any_automation, or an automation id
+  - choose:
+      - when: "artifacts.open_issue.issue.issueKey"
+        sequence:
+          - action: integration-jira.add_comment
+            config:
+              connectionId: jira-prod
+              issueKey: "{{ artifacts.open_issue.issue.issueKey }}"
+              body: "The system recovered."
+          - close_artifact:
+              artifact: "{{ artifacts.open_issue.issue }}"
+```
+
+- **Nothing found** is not an error: the reference is empty, so branch on it with a `choose` as above.
+- **`from: any_automation`** or an automation id reads other automations' artifacts. The automation's service account needs read access to them; otherwise the step finds nothing, or fails for a named automation it cannot read.
+- **`key: subject`** needs a run about a system: an outcome trigger, a trigger about a system, or a **Set this run's system** step before it. Validation warns otherwise.
+- **Close artifact** (`close_artifact`) closes an artifact of this automation, named like any reference. It does nothing when the reference is empty or the artifact is already closed.
+- A found incident can feed **Set this run's system** (`set_subject: { from: "{{ artifacts.<id>.incident }}" }`).
+- **Explain run** shows what each find searched (type, automations, keys, state) and what it matched.
+
+Unlike the artifacts from earlier runs for the same context, a find works across contexts and automations and respects whether the work is still open. Use it when the later run is about the same system but not the same context, or when another automation did the earlier work.
+
+### Where to see artifacts
+
+Open an automation and click **Artifacts** to see the records its steps produced, newest first:
+
+- **Type**: what kind of record it is (Incident, Jira issue, ...).
+- **Key**: what it is about. A key that is a system shows the system's name and links to its page.
+- **State**: **Open**, or **Closed** with the time it closed.
+- **Created** and **Run**: when it was produced and a link to the run that produced it.
+
+The list shows open artifacts by default. Use the **State** filter for closed ones (or all), the **Type** filter to narrow it to one kind, and **Load more** for older ones. Expand a row to read the artifact's data as fields; **Raw JSON** shows the exact shape, which is what a template such as `{{ artifacts.open_issue.issue.issueKey }}` reads. The page needs the same access as the automation itself.
+
+A system's page shows the other side: its **Automations** tab has an **Automation records** section with every open artifact whose key is that system, grouped by automation (for example the Jira issue a triage automation filed). Each group links to that automation's Artifacts tab, filtered to the system. The section only lists automations you can read, and it is hidden when there are none.
 
 Because a system trigger's context is the system id, Checkstack can list every run **for a system**: `automation.listRunsForSystem` returns the runs whose context is that system, newest first and grouped by automation, and the system page shows them. You only see automations you can read.
 
@@ -161,6 +210,7 @@ Steps are composed with blocks (the **Building blocks** tab of **Add step**):
 - **Wait for trigger / Wait until**: suspend until a matching event arrives or a condition becomes true, then continue.
 - **Condition (guard)**: stop the run here unless a condition holds.
 - **Set this run's system**: make the run about the systems of an earlier step's output or a list of ids, for conditions on this run's system.
+- **Find artifact / Close artifact**: look up what an earlier run produced and mark it done (see [Continue work across runs](#continue-work-across-runs)). Both are under **Data**.
 - **Stop**: end the run early, optionally as an error.
 
 A run that is waiting survives restarts: Checkstack stores where it stopped and resumes it later.

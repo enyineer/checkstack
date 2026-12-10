@@ -1051,8 +1051,15 @@ function accumulatePrefix(args: {
    * in-run wording; the earlier-run pass overrides it.
    */
   describeSource?: (stepName: string) => string;
+  /**
+   * Whether `find_artifact` steps bind into scope. The earlier-run pass
+   * passes false: a finder records no artifact, so context-key seeding
+   * never pre-fills its binding.
+   */
+  includeFinders?: boolean;
 }): void {
   const { slice, actions, artifactTypes, scope } = args;
+  const includeFinders = args.includeFinders ?? true;
   const describeSource =
     args.describeSource ?? ((stepName: string) => `From step "${stepName}" in this run.`);
 
@@ -1078,66 +1085,98 @@ function accumulatePrefix(args: {
       // `artifacts.<actionId>.<localName>.<field>`. Only producing actions
       // that carry an `id` are referenceable, so skip the rest.
       if (produces && action.id) {
-        const artifactInfo = artifactTypes.find(
-          (t) => t.qualifiedId === produces,
-        );
-        // localName = produces with the owning plugin prefix stripped
-        // (e.g. `integration-jira.issue` → `issue`).
-        const prefix = registered?.ownerPluginId
-          ? `${registered.ownerPluginId}.`
-          : "";
-        const localName =
-          prefix && produces.startsWith(prefix)
-            ? produces.slice(prefix.length)
-            : produces;
-
-        // Top-level node: `artifact.<id>` → templateRef `artifacts.<id>`.
-        const path = `artifact.${action.id}`;
-        if (scope.artifacts.some((a) => a.path === path)) continue;
-        const templateRef = appendTemplateSegment({
-          base: "artifacts",
-          segment: action.id,
+        pushArtifactEntry({
+          scope,
+          actionId: action.id,
+          qualifiedType: produces,
+          ownerPluginId: registered?.ownerPluginId,
+          artifactTypes,
+          source: describeSource(registered?.displayName ?? action.action),
         });
-
-        // Intermediate localName node: `artifact.<id>.<localName>` →
-        // templateRef `artifacts.<id>.<localName>`, whose children are the
-        // artifact schema fields.
-        const localPath = `${path}.${localName}`;
-        const localTemplateRef = appendTemplateSegment({
-          base: templateRef,
-          segment: localName,
+      }
+    }
+    if (includeFinders && "find_artifact" in action && action.id && action.enabled !== false) {
+      // A finder binds its match exactly like a producer binds its output.
+      const type = action.find_artifact.type;
+      const info = artifactTypes.find((t) => t.qualifiedId === type);
+      if (type) {
+        pushArtifactEntry({
+          scope,
+          actionId: action.id,
+          qualifiedType: type,
+          ownerPluginId: info?.ownerPluginId ?? type.split(".")[0],
+          artifactTypes,
+          source: `Found by step "${action.id}" (an earlier run's artifact; empty when nothing matched).`,
         });
-        const fieldEntries = entriesFromSchema(
-          artifactInfo?.schema as JsonSchemaLike | undefined,
-          localPath,
-          localTemplateRef,
-        );
-        const localNode: VariableEntry = {
-          path: localPath,
-          templateRef: localTemplateRef,
-          type: artifactInfo?.displayName ?? produces,
-          description: artifactInfo?.description,
-          jsonSchema: artifactInfo?.schema,
-          children: fieldEntries.length > 0 ? fieldEntries : undefined,
-        };
-
-        const source = describeSource(registered?.displayName ?? action.action);
-        scope.artifacts.push(
-          withSourceNote({
-            entry: {
-              path,
-              templateRef,
-              type: artifactInfo?.displayName ?? produces,
-              description: artifactInfo?.description,
-              jsonSchema: artifactInfo?.schema,
-              children: [localNode],
-            },
-            note: source,
-          }),
-        );
       }
     }
   }
+}
+
+/**
+ * Add `artifacts.<actionId>.<localName>` (with the artifact schema's fields)
+ * to the accumulated scope, once per action id.
+ */
+function pushArtifactEntry({
+  scope,
+  actionId,
+  qualifiedType,
+  ownerPluginId,
+  artifactTypes,
+  source,
+}: {
+  scope: AccumulatedScope;
+  actionId: string;
+  qualifiedType: string;
+  ownerPluginId: string | undefined;
+  artifactTypes: ArtifactTypeInfo[];
+  source: string;
+}): void {
+  const artifactInfo = artifactTypes.find((t) => t.qualifiedId === qualifiedType);
+  // localName = the qualified type with the owning plugin prefix stripped
+  // (e.g. `integration-jira.issue` → `issue`).
+  const prefix = ownerPluginId ? `${ownerPluginId}.` : "";
+  const localName =
+    prefix && qualifiedType.startsWith(prefix)
+      ? qualifiedType.slice(prefix.length)
+      : qualifiedType;
+
+  // Top-level node: `artifact.<id>` → templateRef `artifacts.<id>`.
+  const path = `artifact.${actionId}`;
+  if (scope.artifacts.some((a) => a.path === path)) return;
+  const templateRef = appendTemplateSegment({ base: "artifacts", segment: actionId });
+
+  // Intermediate localName node: `artifact.<id>.<localName>` → templateRef
+  // `artifacts.<id>.<localName>`, whose children are the schema fields.
+  const localPath = `${path}.${localName}`;
+  const localTemplateRef = appendTemplateSegment({ base: templateRef, segment: localName });
+  const fieldEntries = entriesFromSchema(
+    artifactInfo?.schema as JsonSchemaLike | undefined,
+    localPath,
+    localTemplateRef,
+  );
+  const localNode: VariableEntry = {
+    path: localPath,
+    templateRef: localTemplateRef,
+    type: artifactInfo?.displayName ?? qualifiedType,
+    description: artifactInfo?.description,
+    jsonSchema: artifactInfo?.schema,
+    children: fieldEntries.length > 0 ? fieldEntries : undefined,
+  };
+
+  scope.artifacts.push(
+    withSourceNote({
+      entry: {
+        path,
+        templateRef,
+        type: artifactInfo?.displayName ?? qualifiedType,
+        description: artifactInfo?.description,
+        jsonSchema: artifactInfo?.schema,
+        children: [localNode],
+      },
+      note: source,
+    }),
+  );
 }
 
 // ─── Entry point ───────────────────────────────────────────────────────────
@@ -1210,6 +1249,7 @@ export function resolveVariableScope(
     actions,
     artifactTypes,
     scope: earlier,
+    includeFinders: false,
     describeSource: (stepName) =>
       `From step "${stepName}" in an earlier run for the same ${contextLabel} (empty until that step has run for it).`,
   });

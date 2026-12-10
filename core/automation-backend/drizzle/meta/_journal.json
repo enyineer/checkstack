@@ -127,6 +127,13 @@
       "when": 1796941361903,
       "tag": "0017_cleared_windows_artifact_type",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796944603703,
+      "tag": "0018_bored_black_queen",
+      "breakpoints": true
     }
   ]
 }

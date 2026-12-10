@@ -1,6 +1,8 @@
-import type { RpcClient } from "@checkstack/backend-api";
+import { toJsonSchema, type RpcClient } from "@checkstack/backend-api";
 import {
   AutomationApi,
+  CloseArtifactConfigSchema,
+  FindArtifactConfigSchema,
   automationAccess,
   automationAiTools,
   sampleEventPayload,
@@ -144,6 +146,49 @@ export function outcomeCatalogEntries(outcome: OutcomeInfo): AutomationCatalogEn
 }
 
 /**
+ * Built-in step kinds an agent cannot discover from a registry: their config
+ * schema (the same zod schema the definition parses) and a complete example
+ * step. Listed after the registry rows.
+ */
+export function builtinStepCatalogEntries(): AutomationCatalogEntry[] {
+  const findSchema = toJsonSchema(FindArtifactConfigSchema);
+  const closeSchema = toJsonSchema(CloseArtifactConfigSchema);
+  return [
+    {
+      id: "find_artifact",
+      displayName: "Find artifact",
+      description:
+        "Step that continues work an earlier run started: finds the newest artifact of a type (from this_automation, any_automation the runAs can read, or one automation id), by key subject (this run's system), a key template, or any key, in state open (default), closed or any. Binds the match to artifacts.<step id>.<local type name>; empty when nothing matched. Needs an id. Its output can feed set_subject and close_artifact. Artifact types are the artifact-type rows of this catalog.",
+      role: "step",
+      configSchema: findSchema,
+      configSummary: summarizeConfigSchema({ configSchema: findSchema }),
+      example: {
+        id: "open_issue",
+        find_artifact: {
+          type: "integration-jira.issue",
+          from: "this_automation",
+          key: "subject",
+          state: "open",
+        },
+      },
+    },
+    {
+      id: "close_artifact",
+      displayName: "Close artifact",
+      description:
+        "Step that marks an artifact of THIS automation closed, so later find_artifact steps for open artifacts no longer match it (for example after resolving the Jira issue a recovery run found). Names the artifact like any reference: {{ artifacts.<step id>.<name> }} of a producing or find_artifact step. Nothing happens when it is empty or already closed. Artifact types with closesWhen close on their own.",
+      role: "step",
+      configSchema: closeSchema,
+      configSummary: summarizeConfigSchema({ configSchema: closeSchema }),
+      example: {
+        id: "close_issue",
+        close_artifact: { artifact: "{{ artifacts.open_issue.issue }}" },
+      },
+    },
+  ];
+}
+
+/**
  * Fetch + normalize every automation capability (triggers + actions +
  * artifact-types) into rows carrying both the compact summary and the full
  * config schema. Pure mapping over the registry DTOs; the only I/O is the
@@ -208,8 +253,14 @@ async function fetchCatalog({
       configSummary: summarizeConfigSchema({
         configSchema: artifactType.schema,
       }),
+      ...(artifactType.closesWhen
+        ? {
+            description: `${artifactType.description ?? ""} Closes on its own ${artifactType.closesWhen.description}.`.trim(),
+          }
+        : {}),
     });
   }
+  rows.push(...builtinStepCatalogEntries());
   return rows;
 }
 
@@ -244,7 +295,7 @@ export function createAutomationListCapabilitiesTool(): RegisteredAiTool<
   return {
     name: automationAiTools.listCapabilities.name,
     description:
-      "List the available automation capability kinds: outcome triggers and outcome conditions (purpose-specific, over a target of systems; prefer these), triggers, actions and artifact types. These are automation capabilities, not health-check ones ({{tool:healthcheck.listCapabilities}} lists those). Returns each kind's id, name, short description, and a compact config summary (field names + types + required). The summary is omitted for large catalogs (truncated=true) - pull one kind's full schema with {{tool:automation.getCapabilitySchema}} before configuring it.",
+      "List the available automation capability kinds: outcome triggers and outcome conditions (purpose-specific, over a target of systems; prefer these), triggers, actions, artifact types and the built-in find_artifact / close_artifact steps (role step, each with an example). These are automation capabilities, not health-check ones ({{tool:healthcheck.listCapabilities}} lists those). Returns each kind's id, name, short description, and a compact config summary (field names + types + required). The summary is omitted for large catalogs (truncated=true) - pull one kind's full schema with {{tool:automation.getCapabilitySchema}} before configuring it.",
     effect: "read",
     input: AutomationListCapabilitiesInputSchema,
     output: ListCapabilitiesOutputSchema,

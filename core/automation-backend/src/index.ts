@@ -16,7 +16,11 @@ import {
   pluginMetadata,
   runRetentionSettings,
 } from "@checkstack/automation-common";
-import { resolveRoute, extractErrorMessage } from "@checkstack/common";
+import {
+  EMPTY_READ_SCOPE,
+  resolveRoute,
+  extractErrorMessage,
+} from "@checkstack/common";
 import { inArray, ilike } from "drizzle-orm";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
@@ -61,6 +65,11 @@ import { createTriggerRegistry } from "./trigger-registry";
 import { createActionRegistry } from "./action-registry";
 import { createArtifactTypeRegistry } from "./artifact-type-registry";
 import { createArtifactStore } from "./artifact-store";
+import {
+  reconcileLifecycleArtifacts,
+  subscribeArtifactLifecycle,
+} from "./artifact-lifecycle";
+import { resolveArtifactReadScope } from "./dispatch/find-artifact";
 import { createAutomationStore } from "./automation-store";
 import {
   backfillActionConfigSecrets,
@@ -618,6 +627,24 @@ export default createBackendPlugin({
               .enrichApplicationPrincipal({ applicationId });
             return enriched?.accessRules ?? [];
           },
+          // `find_artifact` across automations reads only the automations the
+          // runAs application may read (`automation.automation.read`, global
+          // or through team grants) - the same RLAC as the UI. Fails closed.
+          artifactReadScopeFor: async (applicationId) => {
+            const enriched = await clients.auth.enrichApplicationPrincipal({
+              applicationId,
+            });
+            if (!enriched) return EMPTY_READ_SCOPE;
+            const auth = await env.getService(coreServices.auth);
+            return resolveArtifactReadScope({
+              principal: {
+                kind: "application",
+                id: applicationId,
+                accessRules: enriched.accessRules,
+              },
+              resolveReadScope: (params) => auth.resolveReadScope(params),
+            });
+          },
           // Kind-agnostic entity resolver for reactive `wait_until` wake
           // re-evaluation (Model B): the registry routes each kind to its
           // plugin `read` accessor. Unknown kinds
@@ -819,6 +846,25 @@ export default createBackendPlugin({
         // register/init are bound to the real `onHook` now.
         entityChangedSubscriptions.wire({ onHook, logger });
 
+        // Artifact lifecycle: an artifact type's `closesWhen` closes its open
+        // artifacts when the tracked entity is done. One pod handles each
+        // change (work-queue); the subscriptions are torn down with the
+        // others in `disposeAll`. The boot reconcile gives older artifacts
+        // their marker and closes those whose entity is already done; it is
+        // idempotent and runs in the background so boot never waits on it.
+        subscribeArtifactLifecycle({
+          types: artifactTypes,
+          onEntityChanged: entityChangedSubscriptions.onEntityChanged,
+          store: deps.artifactStore,
+          logger,
+        });
+        void reconcileLifecycleArtifacts({
+          types: artifactTypes,
+          store: deps.artifactStore,
+          resolverFor: (kind) => entityRegistry.entityResolverFor(kind),
+          logger,
+        });
+
         logger.debug(
           `⚙️  Registered ${triggers.length} automation triggers${
             triggers.length > 0
@@ -875,6 +921,7 @@ export default createBackendPlugin({
           templates: templateRegistry.list(),
           triggerRegistry,
           actionRegistry,
+          artifactTypes: artifactTypeRegistry,
           outcomes: { outcomes: outcomeRegistry, targets: targetProviderRegistry },
         });
         // A withheld template is never silent: a missing-capability template
@@ -1190,6 +1237,9 @@ export type {
   TriggerDefinition,
   ActionDefinition,
   ArtifactTypeDefinition,
+  ArtifactClosesWhen,
+  ArtifactLifecycle,
+  StringFieldOf,
   ActionExecutionContext,
   ActionRunScope,
   ActionResult,

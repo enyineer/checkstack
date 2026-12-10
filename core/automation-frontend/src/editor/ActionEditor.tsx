@@ -25,6 +25,8 @@ import type {
   RepeatInput,
   SequenceInput,
   SetSubjectInput,
+  FindArtifactInput,
+  CloseArtifactInput,
   StopInput,
   VariablesInput,
   WaitForTriggerInput,
@@ -53,6 +55,8 @@ import {
   DelayActionBody,
   ProviderActionBody,
   SetSubjectActionBody,
+  FindArtifactActionBody,
+  CloseArtifactActionBody,
   StopActionBody,
   VariablesActionBody,
   WaitForTriggerActionBody,
@@ -499,6 +503,26 @@ const ActionBody: React.FC<{
       return (
         <SetSubjectActionBody
           value={value as SetSubjectInput}
+          onChange={(next) => onChange(next)}
+          completionProvider={templateCompletion}
+          disabled={disabled}
+        />
+      );
+    }
+    case "find_artifact": {
+      return (
+        <FindArtifactActionBody
+          value={value as FindArtifactInput}
+          onChange={(next) => onChange(next)}
+          completionProvider={templateCompletion}
+          disabled={disabled}
+        />
+      );
+    }
+    case "close_artifact": {
+      return (
+        <CloseArtifactActionBody
+          value={value as CloseArtifactInput}
           onChange={(next) => onChange(next)}
           completionProvider={templateCompletion}
           disabled={disabled}

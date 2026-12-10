@@ -25,6 +25,7 @@
       "ServiceProvision": "interface",
       "TeamGrant": "interface",
       "TestDb": "interface",
+      "TestDbPool": "interface",
       "TestPlugin": "interface",
       "TestPluginOptions": "interface",
       "WithTestDbOptions": "interface",

@@ -6,3 +6,4 @@ export * from "./capabilities";
 export * from "./routes";
 export * from "./rpc-contract";
 export * from "./settings";
+export * from "./stack-frame";

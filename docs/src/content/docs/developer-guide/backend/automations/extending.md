@@ -362,6 +362,50 @@ What the markers drive:
 
 A plain `z.string()` named `systemId` is not a reference; only the marker counts.
 
+### Closing artifacts with the entity (`closesWhen`)
+
+When an artifact stands for one entity of your plugin (an incident, a maintenance window), declare `closesWhen` so the artifact closes when that entity reaches a final state. Pass the entity type you defined with `defineEntityType`, the artifact field that holds the entity id, a short description, and `isClosed` over the entity's state (`null` means the entity is gone):
+
+```ts
+import { defineArtifactType } from "@checkstack/automation-backend";
+import { incidentEntity } from "./incident-entity";
+
+export const incidentArtifactType = defineArtifactType({
+  id: "incident",
+  label: "Incident",
+  schema: z.object({ incidentId: z.string(), status: z.string() }),
+  closesWhen: {
+    entity: incidentEntity,
+    idField: "incidentId", // typed: must be a string field of the schema
+    description: "when the incident is resolved or deleted",
+    isClosed: (state) => state === null || state.status === "resolved",
+  },
+});
+```
+
+Everything is typed from the two definitions: `idField` must name a string field of the artifact schema, and `state` is the entity's own state type, so comparing against a status the entity cannot have does not compile. At runtime the platform parses the state with the entity's schema; a state it rejects never closes the artifact.
+
+What the platform does with it:
+
+- Records `lifecycle_entity = <kind>:<id>` with each artifact of the type.
+- Subscribes once per entity kind to entity changes in work-queue mode (one pod per change) and closes every open artifact tracking the changed entity whose new state `isClosed` accepts, in one set-based `UPDATE`.
+- When an artifact is recorded for an entity that already finished, closes it at once.
+- At boot, backfills the marker for older rows and closes open artifacts whose entity finished while no pod was listening.
+- Run retention keeps a run while it holds an open artifact of such a type.
+
+`listArtifactTypes` exposes the rule as `closesWhen: { entityKind, description }`. Types without an entity (a Jira issue, which has no entity in Checkstack, or a sent notification) stay open until a `close_artifact` step closes them.
+
+### Keying an artifact (`artifactKey`)
+
+The engine keys every artifact by what it is about (the run's single system, else its context key; see [primitives](/checkstack/developer-guide/backend/automations/primitives/#artifact-identity-key)). An action whose artifact is about something else returns `artifactKey` with its result, and `find_artifact` matches that key:
+
+```ts
+execute: async (ctx) => {
+  const issue = await createIssue(ctx.config);
+  return { success: true, artifact: issue, artifactKey: issue.issueKey };
+},
+```
+
 ### Validation of produced artifacts
 
 The engine validates every artifact an action returns against its declared type's schema BEFORE it records it or exposes it as `artifacts.<id>.<name>`:

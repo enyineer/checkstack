@@ -117,6 +117,8 @@ export const CapabilityRoleSchema = z.enum([
   "outcome_trigger",
   /** Automation: an outcome used as a condition over a target. */
   "outcome_condition",
+  /** Automation: a built-in step kind (find_artifact, close_artifact). */
+  "step",
 ]);
 export type CapabilityRole = z.infer<typeof CapabilityRoleSchema>;
 

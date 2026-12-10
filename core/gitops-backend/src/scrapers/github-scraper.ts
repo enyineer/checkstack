@@ -32,10 +32,27 @@ interface GitHubContentResponse {
  * Parses the GitHub `Link` header for pagination.
  * Returns the URL for the next page, or undefined if there is none.
  */
-function parseNextPageUrl(linkHeader: string | null): string | undefined {
+export function parseNextPageUrl(linkHeader: string | null): string | undefined {
   if (!linkHeader) return undefined;
-  const match = /<([^>]+)>;\s*rel="next"/.exec(linkHeader);
-  return match?.[1];
+  // The first match of `/<([^>]+)>;\s*rel="next"/`, scanned with `indexOf`:
+  // the regex rescans to the end from every `<` when no `>` follows, which is
+  // quadratic on a hostile header.
+  let from = 0;
+  for (;;) {
+    const open = linkHeader.indexOf("<", from);
+    if (open === -1) return undefined;
+    const close = linkHeader.indexOf(">", open + 1);
+    if (close === -1) return undefined;
+    // Every `<` in [open, close) shares this `>`; the leftmost one wins.
+    if (close > open + 1 && linkHeader.charAt(close + 1) === ";") {
+      let rel = close + 2;
+      while (rel < linkHeader.length && /\s/.test(linkHeader.charAt(rel))) rel++;
+      if (linkHeader.startsWith('rel="next"', rel)) {
+        return linkHeader.slice(open + 1, close);
+      }
+    }
+    from = close + 1;
+  }
 }
 
 /**

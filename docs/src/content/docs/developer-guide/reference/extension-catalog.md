@@ -16,6 +16,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 ### [automation](/checkstack/developer-guide/reference/extension-catalog/automation/)
 
 - `automation.editor.options-resolvers` (`@checkstack/automation-common`): Contribution point for automation-editor dropdowns over DOMAIN entities.
+- `automation.entity-links` (`@checkstack/automation-common`): Contribution point for showing entity references (artifact keys, run subjects) as named links on automation pages.
 
 ### [catalog](/checkstack/developer-guide/reference/extension-catalog/catalog/)
 

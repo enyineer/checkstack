@@ -1,5 +1,6 @@
 import type { DashboardUnit } from "@checkstack/dashboards-common";
 import { formatChartTimeSpan, formatChartTimestamp } from "@checkstack/ui";
+import { trimCharsEnd } from "@checkstack/common";
 
 /** Units offered in the options editors. */
 export const UNIT_OPTIONS: ReadonlyArray<{ id: DashboardUnit; label: string }> =
@@ -15,7 +16,12 @@ export const UNIT_OPTIONS: ReadonlyArray<{ id: DashboardUnit; label: string }> =
   ];
 
 function trimZeros(text: string): string {
-  return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
+  if (!text.includes(".")) return text;
+  // `text.replace(/\.?0+$/, "")` without the unanchored regex (quadratic on
+  // long zero runs): drop the trailing zeros, then a dot they leave behind.
+  const stripped = trimCharsEnd({ value: text, chars: "0" });
+  if (stripped === text) return text;
+  return stripped.endsWith(".") ? stripped.slice(0, -1) : stripped;
 }
 
 function fixed({

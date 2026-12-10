@@ -31,6 +31,7 @@ import {
   type RunSubject,
 } from "@checkstack/automation-common";
 import type { DispatchContext, DispatchDeps } from "./types";
+import { bindArtifact } from "./find-artifact";
 
 /**
  * Build the initial scope at run start. Subsequent blocks (variables,
@@ -77,7 +78,7 @@ export function buildInitialScope(args: {
  * type's own id (e.g. `incident.incident` -> `incident`), falling back to the
  * segment after the last `.` for a type no longer registered.
  */
-function localArtifactName(
+export function localArtifactName(
   deps: Pick<DispatchDeps, "registries">,
   qualifiedType: string,
 ): string {
@@ -121,23 +122,18 @@ export async function seedContextArtifacts({
       automationId,
       contextKey,
     });
-    if (latest.length === 0) return;
-    const seeded: Record<string, unknown> = {
-      ...(scope.artifacts as Record<string, unknown> | undefined),
-    };
     for (const artifact of latest) {
       if (!artifact.actionId) continue;
-      const existing = seeded[artifact.actionId];
-      const forAction =
-        existing !== null && typeof existing === "object" && !Array.isArray(existing)
-          ? (existing as Record<string, unknown>)
-          : {};
-      seeded[artifact.actionId] = {
-        ...forAction,
-        [localArtifactName(deps, artifact.artifactType)]: artifact.data,
-      };
+      // Bound exactly like an in-run producer, with the row remembered so a
+      // close_artifact step can close the artifact an earlier run opened.
+      bindArtifact({
+        scope,
+        actionId: artifact.actionId,
+        localName: localArtifactName(deps, artifact.artifactType),
+        data: artifact.data,
+        ref: { artifactId: artifact.id, automationId: artifact.automationId },
+      });
     }
-    scope.artifacts = seeded;
   } catch (error) {
     deps.logger.warn(
       `Failed to load earlier-run artifacts for context ${contextKey}; continuing without them: ${extractErrorMessage(error)}`,

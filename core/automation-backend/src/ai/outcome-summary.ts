@@ -90,7 +90,10 @@ export function describeTarget({
 
 /** "becomes unhealthy" from "System becomes unhealthy"; else the quoted label. */
 function predicate(label: string): string {
-  const match = /^system\s+(.+)$/i.exec(label.trim());
+  // `\S` after the run keeps the two quantifiers disjoint (no polynomial
+  // backtracking); a trimmed label never ends in whitespace, so it is the same
+  // match as `\s+(.+)`.
+  const match = /^system\s+(\S.*)$/i.exec(label.trim());
   return match ? match[1]! : `has "${label}"`;
 }
 

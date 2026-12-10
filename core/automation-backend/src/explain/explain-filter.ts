@@ -66,7 +66,9 @@ export function splitTopLevelAnd(expression: string): string[] {
   return parts;
 }
 
-const LEFT_PATH = /^\s*!?\s*([A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*|\[\d+\])*)/;
+// `\s*(?:!\s*)?` rather than `\s*!?\s*`: two adjacent `\s*` backtrack
+// quadratically on a long whitespace run.
+const LEFT_PATH = /^\s*(?:!\s*)?([A-Za-z_]\w*(?:\.[A-Za-z_]\w*|\[\d+\])*)/;
 
 /** The value at a dotted path in the scope, or `undefined`. */
 function readPath({

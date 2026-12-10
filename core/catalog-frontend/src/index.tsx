@@ -1,5 +1,9 @@
-import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
+import {
+  AutomationEntityLinkSlot,
+  AutomationOptionsResolverSlot,
+} from "@checkstack/automation-common";
 import { buildCatalogAutomationResolvers } from "./automation-options-resolvers";
+import { buildCatalogEntityLinkResolvers } from "./automation-entity-links";
 import {
   createFrontendPlugin,
   extensionScope,
@@ -139,6 +143,11 @@ export const catalogPlugin = createFrontendPlugin({
     ext.metadata(AutomationOptionsResolverSlot, {
       id: "automation-options-resolvers",
       metadata: { buildResolvers: buildCatalogAutomationResolvers },
+    }),
+    // Automation pages show system ids (artifact keys) as named system links.
+    ext.metadata(AutomationEntityLinkSlot, {
+      id: "automation-entity-links",
+      metadata: { buildLinkResolvers: buildCatalogEntityLinkResolvers },
     }),
     // Platform surfaces (status page, auth, AI) never import the catalog
     // domain. Catalog wires their generic building blocks into its own slots

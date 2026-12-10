@@ -175,6 +175,15 @@ export const incidentArtifactType = defineArtifactType({
   label: "Incident",
   description: "An incident opened by an upstream automation action",
   schema: incidentDataSchema,
+  // The artifact is open while its incident is: it closes when the incident
+  // is resolved or deleted, so "the open incident for this system" is one
+  // find_artifact lookup.
+  closesWhen: {
+    entity: incidentEntity,
+    idField: "incidentId",
+    description: "when the incident is resolved or deleted",
+    isClosed: (state) => state === null || state.status === "resolved",
+  },
 });
 
 // ─── Action configs ────────────────────────────────────────────────────

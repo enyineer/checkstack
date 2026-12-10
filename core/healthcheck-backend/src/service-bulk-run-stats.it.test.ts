@@ -12,27 +12,47 @@
  * skipped in the default `bun test` run, matching the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import type { Pool } from "pg";
 import type {
-  SafeDatabase,
   HealthCheckRegistry,
   CollectorRegistry,
 } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import { HealthCheckService } from "./service";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "healthcheck_it_bulk_run_stats";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
 const START = new Date("2026-06-01T00:00:00.000Z");
 const END = new Date("2026-06-01T23:59:59.000Z");
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let service: HealthCheckService;
+
+/**
+ * Seed the parent `health_check_configurations` row the real schema's foreign
+ * key requires (the migrations, not hand DDL, build the tables).
+ */
+async function insertConfiguration({ id }: { id: string }): Promise<void> {
+  await pool.query(
+    `INSERT INTO health_check_configurations
+       (id, name, strategy_id, config, interval_seconds)
+     VALUES ($1, 'it', 'it', '{}', 60)
+     ON CONFLICT (id) DO NOTHING`,
+    [id],
+  );
+}
 
 async function insertRun(row: {
   systemId: string;
@@ -41,13 +61,15 @@ async function insertRun(row: {
   at: string;
   environmentId?: string | null;
 }): Promise<void> {
+  const configurationId = crypto.randomUUID();
+  await insertConfiguration({ id: configurationId });
   await pool.query(
-    `INSERT INTO "${SCHEMA}".health_check_runs
+    `INSERT INTO health_check_runs
        (id, configuration_id, system_id, environment_id, status, latency_ms, timestamp)
      VALUES ($1, $2, $3, $4, $5, $6, $7)`,
     [
       crypto.randomUUID(),
-      crypto.randomUUID(),
+      configurationId,
       row.systemId,
       row.environmentId ?? null,
       row.status,
@@ -57,37 +79,13 @@ async function insertRun(row: {
   );
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "HealthCheckService.getBulkRunStats (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      // Minimal DDL: only the columns the grouped read touches; status is plain
-      // text and configuration_id carries no FK, keeping the schema
-      // self-contained like the sibling *.it.test.ts files.
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".health_check_runs (
-          id uuid PRIMARY KEY,
-          configuration_id uuid NOT NULL,
-          system_id text NOT NULL,
-          environment_id text,
-          status text NOT NULL,
-          latency_ms integer,
-          result jsonb,
-          source_id text,
-          source_label text,
-          timestamp timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle(pool, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      const db = testDb.db;
       // registry / collectorRegistry are unused by the stats read under test;
       // stub them so the constructor is satisfied.
       service = new HealthCheckService(
@@ -98,13 +96,11 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
-      await pool.query(`TRUNCATE "${SCHEMA}".health_check_runs`);
+      await pool.query(`TRUNCATE health_check_runs`);
     });
 
     it("returns per-system stats identical to getRunStats for the same window", async () => {

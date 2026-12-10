@@ -87,6 +87,10 @@ import {
   aiTriageFileJiraBug,
   jiraCommentTransitionOnRecovery,
 } from "../plugins/integration-jira-backend/src/automation-templates.ts";
+import { mirrorJiraIssuesAsIncidents } from "../plugins/integration-jira-backend/src/lifecycle/template.ts";
+import { incidentArtifactType } from "../core/incident-backend/src/automations.ts";
+import { closeArtifactsForChange, lifecycleTypesByKind } from "../core/automation-backend/src/artifact-lifecycle.ts";
+import { dispatchTrigger } from "../core/automation-backend/src/dispatch/engine.ts";
 
 // ─── The catalog ────────────────────────────────────────────────────────
 
@@ -383,14 +387,35 @@ function standInActions({
   };
   let incidents = 0;
   let windows = 0;
-  return [
-    standIn({
-      pluginId: "incident",
+  // incident.create produces the REAL incident artifact type, so its
+  // lifecycle (closes when the incident resolves) runs in the scenarios.
+  const createIncident = {
+    pluginId: "incident",
+    artifactType: incidentArtifactType,
+    action: defineAction({
       id: "create",
-      produces: "incident",
-      result: () => ({ incidentId: `inc-${++incidents}` }),
+      label: "create",
+      config: looseConfig,
+      produces: incidentArtifactType,
+      execute: async (ctx) => {
+        const config = ctx.config;
+        calls.push({ action: "incident.create", config, contextKey: ctx.contextKey });
+        return {
+          success: true,
+          artifact: {
+            incidentId: `inc-${++incidents}`,
+            status: "investigating",
+            severity: String(config.severity ?? "major"),
+            systemIds: Array.isArray(config.systemIds) ? config.systemIds.map(String) : [],
+          },
+        };
+      },
     }),
+  };
+  return [
+    createIncident,
     standIn({ pluginId: "incident", id: "resolve" }),
+    standIn({ pluginId: "incident", id: "add_update" }),
     standIn({ pluginId: "healthcheck", id: "run_now" }),
     standIn({
       pluginId: "maintenance",
@@ -565,8 +590,15 @@ function scenario(template: AutomationTemplateInput) {
   harness.deps.outcomeConditions = { outcomes: outcomeRegistry, targets };
 
   /** Write a state and run the change through Stage 1 and Stage 2. */
+  const lifecycleTypes = [...lifecycleTypesByKind(artifactTypes.getArtifactTypes()).values()].flat();
   const change = async (input: Parameters<World["write"]>[0]) => {
     const changed = world.write(input);
+    // The artifact lifecycle subscriber (one pod per change in production).
+    await closeArtifactsForChange({
+      change: changed,
+      types: lifecycleTypes,
+      store: harness.artifacts.store,
+    });
     const jobs = await routeEntityChange({
       deps: harness.deps,
       automationStore,
@@ -616,6 +648,15 @@ function scenario(template: AutomationTemplateInput) {
         });
       }
     },
+    /** Fire a hook-backed trigger of the template straight into the engine. */
+    fire: (input: { triggerId: string; event: string; payload: Record<string, unknown>; contextKey: string }) =>
+      dispatchTrigger(harness.deps, {
+        automation,
+        triggerId: input.triggerId,
+        triggerEventId: input.event,
+        payload: input.payload,
+        contextKey: input.contextKey,
+      }),
     actionsCalled: () => calls.map((c) => c.action),
     runs: () => [...harness.runs.runs.values()],
   };
@@ -931,6 +972,59 @@ describe("template: close Jira ticket on recovery", () => {
       state: { status: "healthy", healthyChecks: 1, totalChecks: 2 },
     });
     expect(s.actionsCalled()).toEqual([]);
+  });
+});
+
+// ─── Jira: mirror Jira issues as incidents (find_artifact) ───────────────
+
+describe("template: mirror Jira issues as incidents", () => {
+  const issue = (key: string, lifecycle: string) => ({
+    triggerId: "jira",
+    event: "integration-jira.issue_lifecycle",
+    contextKey: `jira-1:${key}`,
+    payload: {
+      lifecycle,
+      issueKey: key,
+      summary: `Issue ${key}`,
+      issueUrl: `https://jira.example/browse/${key}`,
+      status: "In Progress",
+      changes: { fields: ["status"] },
+      contextKey: `jira-1:${key}`,
+    },
+  });
+
+  it("finds the incident the opened run created and updates, then resolves THAT one", async () => {
+    const s = scenario(mirrorJiraIssuesAsIncidents);
+    await s.fire(issue("OPS-1", "opened"));
+    await s.fire(issue("OPS-2", "opened"));
+    await s.fire(issue("OPS-1", "updated"));
+    await s.fire(issue("OPS-1", "closed"));
+    expect(s.calls.map((c) => [c.action, c.config.incidentId])).toEqual([
+      ["incident.create", undefined],
+      ["incident.create", undefined],
+      ["incident.add_update", "inc-1"],
+      ["incident.resolve", "inc-1"],
+    ]);
+  });
+
+  it("posts nothing once the incident was resolved, because its artifact closed", async () => {
+    const s = scenario(mirrorJiraIssuesAsIncidents);
+    await s.fire(issue("OPS-1", "opened"));
+    // Someone resolves the incident in Checkstack: the lifecycle closes the
+    // incident artifact, so "the open incident for OPS-1" is gone.
+    await s.incident("inc-1", "resolved", [API]);
+    await s.fire(issue("OPS-1", "updated"));
+    await s.fire(issue("OPS-1", "closed"));
+    expect(s.actionsCalled()).toEqual(["incident.create"]);
+    expect(s.harness.artifacts.artifacts[0]?.closedAt).not.toBeNull();
+  });
+
+  it("does nothing on update or close for an issue that never got an incident", async () => {
+    const s = scenario(mirrorJiraIssuesAsIncidents);
+    await s.fire(issue("OPS-1", "opened"));
+    await s.fire(issue("OPS-9", "updated"));
+    await s.fire(issue("OPS-9", "closed"));
+    expect(s.actionsCalled()).toEqual(["incident.create"]);
   });
 });
 

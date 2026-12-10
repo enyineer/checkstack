@@ -11,8 +11,8 @@
  * Story: an issue gets the `checkstack` label -> an incident opens; the issue
  * changes -> the SAME incident gets an update; the issue is deleted -> the
  * SAME incident is resolved. A second issue runs alongside and is closed in
- * Jira. Every later run finds "its" incident via
- * `artifacts.incident.incident.incidentId` - no search, no ids typed by hand.
+ * Jira. Every later run finds "its" incident with the template's
+ * `find_artifact` step (keyed by the issue) - no ids typed by hand.
  */
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";

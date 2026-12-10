@@ -37,6 +37,35 @@ createSlotExtension(AutomationOptionsResolverSlot, {
 });
 ```
 
+### `automation.entity-links`
+
+Contribution point for showing entity references (artifact keys, run subjects) as named links on automation pages.
+
+- Export: `AutomationEntityLinkSlot` from `@checkstack/automation-common`
+- Defined in: `core/automation-common/src/entity-link-slot.ts`
+- Context: `undefined`
+- Metadata: `AutomationEntityLinkMetadata`
+
+Metadata (`AutomationEntityLinkMetadata`):
+
+```ts
+buildLinkResolvers: (ctx: AutomationOptionsResolverContext) => Partial<Record<EntityRefKind, AutomationEntityLinkResolver>>;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { AutomationEntityLinkSlot } from "@checkstack/automation-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(AutomationEntityLinkSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+  metadata: { /* AutomationEntityLinkMetadata */ },
+});
+```
+
 ## Backend extension points
 
 ### `automation.action`

@@ -83,6 +83,9 @@
     "automation.editor.options-resolvers": [
       "catalog.automation-options-resolvers"
     ],
+    "automation.entity-links": [
+      "catalog.automation-entity-links"
+    ],
     "core.shell.headless": [
       "catalog.shell.default-environment"
     ],
@@ -104,6 +107,9 @@
     ],
     "plugin.catalog.system-settings-sections": [
       "catalog.system-settings.ai-memories"
+    ],
+    "plugin.catalog.system-tab-sections": [
+      "automation.system-tab-section.automation-records"
     ],
     "plugin.catalog.system-tabs": [
       "automation.system-tab.automations",

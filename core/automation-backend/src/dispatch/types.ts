@@ -5,6 +5,7 @@
  * `@checkstack/automation-common` and the package's index re-exports.
  */
 import type { Logger, ServiceRef, RpcClient } from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
 import type {
   AutomationDefinition,
   Condition,
@@ -84,6 +85,14 @@ export interface DispatchDeps {
    * omitted, actions that declare `requiredAccessRules` fail closed.
    */
   resolveRunAsAccessRules?: (applicationId: string) => Promise<string[]>;
+  /**
+   * The automations whose artifacts the run's `runAs` application may read
+   * (`find_artifact` with `from: any_automation` or another automation's id):
+   * the same `automation.automation.read` rule as the UI, global or through
+   * team grants (see `resolveArtifactReadScope`). Optional so unit harnesses
+   * can omit it; when omitted, cross-automation reads fail closed (nothing).
+   */
+  artifactReadScopeFor?: (applicationId: string) => Promise<ReadScope>;
   /** Persistence backend for runs / steps / wait locks. */
   runStore: RunStore;
   /** Per-run scope snapshot + heartbeat + advisory-lock helpers. */

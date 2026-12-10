@@ -77,6 +77,7 @@ function readJsonc(file: string): TsConfig {
   const raw = readFileSync(file, "utf8");
   const stripped = raw
     .replaceAll(/\/\*[\s\S]*?\*\//g, "")
+    // eslint-disable-next-line regexp/no-super-linear-move -- build-time only, over this repo's own checked-in tsconfig.json files (trusted, small)
     .replaceAll(/(^|[^:])\/\/.*$/gm, "$1")
     .replaceAll(/,(\s*[}\]])/g, "$1");
   return JSON.parse(stripped) as TsConfig;

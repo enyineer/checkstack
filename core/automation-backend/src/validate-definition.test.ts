@@ -14,6 +14,7 @@ import { definePluginMetadata } from "@checkstack/common";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import { createActionRegistry } from "./action-registry";
 import { createTriggerRegistry } from "./trigger-registry";
+import { createArtifactTypeRegistry } from "./artifact-type-registry";
 import {
   collectConnectionIdIssues,
   collectDefinitionIssues,
@@ -714,5 +715,70 @@ describe("collectConnectionIdIssues", () => {
       connectionLookup: fakeConnectionLookup({}),
     });
     expect(issues).toEqual([]);
+  });
+});
+
+describe("find_artifact / close_artifact validation", () => {
+  function deps() {
+    const artifactTypes = createArtifactTypeRegistry();
+    artifactTypes.register(
+      defineArtifactType({ id: "issue", label: "Issue", schema: z.object({ key: z.string() }) }),
+      meta,
+    );
+    return { ...makeDeps(), artifactTypes };
+  }
+  const issuesOf = (actions: unknown[]) =>
+    collectDefinitionIssues({ ...baseDefinition(), actions }, deps());
+
+  it("accepts a find by subject feeding a close and a later reference", async () => {
+    expect(
+      await issuesOf([
+        { id: "open_issue", find_artifact: { type: "test.issue", key: "subject" } },
+        {
+          action: "test.log",
+          config: { message: "{{ artifacts.open_issue.issue.key }}" },
+        },
+        { close_artifact: { artifact: "{{ artifacts.open_issue.issue }}" } },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("rejects an unknown type, an invalid from and a blank key, all at once", async () => {
+    const issues = await issuesOf([
+      {
+        id: "f",
+        find_artifact: { type: "test.nope", from: "not an id!", key: "  " },
+      },
+    ]);
+    expect(issues.map((issue) => issue.path.join("."))).toEqual([
+      "actions.0.find_artifact.type",
+      "actions.0.find_artifact.from",
+      "actions.0.find_artifact.key",
+    ]);
+  });
+
+  it("requires an id on find_artifact", async () => {
+    const issues = await issuesOf([{ find_artifact: { type: "test.issue" } }]);
+    expect(issues.map((issue) => issue.path.join("."))).toContain("actions.0.id");
+  });
+
+  it("accepts any_automation and an automation id as from", async () => {
+    expect(
+      await issuesOf([
+        { id: "a", find_artifact: { type: "test.issue", from: "any_automation" } },
+        { id: "b", find_artifact: { type: "test.issue", from: "0d6c1f9e-auto" } },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("rejects a close_artifact that names no earlier producer or finder", async () => {
+    const issues = await issuesOf([
+      { close_artifact: { artifact: "{{ artifacts.missing.issue }}" } },
+      { close_artifact: { artifact: "OPS-1" } },
+    ]);
+    expect(issues.map((issue) => issue.path.join(".")).toSorted()).toEqual([
+      "actions.0.close_artifact.artifact",
+      "actions.1.close_artifact.artifact",
+    ]);
   });
 });

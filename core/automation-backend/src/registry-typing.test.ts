@@ -287,3 +287,71 @@ describe("defineOutcome typing", () => {
     ).toThrow(/state schema/);
   });
 });
+
+describe("defineArtifactType closesWhen typing", () => {
+  const schema = z.object({ ticketId: z.string(), count: z.number() });
+
+  it("types idField from the artifact schema and isClosed from the entity state", () => {
+    const type = defineArtifactType({
+      id: "ticket",
+      label: "Ticket",
+      schema,
+      closesWhen: {
+        entity: typedEntity,
+        idField: "ticketId",
+        description: "when the ticket closes",
+        isClosed: (state) => state === null || state.status === "closed",
+      },
+    });
+    expect(type.lifecycle?.entityKind).toBe(typedEntity.kind);
+    expect(type.lifecycle?.isClosed({ status: "closed", systemIds: [] })).toBe(true);
+    expect(type.lifecycle?.isClosed({ status: "open", systemIds: [] })).toBe(false);
+    // A state the entity schema rejects never closes the artifact.
+    expect(type.lifecycle?.isClosed({ status: "bogus" })).toBe(false);
+    expect(type.lifecycle?.isClosed(null)).toBe(true);
+  });
+
+  it("rejects an idField that is not a string field of the artifact", () => {
+    defineArtifactType({
+      id: "ticket",
+      label: "Ticket",
+      schema,
+      closesWhen: {
+        entity: typedEntity,
+        // @ts-expect-error - `count` is a number field, not an entity id.
+        idField: "count",
+        description: "never",
+        isClosed: () => false,
+      },
+    });
+    defineArtifactType({
+      id: "ticket",
+      label: "Ticket",
+      schema,
+      closesWhen: {
+        entity: typedEntity,
+        // @ts-expect-error - `missing` is not a field of the artifact.
+        idField: "missing",
+        description: "never",
+        isClosed: () => false,
+      },
+    });
+    expect(true).toBe(true);
+  });
+
+  it("rejects a state check the entity's state cannot satisfy", () => {
+    defineArtifactType({
+      id: "ticket",
+      label: "Ticket",
+      schema,
+      closesWhen: {
+        entity: typedEntity,
+        idField: "ticketId",
+        description: "never",
+        // @ts-expect-error - "resolved" is not a status of the entity.
+        isClosed: (state) => state?.status === "resolved",
+      },
+    });
+    expect(true).toBe(true);
+  });
+});

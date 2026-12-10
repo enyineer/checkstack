@@ -42,6 +42,8 @@ import {
   AutomationListItemSchema,
   AutomationStatusSchema,
   CreateAutomationInputSchema,
+  ListArtifactsInputSchema,
+  ListArtifactsResultSchema,
   ListRunsInputSchema,
   ListRunsForSystemInputSchema,
   SystemAutomationRunsSchema,
@@ -447,6 +449,30 @@ export const automationContract = {
   })
     .input(ListRunsForSystemInputSchema)
     .output(SystemAutomationRunsSchema),
+
+  listArtifacts: proc({
+    docs: {
+      summary: "List automation artifacts across the automations you can read",
+      description:
+        "Artifacts are the records automation steps produce (an incident opened, a Jira issue filed, a message sent). Each has a key (what it is about, usually a system id) and is open until its type's lifecycle or a close_artifact step closes it. Newest first, keyset-paged with `cursor`.",
+      notes: [
+        "Only artifacts of automations the caller can read are returned; the filter runs before the page is cut.",
+        "`state` defaults to open.",
+      ],
+    },
+    ai: {
+      effect: "read",
+      description:
+        "List automation artifacts (incidents opened, Jira issues filed, messages sent by automation steps), newest first, filtered by automation, key (usually the system id the artifact is about), type and open/closed state. Use it to see what an automation is tracking for a system, or to check what find_artifact would match. Pass nextCursor as cursor for the next page. Automation ids come from {{tool:automation.listAutomations}}; artifact types from {{tool:automation.listCapabilities}}.",
+    },
+    userType: "authenticated",
+    access: [automationAccess.read],
+    // A list over the PARENT automation: the read scope on automations is
+    // applied to the artifact query (by `automation_id`) before the page is cut.
+    instanceAccess: { by: "listFilter" },
+  })
+    .input(ListArtifactsInputSchema)
+    .output(ListArtifactsResultSchema),
 
   getRun: proc({
     ai: {

@@ -208,7 +208,7 @@ function extractInterface({
   // so we don't swallow a previous interface's text.
   let blockStart = start;
   const before = source.slice(0, start);
-  const trimmedLen = before.replace(/\s+$/, "").length;
+  const trimmedLen = before.trimEnd().length;
   if (before.slice(trimmedLen - 2, trimmedLen) === "*/") {
     const openIdx = before.lastIndexOf("/**", trimmedLen - 2);
     if (openIdx !== -1) {

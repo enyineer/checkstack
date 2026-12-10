@@ -80,13 +80,33 @@ An action that declares `consumes` (for example `incident.resolve`) receives the
 
 An action that runs before any producer in a run without a context key gets nothing for that type and falls back to its own config.
 
+### Artifact identity (`key`)
+
+Every artifact row stores a `key`: what the artifact is about. The engine sets it when the artifact is recorded:
+
+1. the key the action returned (`ActionResult.artifactKey`), when it set one;
+2. else the run's system, when the run's subject is exactly one system;
+3. else the run's context key;
+4. else none (`null`).
+
+`key` is exposed on `AutomationArtifactSchema` and is what `find_artifact` matches. Rows recorded before the column existed were backfilled the same way (single subject system, else context key).
+
 ### Open and closed artifacts
 
-Every artifact row has a `closed_at` column, and the lookups above (earlier-run seeding and `consumes`) skip artifacts that were explicitly closed. Nothing closes an artifact yet: a type's closing rules and a step that closes an artifact are planned as the artifact lifecycle. Until then every artifact counts as open, and "the newest artifact" is simply the newest one.
+An artifact is open while `closed_at` is null. The lookups above (earlier-run seeding and `consumes`) and `find_artifact` with `state: open` skip closed artifacts. An artifact closes in two ways:
+
+- **Its type's lifecycle.** A type that declares `closesWhen` (see [extending automations](/checkstack/developer-guide/backend/automations/extending/)) ties each artifact to one entity of the owning plugin. When that entity reaches a final state (the incident is resolved or deleted, the maintenance window completes or is cancelled), every open artifact tracking it closes. One pod handles each entity change (work-queue delivery), the close is one set-based `UPDATE`, and a boot reconcile closes artifacts whose entity finished while no pod was listening.
+- **A `close_artifact` step** (below).
 
 ### Artifact retention
 
-Finished runs (`success`, `failed`, `cancelled`, `skipped`) are deleted, with their steps and artifacts, once they are older than the run retention (default 90 days, **Settings > Organization > Automations**). A pending, running or waiting run is never deleted. A run is also kept, whatever its age, while it holds the newest not-closed artifact for a context key, per action id or per artifact type, so a lifecycle automation that opens something on one event and closes it months later still finds it. See [retention and limits](/checkstack/user-guide/reference/retention-and-limits/#automation-run-retention).
+Finished runs (`success`, `failed`, `cancelled`, `skipped`) are deleted, with their steps and artifacts, once they are older than the run retention (default 90 days, **Settings > Organization > Automations**). A pending, running or waiting run is never deleted. A run is also kept, whatever its age, while it holds:
+
+- an open artifact of a lifecycle type (it closes when its entity finishes, then normal retention applies);
+- the newest open artifact for its automation, type and `key` (what `find_artifact` returns);
+- the newest open artifact for a context key, per action id or per artifact type (what earlier-run seeding and `consumes` return).
+
+Other open artifacts (a sent notification, a webhook delivery) never close, so they do not hold their run once a newer one for the same key exists. See [retention and limits](/checkstack/user-guide/reference/retention-and-limits/#automation-run-retention).
 
 ## Control-flow actions
 
@@ -268,6 +288,64 @@ actions:
 
 > [!NOTE]
 > `wait_until` is reactive: at suspend time the engine extracts the `state.*` refs the condition reads and wakes the run when a matching entity change arrives, then re-evaluates the full condition. The `poll_seconds` field is now inert (a wait is no longer re-checked on a timer). See [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/).
+
+### find_artifact
+
+Looks up the newest artifact of one type and binds it to `artifacts.<id>.<name>` (`<name>` is the type id without its plugin prefix), exactly like a producing step. The step needs an `id`.
+
+```yaml
+- id: open_issue
+  find_artifact:
+    type: integration-jira.issue   # a registered artifact type (listArtifactTypes)
+    from: this_automation          # this_automation (default) | any_automation | <automation id>
+    key: subject                   # subject | a template | omitted (any key)
+    state: open                    # open (default) | closed | any
+    latest: true                   # the newest match (the only mode)
+```
+
+| Field | Meaning |
+|-------|---------|
+| `type` | The qualified artifact type. Validation rejects an unknown type. |
+| `from` | `this_automation` searches this automation only. `any_automation` searches every automation the run-as account can read (`automation.automation.read`, globally or through a team grant). An automation id searches that automation and fails the step when the account cannot read it. |
+| `key` | `subject` matches the run's systems (no system: nothing matches, and validation warns). A template renders to one key, or a list for a whole `{{ expr }}`; a template that renders to nothing fails the step instead of matching every key. Omit it to match any key. |
+| `state` | `open`, `closed` or `any`. |
+
+A search that matches nothing succeeds and leaves `artifacts.<id>.<name>` empty, so branch on it. The step result (`FindArtifactStepResultSchema`) records what was searched and what matched, and **Explain run** renders it. A found artifact's data is untrusted: `ai_analyze` sees it as context, never as instructions. A find step can feed `set_subject.from` and `close_artifact.artifact`. Earlier-run seeding never pre-fills a find step's binding.
+
+### close_artifact
+
+Closes one artifact of THIS automation, named like any artifact reference:
+
+```yaml
+- close_artifact:
+    artifact: "{{ artifacts.open_issue.issue }}"
+```
+
+The reference must name an earlier producing or `find_artifact` step (validation checks it). The step closes the row behind the binding; it does nothing (and says why in its result, `CloseArtifactStepResultSchema`) when the reference is empty, the artifact is already closed, or it belongs to another automation.
+
+### Listing artifacts (`automation.listArtifacts`)
+
+`automation.listArtifacts({ automationId?, key?, type?, state = "open", limit = 50, cursor? })` returns `{ items, nextCursor }`: artifacts newest first, each with its `automationName`, `key` and `closedAt`. It is a `listFilter` procedure on the automation read rule, so the caller sees only artifacts of automations they can read (globally or through a team grant), filtered before the page is cut. Page with the returned `nextCursor`. The AI assistant has it as a read tool.
+
+```json
+{ "type": "integration-jira.issue", "key": "sys-payments", "state": "open", "limit": 20 }
+```
+
+The automation page's **Artifacts** tab (`/automations/:automationId/artifacts`, filters `state`, `type` and `key` in the query string) and the system hub's **Automation records** section (a `SystemTabSectionsSlot` section of the Automations tab, contributed by `catalog-frontend` with `listArtifacts({ key: systemId, state: "open" })`) are both built on it. Automation stays ignorant of the catalog: a key that is a system id is shown as a named link through `AutomationEntityLinkSlot` (`@checkstack/automation-common`), which the plugin owning an entity kind fills with a resolver:
+
+```ts
+ext.metadata(AutomationEntityLinkSlot, {
+  id: "automation-entity-links",
+  metadata: {
+    buildLinkResolvers: ({ rpcApi }) => ({
+      "catalog.system": async (ids) => {
+        const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});
+        return systemLinksFor({ systems, ids }); // { [id]: { label, href } }
+      },
+    }),
+  },
+});
+```
 
 ## Triggers
 

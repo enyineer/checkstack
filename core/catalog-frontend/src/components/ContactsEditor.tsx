@@ -21,6 +21,7 @@ import {
 import { CatalogApi, type SystemContact } from "@checkstack/catalog-common";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
 import { User, Mail, Trash2, Plus } from "lucide-react";
+import { isPlausibleEmail } from "./contact-email.logic";
 
 interface ContactsEditorProps {
   systemId: string;
@@ -103,7 +104,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
     }
 
     // Basic email validation
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mailboxEmail.trim())) {
+    if (!isPlausibleEmail({ email: mailboxEmail.trim() })) {
       toast.error("Please enter a valid email address");
       return;
     }

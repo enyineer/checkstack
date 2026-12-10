@@ -52,7 +52,11 @@ export function parseTestArgs({ args }: { args: readonly string[] }): ParsedTest
 
 /** Normalise `./foo/` to `foo` so it substring-matches repo-relative paths. */
 function normaliseFilter({ filter }: { filter: string }): string {
-  return filter.replace(/^\.\//, "").replace(/\/+$/, "");
+  // Trailing slashes trimmed with a loop: `/\/+$/` rescans every inner slash run.
+  const withoutDot = filter.replace(/^\.\//, "");
+  let end = withoutDot.length;
+  while (end > 0 && withoutDot.charAt(end - 1) === "/") end--;
+  return withoutDot.slice(0, end);
 }
 
 /** Keep the files matching any filter (all files when there are no filters). */

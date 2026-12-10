@@ -179,14 +179,16 @@ export class SourceStatusCollector implements CollectorStrategy<
       const trimmedLine = line.trim();
 
       // Parse hostname: "Server Name" or hostname : "Server Name"
-      const hostnameMatch = trimmedLine.match(/^hostname\s*:\s*"?([^"]+)"?$/i);
-      if (hostnameMatch) {
-        hostname = hostnameMatch[1].trim();
+      const hostnameValue = parseHostnameValue({ line: trimmedLine });
+      if (hostnameValue !== undefined) {
+        hostname = hostnameValue;
         continue;
       }
 
       // Parse version : X.X.X.X/X XXX...
-      const versionMatch = trimmedLine.match(/^version\s*:\s*(.+)$/i);
+      // `\S` keeps the quantifiers disjoint; on a trimmed line it is the same
+      // match as `\s*(.+)`.
+      const versionMatch = trimmedLine.match(/^version\s*:\s*(\S.*)$/i);
       if (versionMatch) {
         version = versionMatch[1].trim();
         continue;
@@ -231,4 +233,23 @@ export class SourceStatusCollector implements CollectorStrategy<
       ),
     };
   }
+}
+
+/**
+ * The server name of a trimmed `hostname: "Server Name"` status line (quotes
+ * optional), trimmed; `undefined` when the line is not a hostname line. The
+ * same result as `/^hostname\s*:\s*"?([^"]+)"?$/i` + `.trim()`, without that
+ * regex's overlapping quantifiers (polynomial backtracking on a long line).
+ */
+export function parseHostnameValue({ line }: { line: string }): string | undefined {
+  const prefix = /^hostname\s*:/i.exec(line);
+  if (!prefix) return undefined;
+  const rest = line.slice(prefix[0].length);
+  let value = rest.trimStart();
+  // A lone `"` after whitespace: the regex captures the whitespace instead.
+  if (value === '"') return value.length < rest.length ? "" : undefined;
+  if (value.startsWith('"')) value = value.slice(1);
+  if (value.endsWith('"')) value = value.slice(0, -1);
+  if (value === "" || value.includes('"')) return undefined;
+  return value.trim();
 }

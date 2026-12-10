@@ -72,10 +72,10 @@ export function formatHostKeyFingerprint({
   algorithm: HostKeyFingerprint["algorithm"];
 }): string {
   if (algorithm === "sha256") {
-    const digest = createHash("sha256")
-      .update(key)
-      .digest("base64")
-      .replace(/=+$/, "");
+    const digest = trimTrailing({
+      value: createHash("sha256").update(key).digest("base64"),
+      char: "=",
+    });
     return `SHA256:${digest}`;
   }
   const hex = createHash("md5").update(key).digest("hex");
@@ -91,10 +91,10 @@ export function hostKeyMatches({
   fingerprint: HostKeyFingerprint;
 }): boolean {
   if (fingerprint.algorithm === "sha256") {
-    const actual = createHash("sha256")
-      .update(key)
-      .digest("base64")
-      .replace(/=+$/, "");
+    const actual = trimTrailing({
+      value: createHash("sha256").update(key).digest("base64"),
+      char: "=",
+    });
     return actual === fingerprint.value;
   }
   return createHash("md5").update(key).digest("hex") === fingerprint.value;

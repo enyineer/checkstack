@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ResourceIdSchema } from "@checkstack/common";
+import { ResourceIdSchema, trimCharsEnd } from "@checkstack/common";
 
 /**
  * The ad-hoc query page (`/dashboards/explore`): one dashboard data-source
@@ -30,10 +30,10 @@ function toBase64Url({ text }: { text: string }): string {
   const bytes = new TextEncoder().encode(text);
   let binary = "";
   for (const byte of bytes) binary += String.fromCodePoint(byte);
-  return btoa(binary)
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
+  return trimCharsEnd({
+    value: btoa(binary).replaceAll("+", "-").replaceAll("/", "_"),
+    chars: "=",
+  });
 }
 
 function fromBase64Url({ encoded }: { encoded: string }): string {

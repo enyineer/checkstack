@@ -22,10 +22,29 @@ import {
 export interface TestDb<S extends Record<string, unknown>> {
   /** A `SafeDatabase` bound to the isolated schema (relational API omitted). */
   readonly db: SafeDatabase<S>;
+  /**
+   * The raw `pg` pool behind {@link db}. Every connection resolves the
+   * isolated schema first, so raw SQL (seeding a backdated row, reading a
+   * column the test asserts on) can use unqualified table names.
+   */
+  readonly pool: Pool;
   /** The unique, throwaway schema name this database lives in. */
   readonly schema: string;
-  /** Drop the schema and close the pool. Always call this in `afterAll`/`afterEach`. */
+  /**
+   * Open ANOTHER independent pool on the SAME schema, e.g. to simulate a
+   * second pod in a cross-pod conformance test. `max` caps the pool's
+   * connections (pg's default otherwise). The pool is closed by
+   * {@link dispose}.
+   */
+  openPool(options?: { max?: number }): TestDbPool<S>;
+  /** Drop the schema and close every pool. Always call this in `afterAll`/`afterEach`. */
   dispose(): Promise<void>;
+}
+
+/** An independent connection pool on a {@link TestDb}'s schema. */
+export interface TestDbPool<S extends Record<string, unknown>> {
+  readonly db: SafeDatabase<S>;
+  readonly pool: Pool;
 }
 
 export interface WithTestDbOptions<S extends Record<string, unknown>> {
@@ -102,20 +121,68 @@ export async function withTestDb<S extends Record<string, unknown>>(
   // first. Binding via the pool `options` keeps the search_path on every
   // physical connection the pool hands out (a session-level SET on a Pool is
   // not guaranteed to land on the same connection a later query checks out).
-  const pool = new Pool({
-    connectionString,
-    options: `-c search_path=${schema}`,
-  });
+  const openSchemaPool = ({ max }: { max?: number } = {}): Pool =>
+    new Pool({ connectionString, options: `-c search_path=${schema}`, max });
+  const pool = openSchemaPool();
 
-  // The migrator must run with the schema present and the search_path pinned to
-  // a single connection (Drizzle wraps all pending migrations in one
-  // transaction), mirroring runPluginMigrations().
-  // The SAME prepared folder the runtime uses (`"public".` references
-  // stripped), so a migration that only works through the runtime's rewrite
-  // fails here too, and one that passes here passes at startup.
-  const prepared = prepareRuntimeMigrationsFolder({
+  await migrateInto({
+    pool,
+    schema,
     migrationsFolder: options.migrationsFolder,
   });
+
+  // `drizzle()` returns a NodePgDatabase<S>; SafeDatabase<S> is that minus the
+  // relational `query` API. The cast strips it at the type level (the same
+  // pattern the existing IT tests use); the scoped-db runtime proxy blocks the
+  // relational API in production, and tests simply never call it.
+  const bind = (client: Pool): SafeDatabase<S> => {
+    const fullDb: NodePgDatabase<S> = drizzle({ client, schema: options.schema });
+    return fullDb as unknown as SafeDatabase<S>;
+  };
+  const db = bind(pool);
+  const extraPools: Pool[] = [];
+
+  return {
+    db,
+    pool,
+    schema,
+    openPool: ({ max }: { max?: number } = {}) => {
+      const extra = openSchemaPool({ max });
+      extraPools.push(extra);
+      return { db: bind(extra), pool: extra };
+    },
+    dispose: async () => {
+      await Promise.all(extraPools.map((extra) => extra.end()));
+      const cleanup = await pool.connect();
+      try {
+        await cleanup.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      } finally {
+        cleanup.release();
+      }
+      await pool.end();
+    },
+  };
+}
+
+/**
+ * Run the package's migrations into `schema`. The migrator must run with the
+ * schema present and the search_path pinned to a single connection (Drizzle
+ * wraps all pending migrations in one transaction), mirroring
+ * runPluginMigrations(). It uses the SAME prepared folder the runtime uses
+ * (`"public".` references stripped), so a migration that only works through
+ * the runtime's rewrite fails here too, and one that passes here passes at
+ * startup.
+ */
+async function migrateInto({
+  pool,
+  schema,
+  migrationsFolder,
+}: {
+  pool: Pool;
+  schema: string;
+  migrationsFolder: string;
+}): Promise<void> {
+  const prepared = prepareRuntimeMigrationsFolder({ migrationsFolder });
   const migrationClient = await pool.connect();
   try {
     await migrationClient.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
@@ -128,25 +195,4 @@ export async function withTestDb<S extends Record<string, unknown>>(
     migrationClient.release();
     prepared.cleanup();
   }
-
-  // `drizzle()` returns a NodePgDatabase<S>; SafeDatabase<S> is that minus the
-  // relational `query` API. The cast strips it at the type level (the same
-  // pattern the existing IT tests use); the scoped-db runtime proxy blocks the
-  // relational API in production, and tests simply never call it.
-  const fullDb: NodePgDatabase<S> = drizzle({ client: pool, schema: options.schema });
-  const db = fullDb as unknown as SafeDatabase<S>;
-
-  return {
-    db,
-    schema,
-    dispose: async () => {
-      const cleanup = await pool.connect();
-      try {
-        await cleanup.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
-      } finally {
-        cleanup.release();
-      }
-      await pool.end();
-    },
-  };
 }

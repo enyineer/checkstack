@@ -13,6 +13,12 @@ import { automationTourContribution } from "@checkstack/automation-common";
 export { RunStatusPill } from "./pages/run-status-pill";
 export { formatDuration } from "./pages/run-duration";
 export { automationsForSystemHref } from "./pages/automations-index.logic";
+// Artifact presentation the catalog system hub's "Automation records" reuses.
+export { ArtifactDataView } from "./components/ArtifactDataView";
+export {
+  artifactFiltersToParams,
+  artifactTypeLabel,
+} from "./pages/artifacts.logic";
 
 export {
   generateAutomationContextTypes,
@@ -34,6 +40,7 @@ export {
  *   - `/automations/new/blank`                 -> blank / template-seeded editor
  *   - `/automations/:automationId`             -> edit page
  *   - `/automations/:automationId/runs`        -> run history
+ *   - `/automations/:automationId/artifacts`   -> Artifacts tab
  *   - `/automations/:automationId/runs/:runId` -> single run drill-down
  *
  * Run history pages and the playground are gated on `automation.read`;
@@ -116,6 +123,16 @@ export default createFrontendPlugin({
       // Per-automation runs are authorized on the automation (`parent`),
       // so a team grant on it opens them without the global read rule.
       gate: { procedure: automationContract.listRuns },
+    },
+    {
+      route: automationRoutes.routes.artifacts,
+      load: () =>
+        import("./pages/ArtifactsPage").then((m) => ({
+          default: m.ArtifactsPage,
+        })),
+      // The same gate as reading the automation: its Artifacts tab is part of
+      // the automation page (a team grant on it opens it).
+      gate: { procedure: automationContract.getAutomation },
     },
     {
       route: automationRoutes.routes.runDetail,

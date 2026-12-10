@@ -13,7 +13,9 @@ export const HOST_VERSION_PACKAGE = "@checkstack/sdk";
 
 /** The first `major.minor.patch` in a version or caret range (`^0.149.0` -> `0.149.0`). */
 function versionIn({ range }: { range: string }): string | undefined {
-  return /\d+\.\d+\.\d+/.exec(range)?.[0];
+  // `(?<!\d)`: only start at the start of a digit run (same first match, no
+  // quadratic retries inside a long digit run).
+  return /(?<!\d)\d+\.\d+\.\d+/.exec(range)?.[0];
 }
 
 /**

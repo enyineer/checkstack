@@ -37,16 +37,19 @@
  *      redelivery).
  *
  * Gated behind `CHECKSTACK_IT=1`; connection from `CHECKSTACK_IT_PG_URL`. Each
- * run isolates itself in a freshly created Postgres schema and cleans up.
+ * run isolates itself in a freshly migrated Postgres schema and cleans up.
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import type { Pool } from "pg";
 
-import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   createMockLogger,
   createMockSignalService,
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
 } from "@checkstack/test-utils-backend";
 
 import * as schema from "./schema";
@@ -54,11 +57,11 @@ import { SatelliteService } from "./service";
 import { HeartbeatMonitor } from "./heartbeat-monitor";
 import { OFFLINE_THRESHOLD_MS } from "@checkstack/satellite-common";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-
-const SCHEMA = `it_sat_heartbeat_${crypto.randomUUID().replace(/-/g, "")}`;
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
 /**
  * One simulated pod: an independent `SatelliteService` + `HeartbeatMonitor` over
@@ -71,23 +74,15 @@ interface Pod {
   readonly pool: Pool;
   readonly service: SatelliteService;
   readonly monitor: HeartbeatMonitor;
-  end(): Promise<void>;
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "cross-pod heartbeat-lost detection (real Postgres)",
   () => {
-    const pods: Pod[] = [];
+    let testDb: TestDb<typeof schema>;
 
     function makePod(): Pod {
-      const pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle({
-        client: pool,
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
+      const { pool, db } = testDb.openPool();
       const service = new SatelliteService(db);
       const logger = createMockLogger();
       const signalService = createMockSignalService();
@@ -105,60 +100,26 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         },
       });
 
-      return { pool, service, monitor, end: () => pool.end() };
+      return { pool, service, monitor };
     }
 
     let podA: Pod;
     let podB: Pod;
 
     beforeAll(async () => {
-      const setupPool = new Pool({ connectionString: PG_URL });
-      try {
-        await setupPool.query(`CREATE SCHEMA IF NOT EXISTS "${SCHEMA}"`);
-        // The satellites table the service reads/writes. Only the columns the
-        // service touches are needed.
-        // Mirror every column the schema declares - the service's
-        // `.returning()` selects ALL of them, so a column missing here (e.g.
-        // `capabilities`, added by the telemetry work) fails the query even
-        // though the service never reads it.
-        await setupPool.query(`
-          CREATE TABLE "${SCHEMA}".satellites (
-            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-            name text NOT NULL,
-            region text NOT NULL,
-            tags jsonb NOT NULL DEFAULT '{}',
-            capabilities jsonb NOT NULL DEFAULT '[]',
-            token_hash text NOT NULL,
-            last_heartbeat_at timestamp,
-            offline_threshold_ms integer,
-            version text,
-            last_connection_event text,
-            created_at timestamp NOT NULL DEFAULT now()
-          )
-        `);
-      } finally {
-        await setupPool.end();
-      }
-
+      testDb = await withTestDb({ schema, migrationsFolder });
       podA = makePod();
       podB = makePod();
-      pods.push(podA, podB);
     });
 
     afterAll(async () => {
-      await Promise.all(pods.map((p) => p.end()));
-      const cleanupPool = new Pool({ connectionString: PG_URL });
-      try {
-        await cleanupPool.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      } finally {
-        await cleanupPool.end();
-      }
+      await testDb?.dispose();
     });
 
     /** Insert a satellite row; returns its id. */
     async function insertSatellite(): Promise<string> {
       const { rows } = await podA.pool.query<{ id: string }>(
-        `INSERT INTO "${SCHEMA}".satellites (name, region, token_hash)
+        `INSERT INTO satellites (name, region, token_hash)
          VALUES ('eu-west', 'eu-west-1', 'hash') RETURNING id`,
       );
       return rows[0]!.id;
@@ -174,7 +135,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         last_connection_event: string | null;
       }>(
         `SELECT last_heartbeat_at, last_connection_event
-         FROM "${SCHEMA}".satellites WHERE id = $1`,
+         FROM satellites WHERE id = $1`,
         [id],
       );
       return {
@@ -203,7 +164,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       //    past the offline threshold (simulating elapsed wall-clock time).
       const aged = new Date(Date.now() - OFFLINE_THRESHOLD_MS - 60_000);
       await podA.pool.query(
-        `UPDATE "${SCHEMA}".satellites SET last_heartbeat_at = $1 WHERE id = $2`,
+        `UPDATE satellites SET last_heartbeat_at = $1 WHERE id = $2`,
         [aged, id],
       );
 

@@ -1400,6 +1400,93 @@
                   "set_subject"
                 ],
                 "type": "object"
+              },
+              {
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "find_artifact": {
+                    "properties": {
+                      "from": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "key": {
+                        "maxLength": 5000,
+                        "type": "string"
+                      },
+                      "latest": {
+                        "const": true,
+                        "type": "boolean"
+                      },
+                      "state": {
+                        "enum": [
+                          "open",
+                          "closed",
+                          "any"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "find_artifact"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "close_artifact": {
+                    "properties": {
+                      "artifact": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "artifact"
+                    ],
+                    "type": "object"
+                  },
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "close_artifact"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -2721,6 +2808,104 @@
                   "enabled",
                   "continue_on_error",
                   "set_subject"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "find_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "key": {
+                        "maxLength": 5000,
+                        "type": "string"
+                      },
+                      "latest": {
+                        "const": true,
+                        "type": "boolean"
+                      },
+                      "state": {
+                        "enum": [
+                          "open",
+                          "closed",
+                          "any"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "from",
+                      "state",
+                      "latest"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "find_artifact"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "close_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "artifact": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "artifact"
+                    ],
+                    "type": "object"
+                  },
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "close_artifact"
                 ],
                 "type": "object"
               }
@@ -4258,6 +4443,104 @@
                   "set_subject"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "find_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "key": {
+                        "maxLength": 5000,
+                        "type": "string"
+                      },
+                      "latest": {
+                        "const": true,
+                        "type": "boolean"
+                      },
+                      "state": {
+                        "enum": [
+                          "open",
+                          "closed",
+                          "any"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "from",
+                      "state",
+                      "latest"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "find_artifact"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "close_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "artifact": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "artifact"
+                    ],
+                    "type": "object"
+                  },
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "close_artifact"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -5618,6 +5901,104 @@
                   "set_subject"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "find_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "key": {
+                        "maxLength": 5000,
+                        "type": "string"
+                      },
+                      "latest": {
+                        "const": true,
+                        "type": "boolean"
+                      },
+                      "state": {
+                        "enum": [
+                          "open",
+                          "closed",
+                          "any"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "from",
+                      "state",
+                      "latest"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "find_artifact"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "close_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "artifact": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "artifact"
+                    ],
+                    "type": "object"
+                  },
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "close_artifact"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -6163,6 +6544,12 @@
                 "id": {
                   "type": "string"
                 },
+                "key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "runId": {
                   "type": "string"
                 },
@@ -6179,6 +6566,7 @@
                 "artifactType",
                 "data",
                 "contextKey",
+                "key",
                 "createdAt"
               ],
               "type": "object"
@@ -6547,6 +6935,19 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "closesWhen": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "entityKind": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "entityKind",
+                    "description"
+                  ],
+                  "type": "object"
+                },
                 "displayName": {
                   "type": "string"
                 },
@@ -6577,6 +6978,129 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      }
+    },
+    "listArtifacts": {
+      "input": {
+        "properties": {
+          "automationId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "cursor": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "closed",
+              "any"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "actionId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "artifactType": {
+                  "type": "string"
+                },
+                "automationId": {
+                  "type": "string"
+                },
+                "automationName": {
+                  "type": "string"
+                },
+                "closedAt": {},
+                "contextKey": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {},
+                "data": {
+                  "additionalProperties": {},
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "runId": {
+                  "type": "string"
+                },
+                "stepId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "automationId",
+                "runId",
+                "stepId",
+                "actionId",
+                "artifactType",
+                "data",
+                "contextKey",
+                "key",
+                "createdAt",
+                "automationName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
         ],
         "type": "object"
       }
@@ -7604,6 +8128,104 @@
                   "enabled",
                   "continue_on_error",
                   "set_subject"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "find_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "key": {
+                        "maxLength": 5000,
+                        "type": "string"
+                      },
+                      "latest": {
+                        "const": true,
+                        "type": "boolean"
+                      },
+                      "state": {
+                        "enum": [
+                          "open",
+                          "closed",
+                          "any"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "from",
+                      "state",
+                      "latest"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "find_artifact"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "close_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "artifact": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "artifact"
+                    ],
+                    "type": "object"
+                  },
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "close_artifact"
                 ],
                 "type": "object"
               }
@@ -9040,6 +9662,104 @@
                   "enabled",
                   "continue_on_error",
                   "set_subject"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "find_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "key": {
+                        "maxLength": 5000,
+                        "type": "string"
+                      },
+                      "latest": {
+                        "const": true,
+                        "type": "boolean"
+                      },
+                      "state": {
+                        "enum": [
+                          "open",
+                          "closed",
+                          "any"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "from",
+                      "state",
+                      "latest"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "find_artifact"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "close_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "artifact": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "artifact"
+                    ],
+                    "type": "object"
+                  },
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "close_artifact"
                 ],
                 "type": "object"
               }
@@ -11867,6 +12587,104 @@
                   "set_subject"
                 ],
                 "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "find_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "key": {
+                        "maxLength": 5000,
+                        "type": "string"
+                      },
+                      "latest": {
+                        "const": true,
+                        "type": "boolean"
+                      },
+                      "state": {
+                        "enum": [
+                          "open",
+                          "closed",
+                          "any"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "from",
+                      "state",
+                      "latest"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "find_artifact"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "close_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "artifact": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "artifact"
+                    ],
+                    "type": "object"
+                  },
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "close_artifact"
+                ],
+                "type": "object"
               }
             ]
           }
@@ -13134,6 +13952,93 @@
                 },
                 "required": [
                   "set_subject"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "find_artifact": {
+                    "properties": {
+                      "from": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "key": {
+                        "maxLength": 5000,
+                        "type": "string"
+                      },
+                      "latest": {
+                        "const": true,
+                        "type": "boolean"
+                      },
+                      "state": {
+                        "enum": [
+                          "open",
+                          "closed",
+                          "any"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "find_artifact"
+                ],
+                "type": "object"
+              },
+              {
+                "properties": {
+                  "close_artifact": {
+                    "properties": {
+                      "artifact": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "artifact"
+                    ],
+                    "type": "object"
+                  },
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "close_artifact"
                 ],
                 "type": "object"
               }
@@ -14462,6 +15367,104 @@
                   "enabled",
                   "continue_on_error",
                   "set_subject"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "find_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "from": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "key": {
+                        "maxLength": 5000,
+                        "type": "string"
+                      },
+                      "latest": {
+                        "const": true,
+                        "type": "boolean"
+                      },
+                      "state": {
+                        "enum": [
+                          "open",
+                          "closed",
+                          "any"
+                        ],
+                        "type": "string"
+                      },
+                      "type": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "from",
+                      "state",
+                      "latest"
+                    ],
+                    "type": "object"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "find_artifact"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "close_artifact": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "artifact": {
+                        "maxLength": 5000,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "artifact"
+                    ],
+                    "type": "object"
+                  },
+                  "continue_on_error": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "continue_on_error",
+                  "close_artifact"
                 ],
                 "type": "object"
               }

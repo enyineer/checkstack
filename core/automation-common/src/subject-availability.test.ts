@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { ActionInput, ConditionInput } from "./schemas";
 import {
+  NO_SUBJECT_FOR_FIND_KEY_MESSAGE,
   NO_SUBJECT_SOURCE_MESSAGE,
   placeOutcomeConditions,
   subjectAvailableFor,
@@ -47,6 +48,27 @@ describe("subjectConditionWarnings", () => {
     expect(subjectConditionWarnings({ definition: def([guard]), provisions: ["none", "one"] })).toEqual([]);
     const fixed: ActionInput = { condition: { outcome: { id: "x.y", target: { systems: ["s1"] } } } };
     expect(subjectConditionWarnings({ definition: def([fixed]), provisions: ["none"] })).toEqual([]);
+  });
+});
+
+describe("find_artifact key: subject", () => {
+  const find: ActionInput = {
+    id: "open_issue",
+    find_artifact: { type: "integration-jira.issue", key: "subject" },
+  };
+  it("warns when no trigger and no earlier set_subject gives the run a system", () => {
+    expect(subjectConditionWarnings({ definition: def([find]), provisions: ["none"] })).toEqual([
+      { path: ["actions", 0, "find_artifact", "key"], message: NO_SUBJECT_FOR_FIND_KEY_MESSAGE },
+    ]);
+    expect(subjectConditionWarnings({ definition: def([set, find]), provisions: ["none"] })).toEqual([]);
+    expect(subjectConditionWarnings({ definition: def([find]), provisions: ["one"] })).toEqual([]);
+  });
+  it("does not warn for a key template", () => {
+    const templated: ActionInput = {
+      id: "open_issue",
+      find_artifact: { type: "integration-jira.issue", key: "{{ trigger.payload.issueKey }}" },
+    };
+    expect(subjectConditionWarnings({ definition: def([templated]), provisions: ["none"] })).toEqual([]);
   });
 });
 

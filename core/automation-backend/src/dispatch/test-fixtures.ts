@@ -306,6 +306,8 @@ export function createInMemoryArtifactStore(): {
         artifactType: input.artifactType,
         data: input.data,
         contextKey: input.contextKey,
+        key: input.key,
+        lifecycleEntity: input.lifecycleEntity,
         closedAt: null,
         createdAt: new Date(),
       };
@@ -348,9 +350,90 @@ export function createInMemoryArtifactStore(): {
       }
       return [...byAction.values()];
     },
-    async markClosed(artifactId) {
-      const a = artifacts.find((x) => x.id === artifactId);
-      if (a) a.closedAt = new Date();
+    async findLatest(input) {
+      const inState = (a: PersistedArtifact) =>
+        input.state === "any" ||
+        (input.state === "open" ? a.closedAt === null : a.closedAt !== null);
+      const inSource = (a: PersistedArtifact) => {
+        if (input.source.kind === "automation") {
+          return a.automationId === input.source.automationId;
+        }
+        const { scope } = input.source;
+        return scope.kind === "all"
+          ? !scope.except.includes(a.automationId)
+          : scope.ids.includes(a.automationId);
+      };
+      return artifacts
+        .map((a, index) => ({ a, index }))
+        .filter(({ a }) => a.artifactType === input.artifactType)
+        .filter(({ a }) => inSource(a) && inState(a))
+        .filter(
+          ({ a }) => input.keys === undefined || (a.key !== null && input.keys.includes(a.key)),
+        )
+        .toSorted(
+          (x, y) =>
+            y.a.createdAt.getTime() - x.a.createdAt.getTime() || y.index - x.index,
+        )[0]?.a;
+    },
+    async getById(artifactId) {
+      return artifacts.find((a) => a.id === artifactId);
+    },
+    async close({ artifactId, automationId }) {
+      const a = artifacts.find(
+        (x) => x.id === artifactId && x.automationId === automationId,
+      );
+      if (!a || a.closedAt !== null) return false;
+      a.closedAt = new Date();
+      return true;
+    },
+    async closeByLifecycleEntity({ markers, artifactTypes }) {
+      let closed = 0;
+      for (const a of artifacts) {
+        if (
+          a.closedAt === null &&
+          a.lifecycleEntity !== null &&
+          markers.includes(a.lifecycleEntity) &&
+          artifactTypes.includes(a.artifactType)
+        ) {
+          a.closedAt = new Date();
+          closed += 1;
+        }
+      }
+      return closed;
+    },
+    async backfillLifecycleEntity({ artifactType, entityKind, idField }) {
+      const out: Array<{ id: string; entityId: string }> = [];
+      for (const a of artifacts) {
+        const entityId = a.data[idField];
+        if (
+          a.artifactType === artifactType &&
+          a.lifecycleEntity === null &&
+          a.closedAt === null &&
+          typeof entityId === "string" &&
+          entityId.length > 0
+        ) {
+          a.lifecycleEntity = `${entityKind}:${entityId}`;
+          out.push({ id: a.id, entityId });
+        }
+      }
+      return out;
+    },
+    async openLifecycleEntityIds({ artifactType, entityKind }) {
+      const prefix = `${entityKind}:`;
+      const ids = new Set<string>();
+      for (const a of artifacts) {
+        if (
+          a.artifactType === artifactType &&
+          a.closedAt === null &&
+          a.lifecycleEntity?.startsWith(prefix)
+        ) {
+          ids.add(a.lifecycleEntity.slice(prefix.length));
+        }
+      }
+      return [...ids];
+    },
+    async list() {
+      throw new Error("list is not supported by the in-memory artifact store");
     },
   };
 

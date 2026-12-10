@@ -17,6 +17,7 @@ export * from "./variable-scope";
 export * from "./shell-env";
 export * from "./script-test-schemas";
 export * from "./options-resolver-slot";
+export * from "./entity-link-slot";
 export * from "./ai-projections";
 export * from "./status-kind";
 export * from "./field-help";

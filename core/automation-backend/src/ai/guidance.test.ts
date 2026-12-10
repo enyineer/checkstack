@@ -7,6 +7,7 @@ import {
 import { buildAutomationAiTools } from "./register-ai-tools";
 import {
   AUTOMATION_BUILDING_INSTRUCTION,
+  AUTOMATION_CONTINUE_WORK_INSTRUCTION,
   AUTOMATION_DEBUGGING_INSTRUCTION,
   buildAutomationGuidance,
 } from "./guidance";
@@ -31,6 +32,7 @@ function buildGuidance() {
     "automation.getAutomationTemplate",
     "automation.searchTargetOptions",
     "automation.previewTarget",
+    "automation.listArtifacts",
   ]) {
     registry.register({
       name,
@@ -63,11 +65,12 @@ describe("automation guidance", () => {
     });
     expect(sections.map((s) => s.title)).toEqual([
       "Building automations",
+      "Continue work across runs",
       "Automation field reference",
       "Targets and outcomes",
     ]);
     const body = sections[0]?.body ?? "";
-    const reference = sections[1]?.body ?? "";
+    const reference = sections[2]?.body ?? "";
     // The same help text the editor's "i" buttons show.
     expect(reference).toContain("trigger.filter");
     expect(reference).toContain("automation_propose");
@@ -141,5 +144,15 @@ describe("automation guidance", () => {
     expect(body).toContain("ifNoSubject");
     expect(body).toContain("providesSubject");
     expect(shoutedWords(body)).toEqual([]);
+  });
+
+  test("continue-work section teaches find_artifact by subject, empty results and closing", () => {
+    const section = buildAutomationGuidance().find((s) => s.id === "continue-work");
+    expect(section?.title).toBe("Continue work across runs");
+    expect(AUTOMATION_CONTINUE_WORK_INSTRUCTION).toContain('key: "subject"');
+    expect(AUTOMATION_CONTINUE_WORK_INSTRUCTION).toContain("close_artifact");
+    expect(AUTOMATION_CONTINUE_WORK_INSTRUCTION).toContain("can come back empty");
+    expect(AUTOMATION_CONTINUE_WORK_INSTRUCTION).toContain("{{tool:automation.listArtifacts}}");
+    expect(shoutedWords(AUTOMATION_CONTINUE_WORK_INSTRUCTION)).toEqual([]);
   });
 });

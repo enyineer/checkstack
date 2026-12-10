@@ -250,6 +250,18 @@ export const AUTOMATION_FIELD_HELP = {
       "From an earlier step's output: the systems its schema marks as system references (for example the systems of an incident) become this run's systems. Or list system ids, templates allowed. Replace swaps the run's systems; Add keeps the current ones too.",
     example: "{{ artifacts.open_incident.incident }}",
   },
+  "action.findArtifact": {
+    summary: "Look up what an earlier run produced, to continue its work.",
+    details:
+      "Finds the newest artifact of a type: from this automation, any automation the run-as account can read, or one automation by id. Key subject matches artifacts about this run's system; a key template matches that value; no key matches any. The match is read as artifacts.<id>.<name> and is empty when nothing matches.",
+    example: "type integration-jira.issue, key subject, state open",
+  },
+  "action.closeArtifact": {
+    summary: "Mark an artifact of this automation as done.",
+    details:
+      "Later find_artifact steps looking for open artifacts no longer match it, and run retention may delete its run. Nothing happens when the reference is empty or already closed.",
+    example: "{{ artifacts.open_issue.issue }}",
+  },
   "action.waitForTrigger": {
     summary: "Pause until another event arrives, or a timeout passes.",
     details:

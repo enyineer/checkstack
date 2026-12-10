@@ -1,5 +1,9 @@
 import { createHash } from "node:crypto";
 import {
+  isLineTerminator,
+  isRegexWhitespace,
+  lastLineTerminatorBefore,
+  lineColumnTailStart,
   normalizeErrorClass,
   PLUGIN_ID_PATTERN,
 } from "@checkstack/usage-reporting-common";
@@ -16,9 +20,84 @@ const PLUGIN_ID = PLUGIN_ID_PATTERN;
 /** Frames that belong to this repo (workspace or an installed first-party package). */
 const REPO_MARKERS = ["/core/", "/plugins/", "/node_modules/@checkstack/"];
 
-/** `at fn (file:line:col)` and `at file:line:col`. */
-const FRAME_WITH_FN = /^\s*at\s+(?:async\s+)?(.+?)\s+\((.+?):\d+:\d+\)\s*$/;
-const FRAME_BARE = /^\s*at\s+(?:async\s+)?(.+?):\d+:\d+\s*$/;
+/**
+ * Where the capture after `^\s*at\s+(?:async\s+)?` may start, in the order the
+ * regex engine tries them (greedy `\s+`, `async` first, then backtracking).
+ */
+function frameCaptureStarts({ line }: { line: string }): number[] {
+  let head = 0;
+  while (head < line.length && isRegexWhitespace(line.charAt(head))) head++;
+  if (!line.startsWith("at", head)) return [];
+  head += 2;
+  let run = head;
+  while (run < line.length && isRegexWhitespace(line.charAt(run))) run++;
+  if (run === head) return [];
+  const starts: number[] = [];
+  if (line.startsWith("async", run)) {
+    let asyncRun = run + 5;
+    while (asyncRun < line.length && isRegexWhitespace(line.charAt(asyncRun))) asyncRun++;
+    for (let start = asyncRun; start > run + 5; start--) starts.push(start);
+  }
+  for (let start = run; start > head; start--) starts.push(start);
+  return starts;
+}
+
+/**
+ * `at file:line:col`: the captures of
+ * `/^\s*at\s+(?:async\s+)?(.+?):\d+:\d+\s*$/`, in linear time (the regex
+ * backtracks polynomially on a crafted line).
+ */
+export function parseBareFrame({ line }: { line: string }): { file: string } | undefined {
+  const tail = lineColumnTailStart({ line, paren: "none" });
+  if (tail === -1) return undefined;
+  const lastTerminator = lastLineTerminatorBefore({ line, end: tail });
+  for (const start of frameCaptureStarts({ line })) {
+    if (start < tail && start > lastTerminator) return { file: line.slice(start, tail) };
+  }
+  return undefined;
+}
+
+/**
+ * `at fn (file:line:col)`: the captures of
+ * `/^\s*at\s+(?:async\s+)?(.+?)\s+\((.+?):\d+:\d+\)\s*$/`, in linear time.
+ * The function name ends at the first whitespace run that leads to a `(`
+ * whose remainder is a valid `file:line:col)` location.
+ */
+export function parseFrameWithFn({
+  line,
+}: {
+  line: string;
+}): { fn: string; file: string } | undefined {
+  const tail = lineColumnTailStart({ line, paren: "required" });
+  if (tail === -1) return undefined;
+  const lastTerminator = lastLineTerminatorBefore({ line, end: tail });
+  // nextNameEnd[i]: the first index >= i where the name may end (a whitespace
+  // run leading to a valid `(`); nextTerminator[i]: the first line terminator >= i.
+  const nextNameEnd = new Int32Array(tail + 1).fill(-1);
+  const nextTerminator = new Int32Array(tail + 1).fill(tail);
+  let runEnd = tail;
+  for (let index = tail - 1; index >= 0; index--) {
+    const char = line.charAt(index);
+    let nameEnd = false;
+    if (isRegexWhitespace(char)) {
+      const file = runEnd + 1;
+      nameEnd = line.charAt(runEnd) === "(" && file < tail && file > lastTerminator;
+    } else {
+      runEnd = index;
+    }
+    nextNameEnd[index] = nameEnd ? index : nextNameEnd[index + 1]!;
+    nextTerminator[index] = isLineTerminator(char) ? index : nextTerminator[index + 1]!;
+  }
+  for (const start of frameCaptureStarts({ line })) {
+    if (start >= tail) continue;
+    const nameEnd = nextNameEnd[start + 1]!;
+    if (nameEnd === -1 || nextTerminator[start]! < nameEnd) continue;
+    let paren = nameEnd;
+    while (isRegexWhitespace(line.charAt(paren))) paren++;
+    return { fn: line.slice(start, nameEnd), file: line.slice(paren + 1, tail) };
+  }
+  return undefined;
+}
 
 /**
  * The path relative to the repo root (`core/foo/src/x.ts`), so the same code
@@ -45,13 +124,13 @@ function repoRelativePath({ file }: { file: string }): string | undefined {
  */
 export function topRepoFrame({ stack }: { stack: string }): string | undefined {
   for (const line of stack.split("\n")) {
-    const withFn = FRAME_WITH_FN.exec(line);
-    const bare = withFn ? undefined : FRAME_BARE.exec(line);
-    const file = withFn?.[2] ?? bare?.[1];
+    const withFn = parseFrameWithFn({ line });
+    const bare = withFn ? undefined : parseBareFrame({ line });
+    const file = withFn?.file ?? bare?.file;
     if (file === undefined) continue;
     const relative = repoRelativePath({ file });
     if (relative === undefined) continue;
-    const fn = withFn?.[1] ?? "anonymous";
+    const fn = withFn?.fn ?? "anonymous";
     return `${relative}:${fn}`;
   }
   return undefined;

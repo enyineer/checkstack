@@ -21,10 +21,13 @@ import type { Versioned } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
+  FIND_ARTIFACT_FROM_ANY,
+  FIND_ARTIFACT_FROM_THIS,
   type ActionInput,
   type AutomationDefinition,
 } from "@checkstack/automation-common";
 import type { ActionRegistry } from "./action-registry";
+import type { ArtifactTypeRegistry } from "./artifact-type-registry";
 import type { TriggerRegistry } from "./trigger-registry";
 import { collectOutcomeConditionIssues } from "./outcomes/outcome-condition-validation";
 import type { OutcomeConditionDeps } from "./outcomes/outcome-conditions";
@@ -63,6 +66,12 @@ export interface ValidateDefinitionDeps {
    * Absent: every outcome condition is reported as not checkable here.
    */
   outcomes?: OutcomeConditionDeps;
+  /**
+   * Artifact-type registry, for `find_artifact.type`. Absent: the type is not
+   * checked (and a finder's local artifact name falls back to the segment
+   * after the plugin id).
+   */
+  artifactTypes?: Pick<ArtifactTypeRegistry, "getArtifactType">;
 }
 
 /**
@@ -170,6 +179,17 @@ function walkActionId(
     } else {
       seen.add(action.id);
     }
+  }
+
+  if ("find_artifact" in action) {
+    if (!action.id) {
+      issues.push({
+        path: [...path, "id"],
+        message:
+          "A find_artifact step must have an id: the artifact it finds is read as artifacts.<id>.<name>",
+      });
+    }
+    return;
   }
 
   if ("action" in action) {
@@ -282,6 +302,15 @@ function collectProducers(
   const producers = new Map<string, string>();
   const visit = (list: ActionInput[]): void => {
     for (const action of list) {
+      if ("find_artifact" in action) {
+        if (typeof action.id === "string") {
+          producers.set(
+            action.id,
+            finderLocalName({ type: action.find_artifact.type, deps }),
+          );
+        }
+        continue;
+      }
       if ("action" in action) {
         const registered = deps.actionRegistry.getAction(action.action);
         if (registered?.produces && typeof action.id === "string") {
@@ -314,6 +343,24 @@ function collectProducers(
   };
   visit(actions);
   return producers;
+}
+
+/**
+ * The local artifact name a `find_artifact` step binds
+ * (`artifacts.<id>.<localName>`): the registered type's own id, or the part
+ * after the plugin id for a type this instance does not know.
+ */
+function finderLocalName({
+  type,
+  deps,
+}: {
+  type: string;
+  deps: ValidateDefinitionDeps;
+}): string {
+  const registered = deps.artifactTypes?.getArtifactType(type);
+  if (registered) return registered.id;
+  const dot = type.indexOf(".");
+  return dot === -1 ? type : type.slice(dot + 1);
 }
 
 function walkArtifactRefs(
@@ -371,6 +418,28 @@ function walkArtifactRefs(
       scanValueForArtifactRefs(
         action.set_subject,
         [...path, "set_subject"],
+        producers,
+        issues,
+      );
+      continue;
+    }
+
+    if ("find_artifact" in action) {
+      // A key template may read an earlier artifact.
+      scanValueForArtifactRefs(
+        action.find_artifact.key,
+        [...path, "find_artifact", "key"],
+        producers,
+        issues,
+      );
+      continue;
+    }
+
+    if ("close_artifact" in action) {
+      // `artifact: {{ artifacts.<id>.<name> }}` must name a producer or finder.
+      scanValueForArtifactRefs(
+        action.close_artifact.artifact,
+        [...path, "close_artifact", "artifact"],
         producers,
         issues,
       );
@@ -561,13 +630,22 @@ function checkArtifactRefsInText(
   }
 }
 
-/** Extract the bodies of every `{{ ... }}` span in a template string. */
-function extractTemplateSpans(text: string): string[] {
+/**
+ * Extract the bodies of every `{{ ... }}` span in a template string: the
+ * matches of `/\{\{([\s\S]*?)\}\}/g`, found with `indexOf` in linear time (the
+ * regex rescans to the end from every `{{` when a span is never closed).
+ */
+export function extractTemplateSpans(text: string): string[] {
   const spans: string[] = [];
-  const re = /\{\{([\s\S]*?)\}\}/g;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(text)) !== null) {
-    if (match[1] !== undefined) spans.push(match[1]);
+  let from = 0;
+  for (;;) {
+    const open = text.indexOf("{{", from);
+    if (open === -1) break;
+    const close = text.indexOf("}}", open + 2);
+    // No `}}` after this `{{` means no later span can close either.
+    if (close === -1) break;
+    spans.push(text.slice(open + 2, close));
+    from = close + 2;
   }
   return spans;
 }
@@ -787,6 +865,54 @@ async function validateTriggers(
   }
 }
 
+const CLOSE_ARTIFACT_TEMPLATE =
+  /^\s*\{\{\s*artifacts\.[A-Za-z_]\w*(?:\.[A-Za-z_][\w-]*)?\s*\}\}\s*$/;
+
+/** An automation id as `find_artifact.from` accepts it (no templates). */
+const AUTOMATION_ID = /^[\w-]{1,200}$/;
+
+/**
+ * Semantic checks of a `find_artifact` config the schema cannot express: a
+ * known artifact type, a valid `from`, and a `key` that says what to match.
+ * Pure; exported for tests.
+ */
+export function findArtifactIssues({
+  config,
+  path,
+  deps,
+}: {
+  config: { type: string; from?: string; key?: string };
+  path: Array<string | number>;
+  deps: Pick<ValidateDefinitionDeps, "artifactTypes">;
+}): DefinitionIssue[] {
+  const issues: DefinitionIssue[] = [];
+  if (deps.artifactTypes && !deps.artifactTypes.getArtifactType(config.type)) {
+    issues.push({
+      path: [...path, "type"],
+      message: `Unknown artifact type "${config.type}". Use a qualified type from listCapabilities, e.g. integration-jira.issue.`,
+    });
+  }
+  const from = config.from ?? FIND_ARTIFACT_FROM_THIS;
+  if (
+    from !== FIND_ARTIFACT_FROM_THIS &&
+    from !== FIND_ARTIFACT_FROM_ANY &&
+    !AUTOMATION_ID.test(from)
+  ) {
+    issues.push({
+      path: [...path, "from"],
+      message: `from must be ${FIND_ARTIFACT_FROM_THIS}, ${FIND_ARTIFACT_FROM_ANY} or the id of an automation; got "${from}".`,
+    });
+  }
+  if (config.key !== undefined && config.key.trim().length === 0) {
+    issues.push({
+      path: [...path, "key"],
+      message:
+        "key is empty: use subject (this run's system) or a template such as {{ trigger.payload.issueKey }}, or remove key to match artifacts of any key.",
+    });
+  }
+  return issues;
+}
+
 async function validateActionList(
   actions: ActionInput[],
   basePath: Array<string | number>,
@@ -804,6 +930,26 @@ async function validateAction(
   deps: ValidateDefinitionDeps,
   issues: DefinitionIssue[],
 ): Promise<void> {
+  if ("find_artifact" in action) {
+    issues.push(
+      ...findArtifactIssues({
+        config: action.find_artifact,
+        path: [...path, "find_artifact"],
+        deps,
+      }),
+    );
+    return;
+  }
+  if ("close_artifact" in action) {
+    if (!CLOSE_ARTIFACT_TEMPLATE.test(action.close_artifact.artifact)) {
+      issues.push({
+        path: [...path, "close_artifact", "artifact"],
+        message:
+          "close_artifact.artifact must name one artifact, like {{ artifacts.<step id>.<name> }} (a step that produces or finds it).",
+      });
+    }
+    return;
+  }
   if ("action" in action) {
     const registered = deps.actionRegistry.getAction(action.action);
     if (!registered) {

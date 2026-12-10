@@ -50,13 +50,20 @@ type RetentionDb = SafeDatabase<{
  * `started_at` for a finished run that never recorded one). Steps, artifacts,
  * wait locks and run state go with the run (`ON DELETE CASCADE`).
  *
- * A run is KEPT, whatever its age, while it holds the newest not-closed
- * artifact for a context key, either per (automation, context key, action id)
- * or per (automation, context key, artifact type). Those are exactly the rows
- * a later run for the same entity reads (`artifacts.<actionId>` seeding and
- * `consumes`), so retention never breaks a lifecycle automation that opens
- * something on one event and closes it weeks later. Artifacts without a
- * context key are never read across runs, so they do not hold a run.
+ * A run is KEPT, whatever its age, while it holds an OPEN artifact that a
+ * later run can still read or close:
+ *
+ *   1. a lifecycle artifact (its type declares `closesWhen`, so it has a
+ *      `lifecycle_entity`): it stays until the tracked entity is done (the
+ *      incident resolves), however long that takes;
+ *   2. the newest open artifact of its type for its KEY in its automation:
+ *      what `find_artifact` (key: subject or a template) returns;
+ *   3. the newest open artifact for its CONTEXT KEY, per action id or per
+ *      type: what `artifacts.<actionId>` seeding and `consumes` read.
+ *
+ * An open artifact a newer one of the same key superseded, a closed artifact,
+ * and an artifact with neither key nor context key hold nothing, so a run
+ * that only produced such records ages out normally.
  *
  * Returns the number of runs deleted.
  */
@@ -99,18 +106,39 @@ export async function purgeFinishedRuns({
         gt(newer.createdAt, held.createdAt),
       ),
     );
-  // The run owns an artifact a later run for the same context key still reads.
-  const holdsNewestArtifact = db
+  const newerForSameKey = db
+    .select({ one: sql`1` })
+    .from(newer)
+    .where(
+      and(
+        eq(newer.automationId, held.automationId),
+        eq(newer.artifactType, held.artifactType),
+        eq(newer.key, held.key),
+        isNull(newer.closedAt),
+        gt(newer.createdAt, held.createdAt),
+      ),
+    );
+  // The run owns an open artifact a later run still reads or closes.
+  const holdsOpenArtifact = db
     .select({ one: sql`1` })
     .from(held)
     .where(
       and(
         eq(held.runId, automationRuns.id),
-        isNotNull(held.contextKey),
         isNull(held.closedAt),
         or(
-          and(isNotNull(held.actionId), notExists(newerForSameAction)),
-          notExists(newerOfSameType),
+          // 1. tracked by a lifecycle: kept until the entity is done.
+          isNotNull(held.lifecycleEntity),
+          // 2. the newest open artifact of its type for its key.
+          and(isNotNull(held.key), notExists(newerForSameKey)),
+          // 3. the newest open artifact for its context key.
+          and(
+            isNotNull(held.contextKey),
+            or(
+              and(isNotNull(held.actionId), notExists(newerForSameAction)),
+              notExists(newerOfSameType),
+            ),
+          ),
         ),
       ),
     );
@@ -131,7 +159,7 @@ export async function purgeFinishedRuns({
               lt(automationRuns.startedAt, cutoff),
             ),
           ),
-          notExists(holdsNewestArtifact),
+          notExists(holdsOpenArtifact),
         ),
       )
       .orderBy(asc(automationRuns.startedAt))

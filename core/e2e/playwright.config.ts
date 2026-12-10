@@ -95,7 +95,7 @@ export default createPlaywrightConfig({
         // empty-state phase has finished.
         name: "chromium",
         testIgnore: [
-          /.*\.setup\.ts$/,
+          /\.setup\.ts$/,
           /permissions\.spec\.ts$/,
           /\.empty\.spec\.ts$/,
         ],

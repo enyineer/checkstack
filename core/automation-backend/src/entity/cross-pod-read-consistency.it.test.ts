@@ -41,15 +41,20 @@
  *
  * Gated behind `CHECKSTACK_IT=1` so the default `bun test` never runs it.
  * Connection comes from `CHECKSTACK_IT_PG_URL`. Each run isolates itself in a
- * freshly created Postgres schema and cleans up after itself.
+ * freshly migrated Postgres schema and cleans up after itself.
  */
 import { entityKind } from "@checkstack/common";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
 import { z } from "zod";
-import { Pool } from "pg";
+import type { Pool } from "pg";
 
-import type { SafeDatabase } from "@checkstack/backend-api";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
 
 import { entityTransitions } from "../schema";
 import type { EntityHandle, EntityRead } from "./define-entity";
@@ -58,11 +63,12 @@ import { createEntityStore } from "./entity-store";
 import { createChangeEmitter } from "./change-emitter";
 import { createRunSecretRegistry } from "../dispatch/run-secret-registry";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-
-const SCHEMA = `it_crosspod_${crypto.randomUUID().replace(/-/g, "")}`;
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "drizzle",
+);
 
 /** The representative shared-table state shape. */
 const sharedStateSchema = z.object({ status: z.string() });
@@ -74,7 +80,7 @@ type PodLocalState = z.infer<typeof podLocalStateSchema>;
 const SHARED_KIND = entityKind("it-shared");
 const POD_LOCAL_KIND = entityKind("it-pod-local");
 
-/** A `SafeDatabase` over a pool (drizzle's NodePgDatabase, query-API omitted). */
+/** The drizzle schema the entity store reads/writes. */
 type StoreSchema = { entityTransitions: typeof entityTransitions };
 
 /**
@@ -89,24 +95,16 @@ interface Pod {
   readonly podLocalHandle: EntityHandle<PodLocalState>;
   /** This pod's pod-local backing store (per-instance heap state). */
   readonly localMap: Map<string, PodLocalState>;
-  end(): Promise<void>;
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "cross-pod reactive-entity read consistency (real Postgres)",
   () => {
-    const pods: Pod[] = [];
+    let testDb: TestDb<StoreSchema>;
 
     /** Build one independent "pod" over its own connection to the shared DB. */
     function makePod(): Pod {
-      const pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle({
-        client: pool,
-        schema: { entityTransitions },
-      }) as unknown as SafeDatabase<StoreSchema>;
+      const { pool, db } = testDb.openPool();
 
       const emitter = createChangeEmitter();
       const secretRegistry = createRunSecretRegistry();
@@ -118,7 +116,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       const sharedRead: EntityRead<SharedState> = async (ids) => {
         if (ids.length === 0) return {};
         const { rows } = await pool.query<{ id: string; status: string }>(
-          `SELECT id, status FROM "${SCHEMA}".it_entities WHERE id = ANY($1)`,
+          `SELECT id, status FROM it_entities WHERE id = ANY($1)`,
           [ids as string[]],
         );
         const out: Record<string, SharedState> = {};
@@ -154,7 +152,6 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         sharedHandle,
         podLocalHandle,
         localMap,
-        end: () => pool.end(),
       };
     }
 
@@ -162,52 +159,34 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     let podB: Pod;
 
     beforeAll(async () => {
-      const setupPool = new Pool({ connectionString: PG_URL });
-      try {
-        await setupPool.query(`CREATE SCHEMA IF NOT EXISTS "${SCHEMA}"`);
-        // The plugin-owned shared state table the DURABLE kind reads from.
-        await setupPool.query(`
-          CREATE TABLE "${SCHEMA}".it_entities (
-            id text PRIMARY KEY,
-            status text NOT NULL
-          )
-        `);
-        // The framework transition log every handle appends to (Model B).
-        await setupPool.query(`
-          CREATE TABLE "${SCHEMA}".entity_transitions (
-            id text PRIMARY KEY,
-            kind text NOT NULL,
-            entity_id text NOT NULL,
-            field text NOT NULL,
-            from_value text,
-            to_value text NOT NULL,
-            transitioned_at timestamp NOT NULL DEFAULT now()
-          )
-        `);
-      } finally {
-        await setupPool.end();
-      }
+      // The real migrations build the framework transition log every handle
+      // appends to (Model B).
+      testDb = await withTestDb({
+        schema: { entityTransitions },
+        migrationsFolder,
+      });
+      // The plugin-owned shared state table the DURABLE kind reads from: an
+      // ad-hoc fixture table, not part of any plugin schema.
+      await testDb.pool.query(`
+        CREATE TABLE it_entities (
+          id text PRIMARY KEY,
+          status text NOT NULL
+        )
+      `);
 
       podA = makePod();
       podB = makePod();
-      pods.push(podA, podB);
     });
 
     afterAll(async () => {
-      await Promise.all(pods.map((p) => p.end()));
-      const cleanupPool = new Pool({ connectionString: PG_URL });
-      try {
-        await cleanupPool.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      } finally {
-        await cleanupPool.end();
-      }
+      await testDb?.dispose();
     });
 
     /** The plugin write for the DURABLE kind: UPSERT the shared table row. */
     function writeShared(pod: Pod, id: string, status: string) {
       return async (): Promise<SharedState> => {
         await pod.pool.query(
-          `INSERT INTO "${SCHEMA}".it_entities (id, status) VALUES ($1, $2)
+          `INSERT INTO it_entities (id, status) VALUES ($1, $2)
              ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status`,
           [id, status],
         );

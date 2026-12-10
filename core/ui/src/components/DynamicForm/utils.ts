@@ -398,7 +398,10 @@ export function humanizeKey(key: string): string {
     .replaceAll(/[_-]+/g, " ")
     // camelCase / PascalCase boundaries, keeping acronym runs together
     .replaceAll(/([a-z\d])([A-Z])/g, "$1 $2")
-    .replaceAll(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    // A space between an acronym run and the next word ("HTTPServer" ->
+    // "HTTP Server"); lookarounds instead of `([A-Z]+)([A-Z][a-z])`, which
+    // rescans a long capital run from every start (quadratic).
+    .replaceAll(/(?<=[A-Z])(?=[A-Z][a-z])/g, " ")
     .trim()
     .split(/\s+/)
     .filter((w) => w.length > 0);

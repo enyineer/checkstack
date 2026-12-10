@@ -156,7 +156,10 @@ export interface EsmScriptRunner {
 // USER-SCRIPT NORMALISATION
 // =============================================================================
 
-const ESM_AT_TOP_LEVEL = /^\s*(import\s|export\s)/m;
+// Only same-line indentation before the keyword: a `\s*` that crosses newlines
+// rescans every blank-line run from each line start (quadratic). Any match the
+// old `^\s*` found also starts at the keyword's own line, so `.test` agrees.
+const ESM_AT_TOP_LEVEL = /^[^\S\n\r\u2028\u2029]*(?:import|export)\s/m;
 
 /**
  * Make the user's source loadable as an ES module.

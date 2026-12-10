@@ -24,7 +24,10 @@ import {
  *   schema of `type: "object"` (a `z.unknown()` schema would make validation a
  *   silent no-op; the registry also refuses it at boot);
  * - every action that declares `produces` names a type its own plugin
- *   registers (an unregistered type fails every run of that action).
+ *   registers (an unregistered type fails every run of that action);
+ * - every type with a lifecycle (`closesWhen`) names a REQUIRED string field
+ *   of its schema as the entity id: an optional or non-string id would leave
+ *   artifacts without a lifecycle marker, so they would never close.
  */
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -35,6 +38,7 @@ function isArtifactType(arg: unknown): arg is {
   id: string;
   label: string;
   schema: z.ZodType;
+  lifecycle?: { entityKind: string; idField: string };
 } {
   return (
     isRecord(arg) &&
@@ -71,10 +75,15 @@ describe("automation artifact types", () => {
       afterPluginsReady: true,
     });
 
-    const types = new Map<string, { schema: z.ZodType }>();
+    const types = new Map<
+      string,
+      { schema: z.ZodType; lifecycle?: { entityKind: string; idField: string } }
+    >();
     const producers: Array<{ pluginId: string; actionId: string; produces: string }> = [];
-    const addType = (pluginId: string, type: { id: string; schema: z.ZodType }) =>
-      types.set(`${pluginId}.${type.id}`, type);
+    const addType = (
+      pluginId: string,
+      type: { id: string; schema: z.ZodType; lifecycle?: { entityKind: string; idField: string } },
+    ) => types.set(`${pluginId}.${type.id}`, type);
     const addProducer = (pluginId: string, action: unknown) => {
       if (!isProducingAction(action)) return;
       producers.push({
@@ -121,5 +130,23 @@ describe("automation artifact types", () => {
       .filter((producer) => !types.has(producer.produces))
       .map((producer) => `${producer.actionId} -> ${producer.produces}`);
     expect(unregistered).toEqual([]);
+
+    // The incident and maintenance artifacts declare one; the check below
+    // must not pass vacuously.
+    const withLifecycle = [...types.entries()].filter(([, type]) => type.lifecycle);
+    expect(withLifecycle.map(([id]) => id)).toEqual(
+      expect.arrayContaining(["incident.incident", "maintenance.window"]),
+    );
+    const badIdField = withLifecycle
+      .filter(([, { schema, lifecycle }]) => {
+        const json = toJsonSchema(schema) as {
+          properties?: Record<string, { type?: unknown }>;
+          required?: string[];
+        };
+        const field = lifecycle!.idField;
+        return json.properties?.[field]?.type !== "string" || !json.required?.includes(field);
+      })
+      .map(([id, { lifecycle }]) => `${id} -> ${lifecycle!.idField}`);
+    expect(badIdField).toEqual([]);
   }, 60_000);
 });

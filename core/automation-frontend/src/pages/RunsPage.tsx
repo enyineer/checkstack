@@ -16,7 +16,6 @@ import {
 } from "@checkstack/frontend-api";
 import {
   AutomationApi,
-  automationAccess,
   automationRoutes,
   RunStatusSchema,
 } from "@checkstack/automation-common";
@@ -55,8 +54,11 @@ const RunsPageContent: React.FC = () => {
   const client = usePluginClient(AutomationApi);
   const names = useRunNames();
   const accessApi = useApi(accessApiRef);
-  const { allowed, loading: accessLoading } = accessApi.useAccess(
-    automationAccess.read,
+  // The same gate as the route (`listRuns` on THIS automation): a team grant on
+  // the automation opens it, not only the global read rule.
+  const { allowed, loading: accessLoading } = accessApi.useProcedureAccess(
+    AutomationApi.contract.listRuns,
+    { automationId: automationId ?? "" },
   );
   // The Status column owns the control; the selection ALSO narrows the runs
   // query, which is what reduces the fetch. URL-backed, so a link to "the failed

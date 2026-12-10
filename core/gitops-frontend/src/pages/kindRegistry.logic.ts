@@ -115,5 +115,18 @@ export function exampleFileName({ kind }: { kind: string }): string {
 export function countDocuments({ yaml }: { yaml: string }): number {
   return yaml
     .split(/^---\s*$/m)
-    .filter((part) => part.replaceAll(/^\s*#.*$/gm, "").trim() !== "").length;
+    .filter((part) => hasContent({ part })).length;
+}
+
+/**
+ * Whether a document has a line that is neither blank nor a `#` comment: the
+ * same verdict as `part.replaceAll(/^\s*#.*$/gm, "").trim() !== ""`, without
+ * that regex's `^\s*`, which rescans every run of blank lines from each line
+ * start (quadratic).
+ */
+function hasContent({ part }: { part: string }): boolean {
+  return part.split(/[\n\r\u2028\u2029]/).some((line) => {
+    const trimmed = line.trim();
+    return trimmed !== "" && !trimmed.startsWith("#");
+  });
 }

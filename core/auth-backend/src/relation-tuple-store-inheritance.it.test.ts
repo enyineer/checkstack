@@ -7,20 +7,24 @@
  * Gated on CHECKSTACK_IT, like the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
 import {
-  ResourceInheritanceRegistry,
-  type SafeDatabase,
-} from "@checkstack/backend-api";
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import type { Pool } from "pg";
+import { ResourceInheritanceRegistry } from "@checkstack/backend-api";
 import { defineResource } from "@checkstack/common";
 import * as schema from "./schema";
 import { RelationTupleStore } from "./relation-tuple-store";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "rts_it_inheritance";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
 const SYSTEM = "catalog.system";
 const INCIDENT = defineResource({ pluginId: "incident" }, "incident", {
@@ -29,7 +33,7 @@ const INCIDENT = defineResource({ pluginId: "incident" }, "incident", {
 }).type;
 const TEAM = "team-1";
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let store: RelationTupleStore;
 
@@ -54,38 +58,20 @@ async function tuple({
   subjectId?: string;
 }) {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".relation_tuple
+    `INSERT INTO relation_tuple
        (object_type, object_id, relation, subject_type, subject_id)
      VALUES ($1, $2, $3, $4, $5)`,
     [type, id, relation, subjectType, subjectId],
   );
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "RelationTupleStore inheritance (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".relation_tuple (
-          object_type text NOT NULL,
-          object_id text NOT NULL,
-          relation text NOT NULL,
-          subject_type text NOT NULL,
-          subject_id text NOT NULL,
-          created_at timestamp NOT NULL DEFAULT now(),
-          PRIMARY KEY (object_type, object_id, relation, subject_type, subject_id)
-        )`,
-      );
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle(pool, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      const db = testDb.db;
       const inheritance = new ResourceInheritanceRegistry();
       inheritance.register({
         childType: INCIDENT,
@@ -109,13 +95,11 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
-      await pool.query(`TRUNCATE "${SCHEMA}".relation_tuple`);
+      await pool.query(`TRUNCATE relation_tuple`);
     });
 
     it("a Responder on S1 operates the incidents linked to S1, not S2-only ones", async () => {

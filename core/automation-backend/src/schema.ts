@@ -196,8 +196,20 @@ export const automationArtifacts = pgTable(
     /** Durable lookup key (typically `incidentId`). */
     contextKey: text("context_key"),
     /**
-     * Set when the artifact is explicitly closed (`ArtifactStore.markClosed`).
-     * Nothing closes artifacts yet; the artifact lifecycle adds the callers.
+     * Stable identity: what the artifact is about. The run's system when the
+     * run was about exactly one, else its context key, unless the producing
+     * action set one. `find_artifact` / `listArtifacts` filter on it.
+     */
+    key: text("key"),
+    /**
+     * `<entity kind>:<entity id>` for an artifact whose type declares a
+     * lifecycle (`closesWhen`): the entity change that ends it closes every
+     * open artifact with this marker in one indexed update. Null otherwise.
+     */
+    lifecycleEntity: text("lifecycle_entity"),
+    /**
+     * Set when the artifact closes: by its type's lifecycle (the entity it
+     * tracks reached a final state) or by a `close_artifact` step.
      */
     closedAt: timestamp("closed_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -221,6 +233,30 @@ export const automationArtifacts = pgTable(
       t.automationId,
       t.closedAt,
     ),
+    /**
+     * `find_artifact` within one automation ("the newest open Jira issue for
+     * system X") and `listArtifacts` filtered by automation + type + key.
+     */
+    automationTypeKeyIdx: index(
+      "automation_artifacts_automation_type_key_idx",
+    ).on(t.automationId, t.artifactType, t.key, t.createdAt),
+    /** `find_artifact` across automations (`any_automation`) by type + key. */
+    typeKeyIdx: index("automation_artifacts_type_key_idx").on(
+      t.artifactType,
+      t.key,
+      t.createdAt,
+    ),
+    /** `listArtifacts` of one automation, newest first. */
+    automationCreatedIdx: index(
+      "automation_artifacts_automation_created_idx",
+    ).on(t.automationId, t.createdAt),
+    /**
+     * The lifecycle close: every OPEN artifact tracking one entity. Partial,
+     * so closed rows never bloat it.
+     */
+    lifecycleOpenIdx: index("automation_artifacts_lifecycle_open_idx")
+      .on(t.lifecycleEntity)
+      .where(sql`${t.closedAt} IS NULL`),
     /**
      * A run's artifacts (run detail) and the cascade when run retention
      * deletes a run.

@@ -20,14 +20,90 @@ import {
   type AccessRule,
   type Actor,
   type ArtifactTypeId,
+  type EntityKind,
   type RegistryDefinition,
 } from "@checkstack/common";
 import type {
   TriggerOutcomeInfo,
   TriggerSubjectProvision,
 } from "@checkstack/automation-common";
+import type { EntityType } from "./entity/entity-type";
 
 // ─── Artifact types ────────────────────────────────────────────────────────
+
+/** The field names of `T` whose value is a string (an entity id). */
+export type StringFieldOf<T> = {
+  [K in keyof T]-?: T[K] extends string ? K : never;
+}[keyof T] &
+  string;
+
+/**
+ * How an artifact type closes on its own, tied to the owning plugin's
+ * reactive entity: the artifact's `idField` holds the entity id, and the
+ * artifact closes when `isClosed` says the entity's state (null: the entity
+ * is gone) is final. Typed from the artifact schema (`idField` must be one of
+ * its string fields) and the entity type (`isClosed` receives its state).
+ */
+export interface ArtifactClosesWhen<
+  T,
+  TState extends Record<string, unknown>,
+> {
+  /** The entity type (from `defineEntityType`) whose changes close the artifact. */
+  entity: EntityType<TState>;
+  /** The artifact data field holding that entity's id. */
+  idField: StringFieldOf<T>;
+  /** One sentence for the editor and agents, e.g. "when the incident is resolved". */
+  description: string;
+  /** Whether this entity state means the artifact is done. `null`: the entity was deleted. */
+  isClosed(state: TState | null): boolean;
+}
+
+/**
+ * The erased lifecycle a registered artifact type carries (what the engine
+ * and the entity-change closer read). Built only by {@link defineArtifactType}
+ * from a typed {@link ArtifactClosesWhen}; `isClosed` validates the raw state
+ * against the entity's schema before the typed predicate sees it.
+ */
+export interface ArtifactLifecycle {
+  readonly entityKind: EntityKind;
+  readonly idField: string;
+  readonly description: string;
+  /** Raw entity state (e.g. from a change event or a `read`); `null` = gone. */
+  isClosed(state: Record<string, unknown> | null): boolean;
+}
+
+/**
+ * The lifecycle-entity marker stored with an artifact of a lifecycle type:
+ * `<entity kind>:<entity id>`. A set-based close on an entity change is one
+ * indexed `UPDATE ... WHERE lifecycle_entity = $marker`.
+ */
+export function lifecycleEntityMarker({
+  entityKind,
+  entityId,
+}: {
+  entityKind: string;
+  entityId: string;
+}): string {
+  return `${entityKind}:${entityId}`;
+}
+
+/**
+ * The lifecycle marker of one artifact's data, or null when its type has no
+ * lifecycle or the id field is not a non-empty string.
+ */
+export function lifecycleEntityOf({
+  lifecycle,
+  data,
+}: {
+  lifecycle: ArtifactLifecycle | undefined;
+  data: Record<string, unknown>;
+}): string | null {
+  if (!lifecycle) return null;
+  const id = data[lifecycle.idField];
+  return typeof id === "string" && id.length > 0
+    ? lifecycleEntityMarker({ entityKind: lifecycle.entityKind, entityId: id })
+    : null;
+}
 
 /**
  * Definition of an artifact type. Plugins register these so their actions
@@ -47,25 +123,65 @@ export interface ArtifactTypeDefinition<T = unknown> {
   description?: string;
   /** Zod schema for the artifact's `data` payload. */
   schema: z.ZodType<T>;
+  /**
+   * How an artifact of this type closes on its own (erased; declare it
+   * typed through {@link defineArtifactType}'s `closesWhen`). Absent: the
+   * artifact closes only through a `close_artifact` step.
+   */
+  lifecycle?: ArtifactLifecycle;
 }
 
 /**
  * Define an artifact type. The returned object is what an action's `produces`
  * / `consumes` reference and what the plugin registers, so the id string is
  * written exactly once, here.
+ *
+ * `closesWhen` ties the artifact to the owning plugin's entity: e.g. the
+ * incident artifact closes when that incident resolves. `idField` is checked
+ * against the artifact schema and `isClosed` is typed from the entity state.
  */
-export function defineArtifactType<T>({
+export function defineArtifactType<
+  T,
+  TState extends Record<string, unknown> = Record<string, never>,
+>({
   id,
   label,
   description,
   schema,
+  closesWhen,
 }: {
   id: string;
   label: string;
   description?: string;
   schema: z.ZodType<T>;
+  closesWhen?: ArtifactClosesWhen<NoInfer<T>, TState>;
 }): ArtifactTypeDefinition<T> {
-  return { id: artifactTypeId(id), label, description, schema };
+  return {
+    id: artifactTypeId(id),
+    label,
+    description,
+    schema,
+    ...(closesWhen ? { lifecycle: eraseClosesWhen(closesWhen) } : {}),
+  };
+}
+
+function eraseClosesWhen<T, TState extends Record<string, unknown>>(
+  closesWhen: ArtifactClosesWhen<T, TState>,
+): ArtifactLifecycle {
+  const { entity, idField, description } = closesWhen;
+  return {
+    entityKind: entity.kind,
+    idField,
+    description,
+    isClosed: (state) => {
+      if (state === null) return closesWhen.isClosed(null);
+      // The state crossed the event bus or came from a plugin read: parse it
+      // against the entity's schema, never cast. A state the schema rejects
+      // keeps the artifact open (fail-safe: nothing closes on bad data).
+      const parsed = entity.state.safeParse(state);
+      return parsed.success ? closesWhen.isClosed(parsed.data) : false;
+    },
+  };
 }
 
 /**
@@ -342,6 +458,13 @@ export interface ActionResult<TArtifact = unknown> {
   dryRun?: DryRunReport;
   /** Produced artifact data; validated against the action's `produces` type. */
   artifact?: TArtifact;
+  /**
+   * Explicit key for the produced artifact (what it is about), when the
+   * default is wrong. Default: the run's system when the run is about
+   * exactly one, else the run's context key, else none. `find_artifact` and
+   * `listArtifacts` filter by it.
+   */
+  artifactKey?: string;
   /** External system identifier — exposed in run-step logs for audit. */
   externalId?: string;
   error?: string;

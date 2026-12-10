@@ -4,6 +4,7 @@ import { findTemplatePlaceholders } from "../editor/template-placeholders";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import {
   History as HistoryIcon,
+  Package,
   Play,
   Redo2,
   Save,
@@ -742,6 +743,16 @@ const AutomationEditContent: React.FC = () => {
                 <Button variant="outline" size="sm">
                   <HistoryIcon className="mr-1 h-4 w-4" />
                   Runs
+                </Button>
+              </Link>
+              <Link
+                to={resolveRoute(automationRoutes.routes.artifacts, {
+                  automationId,
+                })}
+              >
+                <Button variant="outline" size="sm">
+                  <Package className="mr-1 h-4 w-4" />
+                  Artifacts
                 </Button>
               </Link>
               <Button

@@ -129,6 +129,8 @@ describe("H2 — artifact data masking (artifact-store choke point)", () => {
       artifactType: "integration-jira.issue",
       data: { url: "https://x", auth: "Bearer resolved-cred-XYZ" },
       contextKey: "incident-1",
+      key: null,
+      lifecycleEntity: null,
     });
 
     const persisted = captured.inserts.at(-1)!.values;

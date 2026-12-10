@@ -595,7 +595,7 @@ export interface CheckstackClient {
      */
     writeRelation: InferClient<typeof AuthApi>["writeRelation"];
   };
-  automation: Omit<InferClient<typeof AutomationApi>, "acknowledgeMigrationFailure" | "cancelRun" | "checkEvent" | "createAutomation" | "deleteAutomation" | "explainRun" | "getAutomation" | "getAutomationTemplate" | "getExampleScope" | "getRun" | "getRunRetentionSettings" | "getRunScopeForReplay" | "listActions" | "listArtifactTypes" | "listAutomationGroups" | "listAutomationTemplates" | "listAutomations" | "listMigrationFailures" | "listOutcomes" | "listRuns" | "listRunsForSystem" | "listTriggers" | "manualRun" | "previewTarget" | "renderTemplate" | "searchTargetOptions" | "setRunRetentionSettings" | "testScript" | "testStep" | "toggleAutomation" | "updateAutomation" | "validateDefinition"> & {
+  automation: Omit<InferClient<typeof AutomationApi>, "acknowledgeMigrationFailure" | "cancelRun" | "checkEvent" | "createAutomation" | "deleteAutomation" | "explainRun" | "getAutomation" | "getAutomationTemplate" | "getExampleScope" | "getRun" | "getRunRetentionSettings" | "getRunScopeForReplay" | "listActions" | "listArtifactTypes" | "listArtifacts" | "listAutomationGroups" | "listAutomationTemplates" | "listAutomations" | "listMigrationFailures" | "listOutcomes" | "listRuns" | "listRunsForSystem" | "listTriggers" | "manualRun" | "previewTarget" | "renderTemplate" | "searchTargetOptions" | "setRunRetentionSettings" | "testScript" | "testStep" | "toggleAutomation" | "updateAutomation" | "validateDefinition"> & {
     /**
      * Mark a migration failure as handled so it no longer appears in automation.listMigrationFailures.
      * Side effects: Writes data.
@@ -656,6 +656,10 @@ export interface CheckstackClient {
      * List the artifact types an automation run can produce.
      */
     listArtifactTypes: InferClient<typeof AutomationApi>["listArtifactTypes"];
+    /**
+     * List automation artifacts across the automations you can read.
+     */
+    listArtifacts: InferClient<typeof AutomationApi>["listArtifacts"];
     /**
      * List the distinct group names used to organize automations.
      */

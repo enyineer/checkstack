@@ -206,6 +206,7 @@ function mapArtifactRow(
     artifactType: row.artifactType,
     data: row.data,
     contextKey: row.contextKey,
+    key: row.key,
     closedAt: row.closedAt ?? undefined,
     createdAt: row.createdAt,
   };
@@ -674,6 +675,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       const issues = await collectDefinitionIssues(input.definition, {
         triggerRegistry,
         actionRegistry,
+        artifactTypes: artifactTypeRegistry,
         outcomes: targets
           ? { outcomes: targets.outcomeRegistry, targets: targets.targetRegistry }
           : undefined,
@@ -876,6 +878,37 @@ export function createAutomationRouter(deps: RouterDeps) {
         });
       },
     ),
+
+    listArtifacts: os.listArtifacts.handler(async ({ input, context }) => {
+      // The caller's read scope on automations is part of the query, so the
+      // page and its cursor only ever cover readable automations.
+      const page = await dispatchDeps.artifactStore.list({
+        scope: readScopeOf({ context }),
+        automationId: input.automationId,
+        key: input.key,
+        type: input.type,
+        state: input.state,
+        limit: input.limit,
+        cursor: input.cursor,
+      });
+      return {
+        items: page.items.map((item) => ({
+          id: item.id,
+          automationId: item.automationId,
+          automationName: item.automationName,
+          runId: item.runId,
+          stepId: item.stepId,
+          actionId: item.actionId,
+          artifactType: item.artifactType,
+          data: item.data,
+          contextKey: item.contextKey,
+          key: item.key,
+          closedAt: item.closedAt ?? undefined,
+          createdAt: item.createdAt,
+        })),
+        nextCursor: page.nextCursor,
+      };
+    }),
 
     getRun: os.getRun.handler(async ({ input }) => {
       const runRow = await db
@@ -1093,6 +1126,14 @@ export function createAutomationRouter(deps: RouterDeps) {
         description: resolveOptionalText(t.description),
         ownerPluginId: t.ownerPluginId,
         schema: t.jsonSchema,
+        ...(t.lifecycle
+          ? {
+              closesWhen: {
+                entityKind: t.lifecycle.entityKind,
+                description: t.lifecycle.description,
+              },
+            }
+          : {}),
       }));
       return { items };
     }),

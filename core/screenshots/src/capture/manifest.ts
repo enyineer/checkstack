@@ -59,7 +59,9 @@ async function dismissTips(page: Page): Promise<void> {
  * click each one that is still collapsed exactly once.
  */
 async function expandCatalogGroups(page: Page): Promise<void> {
-  const headers = page.getByRole("button", { name: /\d+\s+systems?$/i });
+  // `(?<!\d)`: the count starts at the start of its digit run (a start inside
+  // the run fails exactly when the run's own start does).
+  const headers = page.getByRole("button", { name: /(?<!\d)\d+\s+systems?$/i });
   const count = await headers.count();
   for (let i = 0; i < count; i++) {
     const header = headers.nth(i);

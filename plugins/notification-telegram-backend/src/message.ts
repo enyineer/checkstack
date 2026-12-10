@@ -1,4 +1,5 @@
 import type { NotificationPayload } from "@checkstack/backend-api";
+import { replaceMarkdownLinks } from "@checkstack/common";
 import {
   SUBJECT_STATUS_EMOJI,
   escapeHtml,
@@ -44,28 +45,41 @@ export function markdownToTelegramHtml({
     .replaceAll(MARK_CLOSE, "");
 
   // Fenced code blocks, then inline code: verbatim, escaped, never re-parsed.
-  text = text.replaceAll(/```[^\n`]*\n?([\s\S]*?)```/g, (_m, code: string) =>
-    keep(`<pre>${escapeHtml({ text: code.replace(/\n$/, "") })}</pre>`),
-  );
+  text = replaceFencedCode({
+    text,
+    replace: (code) => keep(`<pre>${escapeHtml({ text: code.replace(/\n$/, "") })}</pre>`),
+  });
   text = text.replaceAll(/`([^`\n]+)`/g, (_m, code: string) =>
     keep(`<code>${escapeHtml({ text: code })}</code>`),
   );
 
   // Links: label and URL escaped separately, then stashed so the label's own
   // emphasis markers are still processed below.
-  text = text.replaceAll(
-    /\[([^\]]+)\]\(\s*([^)\s]+)[^)]*\)/g,
-    (_m, label: string, url: string) =>
-      `${keep(`<a href="${escapeHtml({ text: url })}">`)}${label}${keep("</a>")}`,
-  );
+  // The URL is the first word of the target; a blank target is no link.
+  text = replaceMarkdownLinks({
+    text,
+    replace: ({ label, target }) => {
+      const url = /\S+/.exec(target)?.[0];
+      return url === undefined
+        ? undefined
+        : `${keep(`<a href="${escapeHtml({ text: url })}">`)}${label}${keep("</a>")}`;
+    },
+  });
 
   text = escapeHtml({ text });
 
   // Block level: headings become bold lines, bullets a dot, quotes a bar.
-  text = text
-    .replaceAll(/^#{1,6}\s+(.+)$/gm, "<b>$1</b>")
-    .replaceAll(/^\s*[-*+]\s+/gm, "• ")
-    .replaceAll(/^&gt;\s?/gm, "▎");
+  // The heading regex is `/^#{1,6}\s+(.+)$/gm` split into its two outcomes so
+  // the quantifiers never overlap (no polynomial backtracking): the text from
+  // the first non-space character to the end of its line, or, when only
+  // whitespace is left in the message, its last non-newline whitespace char.
+  text = replaceBulletMarkers({
+    text: text.replaceAll(
+      /^#{1,6}\s+(?:(\S.*)|([^\S\n\r\u2028\u2029])(?=[\n\r\u2028\u2029]*(?![\s\S])))$/gm,
+      (_m, heading: string | undefined, blank: string | undefined) =>
+        `<b>${heading ?? blank ?? ""}</b>`,
+    ),
+  }).replaceAll(/^&gt;\s?/gm, "▎");
 
   // Inline emphasis.
   text = text
@@ -79,6 +93,82 @@ export function markdownToTelegramHtml({
     new RegExp(String.raw`${MARK_OPEN}(\d+)${MARK_CLOSE}`, "g"),
     (_m, index: string) => stash[Number(index)] ?? "",
   );
+}
+
+const LINE_TERMINATOR = /[\n\r\u2028\u2029]/;
+
+function isWhitespace(char: string): boolean {
+  return char !== "" && /\s/.test(char);
+}
+
+/** The first line start (index 0 or just after a line terminator) at or after `from`. */
+function nextLineStart({ text, from }: { text: string; from: number }): number {
+  if (from === 0) return 0;
+  for (let index = from - 1; index < text.length; index++) {
+    if (LINE_TERMINATOR.test(text.charAt(index))) return index + 1;
+  }
+  return text.length + 1;
+}
+
+/**
+ * Fenced code blocks: the matches of ``/```[^\n`]*\n?([\s\S]*?)```/g``
+ * (an info string, an optional newline, the code up to the next fence), found
+ * with `indexOf` in linear time. The regex rescans to the end from every
+ * unclosed fence (quadratic).
+ */
+export function replaceFencedCode({
+  text,
+  replace,
+}: {
+  text: string;
+  replace: (code: string) => string;
+}): string {
+  let out = "";
+  let emitted = 0;
+  for (;;) {
+    const open = text.indexOf("```", emitted);
+    if (open === -1) break;
+    let codeStart = open + 3;
+    while (codeStart < text.length && text.charAt(codeStart) !== "\n" && text.charAt(codeStart) !== "`") {
+      codeStart++;
+    }
+    if (text.charAt(codeStart) === "\n") codeStart++;
+    // No closing fence here means no later fence can close either.
+    const close = text.indexOf("```", codeStart);
+    if (close === -1) break;
+    out += text.slice(emitted, open) + replace(text.slice(codeStart, close));
+    emitted = close + 3;
+  }
+  return emitted === 0 ? text : out + text.slice(emitted);
+}
+
+/**
+ * Bullet markers to `• `: the matches of `/^\s*[-*+]\s+/gm` in linear time.
+ * Like the regex, a match starts at the first line start of the whitespace
+ * before the marker (so blank lines right above a bullet are folded into it).
+ * The regex's `^\s*` rescans every run of blank lines from each line start
+ * (quadratic).
+ */
+export function replaceBulletMarkers({ text }: { text: string }): string {
+  let out = "";
+  let emitted = 0;
+  let lineStart = 0;
+  while (lineStart <= text.length) {
+    let marker = lineStart;
+    while (marker < text.length && isWhitespace(text.charAt(marker))) marker++;
+    const char = text.charAt(marker);
+    if (char !== "" && "-*+".includes(char) && isWhitespace(text.charAt(marker + 1))) {
+      let after = marker + 1;
+      while (after < text.length && isWhitespace(text.charAt(after))) after++;
+      out += `${text.slice(emitted, lineStart)}• `;
+      emitted = after;
+      lineStart = nextLineStart({ text, from: after });
+    } else {
+      // Every line start up to `marker` sees the same character, so it fails too.
+      lineStart = nextLineStart({ text, from: marker + 1 });
+    }
+  }
+  return emitted === 0 ? text : out + text.slice(emitted);
 }
 
 /** Telegram refuses buttons whose URL points at a local / private host. */

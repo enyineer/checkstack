@@ -54,7 +54,9 @@ Checkstack deletes finished automation runs, together with their steps and the a
 A daily job applies it on one instance of the cluster. It never deletes:
 
 - a run that is still pending, running or waiting (for example on a delay or a wait step);
-- a run that holds the newest artifact an automation produced for a context (a system, an incident, a Jira issue). A later run for the same context reads that artifact, so a "close the incident when the issue closes" automation keeps working however long the issue stays open.
+- a run that holds the newest artifact an automation produced for a context (a system, an incident, a Jira issue). A later run for the same context reads that artifact, so a "close the incident when the issue closes" automation keeps working however long the issue stays open;
+- a run that holds the newest open artifact of a type for a key (what the artifact is about, usually a system), so a **Find artifact** step still finds it;
+- a run that holds an open artifact that closes on its own, such as an incident or a maintenance window artifact. It is kept until the incident is resolved or the window ends, then the retention applies as usual.
 
 The assistant and API clients read and change the setting with `automation.getRunRetentionSettings` and `automation.setRunRetentionSettings`:
 

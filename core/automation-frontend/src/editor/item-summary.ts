@@ -18,6 +18,8 @@ import type {
   RepeatInput,
   SequenceInput,
   SetSubjectInput,
+  FindArtifactInput,
+  CloseArtifactInput,
   StopInput,
   Trigger,
   VariablesInput,
@@ -144,13 +146,50 @@ function summarizeWaitForTrigger(value: WaitForTriggerInput): string {
   return `wait for ${event}`;
 }
 
+/**
+ * `text` without a leading `{{` / trailing `}}` and the whitespace next to
+ * them: `text.replaceAll(/^\{\{\s*|\s*\}\}$/g, "")` without the regex, whose
+ * `\s*\}\}$` branch rescans every whitespace run quadratically.
+ */
+export function unwrapTemplate(text: string): string {
+  let inner = text;
+  if (inner.startsWith("{{")) inner = inner.slice(2).trimStart();
+  if (inner.endsWith("}}")) inner = inner.slice(0, -2).trimEnd();
+  return inner;
+}
+
 /** "this run's system ← artifacts.open_incident.incident" / "add 2 systems". */
 function summarizeSetSubject(value: SetSubjectInput): string {
   const { from, systems, mode } = value.set_subject;
   const verb = mode === "add" ? "add to this run's systems" : "this run's system";
-  if (from) return `${verb} ← ${from.replaceAll(/^\{\{\s*|\s*\}\}$/g, "")}`;
+  if (from) return `${verb} ← ${unwrapTemplate(from)}`;
   const count = systems?.length ?? 0;
   return `${verb} ← ${count} ${count === 1 ? "system" : "systems"}`;
+}
+
+/** "open integration-jira.issue for this run's system" / "… from any automation". */
+function summarizeFindArtifact(value: FindArtifactInput): string {
+  const { type, from, key, state } = value.find_artifact;
+  const what = `${state === "any" ? "" : `${state ?? "open"} `}${type || "artifact"}`;
+  const about =
+    key === undefined
+      ? ""
+      : key.trim() === "subject"
+        ? " for this run's system"
+        : ` for ${unwrapTemplate(key)}`;
+  const source =
+    from === "any_automation"
+      ? " from any automation"
+      : from && from !== "this_automation"
+        ? ` from automation ${from}`
+        : "";
+  return `${what}${about}${source}`;
+}
+
+/** "close artifacts.open_issue.issue". */
+function summarizeCloseArtifact(value: CloseArtifactInput): string {
+  const ref = unwrapTemplate(value.close_artifact.artifact);
+  return ref ? `close ${ref}` : "close …";
 }
 
 function summarizeWaitUntil(value: WaitUntilInput): string {
@@ -200,6 +239,12 @@ export function summarizeAction(action: ActionInput): string | undefined {
     }
     case "set_subject": {
       return clip(summarizeSetSubject(action as SetSubjectInput));
+    }
+    case "find_artifact": {
+      return clip(summarizeFindArtifact(action as FindArtifactInput));
+    }
+    case "close_artifact": {
+      return clip(summarizeCloseArtifact(action as CloseArtifactInput));
     }
     case "condition": {
       return undefined;

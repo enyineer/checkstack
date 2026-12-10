@@ -46,6 +46,8 @@ export * from "./settings-gate-text";
 export * from "./time-range";
 export * from "./usable-gate";
 export * from "./trim-slashes";
+export * from "./trim-chars";
+export * from "./markdown-links";
 export * from "./stored-config";
 export * from "./config-versioning";
 export * from "./zod-config";

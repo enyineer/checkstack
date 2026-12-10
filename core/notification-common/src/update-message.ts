@@ -56,7 +56,7 @@
  * opens it sees the mention there as a live, viewability-checked link.
  */
 
-import { rewriteMentions } from "@checkstack/common";
+import { rewriteMentions, trimCharsEnd } from "@checkstack/common";
 
 /**
  * A resolver that links nothing. Notification bodies have no context in which
@@ -105,8 +105,10 @@ export function sanitizeUpdateMessage(message?: string): string | undefined {
     // 3. Collapse 3+ consecutive newlines to a single blank line - a message
     //    can't pad itself out with a wall of vertical space.
     .replaceAll(/\n{3,}/gu, "\n\n")
-    // 4. Drop trailing spaces/tabs on each line, then overall.
-    .replaceAll(/[ \t]+$/gmu, "")
+    // 4. Drop trailing spaces/tabs on each line, then overall. Per line with
+    //    a linear trim: `/[ \t]+$/gm` rescans every inner space run
+    //    (quadratic on a long run of spaces).
+    .replaceAll(/[^\n\r\u2028\u2029]+/gu, (line) => trimCharsEnd({ value: line, chars: " \t" }))
     .trim();
   if (normalized.length === 0) return undefined;
   const isTruncated = normalized.length > MAX_UPDATE_MESSAGE_LENGTH;

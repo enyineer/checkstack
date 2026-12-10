@@ -118,6 +118,8 @@ describe("earlier-run artifacts (same context key)", () => {
       artifactType: "test.recorded",
       data: { recorded: "x" },
       contextKey: null,
+      key: null,
+      lifecycleEntity: null,
     });
     const scope: Record<string, unknown> = { artifacts: {} };
     await seedContextArtifacts({ scope, deps, automationId: "auto-1", contextKey: null });

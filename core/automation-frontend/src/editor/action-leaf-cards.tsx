@@ -22,8 +22,10 @@ import {
   type VariableNode,
 } from "@checkstack/ui";
 import type {
+  CloseArtifactInput,
   ConditionGuardInput,
   ConditionInput,
+  FindArtifactInput,
   DelayInput,
   ProviderAction,
   SetSubjectInput,
@@ -395,6 +397,178 @@ export const SetSubjectActionBody: React.FC<{
     </div>
   );
 };
+
+type FindSource = "this_automation" | "any_automation" | "one";
+type FindAbout = "subject" | "key" | "any";
+
+/**
+ * `find_artifact` card: look up the newest artifact an earlier run produced
+ * (this automation, any readable automation, or one automation), optionally
+ * about this run's system or a key, open or closed. The match is read as
+ * `artifacts.<id>.<name>`.
+ */
+export const FindArtifactActionBody: React.FC<{
+  value: FindArtifactInput;
+  onChange: (next: FindArtifactInput) => void;
+  completionProvider: TemplateCompletionProvider;
+  disabled?: boolean;
+}> = ({ value, onChange, completionProvider, disabled }) => {
+  const { artifactTypes } = useAutomationRegistry();
+  const config = value.find_artifact;
+  const from = config.from ?? "this_automation";
+  const source: FindSource =
+    from === "this_automation" || from === "any_automation" ? from : "one";
+  const about: FindAbout =
+    config.key === undefined ? "any" : config.key.trim() === "subject" ? "subject" : "key";
+  const selected = artifactTypes.find((type) => type.qualifiedId === config.type);
+  const localName = selected
+    ? selected.qualifiedId.slice(selected.ownerPluginId.length + 1)
+    : "<name>";
+  const update = (next: Partial<FindArtifactInput["find_artifact"]>) =>
+    onChange({ ...value, find_artifact: { ...config, ...next } });
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <HelpLabel helpId="action.findArtifact" subject="Find artifact">
+          Artifact type
+        </HelpLabel>
+        <Select
+          value={config.type}
+          onValueChange={(type) => update({ type })}
+          disabled={disabled}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Pick what to look for" />
+          </SelectTrigger>
+          <SelectContent>
+            {artifactTypes.map((type) => (
+              <SelectItem key={type.qualifiedId} value={type.qualifiedId}>
+                {type.displayName} ({type.qualifiedId})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {selected?.closesWhen ? (
+          <p className="text-xs text-muted-foreground">
+            Closes on its own {selected.closesWhen.description}.
+          </p>
+        ) : undefined}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label className="text-xs">Search in</Label>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Search in"
+          value={source}
+          onValueChange={(next) =>
+            update({ from: next === "one" ? "" : next })
+          }
+          options={[
+            { value: "this_automation", label: "This automation", disabled },
+            {
+              value: "any_automation",
+              label: "Any automation",
+              title: "Every automation the run-as account can read.",
+              disabled,
+            },
+            { value: "one", label: "One automation", disabled },
+          ]}
+        />
+      </div>
+      {source === "one" ? (
+        <div className="space-y-1">
+          <Label className="text-xs">Automation id</Label>
+          <Input
+            value={from === "one" ? "" : from}
+            onChange={(event) => update({ from: event.target.value.trim() })}
+            placeholder="The id of the automation that produced it"
+            disabled={disabled}
+          />
+          <p className="text-xs text-muted-foreground">
+            The run-as account needs read access to that automation.
+          </p>
+        </div>
+      ) : undefined}
+      <div className="flex flex-wrap items-center gap-2">
+        <Label className="text-xs">About</Label>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="About"
+          value={about}
+          onValueChange={(next) =>
+            update({
+              key: next === "subject" ? "subject" : next === "key" ? "" : undefined,
+            })
+          }
+          options={[
+            { value: "subject", label: "This run's system", disabled },
+            { value: "key", label: "A key", disabled },
+            { value: "any", label: "Anything", disabled },
+          ]}
+        />
+      </div>
+      {about === "key" ? (
+        <div className="space-y-1">
+          <Label className="text-xs">Key</Label>
+          <TemplateValueInput
+            value={config.key ?? ""}
+            onChange={(key) => update({ key })}
+            placeholder="e.g. {{ trigger.payload.issueKey }}"
+            completionProvider={completionProvider}
+            disabled={disabled}
+          />
+        </div>
+      ) : undefined}
+      <div className="flex flex-wrap items-center gap-2">
+        <Label className="text-xs">State</Label>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="State"
+          value={config.state ?? "open"}
+          onValueChange={(state) => update({ state })}
+          options={[
+            { value: "open", label: "Open", disabled },
+            { value: "closed", label: "Closed", disabled },
+            { value: "any", label: "Either", disabled },
+          ]}
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        The newest match is readable as{" "}
+        <code>{`{{ artifacts.${value.id ?? "<id>"}.${localName} }}`}</code>; it is empty
+        when nothing matches.
+      </p>
+    </div>
+  );
+};
+
+/**
+ * `close_artifact` card: mark an artifact of this automation closed, named
+ * like any artifact reference (`{{ artifacts.<id>.<name> }}`).
+ */
+export const CloseArtifactActionBody: React.FC<{
+  value: CloseArtifactInput;
+  onChange: (next: CloseArtifactInput) => void;
+  completionProvider: TemplateCompletionProvider;
+  disabled?: boolean;
+}> = ({ value, onChange, completionProvider, disabled }) => (
+  <div className="space-y-1">
+    <HelpLabel helpId="action.closeArtifact" subject="Close artifact">
+      Artifact
+    </HelpLabel>
+    <TemplateValueInput
+      value={value.close_artifact.artifact}
+      onChange={(artifact) => onChange({ ...value, close_artifact: { artifact } })}
+      placeholder="e.g. {{ artifacts.open_issue.issue }}"
+      completionProvider={completionProvider}
+      disabled={disabled}
+    />
+    <p className="text-xs text-muted-foreground">
+      Later runs no longer find it as open. Nothing happens when it is not set
+      or already closed.
+    </p>
+  </div>
+);
 
 export const DelayActionBody: React.FC<{
   value: DelayInput;

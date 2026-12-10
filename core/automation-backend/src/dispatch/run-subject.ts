@@ -143,8 +143,8 @@ export async function setRunSubjectFromArtifact({
 const ARTIFACT_REF = /^\s*\{\{\s*artifacts\.([A-Za-z_]\w*)(?:\.([A-Za-z_][\w-]*))?\s*\}\}\s*$/;
 const WHOLE_EXPRESSION = /^\s*\{\{([\s\S]*)\}\}\s*$/;
 
-/** The provider action with `id` anywhere in the action tree. */
-function findActionById(
+/** The action with `id` anywhere in the action tree. */
+export function findActionById(
   actions: ReadonlyArray<ActionInput>,
   id: string,
 ): ActionInput | undefined {
@@ -180,7 +180,10 @@ export function artifactTypeOfActionId({
   getProduces: (qualifiedActionId: string) => string | undefined;
 }): string | undefined {
   const action = findActionById(definition.actions, actionId);
-  if (!action || !("action" in action)) return undefined;
+  if (!action) return undefined;
+  // A find_artifact step binds an artifact of its searched type.
+  if ("find_artifact" in action) return action.find_artifact.type;
+  if (!("action" in action)) return undefined;
   return getProduces(action.action);
 }
 
@@ -223,7 +226,7 @@ export function resolveSetSubject({
     const artifactType = qualified ? getArtifactType(qualified) : undefined;
     if (!artifactType) {
       return {
-        problem: `No artifact type is known for step "${actionId}": set_subject.from must name the result of a step that produces an artifact.`,
+        problem: `No artifact type is known for step "${actionId}": set_subject.from must name the result of a step that produces or finds an artifact.`,
       };
     }
     const artifacts = scope["artifacts"];
@@ -238,7 +241,7 @@ export function resolveSetSubject({
         : undefined;
     if (data === undefined) {
       return {
-        problem: `artifacts.${actionId}.${name} is not set in this run: the step has not produced it yet.`,
+        problem: `artifacts.${actionId}.${name} is not set in this run: the step has not produced it yet, or found nothing.`,
       };
     }
     return {

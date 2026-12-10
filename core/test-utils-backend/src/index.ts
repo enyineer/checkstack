@@ -24,6 +24,7 @@ export {
   isIntegrationEnabled,
   isLoadTestEnabled,
   type TestDb,
+  type TestDbPool,
   type WithTestDbOptions,
 } from "./with-test-db";
 export {
