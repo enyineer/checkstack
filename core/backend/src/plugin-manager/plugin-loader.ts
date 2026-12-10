@@ -45,6 +45,7 @@ import type {
   PluginMetadata,
 } from "@checkstack/common";
 import { assertCapabilitiesOwnedBy } from "./capability-registration";
+import { createResourceRegistrar } from "./resource-registration";
 import { createScopedDb } from "../utils/scoped-db";
 import { createPluginOnHook } from "./plugin-on-hook";
 import { registerVersionedRouter } from "./versioned-router";
@@ -177,6 +178,29 @@ export function registerPlugin({
   // regardless of registration order within register()).
   const pluginDependencies = new Set<string>();
 
+  const registerAccessRulesFor = (accessRules: AccessRule[]) => {
+    // Store access rules with pluginId prefix to namespace them
+    const prefixed = accessRules.map((rule) => ({
+      ...rule,
+      pluginId: pluginId,
+      id: `${pluginId}.${rule.id}`,
+    }));
+    deps.registeredAccessRules.push(...prefixed);
+    rootLogger.debug(
+      `   -> Registered ${prefixed.length} access rules for ${pluginId}`,
+    );
+  };
+  const resources = createResourceRegistrar({
+    metadata: backendPlugin.metadata,
+    registerAccessRules: registerAccessRulesFor,
+    registerCapabilities: (capabilities) => {
+      assertCapabilitiesOwnedBy({ pluginId, capabilities });
+      deps.registeredCapabilities.push(...capabilities);
+    },
+    getResolverRegistry: () =>
+      deps.registry.get(coreServices.resourceResolverRegistry, { pluginId }),
+  });
+
   // Execute Register
   backendPlugin.register({
     registerInit: <
@@ -194,7 +218,7 @@ export function registerPlugin({
         metadata: backendPlugin.metadata,
         pluginPath: pluginPath,
         deps: args.deps,
-        init: args.init as InitCallback,
+        init: resources.wrapInit(args.init as InitCallback),
         afterPluginsReady: args.afterPluginsReady as InitCallback | undefined,
         schema: args.schema,
         pluginDependencies,
@@ -232,20 +256,12 @@ export function registerPlugin({
     getExtensionPoint: (ref) => {
       return deps.extensionPointManager.getExtensionPoint(ref);
     },
-    registerAccessRules: (accessRules: AccessRule[]) => {
-      // Store access rules with pluginId prefix to namespace them
-      const prefixed = accessRules.map((rule) => ({
-        ...rule,
-        pluginId: pluginId,
-        id: `${pluginId}.${rule.id}`,
-      }));
-      deps.registeredAccessRules.push(...prefixed);
-      rootLogger.debug(
-        `   -> Registered ${prefixed.length} access rules for ${pluginId}`,
-      );
-    },
+    registerAccessRules: registerAccessRulesFor,
+    registerResource: (resource, options) =>
+      resources.registerResource(resource, options),
     registerCapabilities: (capabilities) => {
       assertCapabilitiesOwnedBy({ pluginId, capabilities });
+      resources.noteDeclaredCapabilities(capabilities);
       deps.registeredCapabilities.push(...capabilities);
       rootLogger.debug(
         `   -> Registered ${capabilities.length} capabilities for ${pluginId}`,
@@ -288,6 +304,9 @@ export function registerPlugin({
       getResourceKinds: () => deps.getResourceKinds(),
     },
   });
+
+  // Resources whose rules no declared capability claims get derived defaults.
+  resources.finalize();
 }
 
 /**

@@ -1,8 +1,4 @@
-export {
-  dashboardsAccess,
-  dashboardsAccessRules,
-  dashboardsResourceTypes,
-} from "./access";
+export * from "./access";
 export { dashboardsCapabilities } from "./capabilities";
 export {
   dashboardsContract,

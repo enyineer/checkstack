@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { toJsonSchema, type RpcClient } from "@checkstack/backend-api";
-import { access, proc } from "@checkstack/common";
+import { defineAccessRule, proc } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
 import {
   buildProjectedTool,
@@ -13,9 +13,7 @@ import {
 } from "./projection";
 import { ToolValidationError } from "./propose-apply/validation-error";
 
-const incidentRead = access("incident", "read", "View incidents", {
-  pluginId: "incident",
-});
+const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
 
 function exposure(overrides: Partial<AiToolExposure> = {}): AiToolExposure {
   return { effect: "read", description: "List incidents.", ...overrides };
@@ -392,9 +390,7 @@ describe("collectContractExposures", () => {
 });
 
 describe("deriveTeamGate", () => {
-  const hcManage = access("healthcheck", "manage", "Manage", {
-    pluginId: "healthcheck",
-  });
+  const hcManage = defineAccessRule({ pluginId: "healthcheck" }, { resource: "healthcheck", level: "manage", description: "Manage" });
   const make = ({
     instanceAccess,
   }: {
@@ -443,9 +439,7 @@ describe("deriveTeamGate", () => {
   });
 
   test("an operate-level procedure gates on the operate team action", () => {
-    const incOperate = access("incident", "operate", "Operate", {
-      pluginId: "incident",
-    });
+    const incOperate = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "operate", description: "Operate" });
     const procedure = proc({
       operationType: "mutation",
       userType: "authenticated",

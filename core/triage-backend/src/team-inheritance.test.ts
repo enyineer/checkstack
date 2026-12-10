@@ -3,7 +3,7 @@ import { call } from "@orpc/server";
 import type { AuthUser, RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import {
-  access,
+  defineAccessRule,
   evaluateAccess,
   type InheritanceKind,
   type ObjectAccessAction,
@@ -250,10 +250,8 @@ describe("the per-source gate resolves children through their systems", () => {
     title: gateResourceId,
     gateResourceId,
   });
-  const maintenanceRule = access("maintenance", "read", "m", {
-    pluginId: "maintenance",
-  });
-  const sloRule = access("slo", "read", "s", { pluginId: "slo" });
+  const maintenanceRule = defineAccessRule({ pluginId: "maintenance" }, { resource: "maintenance", level: "read", description: "m" });
+  const sloRule = defineAccessRule({ pluginId: "slo" }, { resource: "slo", level: "read", description: "s" });
 
   function resolverFor(world: World): SystemAccessResolver {
     const auth = fakeAuth(world);
@@ -308,9 +306,7 @@ describe("the per-source gate resolves children through their systems", () => {
       inputs: [
         {
           sourceId: "anomaly",
-          accessRule: access("anomaly_feed", "read", "a", {
-            pluginId: "anomaly",
-          }),
+          accessRule: defineAccessRule({ pluginId: "anomaly" }, { resource: "anomaly_feed", level: "read", description: "a" }),
           resourceType: SYSTEM,
           drafts: [
             { systemId: "S1", dedupeKey: "a1", severity: "warn", title: "a1" },

@@ -3,7 +3,7 @@ import { call, implement, ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { autoAuthMiddleware, isServiceAllowedByScope, RpcContext } from "./rpc";
 import { createMockRpcContext } from "./test-utils";
-import { access, accessPair, proc } from "@checkstack/common";
+import { defineAccessRule, accessPair, proc } from "@checkstack/common";
 
 // =============================================================================
 // TEST CONTRACT DEFINITIONS
@@ -25,7 +25,7 @@ const testContracts = {
   publicGlobalEndpoint: proc({
     userType: "public",
     operationType: "query",
-    access: [access("resource", "read", "Test access", { pluginId: "test-plugin" })],
+    access: [defineAccessRule({ pluginId: "test-plugin" }, { resource: "resource", level: "read", description: "Test access" })],
   }).output(z.object({ message: z.string() })),
 
   // Public endpoint with list filtering
@@ -94,10 +94,7 @@ const testContracts = {
     userType: "public",
     operationType: "query",
     access: [
-      access("bulk", "read", "Bulk read", {
-        isPublic: true,
-        pluginId: "test-plugin",
-      }),
+      defineAccessRule({ pluginId: "test-plugin" }, { resource: "bulk", level: "read", description: "Bulk read", isPublic: true }),
     ],
     instanceAccess: { recordKey: "statuses" },
   })
@@ -252,7 +249,7 @@ const testContracts = {
   parentScopeSingleEndpoint: proc({
     userType: "public",
     operationType: "query",
-    access: [access("incident", "read", "View incidents", { pluginId: "test-plugin" })],
+    access: [defineAccessRule({ pluginId: "test-plugin" }, { resource: "incident", level: "read", description: "View incidents" })],
     instanceAccess: {
       parentScope: {
         resourceType: "catalog.system",
@@ -294,7 +291,7 @@ const testContracts = {
   parentScopeRecordEndpoint: proc({
     userType: "public",
     operationType: "query",
-    access: [access("incident", "read", "View incidents", { pluginId: "test-plugin" })],
+    access: [defineAccessRule({ pluginId: "test-plugin" }, { resource: "incident", level: "read", description: "View incidents" })],
     instanceAccess: {
       parentScope: { resourceType: "catalog.system", recordKey: "bySystem" },
     },

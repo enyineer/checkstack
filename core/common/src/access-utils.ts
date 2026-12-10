@@ -222,22 +222,8 @@ export interface InstanceAccessConfig {
 /**
  * An Access Rule defines WHO can do WHAT to WHICH resources.
  * This is the fundamental building block of the unified access control system.
- *
- * @example
- * ```typescript
- * // Simple access rule (no instance-level checks)
- * const teamsRead = access("teams", "read", "View teams");
- *
- * // With instance-level access (single resource)
- * const systemRead = access("system", "read", "View systems", {
- *   idParam: "systemId",
- * });
- *
- * // With instance-level access (list filtering)
- * const systemListRead = access("system", "read", "View systems", {
- *   listKey: "systems",
- * });
- * ```
+ * Declare rules with {@link defineResource} (a team-scopable resource) or
+ * {@link defineAccessRule} (a single rule that is not tied to one).
  */
 export interface AccessRule {
   /**
@@ -256,7 +242,7 @@ export interface AccessRule {
   /**
    * Singular, sentence-case name of the resource TYPE people see in the UI and
    * AI output ("Health check", "Status page", "SLO"). Declare it once on the
-   * team-scopable rule pair (`accessPair(..., { pluginId, label })`); the
+   * resource (`defineResource(..., { label })`); the
    * Teams UI, the grant lists and the orphan-grant labels all read it through
    * `auth.getResourceKinds`. Without it the kind falls back to a humanized
    * resource noun.
@@ -286,13 +272,6 @@ export interface AccessRule {
    * Human-readable description of what this rule allows.
    */
   readonly description: string;
-
-  /**
-   * @deprecated Inert since 1.0. There is no default "users" role any more: new
-   * users get the Viewer preset, which is computed from capabilities. The flag is
-   * kept so existing rule declarations still compile; nothing reads it.
-   */
-  readonly isDefault?: boolean;
 
   /**
    * Whether this rule is granted to anonymous/public users ("anonymous" role).
@@ -341,36 +320,10 @@ export function qualifyAccessRuleId(
  * `useResourceAccess`, a route's `manageCapability`) expect.
  *
  * Nominal on purpose: a plain string is NOT assignable here, so capability call
- * sites must reference an exported constant (built via {@link resourceType})
+ * sites must reference a resource's `type` (minted only by {@link defineResource})
  * rather than hand-writing `"catalog.system"`, and a typo fails typecheck.
  */
 export type ResourceType = string & { readonly __resourceType: unique symbol };
-
-/**
- * Build a plugin-qualified {@link ResourceType} from the plugin's metadata and a
- * local type name, mirroring how {@link access} qualifies rule ids. Export the
- * result as a constant from your `*-common` package and use THAT at capability
- * call sites instead of a raw string.
- *
- * @example
- * ```typescript
- * import { resourceType } from "@checkstack/common";
- * import { pluginMetadata } from "./plugin-metadata";
- *
- * export const catalogResourceTypes = {
- *   system: resourceType(pluginMetadata, "system"), // "catalog.system"
- *   group: resourceType(pluginMetadata, "group"),   // "catalog.group"
- * };
- * ```
- */
-export function resourceType(
-  pluginMetadata: Pick<PluginMetadata, "pluginId">,
-  localType: string,
-): ResourceType {
-  // The sole place a ResourceType is minted: the value is a plain
-  // `${pluginId}.${localType}` string; the nominal brand is erased at runtime.
-  return `${pluginMetadata.pluginId}.${localType}` as ResourceType;
-}
 
 /** Rank of each level: a higher rank implies every lower one. */
 const LEVEL_RANK: Record<AccessLevel, number> = {
@@ -464,169 +417,241 @@ export function isAccessRuleSatisfied(
   return isRuleGranted({ granted: grantedRuleIds, rule });
 }
 
+function isAccessRuleValue(value: unknown): value is AccessRule {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record["id"] === "string" &&
+    typeof record["pluginId"] === "string" &&
+    typeof record["resource"] === "string" &&
+    typeof record["level"] === "string"
+  );
+}
+
 /**
- * Creates an access rule for a resource.
+ * Every access rule inside an access record, in declaration order, so a plugin
+ * that only has plain rules registers them without hand-listing:
+ * `env.registerAccessRules(flattenAccessRules(queueAccess))`. Walks nested
+ * objects (`{ settings: { read, manage } }`) and ignores everything else.
+ * Do NOT pass a record that also holds a resource's rules: `registerResource`
+ * registers those itself and a rule must be registered once.
+ */
+export function flattenAccessRules(record: object): AccessRule[] {
+  const found: AccessRule[] = [];
+  const seen = new Set<unknown>();
+  const visit = (value: unknown): void => {
+    if (typeof value !== "object" || value === null || seen.has(value)) return;
+    seen.add(value);
+    if (isAccessRuleValue(value)) {
+      found.push(value);
+      return;
+    }
+    for (const child of Object.values(value)) visit(child);
+  };
+  visit(record);
+  return found;
+}
+
+const NOUN_PATTERN =/^[a-z][a-z0-9-]*$/;
+
+function assertNoun({
+  pluginId,
+  noun,
+  what,
+}: {
+  pluginId: string;
+  noun: string;
+  what: string;
+}): void {
+  if (!NOUN_PATTERN.test(noun)) {
+    throw new Error(
+      `Invalid ${what} "${noun}" in plugin "${pluginId}": use lowercase letters, digits and hyphens, starting with a letter (no dots; the plugin id is added for you).`,
+    );
+  }
+}
+
+/**
+ * Creates ONE access rule that is not tied to a team-scopable resource: a
+ * settings page, an admin surface, a "view published" public read. Its id is
+ * `<resource>.<level>` and, once registered, the qualified id
+ * `<pluginId>.<resource>.<level>`.
  *
- * @param resource - The resource name (e.g., "system", "incident")
- * @param level - The access level ("read" or "manage")
- * @param description - Human-readable description
- * @param options - Optional configuration for defaults and instance-level access
- * @returns An AccessRule object
+ * Use {@link defineResource} instead when the rule guards objects that teams
+ * can be granted access to one by one (an incident, a health check, ...).
+ *
+ * Instance (team) scoping is NOT configured here: it is declared per procedure
+ * via `proc({ instanceAccess })`, the single source of truth.
  *
  * @example
  * ```typescript
- * // Simple access rule
- * const teamsRead = access("teams", "read", "View teams");
- *
- * // With defaults for public access
- * const statusRead = access("status", "read", "View status", {
- *   isDefault: true,
- *   isPublic: true,
- * });
- *
- * // With instance-level access
- * const systemRead = access("system", "read", "View systems", {
- *   idParam: "systemId",
- *   listKey: "systems",
- *   isDefault: true,
- *   isPublic: true,
+ * export const queueSettingsRead = defineAccessRule(pluginMetadata, {
+ *   resource: "queue",
+ *   level: "read",
+ *   description: "Read queue settings",
  * });
  * ```
  */
-export function access(
-  resource: string,
-  level: AccessLevel,
-  description: string,
-  options: {
-    /** Owning plugin id (REQUIRED) - rules are matched only as `{pluginId}.{id}`. */
-    pluginId: string;
-    /** Singular sentence-case name of the resource type (see `AccessRule.resourceLabel`). */
+export function defineAccessRule(
+  pluginMetadata: Pick<PluginMetadata, "pluginId">,
+  {
+    resource,
+    level,
+    description,
+    isPublic,
+    label,
+    labelPlural,
+  }: {
+    /** The noun, e.g. "queue" or "publication". */
+    resource: string;
+    level: AccessLevel;
+    /** Human-readable description of what this rule allows. */
+    description: string;
+    /** Whether this rule is granted to anonymous/public users ("anonymous" role). */
+    isPublic?: boolean;
+    /** Singular sentence-case noun shown in "who can change this" text. */
     label?: string;
     /** Plural of `label`; defaults to the label plus "s". */
     labelPlural?: string;
-    isDefault?: boolean;
-    isPublic?: boolean;
   },
 ): AccessRule {
-  // Access rules NEVER carry instance config. Instance (team) scoping is
-  // declared per-procedure via `proc({ instanceAccess })`, which is the single
-  // source of truth. A rule-level default used to be allowed here, but a baked
-  // `idParam` silently applied to every procedure that forgot its own override
-  // (the "loaded gun" that masked the systemId-vs-object-id mis-scoping in
-  // listSystems / getIncidentsForSystem). Scoping is now always explicit at the
-  // call site, and the boot validator requires it for team-scopable types.
   return {
     id: `${resource}.${level}`,
     resource,
-    resourceLabel: options.label,
-    resourceLabelPlural: options.labelPlural,
+    resourceLabel: label,
+    resourceLabelPlural: labelPlural,
     level,
     description,
-    pluginId: options.pluginId,
-    isDefault: options.isDefault,
-    isPublic: options.isPublic,
+    pluginId: pluginMetadata.pluginId,
+    isPublic,
     instanceAccess: undefined,
   };
 }
 
-/**
- * Configuration for a single access level in an accessPair.
- */
-export interface AccessLevelConfig {
-  /**
-   * Human-readable description of what this access level allows.
-   */
+/** One level of a resource: what holding it allows. */
+export interface ResourceLevelConfig {
+  /** Human-readable description of what this access level allows. */
   description: string;
 
-  /**
-   * Whether this access rule is granted by default to authenticated users ("users" role).
-   */
-  isDefault?: boolean;
-
-  /**
-   * Whether this access rule is granted to anonymous/public users ("anonymous" role).
-   */
+  /** Whether this rule is granted to anonymous/public users ("anonymous" role). */
   isPublic?: boolean;
 }
 
+/** The levels of a resource: `read` and `manage` always, `operate` optionally. */
+export interface ResourceLevels {
+  read: ResourceLevelConfig;
+  /**
+   * Actions on an existing object that do not change configuration
+   * (acknowledge, run now, pause, post an update, mute). `manage` implies
+   * `operate`, which implies `read`.
+   */
+  operate?: ResourceLevelConfig;
+  manage: ResourceLevelConfig;
+}
+
+/** The rules a resource defines, one per declared level. */
+export type ResourceRules<Levels extends ResourceLevels> = {
+  read: AccessRule;
+  manage: AccessRule;
+} & (Levels extends { operate: ResourceLevelConfig }
+  ? { operate: AccessRule }
+  : Record<never, never>);
+
 /**
- * Creates a read/manage pair for a resource.
- * Most resources need both access levels, so this reduces boilerplate.
+ * A team-scopable resource: ONE declaration that yields its resource type, its
+ * access rules and the list to register. Built with {@link defineResource}.
+ */
+export interface ResourceDefinition<
+  Levels extends ResourceLevels = ResourceLevels,
+> {
+  /** The owning plugin's id. */
+  readonly pluginId: string;
+  /** The noun the rule ids are built from (`<noun>.<level>`). */
+  readonly noun: string;
+  /**
+   * The plugin-qualified resource type (`<pluginId>.<noun>`): the key team
+   * grants are stored under. Branded, so only a definition can mint one; use it
+   * at every capability call site, resolver and inheritance registration.
+   */
+  readonly type: ResourceType;
+  /** Singular sentence-case name ("Health check"). */
+  readonly label: string;
+  /** Plural of `label` ("Health checks"). */
+  readonly labelPlural: string;
+  /** The rules, keyed by level. */
+  readonly rules: ResourceRules<Levels>;
+  /** Every rule, lowest level first. Backends register this; never hand-list rules. */
+  readonly allRules: readonly AccessRule[];
+}
+
+/**
+ * Declare a team-scopable resource: the single place its noun, label, levels,
+ * rules and resource type come from. The resource type is
+ * `<pluginId>.<noun>` BY CONSTRUCTION, so the type the frontend gates on and
+ * the type the backend writes grants under can never drift apart.
  *
- * @param resource - The resource name (e.g., "system", "incident")
- * @param levels - Configuration for read and manage levels
- * @returns An object with `read` and `manage` AccessRule properties
- *
- * Instance (team) scoping is NOT configured here - it is declared per-procedure
- * via `proc({ instanceAccess })`. See `access()` for the rationale.
+ * Export the result from your `*-common` package; register it from the backend
+ * with `env.registerResource(resource, ...)`.
  *
  * @example
  * ```typescript
- * const incidentAccess = accessPair("incident", {
- *   read: { description: "View incidents", isDefault: true, isPublic: true },
- *   manage: { description: "Manage incidents - create, edit, resolve, delete" },
- * }, { pluginId: pluginMetadata.pluginId });
+ * export const incident = defineResource(pluginMetadata, "incident", {
+ *   label: "Incident",
+ *   levels: {
+ *     read: { description: "View incidents", isPublic: true },
+ *     operate: { description: "Respond to incidents" },
+ *     manage: { description: "Edit any incident, delete, bulk actions" },
+ *   },
+ * });
  *
- * // Usage in contract - scoping is explicit at the call site:
- * getIncident: proc({ access: [incidentAccess.incident.read], instanceAccess: { idParam: "id" } }),
+ * incident.type;        // "incident.incident" (branded ResourceType)
+ * incident.rules.read;  // use in proc({ access: [incident.rules.read] })
+ * incident.allRules;    // [read, operate, manage]
  * ```
  */
-export function accessPair(
-  resource: string,
-  levels: {
-    read: AccessLevelConfig;
-    manage: AccessLevelConfig;
-  },
-  options: {
-    /** Owning plugin id (REQUIRED) - rules are matched only as `{pluginId}.{id}`. */
-    pluginId: string;
+export function defineResource<const Levels extends ResourceLevels>(
+  pluginMetadata: Pick<PluginMetadata, "pluginId">,
+  noun: string,
+  {
+    label,
+    labelPlural,
+    levels,
+  }: {
     /** Singular sentence-case name of the resource type, e.g. "Health check". */
-    label?: string;
+    label: string;
     /** Plural of `label`; defaults to the label plus "s". */
     labelPlural?: string;
+    levels: Levels;
   },
-): { read: AccessRule; manage: AccessRule };
-/**
- * Three-level variant: pass `operate` for actions on existing objects that do
- * not change configuration (acknowledge, run now, pause, post an update,
- * mute). `manage` implies `operate`, which implies `read`.
- */
-export function accessPair(
-  resource: string,
-  levels: {
-    read: AccessLevelConfig;
-    operate: AccessLevelConfig;
-    manage: AccessLevelConfig;
-  },
-  options: {
-    /** Owning plugin id (REQUIRED) - rules are matched only as `{pluginId}.{id}`. */
-    pluginId: string;
-    /** Singular sentence-case name of the resource type, e.g. "Health check". */
-    label?: string;
-    /** Plural of `label`; defaults to the label plus "s". */
-    labelPlural?: string;
-  },
-): { read: AccessRule; operate: AccessRule; manage: AccessRule };
-export function accessPair(
-  resource: string,
-  levels: {
-    read: AccessLevelConfig;
-    operate?: AccessLevelConfig;
-    manage: AccessLevelConfig;
-  },
-  options: { pluginId: string; label?: string; labelPlural?: string },
-): { read: AccessRule; operate?: AccessRule; manage: AccessRule } {
-  const make = (level: AccessLevel, config: AccessLevelConfig) =>
-    access(resource, level, config.description, {
-      isDefault: config.isDefault,
+): ResourceDefinition<Levels> {
+  const { pluginId } = pluginMetadata;
+  assertNoun({ pluginId, noun, what: "resource noun" });
+  const plural = labelPlural ?? `${label}s`;
+  const make = (level: AccessLevel, config: ResourceLevelConfig): AccessRule =>
+    defineAccessRule(pluginMetadata, {
+      resource: noun,
+      level,
+      description: config.description,
       isPublic: config.isPublic,
-      pluginId: options.pluginId,
-      label: options.label,
-      labelPlural: options.labelPlural,
+      label,
+      labelPlural: plural,
     });
+  const read = make("read", levels.read);
+  const manage = make("manage", levels.manage);
+  const operate = levels.operate ? make("operate", levels.operate) : undefined;
+  const rules = {
+    read,
+    ...(operate ? { operate } : {}),
+    manage,
+  } as ResourceRules<Levels>;
   return {
-    read: make("read", levels.read),
-    ...(levels.operate ? { operate: make("operate", levels.operate) } : {}),
-    manage: make("manage", levels.manage),
+    pluginId,
+    noun,
+    // The sole place a ResourceType is minted: a plain `<pluginId>.<noun>`
+    // string at runtime; the nominal brand is erased.
+    type: `${pluginId}.${noun}` as ResourceType,
+    label,
+    labelPlural: plural,
+    rules,
+    allRules: operate ? [read, operate, manage] : [read, manage],
   };
 }

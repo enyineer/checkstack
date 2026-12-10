@@ -1,9 +1,5 @@
 // Access rules + resource types
-export {
-  tracestreamAccess,
-  tracestreamAccessRules,
-  tracestreamResourceTypes,
-} from "./access";
+export * from "./access";
 export { tracestreamCapabilities } from "./capabilities";
 
 // Routes

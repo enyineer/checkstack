@@ -1,4 +1,4 @@
-import type { InheritanceKind } from "@checkstack/common";
+import type { InheritanceKind, ResourceType } from "@checkstack/common";
 
 /**
  * Team access inheritance: teams own systems, and the things attached to a
@@ -21,9 +21,13 @@ import type { InheritanceKind } from "@checkstack/common";
  * {@link ResourceInheritanceRegistry.linksChanged}.
  */
 export interface ResourceInheritanceEdge {
-  /** Qualified child resource type, e.g. `incident.incident`. */
-  childType: string;
-  /** Qualified parent type the child attaches to. Always `catalog.system` today. */
+  /** The child resource type, e.g. `incident.incident` (a `defineResource(...).type`). */
+  childType: ResourceType;
+  /**
+   * Qualified parent type the child attaches to. Always `catalog.system` today.
+   * A plain string because a platform package that wants to inherit through
+   * systems cannot import the catalog (see `dependencies.md`).
+   */
   parentType: string;
   /**
    * `operational`: records people act on (incidents, maintenances,

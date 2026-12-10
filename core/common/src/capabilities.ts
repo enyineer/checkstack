@@ -487,3 +487,78 @@ export function presetForLevel({
     capabilityIds: capabilities.map((capability) => capability.id).toSorted(),
   };
 }
+
+// =============================================================================
+// DEFAULT CAPABILITIES FOR A RESOURCE
+// =============================================================================
+
+function camelCase({ noun }: { noun: string }): string {
+  return noun.replaceAll(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+}
+
+/**
+ * The capabilities a resource gets when its plugin declares none for it: one
+ * per declared level (`<noun>View`, `<noun>Operate`, `<noun>Manage`), chained
+ * with `requires` (manage needs operate needs view). They make a freshly
+ * scaffolded plugin's rules reachable (grantable, in the Viewer / Responder /
+ * Editor presets) without any hand-written capability.
+ *
+ * Levels map `read` to `view`, `operate` to `operate` and `manage` to `edit`
+ * (configuration changes; `admin` needs a judgement call, so declare your own
+ * capability for delete / publish / settings). A public `read` rule makes the
+ * view capability `publicSafe`.
+ *
+ * Plugins that declare their own capabilities for a resource's rules keep them:
+ * the backend only derives defaults for rules no declared capability claims
+ * (see `env.registerResource`).
+ */
+export function deriveResourceCapabilities({
+  pluginMetadata,
+  resource,
+}: {
+  pluginMetadata: Pick<PluginMetadata, "pluginId" | "title">;
+  resource: {
+    noun: string;
+    labelPlural: string;
+    rules: {
+      read: AccessRule;
+      operate?: AccessRule;
+      manage: AccessRule;
+    };
+  };
+}): CapabilityDefinition[] {
+  const base = camelCase({ noun: resource.noun });
+  const plural = resource.labelPlural.toLowerCase();
+  const viewKey = `${base}View`;
+  const operateKey = `${base}Operate`;
+  const manageKey = `${base}Manage`;
+  const { rules } = resource;
+  const definitions: Record<string, CapabilityInput> = {
+    [viewKey]: {
+      title: `View ${plural}`,
+      description: `See ${plural}.`,
+      level: "view",
+      rules: [rules.read],
+      publicSafe: rules.read.isPublic === true,
+    },
+    ...(rules.operate
+      ? {
+          [operateKey]: {
+            title: `Operate ${plural}`,
+            description: `Act on existing ${plural} without changing their configuration.`,
+            level: "operate" as const,
+            rules: [rules.operate],
+            requires: [viewKey],
+          },
+        }
+      : {}),
+    [manageKey]: {
+      title: `Manage ${plural}`,
+      description: `Create, change and delete ${plural}.`,
+      level: "edit",
+      rules: [rules.manage],
+      requires: [rules.operate ? operateKey : viewKey],
+    },
+  };
+  return Object.values(defineCapabilities(pluginMetadata, definitions));
+}

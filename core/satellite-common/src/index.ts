@@ -1,4 +1,4 @@
-export { satelliteAccess, satelliteAccessRules } from "./access";
+export * from "./access";
 export { satelliteCapabilities } from "./capabilities";
 export {
   satelliteContract,

@@ -1,9 +1,5 @@
 export { dependencyCapabilities } from "./capabilities";
-export {
-  dependencyAccess,
-  dependencyAccessRules,
-  dependencyResourceTypes,
-} from "./access";
+export * from "./access";
 export {
   dependencyContract,
   DependencyApi,

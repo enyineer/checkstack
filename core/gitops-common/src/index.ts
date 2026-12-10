@@ -31,7 +31,7 @@ export {
   GITOPS_OVERVIEW_SECTIONS,
   type GitOpsOverviewSection,
 } from "./overview";
-export { gitopsAccess, gitopsAccessRules } from "./access";
+export * from "./access";
 export { gitopsCapabilities } from "./capabilities";
 export {
   gitopsRoutes,

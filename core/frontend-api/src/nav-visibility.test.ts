@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { isNavEntryVisible } from "./nav-visibility";
 
-const sloRead = access("slo", "read", "View SLOs", { pluginId: "slo" });
+const sloRead = defineAccessRule({ pluginId: "slo" }, { resource: "slo", level: "read", description: "View SLOs" });
 
 describe("isNavEntryVisible for guests", () => {
   test("hides an ungated entry (e.g. Appearance, Change password) from guests", () => {

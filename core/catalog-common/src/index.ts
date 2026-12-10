@@ -1,9 +1,5 @@
 export { catalogCapabilities } from "./capabilities";
-export {
-  catalogAccess,
-  catalogAccessRules,
-  catalogResourceTypes,
-} from "./access";
+export * from "./access";
 export * from "./rpc-contract";
 export * from "./types";
 export * from "./slots";

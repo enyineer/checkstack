@@ -1,3 +1,4 @@
+import type { ResourceType } from "@checkstack/common";
 import { ResourceInheritanceRegistry } from "./resource-inheritance";
 
 /**
@@ -54,7 +55,12 @@ export class ResourceResolverRegistry {
    */
   readonly inheritance = new ResourceInheritanceRegistry();
 
-  register(resourceType: string, resolver: ResourceResolver): void {
+  /**
+   * Register a resolver. Accepts only a branded {@link ResourceType} (a
+   * `defineResource(...).type`); a raw string does not compile. Plugins do not
+   * call this: `env.registerResource(...).provide({ resolver })` does.
+   */
+  register(resourceType: ResourceType, resolver: ResourceResolver): void {
     this.resolvers.set(resourceType, resolver);
   }
 

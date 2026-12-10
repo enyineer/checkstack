@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import {
-  access,
+  defineAccessRule,
   defineCapabilities,
   isRuleGranted,
   rulesForCapabilities,
@@ -12,9 +12,9 @@ import {
   type RoleConversionInput,
 } from "./role-conversion";
 
-const postRead = access("post", "read", "Read posts", { pluginId: "blog" });
-const postManage = access("post", "manage", "Manage posts", { pluginId: "blog" });
-const pubRead = access("page", "read", "Read pages", { pluginId: "blog" });
+const postRead = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "read", description: "Read posts" });
+const postManage = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "manage", description: "Manage posts" });
+const pubRead = defineAccessRule({ pluginId: "blog" }, { resource: "page", level: "read", description: "Read pages" });
 
 const blog = defineCapabilities(
   { pluginId: "blog" },

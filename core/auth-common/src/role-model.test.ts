@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { access, defineCapabilities } from "@checkstack/common";
+import { defineAccessRule, defineCapabilities } from "@checkstack/common";
 import {
   diffRoleAccess,
   effectiveRulesForRole,
@@ -11,10 +11,10 @@ import {
 } from "./role-model";
 import { GUEST_ACCESS_PRESETS, validateGuestPresets } from "./guest-presets";
 
-const read = access("post", "read", "Read", { pluginId: "blog" });
-const operate = access("post", "operate", "Operate", { pluginId: "blog" });
-const manage = access("post", "manage", "Manage", { pluginId: "blog" });
-const pageRead = access("page", "read", "Pages", { pluginId: "blog" });
+const read = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "read", description: "Read" });
+const operate = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "operate", description: "Operate" });
+const manage = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "manage", description: "Manage" });
+const pageRead = defineAccessRule({ pluginId: "blog" }, { resource: "page", level: "read", description: "Pages" });
 
 const caps = defineCapabilities(
   { pluginId: "blog" },

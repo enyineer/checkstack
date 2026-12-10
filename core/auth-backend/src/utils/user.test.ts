@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { defineCapabilities, access } from "@checkstack/common";
+import { defineCapabilities, defineAccessRule } from "@checkstack/common";
 import { enrichUser, resolveAllApplicationAccessRules } from "./user";
 import { createNoopAuthCache } from "../auth-cache";
 import * as schema from "../schema";
@@ -11,8 +11,8 @@ import { User } from "better-auth/types";
 const authCache = createNoopAuthCache();
 
 // A tiny capability registry: `blog` has a view and an edit capability.
-const blogRead = access("post", "read", "Read posts", { pluginId: "blog" });
-const blogManage = access("post", "manage", "Manage posts", { pluginId: "blog" });
+const blogRead = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "read", description: "Read posts" });
+const blogManage = defineAccessRule({ pluginId: "blog" }, { resource: "post", level: "manage", description: "Manage posts" });
 const blogCapabilities = defineCapabilities(
   { pluginId: "blog" },
   {

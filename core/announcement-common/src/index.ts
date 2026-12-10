@@ -1,4 +1,4 @@
-export { announcementAccess, announcementAccessRules } from "./access";
+export * from "./access";
 export { announcementCapabilities } from "./capabilities";
 export {
   announcementContract,

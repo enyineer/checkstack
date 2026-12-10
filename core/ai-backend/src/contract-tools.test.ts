@@ -1,14 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { access, proc } from "@checkstack/common";
+import { defineAccessRule, proc } from "@checkstack/common";
 import { createAiToolRegistry, type RegisteredAiTool } from "./tool-registry";
 import { createContractToolSync } from "./contract-tools";
 import { serializeTool } from "./serializer";
 import { describeMcpTool } from "./mcp/tool-descriptor";
 
-const incidentRead = access("incident", "read", "View incidents", {
-  pluginId: "incident",
-});
+const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
 
 const listIncidents = proc({
   operationType: "query",

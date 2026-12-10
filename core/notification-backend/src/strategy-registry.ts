@@ -5,7 +5,7 @@ import {
   type NotificationStrategyRegistry,
 } from "@checkstack/backend-api";
 import {
-  access,
+  defineAccessRule,
   type AccessRule,
   type PluginMetadata,
 } from "@checkstack/common";
@@ -55,12 +55,7 @@ export function createNotificationStrategyRegistry(): NotificationStrategyRegist
       // owner plugin id (`{ownerPluginId}.strategy.{id}.manage`) to match the
       // id shape of every other registered rule - that prefix is also what
       // the plugin-deregistered cleanup sweeps by.
-      const strategyAccessRule = access(
-        `strategy.${strategy.id}`,
-        "manage",
-        `Use ${strategy.displayName} notification channel`,
-        { pluginId: metadata.pluginId }
-      );
+      const strategyAccessRule = defineAccessRule({ pluginId: metadata.pluginId }, { resource: `strategy.${strategy.id}`, level: "manage", description: `Use ${strategy.displayName} notification channel` });
       const accessRuleId = `${metadata.pluginId}.${strategyAccessRule.id}`;
 
       // Cast to unknown for storage - registry stores heterogeneous strategies

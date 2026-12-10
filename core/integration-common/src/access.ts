@@ -1,4 +1,4 @@
-import { accessPair } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -11,28 +11,21 @@ import { pluginMetadata } from "./plugin-metadata";
  * - `operate`: test a saved connection against the live provider.
  * - `manage`: create, change and delete connections, which carry credentials.
  */
-export const integrationAccess = accessPair(
-  "integration",
-  {
-    read: {
-      description:
-        "View integration providers and connections (secrets are never shown)",
-    },
-    operate: {
-      description: "Test a saved integration connection",
-    },
-    manage: {
-      description: "Create, change and delete integration connections",
-    },
-  },
-  { pluginId: pluginMetadata.pluginId },
-);
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const integrationAccessRules = [
-  integrationAccess.read,
-  integrationAccess.operate,
-  integrationAccess.manage,
-];
+export const integrationAccess = {
+  read: defineAccessRule(pluginMetadata, {
+    resource: "integration",
+    level: "read",
+    description:
+      "View integration providers and connections (secrets are never shown)",
+  }),
+  operate: defineAccessRule(pluginMetadata, {
+    resource: "integration",
+    level: "operate",
+    description: "Test a saved integration connection",
+  }),
+  manage: defineAccessRule(pluginMetadata, {
+    resource: "integration",
+    level: "manage",
+    description: "Create, change and delete integration connections",
+  }),
+};

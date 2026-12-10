@@ -1,8 +1,4 @@
-export {
-  maintenanceAccess,
-  maintenanceAccessRules,
-  maintenanceResourceTypes,
-} from "./access";
+export * from "./access";
 export { maintenanceCapabilities } from "./capabilities";
 export {
   maintenanceContract,

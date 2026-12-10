@@ -1,9 +1,5 @@
 export { pluginMetadata } from "./plugin-metadata";
-export {
-  secretsAccess,
-  secretsAccessRules,
-  secretsResourceTypes,
-} from "./access";
+export * from "./access";
 export { secretsCapabilities } from "./capabilities";
 export {
   MAX_ROTATE_EVERY_DAYS,

@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import {
   createGuestPrincipal,
@@ -18,8 +18,8 @@ import {
  * states exactly what these cases pin.
  */
 
-const hcRule = access("status", "read", "status", { pluginId: "healthcheck" });
-const logRule = access("stream", "read", "streams", { pluginId: "logstream" });
+const hcRule = defineAccessRule({ pluginId: "healthcheck" }, { resource: "status", level: "read", description: "status" });
+const logRule = defineAccessRule({ pluginId: "logstream" }, { resource: "stream", level: "read", description: "streams" });
 
 const d = (systemId: string, gateResourceId?: string): TriageIssueDraft => ({
   systemId,
@@ -224,7 +224,7 @@ describe("gateSources", () => {
 });
 
 describe("filterAccessibleIds (task-source authz)", () => {
-  const manageRule = access("incident", "manage", "x", { pluginId: "incident" });
+  const manageRule = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "manage", description: "x" });
   const resolver: SystemAccessResolver = {
     accessibleSystemIds: mock(
       async ({

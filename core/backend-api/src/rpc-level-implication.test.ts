@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { call, implement } from "@orpc/server";
 import { z } from "zod";
-import { access, proc, type AccessLevel } from "@checkstack/common";
+import { defineAccessRule, proc, type AccessLevel } from "@checkstack/common";
 import { autoAuthMiddleware, type RpcContext } from "./rpc";
 import { createMockRpcContext } from "./test-utils";
 
@@ -9,7 +9,7 @@ const contract = (level: AccessLevel) =>
   proc({
     userType: "authenticated",
     operationType: "query",
-    access: [access("widget", level, "Test", { pluginId: "test-plugin" })],
+    access: [defineAccessRule({ pluginId: "test-plugin" }, { resource: "widget", level: level, description: "Test" })],
   }).output(z.object({ ok: z.boolean() }));
 
 async function attempt({

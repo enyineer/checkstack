@@ -41,6 +41,7 @@ import { extractErrorMessage } from "@checkstack/common";
 // Extracted modules
 import { assertCapabilitiesOwnedBy } from "./plugin-manager/capability-registration";
 import { registerCoreServices } from "./plugin-manager/core-services";
+import { createResourceRegistrar } from "./plugin-manager/resource-registration";
 import { createExtensionPointManager } from "./plugin-manager/extension-points";
 import { loadPlugins as loadPluginsImpl } from "./plugin-manager/plugin-loader";
 import { rootLogger } from "./logger";
@@ -980,6 +981,36 @@ export class PluginManager {
       const pendingInits: { pluginId: string; init: () => Promise<void> }[] =
         [];
 
+      const registerAccessRulesFor = (accessRules: AccessRule[]) => {
+        const prefixed = accessRules.map((p) => ({
+          ...p,
+          id: `${metaPluginId}.${p.id}`,
+          pluginId: metaPluginId,
+        }));
+        this.registeredAccessRules.push(...prefixed);
+
+        // Emit access rule hook
+        eventBus.emit(coreHooks.accessRulesRegistered, {
+          pluginId: metaPluginId,
+          accessRules: prefixed,
+        });
+      };
+      const resources = createResourceRegistrar({
+        metadata: backendPlugin.metadata,
+        registerAccessRules: registerAccessRulesFor,
+        registerCapabilities: (capabilities) => {
+          assertCapabilitiesOwnedBy({
+            pluginId: metaPluginId,
+            capabilities,
+          });
+          this.registeredCapabilities.push(...capabilities);
+        },
+        getResolverRegistry: () =>
+          this.registry.get(coreServices.resourceResolverRegistry, {
+            pluginId: metaPluginId,
+          }),
+      });
+
       backendPlugin.register({
         registerInit: (args) => {
           pendingInits.push({
@@ -1003,29 +1034,21 @@ export class PluginManager {
                   getPluginSchemaName(metaPluginId),
                 );
               }
-              await args.init(resolvedDeps as never);
+              await resources.wrapInit(async () => {
+                await args.init(resolvedDeps as never);
+              })();
             },
           });
         },
-        registerAccessRules: (accessRules) => {
-          const prefixed = accessRules.map((p) => ({
-            ...p,
-            id: `${metaPluginId}.${p.id}`,
-            pluginId: metaPluginId,
-          }));
-          this.registeredAccessRules.push(...prefixed);
-
-          // Emit access rule hook
-          eventBus.emit(coreHooks.accessRulesRegistered, {
-            pluginId: metaPluginId,
-            accessRules: prefixed,
-          });
-        },
+        registerAccessRules: registerAccessRulesFor,
+        registerResource: (resource, options) =>
+          resources.registerResource(resource, options),
         registerCapabilities: (capabilities) => {
           assertCapabilitiesOwnedBy({
             pluginId: metaPluginId,
             capabilities,
           });
+          resources.noteDeclaredCapabilities(capabilities);
           this.registeredCapabilities.push(...capabilities);
         },
         registerService: (ref, impl) => {
@@ -1078,6 +1101,7 @@ export class PluginManager {
           getResourceKinds: () => this.getResourceKinds(),
         },
       });
+      resources.finalize();
 
       // 2.5. Run this plugin's Drizzle migrations into its isolated schema
       // before init, so its tables exist when the service issues its first

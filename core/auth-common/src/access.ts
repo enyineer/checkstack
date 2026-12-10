@@ -1,4 +1,4 @@
-import { access, accessPair, type AccessRule } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -14,88 +14,46 @@ export const authAccess = {
    * User management access rules.
    */
   users: {
-    read: access("users", "read", "List all users", {
-      pluginId: pluginMetadata.pluginId,
-    }),
-    manage: access(
-      "users",
-      "manage",
-      "Create, delete and manage users: assign roles and manage their sessions",
-      { pluginId: pluginMetadata.pluginId },
-    ),
+    read: defineAccessRule(pluginMetadata, { resource: "users", level: "read", description: "List all users" }),
+    manage: defineAccessRule(pluginMetadata, { resource: "users", level: "manage", description: "Create, delete and manage users: assign roles and manage their sessions" }),
   },
 
   /**
    * Role management access rules.
    */
   roles: {
-    read: access("roles", "read", "Read and list roles", {
-      pluginId: pluginMetadata.pluginId,
-    }),
-    manage: access(
-      "roles",
-      "manage",
-      "Create, update and delete roles and their access rules",
-      { pluginId: pluginMetadata.pluginId },
-    ),
+    read: defineAccessRule(pluginMetadata, { resource: "roles", level: "read", description: "Read and list roles" }),
+    manage: defineAccessRule(pluginMetadata, { resource: "roles", level: "manage", description: "Create, update and delete roles and their access rules" }),
   },
 
   /**
    * Authentication strategy management.
    */
-  strategies: access(
-    "strategies",
-    "manage",
-    "Manage authentication strategies and settings",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  strategies: defineAccessRule(pluginMetadata, { resource: "strategies", level: "manage", description: "Manage authentication strategies and settings" }),
 
   /**
    * Registration settings management.
    */
-  registration: access(
-    "registration",
-    "manage",
-    "Manage user registration settings",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  registration: defineAccessRule(pluginMetadata, { resource: "registration", level: "manage", description: "Manage user registration settings" }),
 
   /**
    * External application management.
    */
-  applications: access(
-    "applications",
-    "manage",
-    "Create, update, delete, and view external applications",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  applications: defineAccessRule(pluginMetadata, { resource: "applications", level: "manage", description: "Create, update, delete, and view external applications" }),
 
   /**
    * Team management access rules.
    */
-  teams: accessPair(
-    "teams",
-    {
-      read: { description: "View teams and team memberships" },
-      manage: {
-        description: "Create, delete, and manage all teams and resource access",
-      },
-    },
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  teams: {
+    read: defineAccessRule(pluginMetadata, {
+      resource: "teams",
+      level: "read",
+      description: "View teams and team memberships",
+    }),
+    manage: defineAccessRule(pluginMetadata, {
+      resource: "teams",
+      level: "manage",
+      description: "Create, delete, and manage all teams and resource access",
+    }),
+  },
 };
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const authAccessRules: AccessRule[] = [
-  authAccess.users.read,
-  authAccess.users.manage,
-  authAccess.roles.read,
-  authAccess.roles.manage,
-  authAccess.strategies,
-  authAccess.registration,
-  authAccess.applications,
-  authAccess.teams.read,
-  authAccess.teams.manage,
-];

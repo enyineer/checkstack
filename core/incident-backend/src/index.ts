@@ -12,10 +12,10 @@ import {
   withTriageNotify,
 } from "@checkstack/triage-backend";
 import {
-  incidentAccessRules,
   incidentCapabilities,
   incidentAccess,
-  incidentResourceTypes,
+  incidentResource,
+  incidentInternalRule,
   pluginMetadata,
   incidentContract,
   incidentRoutes,
@@ -39,7 +39,7 @@ import {
 } from "@checkstack/notification-common";
 import { IncidentService } from "./service";
 import { createRouter } from "./router";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
@@ -95,7 +95,15 @@ export default createBackendPlugin({
       .getExtensionPoint(usageMetricsExtensionPoint)
       .registerFeatureCounter({ name: "incidents_opened" }, pluginMetadata);
 
-    env.registerAccessRules(incidentAccessRules);
+    env.registerAccessRules([incidentInternalRule]);
+    // Team access inheritance: an incident follows the system(s) it is
+    // attached to. Operational: a Responder (or higher) on ANY attached
+    // system may read, acknowledge and resolve it; changing it needs the
+    // Editor role on any attached system; a system a team cannot see
+    // hides the incidents attached only to private systems.
+    const incidentRegistration = env.registerResource(incidentResource, {
+      inherits: { parent: catalogSystemResource.type, kind: "operational" },
+    });
     env.registerCapabilities(Object.values(incidentCapabilities));
     env.registerSubscriptionSpecs([
       incidentSystemSubscription,
@@ -171,7 +179,6 @@ export default createBackendPlugin({
         eventBus: coreServices.eventBus,
         cacheManager: coreServices.cacheManager,
         advisoryLock: coreServices.advisoryLock,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
       init: async ({
         logger,
@@ -182,7 +189,6 @@ export default createBackendPlugin({
         eventBus,
         cacheManager,
         advisoryLock,
-        resourceResolverRegistry,
       }) => {
         logger.debug("🔧 Initializing Incident Backend...");
 
@@ -206,52 +212,38 @@ export default createBackendPlugin({
         incidentServiceRef = service;
 
         // Resolve/search incidents by name for the Teams admin UI (team grants
-        // are stored as opaque incident.incident:<id> rows). Lets the auth
-        // backend render grants by name and power the grant picker.
-        resourceResolverRegistry.register("incident.incident", {
-          readAccessRuleId: qualifyAccessRuleId(
-            pluginMetadata,
-            incidentAccess.incident.read,
-          ),
-          resolveNames: async (ids) => {
-            if (ids.length === 0) return new Map();
-            const rows = await typedDb
-              .select({ id: schema.incidents.id, title: schema.incidents.title })
-              .from(schema.incidents)
-              .where(inArray(schema.incidents.id, ids));
-            return new Map(rows.map((r) => [r.id, r.title]));
+        // are stored as opaque incident.incident:<id> rows) and expose the
+        // incident -> system links for team access inheritance.
+        incidentRegistration.provide({
+          resolver: {
+            resolveNames: async (ids) => {
+              if (ids.length === 0) return new Map();
+              const rows = await typedDb
+                .select({ id: schema.incidents.id, title: schema.incidents.title })
+                .from(schema.incidents)
+                .where(inArray(schema.incidents.id, ids));
+              return new Map(rows.map((r) => [r.id, r.title]));
+            },
+            search: async (query, limit) => {
+              const rows = await typedDb
+                .select({ id: schema.incidents.id, title: schema.incidents.title })
+                .from(schema.incidents)
+                .where(ilike(schema.incidents.title, `%${query}%`))
+                .limit(limit);
+              return rows.map((r) => ({ id: r.id, name: r.title }));
+            },
           },
-          search: async (query, limit) => {
-            const rows = await typedDb
-              .select({ id: schema.incidents.id, title: schema.incidents.title })
-              .from(schema.incidents)
-              .where(ilike(schema.incidents.title, `%${query}%`))
-              .limit(limit);
-            return rows.map((r) => ({ id: r.id, name: r.title }));
+          links: {
+            parentsOf: ({ childIds }) => service.listSystemIdsByIncident(childIds),
+            childrenOf: ({ parentIds }) =>
+              service.listIncidentIdsBySystems(parentIds),
           },
-        });
-
-        // Team access inheritance: an incident follows the system(s) it is
-        // attached to. Operational: a Responder (or higher) on ANY attached
-        // system may read, acknowledge and resolve it; changing it needs the
-        // Editor role on any attached system; a system a team cannot see
-        // hides the incidents attached only to private systems.
-        resourceResolverRegistry.inheritance.register({
-          childType: incidentResourceTypes.incident,
-          parentType: "catalog.system",
-          kind: "operational",
-          parentsOf: ({ childIds }) => service.listSystemIdsByIncident(childIds),
-          childrenOf: ({ parentIds }) =>
-            service.listIncidentIdsBySystems(parentIds),
         });
 
         const cache = createIncidentCache({
           cacheManager,
           logger,
-          onLinksChanged: () =>
-            resourceResolverRegistry.inheritance.linksChanged({
-              childType: incidentResourceTypes.incident,
-            }),
+          onLinksChanged: () => incidentRegistration.linksChanged(),
         });
         incidentCache = cache;
         const router = createRouter({
@@ -336,7 +328,7 @@ export default createBackendPlugin({
               requiredAccessRules: [incidentAccess.incident.operate],
               // Team-scoped: a team that may create/manage incidents sees this
               // even without the global rule (see command-common filterByAccessRules).
-              manageCapability: { objectType: incidentResourceTypes.incident },
+              manageCapability: { objectType: incidentResource.type },
             },
             {
               id: "manage",
@@ -348,7 +340,7 @@ export default createBackendPlugin({
               requiredAccessRules: [incidentAccess.incident.manage],
               // Team-scoped: a team that may create/manage incidents sees this
               // even without the global rule (see command-common filterByAccessRules).
-              manageCapability: { objectType: incidentResourceTypes.incident },
+              manageCapability: { objectType: incidentResource.type },
             },
           ],
         });

@@ -1,9 +1,5 @@
 // Access rules + resource types
-export {
-  logstreamAccess,
-  logstreamAccessRules,
-  logstreamResourceTypes,
-} from "./access";
+export * from "./access";
 export { logstreamCapabilities } from "./capabilities";
 
 // Routes

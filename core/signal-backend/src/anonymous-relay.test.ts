@@ -1,10 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { shouldRelayToAnonymous } from "./anonymous-relay";
 
-const statusRule = access("healthcheck.status", "read", "View health check status", {
-  pluginId: "healthcheck",
-});
+const statusRule = defineAccessRule({ pluginId: "healthcheck" }, { resource: "healthcheck.status", level: "read", description: "View health check status" });
 
 describe("shouldRelayToAnonymous", () => {
   it("never relays a signal that declares no rule", () => {

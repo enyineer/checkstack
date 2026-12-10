@@ -4,11 +4,7 @@ export {
   parseIncidentReference,
   incidentNumberFromSearch,
 } from "./reference";
-export {
-  incidentAccess,
-  incidentAccessRules,
-  incidentResourceTypes,
-} from "./access";
+export * from "./access";
 export { incidentCapabilities } from "./capabilities";
 export {
   incidentContract,

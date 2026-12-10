@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { access } from "./access-utils";
+import { defineAccessRule } from "./access-utils";
 import {
   PRESET_ROLES,
   defineCapabilities,
@@ -11,7 +11,7 @@ import {
 } from "./capabilities";
 
 const rule = ({ pluginId, resource, level }: { pluginId: string; resource: string; level: "read" | "operate" | "manage" }) =>
-  access(resource, level, "x", { pluginId });
+  defineAccessRule({ pluginId: pluginId }, { resource: resource, level: level, description: "x" });
 
 const catalog = defineCapabilities(
   { pluginId: "catalog", title: "Catalog" },

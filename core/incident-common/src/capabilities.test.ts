@@ -6,7 +6,7 @@ import {
   presetForLevel,
 } from "@checkstack/common";
 import { catalogCapabilities } from "@checkstack/catalog-common";
-import { incidentAccessRules } from "./access";
+import { incidentInternalRule, incidentResource } from "./access";
 import { incidentCapabilities } from "./capabilities";
 
 const all = [...Object.values(catalogCapabilities), ...Object.values(incidentCapabilities)];
@@ -18,7 +18,7 @@ describe("incident capabilities", () => {
 
   test("every access rule is claimed by exactly one capability", () => {
     const claimed = Object.values(incidentCapabilities).flatMap((c) => c.ruleIds);
-    const declared = incidentAccessRules.map((rule) =>
+    const declared = [...incidentResource.allRules, incidentInternalRule].map((rule) =>
       qualifyAccessRuleId({ pluginId: "incident" }, rule),
     );
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());

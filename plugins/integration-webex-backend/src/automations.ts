@@ -15,7 +15,7 @@ import {
 } from "@checkstack/automation-backend";
 import { connectionStoreRef } from "@checkstack/integration-backend";
 import {
-  access,
+  defineAccessRule,
   extractErrorMessage,
   qualifyAccessRuleId,
 } from "@checkstack/common";
@@ -32,12 +32,7 @@ import {
  * automation. Enforced by the dispatch engine before the action runs.
  */
 export const webexAccess = {
-  postMessage: access(
-    "post_message",
-    "manage",
-    "Post Webex messages from an automation",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  postMessage: defineAccessRule(pluginMetadata, { resource: "post_message", level: "manage", description: "Post Webex messages from an automation" }),
 };
 export const webexAccessRules = Object.values(webexAccess);
 

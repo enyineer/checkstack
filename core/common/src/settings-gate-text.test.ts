@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { access, accessPair, resourceType } from "./access-utils";
+import { defineAccessRule, accessPair, resourceType } from "./access-utils";
 import type { InstanceAccessConfig } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import {
@@ -136,7 +136,7 @@ describe("describeAccessRuleAction", () => {
 
 describe("describeWhoCanChange wording", () => {
   const rule = (resource: string, level: "read" | "operate" | "manage") =>
-    access(resource, level, resource, { pluginId: "auth" });
+    defineAccessRule({ pluginId: "auth" }, { resource: resource, level: level, description: resource });
 
   it("groups several nouns under one verb", () => {
     expect(
