@@ -3,7 +3,6 @@ import { Toggle, Label, LoadingSpinner } from "@checkstack/ui";
 import { PlusSquare, AlertCircle } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
-import { useToast, toastError } from "@checkstack/ui";
 
 export interface TeamCreateGrantsEditorProps {
   /** The team whose create-capability grants are being managed. */
@@ -30,7 +29,6 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
   canManage,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   // Resource type whose toggle currently has an in-flight mutation, so we can
   // disable just that row and prevent flip-flop double-clicks.
   const [pendingType, setPendingType] = useState<string | null>(null);
@@ -48,7 +46,7 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
 
   const onSettled = () => setPendingType(null);
   const setGrantMutation = authClient.setCreateGrant.useMutation({
-    onError: (e) => toastError(toast, "Failed to update grants", e),
+    toast: { fail: "Failed to update grants" },
     onSettled,
   });
 

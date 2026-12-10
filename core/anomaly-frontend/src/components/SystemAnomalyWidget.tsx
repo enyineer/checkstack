@@ -20,7 +20,6 @@ import {
   CardContent,
   Button,
   cn,
-  useToast,
 } from "@checkstack/ui";
 import {
   Activity,
@@ -245,7 +244,6 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
 }) => {
   const anomalyClient = usePluginClient(AnomalyApi);
   const catalogClient = usePluginClient(CatalogApi);
-  const toast = useToast();
   const accessApi = useApi(accessApiRef);
   // Muting notifications is a per-user preference (contract: userType "user"):
   // anyone who may see this system's anomalies may mute them for themselves,
@@ -281,7 +279,7 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
       { staleTime: 30_000 },
     );
 
-  const { data: mutes = [], refetch: refetchMutes } =
+  const { data: mutes = [] } =
     anomalyClient.listAnomalyNotificationMutes.useQuery(
       { systemId: system.id },
       { staleTime: 30_000 },
@@ -307,21 +305,11 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
   const isSystemMuted = mutedFields.has("");
 
   const muteMutation = anomalyClient.muteAnomalyNotification.useMutation({
-    onSuccess: () => {
-      void refetchMutes();
-    },
-    onError: () => {
-      toast.error("Failed to mute notifications");
-    },
+    toast: { fail: "Failed to mute notifications" },
   });
 
   const unmuteMutation = anomalyClient.unmuteAnomalyNotification.useMutation({
-    onSuccess: () => {
-      void refetchMutes();
-    },
-    onError: () => {
-      toast.error("Failed to unmute notifications");
-    },
+    toast: { fail: "Failed to unmute notifications" },
   });
 
   const handleToggleMute = (fieldPath: string, currentlyMuted: boolean) => {
@@ -336,9 +324,7 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
   // the anomaly plugin's own queries on success, so the active list (which
   // defaults to the "active" suppression filter) refetches without the row.
   const suppressMutation = anomalyClient.suppressAnomaly.useMutation({
-    onError: () => {
-      toast.error("Failed to suppress anomaly");
-    },
+    toast: { fail: "Failed to suppress anomaly" },
   });
 
   const handleSuppress = (anomalyId: string) => {

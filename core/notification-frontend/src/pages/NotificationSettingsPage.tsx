@@ -4,7 +4,6 @@ import {
   SettingsPageLayout,
   SettingsSection,
   useToast,
-  toastError,
   toastSuccess,
 } from "@checkstack/ui";
 import {
@@ -66,42 +65,37 @@ function UserChannelsSection() {
   const {
     data: userChannels = [],
     isLoading: channelsLoading,
-    refetch: refetchChannels,
   } = notificationClient.getUserDeliveryChannels.useQuery({});
 
   const setUserPreferenceMutation =
     notificationClient.setUserDeliveryPreference.useMutation({
+      toast: { ok: "Updated notification channel", fail: "Failed to update preference" },
       onSuccess: () => {
-        toastSuccess(toast, "Updated notification channel");
-        void refetchChannels();
         setChannelSaving(undefined);
       },
-      onError: (error) => {
-        toastError(toast, "Failed to update preference", error);
+      onError: () => {
         setChannelSaving(undefined);
       },
     });
 
   const unlinkChannelMutation =
     notificationClient.unlinkDeliveryChannel.useMutation({
+      toast: { ok: "Disconnected notification channel", fail: "Failed to disconnect" },
       onSuccess: () => {
-        toastSuccess(toast, "Disconnected notification channel");
-        void refetchChannels();
         setChannelSaving(undefined);
       },
-      onError: (error) => {
-        toastError(toast, "Failed to disconnect", error);
+      onError: () => {
         setChannelSaving(undefined);
       },
     });
 
   const getOAuthUrlMutation =
     notificationClient.getDeliveryOAuthUrl.useMutation({
+      toast: { fail: "Failed to start OAuth flow" },
       onSuccess: (data) => {
         globalThis.location.href = data.authUrl;
       },
-      onError: (error) => {
-        toastError(toast, "Failed to start OAuth flow", error);
+      onError: () => {
         setChannelConnecting(undefined);
       },
     });

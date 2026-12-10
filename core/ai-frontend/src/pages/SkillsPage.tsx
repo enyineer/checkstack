@@ -32,12 +32,11 @@ import {
   DialogDescription,
   DialogFooter,
   LoadingSpinner,
-  QueryErrorState,
   EmptyState,
-  ConfirmationModal,
+  useConfirm,
   useToast,
-  toastError,
   cn,
+  QueryBoundary,
 } from "@checkstack/ui";
 
 const TARGETS: { value: AiSkillTarget; label: string }[] = [
@@ -89,32 +88,35 @@ const SkillsContent: React.FC = () => {
 
   const [form, setForm] = React.useState<SkillFormState | undefined>();
   const [editingId, setEditingId] = React.useState<string | undefined>();
-  const [pendingDelete, setPendingDelete] = React.useState<AiSkill | undefined>();
+  const confirm = useConfirm();
   // The skill whose full details (prompts, output fields) are open in a modal.
   const [viewing, setViewing] = React.useState<AiSkill | undefined>();
 
   const createMutation = client.createSkill.useMutation({
+    toast: { ok: "Skill created", fail: "Failed to create skill" },
     onSuccess: () => {
-      toast.success("Skill created");
       setForm(undefined);
     },
-    onError: (e) => toastError(toast, "Failed to create skill", e),
   });
   const updateMutation = client.updateSkill.useMutation({
+    toast: { ok: "Skill updated", fail: "Failed to update skill" },
     onSuccess: () => {
-      toast.success("Skill updated");
       setForm(undefined);
       setEditingId(undefined);
     },
-    onError: (e) => toastError(toast, "Failed to update skill", e),
   });
   const deleteMutation = client.deleteSkill.useMutation({
-    onSuccess: () => {
-      toast.success("Skill deleted");
-      setPendingDelete(undefined);
-    },
-    onError: (e) => toastError(toast, "Failed to delete skill", e),
+    toast: { ok: "Skill deleted", fail: "Failed to delete skill" },
   });
+  const requestDelete = async (skill: AiSkill) => {
+    const confirmed = await confirm({
+      title: "Delete skill",
+      description: `Delete "${skill.name}"? This cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: skill.id });
+  };
 
   const startCreate = () => {
     setEditingId(undefined);
@@ -257,20 +259,19 @@ const SkillsContent: React.FC = () => {
           </Card>
         )}
 
-        {query.isLoading ? (
-          <div className="p-6">
+        <QueryBoundary
+          query={query}
+          loading={<div className="p-6">
             <LoadingSpinner />
-          </div>
-        ) : query.isError ? (
-          <QueryErrorState error={query.error} onRetry={() => query.refetch()} />
-        ) : skills.length === 0 ? (
-          <EmptyState
+          </div>}
+          empty={<EmptyState
             icon={<Lightbulb className="h-8 w-8 text-muted-foreground" />}
             title="No skills yet"
             description="Publish a reusable prompt so you and your teammates can start from it in chat or the AI Analyze action."
-          />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          />}
+          isEmpty={() => skills.length === 0}
+        >
+          {() => (<div className="grid gap-3 sm:grid-cols-2">
             {skills.map((skill) => {
               const builtin = skill.source === "builtin";
               return (
@@ -317,8 +318,8 @@ const SkillsContent: React.FC = () => {
                 </div>
               );
             })}
-          </div>
-        )}
+          </div>)}
+        </QueryBoundary>
       </div>
 
       {/* Skill details: full prompts + output fields. Edit/Delete (user skills)
@@ -407,7 +408,7 @@ const SkillsContent: React.FC = () => {
                   <Button
                     variant="destructive"
                     onClick={() => {
-                      setPendingDelete(viewing);
+                      void requestDelete(viewing);
                       setViewing(undefined);
                     }}
                   >
@@ -420,19 +421,6 @@ const SkillsContent: React.FC = () => {
           )}
         </DialogContent>
       </Dialog>
-
-      <ConfirmationModal
-        isOpen={Boolean(pendingDelete)}
-        onClose={() => setPendingDelete(undefined)}
-        title="Delete skill"
-        message={`Delete "${pendingDelete?.name}"? This cannot be undone.`}
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-        onConfirm={() => {
-          if (pendingDelete) deleteMutation.mutate({ id: pendingDelete.id });
-        }}
-      />
     </PageLayout>
   );
 };

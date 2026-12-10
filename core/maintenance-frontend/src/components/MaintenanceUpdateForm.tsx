@@ -19,7 +19,6 @@ import {
   DateTimePicker,
   useToast,
   Spinner,
-  toastError,
 } from "@checkstack/ui";
 import { presentMaintenanceStatus } from "../utils/badges";
 import { MAINTENANCE_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
@@ -75,25 +74,19 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   const isEditing = Boolean(editing);
 
   const addUpdateMutation = maintenanceClient.addUpdate.useMutation({
+    toast: { ok: "Update posted", fail: "Failed to post update" },
     onSuccess: () => {
-      toast.success("Update posted");
       setMessage("");
       setStatusChange("");
       setVisibility("public");
       onSuccess();
     },
-    onError: (error) => {
-      toastError(toast, "Failed to post update", error);
-    },
   });
 
   const editUpdateMutation = maintenanceClient.editUpdate.useMutation({
+    toast: { ok: "Update saved", fail: "Failed to save update" },
     onSuccess: () => {
-      toast.success("Update saved");
       onSuccess();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to save update", error);
     },
   });
 

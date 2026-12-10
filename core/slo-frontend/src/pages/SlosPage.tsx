@@ -19,23 +19,20 @@ import { APP_DOC_SLUGS, docsPath, resolveRoute } from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
   Button,
-  ConfirmationModal,
+  useConfirm,
   DataTable,
   EmptyState,
   ListEmptyState,
   LoadingSpinner,
   PageLayout,
-  QueryErrorState,
   RowAction,
   RowActions,
   SloScale,
   StatusGlyph,
   type DataTableColumn,
-  toastError,
-  toastSuccess,
-  useToast,
   HIDDEN_SYSTEM_LABEL,
   resolveSystemLabel,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { Edit2, Plus, Trash2 } from "lucide-react";
 import { SloEditor } from "../components/SloEditor";
@@ -66,7 +63,6 @@ const SlosPageContent: React.FC = () => {
   const sloClient = usePluginClient(SloApi);
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const systemFilter = systemFilterFromSearch({ searchParams });
 
@@ -109,7 +105,7 @@ const SlosPageContent: React.FC = () => {
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<SloObjective | undefined>();
-  const [deleteId, setDeleteId] = useState<string | undefined>();
+  const confirm = useConfirm();
 
   // ?action=create (command palette, old /slos/config links).
   useEffect(() => {
@@ -123,12 +119,18 @@ const SlosPageContent: React.FC = () => {
   }, [searchParams, canCreate, setSearchParams]);
 
   const deleteMutation = sloClient.deleteObjective.useMutation({
-    onSuccess: () => {
-      toastSuccess(toast, "SLO deleted");
-      setDeleteId(undefined);
-    },
-    onError: (error) => toastError(toast, "Failed to delete SLO", error),
+    toast: { ok: "SLO deleted", fail: "Failed to delete SLO" },
   });
+  const requestDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete SLO",
+      description:
+        "Delete this SLO? Its downtime events and daily snapshots are deleted too. This cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
+  };
 
   const openCreate = () => {
     setEditing(undefined);
@@ -150,7 +152,7 @@ const SlosPageContent: React.FC = () => {
           icon={Trash2}
           label={`Delete SLO for ${row.systemName}`}
           tone="destructive"
-          onClick={() => setDeleteId(row.objective.id)}
+          onClick={() => void requestDelete(row.objective.id)}
         />
       </RowActions>
     ) : null;
@@ -290,17 +292,16 @@ const SlosPageContent: React.FC = () => {
           </Button>
         </div>
       )}
-      {loading ? (
-        <div className="flex justify-center p-12">
-          <LoadingSpinner />
-        </div>
-      ) : objectivesQuery.isError ? (
-        <QueryErrorState
-          error={objectivesQuery.error}
-          onRetry={() => void objectivesQuery.refetch()}
-          resource="SLOs"
-        />
-      ) : (
+      <QueryBoundary
+        query={{ ...objectivesQuery, isLoading: loading }}
+        resource="SLOs"
+        loading={
+          <div className="flex justify-center p-12">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        {() => (
         <DataTable
           data={rows}
           columns={columns}
@@ -349,7 +350,8 @@ const SlosPageContent: React.FC = () => {
             </div>
           )}
         />
-      )}
+        )}
+      </QueryBoundary>
 
       {objectives.length > 0 && <MilestoneFeed />}
 
@@ -359,18 +361,6 @@ const SlosPageContent: React.FC = () => {
         objective={editing}
         systems={systems}
         onSave={() => setEditorOpen(false)}
-      />
-      <ConfirmationModal
-        isOpen={deleteId !== undefined}
-        onClose={() => setDeleteId(undefined)}
-        title="Delete SLO"
-        message="Delete this SLO? Its downtime events and daily snapshots are deleted too. This cannot be undone."
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={() => {
-          if (deleteId) deleteMutation.mutate({ id: deleteId });
-        }}
-        isLoading={deleteMutation.isPending}
       />
     </PageLayout>
   );

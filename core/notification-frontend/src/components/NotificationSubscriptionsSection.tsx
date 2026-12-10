@@ -2,9 +2,6 @@ import {
   Button,
   LoadingSpinner,
   SettingsSection,
-  useToast,
-  toastError,
-  toastSuccess,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import type { EnrichedSubscription } from "@checkstack/notification-common";
@@ -20,7 +17,6 @@ import { TipBanner } from "@checkstack/tips-frontend";
  */
 export const NotificationSubscriptionsSection = () => {
   const notificationClient = usePluginClient(NotificationApi);
-  const toast = useToast();
 
   // Query: Subscriptions
   const { data: subscriptions = [], isLoading: subsLoading } =
@@ -29,12 +25,7 @@ export const NotificationSubscriptionsSection = () => {
   // Mutation: unsubscribe. The oRPC mutation already invalidates the owning
   // plugin's queries on success, so no manual refetch is needed here.
   const unsubscribeMutation = notificationClient.unsubscribe.useMutation({
-    onSuccess: () => {
-      toastSuccess(toast, "Unsubscribed successfully");
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to unsubscribe", error);
-    },
+    toast: { ok: "Unsubscribed successfully", fail: "Failed to unsubscribe" },
   });
 
   const handleUnsubscribe = (groupId: string) => {

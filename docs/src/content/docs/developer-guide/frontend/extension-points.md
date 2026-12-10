@@ -1081,7 +1081,7 @@ The system page is built from slots defined in `@checkstack/catalog-common` (`sy
 
 | Slot | Purpose |
 | --- | --- |
-| `SystemTabsSlot` | A tab on the system page. `owned` tabs manage their own state via `useTabState`; `container` tabs host `SystemTabSectionsSlot` sections. |
+| `SystemTabsSlot` | A tab on the system page. `owned` tabs declare one state query (use `defineSystemTab`); `container` tabs host `SystemTabSectionsSlot` sections. |
 | `SystemTabSectionsSlot` | A section inside a container tab. |
 | `SystemOverviewCardsSlot` | A card on the overview tab. |
 | `SystemActionsSlot` | An action in the system header. |
@@ -1090,7 +1090,7 @@ The system page is built from slots defined in `@checkstack/catalog-common` (`sy
 
 ```ts
 import { extensionScope } from "@checkstack/frontend-api";
-import { SystemActionsSlot, SystemTabsSlot } from "@checkstack/catalog-common";
+import { SystemActionsSlot, defineSystemTab } from "@checkstack/catalog-common";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -1100,34 +1100,43 @@ const addDataAction = ext.metadata(SystemActionsSlot, {
   metadata: { placement: "menu", priority: 10, useAction: useAddDataAction },
 });
 
-ext.slot(SystemTabsSlot, {
-  id: "system-tab",
-  metadata: {
-    id: "my-data",
-    label: "My data",
-    order: 65,
-    // At most ONE per-system query; drives the badge and empty state.
-    useTabState: useMyDataTabState,
-    // Optional: shown to managers while the tab is empty. `action` is the
-    // SystemActionsSlot extension used as the call to action: a reference, so a
-    // typo is a type error. Contribute the same value in `extensions`.
-    configurable: true,
-    emptyState: {
-      title: "No data yet",
-      description: "What this tab shows once there is something.",
-      action: addDataAction,
-    },
+defineSystemTab({
+  scope: ext,
+  extensionId: "system-tab",
+  id: "my-data",
+  label: "My data",
+  order: 65,
+  // ONE per-system query, named by procedure: the input and the data are typed
+  // from the contract, and the tab's read access is DERIVED from that
+  // procedure's access rule. Drives the badge and the empty state.
+  source: {
+    api: MyDataApi,
+    procedure: "listMyData",
+    input: ({ systemId }) => ({ systemId }),
+    // `visible` defaults to `count > 0`; `loading` is the initial load.
+    state: ({ data }) => ({ count: data?.items.length ?? 0 }),
+  },
+  // Optional: shown to managers while the tab is empty. `action` is the
+  // SystemActionsSlot extension used as the call to action: a reference, so a
+  // typo is a type error. Contribute the same value in `extensions`.
+  configurable: true,
+  emptyState: {
+    title: "No data yet",
+    description: "What this tab shows once there is something.",
+    action: addDataAction,
   },
   load: () =>
     import("./MyDataTab").then((m) => ({ default: m.MyDataTab })),
 });
 ```
 
+`defineSystemTabSection` is the same for a section of a container tab (`tabId`, `order`, `title` instead of the tab fields). A read that is not one plain query (a paginated list) passes `source: { access, useData, state }` instead: `access` is the contract procedure the data comes from (the read gate is still derived from it) and `useData(input)` is a hook returning `{ data, isLoading }`. The hub gates the tab with that derived rule, and the generated state hook never queries for an empty system id.
+
 Tab ids match `/^[a-z][a-z0-9-]{1,31}$/` (`isValidSystemTabId`); order tabs with `orderSystemTabs` and hide unavailable ones with `isSystemTabVisible`. The data behind the overview comes from the [system hub](/checkstack/developer-guide/backend/system-hub/).
 
 How the page (`SystemHubPage` in `catalog-frontend`) uses the slots:
 
-- **Tab bar.** Each tab's `useTabState` (and each section's `useSectionState`) runs in its own probe component. A tab shows when it, or any of its sections, reports `visible: true`, or when the caller manages the system and the tab is `configurable`. Counts are summed; `problemCount` renders red. The bar stays on skeleton chips until every probe has settled (bounded by a short grace period), so tabs do not pop in one by one. An unknown or hidden tab in the URL redirects (replace) to Overview.
+- **Tab bar.** Each tab's generated state hook (and each section's) runs in its own probe component. A tab shows when it, or any of its sections, reports `visible: true`, or when the caller manages the system and the tab is `configurable`. Counts are summed; `problemCount` renders red. The bar stays on skeleton chips until every probe has settled (bounded by a short grace period), so tabs do not pop in one by one. An unknown or hidden tab in the URL redirects (replace) to Overview.
 - **Empty configurable tabs.** A `configurable` tab that settled empty (its own state and every section) is, for a manager, replaced by a shared "add the first X" empty state when its metadata declares `emptyState`, so no tab renders blank. The call to action is borrowed from a `SystemActionsSlot` extension the tab references (`emptyState.action`), so its label, target and access gate come from the action's own `useProcedureAccess` check and cannot drift. With no visible action the text renders alone. A tab whose body already has a proper empty state (Incidents) omits `emptyState`. A tab link that carries a tab intent (`?action=...`) skips the empty state so the target tab can open its form directly; the Dependencies tab uses this for "Add dependency".
 - **Deep links into a tab.** `?kind=<title>` scrolls to and focuses the section whose `title` matches (case-insensitive), e.g. `/systems/<id>/incidents?kind=maintenance` lands on the Maintenance section.
 - **Automations tab.** `automation-frontend` contributes the Automations tab (`SystemTabIds.automations`): the automations that acted on the system, newest first, each with its latest runs linking to the run page. It is not `configurable`, so it only shows when there is something to see.

@@ -15,7 +15,6 @@ import {
   Input,
   Label,
   useToast,
-  toastError,
 } from "@checkstack/ui";
 import { Copy, AlertTriangle, RefreshCw } from "lucide-react";
 
@@ -49,16 +48,13 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
   }, [satellite]);
 
   const rotateMutation = satelliteClient.rotateSatelliteToken.useMutation({
+    toast: { ok: "Satellite token rotated", fail: "Failed to rotate token" },
     onSuccess: (data) => {
       setCredentials({
         clientId: data.satellite.id,
         token: data.token,
       });
-      toast.success("Satellite token rotated");
       onRotated();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to rotate token", error);
     },
   });
 

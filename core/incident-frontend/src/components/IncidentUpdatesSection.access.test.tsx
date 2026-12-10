@@ -1,9 +1,9 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
-import { render } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
 import {
   incidentAccess,
   type IncidentUpdate,
@@ -44,13 +44,15 @@ const update = (createdBy: string): IncidentUpdate => ({
 function renderSection({ updates }: { updates: IncidentUpdate[] }) {
   return render(
     <ToastProvider>
+<ConfirmProvider>
       <IncidentUpdatesSection
         incidentId="inc-1"
         currentStatus="investigating"
         updates={updates}
         onChanged={() => {}}
       />
-    </ToastProvider>,
+    </ConfirmProvider>
+</ToastProvider>,
   );
 }
 
@@ -93,5 +95,43 @@ describe("IncidentUpdatesSection: respond (operate) vs manage controls", () => {
     const { queryByLabelText } = renderSection({ updates: [update("someone")] });
     expect(queryByLabelText("Edit update")).not.toBeNull();
     expect(queryByLabelText("Delete update")).not.toBeNull();
+  });
+});
+
+describe("IncidentUpdatesSection: deleting an update asks for confirmation", () => {
+  beforeEach(() => {
+    harness.reset();
+    harness.setApi("auth.api", {
+      useSession: () => ({ data: { user: { id: "me" } } }),
+    });
+    harness.hold([MANAGE]);
+  });
+
+  it("deletes the update only after the user confirms", async () => {
+    const { getByLabelText, findByRole } = renderSection({
+      updates: [update("someone")],
+    });
+    fireEvent.click(getByLabelText("Delete update"));
+    expect(harness.calls).toHaveLength(0);
+    fireEvent.click(await findByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(harness.calls).toEqual([
+        {
+          pluginId: "incident",
+          procedure: "deleteUpdate",
+          input: { id: "u1", incidentId: "inc-1" },
+        },
+      ]),
+    );
+  });
+
+  it("keeps the update when the user cancels", async () => {
+    const { getByLabelText, findByRole, queryByRole } = renderSection({
+      updates: [update("someone")],
+    });
+    fireEvent.click(getByLabelText("Delete update"));
+    fireEvent.click(await findByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(queryByRole("button", { name: "Delete" })).toBeNull());
+    expect(harness.calls).toHaveLength(0);
   });
 });

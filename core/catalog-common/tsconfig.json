@@ -20,6 +20,9 @@
       "path": "../signal-common"
     },
     {
+      "path": "../test-utils-frontend"
+    },
+    {
       "path": "../tips-common"
     },
     {

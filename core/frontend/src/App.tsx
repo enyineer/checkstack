@@ -57,6 +57,7 @@ import {
   AccessDenied,
   NotFound,
   ToastProvider,
+  ConfirmProvider,
   PerformanceProvider,
   ThemeProvider,
   DensityProvider,
@@ -754,7 +755,10 @@ function AppWithApis() {
                   {/* A changed display time zone remounts the app content so every
                       timestamp re-renders in the new zone. */}
                   <TimeZoneBoundary>
-                    <AppContent />
+                    {/* The one confirmation dialog behind `useConfirm()`. */}
+                    <ConfirmProvider>
+                      <AppContent />
+                    </ConfirmProvider>
                   </TimeZoneBoundary>
                 </PerformanceProvider>
               </ToastProvider>

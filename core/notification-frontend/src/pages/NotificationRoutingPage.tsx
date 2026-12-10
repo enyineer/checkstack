@@ -4,9 +4,6 @@ import {
   SettingsForm,
   SettingsPageLayout,
   SettingsSection,
-  useToast,
-  toastError,
-  toastSuccess,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -43,18 +40,16 @@ export const NotificationRoutingPage = () => {
 
 function DeliveryChannelsSection() {
   const notificationClient = usePluginClient(NotificationApi);
-  const toast = useToast();
   const [saving, setSaving] = useState<string | undefined>();
   const { data: strategies = [], isLoading } =
     notificationClient.getDeliveryStrategies.useQuery({});
   const updateStrategy = notificationClient.updateDeliveryStrategy.useMutation(
     {
+      toast: { ok: "Updated delivery channel", fail: "Failed to update channel" },
       onSuccess: () => {
-        toastSuccess(toast, "Updated delivery channel");
         setSaving(undefined);
       },
-      onError: (error) => {
-        toastError(toast, "Failed to update channel", error);
+      onError: () => {
         setSaving(undefined);
       },
     },
@@ -100,15 +95,13 @@ function DeliveryChannelsSection() {
 
 function RetentionSection() {
   const notificationClient = usePluginClient(NotificationApi);
-  const toast = useToast();
   // gcTime: 0 so a warm cache cannot race the one-shot seed in the form.
   const { data: fetched } = notificationClient.getRetentionSettings.useQuery(
     {},
     { gcTime: 0 },
   );
   const save = notificationClient.setRetentionSettings.useMutation({
-    onSuccess: () => toastSuccess(toast, "Retention saved"),
-    onError: (error) => toastError(toast, "Failed to save retention", error),
+    toast: { ok: "Retention saved", fail: "Failed to save retention" },
   });
 
   return (

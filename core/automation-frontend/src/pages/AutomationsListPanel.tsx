@@ -35,16 +35,14 @@ import {
   RowActions,
   RowAction,
   LoadingSpinner,
-  QueryErrorState,
-  ConfirmationModal,
+  useConfirm,
   Accordion,
   AccordionItem,
   AccordionTrigger,
   AccordionContent,
-  useToast,
-  toastError,
   cn,
   Button,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
@@ -106,7 +104,6 @@ const AutomationListContent: React.FC = () => {
   const names = useRunNames();
   const accessApi = useApi(accessApiRef);
   const queryClient = useQueryClient();
-  const toast = useToast();
   const navigate = useNavigate();
 
   // Create/page gate: whether the user may create a new automation at all
@@ -133,7 +130,7 @@ const AutomationListContent: React.FC = () => {
     systemFilter === undefined
       ? undefined
       : systemFilterLabelFromSearch({ searchParams, systemId: systemFilter });
-  const [deleteId, setDeleteId] = React.useState<string | undefined>();
+  const confirm = useConfirm();
 
   // The loader input depends on the status filter, so the cache key changes
   // when the filter changes. Build the input once and derive the exact oRPC
@@ -174,6 +171,7 @@ const AutomationListContent: React.FC = () => {
   const toggleMutation = client.toggleAutomation.useMutation<{
     previous: AutomationsQueryData | undefined;
   }>({
+    toast: { fail: "Failed to toggle automation" },
     onMutate: async ({ id, enabled }) => {
       await queryClient.cancelQueries({ queryKey: automationsQueryKey });
       const previous =
@@ -190,11 +188,10 @@ const AutomationListContent: React.FC = () => {
       }
       return { previous };
     },
-    onError: (error, _vars, ctx) => {
+    onError: (_error, _vars, ctx) => {
       if (ctx?.previous) {
         queryClient.setQueryData(automationsQueryKey, ctx.previous);
       }
-      toastError(toast, "Failed to toggle automation", error);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: automationsQueryKey });
@@ -206,12 +203,18 @@ const AutomationListContent: React.FC = () => {
   // id to fuse onto (the array-gated exception the rule documents).
   // eslint-disable-next-line checkstack/prefer-gated-mutation -- per-row, gated via useResourceAccess().canAccess(id)
   const deleteMutation = client.deleteAutomation.useMutation({
-    onSuccess: () => {
-      toast.success("Automation deleted");
-      setDeleteId(undefined);
-    },
-    onError: (error) => toastError(toast, "Failed to delete automation", error),
+    toast: { ok: "Automation deleted", fail: "Failed to delete automation" },
   });
+  const requestDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete automation?",
+      description:
+        "This will stop the automation from triggering. Existing run history is preserved.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
+  };
 
   const items = query.data?.items;
   const automations = React.useMemo(() => items ?? [], [items]);
@@ -384,7 +387,7 @@ const AutomationListContent: React.FC = () => {
                 icon={Trash2}
                 label="Delete automation"
                 tone="destructive"
-                onClick={() => setDeleteId(automation.id)}
+                onClick={() => void requestDelete(automation.id)}
               />
             )}
           </RowActions>
@@ -498,7 +501,7 @@ const AutomationListContent: React.FC = () => {
               icon={Trash2}
               label="Delete automation"
               tone="destructive"
-              onClick={() => setDeleteId(automation.id)}
+              onClick={() => void requestDelete(automation.id)}
             />
           )}
         </RowActions>
@@ -545,22 +548,18 @@ const AutomationListContent: React.FC = () => {
           </div>
         )}
         <CardContent className="p-0">
-          {query.isLoading ? (
-            <div className="p-6">
+          <QueryBoundary
+            query={query}
+            loading={<div className="p-6">
               <LoadingSpinner />
-            </div>
-          ) : query.isError ? (
-            <QueryErrorState
-              error={query.error}
-              onRetry={() => query.refetch()}
-            />
-          ) : isEmpty ? (
-            <AutomationsEmptyState
+            </div>}
+            empty={<AutomationsEmptyState
               systemFilter={Boolean(systemFilter)}
               canCreate={canCreate}
-            />
-          ) : (
-            <Accordion
+            />}
+            isEmpty={() => isEmpty}
+          >
+            {() => (<Accordion
               // Re-key on the group set so newly-appearing sections (after a
               // status-filter change) start expanded rather than collapsed.
               key={allGroupKeys.join("|")}
@@ -616,25 +615,10 @@ const AutomationListContent: React.FC = () => {
                   </AccordionContent>
                 </AccordionItem>
               ))}
-            </Accordion>
-          )}
+            </Accordion>)}
+          </QueryBoundary>
         </CardContent>
       </Card>
-
-      <ConfirmationModal
-        isOpen={deleteId !== undefined}
-        onClose={() => setDeleteId(undefined)}
-        title="Delete automation?"
-        message="This will stop the automation from triggering. Existing run history is preserved."
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-        onConfirm={() => {
-          if (deleteId !== undefined) {
-            deleteMutation.mutate({ id: deleteId });
-          }
-        }}
-      />
     </>
   );
 };

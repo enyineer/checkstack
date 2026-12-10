@@ -7,10 +7,7 @@ import {
   AlertIcon,
   AlertContent,
   Badge,
-  ConfirmationModal,
-  useToast,
-  toastError,
-  toastSuccess,
+  useConfirm,
   formatBytes,
 } from "@checkstack/ui";
 import {
@@ -33,52 +30,57 @@ import { SourceForm } from "../components/SourceForm";
 const InstallPluginPageContent: React.FC = () => {
   const client = usePluginClient(PluginManagerApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const navigate = useNavigate();
   const { allowed, loading: accessLoading } = accessApi.useAccess(
     pluginManagerAccess.manage,
   );
 
-  const [pendingSource, setPendingSource] = useState<PluginSource | undefined>();
-  const [preview, setPreview] = useState<InstallPreview | undefined>();
+  const confirm = useConfirm();
   const [previewError, setPreviewError] = useState<string | undefined>();
-  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const installMutation = client.install.useMutation({
+    toast: { ok: ({ installedPackages }) => `Installed ${installedPackages.length} package${
+          installedPackages.length === 1 ? "" : "s"
+        }`, fail: "Failed to install plugin" },
+    onSuccess: () => {
+      navigate(resolveRoute(pluginManagerRoutes.routes.installed));
+    },
+  });
+
+  /** Show the preview and install only once the operator types the name. */
+  const confirmInstall = async ({
+    source,
+    preview,
+  }: {
+    source: PluginSource;
+    preview: InstallPreview;
+  }) => {
+    const blockable = preview.compatibilityIssues.length > 0;
+    const confirmed = await confirm({
+      title: `Install ${preview.primary.name}@${preview.primary.version}`,
+      description: <InstallDescription preview={preview} />,
+      confirmPhrase: preview.primary.name,
+      confirmLabel: blockable ? "Compatibility issues - fix first" : "Install",
+      variant: "warning",
+    });
+    if (confirmed) {
+      installMutation.mutate({ source, confirm: preview.primary.name });
+    }
+  };
 
   const previewMutation = client.previewInstall.useMutation({
-    onSuccess: (result) => {
-      setPreview(result);
+    onSuccess: (result, { source }) => {
       setPreviewError(undefined);
-      setConfirmOpen(true);
+      void confirmInstall({ source, preview: result });
     },
     onError: (error) => {
-      setPreview(undefined);
       setPreviewError(extractErrorMessage(error, "Preview failed"));
     },
   });
 
-  const installMutation = client.install.useMutation({
-    onSuccess: ({ installedPackages }) => {
-      toastSuccess(
-        toast,
-        `Installed ${installedPackages.length} package${
-          installedPackages.length === 1 ? "" : "s"
-        }`,
-      );
-      setConfirmOpen(false);
-      setPreview(undefined);
-      setPendingSource(undefined);
-      navigate(resolveRoute(pluginManagerRoutes.routes.installed));
-    },
-    onError: (error) => toastError(toast, "Failed to install plugin", error),
-  });
-
   const handleSourceSubmit = (source: PluginSource) => {
-    setPendingSource(source);
     previewMutation.mutate({ source });
   };
-
-  const compatibilityIssues = preview?.compatibilityIssues ?? [];
-  const blockable = compatibilityIssues.length > 0;
 
   return (
     <SettingsPageLayout
@@ -108,39 +110,13 @@ const InstallPluginPageContent: React.FC = () => {
         <div>
           <SourceForm
             onSubmit={handleSourceSubmit}
-            isLoading={previewMutation.isPending}
+            isLoading={previewMutation.isPending || installMutation.isPending}
           />
           {previewError ? (
             <p className="text-destructive text-sm mt-3">{previewError}</p>
           ) : undefined}
         </div>
       </SettingsSection>
-
-      <ConfirmationModal
-        isOpen={confirmOpen && !!preview}
-        onClose={() => setConfirmOpen(false)}
-        onConfirm={() => {
-          if (!pendingSource || !preview) return;
-          installMutation.mutate({
-            source: pendingSource,
-            confirm: preview.primary.name,
-          });
-        }}
-        title={
-          preview
-            ? `Install ${preview.primary.name}@${preview.primary.version}`
-            : "Install"
-        }
-        confirmPhrase={preview?.primary.name ?? "INSTALL"}
-        confirmText={
-          blockable ? "Compatibility issues - fix first" : "Install"
-        }
-        variant="warning"
-        isLoading={installMutation.isPending}
-        message={
-          preview ? <InstallDescription preview={preview} /> : "Loading…"
-        }
-      />
     </SettingsPageLayout>
   );
 };

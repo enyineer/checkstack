@@ -15,7 +15,7 @@ import {
   AlertDescription,
   usePerformance,
   cn,
-  useInitOnceForKey,
+  useEditorForm,
   SettingsPageLayout,
   SettingsSection,
 } from "@checkstack/ui";
@@ -34,14 +34,9 @@ import { YourTeamsCard } from "./YourTeamsCard";
 
 export const ProfilePage = () => {
   const navigate = useNavigate();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [originalName, setOriginalName] = useState("");
-  const [originalEmail, setOriginalEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const [success, setSuccess] = useState(false);
-  const [hasCredentialAccount, setHasCredentialAccount] = useState(false);
 
   const authClient = usePluginClient(AuthApi);
   const { isLowPower } = usePerformance();
@@ -66,27 +61,31 @@ export const ProfilePage = () => {
       { enabled: isAuthenticated },
     );
 
+  // Populate form once per profile id - ignores background refetches of the
+  // same profile so they can't clobber an in-progress edit.
+  const editor = useEditorForm({
+    data: profile,
+    key: (p) => p.id,
+    toForm: (p) => ({ name: p.name, email: p.email }),
+    initial: { name: "", email: "" },
+  });
+  const { name, email } = editor.form;
+  const originalName = editor.baseline.name;
+  const originalEmail = editor.baseline.email;
+  const hasCredentialAccount = profile?.hasCredentialAccount ?? false;
+  const setName = (value: string) => editor.patch({ name: value });
+  const setEmail = (value: string) => editor.patch({ email: value });
+
   // Update mutation
   const updateMutation = authClient.updateCurrentUser.useMutation({
     onSuccess: () => {
       setSuccess(true);
-      setOriginalName(name);
-      setOriginalEmail(email);
+      editor.markSaved();
       setTimeout(() => setSuccess(false), 3000);
     },
     onError: (err) => {
       setError(err.message);
     },
-  });
-
-  // Populate form once per profile id - ignores background refetches of the
-  // same profile so they can't clobber an in-progress edit.
-  useInitOnceForKey(profile, profile?.id, (p) => {
-    setName(p.name);
-    setEmail(p.email);
-    setOriginalName(p.name);
-    setOriginalEmail(p.email);
-    setHasCredentialAccount(p.hasCredentialAccount);
   });
 
   const handleSubmit = async (e: React.FormEvent) => {

@@ -6,10 +6,8 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  ConfirmationModal,
+  useConfirm,
   LoadingSpinner,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import { Server, Trash2 } from "lucide-react";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
@@ -48,14 +46,9 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
 }) => {
   const authClient = usePluginClient(AuthApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const { allowed: isAdmin } = accessApi.useAccess(authAccess.teams.manage);
   const [addRole, setAddRole] = useState<TeamRole>("editor");
-  const [pendingLower, setPendingLower] = useState<{
-    systemId: string;
-    systemName: string;
-    role: TeamRole;
-  }>();
+  const confirm = useConfirm();
 
   const systemIds = useMemo(() => systems.map((s) => s.objectId), [systems]);
   const { data: shareable, isLoading: shareLoading } =
@@ -70,18 +63,16 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
   const canShare = (id: string): boolean => isAdmin || shareableIds.has(id);
 
   const writeRole = authClient.writeRelation.useMutation({
-    onError: (error) => toastError(toast, "Failed to change the role", error),
+    toast: { fail: "Failed to change the role" },
   });
   const removeRole = authClient.removeRelation.useMutation({
-    onSuccess: () => toast.success("System removed from the team"),
-    onError: (error) => toastError(toast, "Failed to remove the system", error),
+    toast: { ok: "System removed from the team", fail: "Failed to remove the system" },
   });
   const addSystem = authClient.writeRelation.useMutation({
-    onSuccess: () => toast.success("System added to the team"),
-    onError: (error) => toastError(toast, "Failed to add the system", error),
+    toast: { ok: "System added to the team", fail: "Failed to add the system" },
   });
 
-  const changeRole = ({ row, role }: { row: TeamSystemRow; role: TeamRole }) => {
+  const changeRole = async ({ row, role }: { row: TeamSystemRow; role: TeamRole }) => {
     // Lowering your OWN team below what you hold can strand you: you could no
     // longer share or change the system. Confirm before applying.
     const lowers =
@@ -90,8 +81,13 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
       (roleCan({ role: row.role, action: "manage" }) &&
         !roleCan({ role, action: "manage" }));
     if (callerInTeam && !isAdmin && lowers) {
-      setPendingLower({ systemId: row.objectId, systemName: row.name, role });
-      return;
+      const confirmed = await confirm({
+        title: "Lower your own team's role?",
+        description: `You belong to this team. If you set ${row.name} to ${teamRoleLabel({ role })} you may no longer be able to ${roleCan({ role, action: "manage" }) ? "share it" : "change it"}, and you cannot restore the role yourself. An administrator or another Owner would have to.`,
+        confirmLabel: "Lower role",
+        variant: "warning",
+      });
+      if (!confirmed) return;
     }
     writeRole.mutate({
       objectType: parentType,
@@ -240,26 +236,6 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
           </p>
         </div>
       </CardContent>
-
-      <ConfirmationModal
-        isOpen={!!pendingLower}
-        onClose={() => setPendingLower(undefined)}
-        onConfirm={() => {
-          if (pendingLower) {
-            writeRole.mutate({
-              objectType: parentType,
-              objectId: pendingLower.systemId,
-              teamId,
-              relation: pendingLower.role,
-            });
-          }
-          setPendingLower(undefined);
-        }}
-        title="Lower your own team's role?"
-        message={`You belong to this team. If you set ${pendingLower?.systemName ?? "this system"} to ${pendingLower ? teamRoleLabel({ role: pendingLower.role }) : "a lower role"} you may no longer be able to ${pendingLower && roleCan({ role: pendingLower.role, action: "manage" }) ? "share it" : "change it"}, and you cannot restore the role yourself. An administrator or another Owner would have to.`}
-        confirmText="Lower role"
-        variant="warning"
-      />
     </Card>
   );
 };

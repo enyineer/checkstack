@@ -15,12 +15,9 @@ import type { CatalogHealthStatuses } from "@checkstack/catalog-common";
 import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
-  ConfirmationModal,
+  useConfirm,
   LoadingSpinner,
   AccessDenied,
-  useToast,
-  toastSuccess,
-  toastError,
 } from "@checkstack/ui";
 import { ExternalLink } from "lucide-react";
 
@@ -76,7 +73,6 @@ export const CatalogManagement = ({
 }) => {
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   // Create capability: gates the "Add System" action and the ?action=create
   // deep-link. A team-scoped user needs a `creator` grant to create systems.
@@ -110,38 +106,42 @@ export const CatalogManagement = ({
     Environment | undefined
   >();
 
-  // Confirmation modal state
-  const [confirmModal, setConfirmModal] = useState<{
-    isOpen: boolean;
+  const confirm = useConfirm();
+  /** Ask for confirmation, then run `onConfirm` (every delete here is "danger"). */
+  const confirmDelete = async ({
+    title,
+    description,
+    onConfirm,
+  }: {
     title: string;
-    message: string;
+    description: string;
     onConfirm: () => void;
-  }>({
-    isOpen: false,
-    title: "",
-    message: "",
-    onConfirm: () => {},
-  });
+  }) => {
+    const confirmed = await confirm({
+      title,
+      description,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) onConfirm();
+  };
 
   // Fetch systems with useQuery
   const {
     data: systemsData,
     isLoading: systemsLoading,
-    refetch: refetchSystems,
   } = catalogClient.listSystems.useQuery({});
 
   // Fetch groups with useQuery
   const {
     data: groupsData,
     isLoading: groupsLoading,
-    refetch: refetchGroups,
   } = catalogClient.listGroups.useQuery({});
 
   // Fetch environments with useQuery
   const {
     data: environmentsData,
     isLoading: environmentsLoading,
-    refetch: refetchEnvironments,
   } = catalogClient.listEnvironments.useQuery({});
 
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
@@ -230,10 +230,9 @@ export const CatalogManagement = ({
 
   // Mutations
   const createSystemMutation = catalogClient.createSystem.useMutation({
+    toast: { ok: "System created successfully" },
     onSuccess: () => {
-      toastSuccess(toast, "System created successfully");
       setIsSystemEditorOpen(false);
-      void refetchSystems();
     },
     // Error is handled in SystemEditor's catch block (inline for team-create
     // errors, generic toast for everything else). No onError here to avoid
@@ -241,34 +240,22 @@ export const CatalogManagement = ({
   });
 
   const updateSystemMutation = catalogClient.updateSystem.useMutation({
+    toast: { ok: "System updated successfully", fail: "Failed to update system" },
     onSuccess: () => {
-      toastSuccess(toast, "System updated successfully");
       setIsSystemEditorOpen(false);
       setEditingSystem(undefined);
-      void refetchSystems();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update system", error);
     },
   });
 
   const deleteSystemMutation = catalogClient.deleteSystem.useMutation({
-    onSuccess: () => {
-      toastSuccess(toast, "System deleted successfully");
-      setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-      void refetchSystems();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete system", error);
-    },
+    toast: { ok: "System deleted successfully", fail: "Failed to delete system" },
   });
 
   const createGroupMutation = catalogClient.createGroup.useMutation({
+    toast: { ok: "Group created successfully" },
     onSuccess: () => {
-      toastSuccess(toast, "Group created successfully");
       setIsGroupEditorOpen(false);
       setEditingGroup(undefined);
-      void refetchGroups();
     },
     // Error handled in GroupEditor's catch (inline for team-create errors,
     // generic toast otherwise). No onError here to avoid double-reporting when
@@ -276,61 +263,33 @@ export const CatalogManagement = ({
   });
 
   const deleteGroupMutation = catalogClient.deleteGroup.useMutation({
-    onSuccess: () => {
-      toastSuccess(toast, "Group deleted successfully");
-      setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-      void refetchGroups();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete group", error);
-    },
+    toast: { ok: "Group deleted successfully", fail: "Failed to delete group" },
   });
 
   const reorderGroupsMutation = catalogClient.reorderGroups.useMutation({
-    onSuccess: () => {
-      void refetchGroups();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to reorder groups", error);
-    },
+    toast: { fail: "Failed to reorder groups" },
   });
 
   const updateGroupMutation = catalogClient.updateGroup.useMutation({
+    toast: { ok: "Group updated successfully", fail: "Failed to update group" },
     onSuccess: () => {
-      toastSuccess(toast, "Group updated successfully");
       setIsGroupEditorOpen(false);
       setEditingGroup(undefined);
-      void refetchGroups();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update group", error);
     },
   });
 
   const addSystemToGroupMutation = catalogClient.addSystemToGroup.useMutation({
-    onSuccess: () => {
-      toastSuccess(toast, "System added to group successfully");
-      void refetchGroups();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to add system to group", error);
-    },
+    toast: { ok: "System added to group successfully", fail: "Failed to add system to group" },
   });
 
   const removeSystemFromGroupMutation =
     catalogClient.removeSystemFromGroup.useMutation({
-      onSuccess: () => {
-        toastSuccess(toast, "System removed from group successfully");
-        void refetchGroups();
-      },
-      onError: (error) => {
-        toastError(toast, "Failed to remove system from group", error);
-      },
+      toast: { ok: "System removed from group successfully", fail: "Failed to remove system from group" },
     });
 
   const createEnvironmentMutation = catalogClient.createEnvironment.useMutation({
+    toast: { ok: "Environment created successfully" },
     onSuccess: () => {
-      toastSuccess(toast, "Environment created successfully");
       setIsEnvironmentEditorOpen(false);
       setEditingEnvironment(undefined);
     },
@@ -340,36 +299,22 @@ export const CatalogManagement = ({
   });
 
   const updateEnvironmentMutation = catalogClient.updateEnvironment.useMutation({
+    toast: { ok: "Environment updated successfully", fail: "Failed to update environment" },
     onSuccess: () => {
-      toastSuccess(toast, "Environment updated successfully");
       setIsEnvironmentEditorOpen(false);
       setEditingEnvironment(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update environment", error);
     },
   });
 
   const deleteEnvironmentMutation = catalogClient.deleteEnvironment.useMutation({
-    onSuccess: () => {
-      toastSuccess(toast, "Environment deleted successfully");
-      setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete environment", error);
-    },
+    toast: { ok: "Environment deleted successfully", fail: "Failed to delete environment" },
   });
 
   // System<->environment membership is a full-set replace; the add/remove
   // helpers below recompute the set from `systemEnvMap`.
   const setSystemEnvironmentsMutation =
     catalogClient.setSystemEnvironments.useMutation({
-      onSuccess: () => {
-        void refetchEnvironments();
-      },
-      onError: (error) => {
-        toastError(toast, "Failed to update system environments", error);
-      },
+      toast: { fail: "Failed to update system environments" },
     });
 
   // Handlers
@@ -410,10 +355,9 @@ export const CatalogManagement = ({
 
   const handleDeleteSystem = (id: string) => {
     const system = systems.find((s) => s.id === id);
-    setConfirmModal({
-      isOpen: true,
+    void confirmDelete({
       title: "Delete system",
-      message: `Are you sure you want to delete "${system?.name}"? This will remove the system from all groups as well.`,
+      description: `Are you sure you want to delete "${system?.name}"? This will remove the system from all groups as well.`,
       onConfirm: () => deleteSystemMutation.mutate({ id }),
     });
   };
@@ -424,10 +368,9 @@ export const CatalogManagement = ({
       handleDeleteSystem(ids[0]);
       return;
     }
-    setConfirmModal({
-      isOpen: true,
+    void confirmDelete({
       title: `Delete ${ids.length} systems`,
-      message: `Are you sure you want to delete these ${ids.length} systems? This will remove them from all groups as well.`,
+      description: `Are you sure you want to delete these ${ids.length} systems? This will remove them from all groups as well.`,
       onConfirm: () => {
         for (const id of ids) deleteSystemMutation.mutate({ id });
       },
@@ -436,10 +379,9 @@ export const CatalogManagement = ({
 
   const handleDeleteGroup = (id: string) => {
     const group = groups.find((g) => g.id === id);
-    setConfirmModal({
-      isOpen: true,
+    void confirmDelete({
       title: "Delete group",
-      message: `Are you sure you want to delete "${group?.name}"? This action cannot be undone.`,
+      description: `Are you sure you want to delete "${group?.name}"? This action cannot be undone.`,
       onConfirm: () => deleteGroupMutation.mutate({ id }),
     });
   };
@@ -450,10 +392,9 @@ export const CatalogManagement = ({
       handleDeleteGroup(ids[0]);
       return;
     }
-    setConfirmModal({
-      isOpen: true,
+    void confirmDelete({
       title: `Delete ${ids.length} groups`,
-      message: `Are you sure you want to delete these ${ids.length} groups? This action cannot be undone.`,
+      description: `Are you sure you want to delete these ${ids.length} groups? This action cannot be undone.`,
       onConfirm: () => {
         for (const id of ids) deleteGroupMutation.mutate({ id });
       },
@@ -490,10 +431,9 @@ export const CatalogManagement = ({
 
   const handleDeleteEnvironment = (id: string) => {
     const environment = environments.find((e) => e.id === id);
-    setConfirmModal({
-      isOpen: true,
+    void confirmDelete({
       title: "Delete environment",
-      message: `Are you sure you want to delete "${environment?.name}"? This will remove it from all systems.`,
+      description: `Are you sure you want to delete "${environment?.name}"? This will remove it from all systems.`,
       onConfirm: () => deleteEnvironmentMutation.mutate({ environmentId: id }),
     });
   };
@@ -504,10 +444,9 @@ export const CatalogManagement = ({
       handleDeleteEnvironment(ids[0]);
       return;
     }
-    setConfirmModal({
-      isOpen: true,
+    void confirmDelete({
       title: `Delete ${ids.length} environments`,
-      message: `Are you sure you want to delete these ${ids.length} environments? This will remove them from all systems.`,
+      description: `Are you sure you want to delete these ${ids.length} environments? This will remove them from all systems.`,
       onConfirm: () => {
         for (const id of ids) deleteEnvironmentMutation.mutate({ environmentId: id });
       },
@@ -765,16 +704,6 @@ export const CatalogManagement = ({
               }
             : undefined
         }
-      />
-
-      <ConfirmationModal
-        isOpen={confirmModal.isOpen}
-        onClose={() => setConfirmModal({ ...confirmModal, isOpen: false })}
-        onConfirm={confirmModal.onConfirm}
-        title={confirmModal.title}
-        message={confirmModal.message}
-        confirmText="Delete"
-        variant="danger"
       />
     </>
   );

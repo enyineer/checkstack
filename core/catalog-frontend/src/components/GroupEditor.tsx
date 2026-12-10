@@ -10,7 +10,7 @@ import {
   DialogTitle,
   DialogFooter,
   useToast,
-  toastError,
+  withToast,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
 import {
@@ -62,22 +62,24 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
 
     setLoading(true);
     setOwnerTeamError(null);
-    try {
-      await onSave({
-        name: name.trim(),
-        ...(initialData ? {} : { teamId: ownerTeamId ?? undefined }),
-      });
+    const saved = await withToast(
+      toast,
+      onSave({
+          name: name.trim(),
+          ...(initialData ? {} : { teamId: ownerTeamId ?? undefined }),
+        }),
+      {
+        fail: "Failed to save group",
+        suppress: (error) => Boolean(teamCreateErrorMessage(error)),
+      },
+    );
+    if (saved.ok) {
       onClose();
-    } catch (error) {
-      const inline = teamCreateErrorMessage(error);
-      if (inline) {
-        setOwnerTeamError(inline);
-      } else {
-        toastError(toast, "Failed to save group", error);
-      }
-    } finally {
-      setLoading(false);
+    } else {
+      const inline = teamCreateErrorMessage(saved.error);
+      if (inline) setOwnerTeamError(inline);
     }
+    setLoading(false);
   };
 
   return (

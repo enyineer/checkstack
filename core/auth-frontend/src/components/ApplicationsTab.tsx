@@ -16,7 +16,7 @@ import {
   LoadingSpinner,
   Alert,
   AlertDescription,
-  ConfirmationModal,
+  useConfirm,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -24,7 +24,6 @@ import {
   DialogTitle,
   DialogFooter,
   useToast,
-  toastError,
   formatDate,
 } from "@checkstack/ui";
 import { Plus, Trash2, RotateCcw, Copy } from "lucide-react";
@@ -54,9 +53,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   const authClient = usePluginClient(AuthApi);
   const toast = useToast();
 
-  const [applicationToDelete, setApplicationToDelete] = useState<string>();
-  const [applicationToRegenerateSecret, setApplicationToRegenerateSecret] =
-    useState<{ id: string; name: string }>();
+  const confirm = useConfirm();
   const [newSecretDialog, setNewSecretDialog] = useState<{
     open: boolean;
     secret: string;
@@ -70,7 +67,6 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   const {
     data: applications = [],
     isLoading: loading,
-    refetch: refetchApplications,
   } = authClient.getApplications.useQuery(
     {},
     { enabled: canManageApplications },
@@ -78,6 +74,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
 
   // Mutations
   const createApplicationMutation = authClient.createApplication.useMutation({
+    toast: { fail: "Failed to create application" },
     onSuccess: (result) => {
       setCreateAppDialogOpen(false);
       setNewAppName("");
@@ -87,46 +84,20 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         secret: result.secret,
         applicationName: result.application.name,
       });
-      void refetchApplications();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to create application", error);
     },
   });
 
   const updateApplicationMutation = authClient.updateApplication.useMutation({
-    onSuccess: () => {
-      void refetchApplications();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update application", error);
-    },
+    toast: { fail: "Failed to update application" },
   });
 
   const deleteApplicationMutation = authClient.deleteApplication.useMutation({
-    onSuccess: () => {
-      toast.success("Application deleted successfully");
-      setApplicationToDelete(undefined);
-      void refetchApplications();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete application", error);
-    },
+    toast: { ok: "Application deleted successfully", fail: "Failed to delete application" },
   });
 
   const regenerateSecretMutation =
     authClient.regenerateApplicationSecret.useMutation({
-      onSuccess: (result) => {
-        setNewSecretDialog({
-          open: true,
-          secret: result.secret,
-          applicationName: applicationToRegenerateSecret?.name ?? "",
-        });
-        setApplicationToRegenerateSecret(undefined);
-      },
-      onError: (error) => {
-        toastError(toast, "Failed to regenerate secret", error);
-      },
+      toast: { fail: "Failed to regenerate secret" },
     });
 
   const handleCreateApplication = (e: React.FormEvent) => {
@@ -156,14 +127,35 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
     });
   };
 
-  const handleDeleteApplication = () => {
-    if (!applicationToDelete) return;
-    deleteApplicationMutation.mutate({ id: applicationToDelete });
+  const handleDeleteApplication = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete application",
+      description:
+        "Are you sure you want to delete this application? Its API key will stop working immediately.",
+    });
+    if (confirmed) deleteApplicationMutation.mutate({ id });
   };
 
-  const handleRegenerateSecret = () => {
-    if (!applicationToRegenerateSecret) return;
-    regenerateSecretMutation.mutate({ id: applicationToRegenerateSecret.id });
+  const handleRegenerateSecret = async (application: {
+    id: string;
+    name: string;
+  }) => {
+    const confirmed = await confirm({
+      title: "Regenerate application secret",
+      description: `Are you sure you want to regenerate the secret for "${application.name}"? The current secret will stop working immediately and all calling applications will break until updated.`,
+    });
+    if (!confirmed) return;
+    regenerateSecretMutation.mutate(
+      { id: application.id },
+      {
+        onSuccess: (result) =>
+          setNewSecretDialog({
+            open: true,
+            secret: result.secret,
+            applicationName: application.name,
+          }),
+      },
+    );
   };
 
   const appList = applications as Application[];
@@ -203,8 +195,8 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
       cell: (app) => (
         <ApplicationActions
           app={app}
-          onRegenerate={setApplicationToRegenerateSecret}
-          onDelete={setApplicationToDelete}
+          onRegenerate={(app) => void handleRegenerateSecret(app)}
+          onDelete={(id) => void handleDeleteApplication(id)}
         />
       ),
     },
@@ -271,8 +263,8 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                   <div className="mt-3">
                     <ApplicationActions
                       app={app}
-                      onRegenerate={setApplicationToRegenerateSecret}
-                      onDelete={setApplicationToDelete}
+                      onRegenerate={(app) => void handleRegenerateSecret(app)}
+                      onDelete={(id) => void handleDeleteApplication(id)}
                     />
                   </div>
                 </Card>
@@ -287,26 +279,6 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           )}
         </CardContent>
       </Card>
-
-      {/* Delete application confirmation */}
-      <ConfirmationModal
-        isOpen={!!applicationToDelete}
-        onClose={() => setApplicationToDelete(undefined)}
-        onConfirm={handleDeleteApplication}
-        title="Delete application"
-        message="Are you sure you want to delete this application? Its API key will stop working immediately."
-      />
-
-      {/* Regenerate secret confirmation */}
-      <ConfirmationModal
-        isOpen={!!applicationToRegenerateSecret}
-        onClose={() => setApplicationToRegenerateSecret(undefined)}
-        onConfirm={handleRegenerateSecret}
-        title="Regenerate application secret"
-        message={`Are you sure you want to regenerate the secret for "${
-          applicationToRegenerateSecret?.name ?? ""
-        }"? The current secret will stop working immediately and all calling applications will break until updated.`}
-      />
 
       {/* New Secret Display Dialog */}
       <Dialog

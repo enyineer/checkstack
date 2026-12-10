@@ -80,11 +80,9 @@ import {
   usePluginClient,
   useQueryClient,
 } from "@checkstack/frontend-api";
-import { toastError, useToast } from "@checkstack/ui";
 import { NotificationApi } from "@checkstack/notification-common";
 
 const queryClient = useQueryClient();
-const toast = useToast();
 const notificationClient = usePluginClient(NotificationApi);
 
 // Same query key the loader uses below.
@@ -94,6 +92,8 @@ const notificationsKey = [
 ] as const;
 
 const markAsRead = notificationClient.markAsRead.useMutation({
+  // The rollback below explains the UI; the toast explains why.
+  toast: { fail: "Failed to mark as read" },
   // 1. Cancel + snapshot + patch.
   onMutate: async ({ id }) => {
     await queryClient.cancelQueries({ queryKey: notificationsKey });
@@ -111,11 +111,10 @@ const markAsRead = notificationClient.markAsRead.useMutation({
     return { previous };
   },
   // 2. Roll back from the snapshot.
-  onError: (error, _vars, ctx) => {
+  onError: (_error, _vars, ctx) => {
     if (ctx?.previous) {
       queryClient.setQueryData(notificationsKey, ctx.previous);
     }
-    toastError(toast, "Failed to mark as read", error);
   },
   // 3. Reconcile with server truth either way.
   onSettled: () => {
@@ -149,9 +148,9 @@ const markAsRead = notificationClient.markAsRead.useMutation({
 - **Suppress success toasts.** The user clicked "mark as read" and
   the row faded - that's the feedback. A toast on top is noise.
 - **Keep error toasts.** The rollback alone tells the user "the UI
-  is back where it was" but not why. `toastError(toast, "...", err)`
-  is the right shape (see [List & Query States](/checkstack/developer-guide/frontend/list-states/)
-  for the `toastError` helper).
+  is back where it was" but not why. `toast: { fail: "..." }`
+  is the right shape: set `toast: { fail }` on the mutation (see
+  [Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/)).
 
 ## The query-key gotcha
 

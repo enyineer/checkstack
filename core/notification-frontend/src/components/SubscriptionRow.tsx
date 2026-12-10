@@ -4,8 +4,6 @@ import {
   Button,
   DynamicIcon,
   type LucideIconName,
-  useToast,
-  toastError,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -76,7 +74,6 @@ export function SubscriptionRow({
   onToggled,
 }: SubscriptionRowProps) {
   const notificationClient = usePluginClient(NotificationApi);
-  const toast = useToast();
   const [expanded, setExpanded] = React.useState(false);
 
   const SubControls = useSubscriptionSubControls(specId);
@@ -87,14 +84,12 @@ export function SubscriptionRow({
   const isReachable = isDirectlySubscribed || inheritedActive.length > 0;
 
   const subscribeMutation = notificationClient.subscribe.useMutation({
+    toast: { fail: "Failed to subscribe to notifications" },
     onSuccess: () => onToggled?.(),
-    onError: (error) =>
-      toastError(toast, "Failed to subscribe to notifications", error),
   });
   const unsubscribeMutation = notificationClient.unsubscribe.useMutation({
+    toast: { fail: "Failed to unsubscribe from notifications" },
     onSuccess: () => onToggled?.(),
-    onError: (error) =>
-      toastError(toast, "Failed to unsubscribe from notifications", error),
   });
 
   const isPending =

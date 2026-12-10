@@ -7,9 +7,8 @@ import {
   AlertTitle,
   AlertDescription,
   useToast,
-  toastError,
   usePerformance,
-  useInitOnceForKey,
+  useEditorForm,
 } from "@checkstack/ui";
 import { Shield, RefreshCw } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -34,45 +33,42 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
 
   const [reloading, setReloading] = useState(false);
   const [expandedStrategy, setExpandedStrategy] = useState<string>();
-  const [strategyConfigs, setStrategyConfigs] = useState<
-    Record<string, Record<string, unknown>>
-  >({});
 
   // Seed the editable per-strategy configs once per set of strategies. Keying
   // on the strategy-id list re-seeds when a strategy is added/removed but
   // ignores background refetches that return the same set, so an in-progress
   // strategy-config edit is not wiped when the strategies query refetches.
-  useInitOnceForKey(
-    strategies,
-    strategies.map((s) => s.id).join(","),
-    (list) => {
+  const { form: strategyConfigs, setForm: setStrategyConfigs } = useEditorForm<
+    typeof strategies,
+    Record<string, Record<string, unknown>>
+  >({
+    data: strategies,
+    key: (list) => list.map((s) => s.id).join(","),
+    toForm: (list) => {
       const configs: Record<string, Record<string, unknown>> = {};
       for (const strategy of list) {
         configs[strategy.id] = strategy.config || {};
       }
-      setStrategyConfigs(configs);
+      return configs;
     },
-  );
+    initial: {},
+  });
 
   // Mutations
   const updateStrategyMutation = authClient.updateStrategy.useMutation({
+    toast: { ok: "Strategy updated", fail: "Failed to update strategy" },
     onSuccess: () => {
-      toast.success("Strategy updated");
       void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update strategy", error);
     },
   });
 
   const reloadAuthMutation = authClient.reloadAuth.useMutation({
+    toast: { ok: "Authentication system reloaded", fail: "Failed to reload auth" },
     onSuccess: () => {
-      toast.success("Authentication system reloaded");
       void onDataChange();
       setReloading(false);
     },
-    onError: (error) => {
-      toastError(toast, "Failed to reload auth", error);
+    onError: () => {
       setReloading(false);
     },
   });

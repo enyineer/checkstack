@@ -32,15 +32,14 @@ import { HealthCheckRunsPanel } from "../components/HealthCheckRunsPanel";
 import { PlatformDefaultsPanel } from "../components/PlatformDefaultsPanel";
 import {
   Button,
-  ConfirmationModal,
+  useConfirm,
   ListEmptyState,
   PageLayout,
-  QueryErrorState,
   TabPanel,
   Tabs,
   useDataTableFilters,
-  useToast,
-  toastError,
+  QueryBoundary,
+  type QueryBoundaryQuery,
 } from "@checkstack/ui";
 import { Plus, ExternalLink, Sparkles } from "lucide-react";
 import { resolveRoute, APP_DOC_SLUGS, docsPath } from "@checkstack/common";
@@ -102,7 +101,6 @@ const HealthChecksPageContent = ({
   const catalogClient = usePluginClient(CatalogApi);
   const queryClient = useQueryClient();
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   // Filter state lives in the URL, so a filtered view is shareable and comes
@@ -168,8 +166,7 @@ const HealthChecksPageContent = ({
   };
 
   // Delete modal state
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [idToDelete, setIdToDelete] = useState<string | undefined>();
+  const confirm = useConfirm();
 
   // Mirrors oRPC's `generateOperationKey([path], { type, input })` for
   // the parameterless `getConfigurations` loader. Captured in a memo so
@@ -303,13 +300,7 @@ const HealthChecksPageContent = ({
 
   // Mutations
   const deleteMutation = healthCheckClient.deleteConfiguration.useMutation({
-    onSuccess: () => {
-      setIsDeleteModalOpen(false);
-      setIdToDelete(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete health check", error);
-    },
+    toast: { fail: "Failed to delete health check" },
   });
 
   // Mutation: Pause configuration — optimistic.
@@ -323,6 +314,7 @@ const HealthChecksPageContent = ({
   const pauseMutation = healthCheckClient.pauseConfiguration.useMutation<{
     previous: ConfigurationsQueryData | undefined;
   }>({
+    toast: { fail: "Failed to pause health check" },
     onMutate: async ({ id: configId }) => {
       await queryClient.cancelQueries({ queryKey: configurationsQueryKey });
       const previous = queryClient.getQueryData<ConfigurationsQueryData>(
@@ -341,11 +333,10 @@ const HealthChecksPageContent = ({
       }
       return { previous };
     },
-    onError: (error, _vars, ctx) => {
+    onError: (_error, _vars, ctx) => {
       if (ctx?.previous) {
         queryClient.setQueryData(configurationsQueryKey, ctx.previous);
       }
-      toastError(toast, "Failed to pause health check", error);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({
@@ -359,6 +350,7 @@ const HealthChecksPageContent = ({
   const resumeMutation = healthCheckClient.resumeConfiguration.useMutation<{
     previous: ConfigurationsQueryData | undefined;
   }>({
+    toast: { fail: "Failed to resume health check" },
     onMutate: async ({ id: configId }) => {
       await queryClient.cancelQueries({ queryKey: configurationsQueryKey });
       const previous = queryClient.getQueryData<ConfigurationsQueryData>(
@@ -377,11 +369,10 @@ const HealthChecksPageContent = ({
       }
       return { previous };
     },
-    onError: (error, _vars, ctx) => {
+    onError: (_error, _vars, ctx) => {
       if (ctx?.previous) {
         queryClient.setQueryData(configurationsQueryKey, ctx.previous);
       }
-      toastError(toast, "Failed to resume health check", error);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({
@@ -400,14 +391,15 @@ const HealthChecksPageContent = ({
     );
   };
 
-  const handleDelete = (id: string) => {
-    setIdToDelete(id);
-    setIsDeleteModalOpen(true);
-  };
-
-  const confirmDelete = () => {
-    if (!idToDelete) return;
-    deleteMutation.mutate({ id: idToDelete });
+  const handleDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete health check",
+      description:
+        "Delete this health check and stop it on every system it runs on? This cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
   };
 
   // Guided "create your first check" flow (new system + HTTP check + assignment
@@ -506,29 +498,16 @@ const HealthChecksPageContent = ({
         }
       />
 
-      {(systemFilterActive
-        ? systemConfigsQuery.isLoading
-        : configurationsQuery.isLoading) ? (
-        <HealthCheckListSkeleton />
-      ) : (
-          systemFilterActive
-            ? systemConfigsQuery.isError
-            : configurationsQuery.isError
-        ) ? (
-        <QueryErrorState
-          error={
-            systemFilterActive
-              ? systemConfigsQuery.error
-              : configurationsQuery.error
-          }
-          onRetry={() =>
-            void (systemFilterActive
-              ? systemConfigsQuery.refetch()
-              : configurationsQuery.refetch())
-          }
-          resource="health checks"
-        />
-      ) : !systemFilterActive && configurations.length === 0 ? (
+      <QueryBoundary
+        query={
+          (systemFilterActive
+            ? systemConfigsQuery
+            : configurationsQuery) as QueryBoundaryQuery<unknown>
+        }
+        resource="health checks"
+        loading={<HealthCheckListSkeleton />}
+        isEmpty={() => !systemFilterActive && configurations.length === 0}
+        empty={
         <ListEmptyState
           resource="health checks"
           description="The quickest way to start is the guided setup: name a system, paste a URL, and we create and start monitoring it for you."
@@ -540,7 +519,9 @@ const HealthChecksPageContent = ({
             ) : undefined
           }
         />
-      ) : (
+        }
+      >
+        {() => (
         <div className="flex flex-col gap-4">
           <HealthCheckList
             // The FULL set: the table owns search, strategy and status. Only the
@@ -554,7 +535,7 @@ const HealthChecksPageContent = ({
             onClearFilters={filters.clear}
             facets={[systemControl]}
             onEdit={handleEdit}
-            onDelete={handleDelete}
+            onDelete={(id) => void handleDelete(id)}
             onPause={(id) => pauseMutation.mutate({ id })}
             onResume={(id) => resumeMutation.mutate({ id })}
             // "Nothing here yet" is handled above, before the table renders, so
@@ -575,19 +556,9 @@ const HealthChecksPageContent = ({
             }
           />
         </div>
-      )}
+        )}
+      </QueryBoundary>
       </TabPanel>
-
-      <ConfirmationModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={confirmDelete}
-        title="Delete health check"
-        message="Delete this health check and stop it on every system it runs on? This cannot be undone."
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-      />
 
       <FirstCheckWizard
         open={isWizardOpen}

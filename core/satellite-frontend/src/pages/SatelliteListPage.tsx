@@ -17,17 +17,15 @@ import {
   LoadingSpinner,
   EmptyState,
   ListEmptyState,
-  QueryErrorState,
   DataTable,
   type DataTableColumn,
   RowActions,
   RowAction,
-  useToast,
-  ConfirmationModal,
+  useConfirm,
   SettingsPageLayout,
   SettingsSection,
-  toastError,
   formatRelativeTime,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { Plus, Satellite, Trash2, MapPin, KeyRound, Pencil } from "lucide-react";
 import { SatelliteStatusBadge } from "../components/SatelliteStatusBadge";
@@ -45,7 +43,6 @@ import {
 const SatelliteListPageContent: React.FC = () => {
   const satelliteClient = usePluginClient(SatelliteApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   // The page is a READ surface (list + status); create / edit / reset token /
   // delete are manage actions. The read verdict gates the page, the manage
@@ -61,9 +58,7 @@ const SatelliteListPageContent: React.FC = () => {
   const [editTarget, setEditTarget] = useState<
     SatelliteWithStatus | undefined
   >();
-  const [deleteTarget, setDeleteTarget] = useState<
-    SatelliteWithStatus | undefined
-  >();
+  const confirm = useConfirm();
   const [rotateTarget, setRotateTarget] = useState<
     SatelliteWithStatus | undefined
   >();
@@ -74,19 +69,20 @@ const SatelliteListPageContent: React.FC = () => {
   const { data: satellites, isLoading, refetch } = satellitesQuery;
 
   const deleteMutation = satelliteClient.deleteSatellite.useMutation({
+    toast: { ok: "Satellite deleted", fail: "Failed to delete satellite" },
     onSuccess: () => {
-      toast.success("Satellite deleted");
       void refetch();
-      setDeleteTarget(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete satellite", error);
     },
   });
 
-  const handleDelete = () => {
-    if (!deleteTarget) return;
-    deleteMutation.mutate({ id: deleteTarget.id });
+  const handleDelete = async (satellite: SatelliteWithStatus) => {
+    const confirmed = await confirm({
+      title: "Delete satellite",
+      description: `Are you sure you want to delete satellite "${satellite.name}"? This will remove all satellite assignments from health checks.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: satellite.id });
   };
 
   const satelliteList = satellites?.satellites ?? [];
@@ -191,7 +187,7 @@ const SatelliteListPageContent: React.FC = () => {
               label={`Delete ${sat.name}`}
               disabled={lock.isLocked}
               title={lock.isLocked ? "Managed by GitOps" : "Delete satellite"}
-              onClick={() => setDeleteTarget(sat)}
+              onClick={() => void handleDelete(sat)}
             />
           </RowActions>
         );
@@ -243,18 +239,13 @@ const SatelliteListPageContent: React.FC = () => {
         )}
 
         <div>
-          {isLoading ? (
-            <div className="p-12 flex justify-center">
+          <QueryBoundary
+            query={satellitesQuery}
+            resource="satellites"
+            loading={<div className="p-12 flex justify-center">
               <LoadingSpinner />
-            </div>
-          ) : satellitesQuery.isError ? (
-            <QueryErrorState
-              error={satellitesQuery.error}
-              onRetry={() => void satellitesQuery.refetch()}
-              resource="satellites"
-            />
-          ) : satelliteList.length === 0 ? (
-            <EmptyState
+            </div>}
+            empty={<EmptyState
               icon={<Satellite className="size-10" />}
               title="No satellites yet"
               description="A satellite is a small Checkstack agent you run somewhere else - another region, another VPC, a customer site - that executes health checks and reports results back to this server. You only need them if you want checks to run from a vantage point this server can't reach itself."
@@ -264,9 +255,10 @@ const SatelliteListPageContent: React.FC = () => {
                 "Once it's online, assign health checks to it on a per-check basis - TCP, HTTP, ping etc. all support satellite execution.",
               ]}
               actions={canManage ? createAction : undefined}
-            />
-          ) : (
-            <DataTable
+            />}
+            isEmpty={() => satelliteList.length === 0}
+          >
+            {() => (<DataTable
               data={satelliteList}
               columns={columns}
               getRowId={(sat) => sat.id}
@@ -286,11 +278,11 @@ const SatelliteListPageContent: React.FC = () => {
                   lock={getLock({ kind: "Satellite", entityId: sat.id })}
                   onEdit={canManage ? setEditTarget : undefined}
                   onRotate={canManage ? setRotateTarget : undefined}
-                  onDelete={canManage ? setDeleteTarget : undefined}
+                  onDelete={canManage ? (sat) => void handleDelete(sat) : undefined}
                 />
               )}
-            />
-          )}
+            />)}
+          </QueryBoundary>
         </div>
       </SettingsSection>
 
@@ -304,17 +296,6 @@ const SatelliteListPageContent: React.FC = () => {
         satellite={editTarget}
         onClose={() => setEditTarget(undefined)}
         onUpdated={() => void refetch()}
-      />
-
-      <ConfirmationModal
-        isOpen={!!deleteTarget}
-        onClose={() => setDeleteTarget(undefined)}
-        title="Delete satellite"
-        message={`Are you sure you want to delete satellite "${deleteTarget?.name}"? This will remove all satellite assignments from health checks.`}
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={handleDelete}
-        isLoading={deleteMutation.isPending}
       />
 
       <RotateSatelliteTokenDialog

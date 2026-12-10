@@ -25,7 +25,6 @@ import {
   SettingsSection,
   cn,
   useToast,
-  toastError,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -60,9 +59,10 @@ const SettingsContent: React.FC = () => {
 
   const secretsQuery = client.listSecrets.useQuery();
   const usageQuery = client.getSecretUsage.useQuery({});
-  // gcTime:0: this config seeds the Change storage drawer's editable form once
-  // via useInitOnceForKey; drop the cache on unmount so a warm cache cannot
-  // race the one-shot seed on reopen (see query-invalidation docs).
+  // gcTime:0: this config seeds the Change storage drawer's editable form
+  // (`useEditorForm` in BackendConfigCard) once; drop the cache on unmount so a
+  // warm cache cannot race the one-shot seed on reopen (see query-invalidation
+  // docs).
   const backendQuery = client.getBackendConfig.useQuery(undefined, {
     gcTime: 0,
   });
@@ -103,9 +103,9 @@ const SettingsContent: React.FC = () => {
   const [conflict, setConflict] = React.useState<string | null>(null);
 
   const createMutation = client.createSecret.useGatedMutation({
-    onSuccess: ({ name }) => {
+    toast: { ok: ({ name }) => `Added ${name}` },
+    onSuccess: () => {
       setAddOpen(false);
-      toast.success(`Added ${name}`);
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);
@@ -117,21 +117,20 @@ const SettingsContent: React.FC = () => {
     },
   });
   const setMutation = client.setSecret.useMutation({
-    onSuccess: ({ name }) => {
+    toast: { ok: ({ name }) => `Rotated ${name}`, fail: "Failed to rotate secret" },
+    onSuccess: () => {
       setRotateName(null);
-      toast.success(`Rotated ${name}`);
     },
-    onError: (error) => toastError(toast, "Failed to rotate secret", error),
   });
   const markRotated = client.markSecretRotated.useMutation({
-    onSuccess: () => toast.success("Marked as rotated"),
-    onError: (error) => toastError(toast, "Failed to mark rotated", error),
+    toast: { ok: "Marked as rotated", fail: "Failed to mark rotated" },
   });
   const policyMutation = client.updateSecretPolicy.useMutation({
+    toast: { fail: "Failed to save policy" },
     onSuccess: () => setPolicyTarget(null),
-    onError: (error) => toastError(toast, "Failed to save policy", error),
   });
   const deleteMutation = client.deleteSecret.useMutation({
+    toast: { fail: "Failed to delete secret" },
     onSuccess: () => {
       setDeleteName(null);
       setConflict(null);
@@ -141,7 +140,6 @@ const SettingsContent: React.FC = () => {
         setConflict(extractErrorMessage(error));
         return;
       }
-      toastError(toast, "Failed to delete secret", error);
     },
   });
 

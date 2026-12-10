@@ -2,35 +2,22 @@ import {
   accessApiRef,
   extensionScope,
   useApi,
-  usePluginClient,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
   SystemActionsSlot,
   SystemOverviewCardsSlot,
   SystemTabIds,
-  SystemTabsSlot,
+  defineSystemTab,
   type System,
   type SystemActionState,
   type SystemSituation,
-  type SystemTabState,
-  type SystemTabStateInput,
 } from "@checkstack/catalog-common";
 import { pluginMetadata, SloApi, sloAccess, sloRoutes } from "@checkstack/slo-common";
 import { addSloHref, slosTabState } from "./system-hub.logic";
 
 const ext = extensionScope(pluginMetadata);
 
-
-/** SLOs tab badge: the same query (and key) the tab body issues. */
-function useSlosTabState({ systemId }: SystemTabStateInput): SystemTabState {
-  const client = usePluginClient(SloApi);
-  const { data, isLoading } = client.getObjectivesForSystem.useQuery(
-    { systemId },
-    { enabled: systemId !== "" },
-  );
-  return slosTabState({ objectives: data, loading: isLoading });
-}
 
 /** Header menu: "Add SLO" for who may create one. */
 function useAddSloAction({
@@ -67,28 +54,32 @@ const addSloAction = ext.metadata(SystemActionsSlot, {
 
 /** Every system hub contribution of the SLO plugin. */
 export const sloSystemHubExtensions = [
-  ext.slot(SystemTabsSlot, {
-    id: "system-tab.slos",
-    load: loadSloPanel,
-    metadata: {
-      id: SystemTabIds.slos,
-      label: "SLOs",
-      order: 20,
-      readAccess: sloAccess.slo.read,
-      configurable: true,
-      emptyState: {
-        title: "No SLOs yet",
-        description:
-          "An SLO sets a target for this system's availability and tracks how much error budget is left. Add the first one to start tracking it.",
-        action: addSloAction,
-      },
-      useTabState: useSlosTabState,
-      globalLink: ({ systemId }) => ({
-        href: `${resolveRoute(sloRoutes.routes.overview)}?system=${encodeURIComponent(systemId)}`,
-        label: "All SLOs",
-        accessRule: sloAccess.slo.read,
-      }),
+  defineSystemTab({
+    scope: ext,
+    extensionId: "system-tab.slos",
+    id: SystemTabIds.slos,
+    label: "SLOs",
+    order: 20,
+    configurable: true,
+    emptyState: {
+      title: "No SLOs yet",
+      description:
+        "An SLO sets a target for this system's availability and tracks how much error budget is left. Add the first one to start tracking it.",
+      action: addSloAction,
     },
+    // Badge: the same query (and key) the tab body issues.
+    source: {
+      api: SloApi,
+      procedure: "getObjectivesForSystem",
+      input: ({ systemId }) => ({ systemId }),
+      state: ({ data, loading }) => slosTabState({ objectives: data, loading }),
+    },
+    load: loadSloPanel,
+    globalLink: ({ systemId }) => ({
+      href: `${resolveRoute(sloRoutes.routes.overview)}?system=${encodeURIComponent(systemId)}`,
+      label: "All SLOs",
+      accessRule: sloAccess.slo.read,
+    }),
   }),
   ext.slot(SystemOverviewCardsSlot, {
     id: "system-overview.objectives",

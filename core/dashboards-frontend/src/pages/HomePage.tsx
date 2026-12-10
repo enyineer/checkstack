@@ -13,7 +13,7 @@ import {
   type Dashboard,
   type HomeDashboardSource,
 } from "@checkstack/dashboards-common";
-import { Badge, Skeleton, toastError, toastSuccess, useToast } from "@checkstack/ui";
+import { Badge, Skeleton, toastSuccess, useToast } from "@checkstack/ui";
 import { DashboardView } from "../components/DashboardView";
 import { HomeMenu } from "../components/HomeMenu";
 import { useDashboardWidgets } from "../hooks/widgets";
@@ -51,10 +51,10 @@ const DefaultHome: React.FC<{
   const client = usePluginClient(DashboardsApi);
   const toast = useToast();
   const createMutation = client.createDashboard.useMutation({
-    onError: (error) => toastError(toast, "Failed to save the home dashboard", error),
+    toast: { fail: "Failed to save the home dashboard" },
   });
   const setGlobal = client.setGlobalHomeDashboard.useMutation({
-    onError: (error) => toastError(toast, "Failed to set the home dashboard", error),
+    toast: { fail: "Failed to set the home dashboard" },
   });
   const save = async (draft: Dashboard) => {
     const created = await createMutation.mutateAsync({

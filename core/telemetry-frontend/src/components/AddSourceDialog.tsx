@@ -11,8 +11,6 @@ import {
   FormError,
   Stepper,
   useStepper,
-  useToast,
-  toastError,
 } from "@checkstack/ui";
 import {
   TeamOwnershipPicker,
@@ -92,7 +90,6 @@ export function AddSourceDialog({
 }: AddSourceDialogProps) {
   const client = usePluginClient(TelemetryApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const stepper = useStepper({ count: STEPS.length });
   const { goTo, reset: resetStep } = stepper;
 
@@ -113,13 +110,13 @@ export function AddSourceDialog({
   const { allowed: allowGlobal } = accessApi.useAccess(telemetryAccess.manage);
 
   const createMutation = client.createSource.useGatedMutation({
+    toast: { ok: (source) => `Created ${source.name}`, fail: "Failed to create source" },
     onSuccess: (source) => {
       if (source.webhook) {
         dispatchReveal({
           type: "reveal",
           reveal: { kind: "webhook", info: source.webhook },
         });
-        toast.success(`Created ${source.name}`);
         return;
       }
       if (source.push) {
@@ -127,10 +124,8 @@ export function AddSourceDialog({
           type: "reveal",
           reveal: { kind: "push", info: source.push },
         });
-        toast.success(`Created ${source.name}`);
         return;
       }
-      toast.success(`Created ${source.name}`);
       onOpenChange(false);
     },
     onError: (error) => {
@@ -139,7 +134,6 @@ export function AddSourceDialog({
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create source", error);
     },
   });
 

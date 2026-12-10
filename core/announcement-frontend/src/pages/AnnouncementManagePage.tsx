@@ -38,7 +38,6 @@ import {
   Button,
   LoadingSpinner,
   EmptyState,
-  QueryErrorState,
   DataTable,
   type DataTableColumn,
   RowActions,
@@ -48,9 +47,8 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-  useToast,
   useDataTableFilters,
-  ConfirmationModal,
+  useConfirm,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -60,8 +58,8 @@ import {
   Input,
   Label,
   MarkdownEditor,
-  toastError,
   useSeedFormOnOpen,
+  QueryBoundary,
 } from "@checkstack/ui";
 import {
   Plus,
@@ -98,7 +96,6 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
   onSave,
 }) => {
   const announcementClient = usePluginClient(AnnouncementApi);
-  const toast = useToast();
   const isEdit = !!announcement;
 
   const [title, setTitle] = useState(announcement?.title ?? "");
@@ -147,24 +144,18 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
   });
 
   const createMutation = announcementClient.createAnnouncement.useMutation({
+    toast: { ok: "Announcement created", fail: "Failed to create announcement" },
     onSuccess: () => {
-      toast.success("Announcement created");
       onOpenChange(false);
       onSave();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to create announcement", error);
     },
   });
 
   const updateMutation = announcementClient.updateAnnouncement.useMutation({
+    toast: { ok: "Announcement updated", fail: "Failed to update announcement" },
     onSuccess: () => {
-      toast.success("Announcement updated");
       onOpenChange(false);
       onSave();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update announcement", error);
     },
   });
 
@@ -501,7 +492,6 @@ function ReorderControls({
 const AnnouncementManageContent: React.FC = () => {
   const announcementClient = usePluginClient(AnnouncementApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const { allowed: canManage, loading: accessLoading } = accessApi.useAccess(
     announcementAccess.manage,
@@ -511,25 +501,21 @@ const AnnouncementManageContent: React.FC = () => {
   const [editingAnnouncement, setEditingAnnouncement] = useState<
     Announcement | undefined
   >();
-  const [deleteId, setDeleteId] = useState<string | undefined>();
+  const confirm = useConfirm();
 
   const announcementsQuery = announcementClient.listAllAnnouncements.useQuery();
   const { data: announcementsData, isLoading, refetch } = announcementsQuery;
 
   const deleteMutation = announcementClient.deleteAnnouncement.useMutation({
+    toast: { ok: "Announcement deleted", fail: "Failed to delete announcement" },
     onSuccess: () => {
-      toast.success("Announcement deleted");
       void refetch();
-      setDeleteId(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete announcement", error);
     },
   });
 
   const reorderMutation = announcementClient.reorderAnnouncements.useMutation({
-    onError: (error) => {
-      toastError(toast, "Failed to reorder announcements", error);
+    toast: { fail: "Failed to reorder announcements" },
+    onError: () => {
       // Revert the optimistic order back to the server's source of truth.
       void refetch();
     },
@@ -582,9 +568,15 @@ const AnnouncementManageContent: React.FC = () => {
     setEditorOpen(true);
   };
 
-  const handleDelete = () => {
-    if (!deleteId) return;
-    deleteMutation.mutate({ id: deleteId });
+  const handleDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete announcement",
+      description:
+        "Are you sure you want to delete this announcement? This action cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
   };
 
   const handleSave = () => {
@@ -697,7 +689,7 @@ const AnnouncementManageContent: React.FC = () => {
             icon={Trash2}
             label="Delete announcement"
             tone="destructive"
-            onClick={() => setDeleteId(a.id)}
+            onClick={() => void handleDelete(a.id)}
           />
         </RowActions>
       ),
@@ -746,18 +738,13 @@ const AnnouncementManageContent: React.FC = () => {
         title="Announcements"
         description="Create, schedule, order and remove announcements. The order here is the order users see."
       >
-        {isLoading ? (
-          <div className="p-12 flex justify-center">
+        <QueryBoundary
+          query={announcementsQuery}
+          resource="announcements"
+          loading={<div className="p-12 flex justify-center">
             <LoadingSpinner />
-          </div>
-        ) : announcementsQuery.isError ? (
-          <QueryErrorState
-            error={announcementsQuery.error}
-            onRetry={() => void announcementsQuery.refetch()}
-            resource="announcements"
-          />
-        ) : announcements.length === 0 ? (
-          <EmptyState
+          </div>}
+          empty={<EmptyState
             icon={<Megaphone className="size-10" />}
             title="No announcements yet"
             description="Announcements appear at the top of the portal and let you broadcast information to anyone using Checkstack - planned downtime, new features, or status updates that don't fit the incident model."
@@ -767,9 +754,10 @@ const AnnouncementManageContent: React.FC = () => {
               "Choose visibility (everyone, or signed-in users only) and where it shows (banner, dashboard or both).",
             ]}
             actions={createAction}
-          />
-        ) : (
-          <DataTable
+          />}
+          isEmpty={() => announcements.length === 0}
+        >
+          {() => (<DataTable
             data={listedAnnouncements}
             columns={columns}
             getRowId={(a) => a.id}
@@ -841,15 +829,15 @@ const AnnouncementManageContent: React.FC = () => {
                         icon={Trash2}
                         label="Delete announcement"
                         tone="destructive"
-                        onClick={() => setDeleteId(a.id)}
+                        onClick={() => void handleDelete(a.id)}
                       />
                     </RowActions>
                   </div>
                 </div>
               );
             }}
-          />
-        )}
+          />)}
+        </QueryBoundary>
       </SettingsSection>
 
       <AnnouncementEditor
@@ -857,17 +845,6 @@ const AnnouncementManageContent: React.FC = () => {
         onOpenChange={setEditorOpen}
         announcement={editingAnnouncement}
         onSave={handleSave}
-      />
-
-      <ConfirmationModal
-        isOpen={!!deleteId}
-        onClose={() => setDeleteId(undefined)}
-        title="Delete announcement"
-        message="Are you sure you want to delete this announcement? This action cannot be undone."
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={handleDelete}
-        isLoading={deleteMutation.isPending}
       />
     </SettingsPageLayout>
   );

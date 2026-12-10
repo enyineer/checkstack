@@ -40,9 +40,6 @@ import {
   SelectValue,
   Textarea,
   cn,
-  toastError,
-  toastSuccess,
-  useToast,
 } from "@checkstack/ui";
 import { useDataSources } from "../hooks/registries";
 import { DASHBOARD_TEMPLATES, instantiateTemplate } from "../lib/templates";
@@ -80,7 +77,6 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
 }) => {
   const client = usePluginClient(DashboardsApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const navigate = useNavigate();
   const ids = useId();
   const dataSources = useDataSources();
@@ -123,8 +119,8 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
   };
 
   const createMutation = client.createDashboard.useMutation({
+    toast: { ok: (dashboard) => `Created "${dashboard.title}"`, fail: "Failed to create dashboard" },
     onSuccess: (dashboard) => {
-      toastSuccess(toast, `Created "${dashboard.title}"`);
       onOpenChange(false);
       reset();
       navigate(
@@ -137,7 +133,6 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
         setTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create dashboard", error);
     },
   });
 

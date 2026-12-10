@@ -11,9 +11,8 @@ import {
   Button,
   RowActions,
   RowAction,
-  ConfirmationModal,
+  useConfirm,
   useToast,
-  toastError,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -54,7 +53,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   const authClient = usePluginClient(AuthApi);
   const toast = useToast();
 
-  const [teamToDelete, setTeamToDelete] = useState<string>();
+  const confirm = useConfirm();
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingTeam, setEditingTeam] = useState<Team | undefined>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -70,43 +69,29 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   const {
     data: teams = [],
     isLoading: loading,
-    refetch: refetchTeams,
   } = authClient.getTeams.useQuery({}, { enabled: canReadTeams });
 
   // Mutations
   const createTeamMutation = authClient.createTeam.useMutation({
+    toast: { ok: "Team created successfully", fail: "Failed to create team" },
     onSuccess: () => {
-      toast.success("Team created successfully");
       setEditDialogOpen(false);
-      void refetchTeams();
       void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to create team", error);
     },
   });
 
   const updateTeamMutation = authClient.updateTeam.useMutation({
+    toast: { ok: "Team updated successfully", fail: "Failed to update team" },
     onSuccess: () => {
-      toast.success("Team updated successfully");
       setEditDialogOpen(false);
-      void refetchTeams();
       void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update team", error);
     },
   });
 
   const deleteTeamMutation = authClient.deleteTeam.useMutation({
+    toast: { ok: "Team deleted successfully", fail: "Failed to delete team" },
     onSuccess: () => {
-      toast.success("Team deleted successfully");
-      setTeamToDelete(undefined);
-      void refetchTeams();
       void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete team", error);
     },
   });
 
@@ -153,9 +138,14 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     }
   };
 
-  const handleDeleteTeam = () => {
-    if (!teamToDelete) return;
-    deleteTeamMutation.mutate({ id: teamToDelete });
+  const handleDeleteTeam = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete team",
+      description:
+        "Are you sure you want to delete this team? All resource access grants associated with this team will be removed. This action cannot be undone.",
+      variant: "danger",
+    });
+    if (confirmed) deleteTeamMutation.mutate({ id });
   };
 
   const openTeam = (teamId: string) => {
@@ -251,7 +241,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
           canManageTeams={canManageTeams}
           onManage={openTeam}
           onEdit={handleEditTeam}
-          onDelete={setTeamToDelete}
+          onDelete={(id) => void handleDeleteTeam(id)}
         />
       ),
     },
@@ -338,7 +328,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
                           canManageTeams={canManageTeams}
                           onManage={openTeam}
                           onEdit={handleEditTeam}
-                          onDelete={setTeamToDelete}
+                          onDelete={(id) => void handleDeleteTeam(id)}
                         />
                       </div>
                     </div>
@@ -403,17 +393,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Delete Confirmation Dialog */}
-      <ConfirmationModal
-        isOpen={!!teamToDelete}
-        onClose={() => setTeamToDelete(undefined)}
-        onConfirm={handleDeleteTeam}
-        isLoading={deleteTeamMutation.isPending}
-        title="Delete team"
-        message="Are you sure you want to delete this team? All resource access grants associated with this team will be removed. This action cannot be undone."
-        variant="danger"
-      />
     </>
   );
 };

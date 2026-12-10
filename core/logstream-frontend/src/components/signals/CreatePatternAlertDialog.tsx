@@ -24,8 +24,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import { LogstreamApi } from "@checkstack/logstream-common";
 import { useManageableSystems } from "../../hooks/usePatternAlertAccess";
@@ -93,7 +91,6 @@ function PatternAlertForm({
   const logClient = usePluginClient(LogstreamApi);
   const healthClient = usePluginClient(HealthCheckApi);
   const queryClient = useQueryClient();
-  const toast = useToast();
 
   const defaults = useMemo(
     () => suggestAlertDefaults({ band: pattern.band }),
@@ -143,21 +140,27 @@ function PatternAlertForm({
   });
   const valid = Object.keys(errors).length === 0;
 
-  const validateMutation = healthClient.validateConfiguration.useMutation();
+  const validateMutation = healthClient.validateConfiguration.useMutation({
+    toast: { fail: "Could not check the alert" },
+    onSuccess: (result) => {
+      setIssues(result.valid ? [] : result.errors);
+      setStep("review");
+    },
+  });
   // The alert shows up in the pattern's alert lists (a logstream query).
   const refreshAlerts = () =>
     queryClient.invalidateQueries({ queryKey: [["logstream"]] });
   const createMutation = healthClient.createAndAssign.useGatedMutation({
+    toast: { fail: "Could not create the alert" },
     gateInput: { systemId: effectiveSystemId },
     onSuccess: (configuration) => {
       void refreshAlerts();
       setCreated(configuration);
       setStep("done");
     },
-    onError: (error) => {
+    onError: () => {
       // A refused duplicate means the list above was stale.
       void refreshAlerts();
-      toastError(toast, "Could not create the alert", error);
     },
   });
 
@@ -170,15 +173,7 @@ function PatternAlertForm({
       collectorEntryId,
     });
 
-  const review = async () => {
-    try {
-      const result = await validateMutation.mutateAsync(draft());
-      setIssues(result.valid ? [] : result.errors);
-      setStep("review");
-    } catch (error) {
-      toastError(toast, "Could not check the alert", error);
-    }
-  };
+  const review = () => validateMutation.mutate(draft());
 
   const systemName = sortedSystems.find(
     (system) => system.id === effectiveSystemId,
@@ -374,7 +369,7 @@ function PatternAlertForm({
               Cancel
             </Button>
             <Button
-              onClick={() => void review()}
+              onClick={review}
               disabled={
                 !valid ||
                 validateMutation.isPending ||

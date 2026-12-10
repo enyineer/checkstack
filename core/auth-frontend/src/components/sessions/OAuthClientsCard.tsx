@@ -1,17 +1,15 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   Badge,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-  ConfirmationModal,
+  useConfirm,
   DataTable,
   LoadingSpinner,
   RowAction,
   RowActions,
-  toastError,
-  useToast,
   type DataTableColumn,
 } from "@checkstack/ui";
 import { Plug, Trash2 } from "lucide-react";
@@ -27,21 +25,22 @@ import { formatRelativeTime } from "./sessions.logic";
  */
 export const OAuthClientsCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
-  const [pending, setPending] = useState<OAuthClientSummary>();
+  const confirm = useConfirm();
 
   const { data, isLoading } = authClient.listOAuthClients.useQuery({});
 
   const deleteMutation = authClient.deleteOAuthClient.useMutation({
-    onSuccess: () => {
-      toast.success("Client deleted");
-      setPending(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete client", error);
-      setPending(undefined);
-    },
+    toast: { ok: "Client deleted", fail: "Failed to delete client" },
   });
+  const requestDelete = async (client: OAuthClientSummary) => {
+    const confirmed = await confirm({
+      title: `Delete ${client.name ?? client.clientId}?`,
+      description: `Every user connected through this client (${client.connectedUsers}) loses access immediately, and the registration is removed. This cannot be undone.`,
+      confirmLabel: "Delete client",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ clientId: client.clientId });
+  };
 
   const columns: DataTableColumn<OAuthClientSummary>[] = [
     {
@@ -93,7 +92,7 @@ export const OAuthClientsCard: React.FC = () => {
             icon={Trash2}
             label={`Delete ${c.name ?? c.clientId}`}
             tone="destructive"
-            onClick={() => setPending(c)}
+            onClick={() => void requestDelete(c)}
           />
         </RowActions>
       ),
@@ -135,19 +134,6 @@ export const OAuthClientsCard: React.FC = () => {
         />
         )}
       </CardContent>
-
-      <ConfirmationModal
-        isOpen={!!pending}
-        onClose={() => setPending(undefined)}
-        onConfirm={() =>
-          pending && deleteMutation.mutate({ clientId: pending.clientId })
-        }
-        title={`Delete ${pending?.name ?? pending?.clientId ?? "client"}?`}
-        message={`Every user connected through this client (${pending?.connectedUsers ?? 0}) loses access immediately, and the registration is removed. This cannot be undone.`}
-        confirmText="Delete client"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-      />
     </Card>
   );
 };

@@ -43,8 +43,6 @@ import {
   PageLayout,
   BackLink,
   Button,
-  useToast,
-  toastError,
   MarkdownBlock,
   ReferencedItems,
   LinksEditor,
@@ -75,7 +73,6 @@ const MaintenanceDetailPageContent: React.FC = () => {
   const maintenanceClient = usePluginClient(MaintenanceApi);
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   // Per-resource gate: ORs the global rule with a team grant on THIS
   // maintenance (global-manage users pass automatically). Gates the
@@ -129,43 +126,22 @@ const MaintenanceDetailPageContent: React.FC = () => {
 
   // Complete mutation
   const completeMutation = maintenanceClient.closeMaintenance.useMutation({
-    onSuccess: () => {
-      toast.success("Maintenance completed");
-      void refetchMaintenance();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to complete", error);
-    },
+    toast: { ok: "Maintenance completed", fail: "Failed to complete" },
   });
 
   // Hotlink mutations - self-persisting on this detail page (moved off the edit
   // dialog). Each refetches the maintenance so the links list reflects the
   // change.
   const addLinkMutation = maintenanceClient.addLink.useMutation({
-    onSuccess: () => {
-      void refetchMaintenance();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to add link", error);
-    },
+    toast: { fail: "Failed to add link" },
   });
 
   const updateLinkMutation = maintenanceClient.updateLink.useMutation({
-    onSuccess: () => {
-      void refetchMaintenance();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update link", error);
-    },
+    toast: { fail: "Failed to update link" },
   });
 
   const removeLinkMutation = maintenanceClient.removeLink.useMutation({
-    onSuccess: () => {
-      void refetchMaintenance();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to remove link", error);
-    },
+    toast: { fail: "Failed to remove link" },
   });
 
   // Called by the shared updates section after an add / edit / delete.

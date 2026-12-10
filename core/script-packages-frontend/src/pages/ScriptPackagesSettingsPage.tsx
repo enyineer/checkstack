@@ -50,9 +50,9 @@ import {
   AccordionItem,
   AccordionTrigger,
   AccordionContent,
-  ConfirmationModal,
+  useConfirm,
   usePerformance,
-  useInitOnceForKey,
+  useEditorForm,
   cn,
   formatBytes,
   formatDateTime,
@@ -135,43 +135,58 @@ const SettingsContent: React.FC = () => {
   const [name, setName] = React.useState("");
   const [version, setVersion] = React.useState("");
   const [migrateTarget, setMigrateTarget] = React.useState<string>("");
-  const [confirmMigrate, setConfirmMigrate] = React.useState(false);
+  const confirm = useConfirm();
   const [error, setError] = React.useState<string | null>(null);
 
   // Editable Advanced-config state, seeded once from the loader queries.
-  const [registryUrl, setRegistryUrl] = React.useState("");
-  const [ignoreScripts, setIgnoreScripts] = React.useState(true);
-  // Write-only: blank = leave the stored token untouched. The schema returns
-  // only `hasAuthToken`, never the value, so the input always starts empty.
-  const [authTokenInput, setAuthTokenInput] = React.useState("");
-  const [warnMb, setWarnMb] = React.useState("");
-  const [blockMb, setBlockMb] = React.useState("");
-  const [storageBackend, setStorageBackend] = React.useState("");
 
   // Seed editable state once per persisted version. Using `updatedAt` as the
   // key re-seeds the form after a successful save (the mutation invalidates
   // the query → a fresh `updatedAt`) without clobbering in-progress edits on
   // unrelated background refetches.
-  useInitOnceForKey(
-    registryQuery.data,
-    registryQuery.data?.updatedAt?.toISOString() ?? "registry",
-    (cfg) => {
-      setRegistryUrl(cfg.registryUrl);
-      setIgnoreScripts(cfg.ignoreScripts);
-      setAuthTokenInput("");
-    },
-  );
-  useInitOnceForKey(sizeCapQuery.data, "size-cap", (cfg) => {
-    setWarnMb(String(cfg.warnBytes / (1024 * 1024)));
-    setBlockMb(String(cfg.blockBytes / (1024 * 1024)));
+  // One editor per section, each seeded from its own loader query.
+  const registryEditor = useEditorForm({
+    data: registryQuery.data,
+    key: (cfg) => cfg.updatedAt?.toISOString() ?? "registry",
+    // Write-only: blank = leave the stored token untouched. The schema returns
+    // only `hasAuthToken`, never the value, so the input always starts empty.
+    toForm: (cfg) => ({
+      registryUrl: cfg.registryUrl,
+      ignoreScripts: cfg.ignoreScripts,
+      authTokenInput: "",
+    }),
+    initial: { registryUrl: "", ignoreScripts: true, authTokenInput: "" },
   });
-  useInitOnceForKey(
-    storageQuery.data,
-    storageQuery.data?.activeBackend ?? "storage",
-    (cfg) => {
-      setStorageBackend(cfg.activeBackend);
-    },
-  );
+  const { registryUrl, ignoreScripts, authTokenInput } = registryEditor.form;
+  const setRegistryUrl = (value: string) =>
+    registryEditor.patch({ registryUrl: value });
+  const setIgnoreScripts = (value: boolean) =>
+    registryEditor.patch({ ignoreScripts: value });
+  const setAuthTokenInput = (value: string) =>
+    registryEditor.patch({ authTokenInput: value });
+
+  const sizeCapEditor = useEditorForm({
+    data: sizeCapQuery.data,
+    key: () => "size-cap",
+    toForm: (cfg) => ({
+      warnMb: String(cfg.warnBytes / (1024 * 1024)),
+      blockMb: String(cfg.blockBytes / (1024 * 1024)),
+    }),
+    initial: { warnMb: "", blockMb: "" },
+  });
+  const { warnMb, blockMb } = sizeCapEditor.form;
+  const setWarnMb = (value: string) => sizeCapEditor.patch({ warnMb: value });
+  const setBlockMb = (value: string) => sizeCapEditor.patch({ blockMb: value });
+
+  const storageEditor = useEditorForm({
+    data: storageQuery.data,
+    key: (cfg) => cfg.activeBackend ?? "storage",
+    toForm: (cfg) => ({ backend: cfg.activeBackend }),
+    initial: { backend: "" },
+  });
+  const storageBackend = storageEditor.form.backend;
+  const setStorageBackend = (value: string) =>
+    storageEditor.patch({ backend: value });
 
   if (accessLoading) return <LoadingSpinner />;
   if (!allowed) {
@@ -307,8 +322,14 @@ const SettingsContent: React.FC = () => {
 
   const handleMigrate = async () => {
     setError(null);
-    setConfirmMigrate(false);
     if (!migrateTarget) return;
+    const confirmed = await confirm({
+      title: "Migrate storage backend",
+      description: `Copy every blob to "${migrateTarget}", verify by content hash, then atomically switch the active backend. Installs are paused until the migration completes. Continue?`,
+      confirmLabel: "Migrate",
+      variant: "warning",
+    });
+    if (!confirmed) return;
     try {
       const res = await migrateMutation.mutateAsync({ target: migrateTarget });
       if (!res.started && res.reason) setError(res.reason);
@@ -826,7 +847,7 @@ const SettingsContent: React.FC = () => {
                     </div>
                     <Button
                       type="button"
-                      onClick={() => setConfirmMigrate(true)}
+                      onClick={() => void handleMigrate()}
                       disabled={
                         !migrateTarget || migrating || migrateMutation.isPending
                       }
@@ -973,17 +994,6 @@ const SettingsContent: React.FC = () => {
         </div>
       </SettingsSection>
       </div>
-
-      <ConfirmationModal
-        isOpen={confirmMigrate}
-        onClose={() => setConfirmMigrate(false)}
-        onConfirm={handleMigrate}
-        title="Migrate storage backend"
-        message={`Copy every blob to "${migrateTarget}", verify by content hash, then atomically switch the active backend. Installs are paused until the migration completes. Continue?`}
-        confirmText="Migrate"
-        variant="warning"
-        isLoading={migrateMutation.isPending}
-      />
     </SettingsPageLayout>
   );
 };

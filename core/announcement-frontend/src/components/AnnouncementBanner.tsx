@@ -175,7 +175,7 @@ export const AnnouncementBanner: React.FC = () => {
 
   // Server-side dismiss — extract stable mutate function to avoid re-renders
   const { mutate: dismissOnServer } =
-    announcementClient.dismissAnnouncement.useMutation({});
+    announcementClient.dismissAnnouncement.useMutation();
 
   // Filter to banner-visible announcements
   const bannerAnnouncements = React.useMemo(() => {

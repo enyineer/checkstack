@@ -33,6 +33,10 @@ for any active observer.
 > mutation. They're redundant and they obscure which calls are actually
 > load-bearing.
 
+Toasts follow the same rule: set `toast: { ok?, fail }` on the mutation
+instead of calling `toast.success` / `toastError` by hand (see
+[Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/)).
+
 If you spot legacy `refetch()` calls inside same-plugin mutation
 `onSuccess` handlers, treat them as cleanup candidates - they were
 written before automatic invalidation existed.
@@ -80,26 +84,31 @@ Result: the form is seeded from pre-mutation data. Symptom: deleted
 items reappear, edits look reverted, etc. A hard refresh "fixes" it by
 dropping the cache entirely.
 
-**Rule:** for any query whose result drives a one-shot local-state
-init, disable cross-mount caching:
+**Rule:** do not hand-wire this. `useEditorForm` from `@checkstack/ui`
+hands your loader query `{ gcTime: 0 }`, seeds the form once per record
+and tracks dirty state:
 
 ```ts
-const { data: existingConfig } =
-  healthCheckClient.getConfiguration.useQuery(
-    { id: configId ?? "" },
-    {
-      enabled: isEditMode,
-      // Editor seeds form state once via useInitOnceForKey; serving a
-      // stale cached value on remount would race the one-shot init.
-      gcTime: 0,
-    },
-  );
+const editor = useEditorForm({
+  useLoader: (options) =>
+    healthCheckClient.getConfiguration.useQuery(
+      { id: configId ?? "" },
+      // `options` is `{ gcTime: 0 }`: the cached entry is dropped as soon
+      // as the editor unmounts, so a remount never serves a stale value.
+      { ...options, enabled: isEditMode },
+    ),
+  key: (config) => config.id,
+  toForm: (config) => ({ name: config.name }),
+  initial: { name: "" },
+});
 ```
 
 `gcTime: 0` drops the cached entry as soon as the query has no
 observers (i.e. on unmount), so the next mount has no stale value to
-serve - the loader shows its loading state and `useInitOnceForKey`
-fires once with fresh data.
+serve - the loader shows its loading state and the form is seeded once
+with fresh data. Only reach for a raw `useQuery(..., { gcTime: 0 })` +
+`useInitOnceForKey` when an editor does not fit the hook (see
+[Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/)).
 
 > [!CAUTION]
 > Don't reach for `refetchOnMount: "always"`. It still serves the

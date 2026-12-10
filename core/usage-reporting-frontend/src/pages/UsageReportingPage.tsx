@@ -6,17 +6,17 @@ import {
   Badge,
   Button,
   LoadingSpinner,
-  QueryErrorState,
   SettingsPageLayout,
   SettingsSection,
   useToast,
+  withToast,
   formatDateTime,
+  QueryBoundary,
 } from "@checkstack/ui";
 import {
   usePluginClient,
   useSettingsSectionShown,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage } from "@checkstack/common";
 import {
   UsageReportingApi,
   type UsageReportingLevel,
@@ -47,22 +47,19 @@ export function UsageReportingPage(): React.ReactElement {
       title="Usage reporting"
       description="Choose what anonymous usage data this instance shares, and see exactly what is sent."
     >
-      {status.isLoading && (
-        <div className="flex justify-center py-8">
-          <LoadingSpinner />
-        </div>
-      )}
-      {status.error && (
-        <QueryErrorState
-          error={status.error}
-          onRetry={() => void status.refetch()}
-          resource="usage reporting"
-        />
-      )}
-      {status.data && (
+      <QueryBoundary
+        query={status}
+        resource="usage reporting"
+        loading={
+          <div className="flex justify-center py-8">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        {(data) => (
         <div className="space-y-6">
-          {showLevel && <LevelSection status={status.data} />}
-          {showNext && <NextReportSection status={status.data} />}
+          {showLevel && <LevelSection status={data} />}
+          {showNext && <NextReportSection status={data} />}
           {showLast && <LastReportSection />}
           <p className="text-sm text-muted-foreground">
             The combined, anonymous numbers from every opted-in installation are
@@ -78,7 +75,8 @@ export function UsageReportingPage(): React.ReactElement {
             </a>
           </p>
         </div>
-      )}
+        )}
+      </QueryBoundary>
     </SettingsPageLayout>
   );
 }
@@ -97,13 +95,12 @@ function LevelSection({
   const changed = selected !== status.level;
 
   const save = async (): Promise<void> => {
-    try {
-      await setLevel.mutateAsync({ level: selected });
-      setPicked(undefined);
-      toast.success("Usage reporting updated");
-    } catch (error) {
-      toast.error(extractErrorMessage(error, "Could not update usage reporting"));
-    }
+    const saved = await withToast(
+      toast,
+      setLevel.mutateAsync({ level: selected }),
+      { ok: "Usage reporting updated", fail: "Could not update usage reporting" },
+    );
+    if (saved.ok) setPicked(undefined);
   };
 
   return (
@@ -194,16 +191,13 @@ function LastReportSection(): React.ReactElement {
       title="Last report"
       description="The report that was last sent, as it was sent."
     >
-      {last.isLoading && <LoadingSpinner />}
-      {last.error && (
-        <QueryErrorState
-          error={last.error}
-          onRetry={() => void last.refetch()}
-          resource="the last report"
-        />
-      )}
-      {last.data &&
-        (last.data.sentAt === null ? (
+      <QueryBoundary
+        query={last}
+        resource="the last report"
+        loading={<LoadingSpinner />}
+      >
+        {(data) =>
+          data.sentAt === null ? (
           <p className="text-sm text-muted-foreground">
             No report has been sent yet.
           </p>
@@ -211,15 +205,17 @@ function LastReportSection(): React.ReactElement {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-foreground">
-                {formatDateTime(last.data.sentAt)}
+                {formatDateTime(data.sentAt)}
               </span>
               <Badge variant="outline">
-                {formatReportStatus({ status: last.data.status })}
+                {formatReportStatus({ status: data.status })}
               </Badge>
             </div>
-            {last.data.report && <ReportViewer report={last.data.report} />}
+            {data.report && <ReportViewer report={data.report} />}
           </div>
-        ))}
+          )
+        }
+      </QueryBoundary>
     </SettingsSection>
   );
 }

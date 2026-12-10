@@ -14,6 +14,7 @@ import {
   Button,
   stripMarkdown,
   useToast,
+  withToast,
   useIsMobile,
   usePerformance,
   cn,
@@ -84,11 +85,9 @@ export const NotificationBell = () => {
   const totalUnreadThreads = notificationsData?.total ?? 0;
 
   const handleMarkAllAsRead = async () => {
-    try {
-      await markAsReadMutation.mutateAsync({});
-    } catch {
-      toast.error("Failed to mark all as read");
-    }
+    await withToast(toast, markAsReadMutation.mutateAsync({}), {
+      fail: "Failed to mark all as read",
+    });
   };
 
   const handleClose = useCallback(() => {

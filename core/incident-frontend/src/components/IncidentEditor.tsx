@@ -36,17 +36,14 @@ import {
   Label,
   MarkdownEditor,
   Checkbox,
-  useToast,
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
   SelectItem,
-  toastError,
   FormError,
-  ConfirmationModal,
   SystemMultiSelect,
-  useUnsavedChanges,
+  useUnsavedChangesGuard,
 } from "@checkstack/ui";
 import {
   TeamOwnershipPicker,
@@ -84,7 +81,6 @@ export const IncidentEditor: React.FC<Props> = ({
   const incidentClient = usePluginClient(IncidentApi);
   const accessApi = useApi(accessApiRef);
   const queryClient = useQueryClient();
-  const toast = useToast();
   // The description is authored markdown exactly like an update message, so it
   // gets the same `#` picker. Its mentions were already RESOLVED on the detail
   // page (the description is one of the documents fed to `useMentionResolution`)
@@ -150,13 +146,12 @@ export const IncidentEditor: React.FC<Props> = ({
   // Dirty tracking for the unsaved-changes guard. We snapshot the editor's
   // fields and compare against the live values; the snapshot is reset whenever
   // the dialog (re)opens for a given incident.
-  const [discardOpen, setDiscardOpen] = useState(false);
 
   // Mutations
   const createMutation = incidentClient.createIncident.useMutation({
+    toast: { ok: "Incident created", fail: "Failed to create incident" },
     onSuccess: () => {
       invalidateSystemHealth();
-      toast.success("Incident created");
       onSave();
     },
     onError: (error) => {
@@ -165,18 +160,14 @@ export const IncidentEditor: React.FC<Props> = ({
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create incident", error);
     },
   });
 
   const updateMutation = incidentClient.updateIncident.useMutation({
+    toast: { ok: "Incident updated", fail: "Failed to update incident" },
     onSuccess: () => {
       invalidateSystemHealth();
-      toast.success("Incident updated");
       onSave();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update incident", error);
     },
   });
 
@@ -184,7 +175,6 @@ export const IncidentEditor: React.FC<Props> = ({
   useEffect(() => {
     setTouched({});
     setSubmitAttempted(false);
-    setDiscardOpen(false);
     if (incident) {
       setTitle(incident.title);
       setDescription(incident.description ?? "");
@@ -248,38 +238,22 @@ export const IncidentEditor: React.FC<Props> = ({
     );
   })();
 
-  const { confirmDiscard, cancelDiscard, isBlocked } = useUnsavedChanges({
-    isDirty: isDirty && open,
+  const guard = useUnsavedChangesGuard({
+    dirty: isDirty && open,
+    prompt: {
+      title: "Discard changes?",
+      description:
+        "You have unsaved changes. Are you sure you want to discard them?",
+      confirmLabel: "Discard",
+      cancelLabel: "Keep editing",
+      variant: "warning",
+    },
   });
 
-  // Resolve a react-router-blocked navigation through the discard modal so the
-  // in-app guard and the close-button guard share one confirmation surface.
-  useEffect(() => {
-    if (isBlocked) setDiscardOpen(true);
-  }, [isBlocked]);
-
-  // Close the dialog, guarding against discarding unsaved edits. A dirty form
-  // opens the confirm modal instead of closing immediately.
-  const requestClose = () => {
-    if (isDirty) {
-      setDiscardOpen(true);
-      return;
-    }
-    onOpenChange(false);
-  };
-
-  const handleDiscardConfirm = () => {
-    setDiscardOpen(false);
-    if (isBlocked) {
-      confirmDiscard();
-      return;
-    }
-    onOpenChange(false);
-  };
-
-  const handleDiscardCancel = () => {
-    setDiscardOpen(false);
-    if (isBlocked) cancelDiscard();
+  // Close the dialog, guarding against discarding unsaved edits: a dirty form
+  // asks for confirmation first.
+  const requestClose = async () => {
+    if (await guard.confirmDiscard()) onOpenChange(false);
   };
 
   const handleSystemChange = (ids: string[]) => {
@@ -520,16 +494,6 @@ export const IncidentEditor: React.FC<Props> = ({
         </form>
       </DialogContent>
 
-      <ConfirmationModal
-        isOpen={discardOpen}
-        onClose={handleDiscardCancel}
-        onConfirm={handleDiscardConfirm}
-        title="Discard changes?"
-        message="You have unsaved changes. Are you sure you want to discard them?"
-        confirmText="Discard"
-        cancelText="Keep editing"
-        variant="warning"
-      />
     </Dialog>
   );
 };

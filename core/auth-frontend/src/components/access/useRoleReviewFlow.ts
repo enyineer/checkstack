@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { useToast, toastError } from "@checkstack/ui";
+import { useToast, withToast } from "@checkstack/ui";
 import {
   AuthApi,
   type CapabilityCatalog,
@@ -51,10 +51,10 @@ export function useRoleReviewFlow({
   // `useGatedMutation` fuses the access verdict: `allowed` is false without
   // `auth.roles.manage`, and `review` refuses to open the dialog then.
   const create = authClient.createCustomRole.useGatedMutation({
-    onError: (error) => toastError(toast, "Failed to create role", error),
+    toast: { ok: "Role created", fail: "Failed to create role" },
   });
   const update = authClient.updateCustomRole.useGatedMutation({
-    onError: (error) => toastError(toast, "Failed to update role", error),
+    toast: { ok: "Role updated", fail: "Failed to update role" },
   });
   const saving = create.isPending || update.isPending;
   const allowed = create.allowed && update.allowed;
@@ -64,48 +64,43 @@ export function useRoleReviewFlow({
     setRequest(next);
     setModel(undefined);
     setOpen(true);
-    try {
-      const preview = await authClient.previewRoleChange.call({
+    const previewed = await withToast(
+      toast,
+      authClient.previewRoleChange.call({
         roleId: next.roleId,
         name: next.name,
         basePreset: next.draft.basePreset,
         addedCapabilities: next.draft.addedCapabilities,
         removedCapabilities: next.draft.removedCapabilities,
         extraRules: next.draft.extraRules,
-      });
+      }),
+      { fail: "Could not check the change" },
+    );
+    if (previewed.ok) {
       setModel(
         buildRoleDiffModel({
-          preview,
+          preview: previewed.value,
           catalog,
           draft: next.draft,
           isNew: next.roleId === undefined,
         }),
       );
-    } catch (error) {
+    } else {
       setOpen(false);
-      toastError(toast, "Could not check the change", error);
     }
   };
 
   const confirm = async (): Promise<void> => {
     if (!request || !model?.canSave) return;
     try {
-      if (request.roleId === undefined) {
-        await create.mutateAsync({
-          name: request.name,
-          description: request.description,
-          ...request.draft,
-        });
-        toast.success("Role created");
-      } else {
-        await update.mutateAsync({
-          id: request.roleId,
-          name: request.name,
-          description: request.description,
-          ...request.draft,
-        });
-        toast.success("Role updated");
-      }
+      const payload = {
+        name: request.name,
+        description: request.description,
+        ...request.draft,
+      };
+      await (request.roleId === undefined
+        ? create.mutateAsync(payload)
+        : update.mutateAsync({ id: request.roleId, ...payload }));
       setOpen(false);
       request.onSaved?.();
     } catch {

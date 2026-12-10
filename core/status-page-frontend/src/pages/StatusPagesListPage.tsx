@@ -12,16 +12,13 @@ import {
   RowActions,
   RowAction,
   LoadingSpinner,
-  QueryErrorState,
+  QueryBoundary,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  useToast,
-  toastSuccess,
-  toastError,
-  ConfirmationModal,
+  useConfirm,
 } from "@checkstack/ui";
 import { Plus, ExternalLink, Trash2, Pencil } from "lucide-react";
 import {
@@ -44,7 +41,6 @@ import { slugify } from "../utils/slugify";
 export const StatusPagesListPage: React.FC = () => {
   const client = usePluginClient(StatusPageApi);
   const navigate = useNavigate();
-  const toast = useToast();
   const accessApi = useApi(accessApiRef);
   // `allowGlobal` on the ownership picker needs the true global-manage grant,
   // so keep the raw access check for it.
@@ -58,7 +54,7 @@ export const StatusPagesListPage: React.FC = () => {
   );
 
   const listQuery = client.listStatusPages.useQuery({});
-  const { data, isLoading, isError } = listQuery;
+  const { data } = listQuery;
   const pages = data?.pages ?? [];
 
   // Per-resource gate: a user may manage a specific page via a team grant on
@@ -77,7 +73,7 @@ export const StatusPagesListPage: React.FC = () => {
   const [slugEdited, setSlugEdited] = useState(false);
   const [teamId, setTeamId] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   const createMutation = client.createStatusPage.useMutation({
     onSuccess: (page) => {
@@ -90,12 +86,17 @@ export const StatusPagesListPage: React.FC = () => {
     onError: (e) => setCreateError(extractErrorMessage(e, "Couldn't create page")),
   });
   const deleteMutation = client.deleteStatusPage.useMutation({
-    onSuccess: () => {
-      toastSuccess(toast, "Status page deleted");
-      setDeleteId(null);
-    },
-    onError: (e) => toastError(toast, "Couldn't delete status page", e),
+    toast: { ok: "Status page deleted", fail: "Couldn't delete status page" },
   });
+  const requestDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete status page?",
+      description: "This permanently deletes the page and unpublishes it.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
+  };
 
   const publicHref = (page: StatusPageSummary) =>
     resolveRoute(statusPublicRoutes.routes.page, { slug: page.slug });
@@ -123,7 +124,7 @@ export const StatusPagesListPage: React.FC = () => {
           icon={Trash2}
           label={`Delete ${page.title}`}
           tone="destructive"
-          onClick={() => setDeleteId(page.id)}
+          onClick={() => void requestDelete(page.id)}
         />
       )}
     </RowActions>
@@ -198,17 +199,16 @@ export const StatusPagesListPage: React.FC = () => {
         ) : undefined
       }
     >
-      {isLoading ? (
-        <div className="flex justify-center py-12">
-          <LoadingSpinner />
-        </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={listQuery.error}
-          onRetry={() => listQuery.refetch()}
-          resource="status pages"
-        />
-      ) : (
+      <QueryBoundary
+        query={listQuery}
+        resource="status pages"
+        loading={
+          <div className="flex justify-center py-12">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        {() => (
         <DataTable
           data={pages}
           columns={columns}
@@ -241,7 +241,8 @@ export const StatusPagesListPage: React.FC = () => {
             </div>
           )}
         />
-      )}
+        )}
+      </QueryBoundary>
 
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent>
@@ -303,17 +304,6 @@ export const StatusPagesListPage: React.FC = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <ConfirmationModal
-        isOpen={deleteId !== null}
-        onClose={() => setDeleteId(null)}
-        title="Delete status page?"
-        message="This permanently deletes the page and unpublishes it."
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-        onConfirm={() => deleteId && deleteMutation.mutate({ id: deleteId })}
-      />
     </PageLayout>
   );
 };

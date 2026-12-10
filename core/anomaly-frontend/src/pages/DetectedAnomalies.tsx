@@ -13,7 +13,6 @@ import { resolveRoute } from "@checkstack/common";
 import {
   Button,
   EmptyState,
-  QueryErrorState,
   Skeleton,
   StatusGlyph,
   Table,
@@ -22,8 +21,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  useToast,
-  toastError,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { parseFieldPath } from "../components/fieldPath.logic";
 import {
@@ -38,16 +36,14 @@ import {
 /** Suppress / unsuppress control for one row, gated on the contract. */
 const SuppressAction: React.FC<{ anomaly: AnomalyDto }> = ({ anomaly }) => {
   const client = usePluginClient(AnomalyApi);
-  const toast = useToast();
   const gateInput = { systemId: anomaly.systemId };
   const suppress = client.suppressAnomaly.useGatedMutation({
+    toast: { fail: "Failed to suppress anomaly" },
     gateInput,
-    onError: (error) => toastError(toast, "Failed to suppress anomaly", error),
   });
   const unsuppress = client.unsuppressAnomaly.useGatedMutation({
+    toast: { fail: "Failed to unsuppress anomaly" },
     gateInput,
-    onError: (error) =>
-      toastError(toast, "Failed to unsuppress anomaly", error),
   });
 
   if (anomaly.suppressedAt !== null && anomaly.state !== "recovered") {
@@ -169,20 +165,15 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
         </p>
       )}
 
-      {pageQuery.isLoading ? (
-        <div className="space-y-2">
+      <QueryBoundary
+        query={pageQuery}
+        resource="anomalies"
+        loading={<div className="space-y-2">
           {Array.from({ length: 4 }, (_, index) => (
             <Skeleton key={index} className="h-10 w-full" />
           ))}
-        </div>
-      ) : pageQuery.isError ? (
-        <QueryErrorState
-          error={pageQuery.error}
-          onRetry={() => void pageQuery.refetch()}
-          resource="anomalies"
-        />
-      ) : items.length === 0 ? (
-        <EmptyState
+        </div>}
+        empty={<EmptyState
           title={
             view === "open" ? "No open anomalies" : "No anomalies to show"
           }
@@ -191,9 +182,10 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
               ? "Anomaly detection compares each health check result with its learned baseline. Nothing is out of the ordinary right now."
               : "Nothing matches this view and filter."
           }
-        />
-      ) : (
-        <div className="rounded-md border border-border bg-card">
+        />}
+        isEmpty={() => items.length === 0}
+      >
+        {() => (<div className="rounded-md border border-border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
@@ -268,8 +260,8 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
               })}
             </TableBody>
           </Table>
-        </div>
-      )}
+        </div>)}
+      </QueryBoundary>
 
       {(cursors.length > 0 || nextCursor !== null) && (
         <div className="flex items-center justify-end gap-2">

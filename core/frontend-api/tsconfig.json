@@ -9,6 +9,9 @@
     },
     {
       "path": "../signal-common"
+    },
+    {
+      "path": "../test-utils-frontend"
     }
   ]
 }

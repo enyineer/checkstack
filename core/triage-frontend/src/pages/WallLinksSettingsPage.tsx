@@ -16,7 +16,7 @@ import {
 } from "@checkstack/triage-common";
 import {
   Button,
-  ConfirmationModal,
+  useConfirm,
   CopyableValue,
   Dialog,
   DialogContent,
@@ -45,8 +45,6 @@ import {
   TableRow,
   formatDate,
   formatRelativeTime,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import { WallLinkSystemPicker } from "../components/WallLinkSystemPicker";
 import {
@@ -86,7 +84,6 @@ function CreateWallLinkDialog({
   onSystemNames: (names: ReadonlyMap<string, string>) => void;
 }): React.ReactElement {
   const client = usePluginClient(TriageApi);
-  const toast = useToast();
   const [name, setName] = useState("");
   // What the link shows: Home, or a non-Home view a plugin contributes (a dashboard).
   const viewExtensions = useSlotExtensions(WallLinkViewSlot);
@@ -146,6 +143,7 @@ function CreateWallLinkDialog({
   );
 
   const createMutation = client.createWallLink.useMutation({
+    toast: { fail: "Could not create the wall link" },
     onSuccess: (result) =>
       setCreatedUrl(
         wallLinkUrl({
@@ -154,7 +152,6 @@ function CreateWallLinkDialog({
           token: result.token,
         }),
       ),
-    onError: (error) => toastError(toast, "Could not create the wall link", error),
   });
 
   const close = (next: boolean) => {
@@ -438,9 +435,8 @@ function WallLinkTable({
  */
 export function WallLinksSettingsPage(): React.ReactElement {
   const client = usePluginClient(TriageApi);
-  const toast = useToast();
   const [creating, setCreating] = useState(false);
-  const [revoking, setRevoking] = useState<WallLink>();
+  const confirm = useConfirm();
   const teams = useTeamOptions();
   const [systemNames, setSystemNames] = useState<ReadonlyMap<string, string>>(
     new Map(),
@@ -457,12 +453,17 @@ export function WallLinksSettingsPage(): React.ReactElement {
   );
   const { data, isLoading } = client.listWallLinks.useQuery({});
   const revokeMutation = client.revokeWallLink.useMutation({
-    onSuccess: () => {
-      toast.success("Wall link revoked");
-      setRevoking(undefined);
-    },
-    onError: (error) => toastError(toast, "Could not revoke the wall link", error),
+    toast: { ok: "Wall link revoked", fail: "Could not revoke the wall link" },
   });
+  const requestRevoke = async (link: WallLink) => {
+    const confirmed = await confirm({
+      title: "Revoke this wall link?",
+      description: `The screen using "${link.name}" stops updating within a minute. This cannot be undone.`,
+      confirmLabel: "Revoke link",
+      variant: "danger",
+    });
+    if (confirmed) revokeMutation.mutate({ id: link.id });
+  };
   const links = useMemo(() => sortWallLinks(data?.wallLinks ?? []), [data]);
 
   return (
@@ -482,7 +483,7 @@ export function WallLinksSettingsPage(): React.ReactElement {
             description="Create a link for a lobby or team TV that shows Home's wall screen or one of your dashboards."
           />
         ) : (
-          <WallLinkTable links={links} names={names} onRevoke={setRevoking} />
+          <WallLinkTable links={links} names={names} onRevoke={(link) => void requestRevoke(link)} />
         )}
       </SettingsSection>
       <CreateWallLinkDialog
@@ -490,18 +491,6 @@ export function WallLinksSettingsPage(): React.ReactElement {
         onOpenChange={setCreating}
         teams={teams}
         onSystemNames={mergeNames}
-      />
-      <ConfirmationModal
-        isOpen={revoking !== undefined}
-        onClose={() => setRevoking(undefined)}
-        onConfirm={() => {
-          if (revoking) revokeMutation.mutate({ id: revoking.id });
-        }}
-        title="Revoke this wall link?"
-        message={`The screen using "${revoking?.name ?? ""}" stops updating within a minute. This cannot be undone.`}
-        confirmText="Revoke link"
-        variant="danger"
-        isLoading={revokeMutation.isPending}
       />
     </SettingsPageLayout>
   );

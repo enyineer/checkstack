@@ -20,9 +20,7 @@ import {
   StatusUpdateTimeline,
   TimelineDot,
   statusKindStyles,
-  ConfirmationModal,
-  useToast,
-  toastError,
+  useConfirm,
 } from "@checkstack/ui";
 import { Plus, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { MaintenanceUpdateForm } from "./MaintenanceUpdateForm";
@@ -70,7 +68,6 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
 }) => {
   const maintenanceClient = usePluginClient(MaintenanceApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   // Resolved over the updates this section renders, so a `#` reference becomes
   // a link only when the viewer may actually open its target.
   const mentionDocuments = useMemo(
@@ -85,9 +82,7 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
   const [editingUpdate, setEditingUpdate] = useState<MaintenanceUpdate | null>(
     null,
   );
-  const [deletingUpdate, setDeletingUpdate] = useState<MaintenanceUpdate | null>(
-    null,
-  );
+  const confirm = useConfirm();
 
   // Per-resource action gates: each ORs the global rule with a team grant on
   // THIS maintenance. Respond (operate) posts updates and edits its OWN
@@ -112,15 +107,24 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
     (canRespond && !!currentUserId && update.createdBy === currentUserId);
 
   const deleteUpdateMutation = maintenanceClient.deleteUpdate.useMutation({
+    toast: { ok: "Update deleted", fail: "Failed to delete update" },
     onSuccess: () => {
-      toast.success("Update deleted");
-      setDeletingUpdate(null);
       onChanged();
     },
-    onError: (error) => {
-      toastError(toast, "Failed to delete update", error);
-    },
   });
+  const requestDeleteUpdate = async (update: MaintenanceUpdate) => {
+    const confirmed = await confirm({
+      title: "Delete update?",
+      description:
+        "This permanently removes the status update. This cannot be undone.",
+      confirmLabel: "Delete",
+      cancelLabel: "Cancel",
+      variant: "danger",
+    });
+    if (confirmed) {
+      deleteUpdateMutation.mutate({ id: update.id, maintenanceId });
+    }
+  };
 
   const isFormOpen = showUpdateForm || Boolean(editingUpdate);
 
@@ -215,7 +219,7 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
                         variant="ghost"
                         size="sm"
                         aria-label="Delete update"
-                        onClick={() => setDeletingUpdate(u)}
+                        onClick={() => void requestDeleteUpdate(u)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -228,24 +232,6 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
         maxHeight={maxHeight}
         emptyTitle="No status updates"
         emptyDescription={emptyDescription}
-      />
-
-      <ConfirmationModal
-        isOpen={Boolean(deletingUpdate)}
-        onClose={() => setDeletingUpdate(null)}
-        onConfirm={() => {
-          if (deletingUpdate) {
-            deleteUpdateMutation.mutate({
-              id: deletingUpdate.id,
-              maintenanceId,
-            });
-          }
-        }}
-        title="Delete update?"
-        message="This permanently removes the status update. This cannot be undone."
-        confirmText="Delete"
-        cancelText="Cancel"
-        variant="danger"
       />
     </div>
   );

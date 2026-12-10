@@ -1,9 +1,9 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
-import { render } from "@testing-library/react";
+import { fireEvent, render, waitFor } from "@testing-library/react";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
 import { gitopsAccess } from "@checkstack/gitops-common";
 
 // Snapshot the real module before mocking so it can be restored.
@@ -42,8 +42,10 @@ const provider = {
 function renderList() {
   return render(
     <ToastProvider>
+<ConfirmProvider>
       <ProviderList />
-    </ToastProvider>,
+    </ConfirmProvider>
+</ToastProvider>,
   );
 }
 
@@ -77,5 +79,34 @@ describe("ProviderList: sync (operate) vs edit and delete (manage)", () => {
     expect(queryAllByLabelText("Trigger sync").length).toBeGreaterThan(0);
     expect(queryAllByLabelText("Edit provider").length).toBeGreaterThan(0);
     expect(queryAllByLabelText("Delete provider").length).toBeGreaterThan(0);
+  });
+});
+
+describe("ProviderList: deleting asks for confirmation first", () => {
+  beforeEach(() => {
+    harness.reset();
+    harness.setApi("auth.api", { useSession: () => ({ data: null }) });
+    harness.setQueryData({ "gitops.listProviders": [provider] });
+    harness.hold([MANAGE]);
+  });
+
+  it("deletes the provider only after the user confirms", async () => {
+    const { getAllByLabelText, findByRole } = renderList();
+    fireEvent.click(getAllByLabelText("Delete provider")[0]!);
+    expect(harness.calls).toHaveLength(0);
+    fireEvent.click(await findByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(harness.calls).toEqual([
+        { pluginId: "gitops", procedure: "deleteProvider", input: { id: "p1" } },
+      ]),
+    );
+  });
+
+  it("does nothing when the user cancels", async () => {
+    const { getAllByLabelText, findByRole, queryByRole } = renderList();
+    fireEvent.click(getAllByLabelText("Delete provider")[0]!);
+    fireEvent.click(await findByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(queryByRole("button", { name: "Delete" })).toBeNull());
+    expect(harness.calls).toHaveLength(0);
   });
 });

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   Input,
@@ -9,9 +9,7 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-  useToast,
-  toastError,
-  useInitOnceForKey,
+  useEditorForm,
   SettingsSection,
 } from "@checkstack/ui";
 import {
@@ -91,17 +89,16 @@ export function SeverityRulesSection({
   canManage,
 }: SeverityRulesSectionProps) {
   const client = usePluginClient(LogstreamApi);
-  const toast = useToast();
-  const [form, setForm] = useState<SeverityRulesFormState>(() =>
-    severityRulesToForm(stream.config.severityRules),
-  );
+  // Seeded once per stream id: a background refetch never clobbers edits.
+  const { form, setForm } = useEditorForm<LogStream, SeverityRulesFormState>({
+    data: stream,
+    key: (s) => s.id,
+    toForm: (s) => severityRulesToForm(s.config.severityRules),
+    initial: severityRulesToForm(stream.config.severityRules),
+  });
   // Fresh ids for rows added after the initial seed (which uses index ids).
   const nextId = useRef(0);
   const mintId = (prefix: string) => `${prefix}-new-${nextId.current++}`;
-
-  useInitOnceForKey(stream, stream.id, (s) =>
-    setForm(severityRulesToForm(s.config.severityRules)),
-  );
 
   const { data: patterns } = client.listPatterns.useQuery({
     streamId: stream.id,
@@ -109,10 +106,8 @@ export function SeverityRulesSection({
   });
 
   const updateMutation = client.updateStream.useGatedMutation({
+    toast: { ok: "Severity rules saved", fail: "Failed to save severity rules" },
     gateInput: { id: stream.id },
-    onSuccess: () => toast.success("Severity rules saved"),
-    onError: (error) =>
-      toastError(toast, "Failed to save severity rules", error),
   });
 
   const disabled = !canManage || updateMutation.isPending;

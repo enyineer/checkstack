@@ -1,5 +1,19 @@
-import { createSlot, type Extension } from "@checkstack/frontend-api";
-import type { AccessRule } from "@checkstack/common";
+import {
+  createSlot,
+  usePluginClient,
+  type ExtensionScope,
+  type Extension,
+  type GatedQueryResult,
+  type QueryProcedureInput,
+  type QueryProcedureName,
+  type QueryProcedureOutput,
+} from "@checkstack/frontend-api";
+import {
+  resolveProcedureGate,
+  type AccessRule,
+  type ClientDefinition,
+  type ProcedureWithMeta,
+} from "@checkstack/common";
 import type { System } from "./types";
 import type { SystemSituation } from "./system-situation";
 
@@ -115,7 +129,7 @@ export interface SystemTabEmptyState {
   action?: Extension<typeof SystemActionsSlot>;
 }
 
-interface SystemTabMetadataBase {
+export interface SystemTabMetadataBase {
   id: SystemTabId;
   label: string;
   /** Ascending; core tabs use 10..90 in steps of 10. */
@@ -301,4 +315,298 @@ export function isSystemTabVisible({
 }): boolean {
   if (id === SystemTabIds.overview || id === SystemTabIds.settings) return true;
   return hasContent || (canManageSystem && configurable);
+}
+
+// =============================================================================
+// defineSystemTab / defineSystemTabSection
+// =============================================================================
+
+/**
+ * What a tab's (or section's) state mapper may report. `visible` defaults to
+ * `count > 0`; `loading` comes from the query unless the mapper overrides it.
+ */
+export interface SystemTabStateReport {
+  visible?: boolean;
+  count?: number;
+  problemCount?: number;
+  loading?: boolean;
+}
+
+/** What the mapper receives: the loaded data (undefined until loaded) and the initial-load flag. */
+export interface SystemTabStateArgs<TData> {
+  data: TData | undefined;
+  /** Initial load only (never background refetches), including access resolution. */
+  loading: boolean;
+}
+
+/** Options of the single query a tab's badge is derived from. */
+export interface SystemTabQueryOptions {
+  staleTime?: number;
+}
+
+/**
+ * A tab state backed by ONE typed query procedure of the owning plugin. The
+ * procedure name is checked against the contract, `input` is typed from it, and
+ * `state` receives its output. The read access is derived from the procedure.
+ */
+export interface SystemTabProcedureSource<
+  TApi extends ClientDefinition,
+  K extends QueryProcedureName<TApi>,
+> {
+  api: TApi;
+  procedure: K;
+  /** Builds the query input from the hub's tab input (`systemId`, ...). */
+  input: (input: SystemTabStateInput) => QueryProcedureInput<TApi, K>;
+  options?: SystemTabQueryOptions;
+  /** Maps the loaded data to the tab bar's state. */
+  state: (
+    args: SystemTabStateArgs<NoInfer<QueryProcedureOutput<TApi, K>>>,
+  ) => SystemTabStateReport;
+}
+
+/**
+ * A tab state whose data is not a single plain oRPC query (a paginated
+ * `useAllPagesQuery` read, ...). `access` still names the contract procedure the
+ * data comes from, so the read gate stays derived, not hand-typed. `useData` is
+ * a hook and must issue at most one per-system query.
+ */
+export interface SystemTabHookSource<TData> {
+  access: ProcedureWithMeta;
+  useData: (input: SystemTabStateInput) => {
+    data: TData | undefined;
+    isLoading: boolean;
+  };
+  state: (args: SystemTabStateArgs<TData>) => SystemTabStateReport;
+}
+
+/** Type-erased source, as the implementation sees either form. */
+interface ErasedProcedureSource {
+  api: ClientDefinition;
+  procedure: string;
+  input: (input: SystemTabStateInput) => unknown;
+  options?: SystemTabQueryOptions;
+  state: (args: SystemTabStateArgs<never>) => SystemTabStateReport;
+}
+type ErasedSource =
+  | ErasedProcedureSource
+  | (Omit<SystemTabHookSource<never>, "state"> & {
+      state: (args: SystemTabStateArgs<never>) => SystemTabStateReport;
+    });
+
+/** Resolve the final {@link SystemTabState} from a mapper report. Pure. */
+export function resolveSystemTabState({
+  report,
+  loading,
+}: {
+  report: SystemTabStateReport;
+  loading: boolean;
+}): SystemTabState {
+  const count = report.count;
+  return {
+    visible: report.visible ?? (count ?? 0) > 0,
+    count,
+    problemCount: report.problemCount,
+    loading: report.loading ?? loading,
+  };
+}
+
+/** The read rule of a contract procedure, derived from its access metadata. Pure. */
+export function systemTabReadAccess({
+  procedure,
+}: {
+  procedure: ProcedureWithMeta;
+}): AccessRule {
+  return resolveProcedureGate({ procedure }).accessRule;
+}
+
+function procedureContract({
+  api,
+  name,
+}: {
+  api: ClientDefinition;
+  name: string;
+}): ProcedureWithMeta {
+  const contract = api.contract as unknown as Record<
+    string,
+    ProcedureWithMeta | undefined
+  >;
+  const procedure = contract[name];
+  if (!procedure) {
+    throw new Error(
+      `defineSystemTab: "${name}" is not a procedure of ${api.pluginId}`,
+    );
+  }
+  return procedure;
+}
+
+interface ErasedQueryClient {
+  [procedure: string]: {
+    useGatedQuery: (
+      input: unknown,
+      options?: SystemTabQueryOptions & { enabled?: boolean },
+    ) => GatedQueryResult<unknown>;
+  };
+}
+
+/**
+ * Build the state hook of a source. The query is gate-fused (derived from the
+ * procedure and the SAME input), never fires for an empty system id, and
+ * reports `loading` for the initial load only.
+ */
+function buildStateHook({
+  source,
+}: {
+  source: ErasedSource;
+}): (input: SystemTabStateInput) => SystemTabState {
+  if ("useData" in source) {
+    const { useData, state } = source;
+    return function useSystemTabHookState(input) {
+      const { data, isLoading } = useData(input);
+      return resolveSystemTabState({
+        report: (state as (args: SystemTabStateArgs<unknown>) => SystemTabStateReport)({
+          data,
+          loading: isLoading,
+        }),
+        loading: isLoading,
+      });
+    };
+  }
+  const { api, procedure, options, state } = source;
+  return function useSystemTabQueryState(input) {
+    const client = usePluginClient(api) as unknown as ErasedQueryClient;
+    const query = client[procedure].useGatedQuery(source.input(input), {
+      ...options,
+      enabled: input.systemId !== "",
+    });
+    // A gated query is disabled while access resolves or when it is denied;
+    // only an enabled, in-flight query is an initial load.
+    const loading = query.accessLoading || (query.allowed && query.isLoading);
+    return resolveSystemTabState({
+      report: (state as (args: SystemTabStateArgs<unknown>) => SystemTabStateReport)({
+        data: query.data,
+        loading,
+      }),
+      loading,
+    });
+  };
+}
+
+function sourceAccess(source: ErasedSource): AccessRule {
+  return systemTabReadAccess({
+    procedure:
+      "useData" in source
+        ? source.access
+        : procedureContract({ api: source.api, name: source.procedure }),
+  });
+}
+
+type TabBody = NonNullable<Extension<typeof SystemTabsSlot>["load"]>;
+type SectionBody = NonNullable<Extension<typeof SystemTabSectionsSlot>["load"]>;
+
+/**
+ * Declare an owned system hub tab: its state source (one typed query), body and
+ * tab-bar metadata. The read access is DERIVED from the query procedure's
+ * contract and the `useTabState` hook is generated, so a tab cannot drift from
+ * the call it badges.
+ *
+ * ```ts
+ * defineSystemTab({
+ *   scope: ext,
+ *   extensionId: "system-tab.anomalies",
+ *   id: SystemTabIds.anomalies,
+ *   label: "Anomalies",
+ *   order: 50,
+ *   source: {
+ *     api: AnomalyApi,
+ *     procedure: "getAnomalies",
+ *     input: ({ systemId }) => ({ systemId, state: "anomaly", limit: 10 }),
+ *     state: ({ data }) => ({ count: data?.length ?? 0 }),
+ *   },
+ *   load: () => import("./Body").then((m) => ({ default: m.Body })),
+ * });
+ * ```
+ */
+type SystemTabDeclaration = Omit<SystemTabMetadataBase, "readAccess"> & {
+  scope: ExtensionScope;
+  /** Local extension id (the scope adds the plugin prefix). */
+  extensionId: string;
+  load: TabBody;
+};
+
+export function defineSystemTab<
+  TApi extends ClientDefinition,
+  K extends QueryProcedureName<TApi>,
+>(
+  declaration: SystemTabDeclaration & {
+    source: SystemTabProcedureSource<TApi, K>;
+  },
+): Extension<typeof SystemTabsSlot>;
+export function defineSystemTab<TData>(
+  declaration: SystemTabDeclaration & { source: SystemTabHookSource<TData> },
+): Extension<typeof SystemTabsSlot>;
+export function defineSystemTab({
+  scope,
+  extensionId,
+  source,
+  load,
+  ...metadata
+}: SystemTabDeclaration & {
+  source: ErasedSource;
+}): Extension<typeof SystemTabsSlot> {
+  return scope.slot(SystemTabsSlot, {
+    id: extensionId,
+    load,
+    metadata: {
+      ...metadata,
+      readAccess: sourceAccess(source),
+      useTabState: buildStateHook({ source }),
+    },
+  });
+}
+
+/**
+ * Declare a section a plugin adds to another plugin's tab (or a container): the
+ * same derivation as {@link defineSystemTab}, with `tabId` / `order` / `title`.
+ * Counts are summed into the tab badge.
+ */
+type SystemTabSectionDeclaration = Omit<
+  SystemTabSectionMetadata,
+  "readAccess" | "useSectionState"
+> & {
+  scope: ExtensionScope;
+  extensionId: string;
+  load: SectionBody;
+};
+
+export function defineSystemTabSection<
+  TApi extends ClientDefinition,
+  K extends QueryProcedureName<TApi>,
+>(
+  declaration: SystemTabSectionDeclaration & {
+    source: SystemTabProcedureSource<TApi, K>;
+  },
+): Extension<typeof SystemTabSectionsSlot>;
+export function defineSystemTabSection<TData>(
+  declaration: SystemTabSectionDeclaration & {
+    source: SystemTabHookSource<TData>;
+  },
+): Extension<typeof SystemTabSectionsSlot>;
+export function defineSystemTabSection({
+  scope,
+  extensionId,
+  source,
+  load,
+  ...metadata
+}: SystemTabSectionDeclaration & {
+  source: ErasedSource;
+}): Extension<typeof SystemTabSectionsSlot> {
+  return scope.slot(SystemTabSectionsSlot, {
+    id: extensionId,
+    load,
+    metadata: {
+      ...metadata,
+      readAccess: sourceAccess(source),
+      useSectionState: buildStateHook({ source }),
+    },
+  });
 }

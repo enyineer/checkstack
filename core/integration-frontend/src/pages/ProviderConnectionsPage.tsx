@@ -34,7 +34,7 @@ import {
   Input,
   Label,
   useToast,
-  ConfirmationModal,
+  useConfirm,
   toastError,
   Spinner,
   deriveServerFieldErrors,
@@ -61,7 +61,7 @@ export const ProviderConnectionsPage = () => {
   // Dialog states
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const confirm = useConfirm();
   const [selectedConnection, setSelectedConnection] = useState<
     ProviderConnectionRedacted | undefined
   >();
@@ -89,7 +89,6 @@ export const ProviderConnectionsPage = () => {
   const {
     data: connections = [],
     isLoading: connectionsLoading,
-    refetch: refetchConnections,
   } = client.listConnections.useQuery(
     { providerId: providerId ?? "" },
     { enabled: !!providerId },
@@ -145,12 +144,11 @@ export const ProviderConnectionsPage = () => {
   // Gate-fused mutations: each verdict comes from the procedure's own contract,
   // so a viewer (read) sees the list without any edit control.
   const createMutation = client.createConnection.useGatedMutation({
+    toast: { ok: "Connection created successfully" },
     onSuccess: () => {
-      void refetchConnections();
       setCreateDialogOpen(false);
       setFormName("");
       setFormConfig({});
-      toast.success("Connection created successfully");
       setSaving(false);
     },
     onError: (error) => {
@@ -160,11 +158,10 @@ export const ProviderConnectionsPage = () => {
   });
 
   const updateMutation = client.updateConnection.useGatedMutation({
+    toast: { ok: "Connection updated successfully" },
     onSuccess: () => {
-      void refetchConnections();
       setEditDialogOpen(false);
       setSelectedConnection(undefined);
-      toast.success("Connection updated successfully");
       setSaving(false);
     },
     onError: (error) => {
@@ -174,18 +171,11 @@ export const ProviderConnectionsPage = () => {
   });
 
   const deleteMutation = client.deleteConnection.useGatedMutation({
-    onSuccess: () => {
-      void refetchConnections();
-      setDeleteConfirmOpen(false);
-      setSelectedConnection(undefined);
-      toast.success("Connection deleted");
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete connection", error);
-    },
+    toast: { ok: "Connection deleted", fail: "Failed to delete connection" },
   });
 
   const testMutation = client.testConnection.useGatedMutation({
+    toast: { fail: "Connection test failed" },
     onSuccess: (result, variables) => {
       setTestResults((prev) => ({
         ...prev,
@@ -198,12 +188,11 @@ export const ProviderConnectionsPage = () => {
       }
       setTestingId(undefined);
     },
-    onError: (error, variables) => {
+    onError: (_error, variables) => {
       setTestResults((prev) => ({
         ...prev,
         [variables.id]: { success: false, message: "Test failed" },
       }));
-      toastError(toast, "Connection test failed", error);
       setTestingId(undefined);
     },
   });
@@ -257,10 +246,6 @@ export const ProviderConnectionsPage = () => {
     });
   };
 
-  const handleDelete = () => {
-    if (!selectedConnection) return;
-    deleteMutation.mutate({ id: selectedConnection.id });
-  };
 
   const handleTest = (connectionId: string) => {
     setTestingId(connectionId);
@@ -276,9 +261,14 @@ export const ProviderConnectionsPage = () => {
     setEditDialogOpen(true);
   };
 
-  const openDeleteConfirm = (connection: ProviderConnectionRedacted) => {
-    setSelectedConnection(connection);
-    setDeleteConfirmOpen(true);
+  const openDeleteConfirm = async (connection: ProviderConnectionRedacted) => {
+    const confirmed = await confirm({
+      title: "Delete connection",
+      description: `Are you sure you want to delete "${connection.name}"? This action cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: connection.id });
   };
 
   const connectionActionGates: ConnectionActionGates = {
@@ -327,7 +317,7 @@ export const ProviderConnectionsPage = () => {
           can={connectionActionGates}
           onTest={handleTest}
           onEdit={openEditDialog}
-          onDelete={openDeleteConfirm}
+          onDelete={(connection) => void openDeleteConfirm(connection)}
         />
       ),
     },
@@ -458,7 +448,7 @@ export const ProviderConnectionsPage = () => {
                     can={connectionActionGates}
                     onTest={handleTest}
                     onEdit={openEditDialog}
-                    onDelete={openDeleteConfirm}
+                    onDelete={(connection) => void openDeleteConfirm(connection)}
                   />
                 </div>
               </div>
@@ -556,17 +546,6 @@ export const ProviderConnectionsPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Delete confirmation */}
-      <ConfirmationModal
-        isOpen={deleteConfirmOpen}
-        onClose={() => setDeleteConfirmOpen(false)}
-        title="Delete connection"
-        message={`Are you sure you want to delete "${selectedConnection?.name}"? This action cannot be undone.`}
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={() => void handleDelete()}
-      />
     </SettingsPageLayout>
   );
 };

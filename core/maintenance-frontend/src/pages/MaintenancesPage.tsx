@@ -24,7 +24,6 @@ import {
   Button,
   LoadingSpinner,
   EmptyState,
-  QueryErrorState,
   DataTable,
   useDataTableFilters,
   parsedFacetValue,
@@ -33,12 +32,11 @@ import {
   RowActions,
   RowAction,
   Checkbox,
-  useToast,
-  ConfirmationModal,
+  useConfirm,
   PageLayout,
   StatusGlyph,
-  toastError,
   resolveSystemLabel,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { Plus, Wrench, Trash2, Edit2, CheckCircle2 } from "lucide-react";
 import { MaintenanceEditor } from "../components/MaintenanceEditor";
@@ -102,7 +100,6 @@ const MaintenancesPageContent: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
   const [searchParams, setSearchParams] = useSearchParams();
-  const toast = useToast();
 
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     MaintenanceApi.contract.createMaintenance,
@@ -125,13 +122,10 @@ const MaintenancesPageContent: React.FC = () => {
   const [editingMaintenance, setEditingMaintenance] = useState<
     MaintenanceWithSystems | undefined
   >();
-  const [deleteId, setDeleteId] = useState<string | undefined>();
-  const [completeId, setCompleteId] = useState<string | undefined>();
+  const confirm = useConfirm();
 
   // Multi-select for the mass actions; only manageable ids ever enter it.
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
-  const [bulkCompleteOpen, setBulkCompleteOpen] = useState(false);
 
   // The list is paginated server-side; the index searches, sorts and selects
   // over the whole set, so it reads every page (no rows are left out).
@@ -235,68 +229,82 @@ const MaintenancesPageContent: React.FC = () => {
   }, [searchParams, canCreate, setSearchParams]);
 
   const deleteMutation = maintenanceClient.deleteMaintenance.useMutation({
-    onSuccess: () => {
-      toast.success("Maintenance deleted");
-      setDeleteId(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete", error);
-    },
+    toast: { ok: "Maintenance deleted", fail: "Failed to delete" },
   });
 
   const completeMutation = maintenanceClient.closeMaintenance.useMutation({
-    onSuccess: () => {
-      toast.success("Maintenance completed");
-      setCompleteId(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to complete", error);
-    },
+    toast: { ok: "Maintenance completed", fail: "Failed to complete" },
   });
 
   const bulkDeleteMutation =
     maintenanceClient.bulkDeleteMaintenances.useMutation({
-      onSuccess: (data) => {
-        toast.success(
-          summarizeBulkOutcome({
+      toast: { ok: (data) => summarizeBulkOutcome({
             results: data.results,
             successStatus: "deleted",
             successLabel: "deleted",
-          }),
-        );
+          }), fail: "Mass delete failed" },
+      onSuccess: () => {
         setSelectedIds(new Set());
-        setBulkDeleteOpen(false);
-      },
-      onError: (error) => {
-        toastError(toast, "Mass delete failed", error);
       },
     });
 
   const bulkCompleteMutation =
     maintenanceClient.bulkCloseMaintenances.useMutation({
-      onSuccess: (data) => {
-        toast.success(
-          summarizeBulkOutcome({
+      toast: { ok: (data) => summarizeBulkOutcome({
             results: data.results,
             successStatus: "completed",
             successLabel: "completed",
-          }),
-        );
+          }), fail: "Mass complete failed" },
+      onSuccess: () => {
         setSelectedIds(new Set());
-        setBulkCompleteOpen(false);
-      },
-      onError: (error) => {
-        toastError(toast, "Mass complete failed", error);
       },
     });
 
-  const handleBulkDelete = () => {
+  const handleDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete maintenance",
+      description: "Delete this maintenance window? This cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
+  };
+
+  const handleComplete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Complete maintenance",
+      description: "Mark this maintenance window as completed?",
+      confirmLabel: "Complete",
+      variant: "info",
+    });
+    if (confirmed) completeMutation.mutate({ id });
+  };
+
+  const handleBulkDelete = async () => {
+    const confirmed = await confirm({
+      title: "Delete maintenance windows",
+      description: `Delete ${deletableSelected.length} selected ${
+        deletableSelected.length === 1 ? "window" : "windows"
+      }? This cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (!confirmed) return;
     const ids = deletableSelected.filter((id) => selectableIds.includes(id));
     if (ids.length === 0) return;
     bulkDeleteMutation.mutate({ ids });
   };
 
-  const handleBulkComplete = () => {
+  const handleBulkComplete = async () => {
+    const confirmed = await confirm({
+      title: "Complete maintenance windows",
+      description: `Mark ${completableSelected.length} selected ${
+        completableSelected.length === 1 ? "window" : "windows"
+      } as completed?`,
+      confirmLabel: "Complete",
+      variant: "info",
+    });
+    if (!confirmed) return;
     if (completableSelected.length === 0) return;
     bulkCompleteMutation.mutate({ ids: completableSelected });
   };
@@ -332,7 +340,7 @@ const MaintenancesPageContent: React.FC = () => {
             icon={CheckCircle2}
             label={`Complete ${maintenance.title}`}
             tone="success"
-            onClick={() => setCompleteId(maintenance.id)}
+            onClick={() => void handleComplete(maintenance.id)}
           />
         )}
         {canManageMaintenance(maintenance.id) && (
@@ -340,7 +348,7 @@ const MaintenancesPageContent: React.FC = () => {
             icon={Trash2}
             label={`Delete ${maintenance.title}`}
             tone="destructive"
-            onClick={() => setDeleteId(maintenance.id)}
+            onClick={() => void handleDelete(maintenance.id)}
           />
         )}
       </RowActions>
@@ -475,17 +483,16 @@ const MaintenancesPageContent: React.FC = () => {
         </div>
       )}
 
-      {loading ? (
-        <div className="flex justify-center p-12">
-          <LoadingSpinner />
-        </div>
-      ) : maintenancesQuery.isError ? (
-        <QueryErrorState
-          error={maintenancesQuery.error}
-          onRetry={() => void maintenancesQuery.refetch()}
-          resource="maintenances"
-        />
-      ) : (
+      <QueryBoundary
+        query={{ ...maintenancesQuery, isLoading: loading }}
+        resource="maintenances"
+        loading={
+          <div className="flex justify-center p-12">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        {() => (
         <>
           {canManageAny && (
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card px-4 py-2">
@@ -506,7 +513,7 @@ const MaintenancesPageContent: React.FC = () => {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setBulkCompleteOpen(true)}
+                    onClick={() => void handleBulkComplete()}
                     disabled={completableSelected.length === 0}
                   >
                     <CheckCircle2 className="mr-2 h-4 w-4" />
@@ -515,7 +522,7 @@ const MaintenancesPageContent: React.FC = () => {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setBulkDeleteOpen(true)}
+                    onClick={() => void handleBulkDelete()}
                     disabled={deletableSelected.length === 0}
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
                   >
@@ -641,7 +648,8 @@ const MaintenancesPageContent: React.FC = () => {
             )}
           />
         </>
-      )}
+        )}
+      </QueryBoundary>
 
       <MaintenanceEditor
         presetSystemIds={presetSystemIds}
@@ -650,56 +658,6 @@ const MaintenancesPageContent: React.FC = () => {
         maintenance={editingMaintenance}
         systems={systems}
         onSave={() => setEditorOpen(false)}
-      />
-
-      <ConfirmationModal
-        isOpen={!!deleteId}
-        onClose={() => setDeleteId(undefined)}
-        title="Delete maintenance"
-        message="Delete this maintenance window? This cannot be undone."
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={() => deleteId && deleteMutation.mutate({ id: deleteId })}
-        isLoading={deleteMutation.isPending}
-      />
-
-      <ConfirmationModal
-        isOpen={!!completeId}
-        onClose={() => setCompleteId(undefined)}
-        title="Complete maintenance"
-        message="Mark this maintenance window as completed?"
-        confirmText="Complete"
-        variant="info"
-        onConfirm={() =>
-          completeId && completeMutation.mutate({ id: completeId })
-        }
-        isLoading={completeMutation.isPending}
-      />
-
-      <ConfirmationModal
-        isOpen={bulkDeleteOpen}
-        onClose={() => setBulkDeleteOpen(false)}
-        title="Delete maintenance windows"
-        message={`Delete ${deletableSelected.length} selected ${
-          deletableSelected.length === 1 ? "window" : "windows"
-        }? This cannot be undone.`}
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={handleBulkDelete}
-        isLoading={bulkDeleteMutation.isPending}
-      />
-
-      <ConfirmationModal
-        isOpen={bulkCompleteOpen}
-        onClose={() => setBulkCompleteOpen(false)}
-        title="Complete maintenance windows"
-        message={`Mark ${completableSelected.length} selected ${
-          completableSelected.length === 1 ? "window" : "windows"
-        } as completed?`}
-        confirmText="Complete"
-        variant="info"
-        onConfirm={handleBulkComplete}
-        isLoading={bulkCompleteMutation.isPending}
       />
     </PageLayout>
   );

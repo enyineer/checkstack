@@ -5,10 +5,8 @@ import {
   Button,
   Toggle,
   StatusBadge,
-  ConfirmationModal,
+  useConfirm,
   DynamicIcon,
-  useToast,
-  toastError,
   formatRelativeTime,
   type LucideIconName,
 } from "@checkstack/ui";
@@ -67,7 +65,6 @@ export function SourceInstanceList({
   const { allowed: canRotateWebhook } = accessApi.useProcedureAccess(
     TelemetryApi.contract.rotateWebhookSecret,
   );
-  const toast = useToast();
 
   const [editState, setEditState] = useState<{
     source: TelemetrySource;
@@ -77,19 +74,29 @@ export function SourceInstanceList({
     source: TelemetrySource;
     descriptor: SourceTypeDescriptor;
   } | null>(null);
-  const [deleteSource, setDeleteSource] = useState<TelemetrySource | null>(null);
+  const confirm = useConfirm();
 
   const toggleMutation = client.updateSource.useMutation({
-    onError: (e) => toastError(toast, "Failed to update source", e),
+    toast: { fail: "Failed to update source" },
   });
 
   const deleteMutation = client.deleteSource.useMutation({
-    onSuccess: () => {
-      toast.success("Source deleted");
-      setDeleteSource(null);
-    },
-    onError: (e) => toastError(toast, "Failed to delete source", e),
+    toast: { ok: "Source deleted", fail: "Failed to delete source" },
   });
+  const requestDelete = async (source: TelemetrySource) => {
+    const confirmed = await confirm({
+      title: "Delete source",
+      description: (
+        <>
+          Delete <strong>{source.name}</strong>? Checkstack will stop ingesting
+          telemetry from it. This cannot be undone.
+        </>
+      ),
+      confirmLabel: "Delete source",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: source.id });
+  };
 
   return (
     <ul className="space-y-2">
@@ -230,7 +237,7 @@ export function SourceInstanceList({
                     variant="ghost"
                     size="sm"
                     aria-label="Delete source"
-                    onClick={() => setDeleteSource(source)}
+                    onClick={() => void requestDelete(source)}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -266,24 +273,6 @@ export function SourceInstanceList({
           onOpenChange={(open) => !open && setRotateState(null)}
         />
       )}
-
-      <ConfirmationModal
-        isOpen={deleteSource !== null}
-        onClose={() => setDeleteSource(null)}
-        onConfirm={() =>
-          deleteSource && deleteMutation.mutate({ id: deleteSource.id })
-        }
-        title="Delete source"
-        message={
-          <>
-            Delete <strong>{deleteSource?.name}</strong>? Checkstack will stop
-            ingesting telemetry from it. This cannot be undone.
-          </>
-        }
-        confirmText="Delete source"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-      />
     </ul>
   );
 }

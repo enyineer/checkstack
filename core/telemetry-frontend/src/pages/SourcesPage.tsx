@@ -11,15 +11,13 @@ import {
   Button,
   Toggle,
   StatusBadge,
-  ConfirmationModal,
+  useConfirm,
   DynamicIcon,
   Skeleton,
-  QueryErrorState,
   formatRelativeTime,
-  useToast,
-  toastError,
   type DataTableColumn,
   type LucideIconName,
+  QueryBoundary,
 } from "@checkstack/ui";
 import {
   Cable,
@@ -56,7 +54,6 @@ import { RotateSecretDialog } from "../components/RotateSecretDialog";
 export function SourcesPage() {
   const client = usePluginClient(TelemetryApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const [addOpen, setAddOpen] = useState(false);
   const [editState, setEditState] = useState<{
@@ -67,9 +64,7 @@ export function SourcesPage() {
     source: TelemetrySource;
     descriptor: SourceTypeDescriptor;
   } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<TelemetrySource | null>(
-    null,
-  );
+  const confirm = useConfirm();
 
   const {
     data: sourcesData,
@@ -96,15 +91,25 @@ export function SourcesPage() {
   });
 
   const toggleMutation = client.updateSource.useMutation({
-    onError: (e) => toastError(toast, "Failed to update source", e),
+    toast: { fail: "Failed to update source" },
   });
   const deleteMutation = client.deleteSource.useMutation({
-    onSuccess: () => {
-      toast.success("Source deleted");
-      setDeleteTarget(null);
-    },
-    onError: (e) => toastError(toast, "Failed to delete source", e),
+    toast: { ok: "Source deleted", fail: "Failed to delete source" },
   });
+  const requestDelete = async (source: TelemetrySource) => {
+    const confirmed = await confirm({
+      title: "Delete source",
+      description: (
+        <>
+          Delete <strong>{source.name}</strong>? Checkstack will stop ingesting
+          telemetry from it. This cannot be undone.
+        </>
+      ),
+      confirmLabel: "Delete source",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: source.id });
+  };
 
   const createButton = canCreate ? (
     <Button onClick={() => setAddOpen(true)}>
@@ -258,7 +263,7 @@ export function SourcesPage() {
               variant="ghost"
               size="sm"
               aria-label="Delete source"
-              onClick={() => setDeleteTarget(s)}
+              onClick={() => void requestDelete(s)}
             >
               <Trash2 className="size-4" />
             </Button>
@@ -274,19 +279,24 @@ export function SourcesPage() {
 
       actions={sources.length > 0 ? createButton : undefined}
     >
-      {isLoading || typesLoading ? (
-        <div className="space-y-2" aria-busy="true">
+      <QueryBoundary
+        query={{
+          data: sourcesData,
+          isLoading: isLoading || typesLoading,
+          isError,
+          error,
+          refetch,
+        }}
+        resource="sources"
+        loading={
+          <div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
         </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="sources"
-          onRetry={() => void refetch()}
-        />
-      ) : sources.length === 0 ? (
+        }
+        isEmpty={() => sources.length === 0}
+        empty={
         <EmptyState
           icon={<Cable className="h-8 w-8" />}
           title="Ingest telemetry from anywhere"
@@ -302,7 +312,9 @@ export function SourcesPage() {
           }
           actions={sourceTypes.length > 0 ? createButton : undefined}
         />
-      ) : (
+        }
+      >
+        {() => (
         <DataTable
           data={sources}
           columns={columns}
@@ -311,7 +323,8 @@ export function SourcesPage() {
           searchPlaceholder="Search sources..."
           defaultSort={{ columnId: "name", direction: "asc" }}
         />
-      )}
+        )}
+      </QueryBoundary>
 
       <AddSourceDialog
         sourceTypes={sourceTypes}
@@ -336,24 +349,6 @@ export function SourcesPage() {
           onOpenChange={(open) => !open && setRotateState(null)}
         />
       )}
-
-      <ConfirmationModal
-        isOpen={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() =>
-          deleteTarget && deleteMutation.mutate({ id: deleteTarget.id })
-        }
-        title="Delete source"
-        message={
-          <>
-            Delete <strong>{deleteTarget?.name}</strong>? Checkstack will stop
-            ingesting telemetry from it. This cannot be undone.
-          </>
-        }
-        confirmText="Delete source"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-      />
     </SettingsPageLayout>
   );
 }

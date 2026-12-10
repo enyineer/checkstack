@@ -22,13 +22,10 @@ import {
   RowActions,
   RowAction,
   EmptyState,
-  ConfirmationModal,
+  useConfirm,
   Badge,
-  useToast,
-  toastError,
   formatDateTime,
   StatusBadge,
-  // Brand marks were removed from lucide v1; use the vendored ones.
   GithubIcon as Github,
   GitlabIcon,
 } from "@checkstack/ui";
@@ -50,7 +47,6 @@ const formatLastSync = (date: Date | null) => {
 export const ProviderList = () => {
   const client = usePluginClient(GitOpsApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const { allowed: canManage } = accessApi.useProcedureAccess(
     gitopsContract.createProvider,
@@ -66,62 +62,45 @@ export const ProviderList = () => {
     syncInterval: number;
     deletionPolicy: "orphan" | "auto";
   }>();
-  const [confirmModal, setConfirmModal] = useState<{
-    isOpen: boolean;
-    providerId: string;
-    providerTarget: string;
-  }>({ isOpen: false, providerId: "", providerTarget: "" });
+  const confirm = useConfirm();
 
   const {
     data: providers,
     isLoading,
-    refetch,
   } = client.listProviders.useQuery({});
 
   const createMutation = client.createProvider.useMutation({
+    toast: { ok: "Provider created successfully", fail: "Failed to create provider" },
     onSuccess: () => {
-      toast.success("Provider created successfully");
       setIsEditorOpen(false);
-      void refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to create provider", error);
     },
   });
 
   const updateMutation = client.updateProvider.useMutation({
+    toast: { ok: "Provider updated successfully", fail: "Failed to update provider" },
     onSuccess: () => {
-      toast.success("Provider updated successfully");
       setIsEditorOpen(false);
       setEditingProvider(undefined);
-      void refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update provider", error);
     },
   });
 
   const deleteMutation = client.deleteProvider.useMutation({
-    onSuccess: () => {
-      toast.success("Provider deleted successfully");
-      setConfirmModal({ isOpen: false, providerId: "", providerTarget: "" });
-      void refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete provider", error);
-    },
+    toast: { ok: "Provider deleted successfully", fail: "Failed to delete provider" },
   });
+  const requestDelete = async (provider: { id: string; target: string }) => {
+    const confirmed = await confirm({
+      title: "Delete provider",
+      description: `Are you sure you want to delete the provider for "${provider.target}"? All provenance tracking will be removed.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: provider.id });
+  };
 
   // Gate-fused: "sync now" is the operate level, so a responder can sync a
   // provider they cannot edit.
   const syncMutation = client.triggerSync.useGatedMutation({
-    onSuccess: () => {
-      toast.success("Sync triggered successfully");
-      void refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to trigger sync", error);
-    },
+    toast: { ok: "Sync triggered successfully", fail: "Failed to trigger sync" },
   });
 
   const handleSave = (data: {
@@ -203,11 +182,7 @@ export const ProviderList = () => {
             label="Delete provider"
             tone="destructive"
             onClick={() =>
-              setConfirmModal({
-                isOpen: true,
-                providerId: provider.id,
-                providerTarget: provider.target,
-              })
+              void requestDelete({ id: provider.id, target: provider.target })
             }
           />
         )}
@@ -422,18 +397,6 @@ export const ProviderList = () => {
         }}
         onSave={handleSave}
         initialData={editingProvider}
-      />
-
-      <ConfirmationModal
-        isOpen={confirmModal.isOpen}
-        onClose={() =>
-          setConfirmModal({ isOpen: false, providerId: "", providerTarget: "" })
-        }
-        onConfirm={() => deleteMutation.mutate({ id: confirmModal.providerId })}
-        title="Delete provider"
-        message={`Are you sure you want to delete the provider for "${confirmModal.providerTarget}"? All provenance tracking will be removed.`}
-        confirmText="Delete"
-        variant="danger"
       />
     </>
   );

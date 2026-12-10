@@ -111,22 +111,22 @@ const columns: DataTableColumn<Row>[] = [
 > per-row helpers (badges, action handlers, provenance locks) across
 > both branches so business rules can't drift.
 
-## `toastSuccess` / `toastError`
+## Mutation toasts
 
-Two named helpers in `@checkstack/ui` for the canonical post-mutation
-toast shapes. `toastSuccess` is a verb-phrase passthrough;
-`toastError` prefixes the action and funnels the error through
-`extractErrorMessage`, truncating the final string to 100 characters.
+Report a mutation's outcome with the `toast` option of `useMutation`, not
+with hand-written `onSuccess` / `onError` handlers. `ok` is a verb phrase
+(or a function of the result), `fail` is the action; the failure toast reads
+`"{fail}: {error message}"`, truncated to 100 characters.
 
 ```tsx
-import { useToast, toastSuccess, toastError } from "@checkstack/ui";
-
-const toast = useToast();
-const { mutateAsync } = healthCheckClient.create.useMutation({
-  onSuccess: () => toastSuccess(toast, "Check created"),
-  onError: (error) => toastError(toast, "Failed to create check", error),
+const create = healthCheckClient.create.useMutation({
+  toast: { ok: "Check created", fail: "Failed to create check" },
 });
 ```
+
+For a flow that is not one mutation (several awaits, a non-oRPC call) use
+`withToast(toast, promise, { ok, fail })`; `toastSuccess` / `toastError` remain
+for clipboard feedback and validation messages.
 
 > [!IMPORTANT]
 > There is intentionally **no** toast factory, DSL, or key-based
@@ -136,43 +136,27 @@ const { mutateAsync } = healthCheckClient.create.useMutation({
 
 ## Standard query-state pattern
 
-Every list page that drives its data from a single `useQuery` should
-branch through the same four-state ladder: loading, error, empty,
-data. Copy this snippet verbatim and only swap the resource noun and
-the skeleton / list markup - the ordering and prop names are
-load-bearing.
+Every list page that drives its data from a single `useQuery` goes through
+`QueryBoundary`: loading, error, empty, data, in that order. Only the
+skeleton, the resource noun and the list markup change.
 
 ```tsx
-import {
-  ListEmptyState,
-  QueryErrorState,
-  Skeleton,
-} from "@checkstack/ui";
+import { ListEmptyState, QueryBoundary, Skeleton } from "@checkstack/ui";
 
 const query = healthCheckClient.list.useQuery({});
-const items = query.data?.items ?? [];
 
 return (
-  <>
-    {query.isLoading ? (
-      <Skeleton className="h-32 w-full" />
-    ) : query.isError ? (
-      <QueryErrorState
-        error={query.error}
-        onRetry={() => {
-          void query.refetch();
-        }}
-        resource="health checks"
-      />
-    ) : items.length === 0 ? (
-      <ListEmptyState
-        resource="health checks"
-        description="Create a check to start monitoring an endpoint."
-      />
-    ) : (
-      <HealthCheckList configurations={items} />
-    )}
-  </>
+  <QueryBoundary
+    query={query}
+    resource="health checks"
+    loading={<Skeleton className="h-32 w-full" />}
+    empty={{
+      description: "Create a check to start monitoring an endpoint.",
+    }}
+    isEmpty={(data) => data.items.length === 0}
+  >
+    {(data) => <HealthCheckList configurations={data.items} />}
+  </QueryBoundary>
 );
 ```
 
@@ -180,16 +164,21 @@ Notes:
 
 - Skeletons should mimic the final layout. When the data path renders
   a table, render 2-3 placeholder rows that match the column count
-  (`<Skeleton className="h-4 w-32" />` inside `<TableCell>` works well)
   rather than a single generic block - the page should not jump when
   data resolves.
-- `onRetry` is wrapped in an arrow that ignores the returned promise
-  so the prop's `() => void` signature is respected without `void`
-  call-site noise inside the JSX expression.
-- For detail pages where `useQuery` returns a single record, keep the
-  existing `if (!data) return null` early-return and add a sibling
-  `if (isError)` branch that renders `QueryErrorState` - the ladder
-  pattern is for list pages, not single-record loads.
+- `empty` takes a node (a custom `ListEmptyState`) or a
+  `{ description, actions, icon }` preset.
+- `queries={[other]}` adds further queries the body needs: loading while
+  any loads, an error if any fails, and Retry refetches only the failed
+  ones. `query` supplies the data the body receives.
+- A query that is `enabled: false` (`fetchStatus: "idle"`, no data) renders
+  the `idle` node, or the `empty` state when none is given - never a
+  skeleton forever. Pass `fetchStatus` through from the query result.
+- Detail pages: `isMissing={(data) => !data.record}` renders `missing`
+  (default: the error state) in place of the body, so `isError || !record`
+  is one prop.
+- A ladder that renders the body while the query is still loading (an
+  error-only ladder) is not a boundary: keep `QueryErrorState` there.
 
 ## Respecting reduce motion
 
@@ -240,38 +229,21 @@ panel and a "low-power" solid variant; use the solid surface everywhere (see the
 
 ## Toast voice convention
 
-Use `toastError(toast, action, error)` for any error toast that pairs
-an action prefix with an extracted error message. This standardises
-the "Failed to X: <message>" voice and centralises the 100-character
-truncation so verbose backend errors don't blow out the toast surface.
+The failure toast is `"{action}: {message}"`; the action is a verb phrase
+ending **without** a colon, because the `": "` separator is added for you.
+Set it on the mutation (`toast: { fail: "Failed to create secret" }`). For a
+flow that is not a single mutation use `withToast`, which applies the same
+voice and the same 100-character truncation.
 
 ```tsx
-import { useToast, toastError } from "@checkstack/ui";
+import { useToast, withToast } from "@checkstack/ui";
 
 const toast = useToast();
 
-const createMutation = client.createSecret.useMutation({
-  onSuccess: () => toast.success("Secret created"),
-  onError: (error) => toastError(toast, "Failed to create secret", error),
+const saved = await withToast(toast, updateConfig(payload), {
+  ok: "Configuration saved",
+  fail: "Failed to save configuration",
 });
-
-// `try`/`catch` flows work the same way.
-try {
-  await updateConfigMutation.mutateAsync(payload);
-  toast.success("Configuration saved");
-} catch (error) {
-  toastError(toast, "Failed to save configuration", error);
-}
 ```
 
-Conventions:
-
-- The action argument is a verb phrase ending **without** a colon - 
-  `toastError` adds the `": "` separator itself.
-- Leave terse one-liners like `toast.success("Saved")` or
-  `toast.error("Title is required")` alone - `toastSuccess`/`toastError`
-  exist for the multi-clause, error-bearing shape, not as a blanket
-  replacement.
-- When you migrate every `extractErrorMessage` call in a file onto
-  `toastError`, drop the now-orphaned import - leaving it triggers the
-  unused-import warning.
+Leave terse one-liners like `toast.error("Title is required")` alone.

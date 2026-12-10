@@ -10,8 +10,6 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import { SNOOZE_PRESETS, snoozeUntil } from "../logic/snooze.logic";
 
@@ -26,15 +24,13 @@ export const AcknowledgeButton: React.FC<{
   acknowledged: boolean;
 }> = ({ systemId, acknowledged }) => {
   const client = usePluginClient(TriageApi);
-  const toast = useToast();
   const acknowledge = client.acknowledgeSystem.useGatedMutation({
+    toast: { fail: "Could not acknowledge" },
     gateInput: { systemId },
-    onError: (error) => toastError(toast, "Could not acknowledge", error),
   });
   const unacknowledge = client.unacknowledgeSystem.useGatedMutation({
+    toast: { fail: "Could not remove the acknowledgement" },
     gateInput: { systemId },
-    onError: (error) =>
-      toastError(toast, "Could not remove the acknowledgement", error),
   });
 
   if (acknowledged) {
@@ -73,16 +69,15 @@ export const SnoozeMenu: React.FC<{
   snoozed: boolean;
 }> = ({ systemId, systemName, snoozed }) => {
   const client = usePluginClient(TriageApi);
-  const toast = useToast();
   // Snooze is per-person state: a guest (anonymous visitor who may see issues)
   // has no Home to hide a system from.
   const { isAuthenticated } = useApi(accessApiRef).useIsAuthenticated();
   const [open, setOpen] = useState(false);
   const snooze = client.snoozeSystem.useGatedMutation({
-    onError: (error) => toastError(toast, "Could not snooze", error),
+    toast: { fail: "Could not snooze" },
   });
   const unsnooze = client.unsnoozeSystem.useGatedMutation({
-    onError: (error) => toastError(toast, "Could not end the snooze", error),
+    toast: { fail: "Could not end the snooze" },
   });
 
   if (!isAuthenticated) return null;

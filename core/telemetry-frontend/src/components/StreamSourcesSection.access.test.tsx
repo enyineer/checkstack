@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 import { render } from "@testing-library/react";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
 import {
   telemetryAccess,
   type SourceTypeDescriptor,
@@ -65,8 +65,10 @@ const source = {
 function renderSection() {
   return render(
     <ToastProvider>
+<ConfirmProvider>
       <StreamSourcesSection signal="metrics" streamId="stream-1" />
-    </ToastProvider>,
+    </ConfirmProvider>
+</ToastProvider>,
   );
 }
 

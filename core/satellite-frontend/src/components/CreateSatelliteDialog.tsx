@@ -12,7 +12,6 @@ import {
   Input,
   Label,
   useToast,
-  toastError,
 } from "@checkstack/ui";
 import { Copy, AlertTriangle } from "lucide-react";
 
@@ -42,16 +41,13 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
   >();
 
   const createMutation = satelliteClient.createSatellite.useMutation({
+    toast: { ok: "Satellite created successfully", fail: "Failed to create satellite" },
     onSuccess: (data) => {
       setCredentials({
         clientId: data.satellite.id,
         token: data.token,
       });
-      toast.success("Satellite created successfully");
       onCreated();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to create satellite", error);
     },
   });
 

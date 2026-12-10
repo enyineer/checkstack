@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
   Stepper,
-  toastError,
+  withToast,
   toastSuccess,
   useStepper,
   useToast,
@@ -130,43 +130,47 @@ export function FirstCheckWizard({
   const canAdvanceFromCheck = trimmedUrl.length > 0;
 
   const handleCreate = async () => {
-    try {
-      // Resolve the target system: an existing one as picked, or a freshly
-      // created one. createAndAssign is atomic on the healthcheck side; for a
-      // new system the createSystem call precedes it.
-      let systemId: string;
-      let systemLabel: string;
-      if (systemMode === "existing") {
-        systemId = existingSystemId;
-        systemLabel = selectedSystem?.name ?? "the system";
-      } else {
-        const system = await createSystemMutation.mutateAsync({
-          name: trimmedSystemName,
-        });
-        systemId = system.id;
-        systemLabel = system.name;
-      }
+    // Resolve the target system: an existing one as picked, or a freshly
+    // created one. createAndAssign is atomic on the healthcheck side; for a
+    // new system the createSystem call precedes it.
+    const created = await withToast(
+      toast,
+      (async () => {
+        let systemId: string;
+        let systemLabel: string;
+        if (systemMode === "existing") {
+          systemId = existingSystemId;
+          systemLabel = selectedSystem?.name ?? "the system";
+        } else {
+          const system = await createSystemMutation.mutateAsync({
+            name: trimmedSystemName,
+          });
+          systemId = system.id;
+          systemLabel = system.name;
+        }
 
-      await createAndAssignMutation.mutateAsync({
-        systemId,
-        enabled: true,
-        configuration: buildHttpCheckConfiguration({
-          url,
-          checkName,
-          systemName: targetSystemName,
-          intervalSeconds,
-          collectorId: crypto.randomUUID(),
-        }),
-      });
-      toastSuccess(
-        toast,
-        `Created "${effectiveCheckName}" and started monitoring ${systemLabel}`,
-      );
-      onCreated?.();
-      handleOpenChange(false);
-    } catch (error) {
-      toastError(toast, "Could not create the health check", error);
-    }
+        await createAndAssignMutation.mutateAsync({
+          systemId,
+          enabled: true,
+          configuration: buildHttpCheckConfiguration({
+            url,
+            checkName,
+            systemName: targetSystemName,
+            intervalSeconds,
+            collectorId: crypto.randomUUID(),
+          }),
+        });
+        return systemLabel;
+      })(),
+      { fail: "Could not create the health check" },
+    );
+    if (!created.ok) return;
+    toastSuccess(
+      toast,
+      `Created "${effectiveCheckName}" and started monitoring ${created.value}`,
+    );
+    onCreated?.();
+    handleOpenChange(false);
   };
 
   return (

@@ -14,9 +14,6 @@ import {
   Checkbox,
   Label,
   ConfirmationModal,
-  useToast,
-  toastError,
-  toastSuccess,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -43,12 +40,11 @@ import { pluginManagerContract } from "@checkstack/pluginmanager-common";
 const InstalledPluginsPageContent: React.FC = () => {
   const client = usePluginClient(PluginManagerApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const view = accessApi.useAccess(pluginManagerAccess.view);
   const manageAccess = accessApi.useAccess(pluginManagerAccess.manage);
 
-  const { data, isLoading, refetch } = client.list.useQuery();
+  const { data, isLoading } = client.list.useQuery();
 
   const [target, setTarget] = useState<InstalledPlugin | undefined>();
   const [deleteSchema, setDeleteSchema] = useState(true);
@@ -61,17 +57,12 @@ const InstalledPluginsPageContent: React.FC = () => {
   );
 
   const uninstallMutation = client.uninstall.useMutation({
-    onSuccess: ({ uninstalledPackages }) => {
-      toastSuccess(
-        toast,
-        `Uninstalled ${uninstalledPackages.length} package${
+    toast: { ok: ({ uninstalledPackages }) => `Uninstalled ${uninstalledPackages.length} package${
           uninstalledPackages.length === 1 ? "" : "s"
-        }`,
-      );
+        }`, fail: "Failed to uninstall plugin" },
+    onSuccess: () => {
       setTarget(undefined);
-      refetch();
     },
-    onError: (error) => toastError(toast, "Failed to uninstall plugin", error),
   });
 
   const installPath = resolveRoute(pluginManagerRoutes.routes.install);

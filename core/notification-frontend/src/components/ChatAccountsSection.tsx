@@ -14,7 +14,6 @@ import {
   LoadingSpinner,
   SettingsSection,
   formatDateTime,
-  toastError,
   toastSuccess,
   useToast,
 } from "@checkstack/ui";
@@ -29,17 +28,11 @@ import { LINK_CHANNEL_PARAM, readLinkRequestId } from "./deliverySchedule.logic"
  */
 export function ChatAccountsSection() {
   const client = usePluginClient(NotificationApi);
-  const toast = useToast();
   const { data: accounts = [], isLoading } = client.listMyChatAccounts.useQuery(
     {},
   );
   const unlink = client.unlinkMyChatAccount.useMutation({
-    onSuccess: () => {
-      toastSuccess(toast, "Chat account unlinked");
-    },
-    onError: (error) => {
-      toastError(toast, "Could not unlink the account", error);
-    },
+    toast: { ok: "Chat account unlinked", fail: "Could not unlink the account" },
   });
 
   return (
@@ -119,6 +112,7 @@ function ChatLinkConfirmDialog() {
   };
 
   const confirm = client.confirmChatLink.useMutation({
+    toast: { fail: "Could not link the account" },
     onSuccess: (data) => {
       if (data.status === "linked") {
         toastSuccess(toast, "Chat account linked");
@@ -130,9 +124,6 @@ function ChatLinkConfirmDialog() {
       } else {
         setResult("This link expired. Click the button in chat again.");
       }
-    },
-    onError: (error) => {
-      toastError(toast, "Could not link the account", error);
     },
   });
 

@@ -25,10 +25,7 @@ import {
   Input,
   Label,
   FormError,
-  ConfirmationModal,
-  useToast,
-  toastError,
-  toastSuccess,
+  useConfirm,
   useUnsavedChanges,
   useSeedFormOnOpen,
   Select,
@@ -73,7 +70,6 @@ export const SloEditor: React.FC<Props> = ({
   const sloClient = usePluginClient(SloApi);
   const hcClient = usePluginClient(HealthCheckApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const fieldIds = useId();
 
   const { allowed: allowGlobal } = accessApi.useAccess(sloAccess.slo.manage);
@@ -113,7 +109,7 @@ export const SloEditor: React.FC<Props> = ({
   const [touched, setTouched] = useState<Partial<Record<SloFieldKey, boolean>>>(
     {},
   );
-  const [discardOpen, setDiscardOpen] = useState(false);
+  const confirm = useConfirm();
 
   const markTouched = (key: SloFieldKey) =>
     setTouched((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
@@ -195,8 +191,8 @@ export const SloEditor: React.FC<Props> = ({
 
   // Mutations
   const createMutation = sloClient.createObjective.useMutation({
+    toast: { ok: "SLO objective created", fail: "Failed to create" },
     onSuccess: () => {
-      toastSuccess(toast, "SLO objective created");
       onSave();
     },
     onError: (error) => {
@@ -205,17 +201,13 @@ export const SloEditor: React.FC<Props> = ({
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create", error);
     },
   });
 
   const updateMutation = sloClient.updateObjective.useMutation({
+    toast: { ok: "SLO objective updated", fail: "Failed to update" },
     onSuccess: () => {
-      toastSuccess(toast, "SLO objective updated");
       onSave();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update", error);
     },
   });
 
@@ -291,10 +283,17 @@ export const SloEditor: React.FC<Props> = ({
   const systemAssociations = hcAssociationsData ?? [];
 
   // Request close: confirm first when there are unsaved edits.
-  const requestClose = () => {
+  const requestClose = async () => {
     if (isDirty && !saving) {
-      setDiscardOpen(true);
-      return;
+      const confirmed = await confirm({
+        title: "Discard changes?",
+        description:
+          "You have unsaved changes. Are you sure you want to discard them?",
+        confirmLabel: "Discard",
+        cancelLabel: "Keep editing",
+        variant: "warning",
+      });
+      if (!confirmed) return;
     }
     onOpenChange(false);
   };
@@ -307,7 +306,7 @@ export const SloEditor: React.FC<Props> = ({
         open={open}
         onOpenChange={(next) => {
           if (!next) {
-            requestClose();
+            void requestClose();
             return;
           }
           onOpenChange(true);
@@ -592,7 +591,7 @@ export const SloEditor: React.FC<Props> = ({
               <Button
                 type="button"
                 variant="outline"
-                onClick={requestClose}
+                onClick={() => void requestClose()}
               >
                 Cancel
               </Button>
@@ -603,20 +602,6 @@ export const SloEditor: React.FC<Props> = ({
           </form>
         </DialogContent>
       </Dialog>
-
-      <ConfirmationModal
-        isOpen={discardOpen}
-        onClose={() => setDiscardOpen(false)}
-        onConfirm={() => {
-          setDiscardOpen(false);
-          onOpenChange(false);
-        }}
-        title="Discard changes?"
-        message="You have unsaved changes. Are you sure you want to discard them?"
-        confirmText="Discard"
-        cancelText="Keep editing"
-        variant="warning"
-      />
     </>
   );
 };

@@ -7,7 +7,7 @@ import {
 } from "@checkstack/auth-common";
 import {
   Button,
-  ConfirmationModal,
+  useConfirm,
   CopyableValue,
   Dialog,
   DialogContent,
@@ -34,8 +34,6 @@ import {
   TableRow,
   formatDate,
   formatRelativeTime,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import {
   EXPIRY_CHOICES,
@@ -52,14 +50,13 @@ function CreateTokenDialog({
   onOpenChange: (open: boolean) => void;
 }): React.ReactElement {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   const [name, setName] = useState("");
   const [days, setDays] = useState(DEFAULT_PERSONAL_ACCESS_TOKEN_DAYS);
   const [touched, setTouched] = useState(false);
   const [created, setCreated] = useState<string>();
   const createMutation = authClient.createPersonalAccessToken.useMutation({
+    toast: { fail: "Could not create the token" },
     onSuccess: (result) => setCreated(result.token),
-    onError: (error) => toastError(toast, "Could not create the token", error),
   });
   const nameError = validateTokenName(name);
 
@@ -231,17 +228,21 @@ function TokenTable({
  */
 export function ApiTokensPage(): React.ReactElement {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   const [creating, setCreating] = useState(false);
-  const [revoking, setRevoking] = useState<PersonalAccessToken>();
+  const confirm = useConfirm();
   const { data, isLoading } = authClient.listPersonalAccessTokens.useQuery({});
   const revokeMutation = authClient.revokePersonalAccessToken.useMutation({
-    onSuccess: () => {
-      toast.success("Token revoked");
-      setRevoking(undefined);
-    },
-    onError: (error) => toastError(toast, "Could not revoke the token", error),
+    toast: { ok: "Token revoked", fail: "Could not revoke the token" },
   });
+  const requestRevoke = async (token: PersonalAccessToken) => {
+    const confirmed = await confirm({
+      title: "Revoke this token?",
+      description: `Anything using "${token.name}" stops working immediately. This cannot be undone.`,
+      confirmLabel: "Revoke token",
+      variant: "danger",
+    });
+    if (confirmed) revokeMutation.mutate({ id: token.id });
+  };
   const tokens = useMemo(() => sortTokens(data?.tokens ?? []), [data]);
 
   return (
@@ -261,22 +262,10 @@ export function ApiTokensPage(): React.ReactElement {
             description="Create a token for a script, a CI job or an MCP client."
           />
         ) : (
-          <TokenTable tokens={tokens} onRevoke={setRevoking} />
+          <TokenTable tokens={tokens} onRevoke={(token) => void requestRevoke(token)} />
         )}
       </SettingsSection>
       <CreateTokenDialog open={creating} onOpenChange={setCreating} />
-      <ConfirmationModal
-        isOpen={revoking !== undefined}
-        onClose={() => setRevoking(undefined)}
-        onConfirm={() => {
-          if (revoking) revokeMutation.mutate({ id: revoking.id });
-        }}
-        title="Revoke this token?"
-        message={`Anything using "${revoking?.name ?? ""}" stops working immediately. This cannot be undone.`}
-        confirmText="Revoke token"
-        variant="danger"
-        isLoading={revokeMutation.isPending}
-      />
     </SettingsPageLayout>
   );
 }

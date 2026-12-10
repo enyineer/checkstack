@@ -39,7 +39,6 @@ import {
   useToast,
   usePerformance,
   cn,
-  toastError,
 } from "@checkstack/ui";
 import {
   Maximize2,
@@ -190,11 +189,7 @@ function DependencyMapContent() {
   // Create dependency mutation (for drag-to-connect)
   const toast = useToast();
   const createMutation = depClient.createDependency.useMutation({
-    onSuccess: () => {
-      toast.success("Dependency created");
-      void refetchDeps();
-      void refetchWarnings();
-    },
+    toast: { ok: "Dependency created" },
     onError: (error) => {
       const message =
         extractErrorMessage(error, "Failed to create dependency");
@@ -212,27 +207,17 @@ function DependencyMapContent() {
 
   // Update dependency mutation (for edge editor)
   const updateMutation = depClient.updateDependency.useMutation({
+    toast: { ok: "Dependency updated", fail: "Failed to update" },
     onSuccess: () => {
-      toast.success("Dependency updated");
       setSelectedEdge(undefined);
-      void refetchDeps();
-      void refetchWarnings();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update", error);
     },
   });
 
   // Delete dependency mutation (for edge editor)
   const deleteMutation = depClient.deleteDependency.useMutation({
+    toast: { ok: "Dependency deleted", fail: "Failed to delete" },
     onSuccess: () => {
-      toast.success("Dependency deleted");
       setSelectedEdge(undefined);
-      void refetchDeps();
-      void refetchWarnings();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete", error);
     },
   });
 

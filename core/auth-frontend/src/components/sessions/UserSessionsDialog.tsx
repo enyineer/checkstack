@@ -1,14 +1,12 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   Button,
-  ConfirmationModal,
+  useConfirm,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  toastError,
-  useToast,
 } from "@checkstack/ui";
 import { LogOut } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -32,9 +30,7 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
   onClose,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
-  const [pending, setPending] = useState<AccountSession>();
-  const [confirmAll, setConfirmAll] = useState(false);
+  const confirm = useConfirm();
 
   const { data, isLoading } = authClient.listUserSessions.useQuery(
     { userId: user?.id ?? "" },
@@ -42,30 +38,45 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
   );
 
   const revokeMutation = authClient.revokeUserSession.useMutation({
-    onSuccess: () => {
-      toast.success("Access revoked");
-      setPending(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to revoke access", error);
-      setPending(undefined);
-    },
+    toast: { ok: "Access revoked", fail: "Failed to revoke access" },
   });
 
   const revokeAllMutation = authClient.revokeAllUserSessions.useMutation({
-    onSuccess: ({ revokedBrowserSessions, revokedOAuthClients }) => {
-      toast.success(
-        `Revoked ${revokedBrowserSessions} session(s) and ${revokedOAuthClients} app(s)`,
-      );
-      setConfirmAll(false);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to sign the user out", error);
-      setConfirmAll(false);
-    },
+    toast: { ok: ({ revokedBrowserSessions, revokedOAuthClients }) => `Revoked ${revokedBrowserSessions} session(s) and ${revokedOAuthClients} app(s)`, fail: "Failed to sign the user out" },
   });
 
   const displayName = user ? user.name || user.email : "";
+
+  const requestRevoke = async (session: AccountSession) => {
+    if (!user) return;
+    const confirmed = await confirm({
+      title: `Revoke ${session.label}?`,
+      description: revokeConfirmationMessage({ session }),
+      confirmLabel: "Revoke",
+      variant: "danger",
+    });
+    if (confirmed) {
+      revokeMutation.mutate({
+        userId: user.id,
+        kind: session.kind,
+        id: session.id,
+      });
+    }
+  };
+
+  const requestRevokeAll = async () => {
+    if (!user) return;
+    const confirmed = await confirm({
+      title: `Sign ${displayName} out everywhere?`,
+      description:
+        "Every browser session and every connected OAuth / MCP app of this user is signed out immediately. They can sign in again unless their account is removed.",
+      confirmLabel: "Sign out everywhere",
+      variant: "danger",
+    });
+    if (confirmed) {
+      revokeAllMutation.mutate({ userId: user.id, includeOAuthClients: true });
+    }
+  };
 
   return (
     <>
@@ -81,7 +92,7 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setConfirmAll(true)}
+              onClick={() => void requestRevokeAll()}
               disabled={
                 (data?.sessions.length ?? 0) === 0 ||
                 revokeAllMutation.isPending
@@ -94,47 +105,14 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
           <SessionList
             sessions={data?.sessions}
             isLoading={isLoading}
-            onRevoke={setPending}
-            revokingId={revokeMutation.isPending ? pending?.id : undefined}
+            onRevoke={(session) => void requestRevoke(session)}
+            revokingId={
+              revokeMutation.isPending ? revokeMutation.variables?.id : undefined
+            }
             subject="user"
           />
         </DialogContent>
       </Dialog>
-
-      <ConfirmationModal
-        isOpen={!!pending && !revokeMutation.isPending}
-        onClose={() => setPending(undefined)}
-        onConfirm={() =>
-          pending &&
-          user &&
-          revokeMutation.mutate({
-            userId: user.id,
-            kind: pending.kind,
-            id: pending.id,
-          })
-        }
-        title={`Revoke ${pending?.label ?? "access"}?`}
-        message={pending ? revokeConfirmationMessage({ session: pending }) : ""}
-        confirmText="Revoke"
-        variant="danger"
-      />
-
-      <ConfirmationModal
-        isOpen={confirmAll}
-        onClose={() => setConfirmAll(false)}
-        onConfirm={() =>
-          user &&
-          revokeAllMutation.mutate({
-            userId: user.id,
-            includeOAuthClients: true,
-          })
-        }
-        title={`Sign ${displayName} out everywhere?`}
-        message="Every browser session and every connected OAuth / MCP app of this user is signed out immediately. They can sign in again unless their account is removed."
-        confirmText="Sign out everywhere"
-        variant="danger"
-        isLoading={revokeAllMutation.isPending}
-      />
     </>
   );
 };

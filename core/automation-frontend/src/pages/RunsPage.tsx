@@ -35,8 +35,8 @@ import {
   RowActions,
   RowAction,
   LoadingSpinner,
-  QueryErrorState,
   EmptyState,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
@@ -183,16 +183,17 @@ const RunsPageContent: React.FC = () => {
           <CardTitle className="text-base">Runs</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          {runsQuery.isLoading ? (
-            <div className="p-6">
-              <LoadingSpinner />
-            </div>
-          ) : runsQuery.isError ? (
-            <QueryErrorState
-              error={runsQuery.error}
-              onRetry={() => runsQuery.refetch()}
-            />
-          ) : (
+          <QueryBoundary
+            query={runsQuery}
+            loading={
+              <div className="p-6">
+                <LoadingSpinner />
+              </div>
+            }
+            // No automation id: the query is disabled, so there is nothing to show.
+            idle={<></>}
+          >
+            {() => (
             <DataTable
               data={runs}
               columns={columns}
@@ -270,7 +271,8 @@ const RunsPageContent: React.FC = () => {
                 </div>
               )}
             />
-          )}
+            )}
+          </QueryBoundary>
         </CardContent>
       </Card>
     </PageLayout>

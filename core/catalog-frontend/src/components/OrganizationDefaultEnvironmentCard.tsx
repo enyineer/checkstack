@@ -7,9 +7,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  toastError,
-  toastSuccess,
-  useToast,
 } from "@checkstack/ui";
 import { organizationDefaultEnvironmentId } from "./environment-scope.logic";
 
@@ -28,7 +25,6 @@ const NONE = "__none__";
  */
 export function OrganizationDefaultEnvironmentCard() {
   const client = usePluginClient(CatalogApi);
-  const toast = useToast();
   const { data: environments = [] } = client.listEnvironments.useQuery({});
   const sorted = useMemo(
     () => environments.toSorted((a, b) => a.name.localeCompare(b.name)),
@@ -37,9 +33,7 @@ export function OrganizationDefaultEnvironmentCard() {
   const current = organizationDefaultEnvironmentId({ environments });
 
   const setDefault = client.setDefaultEnvironment.useGatedMutation({
-    onSuccess: () => toastSuccess(toast, "Default environment saved"),
-    onError: (error) =>
-      toastError(toast, "Could not save the default environment", error),
+    toast: { ok: "Default environment saved", fail: "Could not save the default environment" },
   });
 
   if (!setDefault.allowed || sorted.length === 0) return null;

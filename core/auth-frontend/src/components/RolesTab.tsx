@@ -9,12 +9,10 @@ import {
   CardHeader,
   CardHeaderRow,
   CardTitle,
-  ConfirmationModal,
+  useConfirm,
   DataTable,
   RowAction,
   RowActions,
-  toastError,
-  useToast,
   type DataTableColumn,
 } from "@checkstack/ui";
 import {
@@ -56,7 +54,6 @@ export const RolesTab: React.FC<RolesTabProps> = ({
 }) => {
   const authClient = usePluginClient(AuthApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const { accessRules, loading: rulesLoading } = useAccessRules();
   const { data: catalog } = useCapabilityCatalog({ enabled: canReadRoles });
 
@@ -68,14 +65,17 @@ export const RolesTab: React.FC<RolesTabProps> = ({
     AuthApi.contract.updateCustomRole,
   );
   const deleteRole = authClient.deleteRole.useGatedMutation({
-    onSuccess: () => {
-      toast.success("Role deleted");
-      setRoleToDelete(undefined);
-    },
-    onError: (error) => toastError(toast, "Failed to delete role", error),
+    toast: { ok: "Role deleted", fail: "Failed to delete role" },
   });
-
-  const [roleToDelete, setRoleToDelete] = useState<string>();
+  const confirm = useConfirm();
+  const requestDeleteRole = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete role",
+      description:
+        "Are you sure you want to delete this role? People who hold it lose the access it gives. This cannot be undone.",
+    });
+    if (confirmed) deleteRole.mutate({ id });
+  };
   const [dialog, setDialog] = useState<{
     open: boolean;
     role?: RoleDto;
@@ -166,7 +166,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
               role.isSystem === true ||
               userRoleIds.includes(role.id)
             }
-            onClick={() => setRoleToDelete(role.id)}
+            onClick={() => void requestDeleteRole(role.id)}
           />
         </RowActions>
       ),
@@ -305,7 +305,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                       disabled={
                         !deleteRole.allowed || userRoleIds.includes(role.id)
                       }
-                      onClick={() => setRoleToDelete(role.id)}
+                      onClick={() => void requestDeleteRole(role.id)}
                     />
                   </RowActions>
                 </div>
@@ -363,16 +363,6 @@ export const RolesTab: React.FC<RolesTabProps> = ({
           }
         />
       )}
-
-      <ConfirmationModal
-        isOpen={!!roleToDelete}
-        onClose={() => setRoleToDelete(undefined)}
-        onConfirm={() => {
-          if (roleToDelete) deleteRole.mutate({ id: roleToDelete });
-        }}
-        title="Delete role"
-        message="Are you sure you want to delete this role? People who hold it lose the access it gives. This cannot be undone."
-      />
     </div>
   );
 };

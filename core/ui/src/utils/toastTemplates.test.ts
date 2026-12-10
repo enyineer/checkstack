@@ -2,6 +2,7 @@ import { describe, expect, it, mock, beforeEach } from "bun:test";
 import {
   toastError,
   toastSuccess,
+  withToast,
   type ToastApi,
 } from "./toastTemplates";
 
@@ -78,5 +79,40 @@ describe("toastError", () => {
     toastError(toast, "Failed", new Error(shortMessage));
 
     expect(toast.error).toHaveBeenCalledWith("Failed: boom");
+  });
+});
+
+describe("withToast", () => {
+  it("resolves the value and shows the ok toast", async () => {
+    const toast = makeToastMock();
+    const result = await withToast(toast, Promise.resolve(7), { ok: "Saved", fail: "Failed" });
+    expect(result).toEqual({ ok: true, value: 7 });
+    expect(toast.success).toHaveBeenCalledWith("Saved");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("shows '{fail}: {message}' and resolves ok:false on rejection", async () => {
+    const toast = makeToastMock();
+    const error = new Error("boom");
+    const result = await withToast(toast, Promise.reject(error), { fail: "Failed" });
+    expect(result).toEqual({ ok: false, error });
+    expect(toast.error).toHaveBeenCalledWith("Failed: boom");
+  });
+
+  it("stays silent on success without an ok message", async () => {
+    const toast = makeToastMock();
+    await withToast(toast, Promise.resolve(), { fail: "Failed" });
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("skips the failure toast for a suppressed error but still reports it", async () => {
+    const toast = makeToastMock();
+    const error = new Error("inline");
+    const result = await withToast(toast, Promise.reject(error), {
+      fail: "Failed",
+      suppress: (e) => e === error,
+    });
+    expect(result).toEqual({ ok: false, error });
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

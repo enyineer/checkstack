@@ -17,9 +17,9 @@ import {
   SelectItem,
   useToast,
   toastSuccess,
-  toastError,
+  withToast,
   QueryErrorState,
-  ConfirmationModal,
+  useConfirm,
   SystemMultiSelect,
   Checkbox,
   cn,
@@ -46,7 +46,7 @@ import {
   accessApiRef,
 } from "@checkstack/frontend-api";
 import { Link } from "react-router";
-import { useInitOnceForKey } from "@checkstack/ui";
+import { useEditorForm } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import {
   StatusPageApi,
@@ -706,12 +706,23 @@ const CustomDomainSection: React.FC<{
   customDomain: CustomDomainInfo | null;
 }> = ({ pageId, published, customDomain }) => {
   const client = usePluginClient(StatusPageApi);
-  const toast = useToast();
   const [input, setInput] = useState(customDomain?.domain ?? "");
-  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
-  const setMutation = client.setCustomDomain.useMutation();
-  const verifyMutation = client.verifyCustomDomain.useMutation();
-  const removeMutation = client.removeCustomDomain.useMutation();
+  const confirm = useConfirm();
+  const setMutation = client.setCustomDomain.useMutation({
+    toast: {
+      ok: "Domain saved. Add the DNS TXT record, then verify.",
+      fail: "Couldn't save the domain",
+    },
+  });
+  const verifyMutation = client.verifyCustomDomain.useMutation({
+    toast: { ok: "Domain verified.", fail: "Verification failed" },
+  });
+  const removeMutation = client.removeCustomDomain.useMutation({
+    toast: { ok: "Custom domain removed.", fail: "Couldn't remove the domain" },
+    onSuccess: () => {
+      setInput("");
+    },
+  });
   const busy =
     setMutation.isPending ||
     verifyMutation.isPending ||
@@ -720,40 +731,22 @@ const CustomDomainSection: React.FC<{
   const trimmed = input.trim();
   const unchanged = trimmed === (customDomain?.domain ?? "");
 
-  const onSet = async () => {
-    try {
-      await setMutation.mutateAsync({ id: pageId, domain: trimmed });
-      toastSuccess(toast, "Domain saved. Add the DNS TXT record, then verify.");
-    } catch (error) {
-      toastError(toast, "Couldn't save the domain", error);
-    }
-  };
-  const onVerify = async () => {
-    try {
-      await verifyMutation.mutateAsync({ id: pageId });
-      toastSuccess(toast, "Domain verified.");
-    } catch (error) {
-      toastError(toast, "Verification failed", error);
-    }
-  };
-  const performRemove = async () => {
-    try {
-      await removeMutation.mutateAsync({ id: pageId });
-      setInput("");
-      setConfirmRemoveOpen(false);
-      toastSuccess(toast, "Custom domain removed.");
-    } catch (error) {
-      toastError(toast, "Couldn't remove the domain", error);
-    }
-  };
-  const onRemove = () => {
+  const onSet = () => setMutation.mutate({ id: pageId, domain: trimmed });
+  const onVerify = () => verifyMutation.mutate({ id: pageId });
+  const performRemove = () => removeMutation.mutate({ id: pageId });
+  const onRemove = async () => {
     // A verified domain may be serving real visitors; confirm before pulling
     // it. An unverified domain serves nothing, so remove it without a prompt.
     if (customDomain?.verified) {
-      setConfirmRemoveOpen(true);
-      return;
+      const confirmed = await confirm({
+        title: "Remove custom domain?",
+        description: `Remove ${customDomain.domain}? The page will stop serving on it.`,
+        confirmLabel: "Remove",
+        variant: "danger",
+      });
+      if (!confirmed) return;
     }
-    void performRemove();
+    performRemove();
   };
 
   return (
@@ -879,7 +872,7 @@ const CustomDomainSection: React.FC<{
             <Button
               size="sm"
               variant="ghost"
-              onClick={onRemove}
+              onClick={() => void onRemove()}
               disabled={busy}
             >
               Remove
@@ -887,20 +880,6 @@ const CustomDomainSection: React.FC<{
           </div>
         </div>
       )}
-      <ConfirmationModal
-        isOpen={confirmRemoveOpen}
-        onClose={() => setConfirmRemoveOpen(false)}
-        onConfirm={() => void performRemove()}
-        title="Remove custom domain?"
-        message={
-          customDomain
-            ? `Remove ${customDomain.domain}? The page will stop serving on it.`
-            : "The page will stop serving on this domain."
-        }
-        confirmText="Remove"
-        variant="danger"
-        isLoading={removeMutation.isPending}
-      />
     </Card>
   );
 };
@@ -941,7 +920,9 @@ const SubscribersSection: React.FC<{
   const { data } = client.listStatusPageSubscribers.useQuery({
     statusPageId: pageId,
   });
-  const removeMutation = client.deleteStatusPageSubscriber.useMutation();
+  const removeMutation = client.deleteStatusPageSubscriber.useMutation({
+    toast: { ok: "Subscriber removed.", fail: "Couldn't remove the subscriber" },
+  });
   const updateMutation = client.updateStatusPage.useMutation();
   const subscribers = data?.subscribers ?? [];
 
@@ -949,37 +930,32 @@ const SubscribersSection: React.FC<{
   // Seeded once per page (via `pageId` as both value and key, since `quota`
   // itself is legitimately `null`) so a background refetch of `page` doesn't
   // wipe an in-progress edit; re-seeds only when navigating to a different page.
-  const [quotaDraft, setQuotaDraft] = useState(
-    quota === null ? "" : String(quota),
-  );
-  useInitOnceForKey(pageId, pageId, () => {
-    setQuotaDraft(quota === null ? "" : String(quota));
+  const quotaEditor = useEditorForm<string, string>({
+    data: pageId,
+    key: (id) => id,
+    toForm: () => (quota === null ? "" : String(quota)),
+    initial: quota === null ? "" : String(quota),
   });
+  const quotaDraft = quotaEditor.form;
+  const setQuotaDraft = (value: string) => quotaEditor.setForm(value);
 
-  const onRemove = async (id: string) => {
-    try {
-      await removeMutation.mutateAsync({ statusPageId: pageId, id });
-      toastSuccess(toast, "Subscriber removed.");
-    } catch (error) {
-      toastError(toast, "Couldn't remove the subscriber", error);
-    }
-  };
+  const onRemove = (id: string) =>
+    removeMutation.mutate({ statusPageId: pageId, id });
 
   const onToggle = async (value: boolean) => {
-    try {
-      await updateMutation.mutateAsync({
+    await withToast(
+      toast,
+      updateMutation.mutateAsync({
         id: pageId,
         emailSubscriptionsEnabled: value,
-      });
-      toastSuccess(
-        toast,
-        value
+      }),
+      {
+        ok: value
           ? "Email subscriptions enabled."
           : "Email subscriptions disabled.",
-      );
-    } catch (error) {
-      toastError(toast, "Couldn't update the setting", error);
-    }
+        fail: "Couldn't update the setting",
+      },
+    );
   };
 
   const onCommitQuota = async () => {
@@ -997,42 +973,41 @@ const SubscribersSection: React.FC<{
         parsed > EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX
       ) {
         setQuotaDraft(quota === null ? "" : String(quota));
-        toastError(
-          toast,
-          "Invalid limit",
-          `Enter a whole number between 1 and ${EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX}, or leave empty for the default.`,
+        toast.error(
+          `Invalid limit: Enter a whole number between 1 and ${EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX}, or leave empty for the default.`,
         );
         return;
       }
       next = parsed;
     }
     if (next === quota) return; // no change
-    try {
-      await updateMutation.mutateAsync({
+    await withToast(
+      toast,
+      updateMutation.mutateAsync({
         id: pageId,
         emailSubscribersHourlyQuota: next,
-      });
-      toastSuccess(toast, "Subscriber rate limit updated.");
-    } catch (error) {
-      toastError(toast, "Couldn't update the rate limit", error);
-    }
+      }),
+      {
+        ok: "Subscriber rate limit updated.",
+        fail: "Couldn't update the rate limit",
+      },
+    );
   };
 
   const onToggleVerification = async (value: boolean) => {
-    try {
-      await updateMutation.mutateAsync({
+    await withToast(
+      toast,
+      updateMutation.mutateAsync({
         id: pageId,
         emailVerificationRequired: value,
-      });
-      toastSuccess(
-        toast,
-        value
+      }),
+      {
+        ok: value
           ? "Email verification required."
           : "Email verification turned off.",
-      );
-    } catch (error) {
-      toastError(toast, "Couldn't update the setting", error);
-    }
+        fail: "Couldn't update the setting",
+      },
+    );
   };
 
   return (
@@ -1130,7 +1105,7 @@ const SubscribersSection: React.FC<{
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => void onRemove(s.id)}
+                onClick={() => onRemove(s.id)}
                 disabled={removeMutation.isPending}
                 aria-label={`Remove ${s.email}`}
               >
@@ -1216,12 +1191,49 @@ export const StatusPageBuilderPage: React.FC = () => {
     ),
   );
 
-  const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
-  const [visibility, setVisibility] = useState<StatusPageVisibility>("public");
-  const [brandColor, setBrandColor] = useState("");
-  const [logoUrl, setLogoUrl] = useState("");
-  const [blocks, setBlocks] = useState<StatusPageBlock[]>([]);
+  // The editable draft, seeded once per page id (a background refetch of the
+  // same page never wipes in-progress edits).
+  const editor = useEditorForm({
+    data: page ?? undefined,
+    key: (p) => p.id,
+    toForm: (p) => ({
+      title: p.title,
+      slug: p.slug,
+      visibility: p.visibility as StatusPageVisibility,
+      brandColor: p.theme.brandColorHsl ?? "",
+      logoUrl: p.theme.logoUrl ?? "",
+      blocks: p.draftLayout as StatusPageBlock[],
+      // Empty = publish all environments (backward-compatible default).
+      publishedEnvironmentIds: p.publishedEnvironmentIds ?? [],
+    }),
+    initial: {
+      title: "",
+      slug: "",
+      visibility: "public" as StatusPageVisibility,
+      brandColor: "",
+      logoUrl: "",
+      blocks: [] as StatusPageBlock[],
+      publishedEnvironmentIds: [] as string[],
+    },
+  });
+  const {
+    title,
+    slug,
+    visibility,
+    brandColor,
+    logoUrl,
+    blocks,
+    publishedEnvironmentIds,
+  } = editor.form;
+  const setTitle = (value: string) => editor.patch({ title: value });
+  const setSlug = (value: string) => editor.patch({ slug: value });
+  const setVisibility = (value: StatusPageVisibility) =>
+    editor.patch({ visibility: value });
+  const setBrandColor = (value: string) => editor.patch({ brandColor: value });
+  const setLogoUrl = (value: string) => editor.patch({ logoUrl: value });
+  const setBlocks = (value: StatusPageBlock[]) => editor.patch({ blocks: value });
+  const setPublishedEnvironmentIds = (value: string[]) =>
+    editor.patch({ publishedEnvironmentIds: value });
   // Pickers offer only systems the caller may manage (the backend rejects the
   // rest), plus whatever the page already references so it stays removable.
   const keepSystemIds = useMemo(() => selectedSystemIds({ blocks }), [blocks]);
@@ -1231,22 +1243,7 @@ export const StatusPageBuilderPage: React.FC = () => {
     keepIds: keepSystemIds,
   });
   const [addType, setAddType] = useState("");
-  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
-  // Empty = publish all environments (backward-compatible default).
-  const [publishedEnvironmentIds, setPublishedEnvironmentIds] = useState<
-    string[]
-  >([]);
-
-  useInitOnceForKey(page ?? undefined, page?.id, (p) => {
-    setTitle(p.title);
-    setSlug(p.slug);
-    setVisibility(p.visibility);
-    setBrandColor(p.theme.brandColorHsl ?? "");
-    setLogoUrl(p.theme.logoUrl ?? "");
-    setBlocks(p.draftLayout);
-    setPublishedEnvironmentIds(p.publishedEnvironmentIds ?? []);
-  });
-
+  const confirm = useConfirm();
   const updateMutation = client.updateStatusPage.useMutation();
   const publishMutation = client.publishStatusPage.useMutation();
   const unpublishMutation = client.unpublishStatusPage.useMutation();
@@ -1255,28 +1252,9 @@ export const StatusPageBuilderPage: React.FC = () => {
     publishMutation.isPending ||
     unpublishMutation.isPending;
 
-  // Dirty = local edits diverge from the loaded snapshot. Drives the unsaved
+  // Dirty = local edits diverge from the saved baseline. Drives the unsaved
   // guard + Save/Publish enablement (there is no autosave).
-  const dirty = page
-    ? JSON.stringify([
-        title,
-        slug,
-        visibility,
-        brandColor,
-        logoUrl,
-        blocks,
-        [...publishedEnvironmentIds].toSorted(),
-      ]) !==
-      JSON.stringify([
-        page.title,
-        page.slug,
-        page.visibility,
-        page.theme.brandColorHsl ?? "",
-        page.theme.logoUrl ?? "",
-        page.draftLayout,
-        [...(page.publishedEnvironmentIds ?? [])].toSorted(),
-      ])
-    : false;
+  const dirty = editor.dirty;
 
   React.useEffect(() => {
     if (!dirty) return;
@@ -1304,29 +1282,27 @@ export const StatusPageBuilderPage: React.FC = () => {
   });
 
   const save = async () => {
-    try {
-      await updateMutation.mutateAsync(buildPatch());
-      toastSuccess(toast, "Saved");
-    } catch (error) {
-      toastError(toast, "Couldn't save", error);
-    }
+    const saved = await withToast(toast, updateMutation.mutateAsync(buildPatch()), {
+      ok: "Saved",
+      fail: "Couldn't save",
+    });
+    if (saved.ok) editor.markSaved();
   };
 
   const publish = async () => {
     // Publish always snapshots the current draft first, so save then publish —
     // and if only the publish leg fails, say the save DID land.
-    try {
-      await updateMutation.mutateAsync(buildPatch());
-    } catch (error) {
-      toastError(toast, "Couldn't save", error);
-      return;
-    }
-    try {
-      await publishMutation.mutateAsync({ id });
-      toastSuccess(toast, "Published");
-    } catch (error) {
-      toastError(toast, "Saved, but couldn't publish", error);
-    }
+    const saved = await withToast(
+      toast,
+      updateMutation.mutateAsync(buildPatch()),
+      { fail: "Couldn't save" },
+    );
+    if (!saved.ok) return;
+    editor.markSaved();
+    await withToast(toast, publishMutation.mutateAsync({ id }), {
+      ok: "Published",
+      fail: "Saved, but couldn't publish",
+    });
   };
 
   const move = (index: number, dir: -1 | 1) => {
@@ -1375,11 +1351,17 @@ export const StatusPageBuilderPage: React.FC = () => {
   }
 
   const leave = () => navigate(resolveRoute(statusPageRoutes.routes.list));
-  const goBack = () => {
+  const goBack = async () => {
     // Guard against losing unsaved edits; clean state leaves immediately.
     if (dirty) {
-      setConfirmDiscardOpen(true);
-      return;
+      const confirmed = await confirm({
+        title: "Discard unsaved changes?",
+        description: "You have unsaved changes. Discard them and leave?",
+        confirmLabel: "Discard",
+        cancelLabel: "Keep editing",
+        variant: "warning",
+      });
+      if (!confirmed) return;
     }
     leave();
   };
@@ -1397,7 +1379,7 @@ export const StatusPageBuilderPage: React.FC = () => {
         }
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={goBack}>
+            <Button variant="ghost" size="sm" onClick={() => void goBack()}>
               <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
             </Button>
             {page.published && (
@@ -1694,19 +1676,6 @@ export const StatusPageBuilderPage: React.FC = () => {
           </div>
         </div>
       </PageLayout>
-      <ConfirmationModal
-        isOpen={confirmDiscardOpen}
-        onClose={() => setConfirmDiscardOpen(false)}
-        onConfirm={() => {
-          setConfirmDiscardOpen(false);
-          leave();
-        }}
-        title="Discard unsaved changes?"
-        message="You have unsaved changes. Discard them and leave?"
-        confirmText="Discard"
-        cancelText="Keep editing"
-        variant="warning"
-      />
     </>
   );
 };
