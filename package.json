@@ -44,6 +44,7 @@
     "check:api-stability": "bun run scripts/check-api-stability.ts",
     "generate:api-snapshots": "bun run scripts/check-api-stability.ts --write",
     "check:ai-surface": "bun run scripts/check-ai-surface.ts",
+    "check:plugin-pack": "bun run scripts/check-plugin-pack.ts",
     "check:docs-ui-paths": "bun run scripts/check-docs-ui-paths.ts",
     "check:story-coverage": "bun run scripts/check-story-coverage.ts",
     "build:public-remotes": "bun run scripts/build-public-remotes.ts",

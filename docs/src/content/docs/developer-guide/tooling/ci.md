@@ -80,6 +80,8 @@ When it finishes:
 
 `bun run check:changesets` (part of the Repository checks) validates every pending changeset, because `changeset version` aborts on the first malformed one.
 
+`bun run check:plugin-pack` (also part of the Repository checks) runs `plugin-pack --validate-only` on every package the release would validate, so a plugin doctor finding fails the pull request instead of stopping a publish halfway.
+
 ## Shared composite actions
 
 - `bun-install` sets up Node from `.node-version` (Node 26 LTS) and Bun from

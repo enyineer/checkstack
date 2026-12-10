@@ -34,6 +34,7 @@ const GROUPS = {
     "check:api-docs",
     "check:api-stability",
     "check:ai-surface",
+    "check:plugin-pack",
     "check:story-coverage",
     "check:docs-ui-paths --strict",
   ],

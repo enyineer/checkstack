@@ -238,6 +238,12 @@ jobs:
         if: success() || failure()
         run: bun run check:ai-surface 2>&1 | tee -a "$OUT"
 
+      # Every package the release validates passes plugin-pack (the plugin
+      # doctor), so a finding fails here instead of mid-publish.
+      - name: Every publishable plugin passes plugin-pack validation
+        if: success() || failure()
+        run: bun run check:plugin-pack 2>&1 | tee -a "$OUT"
+
       # Every exported @checkstack/ui component has a Storybook story.
       - name: Every @checkstack/ui component has a story
         if: success() || failure()
