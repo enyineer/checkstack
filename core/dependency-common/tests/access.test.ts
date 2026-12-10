@@ -1,12 +1,10 @@
 import { describe, test, expect } from "bun:test";
-import {
-  dependencyAccess,
-  dependencyAccessRules,
-} from "@checkstack/dependency-common";
+import { flattenAccessRules } from "@checkstack/common";
+import { dependencyAccess } from "@checkstack/dependency-common";
 
 describe("dependency-common access rules", () => {
   test("registers exactly the read and manage rules (the old map rule is gone)", () => {
-    expect(dependencyAccessRules).toEqual([
+    expect(flattenAccessRules(dependencyAccess)).toEqual([
       dependencyAccess.dependency.read,
       dependencyAccess.dependency.manage,
     ]);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { access, defineCapabilities } from "../core/common/src/index.ts";
+import { defineAccessRule, defineCapabilities } from "../core/common/src/index.ts";
 import {
   auditCapabilities,
   collectCapabilities,
@@ -8,9 +8,9 @@ import {
   formatAudit,
 } from "./check-capabilities.logic.ts";
 
-const read = access("widget", "read", "See", { pluginId: "w" });
-const manage = access("widget", "manage", "Change", { pluginId: "w" });
-const orphan = access("gadget", "read", "See", { pluginId: "w" });
+const read = defineAccessRule({ pluginId: "w" }, { resource: "widget", level: "read", description: "See" });
+const manage = defineAccessRule({ pluginId: "w" }, { resource: "widget", level: "manage", description: "Change" });
+const orphan = defineAccessRule({ pluginId: "w" }, { resource: "gadget", level: "read", description: "See" });
 
 const caps = defineCapabilities(
   { pluginId: "w", title: "W" },
