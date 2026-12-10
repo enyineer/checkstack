@@ -62,16 +62,10 @@ import {
 import { registerHealthcheckStatusWidgets } from "./status-page/widgets";
 import {
   createBackendPlugin,
-  createLateBound,
   coreServices,
-  type CollectorRegistry,
   type EmitHookFn,
-  type HealthCheckRegistry,
   type SafeDatabase,
 } from "@checkstack/backend-api";
-import type { QueueManager } from "@checkstack/queue-api";
-import type { InferClient } from "@checkstack/common";
-import type { HealthCheckCache } from "./cache";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
@@ -139,29 +133,6 @@ let storedEmitHook: EmitHookFn | undefined;
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-
-    // GitOps kinds: contributed here, in `register()`. What they reconcile
-    // through (services, registries, caches) exists only after `init` and is
-    // provided to the holder there.
-    const gitopsRuntime = createLateBound<{
-      createService: () => HealthCheckService;
-      healthCheckRegistry: HealthCheckRegistry;
-      collectorRegistry: CollectorRegistry;
-      queueManager: QueueManager;
-      database: SafeDatabase<typeof schema>;
-      catalogClient: InferClient<typeof CatalogApi>;
-      cache: HealthCheckCache | undefined;
-    }>({ what: "The health check runtime" });
-    registerHealthcheckGitOpsKinds({
-      kindRegistry: env.getExtensionPoint(entityKindExtensionPoint),
-      createService: () => gitopsRuntime.get().createService(),
-      getHealthCheckRegistry: () => gitopsRuntime.get().healthCheckRegistry,
-      getCollectorRegistry: () => gitopsRuntime.get().collectorRegistry,
-      getQueueManager: () => gitopsRuntime.get().queueManager,
-      getDb: () => gitopsRuntime.get().database,
-      getCatalogClient: () => gitopsRuntime.get().catalogClient,
-      getCache: () => gitopsRuntime.get().cache,
-    });
     // Team access inheritance: a configuration follows the system(s) it is
     // assigned to. `configuration` kind: a Viewer on ANY assigned system
     // reads it; operating (pause/resume) and managing (edit, delete) need
@@ -451,9 +422,10 @@ export default createBackendPlugin({
               : heartbeatReader.invalidateSystem(systemId),
         });
 
-        // The GitOps kinds registered in `register()` reconcile through these.
+        // ─── GitOps Entity Kind Registration ───────────────────────────────
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-        gitopsRuntime.provide({
+        registerHealthcheckGitOpsKinds({
+          kindRegistry,
           createService: () =>
             new HealthCheckService(
               database,
@@ -463,12 +435,12 @@ export default createBackendPlugin({
               undefined,
               configSecrets,
             ),
-          healthCheckRegistry,
-          collectorRegistry,
-          queueManager,
-          database,
-          catalogClient,
-          cache,
+          getHealthCheckRegistry: () => healthCheckRegistry,
+          getCollectorRegistry: () => collectorRegistry,
+          getQueueManager: () => queueManager,
+          getDb: () => database,
+          getCatalogClient: () => catalogClient,
+          getCache: () => cache,
         });
 
         // Contribute one triage issue per failing check (and environment) to

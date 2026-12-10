@@ -64,11 +64,11 @@ spec:                                  # Kind-specific configuration.
 
 ## Registering a Kind
 
-Register kinds in your plugin's `register()` phase via the `entityKindExtensionPoint`. Registration does not wait for `init`: the reconcile callbacks run later, so read whatever they need (a service, the database) through a lazy accessor. `createLateBound` from `@checkstack/backend-api` is the holder: create it in `register()`, read it in the callbacks and `provide` it in `init`.
+Register kinds from your plugin's `init`, on the extension point handle `env.getExtensionPoint(entityKindExtensionPoint)` returns (`register()` only declares; the loader rejects `getExtensionPoint` there). Registration is buffered behind the extension point, so load order does not matter. Pass the services the callbacks reconcile through as lazy accessors, since they run long after `init` returns.
 
 ```typescript
 // my-plugin-backend/src/index.ts
-import { createBackendPlugin, createLateBound } from "@checkstack/backend-api";
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import { z } from "zod";
@@ -77,41 +77,38 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // What the callbacks reconcile through exists only after `init`.
-    const items = createLateBound<ItemService>({ what: "The item service" });
-
-    env.getExtensionPoint(entityKindExtensionPoint).register({
-      apiVersion: CHECKSTACK_API_VERSION,
-      kind: "Item",
-      specSchema: z.object({
-        // Define the fields that appear under `spec:` in the YAML
-      }),
-
-      reconcile: async ({ entity, existingEntityId, context }) => {
-        // `entity.spec` is fully validated and typed.
-        // `existingEntityId` is set when updating an existing resource.
-        // Must return { entityId: string }, the plugin-specific ID.
-        const id = existingEntityId ?? (await items.get().create(entity)).id;
-        return { entityId: id };
-      },
-
-      delete: async ({ entityId }) => {
-        // Optional. Called when the entity is removed from Git.
-        if (entityId) await items.get().remove(entityId);
-      },
-    });
-
     env.registerInit({
       deps: { database: coreServices.database },
       init: async ({ database }) => {
-        items.provide(new ItemService(database));
+        const items = new ItemService(database);
+
+        env.getExtensionPoint(entityKindExtensionPoint).register({
+          apiVersion: CHECKSTACK_API_VERSION,
+          kind: "Item",
+          specSchema: z.object({
+            // Define the fields that appear under `spec:` in the YAML
+          }),
+
+          reconcile: async ({ entity, existingEntityId, context }) => {
+            // `entity.spec` is fully validated and typed.
+            // `existingEntityId` is set when updating an existing resource.
+            // Must return { entityId: string }, the plugin-specific ID.
+            const id = existingEntityId ?? (await items.create(entity)).id;
+            return { entityId: id };
+          },
+
+          delete: async ({ entityId }) => {
+            // Optional. Called when the entity is removed from Git.
+            if (entityId) await items.remove(entityId);
+          },
+        });
       },
     });
   },
 });
 ```
 
-Keep a kind's schema and its documentation (`docs`: description, examples, what applying does) in one module next to the kind's definition, and register the reconcile logic from a function that module's neighbour exports (the catalog does this in `catalog-gitops-kinds.ts` and `catalog-gitops-register.ts`). The repository-wide kind-docs test then validates every example against the real schema without a database.
+Keep a kind's schema and its documentation (`docs`: description, examples, what applying does) in one module next to the kind's definition, and register the reconcile logic from a function in its neighbour (the catalog does this in `catalog-gitops-kinds.ts` and `catalog-gitops-register.ts`). The repository-wide kind-docs test then validates every example against the real schema without a database.
 
 ## Locking managed objects
 
@@ -657,7 +654,7 @@ ready-to-copy YAML examples, see
 
 1. Verify your plugin is loaded (check Admin → Plugins)
 2. Ensure `entityKindExtensionPoint` is imported from `@checkstack/gitops-backend`
-3. Check that `register()` is called from your plugin's `register()` phase, on the handle returned by `env.getExtensionPoint(entityKindExtensionPoint)`
+3. Check that `register()` is called from `init`, on the handle returned by `env.getExtensionPoint(entityKindExtensionPoint)` (calling `getExtensionPoint` in `register()` throws)
 
 ### Extension Not Merging
 

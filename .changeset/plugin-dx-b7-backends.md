@@ -30,4 +30,4 @@
 "@checkstack/tracestream-backend": patch
 ---
 
-Migrated to `defineHook`, branded artifact and entity ids, entity-driven triggers, `meta.gitops` and GitOps kinds registered in `register()`. gitops-backend provides the lock service the RPC pipeline enforces. No persisted id, trigger, tool name or migration changed.
+Migrated to `defineHook`, branded artifact and entity ids, entity-driven triggers, and `meta.gitops`. gitops-backend provides the lock service the RPC pipeline enforces. No persisted id, trigger, tool name or migration changed.

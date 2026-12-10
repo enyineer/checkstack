@@ -1,4 +1,3 @@
-import { createLateBound } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -73,16 +72,6 @@ import { dependencyTourContribution } from "@checkstack/dependency-common";
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-
-    // GitOps kind: contributed here, in `register()`; the service it reconciles
-    // through is built in `init` and provided to the holder.
-    const gitopsService = createLateBound<DependencyService>({
-      what: "The dependency service",
-    });
-    registerDependencyGitOpsKinds({
-      kindRegistry: env.getExtensionPoint(entityKindExtensionPoint),
-      getService: gitopsService.get,
-    });
     const dependencyRegistration = env.registerResource(dependencyResource, {
       inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
@@ -143,7 +132,6 @@ export default createBackendPlugin({
           database as SafeDatabase<typeof schema>,
           { onLinksChanged: announceLinksChanged },
         );
-        gitopsService.provide(service);
         dependencyRegistration.provide({
           links: {
             parentsOf: ({ childIds }) =>
@@ -174,6 +162,12 @@ export default createBackendPlugin({
           note: "Propagation cursor for downstream impact evaluation. Derived per-system state is reachable via the health entity.",
         });
 
+        // ─── GitOps Entity Kind Registration ─────────────────────────────
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+        registerDependencyGitOpsKinds({
+          kindRegistry,
+          getService: () => service,
+        });
         const warningService = new WarningEvaluationService();
 
         const router = createRouter({

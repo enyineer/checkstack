@@ -1,6 +1,5 @@
 import {
   createBackendPlugin,
-  createLateBound,
   type EmitHookFn,
   type SafeDatabase,
 } from "@checkstack/backend-api";
@@ -134,17 +133,6 @@ export {
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-
-    // GitOps kinds: contributed here, in `register()`; they read the database
-    // and the hook emitter lazily (both exist only after `init`).
-    const gitopsDb = createLateBound<SafeDatabase<typeof schema>>({
-      what: "The catalog database",
-    });
-    registerCatalogGitOpsKinds({
-      kindRegistry: env.getExtensionPoint(entityKindExtensionPoint),
-      getDb: gitopsDb.get,
-      getEmitHook: () => storedEmitHook,
-    });
     const systemRegistration = env.registerResource(catalogSystemResource);
     const groupRegistration = env.registerResource(catalogGroupResource);
     const environmentRegistration = env.registerResource(
@@ -211,7 +199,14 @@ export default createBackendPlugin({
         logger.debug("Initializing Catalog Backend...");
 
         const typedDb = database as SafeDatabase<typeof schema>;
-        gitopsDb.provide(typedDb);
+
+        // GitOps kinds (schema and docs live in catalog-gitops-kinds.ts, the
+        // reconcile logic in catalog-gitops-register.ts).
+        registerCatalogGitOpsKinds({
+          kindRegistry: env.getExtensionPoint(entityKindExtensionPoint),
+          getDb: () => typedDb,
+          getEmitHook: () => storedEmitHook,
+        });
         const catalogEntityService = new EntityService(typedDb);
 
         // ─── Reactive catalog entities (§10.4) ─────────────────────────────
