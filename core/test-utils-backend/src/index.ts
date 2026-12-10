@@ -1,5 +1,8 @@
 export { createMockLogger, createMockLoggerModule } from "./mock-logger";
-export { createMockQueueManager } from "./mock-queue-factory";
+export {
+  createMockQueueManager,
+  createWorkerRegistrar,
+} from "./mock-queue-factory";
 export {
   createMockDb,
   createMockDbModule,
@@ -29,3 +32,11 @@ export {
   teamRole,
   type InheritanceWorld,
 } from "./inheritance-world";
+export {
+  createMockRpcClient,
+  mockApi,
+  mockClient,
+  stubRpcClient,
+  type MockApi,
+  type MockRpcCall,
+} from "./mock-rpc-client";

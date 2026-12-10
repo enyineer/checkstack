@@ -2,7 +2,6 @@ import fs from "node:fs";
 import { createBackendPlugin, coreServices, onUnhandledError } from "@checkstack/backend-api";
 import {
   pluginMetadata,
-  REPORT_SEND_TIME_UTC,
   usageReportingCapabilities,
   usageReportingContract } from "@checkstack/usage-reporting-common";
 import * as schema from "./schema";
@@ -24,6 +23,7 @@ import { fingerprintError } from "./fingerprint";
 import { createUsageRecorder } from "./recorder";
 import { createStopAndFlush } from "./stop-and-flush";
 import { runDailyReport } from "./report-job";
+import { dailyReportJob } from "./jobs";
 import { createUsageReportingRouter } from "./router";
 import { createUsageReportingService } from "./service";
 import { createDbUsageStore } from "./store";
@@ -37,15 +37,6 @@ export {
   type FeatureGaugeDefinition,
   type FeatureCounterDefinition,
 } from "./extension-point";
-
-const DAILY_QUEUE = "usage-reporting-daily";
-const DAILY_JOB_ID = "usage-reporting-daily-report";
-const DAILY_WORKER_GROUP = "usage-reporting-daily-worker";
-/**
- * 03:07 UTC: after the previous UTC day is complete, off the round hour. The
- * ingest Worker's snapshot cron is pinned to run after this time.
- */
-const DAILY_CRON = `${REPORT_SEND_TIME_UTC.minute} ${REPORT_SEND_TIME_UTC.hour} * * *`;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -182,29 +173,24 @@ export default createBackendPlugin({
 
         // One report per cluster per day: a recurring job on a work-queue
         // consumer group, so exactly one pod handles each fire.
-        const queue = queueManager.getQueue<Record<string, never>>(DAILY_QUEUE);
-        await queue.consume(
-          async () => {
+        env.registerJob({
+          ...dailyReportJob,
+          run: async ({ logger: jobLogger }) => {
             const result = await runDailyReport({
               store,
               service,
               fetch: (input, init) => fetch.fetch(input, init),
               endpoint: usageEnv.endpoint,
               isSecondaryInstance: secondary,
-              log: (message) => logger.debug(message),
+              log: (message) => jobLogger.debug(message),
             });
-            logger.debug(`Usage reporting daily job: ${result.outcome}`);
+            jobLogger.debug(`Usage reporting daily job: ${result.outcome}`);
             // Throw on failure so the queue's normal retry applies.
             if (result.outcome === "failed") {
               throw new Error(`usage report not sent (${result.status})`);
             }
           },
-          { consumerGroup: DAILY_WORKER_GROUP, maxRetries: 2 },
-        );
-        await queue.scheduleRecurring(
-          {},
-          { jobId: DAILY_JOB_ID, cronPattern: DAILY_CRON },
-        );
+        });
       },
     });
   },

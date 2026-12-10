@@ -783,3 +783,18 @@ For reference implementations, see:
 - [`createMockFetch`](/core/test-utils-backend/src/mock-fetch.ts)
 - [`createMockQueueManager`](/core/test-utils-backend/src/mock-queue-factory.ts)
 - [`createMockRpcContext`](/core/backend-api/src/test-utils.ts)
+
+## Mocking RPC clients
+
+`createMockRpcClient` builds an `RpcClient` from the typed APIs a test cares about. A procedure the test did not mock throws an error naming the API and the procedure, so a missing mock never hides as `undefined`.
+
+```ts
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { CatalogApi } from "@checkstack/catalog-common";
+
+const rpcClient = createMockRpcClient([
+  mockApi(CatalogApi, { getSystem: mock(async () => system) }),
+]);
+```
+
+Use `mockClient(Api, implementation)` for a single typed client, for example the value a plugin receives under `clients` in `registerInit`. Do not cast a hand-written object `as unknown as RpcClient`.

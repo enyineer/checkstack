@@ -26,7 +26,7 @@ import {
 import * as schema from "./schema";
 import { createJiraIssueTriggers } from "./lifecycle/triggers";
 import { createIssueLifecycleStore } from "./lifecycle/store";
-import { setupIssueLifecyclePolling } from "./lifecycle/setup";
+import { createIssueLifecycleJob } from "./lifecycle/setup";
 import { mirrorJiraIssuesAsIncidents } from "./lifecycle/template";
 
 export const jiraPlugin = createBackendPlugin({
@@ -43,29 +43,27 @@ export const jiraPlugin = createBackendPlugin({
       schema,
       deps: {
         logger: coreServices.logger,
-        queueManager: coreServices.queueManager,
         advisoryLock: coreServices.advisoryLock,
       },
       afterPluginsReady: async ({
-        logger,
         database,
-        queueManager,
         advisoryLock,
         emitHook,
       }) => {
         // Started here (not in init) because the poller emits through
         // `emitHook`, which only exists once all plugins are ready.
-        await setupIssueLifecyclePolling({
-          queueManager,
-          advisoryLock,
-          emitHook,
-          logger,
-          store: createIssueLifecycleStore(
-            database as SafeDatabase<typeof schema>,
-          ),
-          getTriggerConfigs: () => env.getService(automationTriggerConfigsRef),
-          getConnectionStore: () => env.getService(connectionStoreRef),
-        });
+        env.registerJob(
+          createIssueLifecycleJob({
+            advisoryLock,
+            emitHook,
+            store: createIssueLifecycleStore(
+              database as SafeDatabase<typeof schema>,
+            ),
+            getTriggerConfigs: () =>
+              env.getService(automationTriggerConfigsRef),
+            getConnectionStore: () => env.getService(connectionStoreRef),
+          }),
+        );
       },
       init: async ({ logger }) => {
         // Register the jira.issue artifact type early so downstream

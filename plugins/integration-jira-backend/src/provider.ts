@@ -122,7 +122,7 @@ export const JIRA_PROVIDER_LOCAL_ID = "jira";
  * so the editor knows which integration provider backs their dropdowns, and
  * it matches the `qualifiedId` the integration provider registry assigns.
  */
-export const JIRA_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${JIRA_PROVIDER_LOCAL_ID}`;
+export const JIRA_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${JIRA_PROVIDER_LOCAL_ID}` as const;
 
 /**
  * Resolver names for dynamic dropdowns.

@@ -19,10 +19,8 @@ import {
 import { healthCheckHooks } from "./hooks";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import { SatelliteApi } from "@checkstack/satellite-common";
-import { setupRetentionJob } from "./retention-job";
-import {
-  usageMetricsExtensionPoint,
-} from "@checkstack/usage-reporting-backend";
+import { createRetentionJob } from "./retention-job";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
 import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import {
@@ -150,13 +148,13 @@ export default createBackendPlugin({
     env.registerCapabilities(Object.values(healthcheckCapabilities));
 
     env.registerInit({
+      clients: { catalog: CatalogApi, gitOps: GitOpsApi, incident: IncidentApi, maintenance: MaintenanceApi, notification: NotificationApi, satellite: SatelliteApi },
       schema,
       deps: {
         logger: coreServices.logger,
         healthCheckRegistry: coreServices.healthCheckRegistry,
         collectorRegistry: coreServices.collectorRegistry,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         queueManager: coreServices.queueManager,
         signalService: coreServices.signalService,
         cacheManager: coreServices.cacheManager,
@@ -165,13 +163,12 @@ export default createBackendPlugin({
         advisoryLock: coreServices.advisoryLock,
       },
       // Phase 2: Register router and setup worker
-      init: async ({
+      init: async ({ clients: { satellite: satelliteClient, catalog: catalogClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient, gitOps: gitOpsClient },
         logger,
         database,
         healthCheckRegistry,
         collectorRegistry,
         rpc,
-        rpcClient,
         queueManager,
         signalService: rawSignalService,
         cacheManager,
@@ -445,7 +442,7 @@ export default createBackendPlugin({
           getCollectorRegistry: () => collectorRegistry,
           getQueueManager: () => queueManager,
           getDb: () => database,
-          getCatalogClient: () => rpcClient.forPlugin(CatalogApi),
+          getCatalogClient: () => catalogClient,
           getCache: () => cache,
         });
 
@@ -480,19 +477,14 @@ export default createBackendPlugin({
         );
 
         // Create catalog client for notification delegation
-        const catalogClient = rpcClient.forPlugin(CatalogApi);
 
         // Create maintenance client for notification suppression checks
-        const maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
 
         // Create incident client for notification suppression checks
-        const incidentClient = rpcClient.forPlugin(IncidentApi);
 
         // Notification client for spec-bound dispatch
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
 
         // Create gitops client for provenance lock checks
-        const gitOpsClient = rpcClient.forPlugin(GitOpsApi);
 
         // Setup queue-based health check worker
         await setupHealthCheckWorker({
@@ -502,7 +494,7 @@ export default createBackendPlugin({
           registry: healthCheckRegistry,
           collectorRegistry,
           logger,
-          queueManager,
+          registerWorker: env.registerWorker,
           signalService,
           catalogClient,
           maintenanceClient,
@@ -517,18 +509,13 @@ export default createBackendPlugin({
           // nothing and leaving its last status on screen forever. Resolved by
           // RPC so this plugin keeps no direct dependency on satellite-backend.
           getOnlineSatelliteIds: async () => {
-            const satelliteClient = rpcClient.forPlugin(SatelliteApi);
             const result = await satelliteClient.getOnlineSatelliteIds();
             return result.satelliteIds;
           },
         });
 
         // Setup retention job for tiered storage (daily aggregation)
-        await setupRetentionJob({
-          db: database,
-          logger,
-          queueManager,
-        });
+        env.registerJob(createRetentionJob({ db: database }));
 
         // The hardcoded auto-incident open/close path was removed — auto-
         // incident behaviour is now built entirely by user automations
@@ -698,13 +685,12 @@ export default createBackendPlugin({
           kindRegistry,
         };
       },
-      afterPluginsReady: async ({
+      afterPluginsReady: async ({ clients: { catalog: reconcileCatalogClient },
         database,
         queueManager,
         logger,
         onHook,
         emitHook,
-        rpcClient,
         healthCheckRegistry,
         collectorRegistry,
         initResult,
@@ -755,7 +741,6 @@ export default createBackendPlugin({
         // desired (config, system, env) jobs, cancel orphans incl. old-format
         // ones). The periodic reconcile below keeps it converged as catalog
         // membership changes.
-        const reconcileCatalogClient = rpcClient.forPlugin(CatalogApi);
         await reconcileHealthCheckJobs({
           db: database,
           queueManager,
@@ -798,7 +783,7 @@ export default createBackendPlugin({
         // the bare `<systemId>` rollup entity (+ SYSTEM_STATUS_CHANGED). Needs
         // the cache/signal/lock resolved in init().
         await setupRollupConsumer({
-          queueManager,
+          registerWorker: env.registerWorker,
           onEntityChanged: entityPoint.onEntityChanged,
           service,
           advisoryLock,

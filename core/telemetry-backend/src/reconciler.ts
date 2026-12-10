@@ -17,25 +17,22 @@
  * right after a source CRUD for low latency.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type {
+  JobDefinition,
+  Logger,
+  WorkerRegistrar,
+} from "@checkstack/backend-api";
 import { reconcileRecurringJobs, type QueueManager } from "@checkstack/queue-api";
 import type { TelemetrySourceRegistry } from "./extension-points";
+import { pullReconcileJob, pullWorker } from "./jobs";
 import type { PullRunner } from "./runner";
 
 /** Queue the recurring per-instance pull jobs live on. */
 export const TELEMETRY_PULL_QUEUE = "telemetry-pull";
-/** Single consumer group => competing consumers (each fire runs on one pod). */
-export const TELEMETRY_PULL_CONSUMER_GROUP = "telemetry-pull";
 /** Recurring-jobId prefix for a source's pull job. */
 export const PULL_JOB_PREFIX = "telemetry-pull:";
 
 /** Queue the recurring convergence reconcile job lives on. */
-export const TELEMETRY_RECONCILE_QUEUE = "telemetry-reconcile";
-export const TELEMETRY_RECONCILE_CONSUMER_GROUP = "telemetry-reconcile";
-/** Stable jobId for the singleton recurring reconcile job. */
-export const RECONCILE_JOB_ID = "telemetry-reconcile";
-/** How often the convergence reconcile runs. */
-export const RECONCILE_INTERVAL_SECONDS = 60;
 
 /** The recurring per-instance pull payload (the row is re-read on fire). */
 export interface PullJobPayload {
@@ -131,8 +128,6 @@ export interface PullReconciler {
   reconcileSource(input: { sourceId: string }): Promise<void>;
   /** Cancel a source's pull job (on delete). */
   removeSource(input: { sourceId: string }): Promise<void>;
-  /** Register the recurring reconcile job + the pull + reconcile consumers. */
-  start(): Promise<void>;
   /** Best-effort stop. */
   stop(): Promise<void>;
 }
@@ -140,20 +135,15 @@ export interface PullReconciler {
 export function createPullReconciler({
   queueManager,
   lister,
-  runner,
   sourceRegistry,
   logger,
 }: {
   queueManager: QueueManager;
   lister: PullSourceLister;
-  runner: PullRunner;
   sourceRegistry: TelemetrySourceRegistry;
   logger: Logger;
 }): PullReconciler {
   const pullQueue = queueManager.getQueue<PullJobPayload>(TELEMETRY_PULL_QUEUE);
-  const reconcileQueue = queueManager.getQueue<Record<string, never>>(
-    TELEMETRY_RECONCILE_QUEUE,
-  );
 
   /** Map desired pulls to the shared reconciler's recurring-job specs. */
   function toSpecs(desired: DesiredPull[]) {
@@ -209,30 +199,39 @@ export function createPullReconciler({
     reconcileAll,
     reconcileSource,
     removeSource,
-    async start() {
-      await pullQueue.consume(
-        async (job) => {
-          await runner.run({ sourceId: job.data.sourceId });
-        },
-        { consumerGroup: TELEMETRY_PULL_CONSUMER_GROUP },
-      );
-      await reconcileQueue.consume(
-        async () => {
-          await reconcileAll();
-        },
-        { consumerGroup: TELEMETRY_RECONCILE_CONSUMER_GROUP },
-      );
-      await reconcileQueue.scheduleRecurring(
-        {},
-        {
-          jobId: RECONCILE_JOB_ID,
-          intervalSeconds: RECONCILE_INTERVAL_SECONDS,
-        },
-      );
-    },
     async stop() {
       // The queue lifecycle is platform-owned; nothing pod-local to tear down
       // beyond letting in-flight runs finish.
     },
   };
+}
+
+/**
+ * Register the pull worker (the consumer of every source's recurring pull job)
+ * and the recurring reconcile job that converges those schedules. The
+ * per-source pull schedules themselves stay on the reconciler's queue handle.
+ */
+export function registerPullWork({
+  registerJob,
+  registerWorker,
+  reconciler,
+  runner,
+}: {
+  registerJob: (job: JobDefinition) => void;
+  registerWorker: WorkerRegistrar;
+  reconciler: Pick<PullReconciler, "reconcileAll">;
+  runner: PullRunner;
+}): void {
+  registerWorker<PullJobPayload>({
+    ...pullWorker,
+    handler: async (data) => {
+      await runner.run({ sourceId: data.sourceId });
+    },
+  });
+  registerJob({
+    ...pullReconcileJob,
+    run: async () => {
+      await reconciler.reconcileAll();
+    },
+  });
 }

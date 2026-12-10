@@ -1,4 +1,5 @@
-import type { ServiceRef } from "@checkstack/backend-api";
+import type { ClientsSpec, ServiceRef } from "@checkstack/backend-api";
+import type { UserDeletedHandler } from "./plugin-user-deleted";
 import type { PluginMetadata } from "@checkstack/common";
 
 /** Erased callback type used in PendingInit storage */
@@ -8,6 +9,12 @@ export interface PendingInit {
   metadata: PluginMetadata;
   pluginPath: string;
   deps: Record<string, ServiceRef<unknown>>;
+  /** The typed cross-plugin clients (`registerInit({ clients })`). */
+  clients?: ClientsSpec;
+  /** Starts the plugin's registered jobs and workers once every plugin is up. */
+  jobs?: { activate: () => Promise<void> };
+  /** The plugin's `env.onUserDeleted` subscriptions, set up with its hooks. */
+  userDeletedHandlers?: UserDeletedHandler[];
   init: InitCallback;
   afterPluginsReady?: InitCallback;
   schema?: Record<string, unknown>;

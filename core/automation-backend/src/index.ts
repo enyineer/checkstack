@@ -69,22 +69,10 @@ import { createAutomationStore } from "./automation-store";
 import { createAutomationRouter } from "./router";
 import { runWebhookSubscriptionMigration } from "./migration/from-webhook-subscriptions";
 import { runFlappingAutomationMigration } from "./migration/flapping-to-window";
-import {
-  startDelayQueueConsumer,
-  type DelayQueueConsumer,
-} from "./dispatch/delay-queue";
-import {
-  startDwellQueueConsumer,
-  type DwellQueueConsumer,
-} from "./dispatch/dwell-queue";
-import {
-  startWaitTimeoutQueueConsumer,
-  type WaitTimeoutQueueConsumer,
-} from "./dispatch/wait-timeout-queue";
-import {
-  startDispatchQueueConsumer,
-  type DispatchQueueConsumer,
-} from "./dispatch/stage2-dispatch";
+import { createDelayQueueWorker } from "./dispatch/delay-queue";
+import { createDwellQueueWorker } from "./dispatch/dwell-queue";
+import { createWaitTimeoutQueueWorker } from "./dispatch/wait-timeout-queue";
+import { createDispatchQueueWorker } from "./dispatch/stage2-dispatch";
 import {
   startStage1Router,
   type Stage1Router,
@@ -125,9 +113,11 @@ import {
 import { validateTemplates } from "./validate-templates";
 import { builtinAutomationTemplates } from "./builtin-templates";
 import {
-  registerBuiltinTriggerConsumer,
+  runBuiltinTriggerTick,
   registerBuiltinTriggers,
+  type BuiltinTriggerTickPayload,
 } from "./builtin-triggers";
+import { builtinTriggerWorker } from "./jobs";
 import {
   createChangeDeriverRegistry,
   createChangeEmitter,
@@ -212,10 +202,6 @@ export default createBackendPlugin({
     // and are referenced directly.
     let triggerSubscriptions: TriggerSubscriptions | undefined;
     let stalledSweeper: StalledSweeper | undefined;
-    let delayConsumer: DelayQueueConsumer | undefined;
-    let dwellConsumer: DwellQueueConsumer | undefined;
-    let waitTimeoutConsumer: WaitTimeoutQueueConsumer | undefined;
-    let dispatchConsumer: DispatchQueueConsumer | undefined;
     let stage1Router: Stage1Router | undefined;
 
     const automationRegistration = env.registerResource(automationResource);
@@ -319,6 +305,7 @@ export default createBackendPlugin({
     );
 
     env.registerInit({
+      clients: { auth: AuthApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -329,7 +316,7 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
         advisoryLock: coreServices.advisoryLock,
       },
-      init: async ({
+      init: async ({ clients,
         logger,
         database,
         rpc,
@@ -513,7 +500,10 @@ export default createBackendPlugin({
           aiAnalysisArtifactType as ArtifactTypeDefinition<unknown>,
           pluginMetadata,
         );
-        await registerBuiltinTriggerConsumer({ queueManager, logger });
+        env.registerWorker<BuiltinTriggerTickPayload>({
+          ...builtinTriggerWorker,
+          handler: (data) => runBuiltinTriggerTick({ data, logger }),
+        });
 
         // Register this plugin's AI tools (propose/update/delete) into the AI
         // registry via the extension point - owned here, not in ai-backend.
@@ -563,8 +553,7 @@ export default createBackendPlugin({
           // the only authz point for integration actions, which resolve
           // credentials through a trusted service rather than the bounded client.
           resolveRunAsAccessRules: async (applicationId) => {
-            const enriched = await rpcClient
-              .forPlugin(AuthApi)
+            const enriched = await clients.auth
               .enrichApplicationPrincipal({ applicationId });
             return enriched?.accessRules ?? [];
           },
@@ -608,7 +597,7 @@ export default createBackendPlugin({
           dispatchDeps,
           signalService,
           logger,
-          rpcClient,
+          authClient: clients.auth,
         });
         rpc.registerRouter(router, automationContract);
 
@@ -677,10 +666,6 @@ export default createBackendPlugin({
           await triggerSubscriptions?.dispose();
           await stage1Router?.dispose();
           await entityChangedSubscriptions.disposeAll();
-          await delayConsumer?.stop();
-          await dwellConsumer?.stop();
-          await waitTimeoutConsumer?.stop();
-          await dispatchConsumer?.stop();
         });
         env.registerShutdownHook({
           name: "stop-automation",
@@ -787,39 +772,47 @@ export default createBackendPlugin({
 
         // Crash-safe delay: register the consumer that fires when a
         // scheduled queue job pops, resuming the suspended run.
-        delayConsumer = await startDelayQueueConsumer({
-          deps,
-          automationStore: store,
-          logger,
-        });
+        env.registerWorker(
+          createDelayQueueWorker({
+            deps,
+            automationStore: store,
+            logger,
+          }),
+        );
 
         // `for:` dwell: register the consumer that fires when a dwell's
         // scheduled job pops, re-confirming state before starting the run.
-        dwellConsumer = await startDwellQueueConsumer({
-          deps,
-          automationStore: store,
-          logger,
-        });
+        env.registerWorker(
+          createDwellQueueWorker({
+            deps,
+            automationStore: store,
+            logger,
+          }),
+        );
 
         // Reactive `wait_until` timeout timer: the consumer that fires when
         // a suspended wait's single deadline job pops, applying the
         // continue/fail-on-timeout policy. Reactive waits are otherwise woken
         // by Stage-1 routing on a relevant ENTITY_CHANGED (no polling).
-        waitTimeoutConsumer = await startWaitTimeoutQueueConsumer({
-          deps,
-          automationStore: store,
-          logger,
-        });
+        env.registerWorker(
+          createWaitTimeoutQueueWorker({
+            deps,
+            automationStore: store,
+            logger,
+          }),
+        );
 
         // Stage-2 dispatch fan-out: the consumer that runs each per-run
         // dispatch job enqueued by Stage-1 routing (reason: trigger →
         // dispatchTrigger; reason: wake → resume the suspended wait_until).
-        dispatchConsumer = await startDispatchQueueConsumer({
-          deps,
-          automationStore: store,
-          changeDerivers,
-          logger,
-        });
+        env.registerWorker(
+          createDispatchQueueWorker({
+            deps,
+            automationStore: store,
+            changeDerivers,
+            logger,
+          }),
+        );
 
         // Stage-1 routing: claim each ENTITY_CHANGED on the
         // `automation-entity-route` work-queue (exactly one instance), do

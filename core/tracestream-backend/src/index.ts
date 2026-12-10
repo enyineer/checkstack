@@ -40,7 +40,7 @@ import {
 import { createTracestreamTriageSource } from "./triage-source";
 import { createStorage } from "./storage";
 import { createImportantEventRecorder } from "./events/recorder";
-import { registerMaintenance } from "./health/maintenance";
+import { createMaintenanceJobs } from "./health/maintenance";
 import { registerHealthIntegration } from "./health/setup";
 import { registerIngest } from "./ingest/setup";
 import { tracestreamPushSourceType } from "./ingest/push-source-type";
@@ -240,15 +240,9 @@ export default createBackendPlugin({
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
         });
 
-        const maintenance = registerMaintenance({
-          queueManager,
-          storage,
-          recorder,
-          logger,
-        });
-        env.registerCleanup(async () => {
-          await maintenance.stop();
-        });
+        for (const job of createMaintenanceJobs({ storage, recorder })) {
+          env.registerJob(job);
+        }
 
         logger.debug("✅ Tracestream backend init complete.");
         return { removeSystemLinks };

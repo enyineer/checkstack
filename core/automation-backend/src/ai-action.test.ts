@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
 import { coreServices, type Logger, type RpcClient } from "@checkstack/backend-api";
 import { aiAgentRunnerRef, type AgentTaskInput } from "@checkstack/ai-backend";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 import {
   aiAnalyzeAction,
   buildAgentRunContext,
@@ -127,7 +127,7 @@ const baseCtx = {
   contextKey: null,
   consumedArtifacts: {},
   logger,
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
   scope: undefined,
 };
 
@@ -267,14 +267,14 @@ describe("aiAnalyzeAction.dryRun", () => {
     configPreview: {},
   });
   const rpcWith = (conn: unknown) =>
-    ({
+    stubRpcClient({
       forPlugin: () => ({
         getConnection: async () => {
           if (!conn) throw new Error("not found");
           return conn;
         },
       }),
-    }) as unknown as RpcClient;
+    });
   const providerId = "ai.openai-compatible";
   const ctx = (over: { conn?: unknown; runAs?: string | null; config?: object }) => ({
     ...baseCtx,

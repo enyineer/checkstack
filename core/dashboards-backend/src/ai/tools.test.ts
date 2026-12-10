@@ -14,6 +14,7 @@ import { buildDashboardsGuidance } from "./guidance";
 import { createInspectDashboardTool } from "./inspect-tool";
 import { appBaseUrl } from "./view-links";
 import { metricPanel, testRegistry } from "./test-fixtures";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal = { type: "user", id: "u1" } as unknown as AuthUser;
 
@@ -35,7 +36,7 @@ function clientWith({
       return dashboard;
     },
   };
-  return { forPlugin: () => api } as unknown as RpcClient;
+  return stubRpcClient({ forPlugin: () => api });
 }
 
 const existing: Dashboard = {
@@ -94,7 +95,7 @@ describe("propose: public dashboards", () => {
       }),
     };
     const warnings = await publicAccessWarnings({
-      rpcClient: { forPlugin: () => api } as unknown as RpcClient,
+      rpcClient: stubRpcClient({ forPlugin: () => api }),
       panels: [metricPanel({ id: "p1" })],
     });
     expect(warnings).toEqual([
@@ -114,7 +115,7 @@ describe("propose: public dashboards", () => {
     };
     expect(
       await publicAccessWarnings({
-        rpcClient: { forPlugin: () => api } as unknown as RpcClient,
+        rpcClient: stubRpcClient({ forPlugin: () => api }),
         panels: [metricPanel({ id: "p1" })],
       }),
     ).toEqual([]);

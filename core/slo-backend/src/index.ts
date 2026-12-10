@@ -69,8 +69,9 @@ import {
   deriveSloTriggerEvents,
   type SloEntityState,
 } from "./slo-entity";
-import { setupDailySnapshotJob } from "./streak-calculator";
-import { setupWeeklyDigestJob } from "./weekly-digest";
+import { runDailySnapshotJob } from "./streak-calculator";
+import { dailySnapshotJob, weeklyDigestJob } from "./jobs";
+import { runWeeklyDigest } from "./weekly-digest";
 import { evaluateAchievements } from "./achievement-evaluator";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { registerSloGitOpsKinds } from "./slo-gitops-kinds";
@@ -163,13 +164,13 @@ export default createBackendPlugin({
       });
 
     env.registerInit({
+      clients: { dependency: DependencyApi, healthCheck: HealthCheckApi, incident: IncidentApi, maintenance: MaintenanceApi },
       schema,
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
         signalService: coreServices.signalService,
         rpcClient: coreServices.rpcClient,
-        queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
         eventBus: coreServices.eventBus,
         advisoryLock: coreServices.advisoryLock,
@@ -390,13 +391,11 @@ export default createBackendPlugin({
         return { sloEntity, sharedEngine: engine };
       },
 
-      afterPluginsReady: async ({
+      afterPluginsReady: async ({ clients: { dependency: dependencyClient, healthCheck: healthCheckClient, maintenance: maintenanceClient, incident: incidentClient },
         database,
         logger,
         emitHook,
-        rpcClient,
         signalService: rawSignalService,
-        queueManager,
         eventBus,
         advisoryLock,
         initResult,
@@ -413,10 +412,6 @@ export default createBackendPlugin({
           advisoryLock,
         });
 
-        const dependencyClient = rpcClient.forPlugin(DependencyApi);
-        const healthCheckClient = rpcClient.forPlugin(HealthCheckApi);
-        const maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
-        const incidentClient = rpcClient.forPlugin(IncidentApi);
 
         /**
          * Resolve a system's planned maintenance windows for SLO error-budget
@@ -735,23 +730,31 @@ export default createBackendPlugin({
         // =====================================================================
         // Daily snapshot + streak calculation cron job
         // =====================================================================
-        await setupDailySnapshotJob({
-          service,
-          engine,
-          logger,
-          queueManager,
-          getSloEntity: () => sloEntity,
+        env.registerJob({
+          ...dailySnapshotJob,
+          run: async ({ logger: jobLogger }) => {
+            await runDailySnapshotJob({
+              service,
+              engine,
+              logger: jobLogger,
+              getSloEntity: () => sloEntity,
+            });
+          },
         });
 
         // =====================================================================
         // Weekly digest cron job
         // =====================================================================
-        await setupWeeklyDigestJob({
-          service,
-          engine,
-          logger,
-          queueManager,
-          emitHook,
+        env.registerJob({
+          ...weeklyDigestJob,
+          run: async ({ logger: jobLogger }) => {
+            await runWeeklyDigest({
+              service,
+              engine,
+              logger: jobLogger,
+              emitHook,
+            });
+          },
         });
 
         logger.debug("✅ SLO Backend afterPluginsReady complete.");

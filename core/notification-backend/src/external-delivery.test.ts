@@ -26,6 +26,7 @@ import {
   createMemoryThreadStore,
 } from "./test-doubles";
 import type { StrategyService } from "./strategy-service";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const QID = "notification-fake.fake";
 const THREAD = "incident.1";
@@ -92,7 +93,7 @@ function harness({
     getStrategyConfig: async () => ({ any: "config" }),
     getLayoutConfig: async () => ({}),
   } as unknown as StrategyService;
-  const rpcApi = {
+  const rpcApi = stubRpcClient({
     forPlugin: () => ({
       getUserById: async ({ userId }: { userId: string }) => ({
         id: userId,
@@ -100,7 +101,7 @@ function harness({
         name: userId,
       }),
     }),
-  } as unknown as RpcClient;
+  });
   const digests = createMemoryDigestStore();
   const threads = createMemoryThreadStore();
   const interactions = createMemoryInteractionStore();

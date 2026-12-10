@@ -15,7 +15,7 @@ import type {
   ServiceRef,
   Versioned,
 } from "@checkstack/backend-api";
-import type { Actor, LucideIconName } from "@checkstack/common";
+import type { AccessRule, Actor, LucideIconName } from "@checkstack/common";
 
 // ─── Artifact types ────────────────────────────────────────────────────────
 
@@ -157,7 +157,7 @@ export interface TriggerDefinition<
    * picker). Mirrors {@link ActionDefinition.connectionProviderId}. Omit for
    * triggers without connection-scoped config.
    */
-  connectionProviderId?: string;
+  connectionProviderId?: QualifiedProviderId;
 
   /** Hook-backed flavour. */
   hook?: Hook<TPayload>;
@@ -352,6 +352,13 @@ export interface ActionExecutionContext<TConfig = unknown> {
  * @template TConfig — per-action-invocation configuration.
  * @template TArtifact — shape of artifact this action produces, if any.
  */
+/**
+ * A fully-qualified integration provider id, `<pluginId>.<providerId>` (e.g.
+ * `integration-jira.jira`). Build it from the provider plugin's own metadata
+ * with `as const`, never a hand-written literal.
+ */
+export type QualifiedProviderId = `${string}.${string}`;
+
 export interface ActionDefinition<
   TConfig = unknown,
   TArtifact = unknown,
@@ -389,7 +396,7 @@ export interface ActionDefinition<
    * rather than a hardcoded string so it can't drift if the plugin is
    * renamed.
    */
-  connectionProviderId?: string;
+  connectionProviderId?: QualifiedProviderId;
 
   /**
    * Access rules (fully-qualified ids) the automation's `runAs` SERVICE ACCOUNT
@@ -404,7 +411,7 @@ export interface ActionDefinition<
    * The check mirrors the global-rule predicate the RPC middleware uses: a rule
    * is satisfied by an exact match or the `"*"` admin wildcard.
    */
-  requiredAccessRules?: string[];
+  requiredAccessRules?: readonly AccessRule[];
 
   /**
    * Optional side-effect-free simulation of `execute`, used by the editor's
@@ -429,8 +436,10 @@ export interface ActionDefinition<
 }
 
 export interface RegisteredAction<TConfig = unknown, TArtifact = unknown>
-  extends ActionDefinition<TConfig, TArtifact> {
+  extends Omit<ActionDefinition<TConfig, TArtifact>, "requiredAccessRules"> {
   qualifiedId: string;
+  /** The qualified ids (`<plugin>.<resource>.<level>`) of the declared rules. */
+  requiredAccessRules?: string[];
   ownerPluginId: string;
   /** JSON Schema view of the config schema. */
   configJsonSchema: Record<string, unknown>;

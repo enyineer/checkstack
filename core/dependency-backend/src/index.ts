@@ -90,18 +90,17 @@ export default createBackendPlugin({
       });
 
     env.registerInit({
+      clients: { catalog: CatalogApi, healthCheck: HealthCheckApi, incident: IncidentApi, maintenance: MaintenanceApi, notification: NotificationApi },
       schema,
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
       },
-      init: async ({
+      init: async ({ clients: { catalog: catalogClient, healthCheck: healthCheckClient },
         logger,
         database,
         rpc,
-        rpcClient,
         signalService: rawSignalService,
       }) => {
         logger.debug("🔧 Initializing Dependency Backend...");
@@ -126,8 +125,6 @@ export default createBackendPlugin({
   dependencyRegistration.linksChanged();
         const signalService = notifyingSignals(rawSignalService);
 
-        const catalogClient = rpcClient.forPlugin(CatalogApi);
-        const healthCheckClient = rpcClient.forPlugin(HealthCheckApi);
 
         const service = new DependencyService(
           database as SafeDatabase<typeof schema>,
@@ -249,9 +246,8 @@ export default createBackendPlugin({
         logger.debug("✅ Dependency Backend initialized.");
         return { dependencyEntity };
       },
-      afterPluginsReady: async ({
+      afterPluginsReady: async ({ clients: { catalog: catalogClient, healthCheck: healthCheckClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient },
         database,
-        rpcClient,
         logger,
         emitHook,
         signalService: rawSignalService,
@@ -292,11 +288,6 @@ export default createBackendPlugin({
           automationActions.registerAction(action);
         }
 
-        const catalogClient = rpcClient.forPlugin(CatalogApi);
-        const healthCheckClient = rpcClient.forPlugin(HealthCheckApi);
-        const maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
-        const incidentClient = rpcClient.forPlugin(IncidentApi);
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
 
         /**
          * Build system statuses (incl. per-environment slices) for warning

@@ -29,6 +29,7 @@ import {
   logStreamActivity,
   logStreamSystemLinks,
 } from "../schema";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 // =============================================================================
 // Test doubles
@@ -75,7 +76,7 @@ function recordingRpcClient(): {
   relationDeletes: Array<{ objectType: string; objectId: string }>;
 } {
   const relationDeletes: Array<{ objectType: string; objectId: string }> = [];
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: () => ({
       deleteObjectRelations: async (input: {
         objectType: string;
@@ -84,7 +85,7 @@ function recordingRpcClient(): {
         relationDeletes.push(input);
       },
     }),
-  } as unknown as RpcClient;
+  });
   return { rpcClient, relationDeletes };
 }
 

@@ -6,7 +6,7 @@ import type {
   RpcClient,
   EventBus,
 } from "@checkstack/backend-api";
-import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction, notFound } from "@checkstack/backend-api";
 import type { ReadScope } from "@checkstack/common";
 import {
   acceptAnyEnvironment,
@@ -255,7 +255,7 @@ export function createLogstreamService({
       .where(eq(logStreams.id, id))
       .limit(1);
     if (!row) {
-      throw new ORPCError("NOT_FOUND", { message: "Log stream not found" });
+      throw notFound("Log stream");
     }
     return row;
   }
@@ -354,7 +354,7 @@ export function createLogstreamService({
         .where(eq(logStreams.id, id))
         .returning();
       if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: "Log stream not found" });
+        throw notFound("Log stream");
       }
       return mapStreamRow(row);
     },

@@ -5,14 +5,6 @@ import { createHook } from "@checkstack/backend-api";
  */
 export const authHooks = {
   /**
-   * Emitted when a user is deleted.
-   * Plugins can subscribe (work-queue mode) to clean up related data.
-   */
-  userDeleted: createHook<{
-    userId: string;
-  }>("auth.user.deleted"),
-
-  /**
    * Audit event: a personal access token was created or revoked. Carries ids
    * and the display prefix only, never the token or its hash.
    */

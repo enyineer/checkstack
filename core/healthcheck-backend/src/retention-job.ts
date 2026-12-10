@@ -1,4 +1,9 @@
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type {
+  JobDefinition,
+  Logger,
+  SafeDatabase,
+} from "@checkstack/backend-api";
+import { retentionJob } from "./jobs";
 import * as schema from "./schema";
 import {
   healthCheckRuns,
@@ -18,57 +23,29 @@ import {
   readAssertionStats,
   type BucketAssertionStats,
 } from "@checkstack/healthcheck-common";
-import type { QueueManager } from "@checkstack/queue-api";
 
 type Db = SafeDatabase<typeof schema>;
 
 interface RetentionJobDeps {
   db: Db;
   logger: Logger;
-  queueManager: QueueManager;
-}
-
-const RETENTION_QUEUE = "health-check-retention";
-
-interface RetentionJobPayload {
-  trigger: "scheduled";
 }
 
 /**
- * Registers and runs the daily retention job that:
+ * The daily retention job, for `env.registerJob`:
  * 1. Aggregates old raw runs into hourly buckets
  * 2. Rolls up old hourly aggregates into daily
  * 3. Deletes expired daily aggregates
  */
-export async function setupRetentionJob(deps: RetentionJobDeps) {
-  const { queueManager, logger, db } = deps;
-
-  const queue = queueManager.getQueue<RetentionJobPayload>(RETENTION_QUEUE);
-
-  // Register consumer for retention jobs
-  await queue.consume(
-    async () => {
+export function createRetentionJob({ db }: { db: Db }): JobDefinition {
+  return {
+    ...retentionJob,
+    run: async ({ logger }) => {
       logger.info("Starting health check retention job");
-      await runRetentionJob({
-        db,
-        logger,
-        queueManager,
-      });
+      await runRetentionJob({ db, logger });
       logger.info("Completed health check retention job");
     },
-    { consumerGroup: "retention-worker" },
-  );
-
-  // Schedule daily retention run (86400 seconds = 24 hours)
-  await queue.scheduleRecurring(
-    { trigger: "scheduled" },
-    {
-      jobId: "health-check-retention-daily",
-      intervalSeconds: 24 * 60 * 60, // Daily (24 hours)
-    },
-  );
-
-  logger.info("Health check retention job scheduled (runs daily)");
+  };
 }
 
 /**

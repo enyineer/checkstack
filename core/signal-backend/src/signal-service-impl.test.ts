@@ -11,12 +11,14 @@ const testPluginMetadata = { pluginId: "test" };
 const TEST_BROADCAST_SIGNAL = createSignal({
   pluginMetadata: testPluginMetadata,
   event: "broadcast",
+  scope: "plugin",
   payloadSchema: z.object({ message: z.string() }),
 });
 
 const TEST_USER_SIGNAL = createSignal({
   pluginMetadata: testPluginMetadata,
   event: "user",
+  scope: "plugin",
   payloadSchema: z.object({ notification: z.string(), count: z.number() }),
 });
 

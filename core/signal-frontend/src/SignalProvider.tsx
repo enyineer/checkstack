@@ -25,6 +25,8 @@ export type SignalAllCallback = (props: {
   signalId: string;
   pluginId: string;
   payload: unknown;
+  /** The id of the one resource the signal is about; absent when plugin-wide. */
+  resourceKey?: string;
 }) => void;
 
 interface SignalContextValue {
@@ -140,6 +142,7 @@ export const SignalProvider: React.FC<SignalProviderProps> = ({
                 signalId: message.signalId,
                 pluginId: message.pluginId,
                 payload: message.payload,
+                resourceKey: message.resourceKey,
               });
             }
           }

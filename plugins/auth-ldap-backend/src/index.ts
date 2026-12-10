@@ -392,12 +392,12 @@ export default createBackendPlugin({
   register(env) {
     // Register init logic for custom login endpoint
     env.registerInit({
+      clients: { auth: AuthApi },
       deps: {
         rpc: coreServices.rpc,
         logger: coreServices.logger,
-        rpcClient: coreServices.rpcClient,
       },
-      init: async ({ rpc, logger, rpcClient }) => {
+      init: async ({ clients: { auth: authClient }, rpc, logger }) => {
         // Register the LDAP strategy
         const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
         extensionPoint.addStrategy(ldapStrategy);
@@ -405,7 +405,6 @@ export default createBackendPlugin({
         logger.debug("[auth-ldap-backend] Initializing LDAP authentication...");
 
         // Create auth client once for reuse
-        const authClient = rpcClient.forPlugin(AuthApi);
 
         // Helper function to authenticate against LDAP. `reason` separates a
         // credential failure (counted by the throttle, generic message) from

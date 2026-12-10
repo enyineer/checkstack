@@ -1,5 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 import {
   connectionStoreRef,
   type ConnectionStore,
@@ -52,7 +52,7 @@ function ctx({
       if (ref.id === connectionStoreRef.id) return store as unknown as T;
       throw new Error("unexpected service");
     },
-    rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+    rpcClient: createMockRpcClient(),
   };
 }
 

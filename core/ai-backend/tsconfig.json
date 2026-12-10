@@ -26,6 +26,9 @@
       "path": "../sdk"
     },
     {
+      "path": "../test-utils-backend"
+    },
+    {
       "path": "../usage-reporting-backend"
     }
   ]

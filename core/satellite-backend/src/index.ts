@@ -7,7 +7,6 @@ import {
   satelliteRoutes,
   satelliteContract,
   pluginMetadata,
-  HEARTBEAT_INTERVAL_MS,
   satelliteSettingsPage,
 } from "@checkstack/satellite-common";
 import { resolveRoute } from "@checkstack/common";
@@ -62,11 +61,7 @@ import {
   satelliteCapabilityExtensionPoint,
 } from "./capability-registry";
 import { satelliteCapabilityConfigChangedHook } from "./hooks";
-
-// Queue and job constants
-const HEARTBEAT_QUEUE = "satellite-heartbeat";
-const HEARTBEAT_JOB_ID = "satellite-heartbeat-check";
-const HEARTBEAT_WORKER_GROUP = "satellite-heartbeat-worker";
+import { heartbeatCheckJob } from "./jobs";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -97,13 +92,12 @@ export default createBackendPlugin({
     // Created once in init; reused by the WS handler + heartbeat monitor.
 
     env.registerInit({
+      clients: { notification: NotificationApi, scriptPackages: ScriptPackagesApi },
       schema,
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
-        queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
         wsRegistry: coreServices.wsRegistry,
         secrets: coreServices.secrets,
@@ -206,14 +200,12 @@ export default createBackendPlugin({
         logger.debug("✅ Satellite Backend initialized.");
         return { satelliteEntityHandle };
       },
-      afterPluginsReady: async ({
+      afterPluginsReady: async ({ clients: { notification: notificationClient, scriptPackages: scriptPackagesClient },
         initResult,
         database,
-        queueManager,
         logger,
         signalService,
         wsRegistry,
-        rpcClient,
         secrets,
         onHook,
         emitHook,
@@ -235,7 +227,6 @@ export default createBackendPlugin({
         // on recovery. The closure only runs after a connection, so ordering is
         // not a correctness issue - but reading a `const` declared 150 lines
         // below the closure that captures it is needlessly hard to verify.
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
 
         const wsHandler = new SatelliteWsHandler(
           service,
@@ -320,23 +311,19 @@ export default createBackendPlugin({
             // Satellites pull blobs from CORE (getManifest/downloadBlob),
             // never the registry.
             getDesiredLockfileHash: async () => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
-              const state = await spClient.getInstallState();
+              const state = await scriptPackagesClient.getInstallState();
               return state.lockfileHash;
             },
             reportSyncState: async (input) => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
-              await spClient.reportSatelliteSyncState(input);
+              await scriptPackagesClient.reportSatelliteSyncState(input);
             },
             getManifest: async ({ lockfileHash }) => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
-              const res = await spClient.getManifest({ lockfileHash });
+              const res = await scriptPackagesClient.getManifest({ lockfileHash });
               return res.entries;
             },
             getBlobBase64: async ({ integrity }) => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
               try {
-                const res = await spClient.downloadBlob({ integrity });
+                const res = await scriptPackagesClient.downloadBlob({ integrity });
                 return res.data;
               } catch {
                 return null;
@@ -369,8 +356,7 @@ export default createBackendPlugin({
             // FAIL-CLOSED (deny egress) until this first relay arrives, so a
             // read failure here can never loosen its sandbox.
             getCurrentPolicy: async () => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
-              return spClient.getSandboxPolicy();
+              return scriptPackagesClient.getSandboxPolicy();
             },
           },
           // Telemetry / capability routing: buffered handler registry from the
@@ -474,34 +460,13 @@ export default createBackendPlugin({
           },
         );
 
-        const queue = queueManager.getQueue<Record<string, never>>(
-          HEARTBEAT_QUEUE,
-        );
-
-        // Subscribe to heartbeat check jobs
-        await queue.consume(
-          async () => {
+        // Check heartbeats at the same interval as the heartbeat itself.
+        env.registerJob({
+          ...heartbeatCheckJob,
+          run: async () => {
             await heartbeatMonitor.checkHeartbeats();
           },
-          {
-            consumerGroup: HEARTBEAT_WORKER_GROUP,
-            maxRetries: 0,
-          },
-        );
-
-        // Schedule heartbeat check at the same interval as the heartbeat itself
-        const intervalSeconds = Math.round(HEARTBEAT_INTERVAL_MS / 1000);
-        await queue.scheduleRecurring(
-          {},
-          {
-            jobId: HEARTBEAT_JOB_ID,
-            intervalSeconds,
-          },
-        );
-
-        logger.debug(
-          `✅ Satellite heartbeat monitor scheduled (every ${intervalSeconds}s).`,
-        );
+        });
 
         // Push config to connected satellites on assignment changes
         // (the health-check plugin calls `notifyAssignmentsChanged` when its

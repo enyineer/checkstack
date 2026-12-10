@@ -14,7 +14,6 @@ import { AuthApi, authTourContribution } from "@checkstack/auth-common";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createTipsRouter } from "./router";
-import { authHooks } from "@checkstack/auth-backend";
 import { tourChapterExtensionPoint } from "./extension-points";
 import { createTourRegistry } from "./tour-registry";
 import { buildTourGuidance } from "./ai/guidance";
@@ -79,11 +78,10 @@ export default createBackendPlugin({
           settings: { sections: [tipsAppearanceSection] },
         });
       },
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger }) => {
         // Clean up dismissal records when a user is deleted, so a recycled
         // user_id never inherits another user's dismissed tips.
-        onHook(
-          authHooks.userDeleted,
+        env.onUserDeleted(
           async ({ userId }) => {
             logger.debug(
               `Cleaning up tip dismissals for deleted user: ${userId}`,
@@ -94,7 +92,6 @@ export default createBackendPlugin({
             await deleteForUser({ db: database, userId });
             logger.debug(`Cleaned up tip dismissals for user: ${userId}`);
           },
-          { mode: "work-queue", workerGroup: "user-cleanup" },
         );
 
         logger.debug("✅ Tips Backend afterPluginsReady complete.");

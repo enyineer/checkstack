@@ -1,10 +1,12 @@
 import type {
   CollectorRegistry,
+  JobDefinition,
   Logger,
   SafeDatabase,
   VersionedRecord,
 } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
+import { baselineAnalyzerJob } from "../jobs";
 import { sql } from "drizzle-orm";
 import type { CacheProvider } from "@checkstack/cache-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
@@ -23,7 +25,6 @@ import {
   type FieldBaseline,
   type PartialAnomalySettings,
 } from "@checkstack/anomaly-common";
-import type { QueueManager } from "@checkstack/queue-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type { z } from "zod";
 import * as schema from "../schema";
@@ -31,16 +32,14 @@ import { AnomalyService, anomalyAssignmentKey } from "../service";
 import { evaluateDrift, loadExistingDriftRows } from "../drift-evaluator";
 import type { AnomalyCacheInvalidator } from "../router-cache";
 
-export const BASELINE_ANALYZER_QUEUE = "anomaly-baseline-analyzer";
-
 /** Minimum data points required before any baseline is persisted (cold start). */
 const MIN_BASELINE_SAMPLES = 24;
 
-export async function setupBaselineAnalyzerJob({
+/** The hourly baseline analyzer, for `env.registerJob`. */
+export function createBaselineAnalyzerJob({
   db,
   cache,
   logger,
-  queueManager,
   healthCheckClient,
   signalService,
   catalogClient,
@@ -51,7 +50,6 @@ export async function setupBaselineAnalyzerJob({
   db: SafeDatabase<typeof schema>;
   cache: CacheProvider;
   logger: Logger;
-  queueManager: QueueManager;
   healthCheckClient: InferClient<typeof HealthCheckApi>;
   signalService?: SignalService;
   catalogClient: InferClient<typeof CatalogApi>;
@@ -59,12 +57,12 @@ export async function setupBaselineAnalyzerJob({
   collectorRegistry: CollectorRegistry;
   /** Dropped by the drift evaluator after every anomaly-row write. */
   routerCache?: AnomalyCacheInvalidator;
-}) {
-  const queue = queueManager.getQueue(BASELINE_ANALYZER_QUEUE);
+}): JobDefinition {
   const anomalyService = new AnomalyService(db);
 
-  await queue.consume(
-    async (_job) => {
+  return {
+    ...baselineAnalyzerJob,
+    run: async () => {
       logger.debug("Running anomaly baseline analyzer background job...");
 
       const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
@@ -366,21 +364,7 @@ export async function setupBaselineAnalyzerJob({
 
       logger.debug("Anomaly baselines successfully recomputed.");
     },
-    {
-      consumerGroup: "anomaly-workers",
-    },
-  );
-
-  // Schedule to run every hour
-  await queue.scheduleRecurring(
-    { trigger: "scheduled" },
-    {
-      jobId: "hourly-baseline-analysis",
-      cronPattern: "0 * * * *",
-    },
-  );
-
-  logger.debug("Anomaly baseline analyzer job scheduled.");
+  };
 }
 
 interface SchemaInfo {

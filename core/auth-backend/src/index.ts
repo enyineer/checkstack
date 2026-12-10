@@ -102,6 +102,7 @@ import { createEmailSignInThrottlePlugin } from "./email-sign-in-throttle";
 import { pruneExpiredOneTimeIds } from "./one-time-id-store";
 import { authHooks } from "./hooks";
 import { createOrphanSweepStore, sweepOrphanGrants } from "./orphan-grants";
+import { orphanGrantSweepJob, rateLimitPruneJob } from "./jobs";
 import { selfServiceUserCreationRefusal } from "./user-create-guard";
 
 // Periodic prune of expired `better_auth_rate_limit` rows. The limiter's
@@ -119,20 +120,6 @@ const OAUTH_DISCOVERY_WELL_KNOWN_PATHS = [
   "openid-configuration",
 ] as const;
 
-const RATE_LIMIT_PRUNE_QUEUE = "auth-rate-limit-prune";
-const RATE_LIMIT_PRUNE_JOB_ID = "auth-rate-limit-prune-sweep";
-const RATE_LIMIT_PRUNE_WORKER_GROUP = "auth-rate-limit-prune-worker";
-/** Run the prune sweep hourly (cron at minute 0). */
-const RATE_LIMIT_PRUNE_CRON = "0 * * * *";
-
-// Orphan grant sweep: removes team grants on objects their owning plugin says no
-// longer exist (see `orphan-grants.ts`). Runs once at boot and then every six
-// hours, on one pod at a time (advisory lock), so a delete that bypassed the
-// RPC (a cascade, a GitOps reconcile) never leaves grants behind for long.
-const ORPHAN_SWEEP_QUEUE = "auth-orphan-grant-sweep";
-const ORPHAN_SWEEP_JOB_ID = "auth-orphan-grant-sweep-job";
-const ORPHAN_SWEEP_WORKER_GROUP = "auth-orphan-grant-sweep-worker";
-const ORPHAN_SWEEP_CRON = "23 */6 * * *";
 const ORPHAN_SWEEP_LOCK_KEY = "auth.orphan-grant-sweep";
 
 /**
@@ -462,29 +449,26 @@ export default createBackendPlugin({
     env.registerCleanup(stopAuthReconcile);
 
     env.registerInit({
+      clients: { notification: NotificationApi },
       schema,
       deps: {
         database: coreServices.database,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         logger: coreServices.logger,
         auth: coreServices.auth,
         config: coreServices.config,
         resourceResolverRegistry: coreServices.resourceResolverRegistry,
-        queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
         contractRegistry: coreServices.contractRegistry,
         advisoryLock: coreServices.advisoryLock,
       },
-      init: async ({
+      init: async ({ clients,
         database,
         rpc,
-        rpcClient,
         logger,
         auth: _auth,
         config,
         resourceResolverRegistry,
-        queueManager,
         cacheManager,
         contractRegistry,
         advisoryLock,
@@ -524,7 +508,7 @@ export default createBackendPlugin({
             },
           },
         );
-        logger.debug("[auth-backend] Initializing Auth Backend...");
+        logger.debug("Initializing Auth Backend...");
 
         db = database;
         // The shared auth read-path cache. Built on the platform CacheManager so
@@ -557,7 +541,7 @@ export default createBackendPlugin({
             })
             .onConflictDoNothing();
           logger.warn(
-            "[auth-backend] Seeded synthetic dev-auth user (CHECKSTACK_DEV_AUTH).",
+            "Seeded synthetic dev-auth user (CHECKSTACK_DEV_AUTH).",
           );
         }
 
@@ -613,7 +597,7 @@ export default createBackendPlugin({
         const trustedProxyHops = trustedProxyHopsFromEnv();
         if (trustedProxyHops !== undefined) {
           logger.info(
-            `[auth-backend] Trusted-proxy mode: client IP = X-Forwarded-For entry ${trustedProxyHops} from the right (CHECKSTACK_TRUSTED_PROXY_HOPS).`,
+            `Trusted-proxy mode: client IP = X-Forwarded-For entry ${trustedProxyHops} from the right (CHECKSTACK_TRUSTED_PROXY_HOPS).`,
           );
         }
 
@@ -621,7 +605,7 @@ export default createBackendPlugin({
         const initializeBetterAuth = async (settings: AuthSettings) => {
           const socialProviders: Record<string, unknown> = {};
           logger.debug(
-            `[auth-backend] Processing ${strategies.length} strategies...`,
+            `Processing ${strategies.length} strategies...`,
           );
 
           for (const {
@@ -631,19 +615,19 @@ export default createBackendPlugin({
           } of settings.strategySettings) {
             const strategy = { id: strategyId };
             logger.debug(
-              `[auth-backend]    -> Processing auth strategy: ${strategy.id}`,
+              `   -> Processing auth strategy: ${strategy.id}`,
             );
 
             if (!enabled) {
               logger.debug(
-                `[auth-backend]    -> Strategy ${strategy.id} is disabled, skipping`,
+                `   -> Strategy ${strategy.id} is disabled, skipping`,
               );
               continue;
             }
 
             // Add to socialProviders (secrets are already decrypted by ConfigService)
             logger.debug(
-              `[auth-backend]    -> Config keys for ${
+              `   -> Config keys for ${
                 strategy.id
               }: ${Object.keys(strategyConfig || {}).join(", ")}`,
             );
@@ -657,11 +641,11 @@ export default createBackendPlugin({
                 providerFactory as (options: unknown) => unknown
               )(strategyConfig);
               logger.debug(
-                `[auth-backend]    -> ✅ Added ${strategy.id} to socialProviders`,
+                `   -> ✅ Added ${strategy.id} to socialProviders`,
               );
             } else {
               logger.debug(
-                `[auth-backend]    -> Strategy ${strategy.id} is not a standard social provider, skipping better-auth registration`,
+                `   -> Strategy ${strategy.id} is not a standard social provider, skipping better-auth registration`,
               );
             }
           }
@@ -672,14 +656,14 @@ export default createBackendPlugin({
           const baseUrl = process.env.BASE_URL;
           if (!baseUrl) {
             throw new Error(
-              "[auth-backend] BASE_URL environment variable is not defined.",
+              "BASE_URL environment variable is not defined.",
             );
           }
 
           const betterAuthSecret = process.env.BETTER_AUTH_SECRET;
           if (!betterAuthSecret) {
             throw new Error(
-              "[auth-backend] BETTER_AUTH_SECRET environment variable is not defined.",
+              "BETTER_AUTH_SECRET environment variable is not defined.",
             );
           }
 
@@ -773,7 +757,7 @@ export default createBackendPlugin({
             : [];
 
           logger.debug(
-            `[auth-backend] Initializing Better Auth with ${
+            `Initializing Better Auth with ${
               Object.keys(socialProviders).length
             } social providers: ${Object.keys(socialProviders).join(", ")}`,
           );
@@ -829,7 +813,7 @@ export default createBackendPlugin({
               sendResetPassword: async ({ user, token }) => {
                 // Send password reset notification via all enabled strategies
                 // Using void to prevent timing attacks revealing email existence
-                const notificationClient = rpcClient.forPlugin(NotificationApi);
+                const notificationClient = clients.notification;
                 const resetUrl = `${baseUrl}/auth/reset-password?token=${encodeURIComponent(
                   token,
                 )}`;
@@ -847,7 +831,7 @@ export default createBackendPlugin({
                 });
 
                 logger.debug(
-                  `[auth-backend] Password reset email sent to user: ${user.id}`,
+                  `Password reset email sent to user: ${user.id}`,
                 );
               },
               resetPasswordTokenExpiresIn: 60 * 60, // 1 hour
@@ -894,12 +878,12 @@ export default createBackendPlugin({
                         roleIds: [DEFAULT_ROLE_ID],
                       });
                       logger.debug(
-                        `[auth-backend] Assigned default role to new user: ${user.id}`,
+                        `Assigned default role to new user: ${user.id}`,
                       );
                     } catch (error) {
                       // Role might not exist yet on first boot, that's okay
                       logger.debug(
-                        `[auth-backend] Could not assign default role to ${user.id}: ${error}`,
+                        `Could not assign default role to ${user.id}: ${error}`,
                       );
                     }
                   },
@@ -947,10 +931,10 @@ export default createBackendPlugin({
         // rebuild too (plus the periodic reconcile below as a safety net).
         const reloadAuth = async () => {
           logger.info(
-            "[auth-backend] Reloading authentication configuration...",
+            "Reloading authentication configuration...",
           );
           await rebuildLocal({ force: true });
-          logger.info("[auth-backend] ✅ Authentication reloaded successfully");
+          logger.info("✅ Authentication reloaded successfully");
           if (emitHookRef) {
             try {
               await emitHookRef(authHooks.authConfigChanged, {
@@ -959,7 +943,7 @@ export default createBackendPlugin({
             } catch (error) {
               // The periodic reconcile still converges the other pods.
               logger.warn(
-                `[auth-backend] Failed to broadcast auth config change: ${extractErrorMessage(error)}`,
+                `Failed to broadcast auth config change: ${extractErrorMessage(error)}`,
               );
             }
           }
@@ -968,12 +952,12 @@ export default createBackendPlugin({
           try {
             if (await rebuildLocal({ force: false })) {
               logger.info(
-                "[auth-backend] Auth settings changed on another instance - reloaded.",
+                "Auth settings changed on another instance - reloaded.",
               );
             }
           } catch (error) {
             logger.warn(
-              `[auth-backend] Auth settings reconcile failed: ${extractErrorMessage(error)}`,
+              `Auth settings reconcile failed: ${extractErrorMessage(error)}`,
             );
           }
         };
@@ -1151,16 +1135,11 @@ export default createBackendPlugin({
           ],
         });
 
-        // Periodically prune expired better-auth rate-limit rows so the shared
-        // `better_auth_rate_limit` table does not grow unbounded (the limiter's
-        // upsert never deletes). Uses the platform's recurring-queue mechanism;
-        // the work-queue consumer group means exactly one pod runs each fire,
-        // and the DELETE is idempotent regardless.
-        const pruneQueue = queueManager.getQueue<Record<string, never>>(
-          RATE_LIMIT_PRUNE_QUEUE,
-        );
-        await pruneQueue.consume(
-          async () => {
+        // Periodically prune expired better-auth rate-limit rows (see
+        // `rateLimitPruneJob`).
+        env.registerJob({
+          ...rateLimitPruneJob,
+          run: async ({ logger: jobLogger }) => {
             const sweepDb = database as SafeDatabase<typeof schema>;
             const { deletedCount: authLimitRows } =
               await pruneExpiredBetterAuthRateLimits({ db: sweepDb });
@@ -1170,23 +1149,12 @@ export default createBackendPlugin({
               await pruneExpiredOneTimeIds({ db: sweepDb });
             const deletedCount = authLimitRows + throttleRows + oneTimeIdRows;
             if (deletedCount > 0) {
-              logger.debug(
-                `[auth-backend] Pruned ${deletedCount} expired rate-limit row(s).`,
+              jobLogger.debug(
+                `Pruned ${deletedCount} expired rate-limit row(s).`,
               );
             }
           },
-          {
-            consumerGroup: RATE_LIMIT_PRUNE_WORKER_GROUP,
-            maxRetries: 0, // Idempotent sweep; next tick retries anyway.
-          },
-        );
-        await pruneQueue.scheduleRecurring(
-          {},
-          {
-            jobId: RATE_LIMIT_PRUNE_JOB_ID,
-            cronPattern: RATE_LIMIT_PRUNE_CRON,
-          },
-        );
+        });
 
         // Orphan grant sweep (see `orphan-grants.ts`): one pod at a time.
         const orphanSweepStore = createOrphanSweepStore({
@@ -1196,7 +1164,7 @@ export default createBackendPlugin({
           const lock = await advisoryLock.tryAcquire(ORPHAN_SWEEP_LOCK_KEY);
           if (!lock) {
             logger.debug(
-              "[auth-backend] Orphan grant sweep already running on another pod, skipping.",
+              "Orphan grant sweep already running on another pod, skipping.",
             );
             return;
           }
@@ -1214,22 +1182,12 @@ export default createBackendPlugin({
             await lock.release();
           }
         };
-        const orphanSweepQueue = queueManager.getQueue<Record<string, never>>(
-          ORPHAN_SWEEP_QUEUE,
-        );
-        await orphanSweepQueue.consume(
-          async () => {
+        env.registerJob({
+          ...orphanGrantSweepJob,
+          run: async () => {
             await runOrphanGrantSweep?.();
           },
-          {
-            consumerGroup: ORPHAN_SWEEP_WORKER_GROUP,
-            maxRetries: 0, // Idempotent; the next tick retries anyway.
-          },
-        );
-        await orphanSweepQueue.scheduleRecurring(
-          {},
-          { jobId: ORPHAN_SWEEP_JOB_ID, cronPattern: ORPHAN_SWEEP_CRON },
-        );
+        });
 
         logger.debug("✅ Auth Backend initialized.");
       },
@@ -1251,7 +1209,7 @@ export default createBackendPlugin({
         const resolvedAuthCache = authCache;
         if (!resolvedAuthCache) {
           throw new Error(
-            "[auth-backend] authCache not initialized before afterPluginsReady",
+            "authCache not initialized before afterPluginsReady",
           );
         }
         // Now that all plugins are ready, the capability registry is complete.
@@ -1275,7 +1233,7 @@ export default createBackendPlugin({
         // Sync access rules (and the Anonymous role's public defaults).
         // This is critical because during init, other plugins haven't registered yet
         logger.debug(
-          `[auth-backend] afterPluginsReady: syncing ${allAccessRules.length} access rules from all plugins`,
+          `afterPluginsReady: syncing ${allAccessRules.length} access rules from all plugins`,
         );
         await syncAccessRulesToDb({
           database: database as SafeDatabase<typeof schema>,
@@ -1323,7 +1281,7 @@ export default createBackendPlugin({
           coreHooks.pluginDeregistered,
           async ({ pluginId }) => {
             logger.debug(
-              `[auth-backend] Cleaning up access rules for deregistered plugin: ${pluginId}`,
+              `Cleaning up access rules for deregistered plugin: ${pluginId}`,
             );
 
             // Delete all access rules with this plugin's prefix
@@ -1360,7 +1318,7 @@ export default createBackendPlugin({
             }
 
             logger.debug(
-              `[auth-backend] Cleaned up ${pluginAccessRules.length} access rules for ${pluginId}`,
+              `Cleaned up ${pluginAccessRules.length} access rules for ${pluginId}`,
             );
           },
           {
@@ -1380,7 +1338,7 @@ export default createBackendPlugin({
         // sweep retries on the recurring schedule.
         void runOrphanGrantSweep?.().catch((error: unknown) => {
           logger.warn(
-            `[auth-backend] Orphan grant sweep failed: ${String(error)}`,
+            `Orphan grant sweep failed: ${String(error)}`,
           );
         });
 

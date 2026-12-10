@@ -44,7 +44,6 @@ import { extractNumericField, matchesThreshold } from "./dispatch/numeric";
 // ─── Shared queue plumbing ─────────────────────────────────────────────
 
 export const BUILTIN_TRIGGER_QUEUE = "automation-builtin-triggers";
-const BUILTIN_TRIGGER_CONSUMER_GROUP = "automation-builtin-triggers-worker";
 
 export interface BuiltinTriggerTickPayload {
   /**
@@ -64,36 +63,30 @@ export interface BuiltinTriggerTickPayload {
  */
 const tickHandlers = new Map<string, (logger: Logger) => Promise<void>>();
 
-export async function registerBuiltinTriggerConsumer(args: {
-  queueManager: QueueManager;
+/**
+ * Handle one tick of a built-in trigger schedule. Registered as the
+ * `builtinTriggerWorker` (see `jobs.ts`); the per-automation schedules are
+ * created by each trigger's `setup()` on the same queue.
+ *
+ * Time / template ticks are idempotent in spirit but a missed fire is
+ * preferable to a duplicate fire (operators wire mutation actions on these),
+ * so the worker declares `retries: 0`.
+ */
+export async function runBuiltinTriggerTick(args: {
+  data: BuiltinTriggerTickPayload;
   logger: Logger;
 }): Promise<void> {
-  const { queueManager, logger } = args;
-  const queue = queueManager.getQueue<BuiltinTriggerTickPayload>(
-    BUILTIN_TRIGGER_QUEUE,
-  );
-  await queue.consume(
-    async (job) => {
-      const handler = tickHandlers.get(job.data.jobId);
-      if (!handler) {
-        // Schedule may have outlived the trigger's setup — could
-        // happen across a restart while jobs flush. Logging is
-        // enough; the consumer keeps going.
-        logger.debug(
-          `Built-in trigger tick for ${job.data.jobId} has no registered handler — skipping`,
-        );
-        return;
-      }
-      await handler(logger);
-    },
-    {
-      consumerGroup: BUILTIN_TRIGGER_CONSUMER_GROUP,
-      // Time / template ticks are idempotent in spirit but a missed
-      // fire is preferable to a duplicate fire (operators wire
-      // mutation actions on these). Don't retry.
-      maxRetries: 0,
-    },
-  );
+  const { data, logger } = args;
+  const handler = tickHandlers.get(data.jobId);
+  if (!handler) {
+    // Schedule may have outlived the trigger's setup - could happen across a
+    // restart while jobs flush. Logging is enough; the consumer keeps going.
+    logger.debug(
+      `Built-in trigger tick for ${data.jobId} has no registered handler - skipping`,
+    );
+    return;
+  }
+  await handler(logger);
 }
 
 function buildJobId(args: {

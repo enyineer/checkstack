@@ -3,8 +3,7 @@ import {
   resolveActor,
   type Logger,
   type SafeDatabase,
-  implementContract,
-} from "@checkstack/backend-api";
+  implementContract, notFound } from "@checkstack/backend-api";
 import type { RegistryTokenStore } from "./registry-token";
 import {
   scriptPackagesContract,
@@ -299,9 +298,7 @@ export function createScriptPackagesRouter({
         activeBackendId: active,
       });
       if (!result) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Blob ${input.integrity} not found in any backend.`,
-        });
+        throw notFound("Blob", { message: `Blob ${input.integrity} not found in any backend.` });
       }
       return {
         integrity: input.integrity,

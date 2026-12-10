@@ -1,8 +1,7 @@
 import {
   type RealUser,
   type SafeDatabase,
-  implementContract,
-} from "@checkstack/backend-api";
+  implementContract, notFound } from "@checkstack/backend-api";
 import {
   buildTourSearch,
   canonicalChapterId,
@@ -163,9 +162,7 @@ export const createTipsRouter = (
         canonicalChapterId({ chapterId: input.chapterId }),
       );
       if (!chapter) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Unknown tour chapter ${input.chapterId}`,
-        });
+        throw notFound("Tour chapter", { message: `Unknown tour chapter ${input.chapterId}` });
       }
       const userId = user.id;
       if (input.action === "mute" || input.action === "unmute") {

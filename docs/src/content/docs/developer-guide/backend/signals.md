@@ -25,6 +25,7 @@ import { pluginMetadata } from "./plugin-metadata"; // pluginId: "notification"
 export const NOTIFICATION_RECEIVED = createSignal({
   pluginMetadata,
   event: "received",
+  scope: "plugin",
   payloadSchema: z.object({
     id: z.string(),
     title: z.string(),
@@ -34,6 +35,37 @@ export const NOTIFICATION_RECEIVED = createSignal({
 });
 // → { id: "notification.received", pluginId: "notification", payloadSchema: ... }
 ```
+
+### Scope and automatic invalidation
+
+`scope` is required. It tells the frontend how narrowly to refetch, and the backend sends the resulting `resourceKey` in the signal envelope, so there is no per-plugin registry on the frontend.
+
+- `scope: "plugin"` refetches every query of the plugin.
+- `scope: { resourceKey: (payload) => payload.systemId }` is about one resource: detail queries of that resource refetch, and so do list queries. A query counts as a list query when its input contains no resource id, or when the query opts in with `meta: { signalScope: "plugin" }` in its `useQuery` options.
+
+Forgetting to choose is a type error, not a silent blanket invalidation.
+
+### Broadcasting from a procedure
+
+A mutation that always announces itself declares it in `meta.emits`; the framework broadcasts after the handler succeeds and a failed broadcast never fails the call.
+
+```typescript
+import { emitsSignal } from "@checkstack/signal-common";
+
+updateSatellite: proc({
+  operationType: "mutation",
+  userType: "authenticated",
+  access: [satelliteAccess.satellite.manage],
+  emits: emitsSignal({
+    signal: SATELLITE_CONFIG_CHANGED,
+    payload: ({ output }: { input: unknown; output: { id: string } }) => ({
+      satelliteId: output.id,
+    }),
+  }),
+}),
+```
+
+`emits: SIGNAL` (no helper) builds the payload from the output merged over the input. Keep a manual `signalService.broadcast` for events no call causes (a heartbeat, a check result) or that depend on conditions inside the handler.
 
 ### Signal ID Naming Convention
 

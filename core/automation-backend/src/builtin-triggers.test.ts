@@ -17,7 +17,7 @@ import {
   createNumericStateTrigger,
   createTimeCronTrigger,
   createTimeIntervalTrigger,
-  registerBuiltinTriggerConsumer,
+  runBuiltinTriggerTick,
   type BuiltinTriggerTickPayload,
 } from "./builtin-triggers";
 
@@ -78,10 +78,7 @@ beforeEach(() => {
 describe("automation.cron", () => {
   it("schedules a recurring cron job and fires on each tick", async () => {
     const fx = makeQueueFixture();
-    await registerBuiltinTriggerConsumer({
-      queueManager: fx.queueManager,
-      logger,
-    });
+    fx.consumer = (job) => runBuiltinTriggerTick({ data: job.data, logger });
     const fired: Array<{ firedAt: string }> = [];
     const fire = mock(async (payload: unknown) => {
       fired.push(payload as { firedAt: string });
@@ -146,10 +143,7 @@ describe("automation.cron", () => {
 describe("automation.interval", () => {
   it("schedules a recurring interval job with a startDelay equal to the interval", async () => {
     const fx = makeQueueFixture();
-    await registerBuiltinTriggerConsumer({
-      queueManager: fx.queueManager,
-      logger,
-    });
+    fx.consumer = (job) => runBuiltinTriggerTick({ data: job.data, logger });
     const fire = mock(async (_payload: unknown) => {});
 
     const trigger = createTimeIntervalTrigger({
@@ -184,10 +178,7 @@ describe("automation.interval", () => {
 describe("builtin trigger consumer", () => {
   it("logs but does not throw when a tick arrives without a registered handler", async () => {
     const fx = makeQueueFixture();
-    await registerBuiltinTriggerConsumer({
-      queueManager: fx.queueManager,
-      logger,
-    });
+    fx.consumer = (job) => runBuiltinTriggerTick({ data: job.data, logger });
     await expect(
       fx.consumer!(tick("builtin:cron:unregistered:nope")),
     ).resolves.toBeUndefined();

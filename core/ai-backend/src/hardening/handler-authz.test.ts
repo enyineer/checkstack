@@ -10,6 +10,7 @@ import {
 } from "../propose-apply/service";
 import type { AiToolCallStore } from "../propose-apply/store";
 import type { AiToolCallRow } from "../schema";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * HARDENING: handler-side authorization holds when the MODEL MISBEHAVES
@@ -29,11 +30,11 @@ import type { AiToolCallRow } from "../schema";
 // These hardening tests reject at the authz / schema gate BEFORE the dry-run, so
 // the RPC client is never used; a throwing stub satisfies the required arg and
 // proves it is never reached.
-const rpcClient = {
+const rpcClient = stubRpcClient({
   forPlugin: () => {
     throw new Error("authz gate must reject before any RPC call");
   },
-} as unknown as RpcClient;
+});
 
 /** A read tool whose execute must NEVER run for an unauthorized principal. */
 function readTool(

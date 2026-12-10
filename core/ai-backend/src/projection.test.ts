@@ -12,6 +12,7 @@ import {
   type AiToolExposure,
 } from "./projection";
 import { ToolValidationError } from "./propose-apply/validation-error";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
 
@@ -55,7 +56,7 @@ function recordingClient(result: unknown): {
     procedureKey: string;
     input: unknown;
   }> = [];
-  const client = {
+  const client = stubRpcClient({
     forPlugin: (def: { pluginId: string }) =>
       new Proxy(
         {},
@@ -67,7 +68,7 @@ function recordingClient(result: unknown): {
             },
         },
       ),
-  } as unknown as RpcClient;
+  });
   return { client, calls };
 }
 
@@ -105,12 +106,12 @@ describe("buildProjectedTool: versions and deprecation", () => {
 
   test("the tool calls the plugin's current contract version", async () => {
     const versions: Array<number | undefined> = [];
-    const client = {
+    const client = stubRpcClient({
       forPlugin: (def: { version?: number }) => {
         versions.push(def.version);
         return { listIncidents: () => Promise.resolve([]) };
       },
-    } as unknown as RpcClient;
+    });
     const tool = buildProjectedTool({
       procedure: listIncidents,
       pluginId: "incident",

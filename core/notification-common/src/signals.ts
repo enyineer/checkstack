@@ -10,6 +10,7 @@ import { pluginMetadata } from "./plugin-metadata";
 export const NOTIFICATION_RECEIVED = createSignal({
   pluginMetadata,
   event: "received",
+  scope: "plugin",
   payloadSchema: z.object({
     id: z.string(),
     title: z.string(),
@@ -25,6 +26,7 @@ export const NOTIFICATION_RECEIVED = createSignal({
 export const NOTIFICATION_COUNT_CHANGED = createSignal({
   pluginMetadata,
   event: "countChanged",
+  scope: "plugin",
   payloadSchema: z.object({
     unreadCount: z.number(),
   }),
@@ -36,6 +38,7 @@ export const NOTIFICATION_COUNT_CHANGED = createSignal({
 export const NOTIFICATION_READ = createSignal({
   pluginMetadata,
   event: "read",
+  scope: "plugin",
   payloadSchema: z.object({
     notificationId: z.string().optional(), // undefined means all marked as read
   }),

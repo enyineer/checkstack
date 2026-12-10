@@ -93,6 +93,7 @@ export default createBackendPlugin({
       | undefined;
 
     env.registerInit({
+      clients: { auth: AuthApi, catalog: CatalogApi, notification: NotificationApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -103,7 +104,7 @@ export default createBackendPlugin({
         cacheManager: coreServices.cacheManager,
         advisoryLock: coreServices.advisoryLock,
       },
-      init: async ({
+      init: async ({ clients: { catalog: catalogClient, auth: authClient, notification: notificationClient },
         logger,
         database,
         rpc,
@@ -166,9 +167,6 @@ export default createBackendPlugin({
           notifier: triageNotifier,
         });
 
-        const catalogClient = rpcClient.forPlugin(CatalogApi);
-        const authClient = rpcClient.forPlugin(AuthApi);
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
 
         const typedDb = database as SafeDatabase<typeof schema>;
         const service = new IncidentService(typedDb, advisoryLock);

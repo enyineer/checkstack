@@ -10,6 +10,7 @@ import { pluginMetadata } from "./plugin-metadata";
 export const QUEUE_LAG_CHANGED = createSignal({
   pluginMetadata,
   event: "lag.changed",
+  scope: "plugin",
   payloadSchema: z.object({
     pending: z.number(),
     severity: LagSeveritySchema,

@@ -12,8 +12,6 @@ import {
   metricstreamAccess,
   metricstreamResourceTypes,
   METRICSTREAM_STRATEGY_ID,
-  METRICSTREAM_ACTIVITY,
-  METRICSTREAM_IMPORTANT_EVENT,
   metricstreamSettingsSection,
 } from "@checkstack/metricstream-common";
 import { buildMetricstreamOptionsResolvers } from "./health-options-resolvers";
@@ -35,12 +33,6 @@ const ext = extensionScope(pluginMetadata);
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  // Register the stream-scoped signals so the auto-invalidator narrows
-  // invalidation to the ingesting stream (via each signal's `resourceKey`)
-  // instead of refetching every open metricstream query on any stream's
-  // activity. The list page opts its resource-agnostic summaries back into
-  // whole-plugin refresh with `meta: { signalScope: "plugin" }`.
-  signals: [METRICSTREAM_ACTIVITY, METRICSTREAM_IMPORTANT_EVENT],
   // Contribute the stream / metric-name / label dropdown resolvers for the
   // `metricstream` health-check strategy's config fields. The editor reads the
   // metadata; the component is never rendered (metadata-only contribution).

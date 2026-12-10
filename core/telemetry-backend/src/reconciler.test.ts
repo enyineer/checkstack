@@ -84,8 +84,6 @@ describe("computeDesiredPulls", () => {
 });
 
 describe("createPullReconciler (applies plan to the queue)", () => {
-  const runner: PullRunner = { run: async () => {} };
-
   it("reconcileAll schedules enabled instances and cancels orphans", async () => {
     const queueManager = createMockQueueManager();
     const queue = queueManager.getQueue(TELEMETRY_PULL_QUEUE);
@@ -100,7 +98,6 @@ describe("createPullReconciler (applies plan to the queue)", () => {
         ],
         get: async () => null,
       },
-      runner,
       sourceRegistry: registryWith(),
       logger: createMockLogger(),
     });
@@ -119,7 +116,6 @@ describe("createPullReconciler (applies plan to the queue)", () => {
     const reconciler = createPullReconciler({
       queueManager,
       lister: { listAll: async () => [], get: async () => null },
-      runner,
       sourceRegistry: registryWith(),
       logger: createMockLogger(),
     });

@@ -14,8 +14,7 @@ import {
   isIntegrationEnabled,
   createMockLogger,
   createMockSignalService,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
+  type TestDb, stubRpcClient } from "@checkstack/test-utils-backend";
 import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
 import { secret } from "@checkstack/backend-api";
 import type { AuthUser, EventBus, RpcClient } from "@checkstack/backend-api";
@@ -218,14 +217,14 @@ function build(
   const { bus, pushEmissions } = capturingBus();
   // Structural test fake: RpcClient.forPlugin(AuthApi) yields a client that only
   // records deleteObjectRelations (the sole auth call the service makes).
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: () => ({
       deleteObjectRelations: async (input: {
         objectType: string;
         objectId: string;
       }) => void deletedGrants.push(input),
     }),
-  } as unknown as RpcClient;
+  });
   const service = createTelemetryService({
     db,
     sourceRegistry,

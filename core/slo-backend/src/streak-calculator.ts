@@ -1,58 +1,12 @@
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 import type { Logger } from "@checkstack/backend-api";
-import type { QueueManager } from "@checkstack/queue-api";
 import type { EntityHandle } from "@checkstack/automation-backend";
 import {
   computeSloEntityState,
   writeSloEntity,
   type SloEntityState,
 } from "./slo-entity";
-
-const SNAPSHOT_QUEUE = "slo-daily-snapshots";
-const SNAPSHOT_JOB_ID = "slo-daily-snapshot-run";
-const WORKER_GROUP = "slo-snapshot-worker";
-
-interface StreakCalculatorDeps {
-  service: SloService;
-  engine: SloEngine;
-  logger: Logger;
-  queueManager: QueueManager;
-  /** Resolver for the reactive `slo` entity (§10.7). Undefined in tests. */
-  getSloEntity?: () => EntityHandle<SloEntityState> | undefined;
-}
-
-/**
- * Sets up the daily SLO snapshot and streak calculation job.
- * Runs once per day at UTC midnight, persisting daily snapshots
- * and updating streak counters for all active objectives.
- */
-export async function setupDailySnapshotJob(deps: StreakCalculatorDeps) {
-  const { queueManager, logger, service, engine, getSloEntity } = deps;
-
-  const queue = queueManager.getQueue<{ trigger: "scheduled" }>(SNAPSHOT_QUEUE);
-
-  // Register consumer
-  await queue.consume(
-    async () => {
-      logger.info("Starting daily SLO snapshot job");
-      await runDailySnapshotJob({ service, engine, logger, getSloEntity });
-      logger.info("Completed daily SLO snapshot job");
-    },
-    { consumerGroup: WORKER_GROUP, maxRetries: 0 },
-  );
-
-  // Schedule daily at midnight UTC (00:00)
-  await queue.scheduleRecurring(
-    { trigger: "scheduled" },
-    {
-      jobId: SNAPSHOT_JOB_ID,
-      cronPattern: "0 0 * * *", // Daily at midnight UTC
-    },
-  );
-
-  logger.debug("✅ SLO daily snapshot job scheduled (runs at 00:00 UTC)");
-}
 
 /**
  * Main daily snapshot and streak calculation logic.

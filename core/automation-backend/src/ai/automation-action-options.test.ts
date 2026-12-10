@@ -2,6 +2,7 @@ import { describe, expect, test, mock } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
 import { AutomationApi } from "@checkstack/automation-common";
 import { createAutomationResolveOptionsTool } from "./automation-action-options";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const tool = createAutomationResolveOptionsTool();
 
@@ -62,10 +63,10 @@ function fakeRpcClient({
       return Promise.resolve(optionsByResolver[args.resolverName] ?? []);
     }),
   };
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: (api: unknown) =>
       api === AutomationApi ? automationSurface : integrationSurface,
-  } as unknown as RpcClient;
+  });
   return { rpcClient, resolveCalls };
 }
 

@@ -7,6 +7,8 @@ import {
 } from "./rollup-consumer";
 import { encodeHealthEntityId } from "./health-entity-id";
 import type { EntityChanged, OnEntityChanged } from "@checkstack/automation-backend";
+import { createWorkerRegistrar } from "@checkstack/test-utils-backend";
+import type { QueueManager } from "@checkstack/queue-api";
 
 describe("encodeRollupDebounceJobId", () => {
   it("coalesces changes in the same window to one jobId", () => {
@@ -66,7 +68,7 @@ async function setup(opts: {
       expect(name).toBe(HEALTH_ROLLUP_QUEUE);
       return queue;
     }),
-  } as unknown as Parameters<typeof setupRollupConsumer>[0]["queueManager"];
+  } as unknown as QueueManager;
 
   let changeHandler!: (change: EntityChanged) => Promise<void>;
   const onEntityChanged = mock((input: Parameters<OnEntityChanged>[0]) => {
@@ -78,7 +80,7 @@ async function setup(opts: {
   const reconcile = mock(async () => {});
 
   await setupRollupConsumer({
-    queueManager,
+    registerWorker: createWorkerRegistrar({ pluginId: "healthcheck", queueManager }),
     onEntityChanged,
     service: { getSystemHealthStatus } as never,
     advisoryLock: {

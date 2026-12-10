@@ -230,7 +230,43 @@ export interface ProcedureMetadataBase {
    * omits them. Never set it by hand.
    */
   settings?: { id: string; kind: "get" | "update" };
+
+  /**
+   * The realtime signal(s) a SUCCESSFUL call broadcasts, so the handler does
+   * not call `signalService.broadcast` itself and a mutation cannot forget it.
+   * The framework broadcasts after the handler returns; a failed handler
+   * broadcasts nothing, and a failed broadcast never fails the call.
+   *
+   * - `emits: SIGNAL`: the payload is the procedure's output merged over its
+   *   input, parsed through the signal's payload schema (unknown keys dropped).
+   *   Use it when the payload is made of fields the call already carries.
+   * - `emits: emitsSignal({ signal, payload })`: build the payload from
+   *   `{ input, output }` yourself (typed against the signal).
+   *
+   * Keep a manual `broadcast` for events that no procedure call causes (a
+   * health-check result, a heartbeat) or whose payload needs state the call
+   * does not return.
+   */
+  emits?: ProcedureEmission | readonly ProcedureEmission[];
 }
+
+/**
+ * The part of a signal definition `common` needs to name one (the full
+ * `Signal` lives in `@checkstack/signal-common`, which depends on this package).
+ */
+export interface EmittedSignalRef {
+  readonly id: string;
+  readonly pluginId: string;
+}
+
+/** See {@link ProcedureMetadataBase.emits}. */
+export type ProcedureEmission =
+  | EmittedSignalRef
+  | {
+      readonly signal: EmittedSignalRef;
+      /** Build the payload from the call. Typed by `emitsSignal`. */
+      readonly payload: (call: { input: unknown; output: unknown }) => unknown;
+    };
 
 /** Who may call a procedure. See {@link ProcedureMetadataBase.userType}. */
 export type ProcedureUserType =

@@ -151,17 +151,16 @@ export default createBackendPlugin({
     });
 
     env.registerInit({
+      clients: { auth: AuthApi },
       schema,
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         config: coreServices.config,
       },
-      init: async ({
+      init: async ({ clients,
         logger,
         rpc,
-        rpcClient,
         config,
         database,
       }) => {
@@ -182,7 +181,7 @@ export default createBackendPlugin({
           afterDelete: async ({ name }) => {
             await resolvedPolicyStore.delete({ name });
             try {
-              await rpcClient.forPlugin(AuthApi).deleteObjectRelations({
+              await clients.auth.deleteObjectRelations({
                 objectType: secretsResourceTypes.secret,
                 objectId: name,
               });

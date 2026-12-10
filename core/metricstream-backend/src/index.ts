@@ -53,7 +53,7 @@ import { rekeyMigratedScrapeBearers } from "./sources/prometheus/rekey";
 import { registerSources } from "./sources/setup";
 import { registerIngest } from "./ingest/setup";
 import { registerHealthIntegration } from "./health/setup";
-import { registerMaintenance } from "./health/maintenance";
+import { createMaintenanceJobs } from "./health/maintenance";
 import { registerApi } from "./api/setup";
 import { catalogSystemResource } from "@checkstack/catalog-common";
 import { buildMetricstreamGuidance } from "./ai/guidance";
@@ -93,7 +93,6 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         signalService: coreServices.signalService,
         cacheManager: coreServices.cacheManager,
-        queueManager: coreServices.queueManager,
         rpcClient: coreServices.rpcClient,
         eventBus: coreServices.eventBus,
         auth: coreServices.auth,
@@ -113,7 +112,6 @@ export default createBackendPlugin({
         logger,
         signalService,
         cacheManager,
-        queueManager,
         rpcClient,
         eventBus,
         auth,
@@ -338,24 +336,14 @@ export default createBackendPlugin({
           collectorRegistry,
         });
 
-        // Deferred to afterPluginsReady (cross-plugin RPC in the retention
-        // pass); the cleanup hook is registered immediately with a late-bound
-        // handle so shutdown always works.
-        let maintenance: ReturnType<typeof registerMaintenance> | null = null;
-        const startMaintenance = () => {
-          maintenance = registerMaintenance({
-            queueManager,
-            db,
-            storage,
-            logger,
-            getReferencedMetricNames: health.getReferencedMetricNames,
-            // Silence events fire the live METRICSTREAM_IMPORTANT_EVENT signal
-            // through the shared recorder instead of a bare insert.
-            recorder,
-          });
-        };
-        env.registerCleanup(async () => {
-          await maintenance?.stop();
+        // Registered from afterPluginsReady (cross-plugin RPC in the retention
+        // pass).
+        const maintenanceJobs = createMaintenanceJobs({
+          db,
+          getReferencedMetricNames: health.getReferencedMetricNames,
+          // Silence events fire the live METRICSTREAM_IMPORTANT_EVENT signal
+          // through the shared recorder instead of a bare insert.
+          recorder,
         });
 
         const { removeSystemLinks } = registerApi({
@@ -375,11 +363,11 @@ export default createBackendPlugin({
 
 
         logger.debug("✅ Metricstream backend init complete.");
-        return { removeSystemLinks, startMaintenance, runScrapeBearerRekey };
+        return { removeSystemLinks, maintenanceJobs, runScrapeBearerRekey };
       },
 
       afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
-        const { removeSystemLinks, startMaintenance, runScrapeBearerRekey } =
+        const { removeSystemLinks, maintenanceJobs, runScrapeBearerRekey } =
           initResult;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
@@ -419,7 +407,7 @@ export default createBackendPlugin({
         // Phase 3: cross-plugin RPC is now routable; start the recurring
         // rollup/retention/silence jobs, then re-key any migrated scrape bearers
         // (both need the router up).
-        startMaintenance();
+        for (const job of maintenanceJobs) env.registerJob(job);
         await runScrapeBearerRekey();
       },
     });

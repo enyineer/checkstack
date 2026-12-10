@@ -323,13 +323,13 @@ export default createBackendPlugin({
   register(env) {
     // Register init logic for SAML endpoints
     env.registerInit({
+      clients: { auth: AuthApi },
       deps: {
         rpc: coreServices.rpc,
         logger: coreServices.logger,
-        rpcClient: coreServices.rpcClient,
         cacheManager: coreServices.cacheManager,
       },
-      init: async ({ rpc, logger, rpcClient, cacheManager }) => {
+      init: async ({ clients: { auth: authClient }, rpc, logger, cacheManager }) => {
         // Register the SAML strategy
         const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
         extensionPoint.addStrategy(samlStrategy);
@@ -337,7 +337,6 @@ export default createBackendPlugin({
         logger.debug("[auth-saml-backend] Initializing SAML authentication...");
 
         // Create auth client once for reuse
-        const authClient = rpcClient.forPlugin(AuthApi);
 
         // Helper to create SP/IdP instances from current config
         // Note: Instances are created fresh per request to ensure config changes

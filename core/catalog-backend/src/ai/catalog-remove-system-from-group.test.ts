@@ -1,6 +1,8 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createCatalogRemoveSystemFromGroupTool } from "./catalog-remove-system-from-group";
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { CatalogApi } from "@checkstack/catalog-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -13,9 +15,7 @@ function fakeRpcClient({
 }: {
   removeSystemFromGroup: ReturnType<typeof mock>;
 }): RpcClient {
-  return {
-    forPlugin: () => ({ removeSystemFromGroup }),
-  } as unknown as RpcClient;
+  return createMockRpcClient([mockApi(CatalogApi, { removeSystemFromGroup })]);
 }
 
 describe("catalog.removeSystemFromGroup tool", () => {

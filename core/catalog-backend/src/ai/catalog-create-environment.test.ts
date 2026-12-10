@@ -1,6 +1,8 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createCatalogCreateEnvironmentTool } from "./catalog-create-environment";
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { CatalogApi } from "@checkstack/catalog-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -24,9 +26,7 @@ function fakeRpcClient({
 }: {
   createEnvironment: ReturnType<typeof mock>;
 }): RpcClient {
-  return {
-    forPlugin: () => ({ createEnvironment }),
-  } as unknown as RpcClient;
+  return createMockRpcClient([mockApi(CatalogApi, { createEnvironment })]);
 }
 
 describe("catalog.createEnvironment tool", () => {

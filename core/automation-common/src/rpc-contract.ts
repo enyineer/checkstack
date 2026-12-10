@@ -50,6 +50,8 @@ import {
   ValidateDefinitionInputSchema,
   ValidateDefinitionResultSchema,
 } from "./schemas";
+import { emitsSignal } from "@checkstack/signal-common";
+import { AUTOMATION_DEFINITION_CHANGED } from "./signals";
 
 /**
  * Automation RPC contract. Mirrors the integration-common pattern: each
@@ -172,6 +174,13 @@ export const automationContract = {
       idempotent: false,
     },
     ai: { coveredBy: "automation.propose" },
+    emits: emitsSignal({
+      signal: AUTOMATION_DEFINITION_CHANGED,
+      payload: ({ output }: { input: unknown; output: { id: string } }) => ({
+        action: "created",
+        automationId: output.id,
+      }),
+    }),
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -203,6 +212,13 @@ export const automationContract = {
       idempotent: true,
     },
     ai: { coveredBy: "automation.update" },
+    emits: emitsSignal({
+      signal: AUTOMATION_DEFINITION_CHANGED,
+      payload: ({ output }: { input: unknown; output: { id: string } }) => ({
+        action: "updated",
+        automationId: output.id,
+      }),
+    }),
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -231,6 +247,13 @@ export const automationContract = {
       idempotent: true,
     },
     ai: { coveredBy: "automation.delete" },
+    emits: emitsSignal({
+      signal: AUTOMATION_DEFINITION_CHANGED,
+      payload: ({ input }: { input: { id: string }; output: unknown }) => ({
+        action: "deleted",
+        automationId: input.id,
+      }),
+    }),
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],
@@ -263,6 +286,13 @@ export const automationContract = {
       description:
         "Enable or disable an automation by id. A disabled automation no longer fires on its triggers. Find the id with {{tool:automation.listAutomations}}.",
     },
+    emits: emitsSignal({
+      signal: AUTOMATION_DEFINITION_CHANGED,
+      payload: ({ input }: { input: { id: string }; output: unknown }) => ({
+        action: "updated",
+        automationId: input.id,
+      }),
+    }),
     operationType: "mutation",
     userType: "authenticated",
     access: [automationAccess.manage],

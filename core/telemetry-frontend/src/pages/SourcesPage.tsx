@@ -28,7 +28,6 @@ import {
   Trash2,
   KeyRound,
 } from "lucide-react";
-import { signalScopeMeta } from "@checkstack/signal-common";
 import {
   TelemetryApi,
   telemetryAccess,
@@ -78,7 +77,7 @@ export function SourcesPage() {
     isError,
     error,
     refetch,
-  } = client.listSources.useQuery({}, { meta: signalScopeMeta });
+  } = client.listSources.useQuery({});
   const { data: typesData, isLoading: typesLoading } =
     client.listSourceTypes.useQuery({});
 

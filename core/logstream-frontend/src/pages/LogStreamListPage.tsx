@@ -23,7 +23,6 @@ import {
   type LogStreamSummary,
   logstreamRoutes,
 } from "@checkstack/logstream-common";
-import { signalScopeMeta } from "@checkstack/signal-common";
 import { useNavigate } from "react-router";
 import { useStreamEnvironmentColumn } from "@checkstack/catalog-frontend";
 import { CreateStreamDialog } from "../components/CreateStreamDialog";
@@ -43,15 +42,15 @@ export function LogStreamListPage() {
   const [createOpen, setCreateOpen] = useState(false);
 
   // These two are resource-agnostic (they span all streams and show per-row
-  // activity), so they opt into whole-plugin refresh on ANY stream's activity
-  // signal via `meta: signalScopeMeta`. Detail-page queries need no opt-in -
-  // their input carries the streamId, so they auto-match only their own stream.
+  // activity). Their input names no stream, so ANY stream's activity signal
+  // refreshes them without an opt-in; a detail query carries its streamId and
+  // only refreshes for its own stream.
   const { data, isLoading, isError, error, refetch } =
-    client.listStreams.useQuery({}, { meta: signalScopeMeta });
+    client.listStreams.useQuery({});
   // Per-stream activity metrics in ONE batched, RLAC-filtered query (never a
   // per-row fetch); joined to the stream rows client-side by `id`.
   const { data: summaryData, isLoading: summariesLoading } =
-    client.listStreamSummaries.useQuery({}, { meta: signalScopeMeta });
+    client.listStreamSummaries.useQuery({});
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     LogstreamApi.contract.createStream,
   );

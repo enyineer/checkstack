@@ -17,7 +17,6 @@ import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createAnnouncementRouter } from "./router";
 import { createAnnouncementCache} from "./cache";
-import { authHooks } from "@checkstack/auth-backend";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 import { registerAnnouncementStatusWidgets } from "./status-page-widget";
@@ -97,13 +96,12 @@ export default createBackendPlugin({
         });
         return { announcementCache: cache };
       },
-      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+      afterPluginsReady: async ({ database, logger, initResult }) => {
         const { announcementCache } = initResult;
         const db = database as SafeDatabase<typeof schema>;
 
         // Clean up dismissals when a user is deleted
-        onHook(
-          authHooks.userDeleted,
+        env.onUserDeleted(
           async ({ userId }) => {
             logger.debug(
               `Cleaning up announcement dismissals for deleted user: ${userId}`,
@@ -116,7 +114,6 @@ export default createBackendPlugin({
               `Cleaned up announcement dismissals for user: ${userId}`,
             );
           },
-          { mode: "work-queue", workerGroup: "user-cleanup" },
         );
 
         logger.debug("✅ Announcement Backend afterPluginsReady complete.");

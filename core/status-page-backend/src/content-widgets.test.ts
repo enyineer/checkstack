@@ -6,10 +6,11 @@ import {
   type RegisteredWidgetType,
   type WidgetResolveContext,
 } from "./widget-registry";
+import { createMockRpcClient } from "@checkstack/test-utils-backend";
 
 /** Minimal resolve ctx; the content widgets ignore it (config IS the DTO). */
 const ctx: WidgetResolveContext = {
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
   cache: async (_key, loader) => loader(),
 };
 

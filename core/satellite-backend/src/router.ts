@@ -1,12 +1,11 @@
-import { ORPCError } from "@orpc/server";
 import {
   satelliteContract,
   SATELLITE_STATUS_CHANGED,
-  SATELLITE_CONFIG_CHANGED,
 } from "@checkstack/satellite-common";
 import {
   type Logger,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type { SatelliteService } from "./service";
@@ -52,11 +51,6 @@ export function createSatelliteRouter(props: {
         `Satellite created: ${satellite.name} (${satellite.region})`,
       );
 
-      // Signal config change so UI refreshes
-      await signalService.broadcast(SATELLITE_CONFIG_CHANGED, {
-        satelliteId: satellite.id,
-      });
-
       return { satellite, token: plaintextToken };
     }),
 
@@ -82,28 +76,18 @@ export function createSatelliteRouter(props: {
     updateSatellite: os.updateSatellite.handler(async ({ input }) => {
       const updated = await service.updateSatelliteMetadata(input);
       if (!updated) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Satellite not found: ${input.id}`,
-        });
+        throw notFound("Satellite", { id: input.id });
       }
       logger.info(`Satellite metadata updated: ${updated.name}`);
-      await signalService.broadcast(SATELLITE_CONFIG_CHANGED, {
-        satelliteId: updated.id,
-      });
       return updated;
     }),
 
     rotateSatelliteToken: os.rotateSatelliteToken.handler(async ({ input }) => {
       const result = await service.rotateSatelliteToken(input.id);
       if (!result) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Satellite not found: ${input.id}`,
-        });
+        throw notFound("Satellite", { id: input.id });
       }
       logger.info(`Satellite token rotated: ${result.satellite.name}`);
-      await signalService.broadcast(SATELLITE_CONFIG_CHANGED, {
-        satelliteId: result.satellite.id,
-      });
       return { satellite: result.satellite, token: result.plaintextToken };
     }),
 

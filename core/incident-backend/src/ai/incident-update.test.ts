@@ -2,6 +2,8 @@ import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import type { IncidentDetail } from "@checkstack/incident-common";
 import { createIncidentUpdateTool } from "./incident-update";
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { IncidentApi } from "@checkstack/incident-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -33,9 +35,7 @@ function fakeRpcClient({
   getIncident: ReturnType<typeof mock>;
   updateIncident: ReturnType<typeof mock>;
 }): RpcClient {
-  return {
-    forPlugin: () => ({ getIncident, updateIncident }),
-  } as unknown as RpcClient;
+  return createMockRpcClient([mockApi(IncidentApi, { getIncident, updateIncident })]);
 }
 
 describe("incident.update tool", () => {

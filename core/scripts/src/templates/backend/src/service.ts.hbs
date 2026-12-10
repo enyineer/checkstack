@@ -1,4 +1,4 @@
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { notFound, type SafeDatabase } from "@checkstack/backend-api";
 import { desc, eq } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import * as schema from "./schema";
@@ -27,7 +27,7 @@ export class {{pluginNamePascal}}Service {
       .where(eq({{pluginNameCamel}}Items.id, id));
 
     if (!item) {
-      throw new ORPCError("NOT_FOUND", { message: "Item not found" });
+      throw notFound("Item");
     }
 
     return item;
@@ -61,7 +61,7 @@ export class {{pluginNamePascal}}Service {
       .returning();
 
     if (!item) {
-      throw new ORPCError("NOT_FOUND", { message: "Item not found" });
+      throw notFound("Item");
     }
 
     return item;

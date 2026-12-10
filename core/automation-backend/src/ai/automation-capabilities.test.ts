@@ -8,6 +8,7 @@ import {
   createAutomationListCapabilitiesTool,
   createAutomationGetCapabilitySchemaTool,
 } from "./automation-capabilities";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "user",
@@ -66,7 +67,7 @@ const ARTIFACT_TYPE = {
 };
 
 function fakeAutomationRpcClient(): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       listTriggers: mock(() => Promise.resolve({ items: [TRIGGER] })),
       listActions: mock(() => Promise.resolve({ items: [ACTION] })),
@@ -74,7 +75,7 @@ function fakeAutomationRpcClient(): RpcClient {
         Promise.resolve({ items: [ARTIFACT_TYPE] }),
       ),
     }),
-  } as unknown as RpcClient;
+  });
 }
 
 describe("automation.listCapabilities tool", () => {

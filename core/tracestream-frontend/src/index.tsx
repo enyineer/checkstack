@@ -13,8 +13,6 @@ import {
   pluginMetadata,
   tracestreamAccess,
   tracestreamResourceTypes,
-  TRACESTREAM_ACTIVITY,
-  TRACESTREAM_IMPORTANT_EVENT,
   TRACESTREAM_STRATEGY_ID,
   tracestreamSettingsSection,
 } from "@checkstack/tracestream-common";
@@ -47,7 +45,6 @@ const ext = extensionScope(pluginMetadata);
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  signals: [TRACESTREAM_ACTIVITY, TRACESTREAM_IMPORTANT_EVENT],
   // Cross-plugin "View trace" jumps: tracestream fills the log-event detail and
   // health-check run-detail slots. Each filler gates on a present trace id
   // before querying and self-hides when the id resolves to no readable trace.

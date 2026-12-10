@@ -7,6 +7,12 @@ import type {
   RecurringJobDetails,
 } from "@checkstack/queue-api";
 import { extractErrorMessage } from "@checkstack/common";
+import {
+  resolveJobNames,
+  type WorkerDefinition,
+  type WorkerHandle,
+  type WorkerRegistrar,
+} from "@checkstack/backend-api";
 
 /**
  * Creates a mock QueueManager for testing.
@@ -155,5 +161,36 @@ export function createMockQueueManager(): QueueManager {
       }
       queues.clear();
     },
+  };
+}
+
+/**
+ * A `registerWorker` for tests that call a function taking a `WorkerRegistrar`
+ * (such as a plugin's consumer setup). It subscribes the handler on the given
+ * queue manager under the worker's resolved queue and consumer group, so a test
+ * that captures `queue.consume` sees what `env.registerWorker` would register.
+ */
+export function createWorkerRegistrar({
+  pluginId,
+  queueManager,
+}: {
+  pluginId: string;
+  queueManager: QueueManager;
+}): WorkerRegistrar {
+  return <T>(worker: WorkerDefinition<T>): WorkerHandle<T> => {
+    const { queue: queueName, group } = resolveJobNames({
+      pluginId,
+      id: worker.id,
+      names: worker.names,
+    });
+    const queue = queueManager.getQueue<T>(queueName);
+    void queue.consume((job) => worker.handler(job.data, job), {
+      consumerGroup: group,
+      ...(worker.retries === undefined ? {} : { maxRetries: worker.retries }),
+    });
+    return {
+      queue,
+      enqueue: (data, options) => queue.enqueue(data, options),
+    };
   };
 }

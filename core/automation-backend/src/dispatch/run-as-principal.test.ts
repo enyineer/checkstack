@@ -5,8 +5,10 @@ import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import type { ActionDefinition } from "../action-types";
 import { dispatchTrigger } from "./engine";
+import { defineAccessRule, definePluginMetadata } from "@checkstack/common";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import type { DispatchDeps, LoadedAutomation } from "./types";
+import { createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * The automation `runAs` service-account threading.
@@ -72,9 +74,9 @@ describe("automation runs as its `runAs` service account", () => {
       ...deps,
       rpcClientForApplication: async (applicationId: string) => {
         builtFor.push(applicationId);
-        return {
+        return stubRpcClient({
           forPlugin: () => ({ __appId: applicationId }),
-        } as unknown as RpcClient;
+        });
       },
     };
 
@@ -110,7 +112,7 @@ describe("automation runs as its `runAs` service account", () => {
       ...deps,
       rpcClientForApplication: async () => {
         factoryCalled = true;
-        return { forPlugin: () => ({}) } as unknown as RpcClient;
+        return createMockRpcClient();
       },
     };
 
@@ -142,6 +144,11 @@ describe("automation runs as its `runAs` service account", () => {
  * `rpcClient`. Without this, merely being able to author automations would grant
  * the ability to act on any integration.
  */
+const thingManageRule = defineAccessRule(
+  definePluginMetadata({ pluginId: "test" }),
+  { resource: "thing", level: "manage", description: "Manage things" },
+);
+
 describe("action requiredAccessRules enforced against runAs", () => {
   /** A probe action that requires `test.thing.manage` to run. */
   function makeGatedProbe(): {
@@ -155,7 +162,7 @@ describe("action requiredAccessRules enforced against runAs", () => {
         id: "gated",
         displayName: "Gated",
         config: new Versioned({ version: 1, schema: z.object({}) }),
-        requiredAccessRules: ["test.thing.manage"],
+        requiredAccessRules: [thingManageRule],
         execute: async () => {
           ran.value = true;
           return { success: true };
@@ -171,7 +178,7 @@ describe("action requiredAccessRules enforced against runAs", () => {
     return {
       ...deps,
       rpcClientForApplication: async () =>
-        ({ forPlugin: () => ({}) }) as unknown as RpcClient,
+        createMockRpcClient(),
       resolveRunAsAccessRules,
     };
   }

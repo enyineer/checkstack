@@ -1,6 +1,7 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createHealthcheckUpdateTool } from "./healthcheck-update";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "user",
@@ -45,7 +46,7 @@ function fakeRpcClient(overrides: Record<string, ReturnType<typeof mock>>): {
     ...overrides,
   };
   return {
-    rpcClient: { forPlugin: () => fns } as unknown as RpcClient,
+    rpcClient: stubRpcClient({ forPlugin: () => fns }),
     fns,
   };
 }

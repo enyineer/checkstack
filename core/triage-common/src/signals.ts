@@ -11,6 +11,7 @@ import { pluginMetadata } from "./plugin-metadata";
 export const TRIAGE_ISSUES_CHANGED = createSignal({
   pluginMetadata,
   event: "triage_issues_changed",
+  scope: "plugin",
   payloadSchema: z.object({
     /** Affected systems, when known. Absent means "anything may have changed". */
     systemIds: z.array(z.string()).optional(),

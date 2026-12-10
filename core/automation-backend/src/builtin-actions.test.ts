@@ -3,7 +3,7 @@
  */
 import { describe, expect, it, mock } from "bun:test";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   logAction,
@@ -15,9 +15,9 @@ import {
 const baseLogger = createMockLogger();
 const logger = baseLogger as Logger;
 
-const noopRpcClient = {
+const noopRpcClient = stubRpcClient({
   forPlugin: () => ({}),
-} as unknown as RpcClient;
+});
 
 const ctxBase = {
   runId: "run-1",
@@ -87,10 +87,10 @@ function makeRpcClient(
     if (!behaviour.ok) throw behaviour.error;
     return behaviour.result;
   });
-  return {
+  return stubRpcClient({
     forPlugin: () => ({ sendTransactional: sendMock }),
     sendMock,
-  } as unknown as RpcClient & { sendMock: ReturnType<typeof mock> };
+  });
 }
 
 describe("automation.notify_user", () => {
@@ -207,7 +207,7 @@ describe("built-in dry runs", () => {
     const sendTransactional = mock(async () => ({ deliveredCount: 1, results: [] }));
     const result = await notifyUserAction.dryRun!({
       ...ctxBase,
-      rpcClient: { forPlugin: () => ({ sendTransactional }) } as unknown as RpcClient,
+      rpcClient: stubRpcClient({ forPlugin: () => ({ sendTransactional }) }),
       consumedArtifacts: {},
       config: { userId: "u-1", title: "T", body: "B" } as never,
     });

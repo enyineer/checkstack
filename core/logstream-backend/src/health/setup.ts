@@ -6,6 +6,7 @@ import type {
   CollectorRegistry,
   RpcService,
   RpcClient,
+  JobDefinition,
 } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { CacheManager } from "@checkstack/cache-api";
@@ -30,7 +31,7 @@ import {
   type ResolveReferencedPatternIds,
 } from "./pattern-references";
 import { createPatternAlertCounter } from "./pattern-alerts";
-import { registerMaintenanceJobs } from "./maintenance";
+import { createMaintenanceJobs } from "./maintenance";
 import {
   HEALTH_CHECK_QUEUE,
   type HealthCheckJobPayload,
@@ -64,14 +65,14 @@ export interface HealthIntegration {
    */
   getReferencedPatternIds: ResolveReferencedPatternIds;
   /**
-   * Schedule the recurring silence/rollup/retention jobs. Call from the
-   * plugin's `afterPluginsReady` phase, NOT init: the retention pass resolves
-   * healthcheck-referenced patterns over cross-plugin RPC, and an overdue job
-   * firing during boot would 404 against a not-yet-registered healthcheck
-   * router (harmlessly skipping the sweep, but wasting the run and logging a
-   * warning). Rejections are logged, never thrown.
+   * The recurring silence/rollup/retention jobs. Register them with
+   * `env.registerJob` from the plugin's `afterPluginsReady` phase, NOT init:
+   * the retention pass resolves healthcheck-referenced patterns over
+   * cross-plugin RPC, and an overdue job firing during boot would 404 against a
+   * not-yet-registered healthcheck router (harmlessly skipping the sweep, but
+   * wasting the run and logging a warning).
    */
-  startMaintenance: () => Promise<void>;
+  maintenanceJobs: JobDefinition[];
 }
 
 /**
@@ -142,26 +143,16 @@ export function registerHealthIntegration({
       })
     : async () => [];
 
-  // 2. Recurring maintenance (silence + rollup + retention), DEFERRED to the
-  // afterPluginsReady phase (see HealthIntegration.startMaintenance): retention
-  // consults `getReferencedPatternIds` over cross-plugin RPC, which is only
-  // guaranteed routable once every plugin has initialized.
-  const startMaintenance = async (): Promise<void> => {
-    try {
-      await registerMaintenanceJobs({
-        queueManager,
-        db,
-        storage,
-        recorder,
-        logger,
-        getReferencedPatternIds,
-      });
-    } catch (error) {
-      logger.error(
-        `logstream: failed to schedule maintenance jobs: ${String(error)}`,
-      );
-    }
-  };
+  // 2. Recurring maintenance (silence + rollup + retention), registered by the
+  // plugin in the afterPluginsReady phase (see HealthIntegration.maintenanceJobs):
+  // retention consults `getReferencedPatternIds` over cross-plugin RPC, which is
+  // only guaranteed routable once every plugin has initialized.
+  const maintenanceJobs = createMaintenanceJobs({
+    db,
+    storage,
+    recorder,
+    getReferencedPatternIds,
+  });
 
   // 3. Fast-path evaluation trigger. Requires the cross-plugin RPC client.
   if (!rpcClient) {
@@ -171,7 +162,7 @@ export function registerHealthIntegration({
     return {
       onIngestFlush() {},
       getReferencedPatternIds,
-      startMaintenance,
+      maintenanceJobs,
     };
   }
 
@@ -196,5 +187,5 @@ export function registerHealthIntegration({
     logger,
   });
 
-  return { onIngestFlush, getReferencedPatternIds, startMaintenance };
+  return { onIngestFlush, getReferencedPatternIds, maintenanceJobs };
 }

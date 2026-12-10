@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server";
 import {
   type RpcContext,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import { dashboardsContract } from "@checkstack/dashboards-common";
 import type { DashboardService } from "./service";
@@ -100,7 +101,7 @@ export function createRouter({
     updateDashboard: os.updateDashboard.handler(async ({ input }) => {
       const updated = await service.update({ input });
       if (!updated) {
-        throw new ORPCError("NOT_FOUND", { message: "Dashboard not found" });
+        throw notFound("Dashboard");
       }
       return updated;
     }),
@@ -108,7 +109,7 @@ export function createRouter({
     deleteDashboard: os.deleteDashboard.handler(async ({ input }) => {
       const success = await service.delete({ id: input.id });
       if (!success) {
-        throw new ORPCError("NOT_FOUND", { message: "Dashboard not found" });
+        throw notFound("Dashboard");
       }
       return { success };
     }),
@@ -154,7 +155,7 @@ export function createRouter({
           dashboardId: input.dashboardId,
         }));
       if (!success) {
-        throw new ORPCError("NOT_FOUND", { message: "Dashboard not found" });
+        throw notFound("Dashboard");
       }
       return { success };
     }),
@@ -174,7 +175,7 @@ export function createRouter({
         dashboardId: input.dashboardId,
       });
       if (!success) {
-        throw new ORPCError("NOT_FOUND", { message: "Dashboard not found" });
+        throw notFound("Dashboard");
       }
       return { success };
     }),

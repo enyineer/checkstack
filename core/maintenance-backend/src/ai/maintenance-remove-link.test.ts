@@ -1,6 +1,8 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createMaintenanceRemoveLinkTool } from "./maintenance-remove-link";
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { MaintenanceApi } from "@checkstack/maintenance-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -13,9 +15,7 @@ function fakeRpcClient({
 }: {
   removeLink: ReturnType<typeof mock>;
 }): RpcClient {
-  return {
-    forPlugin: () => ({ removeLink }),
-  } as unknown as RpcClient;
+  return createMockRpcClient([mockApi(MaintenanceApi, { removeLink })]);
 }
 
 describe("maintenance.removeLink tool", () => {

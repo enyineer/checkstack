@@ -1,6 +1,7 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createAutomationListServiceAccountsTool } from "./automation-service-accounts";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 /** A bindable application as the auth plugin's `getBindableApplications` returns it. */
 interface BindableApp {
@@ -26,7 +27,7 @@ interface BindableApp {
  * surfaces a regression to either as a failing test rather than a hidden trap.
  */
 function fakeAuthRpcClient({ apps }: { apps: BindableApp[] }): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       getBindableApplications: mock(() =>
         Promise.resolve(
@@ -49,7 +50,7 @@ function fakeAuthRpcClient({ apps }: { apps: BindableApp[] }): RpcClient {
         );
       }),
     }),
-  } as unknown as RpcClient;
+  });
 }
 
 function user({ accessRules }: { accessRules: string[] }): AuthUser {
@@ -140,13 +141,13 @@ describe("automation.listServiceAccounts tool", () => {
     const getApplications = mock(() =>
       Promise.reject(new Error("must not be called")),
     );
-    const rpcClient = {
+    const rpcClient = stubRpcClient({
       forPlugin: () => ({
         getBindableApplications,
         enrichApplicationPrincipal,
         getApplications,
       }),
-    } as unknown as RpcClient;
+    });
 
     await tool.execute({
       principal: user({ accessRules: ["*"] }),

@@ -7,11 +7,13 @@ import { situationRelay, withSystemSituationRelay } from "./signal-relay";
 const DOMAIN_SIGNAL = createSignal({
   pluginMetadata: { pluginId: "demo" },
   event: "changed",
+  scope: "plugin",
   payloadSchema: z.object({ systemId: z.string() }),
 });
 const OTHER_SIGNAL = createSignal({
   pluginMetadata: { pluginId: "demo" },
   event: "other",
+  scope: "plugin",
   payloadSchema: z.object({ systemId: z.string() }),
 });
 

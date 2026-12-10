@@ -1,6 +1,7 @@
 import {
   HealthCheckRegistry,
   Logger,
+  type WorkerRegistrar,
   type EmitHookFn,
   type CollectorRegistry,
   type SafeDatabase,
@@ -12,6 +13,7 @@ import {
   healthcheckPhaseHistogram,
   healthcheckDeferredCounter,
 } from "@checkstack/backend-api";
+import { healthCheckExecutorWorker } from "./jobs";
 import { runHealthCheckCollection } from "@checkstack/healthcheck-execution";
 import { QueueManager } from "@checkstack/queue-api";
 import {
@@ -246,7 +248,6 @@ export function encodeHealthCheckJobId(props: {
 /**
  * Worker group for health check execution (work-queue mode)
  */
-const WORKER_GROUP = "health-check-executor";
 
 /**
  * Schedule a health check for execution using recurring jobs
@@ -1925,7 +1926,7 @@ export async function setupHealthCheckWorker(props: {
   registry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
   logger: Logger;
-  queueManager: QueueManager;
+  registerWorker: WorkerRegistrar;
   signalService: SignalService;
   catalogClient: CatalogClient;
   notificationClient: NotificationClient;
@@ -1958,7 +1959,7 @@ export async function setupHealthCheckWorker(props: {
     registry,
     collectorRegistry,
     logger,
-    queueManager,
+    registerWorker,
     signalService,
     catalogClient,
     notificationClient,
@@ -1982,14 +1983,13 @@ export async function setupHealthCheckWorker(props: {
     logger.debug("🩺 Slow-check bulkhead + adaptive timeout enabled.");
   }
 
-  const queue =
-    queueManager.getQueue<HealthCheckJobPayload>(HEALTH_CHECK_QUEUE);
-
-  // Subscribe to health check queue in work-queue mode
-  await queue.consume(
-    async (job) => {
+  // The one consumer of the health-check queue (work-queue mode: one pod runs
+  // each job). Schedules are created per assignment by the reconciler.
+  registerWorker<HealthCheckJobPayload>({
+    ...healthCheckExecutorWorker,
+    handler: async (data) => {
       await executeHealthCheckJob({
-        payload: job.data,
+        payload: data,
         db,
         advisoryLock,
         registry,
@@ -2009,11 +2009,7 @@ export async function setupHealthCheckWorker(props: {
         ...(getOnlineSatelliteIds ? { getOnlineSatelliteIds } : {}),
       });
     },
-    {
-      consumerGroup: WORKER_GROUP,
-      maxRetries: 0, // Health checks should not retry on failure
-    },
-  );
+  });
 
   logger.debug("🎯 Health Check Worker subscribed to queue");
 }

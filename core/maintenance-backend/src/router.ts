@@ -9,6 +9,7 @@ import {
   Logger,
   resolveActor,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import type { EntityHandle } from "@checkstack/automation-backend";
 import type { SignalService } from "@checkstack/signal-common";
@@ -425,9 +426,7 @@ export function createRouter({
         // NOT_FOUND without driving an entity write.
         const exists = await service.getMaintenance(input.id);
         if (!exists) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Maintenance not found",
-          });
+          throw notFound("Maintenance");
         }
 
         // Newly ATTACHED systems need the same MANAGE the create.parent gate
@@ -462,9 +461,7 @@ export function createRouter({
           apply: async () => {
             const updated = await service.updateMaintenance(input);
             if (!updated) {
-              throw new ORPCError("NOT_FOUND", {
-                message: "Maintenance not found",
-              });
+              throw notFound("Maintenance");
             }
             result = updated;
             return toMaintenanceEntityState(result);
@@ -514,9 +511,7 @@ export function createRouter({
           // The maintenance must exist (the update FK-references it); guard for
           // the type and to fail loudly if it vanished mid-write.
           if (!maintenance) {
-            throw new ORPCError("NOT_FOUND", {
-              message: "Maintenance not found",
-            });
+            throw notFound("Maintenance");
           }
           return toMaintenanceEntityState(maintenance);
         },
@@ -594,7 +589,7 @@ export function createRouter({
         const existing = await service.getMaintenance(input.maintenanceId);
         const target = existing?.updates.find((u) => u.id === input.id);
         if (!target) {
-          throw new ORPCError("NOT_FOUND", { message: "Update not found" });
+          throw notFound("Update");
         }
         const userId =
           context.user && "id" in context.user ? context.user.id : undefined;
@@ -624,19 +619,17 @@ export function createRouter({
         apply: async () => {
           updateResult = await service.editUpdate(input);
           if (!updateResult) {
-            throw new ORPCError("NOT_FOUND", { message: "Update not found" });
+            throw notFound("Update");
           }
           maintenance = await service.getMaintenance(input.maintenanceId);
           if (!maintenance) {
-            throw new ORPCError("NOT_FOUND", {
-              message: "Maintenance not found",
-            });
+            throw notFound("Maintenance");
           }
           return toMaintenanceEntityState(maintenance);
         },
       });
       if (!updateResult || !maintenance) {
-        throw new ORPCError("NOT_FOUND", { message: "Update not found" });
+        throw notFound("Update");
       }
 
       await cache.invalidateForMutation({
@@ -673,9 +666,7 @@ export function createRouter({
           await service.deleteUpdate(input.id, input.maintenanceId);
           maintenance = await service.getMaintenance(input.maintenanceId);
           if (!maintenance) {
-            throw new ORPCError("NOT_FOUND", {
-              message: "Maintenance not found",
-            });
+            throw notFound("Maintenance");
           }
           return toMaintenanceEntityState(maintenance);
         },
@@ -708,9 +699,7 @@ export function createRouter({
           actor: resolveActor(context.user),
         });
         if (outcome.status !== "completed" || !outcome.maintenance) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Maintenance not found",
-          });
+          throw notFound("Maintenance");
         }
         return outcome.maintenance;
       },
@@ -808,7 +797,7 @@ export function createRouter({
     addLink: os.addLink.handler(async ({ input }) => {
       const maintenance = await service.getMaintenance(input.maintenanceId);
       if (!maintenance) {
-        throw new ORPCError("NOT_FOUND", { message: "Maintenance not found" });
+        throw notFound("Maintenance");
       }
       const link = await service.addLink(input);
       await cache.invalidateForMutation({
@@ -821,7 +810,7 @@ export function createRouter({
     updateLink: os.updateLink.handler(async ({ input }) => {
       const link = await service.updateLink(input);
       if (!link) {
-        throw new ORPCError("NOT_FOUND", { message: "Link not found" });
+        throw notFound("Link");
       }
       const maintenance = await service.getMaintenance(input.maintenanceId);
       if (maintenance) {

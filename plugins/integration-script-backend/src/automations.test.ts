@@ -20,7 +20,7 @@ import type {
   ShellScriptRunOptions,
   ShellScriptRunResult,
 } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
@@ -85,7 +85,7 @@ const ctxBase = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 // ─── Shell action ──────────────────────────────────────────────────────────

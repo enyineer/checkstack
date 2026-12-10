@@ -15,7 +15,7 @@ import { ANOMALY_HUB_SOURCE_ID, createAnomalyHubContributor } from "./system-hub
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { buildAnomalyGuidance } from "./ai/guidance";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend";
-import { setupBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
+import { createBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
 import { processCheckCompleted } from "./detector";
 import * as schema from "./schema";
 import { CatalogApi, SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
@@ -74,18 +74,17 @@ export const plugin = createBackendPlugin({
     // own init + afterPluginsReady runs.
 
     env.registerInit({
+      clients: { catalog: CatalogApi, healthCheck: HealthCheckApi, notification: NotificationApi },
       schema,
       deps: {
         db: coreServices.database,
         logger: coreServices.logger,
-        queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
-        rpcClient: coreServices.rpcClient,
         rpc: coreServices.rpc,
         signalService: coreServices.signalService,
         collectorRegistry: coreServices.collectorRegistry,
       },
-      init: async ({ db, logger, queueManager, cacheManager, rpc, signalService: rawSignalService, rpcClient, collectorRegistry }) => {
+      init: async ({ clients: { healthCheck: healthCheckClient, catalog: catalogClient, notification: notificationClient }, db, logger, cacheManager, rpc, signalService: rawSignalService, collectorRegistry }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(anomalyTourContribution);
         // How to investigate and tune anomaly detection (discover -> read -> update).
@@ -107,27 +106,25 @@ export const plugin = createBackendPlugin({
 
         const cache = cacheManager.getProvider();
         const typedDb = db as SafeDatabase<typeof schema>;
-        const healthCheckClient = rpcClient.forPlugin(HealthCheckApi);
-        const catalogClient = rpcClient.forPlugin(CatalogApi);
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
 
         // Created before the analyzer job so the drift evaluator can drop the
         // cached anomaly lists on every row write, the same way the inline
         // spike detector does.
         const cacheForRouter = createAnomalyRouterCache({ cacheManager, logger });
 
-        await setupBaselineAnalyzerJob({
-          db: typedDb,
-          cache,
-          logger,
-          queueManager,
-          healthCheckClient,
-          signalService,
-          catalogClient,
-          notificationClient,
-          collectorRegistry,
-          routerCache: cacheForRouter,
-        });
+        env.registerJob(
+          createBaselineAnalyzerJob({
+            db: typedDb,
+            cache,
+            logger,
+            healthCheckClient,
+            signalService,
+            catalogClient,
+            notificationClient,
+            collectorRegistry,
+            routerCache: cacheForRouter,
+          }),
+        );
 
         const service = new AnomalyService(typedDb);
 
@@ -175,15 +172,13 @@ export const plugin = createBackendPlugin({
         logger.debug("Anomaly Detection Backend initialized.");
         return { routerCache: cacheForRouter };
       },
-      afterPluginsReady: async ({ onHook, db, logger, cacheManager, rpcClient, collectorRegistry, signalService: rawSignalService, initResult }) => {
+      afterPluginsReady: async ({ clients: { catalog: catalogClient, notification: notificationClient }, onHook, db, logger, cacheManager, collectorRegistry, signalService: rawSignalService, initResult }) => {
         const { routerCache } = initResult;
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
 
         const signalService = notifyingSignals(rawSignalService);
         const cache = cacheManager.getProvider();
         const typedDb = db as SafeDatabase<typeof schema>;
-        const catalogClient = rpcClient.forPlugin(CatalogApi);
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
 
         // Register subscription specs against the platform. notification-
         // backend takes care of provisioning per-resource groups by joining

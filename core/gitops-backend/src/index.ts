@@ -25,7 +25,7 @@ import { createGitOpsRouter } from "./router";
 import { createSchemasHandler } from "./schemas-handler";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { buildGitopsGuidance } from "./ai/guidance";
-import { setupSyncWorker } from "./sync/sync-worker";
+import { createSyncWorker, scheduleExistingProviders } from "./sync/sync-worker";
 import { bindSyncEventListener } from "./sync/provenance-events";
 import { gitopsHooks } from "./hooks";
 import {
@@ -222,13 +222,10 @@ export default createBackendPlugin({
         };
 
         // Bootstrap sync worker
-        await setupSyncWorker({
-          db,
-          logger,
-          queueManager,
-          kindRegistry,
-          secretStore,
-        });
+        env.registerWorker(
+          createSyncWorker({ db, logger, kindRegistry, secretStore }),
+        );
+        await scheduleExistingProviders({ db, logger, queueManager });
       },
     });
   },

@@ -38,7 +38,7 @@ import { dryRunPlan, dryRunProblems } from "./dry-run";
  * automation editor render a connection picker for the `connectionId` field
  * (bridged to `listConnections` via the `"connectionOptions"` resolver).
  */
-const AI_CONNECTION_PROVIDER_ID = `${aiPluginMetadata.pluginId}.${OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID}`;
+const AI_CONNECTION_PROVIDER_ID = `${aiPluginMetadata.pluginId}.${OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID}` as const;
 
 // ─── Config ──────────────────────────────────────────────────────────────
 

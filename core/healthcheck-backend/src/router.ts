@@ -9,6 +9,7 @@ import {
   type CollectorRegistry,
   type ConfigService,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import {
   healthCheckContract,
@@ -601,9 +602,7 @@ export const createHealthCheckRouter = (opts: {
               })
             : await service.updateConfiguration(input.id, input.body);
         if (!config) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Configuration not found",
-          });
+          throw notFound("Configuration");
         }
         // Diff the REDACTED before/after so no secret value enters the log.
         const redactedAfter = service.redactConfiguration(config);

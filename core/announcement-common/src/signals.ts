@@ -9,6 +9,7 @@ import { pluginMetadata } from "./plugin-metadata";
 export const ANNOUNCEMENT_UPDATED = createSignal({
   pluginMetadata,
   event: "updated",
+  scope: "plugin",
   payloadSchema: z.object({
     announcementId: z.string(),
     action: z.enum(["created", "updated", "deleted", "reordered"]),

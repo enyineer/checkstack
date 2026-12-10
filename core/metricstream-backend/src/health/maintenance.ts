@@ -1,19 +1,24 @@
 /**
  * The `metricstream-maintenance` recurring jobs: silence detection (minutely),
- * minute->hourly rollup (hourly), and retention cleanup (daily). Single work
- * queue, one consumer group, stable recurring jobIds so every pod converges to
- * ONE schedule per job (cluster-once).
+ * minute->hourly rollup (hourly), and retention cleanup (daily). Their
+ * persisted names live in `../jobs.ts`.
  */
 
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
-import type { QueueManager } from "@checkstack/queue-api";
+import type {
+  JobDefinition,
+  Logger,
+  SafeDatabase,
+} from "@checkstack/backend-api";
 import { MetricStreamConfigSchema } from "@checkstack/metricstream-common";
 import * as schema from "../schema";
 import { metricStreams } from "../schema";
-import type { Storage } from "../storage";
 import type { ImportantEventRecorder } from "../events/recorder";
 import type { GetReferencedMetricNames } from "./metric-references";
-import { METRICSTREAM_MAINTENANCE_QUEUE } from "./constants";
+import {
+  cleanupMaintenanceJob,
+  rollupMaintenanceJob,
+  silenceMaintenanceJob,
+} from "../jobs";
 import {
   computeRetentionCutoffs,
   rollupStreamMinuteBuckets,
@@ -25,23 +30,6 @@ import {
 import { runSilenceDetection } from "./silence";
 
 type Db = SafeDatabase<typeof schema>;
-
-/** Which maintenance pass a job runs. */
-type MaintenanceJob = "silence" | "rollup" | "cleanup";
-
-interface MaintenancePayload {
-  job: MaintenanceJob;
-}
-
-const SILENCE_INTERVAL_SECONDS = 60;
-const ROLLUP_INTERVAL_SECONDS = 60 * 60;
-const CLEANUP_INTERVAL_SECONDS = 24 * 60 * 60;
-
-/** Handle returned by {@link registerMaintenance}. */
-export interface MaintenanceHandle {
-  /** Stop the maintenance scheduler (test cleanup / shutdown). */
-  stop(): Promise<void>;
-}
 
 /** Load every stream with its (defaulted) storage policy. */
 async function loadStreamPolicies(db: Db) {
@@ -137,92 +125,34 @@ export async function runCleanupPass({
 }
 
 /**
- * Register the metricstream maintenance consumer and schedule the three
- * recurring passes. Fire-and-forget scheduling: a transient queue hiccup can
- * never fail plugin init. Idempotent - `scheduleRecurring` with a stable jobId
- * updates in place, so every pod converges to one schedule per job.
+ * The metricstream maintenance jobs, for `env.registerJob`.
  *
  * `recorder` is OPTIONAL: when provided, silence events fire the
  * METRICSTREAM_IMPORTANT_EVENT signal for live viewers; when absent, they are
- * inserted directly (the timeline still updates on the next poll). Wire
- * `recorder` in `index.ts` to enable the live signal.
+ * inserted directly (the timeline still updates on the next poll).
  */
-export function registerMaintenance({
-  queueManager,
+export function createMaintenanceJobs({
   db,
-  logger,
   getReferencedMetricNames,
   recorder,
 }: {
-  queueManager: QueueManager;
   db: Db;
-  storage: Storage;
-  logger: Logger;
   getReferencedMetricNames: GetReferencedMetricNames;
   recorder?: ImportantEventRecorder;
-}): MaintenanceHandle {
-  const queue = queueManager.getQueue<MaintenancePayload>(
-    METRICSTREAM_MAINTENANCE_QUEUE,
-  );
-
-  void (async () => {
-    try {
-      await queue.consume(
-        async (job) => {
-          switch (job.data.job) {
-            case "silence": {
-              await runSilenceDetection({ db, recorder, logger });
-              break;
-            }
-            case "rollup": {
-              await runRollupPass({ db, logger });
-              break;
-            }
-            case "cleanup": {
-              await runCleanupPass({ db, logger, getReferencedMetricNames });
-              break;
-            }
-          }
-        },
-        { consumerGroup: "metricstream-maintenance-worker" },
-      );
-
-      await queue.scheduleRecurring(
-        { job: "silence" },
-        {
-          jobId: "metricstream-silence-minutely",
-          intervalSeconds: SILENCE_INTERVAL_SECONDS,
-        },
-      );
-      await queue.scheduleRecurring(
-        { job: "rollup" },
-        {
-          jobId: "metricstream-rollup-hourly",
-          intervalSeconds: ROLLUP_INTERVAL_SECONDS,
-        },
-      );
-      await queue.scheduleRecurring(
-        { job: "cleanup" },
-        {
-          jobId: "metricstream-cleanup-daily",
-          intervalSeconds: CLEANUP_INTERVAL_SECONDS,
-        },
-      );
-
-      logger.debug(
-        "metricstream maintenance jobs scheduled (silence 60s, rollup 1h, cleanup 24h)",
-      );
-    } catch (error) {
-      logger.error(
-        `metricstream: failed to schedule maintenance jobs: ${String(error)}`,
-      );
-    }
-  })();
-
-  return {
-    async stop() {
-      // The recurring jobs live on the shared queue and are idempotent; there is
-      // no per-pod teardown to perform. Present for the index.ts cleanup seam.
+}): JobDefinition[] {
+  return [
+    {
+      ...silenceMaintenanceJob,
+      run: ({ logger }) => runSilenceDetection({ db, recorder, logger }),
     },
-  };
+    {
+      ...rollupMaintenanceJob,
+      run: ({ logger }) => runRollupPass({ db, logger }),
+    },
+    {
+      ...cleanupMaintenanceJob,
+      run: ({ logger }) =>
+        runCleanupPass({ db, logger, getReferencedMetricNames }),
+    },
+  ];
 }

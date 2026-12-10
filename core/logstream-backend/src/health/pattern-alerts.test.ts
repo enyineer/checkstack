@@ -6,6 +6,7 @@ import {
 } from "@checkstack/logstream-common";
 import { createPatternAlertCounter } from "./pattern-alerts";
 import { PatternOccurrenceCollector } from "./pattern-occurrence-collector";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const alert = (id: string, patternId: string, streamId = "st1") => ({
   id,
@@ -23,9 +24,9 @@ const alert = (id: string, patternId: string, streamId = "st1") => ({
 
 /** A platform client whose health-check `getConfigurations` returns `configurations`. */
 function clientWith(configurations: unknown[]): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({ getConfigurations: async () => ({ configurations }) }),
-  } as unknown as RpcClient;
+  });
 }
 
 describe("createPatternAlertCounter", () => {

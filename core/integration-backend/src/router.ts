@@ -3,6 +3,7 @@ import {
   type Logger,
   type SafeDatabase,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { maskSecrets } from "@checkstack/secrets-common";
@@ -112,9 +113,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
       const provider = providerRegistry.getProvider(providerId);
       if (!provider) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Provider not found: ${providerId}`,
-        });
+        throw notFound("Provider", { id: providerId });
       }
 
       if (!provider.config) {
@@ -148,9 +147,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
       const connection = await connectionStore.getConnection(connectionId);
 
       if (!connection) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Connection not found: ${connectionId}`,
-        });
+        throw notFound("Connection", { id: connectionId });
       }
 
       return connection;
@@ -161,9 +158,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
       const provider = providerRegistry.getProvider(providerId);
       if (!provider) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Provider not found: ${providerId}`,
-        });
+        throw notFound("Provider", { id: providerId });
       }
 
       if (!provider.config) {
@@ -223,9 +218,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
         const existing =
           await connectionStore.getConnectionWithCredentials(connectionId);
         if (!existing) {
-          throw new ORPCError("NOT_FOUND", {
-            message: `Connection not found: ${connectionId}`,
-          });
+          throw notFound("Connection", { id: connectionId });
         }
         const provider = providerRegistry.getProvider(existing.providerId);
         if (provider?.config) {
@@ -261,7 +254,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
         };
       } catch (error) {
         if (error instanceof ConnectionNotFoundError) {
-          throw new ORPCError("NOT_FOUND", { message: error.message });
+          throw notFound("Connection", { message: error.message });
         }
         throw error;
       }
@@ -272,9 +265,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
       const deleted = await connectionStore.deleteConnection(connectionId);
 
       if (!deleted) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Connection not found: ${connectionId}`,
-        });
+        throw notFound("Connection", { id: connectionId });
       }
 
       return { success: true };
@@ -368,9 +359,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
     const provider = providerRegistry.getProvider(providerId);
     if (!provider) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Provider not found: ${providerId}`,
-      });
+      throw notFound("Provider", { id: providerId });
     }
     if (!provider.getConnectionOptions) {
       throw new ORPCError("BAD_REQUEST", {

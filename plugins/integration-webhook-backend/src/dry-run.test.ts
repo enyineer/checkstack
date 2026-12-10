@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import { createWebhookSendAction } from "./automations";
 
@@ -22,7 +22,7 @@ const ctx = {
   getService: async <T>(): Promise<T> => {
     throw new Error("unused");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
   consumedArtifacts: {},
 };
 

@@ -10,8 +10,7 @@ import {
   readScopeSql,
   type SafeDatabase,
   type RpcClient,
-  type Logger,
-} from "@checkstack/backend-api";
+  type Logger, notFound } from "@checkstack/backend-api";
 import {
   StatusPageVisibilitySchema,
   StatusPageThemeSchema,
@@ -190,7 +189,7 @@ export class StatusPageService {
       .from(statusPages)
       .where(eq(statusPages.id, id))
       .limit(1);
-    if (!row) throw new ORPCError("NOT_FOUND", { message: "Status page not found." });
+    if (!row) throw notFound("Status page", { message: "Status page not found." });
     return row;
   }
 

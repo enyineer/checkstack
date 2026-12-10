@@ -77,7 +77,6 @@ import {
   createTeamsTriageScope,
   createTriageSystemDirectory,
 } from "./triage-scope";
-import { authHooks } from "@checkstack/auth-backend";
 import {
   type InferClient,
   extractErrorMessage } from "@checkstack/common";
@@ -167,6 +166,7 @@ export default createBackendPlugin({
     );
 
     env.registerInit({
+      clients: { auth: AuthApi, gitOps: GitOpsApi, notification: NotificationApi },
       schema,
       deps: {
         rpc: coreServices.rpc,
@@ -176,7 +176,7 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
       },
       // Phase 2: Register router only - no RPC calls to other plugins
-      init: async ({
+      init: async ({ clients: { notification: notificationClient, auth: authClient, gitOps: gitOpsClient },
         database,
         rpc,
         rpcClient,
@@ -546,9 +546,6 @@ export default createBackendPlugin({
 
 
         // Get notification client for group management and sending notifications
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
-        const authClient = rpcClient.forPlugin(AuthApi);
-        const gitOpsClient = rpcClient.forPlugin(GitOpsApi);
 
         // Triage (Home): the "My teams" scope and the system directory
         // (names, links, owner teams, readable-system count). Triage is a
@@ -746,9 +743,8 @@ export default createBackendPlugin({
         return { systemEntity, groupEntity };
       },
       // Phase 3: Safe to make RPC calls after all plugins are ready
-      afterPluginsReady: async ({
+      afterPluginsReady: async ({ clients: { notification: notificationClient },
         database,
-        rpcClient,
         logger,
         emitHook,
         onHook,
@@ -774,7 +770,6 @@ export default createBackendPlugin({
           signalService,
           logger,
         });
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
 
         // Catalog owns the platform's "system" and "group" notification
         // target types. Register both target types, then push the
@@ -822,15 +817,13 @@ export default createBackendPlugin({
         });
 
         // Subscribe to user deletion to clean up user contacts
-        onHook(
-          authHooks.userDeleted,
+        env.onUserDeleted(
           async ({ userId }) => {
             logger.debug(`Cleaning up contacts for deleted user: ${userId}`);
             const userCleanupService = new EntityService(typedDb);
             await userCleanupService.deleteContactsByUserId(userId);
             logger.debug(`Cleaned up contacts for user: ${userId}`);
           },
-          { mode: "work-queue", workerGroup: "user-cleanup" },
         );
       },
     });

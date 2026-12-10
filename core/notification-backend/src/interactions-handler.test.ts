@@ -17,6 +17,7 @@ import {
 } from "./interactions-handler";
 import { createMemoryInteractionStore } from "./test-doubles";
 import type { StrategyService } from "./strategy-service";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const QID = "notification-fake.fake";
 const NOW = new Date("2026-03-01T10:00:00Z");
@@ -98,7 +99,7 @@ function setup({
     strategyService,
     interactions,
     acknowledgeActions,
-    rpcClientAsUser: async (userId) => ({ actingAs: userId }) as unknown as RpcClient,
+    rpcClientAsUser: async (userId) => stubRpcClient({ forPlugin: () => ({}), actingAs: userId }),
     logger,
     getBaseUrl: () => "https://cs.example.com/",
     now: () => NOW,

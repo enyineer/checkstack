@@ -10,8 +10,7 @@ import {
   withTestDb,
   isIntegrationEnabled,
   createMockLogger,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
+  type TestDb, stubRpcClient } from "@checkstack/test-utils-backend";
 import { telemetryResourceTypes } from "@checkstack/telemetry-common";
 import * as schema from "./schema";
 import { telemetrySources } from "./schema";
@@ -88,7 +87,7 @@ function recordingAuth(relations: Record<string, Relations>) {
       void calls.setObjectPublic.push({ objectId, isPublic }),
   };
   // Structural test fake: RpcClient.forPlugin always yields this auth client.
-  const rpcClient = { forPlugin: () => client } as unknown as RpcClient;
+  const rpcClient = stubRpcClient({ forPlugin: () => client });
   return { rpcClient, calls };
 }
 

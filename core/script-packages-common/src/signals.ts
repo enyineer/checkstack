@@ -10,6 +10,7 @@ import { pluginMetadata } from "./plugin-metadata";
 export const SCRIPT_PACKAGES_CHANGED_SIGNAL = createSignal({
   pluginMetadata,
   event: "script_packages_changed",
+  scope: "plugin",
   payloadSchema: z.object({
     lockfileHash: z.string().nullable(),
   }),
@@ -23,6 +24,7 @@ export const SCRIPT_PACKAGES_CHANGED_SIGNAL = createSignal({
 export const SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL = createSignal({
   pluginMetadata,
   event: "script_packages_audit_completed",
+  scope: "plugin",
   payloadSchema: z.object({
     lockfileHash: z.string().nullable(),
     total: z.number().int().nonnegative(),

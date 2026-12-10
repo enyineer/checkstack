@@ -50,6 +50,16 @@ export const coreHooks = {
   }>("core.config.updated"),
 
   /**
+   * Emitted when a user is deleted. Subscribe with `env.onUserDeleted`, which
+   * runs your cleanup once per cluster inside a transaction on your own
+   * schema. The id is the pre-1.0 `auth.user.deleted`, kept byte-identical so
+   * queued deliveries survive an upgrade.
+   */
+  userDeleted: createHook<{
+    userId: string;
+  }>("auth.user.deleted"),
+
+  /**
    * Emitted when a plugin completes initialization (Phase 2)
    */
   pluginInitialized: createHook<{

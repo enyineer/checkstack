@@ -499,3 +499,7 @@ this.registry.registerFactory(coreServices.rpcClient, async (pluginId) => {
 - **Service authentication** is automatic
 
 For questions or issues, refer to the [oRPC documentation](https://orpc.unnoq.com/) or check existing plugin implementations.
+
+## Declaring clients on `registerInit`
+
+Prefer `registerInit({ clients: { x: XApi } })` over calling `rpcClient.forPlugin(XApi)` inside `init`. See [Plugins](/checkstack/developer-guide/backend/plugins/) for the full pattern, including `optional(...)` clients.

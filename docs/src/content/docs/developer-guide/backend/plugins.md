@@ -1378,3 +1378,35 @@ Quick checklist before your first release:
 - [Extension Points](/checkstack/developer-guide/frontend/extension-points/)
 - [Versioned Configurations](/checkstack/developer-guide/backend/versioned-configs/)
 
+## Typed clients for other plugins
+
+Declare the plugins you call under `clients` instead of calling `rpcClient.forPlugin` in the init body. Each entry is a typed client definition; an `optional(...)` entry resolves to `undefined` when that plugin is not installed, and a required entry of a missing plugin fails the boot with a clear message.
+
+```ts
+import { optional } from "@checkstack/backend-api";
+
+env.registerInit({
+  clients: { auth: AuthApi, notification: optional(NotificationApi) },
+  deps: { logger: coreServices.logger },
+  init: async ({ clients: { auth, notification }, logger }) => {
+    const roles = await auth.getRoles();
+    await notification?.sendTransactional({ /* ... */ });
+  },
+});
+```
+
+A client declaration is a soft ordering hint: the called plugin initialises first unless that would close a dependency cycle, in which case the edge is dropped. `rpcClient.forPlugin` remains for code that receives the client as an argument (AI tool handlers, per-user clients).
+
+## Cleaning up when a user is deleted
+
+```ts
+env.onUserDeleted(async ({ userId, tx }) => {
+  await tx.delete(schema.preferences).where(eq(schema.preferences.userId, userId));
+});
+```
+
+The handler runs from the deletion work queue with a transaction on the plugin's own schema, and a failure is retried. Pass `{ workerGroup }` as the second argument only to keep the name of a subscription that predates the default `user-cleanup`.
+
+## Not found errors
+
+Throw `notFound("Incident", { id })` (message `Incident <id> not found`) instead of building an `ORPCError("NOT_FOUND")`. `orThrow(value, "Incident", { id })` returns the value or throws the same error. Pass `{ message }` for custom text.

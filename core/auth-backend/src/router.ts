@@ -7,6 +7,8 @@ import {
   type ConfigService,
   toJsonSchema,
   implementContract,
+  coreHooks,
+  notFound,
 } from "@checkstack/backend-api";
 import {
   authContract,
@@ -603,7 +605,7 @@ export const createAuthRouter = (
     });
 
     // Emit hook for cross-plugin cleanup (notifications, theme preferences, etc.)
-    await context.emitHook(authHooks.userDeleted, { userId: id });
+    await context.emitHook(coreHooks.userDeleted, { userId: id });
   });
 
   const getRoles = os.getRoles.handler(async () => {
@@ -723,7 +725,7 @@ export const createAuthRouter = (
   }): Promise<void> => {
     const record = await roleRepository.getRole({ roleId: id });
     if (!record) {
-      throw new ORPCError("NOT_FOUND", { message: `Role ${id} not found` });
+      throw notFound("Role", { id: id });
     }
     const kind = roleKindOf({ roleId: id });
     if (kind === "preset") {
@@ -859,9 +861,7 @@ export const createAuthRouter = (
       .where(eq(schema.role.id, id));
 
     if (existingRole.length === 0) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Role ${id} not found`,
-      });
+      throw notFound("Role", { id: id });
     }
 
     if (existingRole[0].isSystem) {
@@ -974,9 +974,7 @@ export const createAuthRouter = (
     const strategy = strategyRegistry.getStrategies().find((s) => s.id === id);
 
     if (!strategy) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Strategy ${id} not found`,
-      });
+      throw notFound("Strategy", { id: id });
     }
 
     // Save strategy configuration (if provided)
@@ -1194,9 +1192,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (users.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: "User not found",
-        });
+        throw notFound("User");
       }
 
       // Check if user has a credential account
@@ -1773,7 +1769,7 @@ export const createAuthRouter = (
       });
 
       context.logger.info(
-        `[auth-backend] Admin created credential user: ${email}`,
+        `Admin created credential user: ${email}`,
       );
 
       return { userId };
@@ -1876,7 +1872,7 @@ export const createAuthRouter = (
       });
 
       context.logger.info(
-        `[auth-backend] Created application: ${name} (${id})`,
+        `Created application: ${name} (${id})`,
       );
 
       return {
@@ -1905,9 +1901,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (existing.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Application ${id} not found`,
-        });
+        throw notFound("Application", { id: id });
       }
 
       // Delegation guard: a non-`*` application manager may only modify an
@@ -1980,9 +1974,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (existing.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Application ${id} not found`,
-        });
+        throw notFound("Application", { id: id });
       }
 
       // Cascade delete is handled by FK constraint on applicationRole
@@ -1991,7 +1983,7 @@ export const createAuthRouter = (
         .delete(schema.application)
         .where(eq(schema.application.id, id));
 
-      context.logger.info(`[auth-backend] Deleted application: ${id}`);
+      context.logger.info(`Deleted application: ${id}`);
     },
   );
 
@@ -2005,9 +1997,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (existing.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Application ${id} not found`,
-        });
+        throw notFound("Application", { id: id });
       }
 
       // Delegation guard: re-keying an application hands its full authority
@@ -2026,7 +2016,7 @@ export const createAuthRouter = (
         .where(eq(schema.application.id, id));
 
       context.logger.info(
-        `[auth-backend] Regenerated secret for application: ${id}`,
+        `Regenerated secret for application: ${id}`,
       );
 
       return { secret: `ck_${id}_${secret}` };
@@ -2307,7 +2297,7 @@ export const createAuthRouter = (
       createdAt: now,
       updatedAt: now,
     });
-    context.logger.info(`[auth-backend] Created team: ${input.name}`);
+    context.logger.info(`Created team: ${input.name}`);
     return { id };
   });
 
@@ -2333,7 +2323,7 @@ export const createAuthRouter = (
       .update(schema.team)
       .set(updates)
       .where(eq(schema.team.id, id));
-    context.logger.info(`[auth-backend] Updated team: ${id}`);
+    context.logger.info(`Updated team: ${id}`);
   });
 
   const deleteTeam = os.deleteTeam.handler(async ({ input: { id }, context }) => {
@@ -2363,7 +2353,7 @@ export const createAuthRouter = (
         );
       await tx.delete(schema.team).where(eq(schema.team.id, id));
     });
-    context.logger.info(`[auth-backend] Deleted team: ${id}`);
+    context.logger.info(`Deleted team: ${id}`);
   });
 
   const addUserToTeam = os.addUserToTeam.handler(async ({ input, context }) => {
@@ -3306,9 +3296,7 @@ export const createAuthRouter = (
         .find((s) => s.id === strategyId);
 
       if (!strategy) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `No strategy found for plugin ${callerPluginId} (inferred strategy ID: ${strategyId})`,
-        });
+        throw notFound("Strategy", { message: `No strategy found for plugin ${callerPluginId} (inferred strategy ID: ${strategyId})` });
       }
 
       // Load full (non-redacted) config from ConfigService
@@ -3316,9 +3304,7 @@ export const createAuthRouter = (
       const config = await configService.get({ id: strategy.id, config: authStrategyConfig({ strategy }) });
 
       if (!config) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Configuration not found for strategy ${strategyId}`,
-        });
+        throw notFound("Configuration", { message: `Configuration not found for strategy ${strategyId}` });
       }
 
       // The admin's enable toggle: strategies MUST refuse to mint sessions

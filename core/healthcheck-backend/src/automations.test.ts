@@ -4,7 +4,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   assignmentArtifactType,
@@ -29,7 +29,7 @@ const ctxBase = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 describe("healthcheck triggers", () => {

@@ -8,6 +8,7 @@ import {
   createNotifySystemSubscribersTool,
   createNotifySystemGroupSubscribersTool,
 } from "./notify-subscribers";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "application",
@@ -19,9 +20,9 @@ const principal: AuthUser = {
 
 function makeRpcClient() {
   const notifyMock = mock(async (_input: unknown) => ({ notifiedCount: 3 }));
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: () => ({ notifyForSubscription: notifyMock }),
-  } as unknown as RpcClient;
+  });
   return { rpcClient, notifyMock };
 }
 

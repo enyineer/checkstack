@@ -24,8 +24,7 @@ import {
   createMockLogger,
   createMockQueueManager,
   createMockDb,
-  createMockSignalService,
-} from "@checkstack/test-utils-backend";
+  createMockSignalService, createWorkerRegistrar } from "@checkstack/test-utils-backend";
 import {
   type HealthCheckRegistry,
   Versioned,
@@ -196,7 +195,10 @@ describe("Queue-Based Health Check Executor", () => {
             typeof setupHealthCheckWorker
           >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService: createMockSignalService(),
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
@@ -300,7 +302,10 @@ describe("Queue-Based Health Check Executor", () => {
             typeof setupHealthCheckWorker
           >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService: mockSignalService,
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
@@ -418,7 +423,10 @@ describe("Queue-Based Health Check Executor", () => {
             typeof setupHealthCheckWorker
           >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService: mockSignalService,
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
@@ -707,7 +715,10 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService: mockSignalService,
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
@@ -916,7 +927,10 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService: mockSignalService,
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
@@ -1113,7 +1127,10 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService: mockSignalService,
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
@@ -1522,7 +1539,10 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["collectorRegistry"],
         logger: mockLogger,
+        registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
         queueManager: mockQueueManager,
+      }),
         signalService,
         catalogClient: mockCatalogClient as unknown as Parameters<
           typeof setupHealthCheckWorker
@@ -1729,7 +1749,10 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
         typeof setupHealthCheckWorker
       >[0]["collectorRegistry"],
       logger: mockLogger,
-      queueManager: mockQueueManager,
+      registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
+        queueManager: mockQueueManager,
+      }),
       signalService: mockSignalService,
       catalogClient: mockCatalogClient as unknown as Parameters<
         typeof setupHealthCheckWorker
@@ -1936,7 +1959,10 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
         typeof setupHealthCheckWorker
       >[0]["collectorRegistry"],
       logger: mockLogger,
-      queueManager: mockQueueManager,
+      registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
+        queueManager: mockQueueManager,
+      }),
       signalService: mockSignalService,
       catalogClient: mockCatalogClient as unknown as Parameters<
         typeof setupHealthCheckWorker

@@ -8,19 +8,20 @@
  */
 import { ORPCError } from "@orpc/server";
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import type { SafeDatabase, Logger, RpcClient } from "@checkstack/backend-api";
+import type { SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { InferClient } from "@checkstack/common";
 import {
   readScopeOf,
   readScopeSql,
   resolveActor,
   type RpcContext,
   implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import { AuthApi, isApplicationBindable } from "@checkstack/auth-common";
 import type { SignalService } from "@checkstack/signal-common";
 import { extractErrorMessage } from "@checkstack/common";
 import {
-  AUTOMATION_DEFINITION_CHANGED,
   AUTOMATION_RUN_COMPLETED,
   automationContract,
   type Automation,
@@ -88,7 +89,7 @@ interface RouterDeps {
    * application's live access rules for the bind-authority check below. This
    * is an S2S read of the app's rules, not an automation action.
    */
-  rpcClient: RpcClient;
+  authClient: InferClient<typeof AuthApi>;
 }
 
 /**
@@ -210,9 +211,9 @@ export function createAutomationRouter(deps: RouterDeps) {
       context.user && "accessRules" in context.user
         ? (context.user.accessRules ?? [])
         : [];
-    const enriched = await deps.rpcClient
-      .forPlugin(AuthApi)
-      .enrichApplicationPrincipal({ applicationId: runAs });
+    const enriched = await deps.authClient.enrichApplicationPrincipal({
+      applicationId: runAs,
+    });
     if (!enriched) {
       // Re-checking an automation's EXISTING account that has since been
       // deleted confers no authority (its runs fail anyway), so editing the
@@ -253,7 +254,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       )
       .limit(1);
     if (!runRow) {
-      throw new ORPCError("NOT_FOUND", { message: `Run ${runId} not found` });
+      throw notFound("Run", { id: runId });
     }
     const [stepRows, artifactRows] = await Promise.all([
       db
@@ -321,7 +322,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         )
         .limit(1);
       if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: `Run ${runId} not found` });
+        throw notFound("Run", { id: runId });
       }
       return { payload: row.triggerPayload, source: "run", eventAt: row.startedAt };
     }
@@ -406,9 +407,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     getAutomation: os.getAutomation.handler(async ({ input }) => {
       const automation = await automationStore.getById(input.id);
       if (!automation) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.id} not found`,
-        });
+        throw notFound("Automation", { id: input.id });
       }
       return automation;
     }),
@@ -437,10 +436,6 @@ export function createAutomationRouter(deps: RouterDeps) {
         }
         throw error;
       }
-      await signalService.broadcast(AUTOMATION_DEFINITION_CHANGED, {
-        action: "created",
-        automationId: created.id,
-      });
       logger.info(`Created automation "${created.name}" (${created.id})`);
       return created;
     }),
@@ -448,9 +443,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     updateAutomation: os.updateAutomation.handler(async ({ input, context }) => {
       const existing = await automationStore.getById(input.id);
       if (!existing) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.id} not found`,
-        });
+        throw notFound("Automation", { id: input.id });
       }
       // Bind authority: an explicit runAs is always checked; a definition
       // change re-checks the EXISTING runAs so a caller who could not bind
@@ -489,25 +482,15 @@ export function createAutomationRouter(deps: RouterDeps) {
         }
         throw error;
       }
-      await signalService.broadcast(AUTOMATION_DEFINITION_CHANGED, {
-        action: "updated",
-        automationId: updated.id,
-      });
       return updated;
     }),
 
     deleteAutomation: os.deleteAutomation.handler(async ({ input }) => {
       const existing = await automationStore.getById(input.id);
       if (!existing) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.id} not found`,
-        });
+        throw notFound("Automation", { id: input.id });
       }
       await automationStore.delete(input.id);
-      await signalService.broadcast(AUTOMATION_DEFINITION_CHANGED, {
-        action: "deleted",
-        automationId: input.id,
-      });
       logger.info(`Deleted automation ${input.id}`);
       return { success: true };
     }),
@@ -515,15 +498,9 @@ export function createAutomationRouter(deps: RouterDeps) {
     toggleAutomation: os.toggleAutomation.handler(async ({ input }) => {
       const existing = await automationStore.getById(input.id);
       if (!existing) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.id} not found`,
-        });
+        throw notFound("Automation", { id: input.id });
       }
       const updated = await automationStore.toggle(input.id, input.enabled);
-      await signalService.broadcast(AUTOMATION_DEFINITION_CHANGED, {
-        action: "updated",
-        automationId: input.id,
-      });
       return updated;
     }),
 
@@ -549,9 +526,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     manualRun: os.manualRun.handler(async ({ input, context }) => {
       const automation = await automationStore.getById(input.automationId);
       if (!automation) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.automationId} not found`,
-        });
+        throw notFound("Automation", { id: input.automationId });
       }
 
       const triggers = automation.definition.triggers;
@@ -723,9 +698,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         .limit(1);
       const run = runRow[0];
       if (!run) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Run ${input.id} not found`,
-        });
+        throw notFound("Run", { id: input.id });
       }
 
       const [stepRows, artifactRows] = await Promise.all([
@@ -763,9 +736,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         .limit(1);
       const run = runRow[0];
       if (!run) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Run ${input.id} not found`,
-        });
+        throw notFound("Run", { id: input.id });
       }
 
       // Idempotent: a run already in a terminal state is a no-op.
@@ -892,9 +863,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           .where(eq(schema.automationMigrationFailures.id, input.id))
           .returning({ id: schema.automationMigrationFailures.id });
         if (result.length === 0) {
-          throw new ORPCError("NOT_FOUND", {
-            message: `Migration failure ${input.id} not found`,
-          });
+          throw notFound("Migration failure", { id: input.id });
         }
         logger.info(`Acknowledged migration failure ${input.id}`);
         return { success: true };
@@ -932,9 +901,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         .limit(1);
       const run = runRow[0];
       if (!run) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Run ${input.runId} not found`,
-        });
+        throw notFound("Run", { id: input.runId });
       }
 
       const [artifactRows, runState] = await Promise.all([
@@ -970,9 +937,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         loadRunWithSteps({ runId: input.runId, automationId: input.automationId }),
       ]);
       if (!automation) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.automationId} not found`,
-        });
+        throw notFound("Automation", { id: input.automationId });
       }
       return explainRun({
         run: loaded.run,
@@ -987,9 +952,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     checkEvent: os.checkEvent.handler(async ({ input }) => {
       const automation = await automationStore.getById(input.automationId);
       if (!automation) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.automationId} not found`,
-        });
+        throw notFound("Automation", { id: input.automationId });
       }
       const picked = await pickEventPayload({
         automation,
@@ -1011,9 +974,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     getExampleScope: os.getExampleScope.handler(async ({ input }) => {
       const automation = await automationStore.getById(input.automationId);
       if (!automation) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.automationId} not found`,
-        });
+        throw notFound("Automation", { id: input.automationId });
       }
       const [lastRun] = await db
         .select()
@@ -1053,9 +1014,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     testStep: os.testStep.handler(async ({ input }) => {
       const automation = await automationStore.getById(input.automationId);
       if (!automation) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.automationId} not found`,
-        });
+        throw notFound("Automation", { id: input.automationId });
       }
       return runStepTest({
         deps: dispatchDeps,

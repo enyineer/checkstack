@@ -5,6 +5,8 @@ import type {
   IncidentWithSystems,
 } from "@checkstack/incident-common";
 import { createIncidentCreateTool } from "./incident-create";
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { IncidentApi } from "@checkstack/incident-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -24,9 +26,7 @@ function fakeRpcClient({
 }: {
   createIncident: ReturnType<typeof mock>;
 }): RpcClient {
-  return {
-    forPlugin: () => ({ createIncident }),
-  } as unknown as RpcClient;
+  return createMockRpcClient([mockApi(IncidentApi, { createIncident })]);
 }
 
 describe("incident.create tool", () => {

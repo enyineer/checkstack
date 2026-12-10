@@ -106,6 +106,7 @@ export default createBackendPlugin({
     }));
 
     env.registerInit({
+      clients: { auth: AuthApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -176,7 +177,7 @@ dashboardRegistration.linksChanged();
           cacheManager,
           pluginId: pluginMetadata.pluginId,
           onError: (op, error) =>
-            logger.warn(`[dashboards] cache ${op} failed: ${String(error)}`),
+            logger.warn(`cache ${op} failed: ${String(error)}`),
         });
         const accessResolver = createSystemAccessResolver(rpcClient);
         const wallView: TriageWallViewProvider = createDashboardWallView({
@@ -221,7 +222,7 @@ dashboardRegistration.linksChanged();
           rpcClient,
           onReaderError: ({ dataSourceId, error }) =>
             logger.warn(
-              `[dashboards] wall snapshot reader ${dataSourceId} failed: ${String(error)}`,
+              `wall snapshot reader ${dataSourceId} failed: ${String(error)}`,
             ),
         });
         // The `dashboard` view of triage's wall links, bound to this
@@ -263,10 +264,9 @@ dashboardRegistration.linksChanged();
 
         logger.debug("✅ Dashboards backend initialized.");
       },
-      afterPluginsReady: async ({
+      afterPluginsReady: async ({ clients,
         database,
         logger,
-        rpcClient,
       }) => {
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
@@ -280,7 +280,7 @@ dashboardRegistration.linksChanged();
         // Viewer: dashboards that listed it follow. Idempotent on every boot; a
         // failed read is retried on the next boot, never fatal.
         try {
-          const replaced = await rpcClient.forPlugin(AuthApi).getReplacedRoles();
+          const replaced = await clients.auth.getReplacedRoles();
           for (const { fromRoleId, toRoleId } of replaced) {
             const rewritten = await service.replaceVisibleRole({
               fromRoleId,
@@ -288,13 +288,13 @@ dashboardRegistration.linksChanged();
             });
             if (rewritten > 0) {
               logger.info(
-                `[dashboards] Pointed ${rewritten} dashboard(s) from role "${fromRoleId}" to "${toRoleId}".`,
+                `Pointed ${rewritten} dashboard(s) from role "${fromRoleId}" to "${toRoleId}".`,
               );
             }
           }
         } catch (error) {
           logger.warn(
-            `[dashboards] Could not read replaced roles: ${extractErrorMessage(error)}`,
+            `Could not read replaced roles: ${extractErrorMessage(error)}`,
           );
         }
         // A deleted system takes its dashboards with it. `work-queue` delivery

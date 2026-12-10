@@ -7,7 +7,6 @@ import {
 import { extractErrorMessage } from "@checkstack/common";
 import { createCachedScope } from "@checkstack/cache-utils";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
-import { authHooks } from "@checkstack/auth-backend";
 import { createTriageAcknowledgeAction } from "./acknowledge-action";
 import { AuthApi } from "@checkstack/auth-common";
 import {
@@ -40,16 +39,11 @@ import { createSystemAccessResolver } from "./gate";
 import { createTriageRouter } from "./router";
 import { buildTriageGuidance } from "./guidance";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { stateSweepJob } from "./jobs";
 import { triageTourContribution } from "@checkstack/triage-common";
 
 /** One `TRIAGE_ISSUES_CHANGED` per second at most, per pod. */
 const SIGNAL_DEBOUNCE_MS = 1000;
-
-/** Recurring housekeeping of expired / stale shared state. */
-const SWEEP_QUEUE = "triage-state-sweep";
-const SWEEP_JOB_ID = "triage-state-sweep";
-const SWEEP_WORKER_GROUP = "triage-state-sweep-worker";
-const SWEEP_CRON = "*/15 * * * *";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Triage platform plugin
@@ -116,6 +110,7 @@ export default createBackendPlugin({
     }));
 
     env.registerInit({
+      clients: { auth: AuthApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -123,16 +118,14 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         cacheManager: coreServices.cacheManager,
         signalService: coreServices.signalService,
-        queueManager: coreServices.queueManager,
       },
-      init: async ({
+      init: async ({ clients: { auth: authClient },
         logger,
         database,
         rpc,
         rpcClient,
         cacheManager,
         signalService,
-        queueManager,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(triageTourContribution);
@@ -143,7 +136,7 @@ export default createBackendPlugin({
           cacheManager,
           pluginId: pluginMetadata.pluginId,
           onError: (op, error) =>
-            logger.warn(`[triage] cache ${op} failed: ${String(error)}`),
+            logger.warn(`cache ${op} failed: ${String(error)}`),
         });
         const cache: TriageSourceCache = {
           read: ({ sourceId, ttlMs, load }) =>
@@ -158,7 +151,7 @@ export default createBackendPlugin({
               .broadcast(TRIAGE_ISSUES_CHANGED, payload)
               .catch((error: unknown) =>
                 logger.warn(
-                  `[triage] signal broadcast failed: ${extractErrorMessage(error)}`,
+                  `signal broadcast failed: ${extractErrorMessage(error)}`,
                 ),
               );
           },
@@ -189,7 +182,6 @@ export default createBackendPlugin({
           service.forgetSystem(args);
 
         const probes = createWallLinkProbeStore({ db });
-        const authClient = rpcClient.forPlugin(AuthApi);
         const resolveCreatorView = createCreatorViewResolver({
           authClient,
           readableSystemIds: (args) => service.readableSystemIds(args),
@@ -213,32 +205,21 @@ export default createBackendPlugin({
 
         // Periodic cleanup of expired snoozes, stale acknowledgements and old
         // probe windows (previously only cleaned when someone read Home).
-        const sweepQueue = queueManager.getQueue<Record<string, never>>(SWEEP_QUEUE);
-        await sweepQueue.consume(
-          async () => {
-            try {
-              const swept = await runTriageSweep({
-                service,
-                probes,
-                now: new Date(),
-              });
-              if (swept.snoozes + swept.acks + swept.probes > 0) {
-                logger.debug(
-                  `[triage] sweep removed ${swept.snoozes} snooze(s), ${swept.acks} stale acknowledgement(s), ${swept.probes} probe window(s)`,
-                );
-              }
-            } catch (error) {
-              logger.warn(
-                `[triage] sweep failed: ${extractErrorMessage(error)}`,
+        env.registerJob({
+          ...stateSweepJob,
+          run: async ({ logger: jobLogger }) => {
+            const swept = await runTriageSweep({
+              service,
+              probes,
+              now: new Date(),
+            });
+            if (swept.snoozes + swept.acks + swept.probes > 0) {
+              jobLogger.debug(
+                `sweep removed ${swept.snoozes} snooze(s), ${swept.acks} stale acknowledgement(s), ${swept.probes} probe window(s)`,
               );
             }
           },
-          { consumerGroup: SWEEP_WORKER_GROUP, maxRetries: 0 },
-        );
-        await sweepQueue.scheduleRecurring(
-          {},
-          { jobId: SWEEP_JOB_ID, cronPattern: SWEEP_CRON },
-        );
+        });
 
         // The Acknowledge button on incident chat messages runs this as the
         // clicking user (so the procedure's own access rules apply).
@@ -259,7 +240,7 @@ export default createBackendPlugin({
         logger.debug("✅ Triage backend initialized");
         return { forgetSystem };
       },
-      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+      afterPluginsReady: async ({ database, logger, initResult }) => {
         const { forgetSystem } = initResult;
         const typedDb = database as SafeDatabase<typeof schema>;
         const store = createTriageAckStore({ db: typedDb });
@@ -267,17 +248,16 @@ export default createBackendPlugin({
         const homePreferences = createHomePreferencesStore({ db: typedDb });
         // A deleted user's personal snoozes go with them, and the wall links
         // they issued stop working (their scope was bounded by that user's view).
-        onHook(
-          authHooks.userDeleted,
+        env.onUserDeleted(
           async ({ userId }) => {
             await store.deleteForUser({ userId });
             await wallLinks.revokeForUser({ userId });
             await homePreferences.deleteForUser({ userId });
             logger.debug(
-              `[triage] removed snoozes and revoked wall links of deleted user ${userId}`,
+              `removed snoozes and revoked wall links of deleted user ${userId}`,
             );
           },
-          { mode: "work-queue", workerGroup: "triage-user-cleanup" },
+          { workerGroup: "triage-user-cleanup" },
         );
 
         // A deleted system's acknowledgement and every snooze of it go with
@@ -286,7 +266,7 @@ export default createBackendPlugin({
         registry.directory?.onSystemDeleted?.(async ({ systemId }) => {
           await forgetSystem({ systemId });
           logger.debug(
-            `[triage] removed acknowledgement and snoozes of deleted system ${systemId}`,
+            `removed acknowledgement and snoozes of deleted system ${systemId}`,
           );
         });
       },

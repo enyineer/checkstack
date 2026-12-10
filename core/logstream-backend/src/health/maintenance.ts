@@ -1,12 +1,14 @@
 /**
  * The `logstream-maintenance` recurring jobs: silence detection (minutely),
- * minute->hourly rollup (hourly), and retention cleanup (daily). Follows the
- * healthcheck retention-job structure (single work queue, one consumer group,
- * `scheduleRecurring`).
+ * minute->hourly rollup (hourly), and retention cleanup (daily). Their
+ * persisted names live in `../jobs.ts`.
  */
 
-import type { SafeDatabase, Logger } from "@checkstack/backend-api";
-import type { QueueManager } from "@checkstack/queue-api";
+import type {
+  JobDefinition,
+  Logger,
+  SafeDatabase,
+} from "@checkstack/backend-api";
 import { LogStreamConfigSchema } from "@checkstack/logstream-common";
 import * as schema from "../schema";
 import { logStreams } from "../schema";
@@ -16,7 +18,11 @@ import {
   deleteExpiredVariableHourly,
 } from "../storage";
 import type { ImportantEventRecorder } from "../events/recorder";
-import { LOGSTREAM_MAINTENANCE_QUEUE } from "./constants";
+import {
+  cleanupMaintenanceJob,
+  rollupMaintenanceJob,
+  silenceMaintenanceJob,
+} from "../jobs";
 import { runSilenceDetection } from "./silence";
 import type { ResolveReferencedPatternIds } from "./pattern-references";
 import {
@@ -30,17 +36,6 @@ import {
 } from "./retention";
 
 type Db = SafeDatabase<typeof schema>;
-
-/** Which maintenance pass a job runs. */
-type MaintenanceJob = "silence" | "rollup" | "cleanup";
-
-interface MaintenancePayload {
-  job: MaintenanceJob;
-}
-
-const SILENCE_INTERVAL_SECONDS = 60;
-const ROLLUP_INTERVAL_SECONDS = 60 * 60;
-const CLEANUP_INTERVAL_SECONDS = 24 * 60 * 60;
 
 /** Load every stream with its (defaulted) storage policy. */
 async function loadStreamPolicies(db: Db) {
@@ -148,70 +143,35 @@ export async function runCleanupPass({
 }
 
 /**
- * Register the maintenance consumer and schedule the three recurring passes.
- * Idempotent: `scheduleRecurring` with a stable jobId updates in place, so
- * every pod calling this converges to one schedule per job.
+ * The logstream maintenance jobs, for `env.registerJob`. All state lives in the
+ * DB, so whichever pod claims a job can run it.
  */
-export async function registerMaintenanceJobs({
-  queueManager,
+export function createMaintenanceJobs({
   db,
   storage,
   recorder,
-  logger,
   getReferencedPatternIds,
 }: {
-  queueManager: QueueManager;
   db: Db;
   storage: Storage;
   recorder: ImportantEventRecorder;
-  logger: Logger;
   /** Referenced-pattern resolver forwarded to the daily cleanup pass. */
   getReferencedPatternIds?: ResolveReferencedPatternIds;
-}): Promise<void> {
-  const queue = queueManager.getQueue<MaintenancePayload>(
-    LOGSTREAM_MAINTENANCE_QUEUE,
-  );
-
-  await queue.consume(
-    async (job) => {
-      switch (job.data.job) {
-        case "silence": {
-          await runSilenceDetection({ db, storage, recorder, logger });
-          break;
-        }
-        case "rollup": {
-          await runRollupPass({ db, logger });
-          break;
-        }
-        case "cleanup": {
-          await runCleanupPass({ db, logger, getReferencedPatternIds });
-          break;
-        }
-      }
-    },
-    { consumerGroup: "logstream-maintenance-worker" },
-  );
-
-  await queue.scheduleRecurring(
-    { job: "silence" },
+}): JobDefinition[] {
+  return [
     {
-      jobId: "logstream-silence-minutely",
-      intervalSeconds: SILENCE_INTERVAL_SECONDS,
+      ...silenceMaintenanceJob,
+      run: ({ logger }) =>
+        runSilenceDetection({ db, storage, recorder, logger }),
     },
-  );
-  await queue.scheduleRecurring(
-    { job: "rollup" },
-    { jobId: "logstream-rollup-hourly", intervalSeconds: ROLLUP_INTERVAL_SECONDS },
-  );
-  await queue.scheduleRecurring(
-    { job: "cleanup" },
     {
-      jobId: "logstream-cleanup-daily",
-      intervalSeconds: CLEANUP_INTERVAL_SECONDS,
+      ...rollupMaintenanceJob,
+      run: ({ logger }) => runRollupPass({ db, logger }),
     },
-  );
-
-  logger.debug(
-    "logstream maintenance jobs scheduled (silence 60s, rollup 1h, cleanup 24h)",
-  );
+    {
+      ...cleanupMaintenanceJob,
+      run: ({ logger }) =>
+        runCleanupPass({ db, logger, getReferencedPatternIds }),
+    },
+  ];
 }
