@@ -62,6 +62,7 @@ import { AutomationDefinitionEditor } from "../editor/AutomationDefinitionEditor
 import { assignDefaultIds } from "../editor/action-helpers";
 import { assignDefaultTriggerIds } from "../editor/trigger-helpers";
 import { computeYamlMarkers } from "../editor/yaml-markers";
+import { parseYamlDefinition } from "../editor/yaml-definition";
 import { partitionIssues } from "../editor/editor-validation";
 import { AutomationGroupCombobox } from "../components/AutomationGroupCombobox";
 import { AutomationNameField } from "../components/AutomationNameField";
@@ -276,18 +277,15 @@ const AutomationEditContent: React.FC = () => {
     if (next === tab) return;
     if (tab === "yaml") {
       // Commit YAML into definition before switching to Visual.
-      try {
-        const parsed = parseYaml(yamlText) as AutomationDefinition;
-        if (parsed && typeof parsed === "object") {
-          setDefinition(parsed);
-        }
-      } catch (error) {
-        // Don't switch tabs while YAML is unparseable — the operator
-        // would silently lose their edits. The Monaco markers already
-        // squiggle the syntax error in place.
-        toastError(toast, "Cannot switch - YAML is invalid", error);
+      // Don't switch tabs while the YAML is unparseable or not shaped like a
+      // definition (a half-typed `:` parses to `{ "": null }`, which the
+      // visual editor cannot render) - the operator would lose their edits.
+      const parsed = parseYamlDefinition({ yamlText });
+      if (!parsed.ok) {
+        toastError(toast, "Cannot switch - YAML is invalid", parsed.error);
         return;
       }
+      setDefinition(parsed.definition);
     }
     setTab(next);
   };
@@ -424,12 +422,12 @@ const AutomationEditContent: React.FC = () => {
    */
   const commitActiveTab = (): AutomationDefinition | null => {
     if (tab === "visual") return definition;
-    try {
-      return parseYaml(yamlText) as AutomationDefinition;
-    } catch (error) {
-      toastError(toast, "Fix the YAML syntax error before saving", error);
+    const parsed = parseYamlDefinition({ yamlText });
+    if (!parsed.ok) {
+      toastError(toast, "Fix the YAML before saving", parsed.error);
       return null;
     }
+    return parsed.definition;
   };
 
   const handleSave = async () => {

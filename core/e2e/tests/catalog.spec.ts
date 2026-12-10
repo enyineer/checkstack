@@ -109,7 +109,7 @@ test.describe("Systems & Catalog", () => {
     await page.goto("/systems", { timeout: NAV_TIMEOUT });
     await expandBrowseSections(page);
     await expect(
-      page.getByRole("link", { name: SYSTEM_NAME }),
+      page.getByRole("link", { name: SYSTEM_NAME, exact: true }),
     ).toBeVisible();
   });
 
@@ -162,7 +162,7 @@ test.describe("Systems & Catalog", () => {
     // ("element is not stable"). With the consumer-side equality guard the row
     // is stable and the click navigates cleanly.
     await expandBrowseSections(page);
-    const detailLink = page.getByRole("link", { name: SYSTEM_NAME });
+    const detailLink = page.getByRole("link", { name: SYSTEM_NAME, exact: true });
     await expect(detailLink).toBeVisible();
     await expect(detailLink).toHaveAttribute("href", /^\/systems\/(?!config|map)/);
     await detailLink.click();
