@@ -288,7 +288,7 @@ export function createMemoryConfig(): ConfigService {
     get: async <T>({ id }: { id: string }) => rows.get(id) as T | undefined,
     getRedacted: async <T>({ id, config }: { id: string; config: { schema: unknown } }) => {
       const stored = rows.get(id);
-      if (stored === undefined) return undefined;
+      if (stored === undefined) return;
       const redacted = { ...stored };
       for (const key of secretKeys(config.schema)) delete redacted[key];
       return redacted as Partial<T>;
