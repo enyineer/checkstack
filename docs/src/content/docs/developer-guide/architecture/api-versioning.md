@@ -99,6 +99,7 @@ Rules:
 1. A deprecated procedure stays for **at least one minor release** after the release named in `since`.
 2. Removal happens only in the **next contract version** (or the next major version of a non-contract package), never inside the version that shipped it.
 3. Add a changeset that names the replacement.
+4. `bun run check:api-stability` fails if any procedure of a v1 contract is marked deprecated while the platform release is below 1.1.0, so 1.0.0 ships with no deprecated procedure. From 1.1.0 on, deprecating a v1 procedure is the normal policy above.
 
 ## Adding v2 next to v1
 

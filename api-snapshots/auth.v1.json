@@ -615,37 +615,6 @@
         "type": "object"
       }
     },
-    "createRole": {
-      "deprecated": {
-        "since": "1.0.0",
-        "use": "{{tool:auth.createCustomRole}}"
-      },
-      "input": {
-        "properties": {
-          "accessRules": {
-            "items": {
-              "maxLength": 300,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 2000,
-            "type": "array"
-          },
-          "name": {
-            "maxLength": 100,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "accessRules"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {}
-    },
     "createSession": {
       "input": {
         "properties": {
@@ -4489,42 +4458,6 @@
         },
         "required": [
           "id"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {}
-    },
-    "updateRole": {
-      "deprecated": {
-        "since": "1.0.0",
-        "use": "{{tool:auth.updateCustomRole}}"
-      },
-      "input": {
-        "properties": {
-          "accessRules": {
-            "items": {
-              "maxLength": 300,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 2000,
-            "type": "array"
-          },
-          "id": {
-            "maxLength": 255,
-            "minLength": 1,
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 100,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "accessRules"
         ],
         "type": "object"
       },

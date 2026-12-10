@@ -5,8 +5,6 @@ import {
 import { aboutRoutes, pluginMetadata } from "@checkstack/about-common";
 import { AboutMenuItem } from "./AboutMenuItem";
 
-/** @deprecated Import `aboutRoutes` from `@checkstack/about-common`. */
-export { aboutRoutes } from "@checkstack/about-common";
 
 export const aboutPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
