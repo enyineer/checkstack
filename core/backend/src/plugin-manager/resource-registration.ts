@@ -93,7 +93,8 @@ export function createResourceRegistrar({
               `Plugin "${pluginId}": provide() for resource "${resource.type}" must be called from init().`,
             );
           }
-          entry.runtime = runtime;
+          // Merge so `resolver` and `links` may be provided separately.
+          entry.runtime = { ...entry.runtime, ...runtime };
           publish({ entry, target: resolverRegistry });
         },
         linksChanged: () =>

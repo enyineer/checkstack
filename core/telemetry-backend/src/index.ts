@@ -14,11 +14,11 @@ import {
 import { createTelemetrySecretReferenceContributor } from "./secret-usage-contributor";
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 import {
-  telemetryAccessRules,
+  telemetrySourceResource,
+  telemetryCredentialManageRule,
   telemetryCapabilities,
   pluginMetadata,
   telemetrySettingsPage,
-  telemetryResourceTypes,
 } from "@checkstack/telemetry-common";
 import { ilike, inArray } from "drizzle-orm";
 import { registerSearchProvider } from "@checkstack/command-backend";
@@ -91,7 +91,8 @@ export default createBackendPlugin({
   register(env) {
     // Welcome-tour chapters (shown in the UI and listed by the assistant).
     env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(telemetryTourContribution);
-    env.registerAccessRules(telemetryAccessRules);
+    const sourceRegistration = env.registerResource(telemetrySourceResource);
+    env.registerAccessRules([telemetryCredentialManageRule]);
     env.registerCapabilities(Object.values(telemetryCapabilities));
 
     // The plugin owns both registries; contributions are buffered behind the
@@ -213,7 +214,7 @@ export default createBackendPlugin({
         // Team grants on a source are stored as opaque `telemetry.source:<id>`
         // rows. The resolver lets the Teams admin UI render them by name AND
         // lets auth's orphan sweep tell which sources still exist.
-        resourceResolverRegistry.register(telemetryResourceTypes.source, {
+        sourceRegistration.provide({ resolver: {
           resolveNames: async (ids) => {
             if (ids.length === 0) return new Map();
             const rows = await db
@@ -230,7 +231,7 @@ export default createBackendPlugin({
               .limit(limit);
             return rows;
           },
-        });
+        } });
 
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).contribute(

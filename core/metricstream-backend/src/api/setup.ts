@@ -3,14 +3,11 @@ import type {
   RpcService,
   RpcClient,
   SafeDatabase,
-  ResourceResolverRegistry,
+  ResourceRegistration,
 } from "@checkstack/backend-api";
 import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
 import { ilike, inArray } from "drizzle-orm";
-import {
-  metricstreamContract,
-  metricstreamResourceTypes,
-} from "@checkstack/metricstream-common";
+import { metricstreamContract } from "@checkstack/metricstream-common";
 import type * as schema from "../schema";
 import { metricStreams } from "../schema";
 import type { Storage } from "../storage";
@@ -18,7 +15,6 @@ import { createMetricstreamService } from "./service";
 import { createMetricstreamRouter } from "./router";
 import { createSystemLinksReadableAuthorizer } from "./system-links-auth";
 import { createSystemLinkOperations } from "./system-links";
-import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { createCatalogEnvironmentValidator } from "./environment-check";
 
 /**
@@ -33,7 +29,7 @@ export function registerApi({
   db,
   storage,
   logger,
-  resourceResolverRegistry,
+  registration,
   rpcClient,
   sourceLifecycle,
   internalUrl,
@@ -42,7 +38,8 @@ export function registerApi({
   db: SafeDatabase<typeof schema>;
   storage: Storage;
   logger: Logger;
-  resourceResolverRegistry: ResourceResolverRegistry;
+  /** The `metricstream.stream` resource registration (resolver + inheritance). */
+  registration: ResourceRegistration;
   rpcClient?: RpcClient;
   /**
    * Telemetry source-lifecycle service, forwarded to the service so
@@ -56,10 +53,7 @@ export function registerApi({
   /** Drop every link to a deleted catalog system (and announce it). */
   removeSystemLinks(args: { systemId: string }): Promise<number>;
 } {
-  const onLinksChanged = () =>
-    resourceResolverRegistry.inheritance.linksChanged({
-      childType: metricstreamResourceTypes.stream,
-    });
+  const onLinksChanged = () => registration.linksChanged();
   const service = createMetricstreamService({
     db,
     storage,
@@ -75,15 +69,6 @@ export function registerApi({
   // its links) needs the Editor role on EVERY linked system; a stream linked
   // only to private systems is hidden from global readers without a team role.
   const links = createSystemLinkOperations({ db, onLinksChanged });
-  resourceResolverRegistry.inheritance.register({
-    childType: metricstreamResourceTypes.stream,
-    parentType: catalogResourceTypes.system,
-    kind: "configuration",
-    parentsOf: ({ childIds }) =>
-      links.listSystemIdsByStreams({ streamIds: childIds }),
-    childrenOf: ({ parentIds }) =>
-      links.listStreamIdsBySystems({ systemIds: parentIds }),
-  });
 
   rpc.registerRouter(
     createMetricstreamRouter({
@@ -98,7 +83,14 @@ export function registerApi({
   // Resolve/search stream names for the Teams admin UI (team grants are stored
   // as opaque `metricstream.stream:<id>` rows). Registered under the SAME
   // qualified type the access rule keys grants on (rlac.md checklist #4).
-  resourceResolverRegistry.register(metricstreamResourceTypes.stream, {
+  registration.provide({
+    links: {
+      parentsOf: ({ childIds }) =>
+        links.listSystemIdsByStreams({ streamIds: childIds }),
+      childrenOf: ({ parentIds }) =>
+        links.listStreamIdsBySystems({ systemIds: parentIds }),
+    },
+    resolver: {
     resolveNames: async (ids) => {
       if (ids.length === 0) return new Map();
       const rows = await db
@@ -114,6 +106,7 @@ export function registerApi({
         .where(ilike(metricStreams.name, `%${query}%`))
         .limit(limit);
       return rows;
+    },
     },
   });
 

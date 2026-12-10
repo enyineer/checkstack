@@ -6,10 +6,9 @@ import {
   withTriageNotify,
 } from "@checkstack/triage-backend";
 import {
-  dependencyAccessRules,
+  dependencyResource,
   dependencyCapabilities,
   dependencyAccess,
-  dependencyResourceTypes,
   dependencyRoutes,
   pluginMetadata,
   dependencyContract,
@@ -39,7 +38,7 @@ import {
   dependencyTriggers,
 } from "./automations";
 import { dependencyHooks } from "./hooks";
-import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
+import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
 import { HealthCheckApi, healthStatusToKind } from "@checkstack/healthcheck-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
@@ -88,7 +87,9 @@ export default createBackendPlugin({
   register(env) {
     // Welcome-tour chapters (shown in the UI and listed by the assistant).
     env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(dependencyTourContribution);
-    env.registerAccessRules(dependencyAccessRules);
+    const dependencyRegistration = env.registerResource(dependencyResource, {
+      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+    });
     env.registerCapabilities(Object.values(dependencyCapabilities));
     env.registerSubscriptionSpecs([
       dependencySystemSubscription,
@@ -172,7 +173,6 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
       init: async ({
         logger,
@@ -180,7 +180,6 @@ export default createBackendPlugin({
         rpc,
         rpcClient,
         signalService: rawSignalService,
-        resourceResolverRegistry,
       }) => {
         logger.debug("🔧 Initializing Dependency Backend...");
         // Team access inheritance: an edge follows BOTH systems it connects.
@@ -189,9 +188,7 @@ export default createBackendPlugin({
         // A private system hides its edges from global readers; an edge between
         // two private systems is private.
         const announceLinksChanged = () =>
-          resourceResolverRegistry.inheritance.linksChanged({
-            childType: dependencyResourceTypes.dependency,
-          });
+  dependencyRegistration.linksChanged();
         const signalService = notifyingSignals(rawSignalService);
 
         const catalogClient = rpcClient.forPlugin(CatalogApi);
@@ -202,13 +199,13 @@ export default createBackendPlugin({
           { onLinksChanged: announceLinksChanged },
         );
         gitopsService = service;
-        resourceResolverRegistry.inheritance.register({
-          childType: dependencyResourceTypes.dependency,
-          parentType: catalogResourceTypes.system,
-          kind: "configuration",
-          parentsOf: ({ childIds }) => service.listSystemIdsByDependency(childIds),
-          childrenOf: ({ parentIds }) =>
-            service.listDependencyIdsBySystems(parentIds),
+        dependencyRegistration.provide({
+          links: {
+            parentsOf: ({ childIds }) =>
+              service.listSystemIdsByDependency(childIds),
+            childrenOf: ({ parentIds }) =>
+              service.listDependencyIdsBySystems(parentIds),
+          },
         });
         // Publish the service for the PLUGIN-BACKED entity `read` accessor
         // (defined in register()). Mutations only run from here onward.
@@ -298,7 +295,6 @@ export default createBackendPlugin({
         logger,
         emitHook,
         signalService: rawSignalService,
-        resourceResolverRegistry,
       }) => {
         const signalService = notifyingSignals(rawSignalService);
         // Bound callback that fires `dependency.impact_propagated`
@@ -317,10 +313,7 @@ export default createBackendPlugin({
         }) => emitHook(dependencyHooks.impactPropagated, event);
         const typedDb = database as SafeDatabase<typeof schema>;
         const service = new DependencyService(typedDb, {
-          onLinksChanged: () =>
-            resourceResolverRegistry.inheritance.linksChanged({
-              childType: dependencyResourceTypes.dependency,
-            }),
+          onLinksChanged: () => dependencyRegistration.linksChanged(),
         });
         const warningService = new WarningEvaluationService();
 

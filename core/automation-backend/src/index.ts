@@ -9,7 +9,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   automationAccess,
-  automationAccessRules,
+  automationResource,
   automationCapabilities,
   automationContract,
   automationRoutes,
@@ -232,7 +232,7 @@ export default createBackendPlugin({
     let dispatchConsumer: DispatchQueueConsumer | undefined;
     let stage1Router: Stage1Router | undefined;
 
-    env.registerAccessRules(automationAccessRules);
+    const automationRegistration = env.registerResource(automationResource);
     env.registerCapabilities(Object.values(automationCapabilities));
 
     // Phase 1: register the entity extension point so other plugins can
@@ -371,7 +371,6 @@ export default createBackendPlugin({
         queueManager: coreServices.queueManager,
         signalService: coreServices.signalService,
         advisoryLock: coreServices.advisoryLock,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
       init: async ({
         logger,
@@ -382,7 +381,6 @@ export default createBackendPlugin({
         queueManager,
         signalService,
         advisoryLock,
-        resourceResolverRegistry,
       }) => {
         logger.debug("⚙️  Initializing Automation Backend...");
 
@@ -401,7 +399,8 @@ export default createBackendPlugin({
         // grants are stored as opaque automation.automation:<id> rows). Lets
         // the auth backend render grants by name and power the grant picker
         // without depending on automation.
-        resourceResolverRegistry.register("automation.automation", {
+        automationRegistration.provide({
+          resolver: {
           resolveNames: async (ids) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb
@@ -423,6 +422,7 @@ export default createBackendPlugin({
               .where(ilike(schema.automations.name, `%${query}%`))
               .limit(limit);
             return rows;
+          },
           },
         });
 

@@ -7,6 +7,7 @@ import {
   CATALOG_SYSTEM_ENTITY_KIND,
 } from "@checkstack/catalog-backend";
 import { entityExtensionPoint } from "@checkstack/automation-backend";
+import { catalogSystemResource } from "@checkstack/catalog-common";
 import { clearDeletedEnvironment } from "./environment-cleanup";
 import {
   createBackendPlugin,
@@ -14,7 +15,7 @@ import {
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import {
-  tracestreamAccessRules,
+  tracestreamResource,
   tracestreamCapabilities,
   pluginMetadata,
   tracesDataSourceSpec,
@@ -75,7 +76,13 @@ export default createBackendPlugin({
       .getExtensionPoint(dashboardSnapshotExtensionPoint)
       .registerSnapshotReader(tracesSnapshotReader, pluginMetadata);
 
-    env.registerAccessRules(tracestreamAccessRules);
+    // Team access inheritance: a stream follows the system(s) it is linked to.
+    // Configuration kind: a role on ANY linked system reads it; changing it (and
+    // its links) needs the Editor role on EVERY linked system; a stream linked
+    // only to private systems is hidden from global readers without a team role.
+    const streamRegistration = env.registerResource(tracestreamResource, {
+      inherits: { parent: catalogSystemResource.type, kind: "configuration" },
+    });
     env.registerCapabilities(Object.values(tracestreamCapabilities));
 
     // The traces SINK for the telemetry platform (registration is buffered
@@ -110,7 +117,6 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         eventBus: coreServices.eventBus,
         instanceRuntime: coreServices.instanceRuntime,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
         healthCheckRegistry: coreServices.healthCheckRegistry,
         collectorRegistry: coreServices.collectorRegistry,
         pushTokenVerifier: telemetryPushTokenVerifierRef,
@@ -129,7 +135,6 @@ export default createBackendPlugin({
         rpcClient,
         eventBus,
         instanceRuntime,
-        resourceResolverRegistry,
         healthCheckRegistry,
         collectorRegistry,
         pushTokenVerifier,
@@ -241,7 +246,7 @@ export default createBackendPlugin({
           rpcClient,
           sourceLifecycle,
           signalService,
-          resourceResolverRegistry,
+          registration: streamRegistration,
           eventBus,
           logger,
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
