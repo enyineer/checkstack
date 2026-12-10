@@ -25,6 +25,7 @@ import {
   checkCompatibility,
 } from "./compatibility-checker";
 import type { PluginEventRecorder } from "./plugin-event-recorder";
+import { RELEASE_VERSION } from "../generated/release-version";
 import { PluginInstallError } from "./plugin-installers/plugin-install-error";
 
 /**
@@ -64,6 +65,7 @@ export async function previewInstallOriginator({
   const compatibilityIssues = checkCompatibility({
     packages: packages.map((p) => p.packageJson),
     loadedVersions,
+    hostVersion: RELEASE_VERSION,
   });
 
   const totalSizeBytes = packages.reduce(
@@ -132,6 +134,7 @@ export async function installOriginator({
   const issues = checkCompatibility({
     packages: packages.map((p) => p.packageJson),
     loadedVersions,
+    hostVersion: RELEASE_VERSION,
   });
   if (issues.length > 0) {
     const message = issues.map((i) => i.message).join("\n");

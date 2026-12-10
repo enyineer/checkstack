@@ -467,8 +467,8 @@ app.get("/api/config", async (c) => {
  * and the inlined HTML bootstrap (see the SPA fallback below) so both return
  * the exact same list.
  */
-const getEnabledRemoteFrontendPlugins = () =>
-  db
+const getEnabledRemoteFrontendPlugins = async () => {
+  const rows = await db
     .select({
       name: plugins.name,
       path: plugins.path,
@@ -483,6 +483,12 @@ const getEnabledRemoteFrontendPlugins = () =>
         eq(plugins.isUninstallable, true) // Only remote plugins
       )
     );
+  // A plugin refused for host incompatibility never loads its frontend
+  // either (its backend and migrations were skipped at boot).
+  return rows.filter(
+    (plugin) => !pluginManager.isIncompatiblePlugin({ name: plugin.name }),
+  );
+};
 
 app.get("/api/plugins", async (c) => {
   return c.json(await getEnabledRemoteFrontendPlugins());

@@ -8,6 +8,8 @@ import {
   frontendEntryFile,
   hasBackendPart,
   hasFrontendPart,
+  hostEnginesRange,
+  isFirstPartyPackage,
 } from "./plugin-package";
 
 const base = {
@@ -124,5 +126,53 @@ describe("loader split", () => {
 
   it("lays the sources out under src/<part>", () => {
     expect(PLUGIN_PART_SOURCES.backend).toBe("src/backend/index.ts");
+  });
+});
+
+describe("checkstack.engines", () => {
+  const parse = (engines: unknown) =>
+    installPackageMetadataSchema.safeParse({
+      ...base,
+      checkstack: { type: "backend", engines },
+    });
+
+  it("accepts a semver range and leaves the field optional", () => {
+    for (const engines of ["^1.0.0", ">=1.2.0 <2.0.0", "1.x || 2.x", "~1.4"]) {
+      expect(parse(engines).success).toBe(true);
+    }
+    expect(parse(undefined).success).toBe(true);
+  });
+
+  it("rejects an empty or non-range value", () => {
+    for (const engines of ["", "  ", "latest!", "^1.0.0; rm -rf", 1]) {
+      expect(parse(engines).success).toBe(false);
+    }
+  });
+});
+
+describe("hostEnginesRange", () => {
+  it("is the caret of the host major", () => {
+    expect(hostEnginesRange({ hostVersion: "1.0.0" })).toBe("^1.0.0");
+    expect(hostEnginesRange({ hostVersion: "2.7.3" })).toBe("^2.0.0");
+  });
+
+  it("counts a prerelease as its release", () => {
+    expect(hostEnginesRange({ hostVersion: "1.0.0-rc.2" })).toBe("^1.0.0");
+  });
+
+  it("pins the minor before 1.0, where a caret does", () => {
+    expect(hostEnginesRange({ hostVersion: "0.149.0" })).toBe("^0.149.0");
+  });
+
+  it("refuses a version it cannot read", () => {
+    expect(() => hostEnginesRange({ hostVersion: "latest" })).toThrow();
+  });
+});
+
+describe("isFirstPartyPackage", () => {
+  it("is the @checkstack scope only", () => {
+    expect(isFirstPartyPackage({ name: "@checkstack/catalog-backend" })).toBe(true);
+    expect(isFirstPartyPackage({ name: "@acme/widget-backend" })).toBe(false);
+    expect(isFirstPartyPackage({ name: "checkstack-widget" })).toBe(false);
   });
 });

@@ -23,43 +23,13 @@ import path from "node:path";
 import { federation } from "@module-federation/vite";
 import react from "@vitejs/plugin-react";
 import type { PluginOption, UserConfig } from "vite";
+import { FEDERATION_SHARED, type FederationShare } from "./federation-shared";
 
-/**
- * The share options we actually use. `@module-federation/vite` publishes a
- * `shared` type that is NARROWER than the MF runtime it drives: it omits
- * `eager` and types `requiredVersion` as `string` only. The runtime supports
- * both, so we author against this accurate shape and bridge the plugin's
- * outdated parameter type with one cast in `toFederationShared`.
- */
-export interface FederationShare {
-  singleton?: boolean;
-  eager?: boolean;
-  /** `false` skips version negotiation (a `workspace:*` first-party package). */
-  requiredVersion?: string | false;
-  /** `false` makes the module CONSUME-ONLY: no local fallback is bundled. */
-  import?: false;
-}
+export { FEDERATION_SHARED, type FederationShare } from "./federation-shared";
 
 type FederationSharedOption = NonNullable<
   Parameters<typeof federation>[0]["shared"]
 >;
-
-/**
- * Singletons every host and remote shares. Remotes reuse the host's instance
- * through the MF share scope. `@checkstack/ui` is deliberately NOT shared
- * wholesale: it is bundled (tree-shaken) per consumer and its few React
- * contexts are unified through a registered, `globalThis`-keyed context (see
- * `registered-context.ts`).
- */
-export const FEDERATION_SHARED: Readonly<Record<string, FederationShare>> = {
-  react: { singleton: true, requiredVersion: "^19.0.0" },
-  "react-dom": { singleton: true, requiredVersion: "^19.0.0" },
-  "react-router": { singleton: true, requiredVersion: "^8.0.0" },
-  "@tanstack/react-query": { singleton: true, requiredVersion: "^5.0.0" },
-  // First-party, version-locked to the host: skip negotiation (the dependency
-  // range is `workspace:*`, not a semver range).
-  "@checkstack/frontend-api": { singleton: true, requiredVersion: false },
-};
 
 /**
  * The lean set a pure, prop-only renderer needs (the public status-page

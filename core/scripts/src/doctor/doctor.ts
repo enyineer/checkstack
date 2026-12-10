@@ -38,6 +38,12 @@ import {
   collectCapabilities,
   collectQualifiedRuleIds,
 } from "./capabilities.logic";
+import {
+  auditCompatibility,
+  auditSharedDeps,
+  readHostRelease,
+  readViteConfig,
+} from "./compat";
 import { captureRegistrations } from "./capture-registrations";
 import {
   collectContractProcedures,
@@ -279,6 +285,20 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
         knownPackages: workspacePackages,
       });
       for (const finding of manifestFindings) {
+        add({ check: finding.check, pkg: target.name, messages: [finding.message] });
+      }
+      // 1b. Host compatibility (`checkstack.engines`) and, for a frontend
+      // part, the Module Federation shared singletons.
+      for (const finding of [
+        ...auditCompatibility({
+          pkg: pkgJson,
+          hostRelease: readHostRelease({ dir: target.dir }),
+        }),
+        ...auditSharedDeps({
+          pkg: pkgJson,
+          viteConfig: readViteConfig({ dir: target.dir }),
+        }),
+      ]) {
         add({ check: finding.check, pkg: target.name, messages: [finding.message] });
       }
       if (target.single) {

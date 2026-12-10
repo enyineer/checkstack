@@ -31,6 +31,8 @@ Run `checkstack-scripts doctor --help` for the authoritative list. In summary:
 |-----------------------|------------|----------------------------------------------------------------------------------|
 | `manifest`            | all        | `package.json` passes the install-time schema, the entry point exists, bundle siblings are in the workspace |
 | `layering`            | plugin     | in a single-package plugin, common imports neither sibling and the frontend and backend never import each other |
+| `compatibility`       | all        | `checkstack.engines` is present (third-party packages), a valid range with an upper bound, and includes the host release your `@checkstack/*` dependencies belong to |
+| `shared-deps`         | frontend, plugin | dependencies on the Module Federation singletons can be satisfied by the host, and the vite config builds through `defineFederationRemote` |
 | `plugin-id`           | all        | `checkstack.pluginId`, when set, equals the `pluginId` in the code               |
 | `metadata`            | all        | `definePluginMetadata` carries a display `title`                                 |
 | `ai-exposure`         | common     | every contract procedure declares `meta.ai`                                      |
@@ -41,6 +43,40 @@ Run `checkstack-scripts doctor --help` for the authoritative list. In summary:
 | `config-bounds`       | backend    | registered config schemas are described and bounded                              |
 
 Each finding names the check, the package and what to fix.
+
+## Compatibility and shared dependencies
+
+`compatibility` judges `checkstack.engines` (see
+[Host compatibility](/checkstack/developer-guide/architecture/plugin-distribution/#host-compatibility-checkstackengines)).
+It reports:
+
+- a missing `engines` on a package outside the first-party `@checkstack/*` scope;
+- a value that is not a valid semver range;
+- a range with no upper bound (`>=1.0.0`, `*`), which claims support for every
+  future host;
+- a range that excludes the host release the plugin's `@checkstack/*`
+  dependencies belong to. Doctor reads that release from the installed
+  `@checkstack/backend` (`src/generated/release-version.ts`, the release it
+  shipped with) or, inside the monorepo, from `core/release`. When neither is
+  found this last rule is skipped.
+
+```text
+[compatibility] checkstack.engines "^2.0.0" excludes Checkstack 1.4.2, the release
+your @checkstack/* dependencies belong to (@checkstack/backend ships with it). A plugin
+must accept the host it is built against. Set engines to "^1.0.0" or build against the
+@checkstack/* packages of a release that "^2.0.0" covers.
+```
+
+`shared-deps` applies to packages with a frontend part. The host shares one
+copy of `react`, `react-dom`, `react-router`, `@tanstack/react-query` and
+`@checkstack/frontend-api` with every plugin (Module Federation singletons), so
+the plugin uses the host's copy at runtime, whatever it built against. Doctor
+flags a declared range (in `dependencies`, `devDependencies` or
+`peerDependencies`) that cannot overlap the range the host shares, and a vite
+config that does not build through `defineFederationRemote`, which leaves the
+singletons unshared and bundles a second React. The shared set is read from
+`@checkstack/frontend-api` (`FEDERATION_SHARED`), the same declaration the host
+and every remote build from; doctor keeps no list of its own.
 
 ## Single-package plugins
 

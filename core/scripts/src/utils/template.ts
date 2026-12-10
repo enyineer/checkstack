@@ -46,6 +46,12 @@ export interface TemplateData {
   layout: PluginLayout;
   /** `layout === "single"`, for Handlebars conditionals (`{{#if singlePackage}}`). */
   singlePackage: boolean;
+  /**
+   * The `checkstack.engines` the generated packages declare (`^1.0.0`),
+   * derived from the host version at scaffold time. Empty only for the
+   * standalone root files, which carry no plugin manifest.
+   */
+  hostEngines: string;
 }
 
 export type PluginLayout = "packages" | "single";
@@ -213,7 +219,10 @@ export function prepareTemplateData({
   packageScope = "checkstack",
   bundledTypes = [],
   layout = "packages",
+  hostEngines = "",
 }: {
+  /** The `checkstack.engines` range to emit (see {@link TemplateData.hostEngines}). */
+  hostEngines?: string;
   baseName: string;
   pluginType: string;
   description: string;
@@ -258,6 +267,7 @@ export function prepareTemplateData({
     pluginType,
     layout,
     singlePackage: layout === "single",
+    hostEngines,
     currentYear: new Date().getFullYear(),
     packageScope,
     bundledPackages: bundledTypes.map((type) =>

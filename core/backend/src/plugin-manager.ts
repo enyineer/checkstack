@@ -51,6 +51,11 @@ import { registerCoreServices } from "./plugin-manager/core-services";
 import { createResourceRegistrar } from "./plugin-manager/resource-registration";
 import { createExtensionPointManager } from "./plugin-manager/extension-points";
 import { loadPlugins as loadPluginsImpl } from "./plugin-manager/plugin-loader";
+import {
+  findIncompatiblePlugins,
+  type IncompatiblePlugin,
+} from "./plugin-manager/host-compatibility";
+import { RELEASE_VERSION } from "./generated/release-version";
 import { rootLogger } from "./logger";
 import type { PluginEventRecorder } from "./services/plugin-event-recorder";
 import { installBundleFromArtifacts } from "./services/plugin-installers/install-from-tarball";
@@ -232,6 +237,11 @@ export class PluginManager {
   // Audit/error event recorder — wired post-construction in index.ts.
   private eventRecorder: PluginEventRecorder | undefined;
 
+  // Runtime plugins refused because `checkstack.engines` excludes this host
+  // (package name -> why). Their backend never loads and the frontend list
+  // omits them, so a plugin is never half-loaded.
+  private incompatiblePlugins = new Map<string, string>();
+
   // Filesystem location plugins are installed into at runtime (set in
   // index.ts). The runtime install pipeline reads from here on bootstrap
   // and writes to here when handling broadcast install hooks.
@@ -384,6 +394,50 @@ export class PluginManager {
       handlers: this.pluginHttpHandlers,
       pathname,
     });
+  }
+
+  /** Whether the plugin package was skipped as incompatible with this host. */
+  isIncompatiblePlugin({ name }: { name: string }): boolean {
+    return this.incompatiblePlugins.has(name);
+  }
+
+  /**
+   * Remember and report plugins skipped for host incompatibility. The reason
+   * lands in the install events (the admin Events page) as a failed
+   * `in-process-load`, once per distinct message so a restart loop does not
+   * flood the log.
+   */
+  private async reportIncompatiblePlugins(
+    plugins: IncompatiblePlugin[],
+  ): Promise<void> {
+    for (const plugin of plugins) {
+      this.incompatiblePlugins.set(plugin.name, plugin.message);
+      try {
+        const [latest] =
+          (await this.eventRecorder?.list({
+            pluginName: plugin.name,
+            limit: 1,
+          })) ?? [];
+        if (
+          latest?.phase === "in-process-load" &&
+          latest.status === "failed" &&
+          latest.error === plugin.message
+        ) {
+          continue;
+        }
+        await this.eventRecorder?.record({
+          pluginName: plugin.name,
+          action: "install",
+          phase: "in-process-load",
+          status: "failed",
+          error: plugin.message,
+        });
+      } catch (error) {
+        rootLogger.warn(
+          `Could not record the incompatibility of ${plugin.name}: ${extractErrorMessage(error)}`,
+        );
+      }
+    }
   }
 
   setEventRecorder(recorder: PluginEventRecorder): void {
@@ -550,6 +604,9 @@ export class PluginManager {
         onAccessRulesAnnounced: () => {
           this.accessRulesAnnounced = true;
         },
+        hostVersion: RELEASE_VERSION,
+        onIncompatiblePlugins: (plugins) =>
+          this.reportIncompatiblePlugins(plugins),
       },
     });
     // Defensive: if loadPlugins returned without ever calling the callback
@@ -878,6 +935,26 @@ export class PluginManager {
       throw new Error(`Plugin '${pluginId}' has no row in 'plugins' table`);
     }
     const row = rows[0];
+
+    // Host compatibility BEFORE the package is installed, imported or its
+    // migrations run (`loadSinglePlugin` migrates). The originator checked at
+    // install; a replica on another release (rolling upgrade) checks again.
+    if (row.isUninstallable) {
+      const siblings = row.bundleId
+        ? await db
+            .select()
+            .from(pluginsTable)
+            .where(eq(pluginsTable.bundleId, row.bundleId))
+        : [row];
+      const incompatible = findIncompatiblePlugins({
+        rows: siblings,
+        hostVersion: RELEASE_VERSION,
+      }).find((plugin) => plugin.name === pluginId);
+      if (incompatible) {
+        await this.reportIncompatiblePlugins([incompatible]);
+        throw new Error(incompatible.message);
+      }
+    }
 
     // Fast path: monorepo-local plugin, just load by package name / path.
     if (!row.isUninstallable) {

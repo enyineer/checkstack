@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
+import { hostEnginesRange } from "@checkstack/common";
+import { readHostRelease } from "./compat";
 import { runDoctor } from "./doctor";
 import { formatReport } from "./report";
 
@@ -36,6 +38,11 @@ function writeFiles({
   }
 }
 
+/** The range a plugin built against this checkout declares. */
+const HOST_ENGINES = hostEnginesRange({
+  hostVersion: readHostRelease({ dir: FIXTURE_ROOT })!,
+});
+
 function manifest({
   name,
   type,
@@ -52,7 +59,7 @@ function manifest({
     author: "Tests",
     license: "MIT",
     main: type === "frontend" ? "src/index.tsx" : "src/index.ts",
-    checkstack: { type, ...extra },
+    checkstack: { type, engines: HOST_ENGINES, ...extra },
   });
 }
 
@@ -115,7 +122,7 @@ describe("doctor: single-package plugin", () => {
     },
     files: ["src", "dist"],
     scripts: { build: "vite build" },
-    checkstack: { type: "plugin" },
+    checkstack: { type: "plugin", engines: HOST_ENGINES },
   });
 
   const backendIndex = `
@@ -155,6 +162,52 @@ export default createFrontendPlugin({ metadata: pluginMetadata });
     expect(formatReport({ report })).toContain(
       "Checked 1 package(s): fixture-single (plugin: common, backend, frontend)",
     );
+  });
+
+  it("flags a missing or excluding engines and a shared singleton the host cannot satisfy", async () => {
+    const dir = newFixture({ name: "single-compat" });
+    const manifestJson = JSON.parse(singleManifest) as Record<string, unknown>;
+    writeFiles({
+      dir,
+      files: singleFiles({
+        "package.json": JSON.stringify({
+          ...manifestJson,
+          checkstack: { type: "plugin", engines: "^99.0.0" },
+          dependencies: { react: "^18.0.0" },
+        }),
+        "vite.config.ts": "export default {};\n",
+      }),
+    });
+    const report = await runDoctor({ dir });
+    const byCheck = (check: string) =>
+      report.findings.filter((finding) => finding.check === check);
+    expect(byCheck("compatibility")).toHaveLength(1);
+    expect(byCheck("compatibility")[0]?.message).toContain("^99.0.0");
+    expect(byCheck("shared-deps").map((finding) => finding.message).join("\n")).toContain(
+      "dependencies.react",
+    );
+    expect(byCheck("shared-deps").map((finding) => finding.message).join("\n")).toContain(
+      "defineFederationRemote",
+    );
+    expect(formatReport({ report })).toContain("[compatibility]");
+  });
+
+  it("reports a third-party package that declares no engines", async () => {
+    const dir = newFixture({ name: "single-no-engines" });
+    const manifestJson = JSON.parse(singleManifest) as Record<string, unknown>;
+    writeFiles({
+      dir,
+      files: singleFiles({
+        "package.json": JSON.stringify({
+          ...manifestJson,
+          checkstack: { type: "plugin" },
+        }),
+      }),
+    });
+    const report = await runDoctor({ dir });
+    expect(
+      report.findings.filter((finding) => finding.check === "compatibility"),
+    ).toHaveLength(1);
   });
 
   it("reports a layering violation across parts", async () => {
@@ -296,7 +349,7 @@ export const pluginMetadata = definePluginMetadata({ pluginId: "fixture" });
         "package.json": JSON.stringify({
           name: "fixture-common",
           version: "0.0.1",
-          checkstack: { type: "common" },
+          checkstack: { type: "common", engines: HOST_ENGINES },
         }),
       },
     });

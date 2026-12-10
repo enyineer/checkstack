@@ -10,7 +10,8 @@
     ".": { "import": "./src/index.ts" }
   },
   "checkstack": {
-    "type": "backend"{{#if bundledPackages.length}},
+    "type": "backend",
+    "engines": "{{hostEngines}}"{{#if bundledPackages.length}},
     "bundle": {{{json bundledPackages}}}{{/if}}
   },
   "scripts": {

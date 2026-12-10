@@ -1381,8 +1381,11 @@ Quick checklist before your first release:
    ```json
    "scripts": { "pack": "checkstack-scripts plugin-pack" }
    ```
-2. Set the required `checkstack` block (`type`, `pluginId`) and standard
-   metadata fields (`description`, `author`, `license`).
+2. Set the required `checkstack` block (`type`, `engines`) and standard
+   metadata fields (`description`, `author`, `license`). `engines` is the
+   Checkstack host range the plugin supports (`"^1.0.0"`); the platform refuses
+   an incompatible plugin before running any of its migrations. See
+   [Host compatibility](/checkstack/developer-guide/architecture/plugin-distribution/#host-compatibility-checkstackengines).
 3. For multi-package plugins, declare `checkstack.bundle` on the **primary**
    only - all siblings ship at the same version.
 4. Run `bun run pack` (or `bun run pack -- --bundle` for bundles) locally

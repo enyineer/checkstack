@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 import { extract } from "tar";
+import { hostEnginesRange } from "@checkstack/common";
+import { readHostRelease } from "../doctor/compat";
 import { outDirIsShipped, runPluginPack, SINGLE_PACKAGE_PACK_DIR } from "./plugin-pack";
 
 /**
@@ -10,6 +12,11 @@ import { outDirIsShipped, runPluginPack, SINGLE_PACKAGE_PACK_DIR } from "./plugi
  */
 const FIXTURE_ROOT = path.join(import.meta.dir, ".fixtures");
 const created: string[] = [];
+
+/** The range a plugin built against this checkout declares. */
+const HOST_ENGINES = hostEnginesRange({
+  hostVersion: readHostRelease({ dir: FIXTURE_ROOT })!,
+});
 
 afterEach(() => {
   for (const dir of created.splice(0)) {
@@ -51,7 +58,7 @@ function writePackage({
       license: "MIT",
       main: "src/index.ts",
       exports: { ".": { import: "./src/index.ts" } },
-      checkstack: { type, ...checkstack },
+      checkstack: { type, engines: HOST_ENGINES, ...checkstack },
       scripts: { typecheck: MARK("typecheck"), lint: MARK("lint") },
     }),
   });
@@ -246,7 +253,7 @@ function writeSinglePackage({
         "./frontend": { import: "./src/frontend/index.tsx" },
       },
       files: ["src", "dist"],
-      checkstack: { type: "plugin" },
+      checkstack: { type: "plugin", engines: HOST_ENGINES },
       scripts: {
         typecheck: MARK("typecheck"),
         lint: MARK("lint"),

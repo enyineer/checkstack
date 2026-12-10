@@ -206,6 +206,12 @@
                           },
                           "type": "array"
                         },
+                        "engines": {
+                          "maxLength": 100,
+                          "minLength": 1,
+                          "pattern": "^[\\w\\s.\\-+^~<>=|*]+$",
+                          "type": "string"
+                        },
                         "pluginId": {
                           "maxLength": 63,
                           "minLength": 1,
@@ -926,6 +932,12 @@
                       },
                       "type": "array"
                     },
+                    "engines": {
+                      "maxLength": 100,
+                      "minLength": 1,
+                      "pattern": "^[\\w\\s.\\-+^~<>=|*]+$",
+                      "type": "string"
+                    },
                     "pluginId": {
                       "maxLength": 63,
                       "minLength": 1,
@@ -1111,6 +1123,12 @@
                       "type": "string"
                     },
                     "type": "array"
+                  },
+                  "engines": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "pattern": "^[\\w\\s.\\-+^~<>=|*]+$",
+                    "type": "string"
                   },
                   "pluginId": {
                     "maxLength": 63,

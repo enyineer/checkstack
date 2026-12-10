@@ -89,6 +89,12 @@ let packageNames: string[] = [];
 
 beforeAll(async () => {
   registerHelpers();
+  // A scaffold derives `checkstack.engines` from the checkout's release.
+  fs.mkdirSync(path.join(workspaceRoot, "core", "release"), { recursive: true });
+  fs.writeFileSync(
+    path.join(workspaceRoot, "core", "release", "package.json"),
+    JSON.stringify({ name: "@checkstack/release", version: "1.2.3" }),
+  );
   const { packageNames: names } = await scaffoldPluginSet({
     mode: { kind: "monorepo", rootDir: workspaceRoot, location: "plugins" },
     baseName: BASE_NAME,
@@ -234,6 +240,11 @@ describe("backend checkstack.bundle", () => {
     existingSibling?: PackageType;
   }) {
     const root = makeTmpDir();
+    fs.mkdirSync(path.join(root, "core", "release"), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, "core", "release", "package.json"),
+      JSON.stringify({ name: "@checkstack/release", version: "1.2.3" }),
+    );
     if (existingSibling) {
       fs.mkdirSync(path.join(root, "plugins", `${BASE_NAME}-${existingSibling}`), {
         recursive: true,
