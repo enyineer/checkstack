@@ -79,9 +79,6 @@ function buildRouter() {
     database: createReadOnlyDb() as never,
     registry: { getStrategy: mock(() => undefined) } as never,
     collectorRegistry: { getCollector: mock(() => undefined) } as never,
-    gitOpsClient: {
-      getProvenance: mock(() => Promise.resolve(null)),
-    } as never,
     getEmitHook: () => undefined,
     cache: passthroughCache,
     settings: {

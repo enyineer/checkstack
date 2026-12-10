@@ -56,9 +56,6 @@ function makeRouter({ existingIds }: { existingIds: string[] }) {
     database: db as never,
     notificationClient: {} as never,
     authClient: {} as never,
-    gitOpsClient: {
-      getProvenance: mock(() => Promise.resolve(null)),
-    } as never,
     pluginId: "catalog",
     cache: passthroughCache,
     logger: createMockLogger() as Logger,

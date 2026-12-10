@@ -1,3 +1,4 @@
+import { createLateBound } from "@checkstack/backend-api";
 import {
   dashboardBlockExtensionPoint,
 } from "@checkstack/dashboards-backend";
@@ -125,6 +126,16 @@ const sloWeeklyDigestPayloadSchema = z.object({
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+
+    // GitOps kind: contributed here, in `register()`; the service it reconciles
+    // through is built in `init` and provided to the holder.
+    const gitopsService = createLateBound<SloService>({
+      what: "The SLO service",
+    });
+    registerSloGitOpsKinds({
+      kindRegistry: env.getExtensionPoint(entityKindExtensionPoint),
+      getService: gitopsService.get,
+    });
     // Team access inheritance: an SLO follows its system. Configuration kind
     // (an objective has exactly one system, so any/every coincide): a Viewer on
     // the system reads it, an Editor changes it, and an objective of a private
@@ -224,6 +235,7 @@ export default createBackendPlugin({
 
         const typedDb = database as SafeDatabase<typeof schema>;
         const service = new SloService(typedDb);
+        gitopsService.provide(service);
         const engine = new SloEngine({
           service,
           signalService,
@@ -266,13 +278,6 @@ export default createBackendPlugin({
           reason: "bookkeeping",
           note: "Append-only daily trend snapshots. The live budget/streak is the `slo` entity.",
         });
-        // ─── GitOps Entity Kind Registration ─────────────────────────────
-        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-        registerSloGitOpsKinds({
-          kindRegistry,
-          getService: () => service,
-        });
-
 
         // Team access inheritance: an SLO follows its system. Configuration
         // kind (an objective has exactly one system, so any/every coincide): a

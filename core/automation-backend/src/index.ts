@@ -3,6 +3,7 @@ import { secretReferenceExtensionPoint } from "@checkstack/secrets-backend";
 import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
 import {
   createBackendPlugin,
+  createLateBound,
   coreServices,
   runOnce,
   type SafeDatabase,
@@ -152,9 +153,49 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+
+    // GitOps `Automation` kind: contributed here, in `register()`; it reads the
+    // database lazily (it exists only after `init`).
+    const gitopsDb = createLateBound<SafeDatabase<typeof schema>>({
+      what: "The automation database",
+    });
+    env.getExtensionPoint(entityKindExtensionPoint).register({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "Automation",
+      specSchema: AutomationDefinitionSchema,
+      docs: automationKindDocs,
+      reconcile: async ({ entity, existingEntityId, context }) => {
+        return reconcileAutomation(gitopsDb.get(), {
+          entity,
+          existingEntityId,
+          logger: context.logger,
+        });
+      },
+      delete: async ({ entityId, context }) => {
+        await deleteAutomationEntity(gitopsDb.get(), {
+          entityId,
+          logger: context.logger,
+        });
+      },
+    });
     const triggerRegistry = createTriggerRegistry();
     const actionRegistry = createActionRegistry();
     const artifactTypeRegistry = createArtifactTypeRegistry();
+
+    // Register the GitOps spec-schema documentation PROVIDER for the
+    // `Automation` kind here in register() (not in init or afterPluginsReady). It is a
+    // LAZY provider: it re-reads the trigger/action registries on every
+    // kind-browser query (`describeKinds()`), so it needs no populated
+    // registries at registration time — registering it early, before any
+    // init / afterPluginsReady ordering, guarantees it is always present.
+    // Surfaces each trigger's / provider action's config schema in the Kind
+    // Registry, conditioned on the chosen `triggers[].event` /
+    // `actions[].action`.
+    registerAutomationGitOpsDocumentation({
+      kindRegistry: env.getExtensionPoint(entityKindExtensionPoint),
+      triggerRegistry,
+      actionRegistry,
+    });
     // Curated example-automation templates contributed by core + plugins.
     // Validated against the live registries in `afterPluginsReady` before
     // any are served (see `validate-templates.ts`).
@@ -358,42 +399,8 @@ export default createBackendPlugin({
 
         const typedDb = database as SafeDatabase<typeof schema>;
 
-        // GitOps `Automation` kind.
-        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-        kindRegistry.register({
-          apiVersion: CHECKSTACK_API_VERSION,
-          kind: "Automation",
-          specSchema: AutomationDefinitionSchema,
-          docs: automationKindDocs,
-          reconcile: async ({ entity, existingEntityId, context }) => {
-            return reconcileAutomation(typedDb, {
-              entity,
-              existingEntityId,
-              logger: context.logger,
-            });
-          },
-          delete: async ({ entityId, context }) => {
-            await deleteAutomationEntity(typedDb, {
-              entityId,
-              logger: context.logger,
-            });
-          },
-        });
+        gitopsDb.provide(typedDb);
 
-        // Register the GitOps spec-schema documentation PROVIDER for the
-        // `Automation` kind HERE in register() (not afterPluginsReady). It is a
-        // LAZY provider: it re-reads the trigger/action registries on every
-        // kind-browser query (`describeKinds()`), so it needs no populated
-        // registries at registration time — registering it early, before any
-        // init / afterPluginsReady ordering, guarantees it is always present.
-        // Surfaces each trigger's / provider action's config schema in the Kind
-        // Registry, conditioned on the chosen `triggers[].event` /
-        // `actions[].action`.
-        registerAutomationGitOpsDocumentation({
-          kindRegistry,
-          triggerRegistry,
-          actionRegistry,
-        });
 
         logger.debug("⚙️  Initializing Automation Backend...");
 

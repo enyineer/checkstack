@@ -58,7 +58,6 @@ function makeRouter() {
     database: database as never,
     notificationClient: {} as never,
     authClient: {} as never,
-    gitOpsClient: {} as never,
     pluginId: "test-catalog",
     cache,
     logger: createMockLogger() as Logger,

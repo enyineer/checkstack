@@ -22,6 +22,7 @@ import type {
 } from "@checkstack/gitops-common";
 import { createEntityKindRegistry } from "./kind-registry";
 import { createGitOpsRouter } from "./router";
+import { createGitOpsLockService } from "./lock-service";
 import { createSchemasHandler } from "./schemas-handler";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { buildGitopsGuidance } from "./ai/guidance";
@@ -124,6 +125,12 @@ export default createBackendPlugin({
         logger.debug("🔄 Initializing GitOps Backend...");
 
         const db = database as SafeDatabase<typeof schema>;
+
+        // The lock every `meta.gitops` procedure is checked against.
+        env.registerService(
+          coreServices.gitopsLock,
+          createGitOpsLockService({ getDb: () => db }),
+        );
 
         // Report repository-managed entities that reference secrets to the
         // Secrets platform's "Used by" view (secrets.getSecretUsage).

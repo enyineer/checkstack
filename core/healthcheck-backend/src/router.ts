@@ -61,7 +61,6 @@ import { healthCheckHooks } from "./hooks";
 import * as schema from "./schema";
 import { toJsonSchemaWithChartMeta } from "./schema-utils";
 import { extractErrorMessage, type InferClient } from "@checkstack/common";
-import { GitOpsApi } from "@checkstack/gitops-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import type { EmitHookFn, Logger } from "@checkstack/backend-api";
@@ -85,7 +84,6 @@ export const createHealthCheckRouter = (opts: {
   heartbeatReader?: HeartbeatReader;
   registry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
-  gitOpsClient: InferClient<typeof GitOpsApi>;
   getEmitHook: () => EmitHookFn | undefined;
   cache: HealthCheckCache;
   settings: SettingsService;
@@ -263,18 +261,6 @@ export const createHealthCheckRouter = (opts: {
       existingConfigurationId,
       write,
     });
-
-  const enforceNotGitOpsLocked = async (kind: string, entityId: string) => {
-    const provenance = await opts.gitOpsClient.getProvenance({
-      kind,
-      entityId,
-    });
-    if (provenance) {
-      throw new ORPCError("FORBIDDEN", {
-        message: `${kind} is managed by GitOps and cannot be modified manually.`,
-      });
-    }
-  };
 
   /**
    * Fire the `healthcheck.config.changed` signal so every client's
@@ -561,7 +547,6 @@ export const createHealthCheckRouter = (opts: {
 
     updateConfiguration: os.updateConfiguration.handler(
       async ({ input, context }) => {
-        await enforceNotGitOpsLocked("Healthcheck", input.id);
         // Only references NEWLY added versus the stored version are checked, so
         // existing configurations keep saving untouched.
         const stored = await service.getConfiguration(input.id);
@@ -649,7 +634,6 @@ export const createHealthCheckRouter = (opts: {
 
     deleteConfiguration: os.deleteConfiguration.handler(
       async ({ input, context }) => {
-      await enforceNotGitOpsLocked("Healthcheck", input.id);
       const existing = await service.getConfiguration(input.id);
       await service.deleteConfiguration(input.id);
       if (existing) {
@@ -670,7 +654,6 @@ export const createHealthCheckRouter = (opts: {
     ),
 
     pauseConfiguration: os.pauseConfiguration.handler(async ({ input, context }) => {
-      await enforceNotGitOpsLocked("Healthcheck", input.id);
       await service.pauseConfiguration(input.id);
       await logConfigChange({
         user: context.user,
@@ -711,7 +694,6 @@ export const createHealthCheckRouter = (opts: {
     }),
 
     resumeConfiguration: os.resumeConfiguration.handler(async ({ input, context }) => {
-      await enforceNotGitOpsLocked("Healthcheck", input.id);
       await service.resumeConfiguration(input.id);
       await logConfigChange({
         user: context.user,
@@ -847,7 +829,6 @@ export const createHealthCheckRouter = (opts: {
     ),
 
     associateSystem: os.associateSystem.handler(async ({ input, context }) => {
-      await enforceNotGitOpsLocked("System", input.systemId);
       // Handler-side authorization on the ATTACHED configuration (the
       // contract's parent only covers the system). See
       // `resolveAssociateConfigurationAccess` in assignment-access.ts.
@@ -906,7 +887,6 @@ export const createHealthCheckRouter = (opts: {
     }),
 
     createAndAssign: os.createAndAssign.handler(async ({ input, context }) => {
-      await enforceNotGitOpsLocked("System", input.systemId);
       assertConfigSecretReferencesAllowed({
         user: context.user,
         previous: undefined,
@@ -955,7 +935,6 @@ export const createHealthCheckRouter = (opts: {
     }),
 
     disassociateSystem: os.disassociateSystem.handler(async ({ input, context }) => {
-      await enforceNotGitOpsLocked("System", input.systemId);
       await service.disassociateSystem(input.systemId, input.configurationId);
       await logConfigChange({
         user: context.user,
@@ -988,7 +967,6 @@ export const createHealthCheckRouter = (opts: {
 
     updateRetentionConfig: os.updateRetentionConfig.handler(
       async ({ input }) => {
-        await enforceNotGitOpsLocked("System", input.systemId);
         await service.updateRetentionConfig(
           input.systemId,
           input.configurationId,

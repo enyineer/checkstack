@@ -1,3 +1,4 @@
+import { createLateBound } from "@checkstack/backend-api";
 import { notificationSubscriptionExtensionPoint } from "@checkstack/notification-backend";
 import { createBackendPlugin, coreServices, type SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -44,6 +45,16 @@ import { anomalyTourContribution } from "@checkstack/anomaly-common";
 export const plugin = createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+
+    // GitOps kind: contributed here, in `register()`; the service it reconciles
+    // through is built in `init` and provided to the holder.
+    const gitopsService = createLateBound<AnomalyService>({
+      what: "The anomaly service",
+    });
+    registerAnomalyGitOpsKinds({
+      kindRegistry: env.getExtensionPoint(entityKindExtensionPoint),
+      getService: gitopsService.get,
+    });
     env.registerCapabilities(Object.values(anomalyCapabilities));
     // Every ANOMALY_STATE_CHANGED broadcast (the inline spike detector and the
     // drift evaluator) also tells triage its anomaly issues may have changed.
@@ -127,13 +138,7 @@ export const plugin = createBackendPlugin({
         );
 
         const service = new AnomalyService(typedDb);
-
-        // ─── GitOps Entity Kind Registration ─────────────────────────────
-        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-        registerAnomalyGitOpsKinds({
-          kindRegistry,
-          getService: () => service,
-        });
+        gitopsService.provide(service);
 
         // Contribute active anomalies to triage (Home + the AI
         // `system.issues` tool), read globally from shared Postgres. Triage

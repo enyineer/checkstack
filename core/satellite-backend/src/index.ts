@@ -1,6 +1,10 @@
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  createLateBound,
+  coreServices,
+} from "@checkstack/backend-api";
 import {
   satelliteCapabilities,
   satelliteAccess,
@@ -64,6 +68,16 @@ import { heartbeatCheckJob } from "./jobs";
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // GitOps kind: contributed here, in `register()`; the service it reconciles
+    // through is built in `init` and provided to the holder.
+    const gitopsService = createLateBound<SatelliteService>({
+      what: "The satellite service",
+    });
+    registerSatelliteGitOpsKinds({
+      kindRegistry: env.getExtensionPoint(entityKindExtensionPoint),
+      getService: gitopsService.get,
+    });
+
     env.registerCapabilities(Object.values(satelliteCapabilities));
 
     // ─── Satellite capability extension point (dependency inversion) ─────
@@ -135,13 +149,7 @@ export default createBackendPlugin({
         const service = new SatelliteService(
           database as SafeDatabase<typeof schema>,
         );
-
-        // ─── GitOps Entity Kind Registration ─────────────────────────────
-        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-        registerSatelliteGitOpsKinds({
-          kindRegistry,
-          getService: () => service,
-        });
+        gitopsService.provide(service);
 
         // Declare the reactive `satellite-connection` entity once. PLUGIN-
         // BACKED, COMPUTE-ON-READ: `read` computes status from the durable

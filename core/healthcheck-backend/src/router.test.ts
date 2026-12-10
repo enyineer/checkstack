@@ -54,10 +54,6 @@ describe("HealthCheck Router", () => {
     getCollectorsForPlugin: mock(() => []),
   };
 
-  const mockGitOpsClient = {
-    getProvenance: mock<any>(() => Promise.resolve(null)),
-  };
-
   const mockConfigService = {
     get: mock(async () => undefined),
     set: mock(async () => {}),
@@ -83,7 +79,6 @@ describe("HealthCheck Router", () => {
     database: mockDb as never,
     registry: mockRegistry,
     collectorRegistry: mockCollectorRegistry as never,
-    gitOpsClient: mockGitOpsClient as never,
     getEmitHook: () => undefined,
     cache: passthroughCache,
     settings: mockConfigService as never,
@@ -323,65 +318,6 @@ describe("HealthCheck Router", () => {
       expect(result.errors[0].path).toEqual(["collectors", 0, "collectorId"]);
     });
   });
-
-  describe("GitOps Provenance Enforcement", () => {
-    it("allows deleteConfiguration when GitOps lock is not present", async () => {
-      mockGitOpsClient.getProvenance.mockResolvedValueOnce(null);
-      const context = createMockRpcContext({ user: mockUser });
-      
-      try {
-        await call(router.deleteConfiguration, { id: "config-1" }, { context });
-      } catch (e: any) {
-        // If it throws anything other than FORBIDDEN, it passed the lock check
-        expect(e.code).not.toBe("FORBIDDEN");
-      }
-      
-      expect(mockGitOpsClient.getProvenance).toHaveBeenCalledWith({
-        kind: "Healthcheck",
-        entityId: "config-1"
-      });
-    });
-
-    it("throws FORBIDDEN when deleting a GitOps locked configuration", async () => {
-      mockGitOpsClient.getProvenance.mockResolvedValueOnce({ 
-        id: "prov-1", kind: "Healthcheck", entityId: "config-1", 
-        providerId: "prov", entityName: "c1", status: "synced", 
-        lastSyncedAt: new Date(), createdAt: new Date(), updatedAt: new Date(),
-        repository: "", filePath: "", fileSha: ""
-      });
-      const context = createMockRpcContext({ user: mockUser });
-      
-      let error;
-      try {
-        await call(router.deleteConfiguration, { id: "config-1" }, { context });
-      } catch (e) {
-        error = e;
-      }
-      expect(error).toBeDefined();
-      expect((error as any).code).toBe("FORBIDDEN");
-      expect((error as any).message).toContain("managed by GitOps");
-    });
-    
-    it("throws FORBIDDEN when associating a system that is GitOps locked", async () => {
-      mockGitOpsClient.getProvenance.mockResolvedValueOnce({ 
-        id: "prov-1", kind: "System", entityId: "sys-1", 
-        providerId: "prov", entityName: "s1", status: "synced", 
-        lastSyncedAt: new Date(), createdAt: new Date(), updatedAt: new Date(),
-        repository: "", filePath: "", fileSha: ""
-      });
-      const context = createMockRpcContext({ user: mockUser });
-      
-      let error;
-      try {
-        await call(router.associateSystem, { systemId: "sys-1", body: { configurationId: "12345678-1234-4234-8234-123456789012", enabled: true, satelliteIds: [], includeLocal: false } }, { context });
-      } catch (e: any) {
-        error = e;
-        if (e.code !== "FORBIDDEN") console.log(e.issues || e.message);
-      }
-      expect(error).toBeDefined();
-      expect((error as any).code).toBe("FORBIDDEN");
-    });
-  });
 });
 
 describe("getBulkSystemHealthStatus environment scope", () => {
@@ -403,7 +339,6 @@ describe("getBulkSystemHealthStatus environment scope", () => {
       database: {} as never,
       registry: {} as never,
       collectorRegistry: {} as never,
-      gitOpsClient: {} as never,
       getEmitHook: () => undefined,
       cache: createStubHealthCheckCache({ readBulk: readBulk as never }),
       settings: {} as never,

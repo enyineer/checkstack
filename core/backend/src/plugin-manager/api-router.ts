@@ -93,6 +93,9 @@ async function resolveRequestContext({
   const eventBus = await getService(coreServices.eventBus);
   // Optional: a procedure's `meta.emits` needs it; without one it logs and skips.
   const signalService = await getService(coreServices.signalService);
+  // Optional: provided by the GitOps plugin; a procedure's `meta.gitops` lock
+  // needs it, without one nothing is locked.
+  const gitopsLock = await getService(coreServices.gitopsLock);
 
   if (
     !auth ||
@@ -176,6 +179,7 @@ async function resolveRequestContext({
     // Also read by correlationMiddleware for the inbound correlation id.
     requestHeaders: c.req.raw.headers,
     emitHook,
+    ...(gitopsLock ? { gitopsLock } : {}),
     ...(signalService
       ? {
           broadcastSignal: <T,>(signal: Signal<T>, payload: T) =>

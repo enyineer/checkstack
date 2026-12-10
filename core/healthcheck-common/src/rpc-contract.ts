@@ -414,6 +414,7 @@ export const healthCheckContract = {
     .output(ValidateConfigurationResultSchema),
 
   updateConfiguration: proc({
+    gitops: { kind: "Healthcheck", idParam: "id" },
     docs: {
       summary: "Change a health check configuration",
       sideEffects: [
@@ -461,6 +462,7 @@ export const healthCheckContract = {
     .output(HealthCheckConfigurationSchema),
 
   deleteConfiguration: proc({
+    gitops: { kind: "Healthcheck", idParam: "id" },
     docs: {
       summary: "Delete a health check configuration",
       sideEffects: [
@@ -488,6 +490,7 @@ export const healthCheckContract = {
     .output(z.void()),
 
   pauseConfiguration: proc({
+    gitops: { kind: "Healthcheck", idParam: "id" },
     docs: {
       summary: "Pause a health check everywhere",
       sideEffects: [
@@ -516,6 +519,7 @@ export const healthCheckContract = {
     .output(z.void()),
 
   resumeConfiguration: proc({
+    gitops: { kind: "Healthcheck", idParam: "id" },
     docs: {
       summary: "Resume a paused health check",
       sideEffects: [
@@ -753,6 +757,7 @@ export const healthCheckContract = {
     .output(z.object({ environmentIds: z.array(z.string().nullable()) })),
 
   associateSystem: proc({
+    gitops: { kind: "System", idParam: "systemId" },
     docs: {
       summary: "Assign a health check to a system, or update the assignment",
       description: "Upserts the assignment of one configuration to one system: enabled flag, state thresholds, satellites, environments and notification policy.",
@@ -811,6 +816,7 @@ export const healthCheckContract = {
    * by a specific team.
    */
   createAndAssign: proc({
+    gitops: { kind: "System", idParam: "systemId" },
     docs: {
       summary: "Create a health check and assign it to one system in one step",
       sideEffects: [
@@ -851,6 +857,7 @@ export const healthCheckContract = {
   ...notificationDefaultsSettings.procedures,
 
   disassociateSystem: proc({
+    gitops: { kind: "System", idParam: "systemId" },
     docs: {
       summary: "Remove a health check from a system",
       sideEffects: [
@@ -911,6 +918,7 @@ export const healthCheckContract = {
     ),
 
   updateRetentionConfig: proc({
+    gitops: { kind: "System", idParam: "systemId" },
     docs: {
       summary: "Set how long raw run data is kept for one system and check",
       sideEffects: [

@@ -49,6 +49,7 @@ export {
 } from "./rpc";
 export * from "./release-grants";
 export * from "./procedure-emits";
+export * from "./gitops-lock";
 export * from "./read-scope-sql";
 export * from "./hooks";
 export * from "./event-bus-types";
@@ -84,3 +85,4 @@ export * from "./unhandled-error-sink";
 export * from "./secrets-service";
 export * from "./settings-service";
 export * from "./settings-router";
+export * from "./late-bound";
