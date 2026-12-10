@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/healthcheck-rcon-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "RconResult": "interface",
+      "RconTransportClient": "type",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

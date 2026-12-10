@@ -1,0 +1,15 @@
+{
+  "package": "@checkstack/theme-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "Theme": "type",
+      "ThemeApi": "const",
+      "ThemeContract": "type",
+      "ThemeSchema": "const",
+      "pluginMetadata": "const",
+      "themeContract": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,21 @@
+{
+  "package": "@checkstack/notification-pushover-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "EMERGENCY_EXPIRE_SECONDS": "const",
+      "EMERGENCY_RETRY_SECONDS": "const",
+      "PUSHOVER_API_URL": "const",
+      "PushoverConfig": "type",
+      "PushoverUserConfig": "type",
+      "default": "const",
+      "mapImportanceToPriority": "function",
+      "pushoverConfigSchemaV1": "const",
+      "pushoverUserConfigSchema": "const"
+    },
+    "./plugin-metadata": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

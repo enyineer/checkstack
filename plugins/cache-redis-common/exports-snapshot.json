@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/cache-redis-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "cacheRedisAccess": "const",
+      "cacheRedisAccessRules": "const"
+    }
+  },
+  "patterns": []
+}

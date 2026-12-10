@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/dev-server",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "runDevServer": "function"
+    }
+  },
+  "patterns": []
+}

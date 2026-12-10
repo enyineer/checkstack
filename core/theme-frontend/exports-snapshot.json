@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/theme-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "themePlugin": "const"
+    }
+  },
+  "patterns": []
+}

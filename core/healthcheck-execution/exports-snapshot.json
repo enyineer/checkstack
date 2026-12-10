@@ -1,0 +1,15 @@
+{
+  "package": "@checkstack/healthcheck-execution",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "CollectorOutcome": "interface",
+      "HealthCheckCollectionHooks": "interface",
+      "HealthCheckCollectionOutcome": "interface",
+      "RunHealthCheckCollectionParams": "interface",
+      "buildTemplateContext": "function",
+      "runHealthCheckCollection": "function"
+    }
+  },
+  "patterns": []
+}

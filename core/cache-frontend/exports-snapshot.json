@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/cache-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "cachePlugin": "const"
+    }
+  },
+  "patterns": []
+}

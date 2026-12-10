@@ -1,0 +1,20 @@
+{
+  "package": "@checkstack/tips-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "DismissedTip": "type",
+      "DismissedTipSchema": "const",
+      "LocalTipId": "type",
+      "LocalTipIdSchema": "const",
+      "TipId": "type",
+      "TipIdSchema": "const",
+      "TipsApi": "const",
+      "TipsContract": "type",
+      "pluginMetadata": "const",
+      "qualifyTipId": "const",
+      "tipsContract": "const"
+    }
+  },
+  "patterns": []
+}

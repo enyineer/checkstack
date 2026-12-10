@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/queue-memory-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "queueMemoryAccess": "const",
+      "queueMemoryAccessRules": "const"
+    }
+  },
+  "patterns": []
+}

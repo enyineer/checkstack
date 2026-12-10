@@ -13,7 +13,8 @@
   },
   "files": [
     "src",
-    "README.md"
+    "README.md",
+    "exports-snapshot.json"
   ],
   "publishConfig": {
     "access": "public"

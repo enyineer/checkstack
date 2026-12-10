@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/cache-utils",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "CachedScope": "interface",
+      "createCachedScope": "function"
+    }
+  },
+  "patterns": []
+}

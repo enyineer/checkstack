@@ -1,0 +1,21 @@
+{
+  "package": "@checkstack/notification-discord-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "DiscordConfig": "type",
+      "DiscordEmbedOptions": "interface",
+      "DiscordUserConfig": "type",
+      "buildDiscordEmbed": "function",
+      "createDiscordStrategy": "function",
+      "default": "const",
+      "discordConfigSchemaV1": "const",
+      "discordStrategy": "const",
+      "discordUserConfigSchema": "const"
+    },
+    "./plugin-metadata": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

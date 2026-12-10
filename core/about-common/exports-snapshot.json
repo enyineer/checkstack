@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/about-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "AboutSectionsSlot": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

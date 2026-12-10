@@ -1,0 +1,21 @@
+{
+  "package": "@checkstack/integration-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "ConnectionOption": "interface",
+      "ConnectionStore": "interface",
+      "GetConnectionOptionsParams": "interface",
+      "IntegrationProvider": "interface",
+      "IntegrationProviderExtensionPoint": "interface",
+      "ProviderDocumentation": "interface",
+      "RegisteredIntegrationProvider": "interface",
+      "TestConnectionResult": "interface",
+      "connectionStoreRef": "const",
+      "default": "const",
+      "integrationProviderExtensionPoint": "const",
+      "providerExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

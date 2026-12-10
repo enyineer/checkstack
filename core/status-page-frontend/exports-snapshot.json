@@ -1,0 +1,17 @@
+{
+  "package": "@checkstack/status-page-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "BuildDetailHref": "type",
+      "LoadRendererRemotes": "type",
+      "PublicIncidentDetailView": "const",
+      "PublicMaintenanceDetailView": "const",
+      "PublicStatusPageView": "const",
+      "RendererRemotesProvider": "const",
+      "default": "const",
+      "useLoadRendererRemotes": "function"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/api-docs-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "apiDocsAccess": "const",
+      "apiDocsAccessRules": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

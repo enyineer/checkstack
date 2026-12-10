@@ -1,0 +1,43 @@
+{
+  "package": "@checkstack/gitops-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "CHECKSTACK_API_VERSION": "const",
+      "DeletionPolicy": "type",
+      "DeriveSourceUrlInput": "interface",
+      "EntityEnvelope": "type",
+      "EntityKindDefinition": "interface",
+      "EntityKindExtensionDefinition": "interface",
+      "EntityKindRegistry": "interface",
+      "EntityMetadata": "type",
+      "EntityRef": "type",
+      "GitOpsApi": "const",
+      "GitOpsContract": "type",
+      "Provenance": "type",
+      "ProvenanceStatus": "type",
+      "ReconcileContext": "interface",
+      "SECRET_NAME_REGEX": "const",
+      "SECRET_TEMPLATE_REGEX": "const",
+      "SpecSchemaDocumentation": "interface",
+      "SpecSchemaDocumentationProvider": "type",
+      "collectSecretNames": "function",
+      "deletionPolicySchema": "const",
+      "deriveSourceUrl": "const",
+      "entityEnvelopeSchema": "const",
+      "entityMetadataSchema": "const",
+      "entityRefSchema": "const",
+      "extractEntityRefs": "function",
+      "gitopsAccess": "const",
+      "gitopsAccessRules": "const",
+      "gitopsContract": "const",
+      "gitopsRoutes": "const",
+      "pluginMetadata": "const",
+      "provenanceSchema": "const",
+      "provenanceStatusSchema": "const",
+      "secretNameSchema": "const",
+      "secretTemplateSchema": "const"
+    }
+  },
+  "patterns": []
+}

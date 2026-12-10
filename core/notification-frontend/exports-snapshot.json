@@ -1,0 +1,26 @@
+{
+  "package": "@checkstack/notification-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "BulkSubscriptionStatusContextValue": "interface",
+      "BulkSubscriptionStatusProvider": "function",
+      "BulkSubscriptionStatusProviderProps": "interface",
+      "NotificationSubjects": "function",
+      "NotificationSubscriptionsManager": "function",
+      "NotificationSubscriptionsManagerProps": "interface",
+      "ResolvedInheritance": "interface",
+      "SubjectKindRenderer": "interface",
+      "SubscriptionRow": "function",
+      "SubscriptionRowProps": "interface",
+      "SubscriptionSubControlsComponent": "type",
+      "getSubjectKindRenderer": "function",
+      "getSubscriptionSubControls": "function",
+      "notificationPlugin": "const",
+      "registerSubjectKind": "function",
+      "registerSubscriptionSubControls": "function",
+      "useBulkSubscriptionStatusOptional": "function"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,31 @@
+{
+  "package": "@checkstack/cache-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "CacheApi": "const",
+      "CacheConfigurationDto": "type",
+      "CacheConfigurationDtoSchema": "const",
+      "CacheContract": "type",
+      "CacheEntrySummaryDto": "type",
+      "CacheEntrySummaryDtoSchema": "const",
+      "CachePluginDto": "type",
+      "CachePluginDtoSchema": "const",
+      "CacheRuntimeStats": "type",
+      "CacheRuntimeStatsSchema": "const",
+      "CacheStatsScope": "type",
+      "CacheStatsScopeSchema": "const",
+      "ListCacheEntriesInput": "type",
+      "ListCacheEntriesInputSchema": "const",
+      "ListCacheEntriesResult": "type",
+      "ListCacheEntriesResultSchema": "const",
+      "UpdateCacheConfiguration": "type",
+      "UpdateCacheConfigurationSchema": "const",
+      "cacheAccess": "const",
+      "cacheAccessRules": "const",
+      "cacheContract": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

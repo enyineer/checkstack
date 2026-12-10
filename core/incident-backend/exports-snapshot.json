@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/incident-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "incidentHooks": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/queue-bullmq-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "queueBullmqAccess": "const",
+      "queueBullmqAccessRules": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,25 @@
+{
+  "package": "@checkstack/test-utils-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "act": "const",
+      "cleanup": "function",
+      "render": "function",
+      "renderHook": "function",
+      "screen": "const",
+      "waitFor": "function"
+    },
+    "./playwright": {
+      "BrowserContext": "interface",
+      "Locator": "interface",
+      "Page": "interface",
+      "PlaywrightConfigOptions": "interface",
+      "createPlaywrightConfig": "function",
+      "expect": "const",
+      "test": "const"
+    },
+    "./setup": {}
+  },
+  "patterns": []
+}

@@ -12,7 +12,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "exports-snapshot.json"
   ],
   "checkstack": {
     "type": "frontend",

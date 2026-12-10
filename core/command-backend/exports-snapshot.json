@@ -1,0 +1,19 @@
+{
+  "package": "@checkstack/command-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "BackendSearchProvider": "interface",
+      "CommandDefinition": "interface",
+      "FilterAccessibleIds": "type",
+      "RegisterSearchProviderOptions": "interface",
+      "SearchContext": "interface",
+      "clearRegistry": "function",
+      "createFilterAccessibleIds": "function",
+      "default": "const",
+      "registerSearchProvider": "function",
+      "unregisterSearchProvider": "function"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/infrastructure-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "infrastructurePlugin": "const"
+    }
+  },
+  "patterns": []
+}

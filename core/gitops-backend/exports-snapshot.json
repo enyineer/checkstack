@@ -1,0 +1,15 @@
+{
+  "package": "@checkstack/gitops-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "EntityKindDefinition": "interface",
+      "EntityKindExtensionDefinition": "interface",
+      "EntityKindRegistry": "interface",
+      "ReconcileContext": "interface",
+      "default": "const",
+      "entityKindExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

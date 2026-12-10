@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/dashboards-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "DashboardBuildingBlocksExtensionPoint": "interface",
+      "dashboardBuildingBlocksExtensionPoint": "const",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

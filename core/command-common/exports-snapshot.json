@@ -1,0 +1,18 @@
+{
+  "package": "@checkstack/command-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "Command": "type",
+      "CommandApi": "const",
+      "CommandContract": "type",
+      "CommandSchema": "const",
+      "SearchResult": "type",
+      "SearchResultSchema": "const",
+      "commandContract": "const",
+      "filterByAccessRules": "function",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

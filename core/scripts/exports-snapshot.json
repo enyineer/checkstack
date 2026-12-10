@@ -1,0 +1,27 @@
+{
+  "package": "@checkstack/scripts",
+  "hasExportsMap": true,
+  "entryPoints": {
+    "./scaffold": {
+      "DEPENDENCY_SECTIONS": "const",
+      "DependencySection": "type",
+      "RewritablePackageJson": "type",
+      "RewriteResult": "interface",
+      "STANDALONE_ROOT_TEMPLATE_DIR": "const",
+      "ScaffoldIo": "interface",
+      "ScaffoldMode": "type",
+      "ScaffoldPluginOptions": "interface",
+      "ScaffoldPluginResult": "interface",
+      "ScaffoldStandaloneRootResult": "interface",
+      "TEMPLATES_DIR": "const",
+      "VersionResolver": "type",
+      "createWorkspaceMapResolver": "function",
+      "refreshMonorepoReferences": "function",
+      "resolveTargetDir": "function",
+      "rewriteWorkspaceVersions": "function",
+      "scaffoldPlugin": "function",
+      "scaffoldStandaloneRoot": "function"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,15 @@
+{
+  "package": "@checkstack/automation-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "GenerateAutomationContextTypesInput": "interface",
+      "GenerateAutomationContextTypesResult": "interface",
+      "default": "const",
+      "generateAutomationContextTypes": "function",
+      "generateSecretEnvTypes": "function",
+      "secretEnvEnvNames": "function"
+    }
+  },
+  "patterns": []
+}

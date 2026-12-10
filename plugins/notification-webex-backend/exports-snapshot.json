@@ -1,0 +1,13 @@
+{
+  "package": "@checkstack/notification-webex-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    },
+    "./plugin-metadata": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

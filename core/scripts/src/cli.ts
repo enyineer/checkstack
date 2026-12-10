@@ -18,6 +18,10 @@ const COMMANDS = {
     script: "commands/doctor.ts",
     summary: "Audit a plugin: AI exposure, IA placement, docs, gates, bounds",
   },
+  compat: {
+    script: "commands/compat.ts",
+    summary: "Check a plugin's @checkstack/* imports against the installed host",
+  },
 } as const;
 
 type CommandName = keyof typeof COMMANDS;

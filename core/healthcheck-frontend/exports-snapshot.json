@@ -1,0 +1,26 @@
+{
+  "package": "@checkstack/healthcheck-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "AssignmentIDEContext": "interface",
+      "AssignmentIDENodeSlot": "const",
+      "AssignmentIDEPanelSlot": "const",
+      "ConfigOptionsResolverContext": "interface",
+      "ConfigOptionsResolverFactory": "type",
+      "ConfigOptionsResolverMetadata": "interface",
+      "HealthCheckConfigIDEContext": "interface",
+      "HealthCheckConfigIDENodeSlot": "const",
+      "HealthCheckConfigIDEPanelSlot": "const",
+      "HealthCheckConfigOptionsResolverSlot": "const",
+      "HealthCheckDiagramSlot": "const",
+      "HealthCheckDiagramSlotContext": "interface",
+      "TypedAggregatedBucket": "type",
+      "createDiagramExtensionFactory": "function",
+      "default": "const",
+      "useHealthCheckData": "function",
+      "useStrategySchemas": "function"
+    }
+  },
+  "patterns": []
+}

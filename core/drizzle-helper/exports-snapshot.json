@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/drizzle-helper",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "getPluginSchemaName": "function"
+    }
+  },
+  "patterns": []
+}

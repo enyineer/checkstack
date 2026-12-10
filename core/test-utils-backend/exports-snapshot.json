@@ -1,0 +1,27 @@
+{
+  "package": "@checkstack/test-utils-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "EmittedEvent": "interface",
+      "MockEventBus": "interface",
+      "MockSignalService": "interface",
+      "RecordedSignal": "interface",
+      "TestDb": "interface",
+      "WithTestDbOptions": "interface",
+      "createMockDb": "function",
+      "createMockDbModule": "function",
+      "createMockEventBus": "function",
+      "createMockFetch": "function",
+      "createMockLogger": "function",
+      "createMockLoggerModule": "function",
+      "createMockQueueManager": "function",
+      "createMockSignalService": "function",
+      "isIntegrationEnabled": "function",
+      "isLoadTestEnabled": "function",
+      "withTestDb": "function",
+      "withTransactionMock": "function"
+    }
+  },
+  "patterns": []
+}

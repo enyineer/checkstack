@@ -1,0 +1,49 @@
+{
+  "package": "@checkstack/auth-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "AuthApi": "interface",
+      "BulkScopeToTeamAction": "const",
+      "BulkScopeToTeamActionProps": "interface",
+      "ResourceManagedBy": "const",
+      "ResourceManagedByProps": "interface",
+      "ResourceOwnerBadge": "const",
+      "ResourceOwnerBadgeProps": "interface",
+      "ResourceOwnership": "interface",
+      "ScopeToTeamAction": "const",
+      "ScopeToTeamActionProps": "interface",
+      "SessionProvider": "const",
+      "TeamAccessEditor": "const",
+      "TeamAccessEditorProps": "interface",
+      "TeamOwnershipPicker": "const",
+      "TeamOwnershipPickerProps": "interface",
+      "UseManageableResourcesParams": "interface",
+      "UseManageableResourcesResult": "interface",
+      "UseResourcesManagedByParams": "interface",
+      "UseResourcesManagedByResult": "interface",
+      "authApiRef": "const",
+      "authPlugin": "const",
+      "defaultAuthApi": "const",
+      "selectManageable": "function",
+      "teamCreateErrorMessage": "function",
+      "useAccessRules": "const",
+      "useManageableResources": "function",
+      "useManageableTypes": "const",
+      "useResourcesManagedBy": "function"
+    },
+    "./api": {
+      "AccessRuleEntry": "interface",
+      "AuthApi": "interface",
+      "AuthClientFlow": "type",
+      "AuthSession": "interface",
+      "AuthStrategy": "interface",
+      "AuthUser": "interface",
+      "EnabledAuthStrategy": "interface",
+      "Role": "interface",
+      "authApiRef": "const",
+      "defaultAuthApi": "const"
+    }
+  },
+  "patterns": []
+}

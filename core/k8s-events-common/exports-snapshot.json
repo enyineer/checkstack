@@ -1,0 +1,45 @@
+{
+  "package": "@checkstack/k8s-events-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "K8S_EVENTS_LOOKBACK_DEFAULT": "const",
+      "K8S_EVENTS_LOOKBACK_MAX": "const",
+      "K8S_EVENTS_LOOKBACK_MIN": "const",
+      "K8S_EVENTS_MAX_PAGES": "const",
+      "K8S_EVENTS_MAX_PER_PULL_DEFAULT": "const",
+      "K8S_EVENTS_MAX_PER_PULL_MAX": "const",
+      "K8S_EVENTS_MAX_PER_PULL_MIN": "const",
+      "K8S_EVENTS_PAGE_LIMIT": "const",
+      "K8S_EVENTS_SOURCE_TYPE_ID": "const",
+      "K8S_EVENTS_TYPE_ID": "const",
+      "K8S_EVENT_SEVERITY_INFO": "const",
+      "K8S_EVENT_SEVERITY_WARN": "const",
+      "K8sEvent": "type",
+      "K8sEventList": "type",
+      "K8sEventListSchema": "const",
+      "K8sEventSchema": "const",
+      "K8sEventsConfig": "type",
+      "K8sEventsPublicConfig": "type",
+      "K8sEventsPullResult": "interface",
+      "K8sObjectReference": "type",
+      "K8sObjectReferenceSchema": "const",
+      "buildEventsListUrl": "function",
+      "effectiveEventTimestamp": "function",
+      "eventSeverity": "function",
+      "eventToLogRecord": "function",
+      "isWithinWindow": "function",
+      "k8sEventsConfigSchema": "const",
+      "k8sEventsPublicConfigSchema": "const",
+      "pluginMetadata": "const",
+      "runK8sEventsPull": "function",
+      "windowStart": "function"
+    },
+    "./plugin-metadata": {
+      "K8S_EVENTS_SOURCE_TYPE_ID": "const",
+      "K8S_EVENTS_TYPE_ID": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

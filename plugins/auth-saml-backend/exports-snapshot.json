@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/auth-saml-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

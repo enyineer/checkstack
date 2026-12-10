@@ -1,0 +1,41 @@
+{
+  "package": "@checkstack/queue-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "JobStateDto": "type",
+      "JobStateSchema": "const",
+      "JobSummaryDto": "type",
+      "JobSummaryDtoSchema": "const",
+      "LagSeverity": "type",
+      "LagSeveritySchema": "const",
+      "ListJobsInput": "type",
+      "ListJobsInputSchema": "const",
+      "ListJobsResultDto": "type",
+      "ListJobsResultSchema": "const",
+      "QUEUE_LAG_CHANGED": "const",
+      "QueueApi": "const",
+      "QueueConfigurationDto": "type",
+      "QueueConfigurationDtoSchema": "const",
+      "QueueContract": "type",
+      "QueueLagStatus": "type",
+      "QueueLagStatusSchema": "const",
+      "QueueLagThresholds": "type",
+      "QueueLagThresholdsSchema": "const",
+      "QueuePluginDto": "type",
+      "QueuePluginDtoSchema": "const",
+      "QueueStatsDto": "type",
+      "QueueStatsDtoSchema": "const",
+      "StatsScope": "type",
+      "StatsScopeSchema": "const",
+      "UpdateQueueConfiguration": "type",
+      "UpdateQueueConfigurationSchema": "const",
+      "pluginMetadata": "const",
+      "queueAccess": "const",
+      "queueAccessRules": "const",
+      "queueContract": "const",
+      "queueRoutes": "const"
+    }
+  },
+  "patterns": []
+}

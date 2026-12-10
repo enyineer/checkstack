@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/queue-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

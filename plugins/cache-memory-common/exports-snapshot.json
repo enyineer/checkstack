@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/cache-memory-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "cacheMemoryAccess": "const",
+      "cacheMemoryAccessRules": "const"
+    }
+  },
+  "patterns": []
+}

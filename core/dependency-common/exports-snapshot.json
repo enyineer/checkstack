@@ -1,0 +1,43 @@
+{
+  "package": "@checkstack/dependency-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "AffectedUpstream": "type",
+      "AffectedUpstreamSchema": "const",
+      "CreateDependencyInput": "type",
+      "CreateDependencyInputSchema": "const",
+      "CreateHealthCheckRuleInputSchema": "const",
+      "DEPENDENCY_CHANGED": "const",
+      "DEPENDENCY_OPTIONS_RESOLVER": "const",
+      "DEPENDENCY_SIGNAL_SOURCE_ID": "const",
+      "DEPENDENCY_WARNINGS_CHANGED": "const",
+      "Dependency": "type",
+      "DependencyApi": "const",
+      "DependencyContract": "type",
+      "DependencySchema": "const",
+      "DependencyWarning": "type",
+      "DependencyWarningSchema": "const",
+      "DerivedState": "type",
+      "DerivedStateSchema": "const",
+      "HealthCheckRule": "type",
+      "HealthCheckRuleSchema": "const",
+      "ImpactType": "type",
+      "ImpactTypeSchema": "const",
+      "NodePosition": "type",
+      "NodePositionSchema": "const",
+      "UpdateDependencyInput": "type",
+      "UpdateDependencyInputSchema": "const",
+      "dependencyAccess": "const",
+      "dependencyAccessRules": "const",
+      "dependencyContract": "const",
+      "dependencyGroupSubscription": "const",
+      "dependencyRoutes": "const",
+      "dependencySystemSubscription": "const",
+      "dependencyUpstreamCollapseKey": "const",
+      "deriveDependencySignals": "function",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

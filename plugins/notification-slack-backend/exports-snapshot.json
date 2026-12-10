@@ -1,0 +1,22 @@
+{
+  "package": "@checkstack/notification-slack-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "SlackBlockOptions": "interface",
+      "SlackConfig": "type",
+      "SlackPayload": "interface",
+      "SlackUserConfig": "type",
+      "buildSlackPayload": "function",
+      "createSlackStrategy": "function",
+      "default": "const",
+      "slackConfigSchemaV1": "const",
+      "slackStrategy": "const",
+      "slackUserConfigSchema": "const"
+    },
+    "./plugin-metadata": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/about-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "aboutPlugin": "const",
+      "aboutRoutes": "const",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,15 @@
+{
+  "package": "@checkstack/dashboard-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "SystemBadgeData": "interface",
+      "SystemBadgeDataProvider": "const",
+      "dashboardPlugin": "const",
+      "default": "const",
+      "useSystemBadgeData": "function",
+      "useSystemBadgeDataOptional": "function"
+    }
+  },
+  "patterns": []
+}

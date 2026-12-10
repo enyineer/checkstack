@@ -1,0 +1,19 @@
+{
+  "package": "@checkstack/tips-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "Tip": "const",
+      "TipBanner": "const",
+      "TipBannerProps": "interface",
+      "TipProps": "interface",
+      "UseResetAllTipsResult": "interface",
+      "UseTipStateOptions": "interface",
+      "UseTipStateResult": "interface",
+      "tipsPlugin": "const",
+      "useResetAllTips": "const",
+      "useTipState": "const"
+    }
+  },
+  "patterns": []
+}

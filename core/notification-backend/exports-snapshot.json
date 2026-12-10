@@ -1,0 +1,38 @@
+{
+  "package": "@checkstack/notification-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "IMPORTANCE_EMOJI": "const",
+      "NotificationAudienceEvent": "interface",
+      "NotificationAudienceExtensionPoint": "interface",
+      "NotificationAudienceSink": "interface",
+      "NotificationReadPrincipal": "interface",
+      "NotificationResourceAccessExtensionPoint": "interface",
+      "NotificationResourceAccessResolver": "interface",
+      "NotificationStrategyExtensionPoint": "interface",
+      "NotificationStrategyRegistryWithRules": "interface",
+      "PostJsonOptions": "interface",
+      "PostJsonResult": "type",
+      "SUBJECT_STATUS_EMOJI": "const",
+      "SubjectLinkStyle": "type",
+      "WEBHOOK_EGRESS_DENY_CIDRS": "const",
+      "WebhookEgressOptions": "interface",
+      "WebhookRedirectError": "class",
+      "WebhookUrlValidation": "type",
+      "createNotificationStrategyRegistry": "function",
+      "createWebhookFetch": "function",
+      "default": "const",
+      "notificationAudienceExtensionPoint": "const",
+      "notificationResourceAccessExtensionPoint": "const",
+      "notificationStrategyExtensionPoint": "const",
+      "postJson": "function",
+      "renderSubjectLabel": "function",
+      "renderSubjectsAsHtml": "function",
+      "renderSubjectsAsMarkdown": "function",
+      "renderSubjectsAsPlainText": "function",
+      "validateWebhookUrl": "function"
+    }
+  },
+  "patterns": []
+}
