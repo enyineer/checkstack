@@ -829,7 +829,7 @@ Contracts are defined in the `-common` package using `@orpc/contract`. See [Comm
 The backend router implements the contract using the **contract-based approach** with `implementContract()`:
 
 ```typescript
-import { implementContract } from "@checkstack/backend-api";
+import { type ContractRouter, implementContract } from "@checkstack/backend-api";
 import { myPluginContract } from "@checkstack/myplugin-common";
 
 /**
@@ -840,7 +840,9 @@ import { myPluginContract } from "@checkstack/myplugin-common";
  */
 const os = implementContract(myPluginContract);
 
-export const createMyPluginRouter = (database: Database) => {
+export const createMyPluginRouter = (
+  database: Database,
+): ContractRouter<typeof myPluginContract> => {
   return os.router({
     // Handler names must match contract procedure names
     getItems: os.getItems.handler(async () => {
@@ -850,6 +852,8 @@ export const createMyPluginRouter = (database: Database) => {
   });
 };
 ```
+
+Annotate an exported router factory with `ContractRouter<typeof contract>`. Without it, the emitted declaration names oRPC types from the copy of `@orpc/server` that `@checkstack/backend-api` resolved, which a plugin installed from npm (an isolated install) cannot name (TypeScript error TS2883). `callRouter` from `@checkstack/test-utils-backend` accepts the router's entries as they are.
 
 ### 3. Contract-Driven Security
 

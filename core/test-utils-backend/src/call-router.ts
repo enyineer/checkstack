@@ -7,7 +7,7 @@ import type {
   InferSchemaOutput,
   Meta,
 } from "@orpc/contract";
-import { call, type Procedure } from "@orpc/server";
+import { call, unlazy, type Lazyable, type Procedure } from "@orpc/server";
 import { createFakeAuth, teamRole, type FakeAuth } from "./fake-auth";
 import { createMockRpcContext } from "./mock-rpc-context";
 
@@ -221,7 +221,14 @@ export async function callRouter<
   auth,
   context,
 }: {
-  procedure: CallableProcedure<TInputSchema, TOutputSchema, TErrorMap, TMeta>;
+  /**
+   * A procedure of the router, as `router.x` or `t.routerAt<...>().x`. A
+   * router typed as `ContractRouter<C>` types its entries as possibly lazy;
+   * a lazy procedure is resolved before the call.
+   */
+  procedure: Lazyable<
+    CallableProcedure<TInputSchema, TOutputSchema, TErrorMap, TMeta>
+  >;
   input: InferSchemaInput<TInputSchema>;
   /** The caller. Defaults to a user holding every rule. */
   as?: Principal;
@@ -231,7 +238,8 @@ export async function callRouter<
   const rpcContext = createCallContext({ principal: as, auth, context });
   // `call` types `rest` as an optional options tuple; the context is the one
   // option this harness controls.
-  return await call(procedure, input, { context: rpcContext });
+  const { default: resolved } = await unlazy(procedure);
+  return await call(resolved, input, { context: rpcContext });
 }
 
 /**

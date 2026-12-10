@@ -46,6 +46,7 @@ export {
   type ReadScopeHandle,
   type RegisterRouterOptions,
   type RpcService,
+  type ContractRouter,
 } from "./rpc";
 export * from "./release-grants";
 export * from "./procedure-emits";

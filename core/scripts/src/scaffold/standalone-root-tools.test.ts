@@ -71,3 +71,32 @@ describe("single-package template", () => {
     expect(pkg).toContain('"type": "plugin"');
   });
 });
+
+/**
+ * A published install is isolated: a package sees only what it declares. The
+ * shared tsconfigs load `types: ["bun"]`, and a router's inferred oRPC type
+ * cannot be named from outside the oRPC copy it came from (TS2883), so the
+ * scaffold must declare the Bun types and annotate its router factory.
+ */
+describe("package templates in an isolated install", () => {
+  it.each(["common", "backend", "frontend", "plugin"])(
+    "%s declares the Bun types its shared tsconfig loads",
+    (type) => {
+      const dir = path.join(TEMPLATES_DIR, type);
+      const name = fs.existsSync(path.join(dir, "tsconfig.json"))
+        ? "tsconfig.json"
+        : "tsconfig.json.hbs";
+      const tsconfig = readTemplate({ file: path.join(dir, name) });
+      expect(tsconfig).toContain("@checkstack/tsconfig/");
+      const pkg = readTemplate({ file: path.join(TEMPLATES_DIR, type, "package.json.hbs") });
+      expect(pkg).toContain('"@types/bun":');
+    },
+  );
+
+  it("annotates the router factory with ContractRouter", () => {
+    const router = readTemplate({
+      file: path.join(TEMPLATES_DIR, "backend", "src", "router.ts.hbs"),
+    });
+    expect(router).toMatch(/Router\(\{[\s\S]*?\}\): ContractRouter<typeof /);
+  });
+});

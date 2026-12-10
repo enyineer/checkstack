@@ -1703,6 +1703,22 @@ export type WithoutSettings<C extends AnyContractRouter> = {
   : never;
 
 /**
+ * The router a plugin builds for contract `C` with {@link implementContract}
+ * and hands to `rpc.registerRouter`. Annotate a router factory's return type
+ * with it so the emitted declaration names this package instead of oRPC
+ * internals (an inferred oRPC type is not portable in an isolated install).
+ *
+ * @example
+ * export function createWidgetRouter(): ContractRouter<typeof widgetContract> {
+ *   return os.router({ ... });
+ * }
+ */
+export type ContractRouter<C extends AnyContractRouter> = Router<
+  WithoutSettings<C>,
+  RpcContext
+>;
+
+/**
  * The ONE way to implement a plugin contract. Returns the oRPC builder with the
  * request context typed as {@link RpcContext} and the correlation and
  * authorization middleware already applied, in the right order. A router built
@@ -1781,7 +1797,7 @@ export interface RpcService {
    * @param contract - The oRPC contract definition (from *-common package)
    */
   registerRouter<C extends AnyContractRouter>(
-    router: Router<WithoutSettings<C>, RpcContext>,
+    router: ContractRouter<C>,
     contract: C,
     options?: RegisterRouterOptions,
   ): void;

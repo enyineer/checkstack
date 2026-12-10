@@ -1,4 +1,8 @@
-import { type SafeDatabase, implementContract } from "@checkstack/backend-api";
+import {
+  type ContractRouter,
+  type SafeDatabase,
+  implementContract,
+} from "@checkstack/backend-api";
 import { {{pluginNameCamel}}Contract } from "{{commonImport}}";
 import type * as schema from "./schema";
 import { {{pluginNamePascal}}Service } from "./service";
@@ -15,7 +19,7 @@ export function create{{pluginNamePascal}}Router({
   database,
 }: {
   database: SafeDatabase<typeof schema>;
-}) {
+}): ContractRouter<typeof {{pluginNameCamel}}Contract> {
   const service = new {{pluginNamePascal}}Service(database);
 
   return os.router({
