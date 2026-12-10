@@ -1,23 +1,23 @@
 import { describe, it, expect, beforeAll } from "bun:test";
 import { z } from "zod";
 import {
-  configString,
   isSecretSchema,
   DecryptionError,
   type Logger,
   type SafeDatabase,
+  secret,
 } from "@checkstack/backend-api";
 import { encrypt, decrypt, isEncrypted } from "@checkstack/backend-api";
 import { ConfigServiceImpl } from "./config-service";
 
 describe("Secret Detection", () => {
   it("should detect direct secret fields", () => {
-    const schema = configString({ "x-secret": true });
+    const schema = secret();
     expect(isSecretSchema(schema)).toBe(true);
   });
 
   it("should detect optional secret fields", () => {
-    const schema = configString({ "x-secret": true }).optional();
+    const schema = secret().optional();
     expect(isSecretSchema(schema)).toBe(true);
   });
 
@@ -133,7 +133,7 @@ describe("ConfigService fail-loud decrypt (no ciphertext substitution)", () => {
   });
 
   const schema = z.object({
-    apiKey: configString({ "x-secret": true }),
+    apiKey: secret(),
   });
 
   it("throws a typed DecryptionError and surfaces via logger, never substituting ciphertext", async () => {

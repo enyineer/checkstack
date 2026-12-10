@@ -54,7 +54,7 @@ export const DEFAULT_SYSLOG_MAX_CONNECTIONS = 100;
  *
  * TLS uses FILE PATHS, not inline PEM. Justification:
  * - A private key + full cert chain are large; the platform's inline-secret
- *   channel (`configSecret` / top-level `x-secret` strings) is built for short
+ *   channel (`secret()` / top-level `x-secret` strings) is built for short
  *   tokens, and `assertConfigSecretFieldsValid` forbids the NESTED secret fields
  *   a natural `tls: { cert, key }` grouping would need. Paths keep the clean
  *   nested shape and put NO key material in the DB config at all.

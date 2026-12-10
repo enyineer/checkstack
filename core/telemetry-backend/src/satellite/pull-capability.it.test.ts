@@ -15,7 +15,14 @@
  *   status for an instance bound to a different satellite.
  */
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
+import {
+  describe,
+  it,
+  expect,
+  beforeAll,
+  afterAll,
+  beforeEach,
+} from "bun:test";
 import path from "node:path";
 import { z } from "zod";
 import { eq, inArray } from "drizzle-orm";
@@ -25,7 +32,7 @@ import {
   createMockLogger,
   type TestDb,
 } from "@checkstack/test-utils-backend";
-import { configString } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import {
   createSecretResolverService,
   type InternalSecretsService,
@@ -60,7 +67,7 @@ const edgeType = defineTelemetrySourceType({
   signals: ["logs"],
   configSchema: z.object({
     url: z.string(),
-    apiToken: configString({ "x-secret": true }).optional(),
+    apiToken: secret().optional(),
   }),
   pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
   supportsSatellite: true,
@@ -99,7 +106,7 @@ function hookedSourceRegistry(hookCalls: HookCalls) {
       signals: ["logs"],
       configSchema: z.object({
         url: z.string(),
-        apiToken: configString({ "x-secret": true }).optional(),
+        apiToken: secret().optional(),
       }),
       supportsSatellite: true,
       pull: {

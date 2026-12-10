@@ -5,6 +5,7 @@ import {
   coreServices,
   configBoolean,
   configNumber,
+  secret,
 } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -40,7 +41,7 @@ const _ldapConfigV1 = z.object({
     .describe(
       "Service account DN for searching (e.g., cn=admin,dc=example,dc=com)",
     ),
-  bindPassword: configString({ "x-secret": true })
+  bindPassword: secret()
     .describe("Service account password")
     .optional(),
   baseDN: configString({})
@@ -79,7 +80,7 @@ const _ldapConfigV1 = z.object({
       rejectUnauthorized: configBoolean({})
         .default(true)
         .describe("Reject unauthorized SSL certificates"),
-      ca: configString({ "x-secret": true })
+      ca: secret()
         .describe("[textarea] Custom CA certificate (PEM format)")
         .optional(),
     })
@@ -107,7 +108,7 @@ const _ldapConfigV2 = z.object({
     .describe(
       "Service account DN for searching (e.g., cn=admin,dc=example,dc=com)",
     ),
-  bindPassword: configString({ "x-secret": true })
+  bindPassword: secret()
     .describe("Service account password")
     .optional(),
   baseDN: configString({})
@@ -146,7 +147,7 @@ const _ldapConfigV2 = z.object({
       rejectUnauthorized: configBoolean({})
         .default(true)
         .describe("Reject unauthorized SSL certificates"),
-      ca: configString({ "x-secret": true })
+      ca: secret()
         .describe("[textarea] Custom CA certificate (PEM format)")
         .optional(),
     })
@@ -176,7 +177,7 @@ const ldapConfigV3 = z.object({
     .describe(
       "Service account DN for searching (e.g., cn=admin,dc=example,dc=com)",
     ),
-  bindPassword: configString({ "x-secret": true })
+  bindPassword: secret()
     .max(4096)
     .describe("Service account password")
     .optional(),
@@ -266,7 +267,7 @@ const ldapConfigV3 = z.object({
       rejectUnauthorized: configBoolean({})
         .default(true)
         .describe("Reject unauthorized SSL certificates"),
-      ca: configString({ "x-secret": true })
+      ca: secret()
         .max(65_536)
         .describe("[textarea] Custom CA certificate (PEM format)")
         .optional(),

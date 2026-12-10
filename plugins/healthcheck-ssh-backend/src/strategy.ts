@@ -13,7 +13,7 @@ import {
   mergeMinMax,
   z,
   configString,
-  configSecret,
+  secret,
   configNumber,
   type ConnectedClient,
   type TransportTimings,
@@ -46,7 +46,7 @@ import { parseHostKeyFingerprint } from "./host-key";
 export const sshConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection fields: support `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
-  // `createClient`. The auth secrets stay `configSecret` (never templatable).
+  // `createClient`. The auth secrets stay `secret()` (never templatable).
   host: configString({ "x-templatable": true, "x-destination": true })
     .max(MAX_HOSTNAME_CHARS)
     .describe(
@@ -58,15 +58,15 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
     .describe(
       "SSH username. Supports templating, e.g. {{ environment.user }}",
     ),
-  password: configSecret({ id: "password" })
+  password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
     .describe("Password for authentication")
     .optional(),
-  privateKey: configSecret({ id: "privateKey" })
+  privateKey: secret({ id: "privateKey" })
     .max(MAX_PEM_CHARS)
     .describe("Private key for authentication")
     .optional(),
-  passphrase: configSecret({ id: "passphrase" })
+  passphrase: secret({ id: "passphrase" })
     .max(MAX_CREDENTIAL_CHARS)
     .describe("Passphrase for private key")
     .optional(),

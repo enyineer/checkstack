@@ -7,7 +7,7 @@ import {
   mergeCounter,
   z,
   configString,
-  configSecret,
+  secret,
   type InferAggregatedResult,
   type ConnectedClient,
   type TransportTimings,
@@ -133,14 +133,14 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
       .max(MAX_IDENTIFIER_CHARS)
       .optional()
       .describe("Username for Basic authentication"),
-    authPassword: configSecret({
+    authPassword: secret({
       id: "authPassword",
       "x-hidden-when": { authType: ["none", "token", ""] },
     })
       .max(MAX_CREDENTIAL_CHARS)
       .optional()
       .describe("Password for Basic authentication"),
-    authToken: configSecret({
+    authToken: secret({
       id: "authToken",
       "x-hidden-when": { authType: ["none", "basic", ""] },
     })
@@ -164,7 +164,7 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
       .max(MAX_IDENTIFIER_CHARS)
       .optional()
       .describe("Username for proxy authentication (optional)"),
-    proxyPassword: configSecret({
+    proxyPassword: secret({
       id: "proxyPassword",
       "x-hidden-when": { proxyUrl: [""] },
     })

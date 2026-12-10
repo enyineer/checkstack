@@ -1,7 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
-import { configSecret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/backend-api/test-utils";
 import { internalSecretName } from "@checkstack/secrets-common";
 import type {
@@ -33,7 +33,7 @@ const mockUser = {
 // A strategy config with one plain field and one x-secret field.
 const strategySchema = z.object({
   url: z.string(),
-  password: configSecret({ id: "password" }).optional(),
+  password: secret({ id: "password" }).optional(),
 });
 
 function fakeInternalSecrets(): InternalSecretsService & {

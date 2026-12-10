@@ -63,7 +63,7 @@ export function createIntegrationProviderRegistry(): IntegrationProviderRegistry
 
       if (provider.connectionSchema) {
         // Load-time guard: every x-secret credential field must carry a stable,
-        // unique x-secret-id (configSecret), or its extracted secret would
+        // unique x-secret-id (secret({ id })), or its extracted secret would
         // mis-key/orphan on the connection scope.
         validateSecretIds({
           schema: provider.connectionSchema.schema,

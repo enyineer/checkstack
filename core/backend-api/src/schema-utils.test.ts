@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { configString, withConfigMeta } from "./zod-config";
+import { configString, secret, withConfigMeta } from "./zod-config";
 import { toInputJsonSchema, toJsonSchema } from "./schema-utils";
 
 describe("toJsonSchema x-* metadata", () => {
@@ -109,7 +109,7 @@ describe("toInputJsonSchema", () => {
     id: z.string(),
     limit: z.number().default(50),
     note: z.string().optional(),
-    secret: configString({ "x-secret": true }).default("x"),
+    secret: secret().default("x"),
   });
 
   test("leaves defaulted and optional fields out of required", () => {

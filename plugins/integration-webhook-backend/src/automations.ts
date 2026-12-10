@@ -22,6 +22,7 @@ import {
   requestTimeoutMs,
   Versioned,
   type GuardedLookupFn,
+  secret,
 } from "@checkstack/backend-api";
 import {
   dryRunPlan,
@@ -51,8 +52,7 @@ export const webhookSendConfigSchema = z.object({
     .enum(["none", "bearer", "basic", "header"])
     .default("none")
     .describe("Authentication method"),
-  bearerToken: configString({
-    "x-secret": true,
+  bearerToken: secret({
     "x-hidden-when": { authType: ["", "none", "basic", "header"] },
   })
     .max(8192)
@@ -64,8 +64,7 @@ export const webhookSendConfigSchema = z.object({
     .max(1024)
     .optional()
     .describe("Username for HTTP Basic auth (leave empty for none)"),
-  basicPassword: configString({
-    "x-secret": true,
+  basicPassword: secret({
     "x-hidden-when": { authType: ["", "none", "bearer", "header"] },
   })
     .max(1024)
@@ -79,8 +78,7 @@ export const webhookSendConfigSchema = z.object({
     .describe(
       "Name of an auth header to send, e.g. Authorization or X-API-Key",
     ),
-  authHeaderValue: configString({
-    "x-secret": true,
+  authHeaderValue: secret({
     "x-hidden-when": { authType: ["", "none", "bearer", "basic"] },
   })
     .max(8192)

@@ -1,5 +1,5 @@
 import { defineTelemetrySourceType } from "@checkstack/telemetry-backend";
-import { configString } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import {
   K8S_EVENTS_TYPE_ID,
   k8sEventsConfigSchema,
@@ -34,7 +34,7 @@ export const k8sEventsSourceType = defineTelemetrySourceType<K8sEventsConfig>({
   // with x-secret metadata (encrypt at rest, mask on read, JIT on satellites).
   // Runtime validation is identical to the pure schema the pull driver uses.
   configSchema: k8sEventsConfigSchema.extend({
-    bearerToken: configString({ "x-secret": true }).describe(
+    bearerToken: secret().describe(
       "Service-account bearer token (sent as Authorization: Bearer <token>)",
     ),
   }),

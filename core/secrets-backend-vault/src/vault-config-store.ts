@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { configString, type ConfigService } from "@checkstack/backend-api";
+import { type ConfigService, secret } from "@checkstack/backend-api";
 import { vaultAuthMethodSchema } from "@checkstack/secrets-common";
 
 /**
@@ -22,7 +22,7 @@ export const storedVaultConfigSchema = z.object({
   authMount: z.string().optional(),
   namespace: z.string().optional(),
   /** Encrypted at rest; stripped by getRedacted. */
-  credential: configString({ "x-secret": true }).optional(),
+  credential: secret().optional(),
 });
 
 export type StoredVaultConfig = z.infer<typeof storedVaultConfigSchema>;

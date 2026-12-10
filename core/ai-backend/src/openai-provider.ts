@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   Versioned,
   configString,
-  configSecret,
+  secret,
   configNumber,
   configBoolean,
 } from "@checkstack/backend-api";
@@ -59,7 +59,7 @@ export const OpenAiCompatibleConnectionSchema = z.object({
     .url()
     .default(OPENAI_COMPATIBLE_DEFAULT_BASE_URL)
     .describe("OpenAI-compatible base URL (e.g. https://api.openai.com/v1)"),
-  apiKey: configSecret({ id: "apiKey" }).describe("API key"),
+  apiKey: secret({ id: "apiKey" }).describe("API key"),
   defaultModel: configString({})
     .min(1)
     .describe("Default model id (e.g. gpt-4o-mini)"),

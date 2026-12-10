@@ -2,7 +2,7 @@ import {
   z,
   configString,
   configNumber,
-  configSecret,
+  secret,
   baseStrategyConfigSchema,
   aggregatedAverage,
   aggregatedCounter,
@@ -60,7 +60,7 @@ export type SnmpPrivProtocol = z.infer<typeof snmpPrivProtocolSchema>;
 /**
  * Connection configuration for the SNMP strategy. Holds the agent target plus
  * v2c community / v3 credentials. Secrets (`community`, `v3AuthKey`,
- * `v3PrivKey`) use `configSecret` so they are extracted, redacted on read, and
+ * `v3PrivKey`) use `secret()` so they are extracted, redacted on read, and
  * resolved at run time - never stored in plaintext.
  */
 export const snmpConfigSchema = baseStrategyConfigSchema.extend({
@@ -82,7 +82,7 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
     .default(161)
     .describe("SNMP UDP port"),
   version: snmpVersionSchema.default("2c").describe("SNMP protocol version"),
-  community: configSecret({ id: "community" })
+  community: secret({ id: "community" })
     .max(MAX_CREDENTIAL_CHARS)
     .default("public")
     .describe("SNMP community string (v1 / v2c)"),
@@ -96,14 +96,14 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
   v3AuthProtocol: snmpAuthProtocolSchema
     .optional()
     .describe("SNMPv3 authentication protocol"),
-  v3AuthKey: configSecret({ id: "v3AuthKey" })
+  v3AuthKey: secret({ id: "v3AuthKey" })
     .max(MAX_CREDENTIAL_CHARS)
     .optional()
     .describe("SNMPv3 authentication key / password"),
   v3PrivProtocol: snmpPrivProtocolSchema
     .optional()
     .describe("SNMPv3 privacy protocol"),
-  v3PrivKey: configSecret({ id: "v3PrivKey" })
+  v3PrivKey: secret({ id: "v3PrivKey" })
     .max(MAX_CREDENTIAL_CHARS)
     .optional()
     .describe("SNMPv3 privacy key / password"),

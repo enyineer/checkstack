@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type AdvisoryLockService } from "@checkstack/backend-api";
+import { type AdvisoryLockService, secret } from "@checkstack/backend-api";
 import {
   type InternalSecretsService,
   type SecretResolverService,
@@ -37,7 +37,7 @@ export {
  * shared with integration connections). This module only binds that channel to a
  * health-check scope (strategy config, or one collector entry) and orchestrates
  * the strategy + collectors of a whole configuration. Fields are declared with
- * `configSecret({ id })`; the internal secret is keyed by the stable id.
+ * `secret({ id })`; the internal secret is keyed by the stable id.
  */
 
 /**

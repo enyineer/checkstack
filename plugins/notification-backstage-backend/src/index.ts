@@ -3,6 +3,7 @@ import {
   type NotificationStrategy,
   Versioned,
   configString,
+  secret,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
@@ -32,7 +33,7 @@ const backstageConfigSchemaV1 = z.object({
     .describe(
       "Backstage instance base URL (e.g., https://backstage.example.com)",
     ),
-  token: configString({ "x-secret": true })
+  token: secret()
     .max(4096)
     .optional()
     .describe("Backstage API access token for external service authentication"),

@@ -2,7 +2,7 @@ import { z } from "zod";
 import {
   Versioned,
   configString,
-  configSecret,
+  secret,
   type Migration,
 } from "@checkstack/backend-api";
 import type {
@@ -72,7 +72,7 @@ export const JiraConnectionConfigSchema = z
       .max(320)
       .optional()
       .describe("Jira user email"),
-    apiToken: configSecret({ id: "apiToken" })
+    apiToken: secret({ id: "apiToken" })
       .max(4096)
       .describe("API token or Personal Access Token"),
   })

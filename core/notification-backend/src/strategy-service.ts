@@ -11,6 +11,7 @@ import {
   configString,
   type ConfigService,
   type Migration,
+  secret,
 } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { NotificationStrategyRegistry } from "@checkstack/backend-api";
@@ -42,11 +43,11 @@ export const UserPreferenceConfigSchema = z.object({
   /** External user ID from OAuth linking (e.g., Slack user ID) */
   externalId: configString({}).optional(),
   /** Encrypted access token for OAuth strategies */
-  accessToken: configString({ "x-secret": true })
+  accessToken: secret()
     .describe("Access token")
     .optional(),
   /** Encrypted refresh token for OAuth strategies */
-  refreshToken: configString({ "x-secret": true })
+  refreshToken: secret()
     .describe("Refresh token")
     .optional(),
   /** Token expiration timestamp (ISO string) */

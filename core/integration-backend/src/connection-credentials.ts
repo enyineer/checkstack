@@ -2,7 +2,7 @@
  * Unified credential resolution for integration connections.
  *
  * Connection credential fields (the provider `connectionSchema`'s `x-secret`
- * fields, declared with `configSecret({ id })`) ride the platform's ONE
+ * fields, declared with `secret({ id })`) ride the platform's ONE
  * config-secret extraction channel ({@link ConfigSecretChannel} in
  * `@checkstack/secrets-backend`, shared with health-check configs). This module
  * only BINDS that channel to a connection scope; the extract/inflate logic is

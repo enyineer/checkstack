@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { configString } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import { createSecretResolverService } from "./resolver-service";
 import type { SecretStore } from "./secret-resolver";
 
@@ -21,7 +21,7 @@ describe("SecretResolverService.resolveBySchema", () => {
     const service = createSecretResolverService({ secretStore: store });
     const schema = z.object({
       host: z.string(),
-      password: configString({ "x-secret": true }),
+      password: secret(),
     });
     const { resolved, warnings } = await service.resolveBySchema({
       value: { host: "h", password: "${{ secrets.DB_PASS }}" },

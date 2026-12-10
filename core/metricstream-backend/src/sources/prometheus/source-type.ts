@@ -24,7 +24,7 @@
  */
 
 import { z } from "zod";
-import { configString, type Logger } from "@checkstack/backend-api";
+import { type Logger, secret } from "@checkstack/backend-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import { isSecretReference } from "@checkstack/secrets-common";
 import {
@@ -100,7 +100,7 @@ export const PrometheusScrapeConfigSchema = z.object({
     .describe(
       "How long one scrape may take before it is aborted, in milliseconds (1000-120000).",
     ),
-  bearerToken: configString({ "x-secret": true })
+  bearerToken: secret()
     .optional()
     .describe(
       "Optional bearer token sent as an Authorization header. Stored encrypted; supports a ${{ secrets.NAME }} reference.",

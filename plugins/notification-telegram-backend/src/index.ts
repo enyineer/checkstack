@@ -2,14 +2,16 @@ import { z } from "zod";
 import { Bot } from "grammy";
 import {
   createBackendPlugin,
-  configString,
   Versioned,
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
   type NotificationDigestSendContext,
+  secret,
 } from "@checkstack/backend-api";
-import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend";
+import {
+  notificationStrategyExtensionPoint,
+} from "@checkstack/notification-backend";
 import { buildTelegramMessage, type TelegramMessage } from "./message";
 import { buildTelegramDigest } from "./digest";
 import {
@@ -28,10 +30,10 @@ import { extractErrorMessage } from "@checkstack/common";
  * Admin configuration for Telegram strategy.
  */
 const telegramConfigSchemaV1 = z.object({
-  botToken: configString({ "x-secret": true })
+  botToken: secret()
     .max(512)
     .describe("Telegram bot API token from @BotFather"),
-  webhookSecret: configString({ "x-secret": true })
+  webhookSecret: secret()
     .max(256)
     .regex(
       TELEGRAM_WEBHOOK_SECRET_PATTERN,

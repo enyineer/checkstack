@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { configString, configBoolean } from "@checkstack/backend-api";
+import { configString, configBoolean, secret } from "@checkstack/backend-api";
 import { extractAttribute, extractGroups } from "./helpers";
 
 // Re-create the config schema for testing
@@ -9,9 +9,9 @@ const samlConfigV1 = z.object({
   idpMetadata: configString({}).optional(),
   idpEntityId: configString({}).optional(),
   idpSingleSignOnUrl: configString({}).url().optional(),
-  idpCertificate: configString({ "x-secret": true }).optional(),
+  idpCertificate: secret().optional(),
   spEntityId: configString({}).default("checkstack"),
-  spPrivateKey: configString({ "x-secret": true }).optional(),
+  spPrivateKey: secret().optional(),
   spCertificate: configString({}).optional(),
   attributeMapping: z
     .object({

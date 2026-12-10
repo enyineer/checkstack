@@ -9,6 +9,7 @@ import {
   type NotificationDigestSendContext,
   type NotificationPayload,
   type StrategyOAuthConfig,
+  secret,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
@@ -42,7 +43,7 @@ const teamsConfigSchemaV1 = z.object({
     .min(1)
     .max(255)
     .describe("Azure AD application (client) ID"),
-  clientSecret: configString({ "x-secret": true })
+  clientSecret: secret()
     .max(4096)
     .describe("Azure AD client secret"),
 });

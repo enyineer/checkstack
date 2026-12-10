@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ORPCError } from "@orpc/server";
 import {
   configNumber,
-  configSecret,
+  secret,
   configString,
   type AuthUser,
 } from "@checkstack/backend-api";
@@ -40,7 +40,7 @@ const strategySchema = z.object({
   port: configNumber({ "x-destination": true }).int().default(22),
   username: configString({}),
   timeout: z.number().default(5000),
-  password: configSecret({ id: "password" }).optional(),
+  password: secret({ id: "password" }).optional(),
   proxyUrl: configString({ "x-destination": true }).optional(),
 });
 

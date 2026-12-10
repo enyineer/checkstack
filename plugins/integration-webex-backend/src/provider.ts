@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { configSecret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/backend-api";
 import type {
   IntegrationProvider,
   GetConnectionOptionsParams,
@@ -38,7 +38,7 @@ export const WEBEX_RESOLVERS = {
 // ─── Connection schema ──────────────────────────────────────────────────
 
 export const WebexConnectionSchema = z.object({
-  botToken: configSecret({ id: "botToken" })
+  botToken: secret({ id: "botToken" })
     .max(4096)
     .describe("Webex bot access token from developer.webex.com"),
 });

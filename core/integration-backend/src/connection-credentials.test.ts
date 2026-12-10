@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { configSecret } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import type {
   SecretResolverService,
   InternalSecretsService,
@@ -19,7 +19,7 @@ import {
 const connectionSchema = z.object({
   baseUrl: z.string(),
   email: z.string(),
-  apiToken: configSecret({ id: "apiToken" }),
+  apiToken: secret({ id: "apiToken" }),
 });
 
 /** In-memory internal-secrets fake (the local store). */

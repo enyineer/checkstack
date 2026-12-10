@@ -4,6 +4,7 @@ import {
   configString,
   coreServices,
   configBoolean,
+  secret,
 } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -43,7 +44,7 @@ const _samlConfigV1 = z.object({
     .url()
     .optional()
     .describe("IdP SSO URL (extracted from metadata if not provided)"),
-  idpCertificate: configString({ "x-secret": true })
+  idpCertificate: secret()
     .optional()
     .describe("IdP X.509 certificate for signature validation (PEM format)"),
 
@@ -51,7 +52,7 @@ const _samlConfigV1 = z.object({
   spEntityId: configString({})
     .default("checkstack")
     .describe("Service Provider Entity ID (your application identifier)"),
-  spPrivateKey: configString({ "x-secret": true })
+  spPrivateKey: secret()
     .optional()
     .describe("SP private key for signing requests (PEM format)"),
   spCertificate: configString({})
@@ -121,7 +122,7 @@ const samlConfigV2 = z.object({
     .max(2048)
     .optional()
     .describe("IdP SSO URL (extracted from metadata if not provided)"),
-  idpCertificate: configString({ "x-secret": true })
+  idpCertificate: secret()
     .max(65_536)
     .optional()
     .describe("IdP X.509 certificate for signature validation (PEM format)"),
@@ -132,7 +133,7 @@ const samlConfigV2 = z.object({
     .max(1024)
     .default("checkstack")
     .describe("Service Provider Entity ID (your application identifier)"),
-  spPrivateKey: configString({ "x-secret": true })
+  spPrivateKey: secret()
     .max(65_536)
     .optional()
     .describe("SP private key for signing requests (PEM format)"),

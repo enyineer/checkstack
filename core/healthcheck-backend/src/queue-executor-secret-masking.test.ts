@@ -10,7 +10,7 @@ import {
   Versioned,
   VersionedAggregated,
   aggregatedCounter,
-  configSecret,
+  secret,
   z,
 } from "@checkstack/backend-api";
 import {
@@ -150,7 +150,7 @@ describe("executeHealthCheckJob - inflated config secret masking", () => {
           }),
           config: new Versioned({
             version: 1,
-            schema: z.object({ token: configSecret({ id: "token" }) }),
+            schema: z.object({ token: secret({ id: "token" }) }),
           }),
           result: new Versioned({
             version: 1,

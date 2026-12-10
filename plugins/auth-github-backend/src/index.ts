@@ -1,7 +1,7 @@
 import {
   createBackendPlugin,
   type AuthStrategy,
-  configString,
+  secret,
 } from "@checkstack/backend-api";
 import { betterAuthExtensionPoint } from "@checkstack/auth-backend";
 import { z } from "zod";
@@ -13,20 +13,20 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 const _githubConfigV1 = z.object({
   enabled: z.boolean().default(false),
-  clientId: configString({ "x-secret": true })
+  clientId: secret()
     .describe("GitHub OAuth App Client ID")
     .optional(),
-  clientSecret: configString({ "x-secret": true })
+  clientSecret: secret()
     .describe("GitHub OAuth App Client Secret")
     .optional(),
 });
 
 const githubConfigV2 = z.object({
-  clientId: configString({ "x-secret": true })
+  clientId: secret()
     .max(512)
     .describe("GitHub OAuth App Client ID")
     .optional(),
-  clientSecret: configString({ "x-secret": true })
+  clientSecret: secret()
     .max(1024)
     .describe("GitHub OAuth App Client Secret")
     .optional(),

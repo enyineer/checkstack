@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { configString, configSecret, Versioned } from "@checkstack/backend-api";
+import { configString, secret, Versioned } from "@checkstack/backend-api";
 import type {
   ConnectionOption,
   GetConnectionOptionsParams,
@@ -48,7 +48,7 @@ export const TeamsConnectionSchema = z.object({
     .min(1)
     .max(255)
     .describe("Azure AD application (client) ID"),
-  clientSecret: configSecret({ id: "clientSecret" })
+  clientSecret: secret({ id: "clientSecret" })
     .max(4096)
     .describe("Azure AD client secret"),
 });

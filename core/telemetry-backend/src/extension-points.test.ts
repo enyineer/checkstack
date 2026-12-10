@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
-import { configString, withConfigMeta } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import {
   createTelemetrySinkRegistry,
   createTelemetrySourceRegistry,
@@ -101,7 +101,7 @@ describe("createTelemetrySourceRegistry", () => {
         id: "sec-ok",
         configSchema: z.object({
           url: z.string(),
-          apiToken: configString({ "x-secret": true }).optional(),
+          apiToken: secret().optional(),
         }),
       },
       otherMeta,
@@ -117,7 +117,7 @@ describe("createTelemetrySourceRegistry", () => {
           ...validPull,
           id: "sec-nested",
           configSchema: z.object({
-            auth: z.object({ token: configString({ "x-secret": true }) }),
+            auth: z.object({ token: secret() }),
           }),
         },
         otherMeta,
@@ -134,7 +134,7 @@ describe("createTelemetrySourceRegistry", () => {
           id: "sec-refined",
           configSchema: z.object({
             // A max-length refinement rejects the (long) marker string.
-            apiToken: withConfigMeta(z.string().max(5), { "x-secret": true }),
+            apiToken: secret().max(5),
           }),
         },
         otherMeta,

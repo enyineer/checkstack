@@ -4,6 +4,7 @@ import {
   toJsonSchema,
   type AuthUser,
   type Logger,
+  secret,
 } from "@checkstack/backend-api";
 import type { PluginMetadata } from "@checkstack/common";
 import type {
@@ -334,7 +335,7 @@ export interface TelemetryDeriveContext<Config = unknown> {
 /**
  * A contributed source type. At least one seam (`pull`, `webhook`, `listener`,
  * `derive`) must be implemented; a type may implement several. Config schemas mark secret fields
- * with backend-api's `configString({ "x-secret": true })` so the platform
+ * with backend-api's `secret()` so the platform
  * encrypts them at rest and the editor masks them.
  *
  * The platform ALWAYS validates an instance's config with `configSchema`

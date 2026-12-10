@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   configNumber,
   configString,
-  configSecret,
+  secret,
   getConfigMeta,
   isDestinationSchema,
   getSecretId,
@@ -44,7 +44,7 @@ describe("getConfigMeta / unwrapSchema — multi-level wrapper unwrapping", () =
   });
 
   test("finds meta through .nullable().optional() — two wrapper levels", () => {
-    const field = configString({ "x-secret": true }).nullable().optional();
+    const field = secret().nullable().optional();
     expect(getConfigMeta(field)?.["x-secret"]).toBe(true);
   });
 
@@ -62,42 +62,58 @@ describe("getConfigMeta / unwrapSchema — multi-level wrapper unwrapping", () =
   });
 });
 
-describe("configSecret / getSecretId", () => {
-  test("configSecret marks x-secret and carries a stable x-secret-id", () => {
-    const field = configSecret({ id: "apiToken" });
+describe("secret / getSecretId", () => {
+  test("secret marks x-secret and carries a stable x-secret-id", () => {
+    const field = secret({ id: "apiToken" });
     expect(getConfigMeta(field)?.["x-secret"]).toBe(true);
     expect(getSecretId(field)).toBe("apiToken");
   });
 
-  test("a plain x-secret configString has no secret id", () => {
-    const field = configString({ "x-secret": true });
+  test("a secret without an id has none until a schema is prepared for extraction", () => {
+    const field = secret();
     expect(getSecretId(field)).toBeUndefined();
   });
 });
 
 describe("validateSecretIds", () => {
-  test("passes for a flat schema of configSecret fields", () => {
+  test("passes for a flat schema of secret fields", () => {
     const schema = z.object({
       host: z.string(),
-      password: configSecret({ id: "password" }).optional(),
-      token: configSecret({ id: "token" }),
+      password: secret({ id: "password" }).optional(),
+      token: secret({ id: "token" }),
     });
     expect(() => validateSecretIds({ schema, label: "s" })).not.toThrow();
   });
 
-  test("throws when an x-secret field has no x-secret-id", () => {
+  test("derives the id of an id-less secret from its field path", () => {
+    const password = secret();
+    const nested = secret();
     const schema = z.object({
-      password: configString({ "x-secret": true }),
+      password,
+      auth: z.object({ token: nested.optional() }),
     });
+    validateSecretIds({ schema, label: "s" });
+    expect(getSecretId(password)).toBe("password");
+    expect(getSecretId(nested)).toBe("auth.token");
+  });
+
+  test("an explicit id wins over the field path", () => {
+    const field = secret({ id: "stable" });
+    validateSecretIds({ schema: z.object({ renamed: field }), label: "s" });
+    expect(getSecretId(field)).toBe("stable");
+  });
+
+  test("an id-less secret inside an array is rejected (nothing to derive a key from)", () => {
+    const schema = z.object({ targets: z.array(z.object({ token: secret() })) });
     expect(() => validateSecretIds({ schema, label: "s" })).toThrow(
-      /no x-secret-id/,
+      /nested inside an array/,
     );
   });
 
   test("throws on a duplicate x-secret-id within one object", () => {
     const schema = z.object({
-      a: configSecret({ id: "dup" }),
-      b: configSecret({ id: "dup" }),
+      a: secret({ id: "dup" }),
+      b: secret({ id: "dup" }),
     });
     expect(() => validateSecretIds({ schema, label: "s" })).toThrow(
       /duplicate x-secret-id "dup"/,
@@ -107,7 +123,7 @@ describe("validateSecretIds", () => {
   test("rejects an x-secret field nested inside an array (mis-keys at run time)", () => {
     const schema = z.object({
       targets: z.array(
-        z.object({ token: configSecret({ id: "token" }) }),
+        z.object({ token: secret({ id: "token" }) }),
       ),
     });
     expect(() => validateSecretIds({ schema, label: "s" })).toThrow(
@@ -117,7 +133,7 @@ describe("validateSecretIds", () => {
 
   test("rejects an x-secret field nested inside a z.record (never extracted)", () => {
     const schema = z.object({
-      creds: z.record(z.string(), configSecret({ id: "token" })),
+      creds: z.record(z.string(), secret({ id: "token" })),
     });
     expect(() => validateSecretIds({ schema, label: "s" })).toThrow(
       /nested inside a record/,
@@ -126,7 +142,7 @@ describe("validateSecretIds", () => {
 
   test("rejects an x-secret field nested inside a z.tuple", () => {
     const schema = z.object({
-      pair: z.tuple([z.string(), configSecret({ id: "token" })]),
+      pair: z.tuple([z.string(), secret({ id: "token" })]),
     });
     expect(() => validateSecretIds({ schema, label: "s" })).toThrow(
       /nested inside a tuple/,
@@ -136,7 +152,7 @@ describe("validateSecretIds", () => {
   test("rejects an x-secret field composed via z.intersection / .and() (never extracted)", () => {
     const schema = z
       .object({ host: z.string() })
-      .and(z.object({ password: configSecret({ id: "password" }) }));
+      .and(z.object({ password: secret({ id: "password" }) }));
     expect(() => validateSecretIds({ schema, label: "s" })).toThrow(
       /nested inside an intersection/,
     );
@@ -145,7 +161,7 @@ describe("validateSecretIds", () => {
   test("allows a NON-secret z.record alongside a top-level secret", () => {
     const schema = z.object({
       labels: z.record(z.string(), z.string()),
-      apiToken: configSecret({ id: "apiToken" }),
+      apiToken: secret({ id: "apiToken" }),
     });
     expect(() => validateSecretIds({ schema, label: "s" })).not.toThrow();
   });
@@ -155,7 +171,7 @@ describe("validateSecretIds", () => {
     // either way an array-nested x-secret must NOT pass boot.
     const schema = z.object({
       targets: z.array(
-        z.object({ token: configString({ "x-secret": true }) }),
+        z.object({ token: secret() }),
       ),
     });
     expect(() => validateSecretIds({ schema, label: "s" })).toThrow();
@@ -165,18 +181,18 @@ describe("validateSecretIds", () => {
     // Only one branch is ever populated at run time, so reusing "secret" is
     // safe and must NOT be flagged as a duplicate.
     const schema = z.discriminatedUnion("type", [
-      z.object({ type: z.literal("basic"), secret: configSecret({ id: "secret" }) }),
-      z.object({ type: z.literal("token"), secret: configSecret({ id: "secret" }) }),
+      z.object({ type: z.literal("basic"), secret: secret({ id: "secret" }) }),
+      z.object({ type: z.literal("token"), secret: secret({ id: "secret" }) }),
     ]);
     expect(() => validateSecretIds({ schema, label: "s" })).not.toThrow();
   });
 
   test("still flags an id colliding with an ancestor across a union", () => {
     const schema = z.object({
-      shared: configSecret({ id: "x" }),
+      shared: secret({ id: "x" }),
       variant: z.union([
-        z.object({ inner: configSecret({ id: "x" }) }),
-        z.object({ other: configSecret({ id: "y" }) }),
+        z.object({ inner: secret({ id: "x" }) }),
+        z.object({ other: secret({ id: "y" }) }),
       ]),
     });
     expect(() => validateSecretIds({ schema, label: "s" })).toThrow(

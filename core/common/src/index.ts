@@ -42,3 +42,4 @@ export * from "./usable-gate";
 export * from "./trim-slashes";
 export * from "./stored-config";
 export * from "./config-versioning";
+export * from "./zod-config";

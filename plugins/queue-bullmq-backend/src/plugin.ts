@@ -3,6 +3,7 @@ import {
   configString,
   configNumber,
   type Logger,
+  secret,
 } from "@checkstack/backend-api";
 import { z } from "zod";
 import { BullMQQueue } from "./bullmq-queue";
@@ -19,7 +20,7 @@ const configSchema = z.object({
     .number()
     .int()
     .min(1).max(65_535).default(6379).describe("Redis port"),
-  password: configString({ "x-secret": true })
+  password: secret()
     .max(4096)
     .describe("Redis password (optional)")
     .optional(),

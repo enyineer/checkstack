@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { configString, type ConfigService } from "@checkstack/backend-api";
+import { type ConfigService, secret } from "@checkstack/backend-api";
 import { vaultAuthMethodSchema } from "@checkstack/secrets-common";
 
 /**
@@ -15,7 +15,7 @@ export const BACKEND_CONFIG_ID = "backend-config";
 export const BACKEND_CONFIG_VERSION = 1;
 
 /**
- * Schema for ConfigService storage. Uses `configString({ "x-secret": true })`
+ * Schema for ConfigService storage. Uses `secret()`
  * for the credential so it is encrypted at rest + redacted on safe reads.
  */
 export const storedBackendConfigSchema = z.object({
@@ -29,7 +29,7 @@ export const storedBackendConfigSchema = z.object({
       authMount: z.string().optional(),
       namespace: z.string().optional(),
       /** Encrypted at rest; stripped by getRedacted. */
-      credential: configString({ "x-secret": true }).optional(),
+      credential: secret().optional(),
     })
     .optional(),
   /**

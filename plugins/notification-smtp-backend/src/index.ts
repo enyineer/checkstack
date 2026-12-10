@@ -8,8 +8,11 @@ import {
   configString,
   configNumber,
   configBoolean,
+  secret,
 } from "@checkstack/backend-api";
-import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend";
+import {
+  notificationStrategyExtensionPoint,
+} from "@checkstack/notification-backend";
 import { z } from "zod";
 import { createTransport, type Transporter } from "nodemailer";
 import { pluginMetadata } from "./plugin-metadata";
@@ -40,11 +43,11 @@ const smtpConfigSchemaV1 = z.object({
     .default(587)
     .describe("SMTP server port"),
   secure: configBoolean({}).default(false).describe("Use TLS/SSL (port 465)"),
-  username: configString({ "x-secret": true })
+  username: secret()
     .max(512)
     .describe("SMTP username")
     .optional(),
-  password: configString({ "x-secret": true })
+  password: secret()
     .max(4096)
     .describe("SMTP password")
     .optional(),

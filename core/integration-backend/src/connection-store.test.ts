@@ -5,7 +5,7 @@ import {
   type ConnectionStore,
 } from "./connection-store";
 import type { ConfigService, Logger } from "@checkstack/backend-api";
-import { Versioned, configString, configSecret } from "@checkstack/backend-api";
+import { Versioned, configString, secret } from "@checkstack/backend-api";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import type { IntegrationProviderRegistry } from "./provider-registry";
 
@@ -22,7 +22,7 @@ import type { IntegrationProviderRegistry } from "./provider-registry";
 // Test connection config schema with secret field
 const testConnectionSchema = z.object({
   baseUrl: configString({}).url(),
-  apiKey: configString({ "x-secret": true }),
+  apiKey: secret(),
 });
 
 // Mock logger
@@ -397,10 +397,10 @@ describe("ConnectionStore", () => {
   // ─────────────────────────────────────────────────────────────────────────
 
   describe("deleteConnection with credentials wired", () => {
-    // A credential schema on the extraction channel MUST use configSecret.
+    // A credential schema on the extraction channel MUST use secret({ id }).
     const credSchema = z.object({
       baseUrl: configString({}).url(),
-      apiToken: configSecret({ id: "apiToken" }),
+      apiToken: secret({ id: "apiToken" }),
     });
 
     const isConfigKey = (k: string) =>
@@ -547,7 +547,7 @@ describe("ConnectionStore", () => {
           version: 1,
           schema: z.object({
             webhookUrl: configString({}).url(),
-            token: configString({ "x-secret": true }),
+            token: secret(),
           }),
         }),
       });

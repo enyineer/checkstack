@@ -14,7 +14,7 @@ import {
   mergeMinMax,
   z,
   configString,
-  configSecret,
+  secret,
   configNumber,
   configBoolean,
   type ConnectedClient,
@@ -74,7 +74,7 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
     .describe(
       "Database user. Supports templating, e.g. {{ environment.user }}",
     ),
-  password: configSecret({ id: "password" })
+  password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
     .describe("Database password"),
   ssl: configBoolean({}).default(false).describe("Use SSL/TLS connection"),

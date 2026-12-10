@@ -1,13 +1,15 @@
 import { z } from "zod";
 import {
   createBackendPlugin,
-  configString,
   Versioned,
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
+  secret,
 } from "@checkstack/backend-api";
-import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend";
+import {
+  notificationStrategyExtensionPoint,
+} from "@checkstack/notification-backend";
 import { buildWebexMarkdown } from "./message";
 import { pluginMetadata } from "./plugin-metadata";
 import { extractErrorMessage } from "@checkstack/common";
@@ -21,7 +23,7 @@ import { extractErrorMessage } from "@checkstack/common";
  * Bot tokens are long-lived (100+ years) so no refresh is needed.
  */
 const webexConfigSchemaV1 = z.object({
-  botToken: configString({ "x-secret": true })
+  botToken: secret()
     .max(4096)
     .describe("Webex bot access token from developer.webex.com"),
 });

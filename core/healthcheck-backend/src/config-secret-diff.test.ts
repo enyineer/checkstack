@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { configSecret } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import { healthcheckSecretMarker } from "@checkstack/healthcheck-common";
 import { REDACTED_VALUE } from "./config-change-log";
 import {
@@ -10,10 +10,10 @@ import {
 
 const strategySchema = z.object({
   url: z.string(),
-  password: configSecret({ id: "password" }).optional(),
+  password: secret({ id: "password" }).optional(),
 });
 const collectorSchema = z.object({
-  token: configSecret({ id: "token" }).optional(),
+  token: secret({ id: "token" }).optional(),
 });
 
 const marker = healthcheckSecretMarker("password");

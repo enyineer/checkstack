@@ -30,7 +30,7 @@ export interface ReconcileContext {
    * Schema-driven secret resolution.
    *
    * Walks the provided Zod schema to find fields annotated with
-   * `configString({ "x-secret": true })`, then resolves `${{ secrets.NAME }}`
+   * `secret()`, then resolves `${{ secrets.NAME }}`
    * templates **only** in those fields. Non-secret fields are returned as-is.
    *
    * Returns warnings for any templates found in non-secret fields — these

@@ -6,6 +6,7 @@ import {
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
+  secret,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
@@ -40,7 +41,7 @@ type GotifyConfig = z.infer<typeof gotifyConfigSchemaV1>;
  * User configuration for Gotify - users provide their app token.
  */
 const gotifyUserConfigSchema = z.object({
-  appToken: configString({ "x-secret": true })
+  appToken: secret()
     .max(512)
     .describe("Gotify application token"),
 });

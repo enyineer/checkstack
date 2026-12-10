@@ -14,7 +14,7 @@ import {
   mergeMinMax,
   z,
   configString,
-  configSecret,
+  secret,
   configNumber,
   type ConnectedClient,
   type TransportTimings,
@@ -54,7 +54,7 @@ export const rconConfigSchema = baseStrategyConfigSchema.extend({
     .max(65_535)
     .default(25_575)
     .describe("RCON port (25575 for Minecraft, 27015 for Source)"),
-  password: configSecret({ id: "password" })
+  password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
     .describe("RCON password"),
 });

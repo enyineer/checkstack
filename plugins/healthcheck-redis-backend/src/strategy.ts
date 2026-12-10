@@ -14,7 +14,7 @@ import {
   mergeMinMax,
   z,
   configString,
-  configSecret,
+  secret,
   configNumber,
   configBoolean,
   type ConnectedClient,
@@ -60,7 +60,7 @@ export const redisConfigSchema = baseStrategyConfigSchema.extend({
     .max(65_535)
     .default(6379)
     .describe("Redis port"),
-  password: configSecret({ id: "password" })
+  password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
     .optional()
     .describe("Redis password"),

@@ -32,7 +32,7 @@ export class CoreCollectorRegistry {
       schemaName: `collector:${qualifiedId}`,
     });
     // Load-time guard: every x-secret field must carry a stable, unique
-    // x-secret-id (configSecret), or its extracted secret would mis-key/orphan.
+    // x-secret-id (secret({ id })), or its extracted secret would mis-key/orphan.
     validateSecretIds({
       schema: collector.config.schema,
       label: `collector:${qualifiedId}`,

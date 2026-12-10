@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isSecretSchema } from "@checkstack/backend-api";
+import { isSecretSchema, secret } from "@checkstack/backend-api";
 import { isSecretClearSentinel } from "@checkstack/common";
 import {
   isSecretReference,
@@ -16,7 +16,7 @@ import type { SecretResolverService } from "./resolver-service";
  * INLINE secrets in a schema-described config (health-check strategy/collector
  * configs, integration connection configs).
  *
- * A field marked with {@link configSecret} holds exactly one of:
+ * A field marked with {@link secret} holds exactly one of:
  * - an INLINE operator-typed value → extracted into an internal secret on write,
  *   leaving an opaque MARKER (`${markerPrefix}${secretId}`) in the stored config;
  * - a `${{ secrets.NAME }}` REFERENCE → kept verbatim, resolved through the
@@ -28,7 +28,7 @@ import type { SecretResolverService } from "./resolver-service";
  * forged marker (one whose embedded id points elsewhere) can only ever resolve
  * the field's OWN slot (extract/inflate key by the schema's id at that leaf).
  *
- * Do NOT confuse this with ConfigService's `configString({ "x-secret": true })`,
+ * Do NOT confuse this with ConfigService's `secret()`,
  * which encrypts a secret in place for singleton/admin config. See the
  * "secret handling" architecture doc for which mechanism to use.
  */
@@ -52,7 +52,7 @@ export class MissingSecretIdError extends Error {
   constructor(path: string) {
     super(
       `Config-secret field "${path}" has no x-secret-id. Declare it with ` +
-        `configSecret({ id }) instead of configString({ "x-secret": true }).`,
+        `secret({ id }) instead of secret().`,
     );
     this.name = "MissingSecretIdError";
   }

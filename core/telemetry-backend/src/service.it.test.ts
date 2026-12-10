@@ -1,4 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
+import {
+  describe,
+  it,
+  expect,
+  beforeAll,
+  afterAll,
+  beforeEach,
+} from "bun:test";
 import path from "node:path";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
@@ -10,7 +17,7 @@ import {
   type TestDb,
 } from "@checkstack/test-utils-backend";
 import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
-import { configString } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import type { AuthUser, EventBus, RpcClient } from "@checkstack/backend-api";
 import { createSourceTokenKit } from "@checkstack/ingest-utils";
 import { telemetryResourceTypes } from "@checkstack/telemetry-common";
@@ -60,7 +67,7 @@ const sourceType = defineTelemetrySourceType({
   signals: ["logs"],
   configSchema: z.object({
     url: z.string(),
-    apiToken: configString({ "x-secret": true }).optional(),
+    apiToken: secret().optional(),
   }),
   pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
   webhook: { handle: async () => new Response(null) },
@@ -75,7 +82,7 @@ const capturingSourceType = defineTelemetrySourceType({
   signals: ["logs"],
   configSchema: z.object({
     url: z.string(),
-    apiToken: configString({ "x-secret": true }).optional(),
+    apiToken: secret().optional(),
   }),
   pull: {
     defaultIntervalSeconds: 60,

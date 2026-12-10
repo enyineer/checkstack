@@ -7,6 +7,7 @@ import {
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
+  secret,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
@@ -41,7 +42,7 @@ const webhookUserConfigSchemaV1 = z.object({
     .url()
     .max(2048)
     .describe("Webhook URL to POST notifications to (https recommended)"),
-  signingSecret: configString({ "x-secret": true })
+  signingSecret: secret()
     .max(1024)
     .optional()
     .describe(

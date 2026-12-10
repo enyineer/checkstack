@@ -8,7 +8,7 @@ import {
   Versioned,
   VersionedAggregated,
   aggregatedCounter,
-  configString,
+  secret,
 } from "@checkstack/backend-api";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { z } from "zod";
@@ -100,7 +100,7 @@ describe("CoreHealthCheckRegistry", () => {
           version: 1,
           schema: z.object({
             timeout: z.number().default(30_000),
-            token: configString({ "x-secret": true, "x-templatable": true }),
+            token: secret({ "x-templatable": true }),
           }),
         }),
         result: new Versioned({

@@ -11,7 +11,7 @@ import {
   mergeCounter,
   z,
   configString,
-  configSecret,
+  secret,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
@@ -55,7 +55,7 @@ export const jenkinsConfigSchema = baseStrategyConfigSchema.extend({
   username: configString({})
     .max(MAX_IDENTIFIER_CHARS)
     .describe("Jenkins username for API authentication"),
-  apiToken: configSecret({ id: "apiToken" })
+  apiToken: secret({ id: "apiToken" })
     .max(MAX_CREDENTIAL_CHARS)
     .describe(
       "Jenkins API token (generate from User > Configure > API Token)",

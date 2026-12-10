@@ -9,6 +9,7 @@ import {
   type NotificationPayload,
   type NotificationDigestSendContext,
   markdownToSlackMrkdwn,
+  secret,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
@@ -41,13 +42,13 @@ import { callSlackApi, SLACK_THREAD_GONE_ERRORS } from "./bot-api";
  * their own incoming webhook, and each extra unlocks one feature.
  */
 const slackConfigSchemaV1 = z.object({
-  signingSecret: configString({ "x-secret": true })
+  signingSecret: secret()
     .max(256)
     .optional()
     .describe(
       "Signing secret of your Slack app. Enables the Acknowledge button (set the app's Interactivity Request URL to <BASE_URL>/api/notification/interactions/notification-slack.slack).",
     ),
-  botToken: configString({ "x-secret": true })
+  botToken: secret()
     .max(512)
     .optional()
     .describe(
