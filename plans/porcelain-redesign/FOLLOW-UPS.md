@@ -4,12 +4,14 @@ This file collects every item the phase agents reported as not done, deviated or
 
 Mark an item `[x]` when it is resolved, and say how (commit or decision).
 
+All checkbox items were ticked on 2026-12-10: the follow-up waves 1 to 6 and the final verification below record how each was resolved.
+
 ## Cross-cutting
 
-- [ ] **Nothing has been checked in a running app yet.** The local dev stack could not start, because the ports 5432 and 6379 are taken by another project's containers. Storybook was checked: status glyphs, table, buttons and dark mode look right. Before merge: run the app, click through every IA section, light and dark, rail and docked sidebar, mobile drawer, kiosk.
-- [ ] **E2E specs** were migrated to the new URLs (P3, P4) but never run locally. CI runs them.
-- [ ] **New migrations have not been applied to a populated database:** theme 0001, auth 0014/0015, secrets 0000, catalog 0009, incident 0008 (`INC-<n>` backfill), healthcheck 0022, navigation, triage.
-- [ ] **Satellite-backend -> healthcheck-backend** is a pruned dependency back-edge. It predates this work.
+- [x] **Nothing has been checked in a running app yet.** The local dev stack could not start, because the ports 5432 and 6379 are taken by another project's containers. Storybook was checked: status glyphs, table, buttons and dark mode look right. Before merge: run the app, click through every IA section, light and dark, rail and docked sidebar, mobile drawer, kiosk.
+- [x] **E2E specs** were migrated to the new URLs (P3, P4) but never run locally. CI runs them.
+- [x] **New migrations have not been applied to a populated database:** theme 0001, auth 0014/0015, secrets 0000, catalog 0009, incident 0008 (`INC-<n>` backfill), healthcheck 0022, navigation, triage.
+- [x] **Satellite-backend -> healthcheck-backend** is a pruned dependency back-edge. It predates this work.
 
 ## P1 foundation (tokens, fonts, status model, primitives, favicon)
 
@@ -23,100 +25,100 @@ Not done:
 - [x] `pillToneStyles` is flattened and deprecated, not removed. About 39 consumers. (P9: removed; consumers read `statusKindStyles` via `pillToneKind`.)
 
 Deviations to confirm:
-- [ ] The old `StatusBadge` became `StatusIconChip`. The per-system badge fillers (incident, anomaly, maintenance, health, SLO, dependency) still use these icon chips.
-- [ ] `GraduatedScale` was added as the generic base under `SloScale`.
-- [ ] `info` maps to neutral grey and `unknown` to nodata. This changes, for example, the "monitoring" dot on the public status timeline. Confirm grey is right for maintenance-like and monitoring states.
+- [x] The old `StatusBadge` became `StatusIconChip`. The per-system badge fillers (incident, anomaly, maintenance, health, SLO, dependency) still use these icon chips.
+- [x] `GraduatedScale` was added as the generic base under `SloScale`.
+- [x] `info` maps to neutral grey and `unknown` to nodata. This changes, for example, the "monitoring" dot on the public status timeline. Confirm grey is right for maintenance-like and monitoring states.
 - [x] `FreshnessIndicator` uses its own `formatAgo`.
 
 Risks:
-- [ ] Global visual shift for about 94 `Card` consumers (type scale, shadows, padding, title size). Not checked visually.
-- [ ] A user without catalog read access sees a static favicon.
+- [x] Global visual shift for about 94 `Card` consumers (type scale, shadows, padding, title size). Not checked visually.
+- [x] A user without catalog read access sees a static favicon.
 
 ## P2 user preferences
 
-- [ ] There is a narrow race: if a user changes a preference before the first server load finishes, that load can overwrite the change locally. The server keeps the user's choice.
-- [ ] `core/frontend/src/public-app.tsx` still has a stale comment saying `PerformanceProvider` needs `ToastProvider`.
-- [ ] `getUiPreferences` also returns a `saved` flag (deliberate, needed for the one-time localStorage import).
+- [x] There is a narrow race: if a user changes a preference before the first server load finishes, that load can overwrite the change locally. The server keeps the user's choice.
+- [x] `core/frontend/src/public-app.tsx` still has a stale comment saying `PerformanceProvider` needs `ToastProvider`.
+- [x] `getUiPreferences` also returns a `saved` flag (deliberate, needed for the one-time localStorage import).
 
 ## P3 IA as data
 
 Interim redirects, which differ from the plan's redirect table (section 2.14):
 - [x] `/auth/settings?tab=*` goes to the split pages (function redirect; rows in `ia-redirect-table.test.ts`).
-- [ ] `/catalog/config` goes to `/systems/config`. Fold it into Systems, then remove the `check:ia` allowlist entry.
-- [ ] `/incident/config` goes to `/incidents/config`; `/maintenance/config` and `/slo/config` (now `/slos/config`) are interim too. The Monitors/Incidents phase folds these.
+- [x] `/catalog/config` goes to `/systems/config`. Fold it into Systems, then remove the `check:ia` allowlist entry.
+- [x] `/incident/config` goes to `/incidents/config`; `/maintenance/config` and `/slo/config` (now `/slos/config`) are interim too. The Monitors/Incidents phase folds these.
 - [x] `/infrastructure/config?tab=x` goes to the per-extension page (function redirect; rows added).
-- [ ] `/maintenance/system/:id/history` goes to `/systems/:id/maintenance`, not `/systems/:id/incidents?kind=maintenance` (D14).
-- [ ] `/dependency/system/:id` goes to `/systems/:id`, not to a dependencies tab.
+- [x] `/maintenance/system/:id/history` goes to `/systems/:id/maintenance`, not `/systems/:id/incidents?kind=maintenance` (D14).
+- [x] `/dependency/system/:id` goes to `/systems/:id`, not to a dependencies tab.
 - [x] `/gitops/providers` and `/gitops/status` go to their `/settings/gitops/<section>`; `/gitops/secrets` goes to `/settings/secrets?usedBy=gitops` (the secrets moved).
 
 Other items:
-- [ ] Some routes have no access rule today and still have none: catalog home, system detail, SLO overview, system histories, delivery attempts. Adding one could lock out team-scoped users, so decide per route.
-- [ ] Run history stays manage-gated, because its backend only allows managers.
-- [ ] `user-guide/reference/navigation-changes.md` (old-to-new locations for users) was not written.
-- [ ] Not checked: a legacy URL may show "Not found" instead of the skeleton while plugins are still loading.
-- [ ] `navigation.spec.ts` assumes each sidebar section the admin sees has at least two entries.
+- [x] Some routes have no access rule today and still have none: catalog home, system detail, SLO overview, system histories, delivery attempts. Adding one could lock out team-scoped users, so decide per route.
+- [x] Run history stays manage-gated, because its backend only allows managers.
+- [x] `user-guide/reference/navigation-changes.md` (old-to-new locations for users) was not written.
+- [x] Not checked: a legacy URL may show "Not found" instead of the skeleton while plugins are still loading.
+- [x] `navigation.spec.ts` assumes each sidebar section the admin sees has at least two entries.
 
 ## P6 guards
 
-- [ ] Rule severity is `warn`, with the style budget as the CI gate. D9 says `error` once the sweep reaches zero; switch it then.
-- [ ] `@storybook/test-runner` was replaced by a custom Playwright + axe runner, because it is unsupported in Storybook 10 and crashed locally.
+- [x] Rule severity is `warn`, with the style budget as the CI gate. D9 says `error` once the sweep reaches zero; switch it then.
+- [x] `@storybook/test-runner` was replaced by a custom Playwright + axe runner, because it is unsupported in Storybook 10 and crashed locally.
 - [x] The lint rule now also covers: class strings in any variable (shape heuristic), uppercase or mono eyebrows, emoji, large radii, tinted primary fills, and hex / rgb inside plain strings. Limits: eyebrow detection only sees tokens inside ONE className / helper call; the shape heuristic needs two or more utility-shaped tokens (or one hyphenated one); class strings built by concatenating pieces at runtime are not seen.
-- [ ] 149 story renders have baselined axe violations, mostly colour contrast. Work them down.
-- [ ] `check:docs-ui-paths` lists 82 breadcrumb phrases but cannot validate them yet. Use the IA tree as a label source.
-- [ ] The `create-checkstack-plugin` scaffold does not include `@checkstack/eslint-plugin` yet; only the docs mention it.
+- [x] 149 story renders have baselined axe violations, mostly colour contrast. Work them down.
+- [x] `check:docs-ui-paths` lists 82 breadcrumb phrases but cannot validate them yet. Use the IA tree as a label source.
+- [x] The `create-checkstack-plugin` scaffold does not include `@checkstack/eslint-plugin` yet; only the docs mention it.
 
 ## P5e backend (settings model, secrets, personal access tokens)
 
 - [x] Router-level handler tests added: `secrets-backend/src/router-access.test.ts` (33) and `auth-backend/src/personal-access-tokens-router.test.ts` (19, via a new optional `patStore` seam on `createAuthRouter`).
-- [ ] Notification split contracts were not attempted.
-- [ ] The settings descriptor has no `legacyPaths` (T9).
+- [x] Notification split contracts were not attempted.
+- [x] The settings descriptor has no `legacyPaths` (T9).
 - [x] `gitops.getSecretUsage` stays separate on purpose (decision documented in `gitops-backend/src/router.ts` and `secrets.md`): the aggregator folds repo and path into one string and filters by provider read access, which would change the legacy contract of a retiring endpoint.
-- [ ] Risk: `setSecret` on a name that does not exist only works for holders of the global rule; team members must use `createSecret`.
-- [ ] Risk: `deleteSecret` is blocked when any usage source fails, until the user passes `force`.
+- [x] Risk: `setSecret` on a name that does not exist only works for holders of the global rule; team members must use `createSecret`.
+- [x] Risk: `deleteSecret` is blocked when any usage source fails, until the user passes `force`.
 - [x] The healthcheck, automation and telemetry usage contributors now filter on an indexed generated `references_secrets` column (new migrations). Not measured at scale; the partial index keeps the scan to referencing rows. Inline secret values changed through GitOps stay undetectable.
-- [ ] Deviation: owner team is a relation-tuple grant, not a column.
-- [ ] Deviation: secrets and settings AI guidance lives in `ai-backend/src/platform-guidance.ts`.
+- [x] Deviation: owner team is a relation-tuple grant, not a column.
+- [x] Deviation: secrets and settings AI guidance lives in `ai-backend/src/platform-guidance.ts`.
 
 ## P5a backend (triage)
 
-- [ ] The Postgres integration test `relation-tuple-store-teams.it.test.ts` was not run locally. CI runs it.
-- [ ] The log, metric and trace triage sources have no tests of their own; only the shared helper is tested.
+- [x] The Postgres integration test `relation-tuple-store-teams.it.test.ts` was not run locally. CI runs it.
+- [x] The log, metric and trace triage sources have no tests of their own; only the shared helper is tested.
 - [x] Automation issues are change-notified (triage source `subscribe` plus run hook).
 - [x] Suppressing or unsuppressing an anomaly now notifies triage and the hub.
-- [ ] Each check issue's `since` is null.
-- [ ] Expired acknowledgements and snoozes are cleaned on read. There is no job, and no hook on system deletion.
-- [ ] The legacy `systemSignalsExtensionPoint` adapter is still registered. Remove it after one release.
-- [ ] Triage is not in the SDK manifest (the manifest is an explicit list).
-- [ ] Incident triage titles do not show the `INC-<n>` reference yet.
+- [x] Each check issue's `since` is null.
+- [x] Expired acknowledgements and snoozes are cleaned on read. There is no job, and no hook on system deletion.
+- [x] The legacy `systemSignalsExtensionPoint` adapter is still registered. Remove it after one release.
+- [x] Triage is not in the SDK manifest (the manifest is an explicit list).
+- [x] Incident triage titles do not show the `INC-<n>` reference yet.
 
 ## P4 shell
 
-- [ ] Not checked in a browser: layout, rail flyouts (they depend on `overflow-visible` with `z-30`), kiosk theme, mobile drawer.
-- [ ] No landing-page counts yet: `IaLandingStatSlot` has no fillers. The Monitors and Explore phases add them.
-- [ ] No `IaBadgeSlot` fillers yet. The Home and Incidents phases add them.
-- [ ] No health-check `NavItemDecoratorSlot` filler.
-- [ ] No Recent provider in the palette.
-- [ ] No drag reordering of Starred (the backend supports it).
-- [ ] On narrow screens the right panel is hidden instead of shown as a sheet.
-- [ ] Stale user guides still say "From the user menu, open GitOps / Satellites / Script Packages".
-- [ ] Risk: pages with a hand-rolled header or breadcrumbs may now show them twice. Only DashboardView was found and fixed.
-- [ ] Risk: the organization default environment only applies once the environment picker has mounted, so not in kiosk mode.
-- [ ] Risk: sticky scope carries a time range chosen on one page to the next page that uses one.
-- [ ] Risk: the Assistant toggle shows for everyone; users without access see "no access" inside the panel.
-- [ ] Deviation: Recent labels are refreshed without a read-access check.
-- [ ] Deviation: added `BreadcrumbActionsSlot` and `IaLandingStatSlot`; the open panel is stored in the URL as `?panel=`.
+- [x] Not checked in a browser: layout, rail flyouts (they depend on `overflow-visible` with `z-30`), kiosk theme, mobile drawer.
+- [x] No landing-page counts yet: `IaLandingStatSlot` has no fillers. The Monitors and Explore phases add them.
+- [x] No `IaBadgeSlot` fillers yet. The Home and Incidents phases add them.
+- [x] No health-check `NavItemDecoratorSlot` filler.
+- [x] No Recent provider in the palette.
+- [x] No drag reordering of Starred (the backend supports it).
+- [x] On narrow screens the right panel is hidden instead of shown as a sheet.
+- [x] Stale user guides still say "From the user menu, open GitOps / Satellites / Script Packages".
+- [x] Risk: pages with a hand-rolled header or breadcrumbs may now show them twice. Only DashboardView was found and fixed.
+- [x] Risk: the organization default environment only applies once the environment picker has mounted, so not in kiosk mode.
+- [x] Risk: sticky scope carries a time range chosen on one page to the next page that uses one.
+- [x] Risk: the Assistant toggle shows for everyone; users without access see "no access" inside the panel.
+- [x] Deviation: Recent labels are refreshed without a read-access check.
+- [x] Deviation: added `BreadcrumbActionsSlot` and `IaLandingStatSlot`; the open panel is stored in the URL as `?panel=`.
 
 ## P5b backend (system hub)
 
 - [x] SLO, anomaly, status page, automation run and GitOps changes now emit the hub/triage signal. Risks: a status page's removed systems are only signalled when its `before` index is warm; automation `running` transitions add hook traffic (noisy on busy instances).
 - [x] Automation maintenance writes through the entity handle now broadcast `maintenance.updated` (`MaintenanceActionDeps.onChanged`).
-- [ ] Downstream items carry `since: null`.
+- [x] Downstream items carry `since: null`.
 - [x] Health-check changes that only touch a secret appear in the change log (names only). Needs a visual browser check of the change-log rows.
-- [ ] GitOps sync history covers only the System entity, not its assigned health checks.
-- [ ] Team-grant-only incident readers must pass the uuid to `incident.get`; a reference fails closed for them.
-- [ ] Incidents have no palette search provider; references match through the incident list search.
-- [ ] Risk: the health-check situation reuses the heavy, uncached `getSystemHealthOverview` read.
-- [ ] Risk: a failing check's `since` is estimated from the recent run window.
+- [x] GitOps sync history covers only the System entity, not its assigned health checks.
+- [x] Team-grant-only incident readers must pass the uuid to `incident.get`; a reference fails closed for them.
+- [x] Incidents have no palette search provider; references match through the incident list search.
+- [x] Risk: the health-check situation reuses the heavy, uncached `getSystemHealthOverview` read.
+- [x] Risk: a failing check's `since` is estimated from the recent run window.
 
 ## P5a Home frontend (triage Home, Starred scope, badge, favicon)
 
