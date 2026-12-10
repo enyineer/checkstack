@@ -71,7 +71,7 @@ import type {
 import { assertCapabilitiesOwnedBy } from "./capability-registration";
 import { createResourceRegistrar } from "./resource-registration";
 import { createScopedDb } from "../utils/scoped-db";
-import { createPluginOnHook } from "./plugin-on-hook";
+import { buildAfterPluginsReadyContext } from "./plugin-on-hook";
 import { createPluginJobs, type PluginJobs } from "./plugin-jobs";
 import { createUserDeletedSubscriber } from "./plugin-user-deleted";
 import { collectClientEdges, resolveClients } from "./plugin-clients";
@@ -1047,34 +1047,29 @@ export async function loadPlugins({
           resolvedDeps["database"] = createScopedDb(deps.db, assignedSchema);
         }
 
+        resolvedDeps["clients"] = await resolveClientsFor({ p });
+
         const eventBus = await deps.registry.get(coreServices.eventBus, {
           pluginId: "core",
         });
-        resolvedDeps["onHook"] = createPluginOnHook({
-          eventBus,
-          pluginId: p.metadata.pluginId,
-          track: (unsubscribe) =>
-            deps.trackHookSubscription?.({
-              pluginId: p.metadata.pluginId,
-              unsubscribe,
-            }),
-          onSubscribeError: (error) =>
-            rootLogger.error(
-              `Hook subscription failed for ${p.metadata.pluginId}:`,
-              error,
-            ),
-        });
-        resolvedDeps["emitHook"] = async <T>(
-          hook: Hook<T>,
-          payload: T,
-        ) => {
-          await eventBus.emit(hook, payload);
-        };
-
-        resolvedDeps["initResult"] = p.initResult;
-        resolvedDeps["clients"] = await resolveClientsFor({ p });
-
-        await p.afterPluginsReady(resolvedDeps);
+        await p.afterPluginsReady(
+          buildAfterPluginsReadyContext({
+            resolvedDeps,
+            initResult: p.initResult,
+            eventBus,
+            pluginId: p.metadata.pluginId,
+            track: (unsubscribe) =>
+              deps.trackHookSubscription?.({
+                pluginId: p.metadata.pluginId,
+                unsubscribe,
+              }),
+            onSubscribeError: (error) =>
+              rootLogger.error(
+                `Hook subscription failed for ${p.metadata.pluginId}:`,
+                error,
+              ),
+          }),
+        );
         // A cleanup registered from afterPluginsReady subscribes now.
         subscribeUserDeleted();
         // A job registered from afterPluginsReady starts now.

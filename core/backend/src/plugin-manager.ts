@@ -37,6 +37,7 @@ import {
 } from "./shutdown/plugin-shutdown";
 import type { AnyContractRouter } from "@orpc/contract";
 import { newOwnedContractRules } from "./plugin-manager/contract-access-rules";
+import { buildAfterPluginsReadyContext } from "./plugin-manager/plugin-on-hook";
 import type {
   AccessRule,
   CapabilityDefinition,
@@ -1312,8 +1313,11 @@ export class PluginManager {
       this.pluginMetadataRegistry.set(metaPluginId, backendPlugin.metadata);
 
       // 2. Register plugin (Phase 1)
-      const pendingInits: { pluginId: string; init: () => Promise<void> }[] =
-        [];
+      const pendingInits: {
+        pluginId: string;
+        init: () => Promise<void>;
+        afterPluginsReady?: () => Promise<void>;
+      }[] = [];
 
       const registerAccessRulesFor = (accessRules: AccessRule[]) => {
         const known = new Set(this.registeredAccessRules.map((r) => r.id));
@@ -1377,11 +1381,13 @@ export class PluginManager {
             plugins: [{ pluginId: metaPluginId, clients: args.clients }],
             knownPluginIds: this.pluginMetadataRegistry.keys(),
           });
+          // Shared by init and afterPluginsReady, as in the boot loader.
+          const resolvedDeps: Record<string, unknown> = {};
+          let initResult: unknown;
           pendingInits.push({
             pluginId: metaPluginId,
             init: async () => {
               // Resolve dependencies
-              const resolvedDeps: Record<string, unknown> = {};
               for (const [key, ref] of Object.entries(args.deps)) {
                 resolvedDeps[key] = await this.registry.get(
                   ref as ServiceRef<unknown>,
@@ -1407,9 +1413,35 @@ export class PluginManager {
                 );
               }
               await resources.wrapInit(async () => {
-                await args.init(resolvedDeps as never);
+                initResult = await args.init(resolvedDeps as never);
               })();
             },
+            // A runtime install gets the same afterPluginsReady phase as a
+            // boot: every other plugin is already ready, so it runs right
+            // after this plugin's init, with the boot loader's context.
+            afterPluginsReady: args.afterPluginsReady
+              ? async () => {
+                  const eventBus = await this.registry.get(
+                    coreServices.eventBus,
+                    { pluginId: "core" },
+                  );
+                  await args.afterPluginsReady?.(
+                    buildAfterPluginsReadyContext({
+                      resolvedDeps,
+                      initResult,
+                      eventBus,
+                      pluginId: metaPluginId,
+                      track: (unsubscribe) =>
+                        this.trackHookSubscription(metaPluginId, unsubscribe),
+                      onSubscribeError: (error) =>
+                        rootLogger.error(
+                          `Hook subscription failed for ${metaPluginId}:`,
+                          error,
+                        ),
+                    }) as never,
+                  );
+                }
+              : undefined,
           });
         },
         registerAccessRules: registerAccessRulesFor,
@@ -1516,14 +1548,22 @@ export class PluginManager {
       }
       // Start the jobs and workers it registered and its user-deleted cleanups.
       await jobs.activate();
-      createUserDeletedSubscriber({
+      const subscribeUserDeleted = createUserDeletedSubscriber({
         pluginId: metaPluginId,
         handlers: userDeletedHandlers,
         eventBus,
         db,
         track: (unsubscribe) =>
           this.trackHookSubscription(metaPluginId, unsubscribe),
-      })();
+      });
+      subscribeUserDeleted();
+
+      // 3b. afterPluginsReady (Phase 3), then start what it registered.
+      for (const pending of pendingInits) {
+        await pending.afterPluginsReady?.();
+      }
+      subscribeUserDeleted();
+      await jobs.activate();
 
       // 4. Emit pluginInitialized
       await eventBus.emit(coreHooks.pluginInitialized, {

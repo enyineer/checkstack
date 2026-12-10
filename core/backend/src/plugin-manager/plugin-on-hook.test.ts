@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { EventBus } from "@checkstack/backend-api";
 import { defineHook } from "@checkstack/common";
 import { z } from "zod";
-import { createPluginOnHook } from "./plugin-on-hook";
+import { buildAfterPluginsReadyContext, createPluginOnHook } from "./plugin-on-hook";
 
 const hook = defineHook({ id: "test.hook", payload: z.unknown() });
 
@@ -61,5 +61,48 @@ describe("createPluginOnHook", () => {
     expect(tracked).toHaveLength(2);
     for (const unsubscribe of tracked) await unsubscribe();
     expect(calls).toEqual({ subscribed: 2, unsubscribed: 2 });
+  });
+});
+
+describe("buildAfterPluginsReadyContext", () => {
+  it("hands afterPluginsReady its deps, init result, a tracked onHook and emitHook", async () => {
+    const emitted: unknown[] = [];
+    const tracked: unknown[] = [];
+    const calls = { subscribed: 0, unsubscribed: 0 };
+    const eventBus: Pick<EventBus, "subscribe" | "emit"> = {
+      subscribe: async () => {
+        calls.subscribed++;
+        return async () => {
+          calls.unsubscribed++;
+        };
+      },
+      emit: async (_hook, payload) => {
+        emitted.push(payload);
+      },
+    };
+    const ctx = buildAfterPluginsReadyContext({
+      resolvedDeps: { logger: "the-logger" },
+      initResult: { startedWith: "alone" },
+      eventBus,
+      pluginId: "widget",
+      track: (unsubscribe) => tracked.push(unsubscribe),
+      onSubscribeError: () => {},
+    }) as {
+      logger: string;
+      initResult: unknown;
+      onHook: ReturnType<typeof createPluginOnHook>;
+      emitHook: (h: typeof hook, payload: unknown) => Promise<void>;
+    };
+
+    expect(ctx.logger).toBe("the-logger");
+    expect(ctx.initResult).toEqual({ startedWith: "alone" });
+    ctx.onHook(hook, async () => {});
+    expect(calls.subscribed).toBe(1);
+    // The subscription is tracked so a runtime uninstall can remove it.
+    expect(tracked).toHaveLength(1);
+    await (tracked[0] as () => Promise<void>)();
+    expect(calls.unsubscribed).toBe(1);
+    await ctx.emitHook(hook, { hello: "world" });
+    expect(emitted).toEqual([{ hello: "world" }]);
   });
 });

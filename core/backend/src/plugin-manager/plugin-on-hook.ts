@@ -52,3 +52,35 @@ export function createPluginOnHook({
     return unsubscribeWhenReady;
   };
 }
+
+/**
+ * The context a plugin's `afterPluginsReady` receives, on top of its resolved
+ * init deps: `onHook` (tracked, so uninstall removes the subscriptions),
+ * `emitHook` and the value `init` returned. Shared by the boot loader and the
+ * runtime loader so a plugin installed at runtime gets exactly what it gets at
+ * boot.
+ */
+export function buildAfterPluginsReadyContext({
+  resolvedDeps,
+  initResult,
+  eventBus,
+  pluginId,
+  track,
+  onSubscribeError,
+}: {
+  resolvedDeps: Record<string, unknown>;
+  initResult: unknown;
+  eventBus: Pick<EventBus, "subscribe" | "emit">;
+  pluginId: string;
+  track?: (unsubscribe: HookUnsubscribe) => void;
+  onSubscribeError: (error: unknown) => void;
+}): Record<string, unknown> {
+  return {
+    ...resolvedDeps,
+    initResult,
+    onHook: createPluginOnHook({ eventBus, pluginId, track, onSubscribeError }),
+    emitHook: async <T>(hook: Hook<T>, payload: T) => {
+      await eventBus.emit(hook, payload);
+    },
+  };
+}
