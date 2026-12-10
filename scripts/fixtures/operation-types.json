@@ -1,0 +1,3047 @@
+{
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.applyTool": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.archiveConversation": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.createConversation": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.createSkill": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.deleteConversation": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.deleteMemory": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.deleteSkill": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.getConversation": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.listChatIntegrations": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.listConversations": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.listMemories": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.listSkills": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.listTools": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.proposeTool": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.setMemoryAlwaysInject": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.updateConversation": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.updateSkill": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/announcement-common/src/rpc-contract.ts#AnnouncementApi.contract.createAnnouncement": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/announcement-common/src/rpc-contract.ts#AnnouncementApi.contract.deleteAnnouncement": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/announcement-common/src/rpc-contract.ts#AnnouncementApi.contract.dismissAnnouncement": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/announcement-common/src/rpc-contract.ts#AnnouncementApi.contract.getActiveAnnouncements": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/announcement-common/src/rpc-contract.ts#AnnouncementApi.contract.listAllAnnouncements": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/announcement-common/src/rpc-contract.ts#AnnouncementApi.contract.reorderAnnouncements": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/announcement-common/src/rpc-contract.ts#AnnouncementApi.contract.updateAnnouncement": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.getAnomalies": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.getAnomalyAssignmentConfig": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.getAnomalyBaselines": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.getAnomalyConfig": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.getAnomalyCounts": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.listAnomaliesPage": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.listAnomalyNotificationMutes": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.listAnomalyRules": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.muteAnomalyNotification": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.suppressAnomaly": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.unmuteAnomalyNotification": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.unsuppressAnomaly": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.updateAnomalyAssignmentConfig": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/anomaly-common/src/rpc-contract.ts#AnomalyApi.contract.updateAnomalyConfig": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/api-docs-common/src/rpc-contract.ts#ApiDocsApi.contract.getEndpoint": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/api-docs-common/src/rpc-contract.ts#ApiDocsApi.contract.getOverview": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/api-docs-common/src/rpc-contract.ts#ApiDocsApi.contract.searchEndpoints": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.addTeamManager": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.addUserToTeam": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.authorizeCreate": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.canCreate": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.canManageObjectAccess": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.check": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.checkLoginThrottle": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.completeOnboarding": {
+    "operationType": "mutation",
+    "userType": "anonymous",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.consumeOneTimeId": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.createApplication": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.createCredentialUser": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.createCustomRole": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.createPersonalAccessToken": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.createSession": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.createTeam": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.deleteApplication": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:destructive"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.deleteOAuthClient": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.deleteObjectRelations": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.deleteRole": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:destructive"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.deleteTeam": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.deleteUser": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:destructive"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.enrichApplicationPrincipal": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.enrichUserPrincipal": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.explainAccess": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.filterUsersByAccessRule": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.findUserByEmail": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getAccessRules": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getAnonymousAccessRules": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getApplications": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getBindableApplications": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getCapabilities": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getCurrentUserProfile": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getEnabledStrategies": {
+    "operationType": "query",
+    "userType": "anonymous",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getMcpConnectionInfo": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getMcpOAuthSettings": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getMcpWriteToolsPolicy": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getMyAccessRules": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getMyManagingTeams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getMyTeams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getObjectOwners": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getOnboardingStatus": {
+    "operationType": "query",
+    "userType": "anonymous",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getOwnStrategyConfig": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getRegistrationSettings": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getRegistrationStatus": {
+    "operationType": "query",
+    "userType": "anonymous",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getReplacedRoles": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getResourceKinds": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getRoles": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getStrategies": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getTeam": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getTeamCoverage": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getTeams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getUserById": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.getUsers": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.hasAnyTypeGrant": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.hasCreateCapability": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.isTeamManager": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.listAccessibleObjectIds": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.listMyAccessibleResources": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.listMySessions": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.listOAuthClients": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.listObjectRelations": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.listObjectRelationsBulk": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.listObjectsForTeams": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.listPersonalAccessTokens": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.listPrivateObjectIds": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.listSubjectRelations": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.listTeamCreateGrants": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.listUserSessions": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.myAccessibleTypes": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.myManageableTypes": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.previewRoleChange": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.recordLoginFailure": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.regenerateApplicationSecret": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.reloadAuth": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.removeRelation": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.removeTeamManager": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.removeUserFromTeam": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.resolveReadScope": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.resolveResourceNames": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.revokeAllMyOtherSessions": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.revokeAllUserSessions": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.revokeMySession": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.revokePersonalAccessToken": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:destructive"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.revokeUserSession": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.searchResources": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.searchShareableResources": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.searchUsers": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.setCreateGrant": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.setMcpOAuthSettings": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.setObjectPublic": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.setOwner": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.setRegistrationStatus": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.updateApplication": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.updateCurrentUser": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.updateCustomRole": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.updateStrategy": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.updateTeam": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.updateUserRoles": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.upsertExternalUser": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.validateResetToken": {
+    "operationType": "query",
+    "userType": "anonymous",
+    "ai": "none"
+  },
+  "core/auth-common/src/rpc-contract.ts#AuthApi.contract.writeRelation": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.acknowledgeMigrationFailure": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.cancelRun": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.checkEvent": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.createAutomation": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.deleteAutomation": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.explainRun": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.getAutomation": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.getExampleScope": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.getRun": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.getRunScopeForReplay": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.listActions": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.listArtifactTypes": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.listAutomationGroups": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.listAutomations": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.listAutomationTemplates": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.listMigrationFailures": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.listRuns": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.listRunsForSystem": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.listTriggers": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.manualRun": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.renderTemplate": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.testScript": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.testStep": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.toggleAutomation": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.updateAutomation": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/automation-common/src/rpc-contract.ts#AutomationApi.contract.validateDefinition": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/cache-common/src/rpc-contract.ts#CacheApi.contract.getConfiguration": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/cache-common/src/rpc-contract.ts#CacheApi.contract.getPlugins": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/cache-common/src/rpc-contract.ts#CacheApi.contract.getRuntimeStats": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/cache-common/src/rpc-contract.ts#CacheApi.contract.listEntries": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/cache-common/src/rpc-contract.ts#CacheApi.contract.updateConfiguration": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.addSystemContact": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.addSystemLink": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.addSystemToGroup": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.createEnvironment": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.createGroup": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.createSystem": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.createView": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.deleteEnvironment": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.deleteGroup": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.deleteSystem": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.getEntities": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.getEnvironment": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.getSystem": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.getSystemActivity": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.getSystemGroupIds": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.getSystemSituation": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.listEnvironments": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.listGroups": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.listSystemContacts": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.listSystemEnvironments": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.listSystemGroups": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.listSystemLinks": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.listSystems": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.listViews": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.removeSystemContact": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.removeSystemFromGroup": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.removeSystemLink": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.reorderGroups": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.resolveEnvironments": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.resolveSystemEnvironments": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.setDefaultEnvironment": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.setSystemEnvironments": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.updateEnvironment": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.updateGroup": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.updateSystem": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/catalog-common/src/rpc-contract.ts#CatalogApi.contract.updateSystemLink": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/command-common/src/rpc-contract.ts#commandContract.findSettings": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/command-common/src/rpc-contract.ts#commandContract.getCommands": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "exclude"
+  },
+  "core/command-common/src/rpc-contract.ts#commandContract.search": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "exclude"
+  },
+  "core/dashboards-common/src/rpc-contract.ts#DashboardsApi.contract.createDashboard": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/dashboards-common/src/rpc-contract.ts#DashboardsApi.contract.deleteDashboard": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/dashboards-common/src/rpc-contract.ts#DashboardsApi.contract.getDashboard": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/dashboards-common/src/rpc-contract.ts#DashboardsApi.contract.getHomeDashboard": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/dashboards-common/src/rpc-contract.ts#DashboardsApi.contract.getPublicAccessGaps": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/dashboards-common/src/rpc-contract.ts#DashboardsApi.contract.getPublishedDashboard": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/dashboards-common/src/rpc-contract.ts#DashboardsApi.contract.listDashboards": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/dashboards-common/src/rpc-contract.ts#DashboardsApi.contract.listDashboardsForSystem": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/dashboards-common/src/rpc-contract.ts#DashboardsApi.contract.resetMyHomeDashboard": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/dashboards-common/src/rpc-contract.ts#DashboardsApi.contract.setGlobalHomeDashboard": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/dashboards-common/src/rpc-contract.ts#DashboardsApi.contract.setMyHomeDashboard": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/dashboards-common/src/rpc-contract.ts#DashboardsApi.contract.updateDashboard": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/dependency-common/src/rpc-contract.ts#DependencyApi.contract.createDependency": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/dependency-common/src/rpc-contract.ts#DependencyApi.contract.deleteDependency": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/dependency-common/src/rpc-contract.ts#DependencyApi.contract.getBulkWarnings": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/dependency-common/src/rpc-contract.ts#DependencyApi.contract.getNodePositions": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/dependency-common/src/rpc-contract.ts#DependencyApi.contract.getWarningsForSystem": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/dependency-common/src/rpc-contract.ts#DependencyApi.contract.listDependencies": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/dependency-common/src/rpc-contract.ts#DependencyApi.contract.listSystemDependencies": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/dependency-common/src/rpc-contract.ts#DependencyApi.contract.saveNodePositions": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/dependency-common/src/rpc-contract.ts#DependencyApi.contract.updateDependency": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.confirmOrphanDeletion": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.createProvider": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.deleteProvider": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.dismissOrphan": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.getKind": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.getKindVariant": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.getProvenance": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.listKinds": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.listProvenance": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.listProvenanceEvents": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.listProviders": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.listSyncedProvenance": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "exclude"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.resolveSecret": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.triggerSync": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.updateProvider": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/gitops-common/src/rpc-contract.ts#GitOpsApi.contract.validateManifest": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.associateSystem": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.createAndAssign": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.createConfiguration": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.deleteConfiguration": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.disassociateSystem": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getAggregatedHistory": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getBulkAssignedHealthCheckCounts": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getBulkHealthState": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getBulkRunStats": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getBulkSystemHealthMatrix": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getBulkSystemHealthStatus": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getBulkSystemHeartbeat": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getCollectors": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getConfiguration": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getConfigurationAssignments": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getConfigurations": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getDetailedAggregatedHistory": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getDetailedHistory": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getHealthState": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getHistory": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getPlatformNotificationDefaults": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getRetentionConfig": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getRunById": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getRunsForAnalysis": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getRunStats": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getStrategies": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getSystemAssociations": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getSystemCheckHeartbeats": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getSystemConfigurations": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getSystemHealthOverview": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.getSystemHealthStatus": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.pauseConfiguration": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.resolveEnqueueEnvironments": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.resumeConfiguration": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.setPlatformNotificationDefaults": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.testCollectorScript": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.updateConfiguration": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.updateRetentionConfig": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/healthcheck-common/src/rpc-contract.ts#HealthCheckApi.contract.validateConfiguration": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.addLink": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.addUpdate": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.bulkDeleteIncidents": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.bulkResolveIncidents": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.createIncident": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.deleteIncident": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.deleteUpdate": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.editUpdate": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.getActiveHealthOverrides": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.getBulkIncidentsForSystems": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.getBulkIncidentUpdates": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.getIncident": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.getIncidentsForSystem": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.hasActiveIncidentWithSuppression": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.listIncidents": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.removeLink": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.resolveIncident": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.resolveIncidentRefs": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "exclude"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.updateIncident": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/incident-common/src/rpc-contract.ts#IncidentApi.contract.updateLink": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.createConnection": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.deleteConnection": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.getConnection": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.getConnectionOptions": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.listConnections": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.listConnectionSummaries": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.listLegacySubscriptions": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.listProviders": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.resolveConnectionOptions": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.testConnection": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.testProviderConnection": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/integration-common/src/rpc-contract.ts#IntegrationApi.contract.updateConnection": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.countLogsAcrossStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.createPattern": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.createStream": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.deletePattern": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.deleteStream": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.findEventsByTraceId": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.getPatternBuckets": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.getSeverityBuckets": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.getSeverityBucketsAcrossStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.getStream": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.getStreamOverview": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.listImportantEvents": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.listLinkedStreamStatuses": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.listPatternAlerts": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.listPatterns": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.listPatternsAcrossStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.listPatternVariables": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.listServiceNames": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.listStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.listStreamsForPicker": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.listStreamsForSystem": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.listStreamSummaries": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.listSystemLinks": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.maskLine": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.searchEvents": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.searchEventsAcrossStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.setPatternHidden": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.setPatternMuted": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.setSystemLinks": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.testPattern": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/logstream-common/src/rpc-contract.ts#LogstreamApi.contract.updateStream": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.addLink": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.addUpdate": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.bulkCloseMaintenances": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.bulkDeleteMaintenances": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.closeMaintenance": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.createMaintenance": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.deleteMaintenance": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.deleteUpdate": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.editUpdate": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.getBulkMaintenancesForSystems": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.getBulkMaintenanceUpdates": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.getMaintenance": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.getMaintenancesForSystem": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.getMaintenanceWindowsForRange": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.hasActiveMaintenance": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.hasActiveMaintenanceWithSuppression": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.listMaintenances": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.removeLink": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.resolveMaintenanceRefs": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "exclude"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.updateLink": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/maintenance-common/src/rpc-contract.ts#MaintenanceApi.contract.updateMaintenance": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "coveredBy"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.countSeriesAcrossStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.createStream": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.deleteStream": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.getMetricBuckets": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.getStream": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.getStreamOverview": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.listImportantEvents": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.listLabelKeys": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.listLabelValues": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.listLinkedStreamStatuses": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.listMetricNames": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.listMetricNamesAcrossStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.listMetricSeries": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.listStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.listStreamsForPicker": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.listStreamsForSystem": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.listStreamSummaries": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.listSystemLinks": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.setSystemLinks": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/metricstream-common/src/rpc-contract.ts#MetricstreamApi.contract.updateStream": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.clearFindabilityData": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:destructive"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.getFindabilityReport": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.getFindabilitySettings": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.getFindabilityStatus": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.getPreferences": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.listRecent": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.listStarred": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.recordFindability": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.recordVisit": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.reorderStarred": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.setFindabilitySettings": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.setPreferences": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.star": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/navigation-common/src/rpc-contract.ts#NavigationApi.contract.unstar": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.confirmChatLink": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.deleteNotification": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:destructive"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.deleteNotificationThread": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:destructive"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getChatLinkRequest": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getDeliveryAttempts": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getDeliveryOAuthUrl": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getDeliveryStrategies": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getGroups": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getMyDeliverySchedule": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getMySubscriptionStatus": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getNotifications": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getNotificationThreads": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getRetentionSettings": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getSubscriptions": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getUnreadCount": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.getUserDeliveryChannels": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.listMyChatAccounts": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.listNotificationResources": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.listNotificationTargets": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.listSubscriptionSpecs": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.markAsRead": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.notifyForSubscription": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.registerNotificationTarget": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.registerSubscriptionSpec": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.removeNotificationResource": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.resolveSubscriptionInheritance": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.sendRawEmail": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.sendTestNotification": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.sendTransactional": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.setMyDeliverySchedule": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.setNotificationResourceParents": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.setRetentionSettings": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.setUserDeliveryPreference": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.subscribe": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.unlinkDeliveryChannel": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:destructive"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.unlinkMyChatAccount": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:destructive"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.unsubscribe": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.updateDeliveryStrategy": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.upsertNotificationResource": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/notification-common/src/rpc-contract.ts#NotificationApi.contract.upsertNotificationResources": {
+    "operationType": "mutation",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/pluginmanager-common/src/rpc-contract.ts#PluginManagerApi.contract.install": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/pluginmanager-common/src/rpc-contract.ts#PluginManagerApi.contract.list": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/pluginmanager-common/src/rpc-contract.ts#PluginManagerApi.contract.listEvents": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/pluginmanager-common/src/rpc-contract.ts#PluginManagerApi.contract.listExtensionPoints": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/pluginmanager-common/src/rpc-contract.ts#PluginManagerApi.contract.previewInstall": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/pluginmanager-common/src/rpc-contract.ts#PluginManagerApi.contract.previewUninstall": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/pluginmanager-common/src/rpc-contract.ts#PluginManagerApi.contract.uninstall": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:destructive"
+  },
+  "core/queue-common/src/rpc-contract.ts#QueueApi.contract.getConfiguration": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/queue-common/src/rpc-contract.ts#QueueApi.contract.getLagStatus": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/queue-common/src/rpc-contract.ts#QueueApi.contract.getPlugins": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/queue-common/src/rpc-contract.ts#QueueApi.contract.getStats": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/queue-common/src/rpc-contract.ts#QueueApi.contract.listJobs": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/queue-common/src/rpc-contract.ts#QueueApi.contract.updateConfiguration": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/queue-common/src/rpc-contract.ts#QueueApi.contract.updateLagThresholds": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/satellite-common/src/rpc-contract.ts#SatelliteApi.contract.createSatellite": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/satellite-common/src/rpc-contract.ts#SatelliteApi.contract.deleteSatellite": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/satellite-common/src/rpc-contract.ts#SatelliteApi.contract.getOnlineSatelliteIds": {
+    "operationType": "query",
+    "userType": "service",
+    "ai": "none"
+  },
+  "core/satellite-common/src/rpc-contract.ts#SatelliteApi.contract.getSatellite": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/satellite-common/src/rpc-contract.ts#SatelliteApi.contract.listSatellites": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/satellite-common/src/rpc-contract.ts#SatelliteApi.contract.rotateSatelliteToken": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/satellite-common/src/rpc-contract.ts#SatelliteApi.contract.updateSatellite": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.addPackage": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.auditNow": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.downloadBlob": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.gcBlobs": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.getAuditState": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.getBlobGcState": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.getInstallState": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.getManifest": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.getPackageVersions": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.getRegistryConfig": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.getSandboxPolicy": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.getSizeCapConfig": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.getStorageConfig": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.getStorageMigrationState": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.installNow": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.listPackages": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.listSatelliteSyncState": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.listStorageBackends": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.migrateStorage": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.removePackage": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.reportSatelliteSyncState": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.searchPackages": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.setPackageEnabled": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.setRegistryConfig": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.setSandboxPolicy": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.setSizeCapConfig": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/script-packages-common/src/rpc-contract.ts#ScriptPackagesApi.contract.setStorageBackend": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/secrets-common/src/rpc-contract.ts#SecretsApi.contract.createSecret": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/secrets-common/src/rpc-contract.ts#SecretsApi.contract.deleteSecret": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/secrets-common/src/rpc-contract.ts#SecretsApi.contract.getBackendConfig": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/secrets-common/src/rpc-contract.ts#SecretsApi.contract.getSecretUsage": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/secrets-common/src/rpc-contract.ts#SecretsApi.contract.listSecretNames": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/secrets-common/src/rpc-contract.ts#SecretsApi.contract.listSecrets": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/secrets-common/src/rpc-contract.ts#SecretsApi.contract.markSecretRotated": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/secrets-common/src/rpc-contract.ts#SecretsApi.contract.setBackendConfig": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/secrets-common/src/rpc-contract.ts#SecretsApi.contract.setSecret": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/secrets-common/src/rpc-contract.ts#SecretsApi.contract.testBackend": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/secrets-common/src/rpc-contract.ts#SecretsApi.contract.updateSecretPolicy": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/slo-common/src/rpc-contract.ts#SloApi.contract.createObjective": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/slo-common/src/rpc-contract.ts#SloApi.contract.deleteObjective": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/slo-common/src/rpc-contract.ts#SloApi.contract.getAchievements": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/slo-common/src/rpc-contract.ts#SloApi.contract.getBulkObjectivesForSystems": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/slo-common/src/rpc-contract.ts#SloApi.contract.getDailySnapshots": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/slo-common/src/rpc-contract.ts#SloApi.contract.getDowntimeEvents": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/slo-common/src/rpc-contract.ts#SloApi.contract.getObjective": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/slo-common/src/rpc-contract.ts#SloApi.contract.getObjectivesForSystem": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/slo-common/src/rpc-contract.ts#SloApi.contract.getRecentMilestones": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/slo-common/src/rpc-contract.ts#SloApi.contract.getStreaks": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/slo-common/src/rpc-contract.ts#SloApi.contract.listObjectives": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/slo-common/src/rpc-contract.ts#SloApi.contract.updateObjective": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.createStatusPage": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.deleteStatusPage": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.deleteStatusPageSubscriber": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.getPublishedIncident": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.getPublishedMaintenance": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.getPublishedStatusPage": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.getStatusPage": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.listStatusPages": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.listStatusPageSubscribers": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.listSystemReferences": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.listWidgetTypes": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.publishStatusPage": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.removeCustomDomain": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.resolvePublicMentions": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "exclude"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.setCustomDomain": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.subscribeToStatusPage": {
+    "operationType": "mutation",
+    "userType": "public",
+    "ai": "exclude"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.unpublishStatusPage": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.unsubscribeFromStatusPage": {
+    "operationType": "mutation",
+    "userType": "public",
+    "ai": "exclude"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.updateStatusPage": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.verifyCustomDomain": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/status-page-common/src/rpc-contract.ts#StatusPageApi.contract.verifyStatusPageSubscription": {
+    "operationType": "mutation",
+    "userType": "public",
+    "ai": "exclude"
+  },
+  "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.createSource": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.deleteSource": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.getSource": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.listBindableStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.listSources": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.listSourceTypes": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.rotatePushToken": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.rotateWebhookSecret": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.testExistingSource": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.testSourceConfig": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/telemetry-common/src/rpc-contract.ts#TelemetryApi.contract.updateSource": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/theme-common/src/rpc-contract.ts#ThemeApi.contract.getTheme": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/theme-common/src/rpc-contract.ts#ThemeApi.contract.getUiPreferences": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/theme-common/src/rpc-contract.ts#ThemeApi.contract.setTheme": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/theme-common/src/rpc-contract.ts#ThemeApi.contract.setUiPreferences": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/tips-common/src/rpc-contract.ts#TipsApi.contract.dismiss": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/tips-common/src/rpc-contract.ts#TipsApi.contract.getMyTour": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/tips-common/src/rpc-contract.ts#TipsApi.contract.listDismissed": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/tips-common/src/rpc-contract.ts#TipsApi.contract.listMyChapters": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/tips-common/src/rpc-contract.ts#TipsApi.contract.markChapter": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/tips-common/src/rpc-contract.ts#TipsApi.contract.recordBaseline": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/tips-common/src/rpc-contract.ts#TipsApi.contract.reset": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/tips-common/src/rpc-contract.ts#TipsApi.contract.resetTour": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/tips-common/src/tour-contract.ts#tourContract.getMyTour": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/tips-common/src/tour-contract.ts#tourContract.listMyChapters": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/tips-common/src/tour-contract.ts#tourContract.markChapter": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/tips-common/src/tour-contract.ts#tourContract.recordBaseline": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/tips-common/src/tour-contract.ts#tourContract.resetTour": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.countTracesAcrossStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.createStream": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.deleteStream": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:destructive"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.findTraceById": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.getOpBuckets": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.getStream": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.getStreamOverview": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.getTrace": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.listImportantEvents": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.listLinkedStreamStatuses": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.listOperations": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.listServices": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.listServicesAcrossStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.listStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.listStreamsForPicker": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.listStreamsForSystem": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.listStreamSummaries": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.listSystemLinks": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.searchTraces": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.searchTracesAcrossStreams": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "effect:read"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.setSystemLinks": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/tracestream-common/src/rpc-contract.ts#TracestreamApi.contract.updateStream": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "effect:mutate"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.acknowledgeSystem": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.createWallLink": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.getHomePreferences": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.getIssueCount": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "exclude"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.getIssues": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "effect:read"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.getMyTasks": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.getWall": {
+    "operationType": "query",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.getWallLinkSnapshot": {
+    "operationType": "query",
+    "userType": "public",
+    "ai": "exclude"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.listWallLinks": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.revokeWallLink": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:destructive"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.searchWallLinkSystems": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.setHomePreferences": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.snoozeSystem": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.unacknowledgeSystem": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/triage-common/src/rpc-contract.ts#TriageApi.contract.unsnoozeSystem": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "effect:mutate"
+  },
+  "core/usage-reporting-common/src/rpc-contract.ts#UsageReportingApi.contract.getLastReport": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/usage-reporting-common/src/rpc-contract.ts#UsageReportingApi.contract.getStatus": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/usage-reporting-common/src/rpc-contract.ts#UsageReportingApi.contract.previewReport": {
+    "operationType": "query",
+    "userType": "user",
+    "ai": "effect:read"
+  },
+  "core/usage-reporting-common/src/rpc-contract.ts#UsageReportingApi.contract.recordClientErrors": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/usage-reporting-common/src/rpc-contract.ts#UsageReportingApi.contract.recordUiEvents": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  },
+  "core/usage-reporting-common/src/rpc-contract.ts#UsageReportingApi.contract.setLevel": {
+    "operationType": "mutation",
+    "userType": "user",
+    "ai": "exclude"
+  }
+}

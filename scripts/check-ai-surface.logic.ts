@@ -5,6 +5,7 @@
  * the REAL tool set and feeds it in.
  */
 
+import { z } from "zod";
 import {
   extractAiToolPlaceholders,
   replaceAiToolPlaceholders,
@@ -24,7 +25,8 @@ export type SurfaceProblemKind =
   | "output-schema"
   | "approval-claim"
   | "instructions-length"
-  | "settings-ai-tool";
+  | "settings-ai-tool"
+  | "tool-name-stability";
 
 export interface SurfaceProblem {
   kind: SurfaceProblemKind;
@@ -571,6 +573,81 @@ export function checkSettingsAiTools({
           });
         }
       }
+    }
+  }
+  return problems;
+}
+
+/**
+ * The recorded tool-name surface: every canonical tool name with its effect and
+ * every alias with the tool it resolves to. Tool names are persisted (AI
+ * memories, skills, conversations, automations), so this is the "data never
+ * breaks" baseline: names may be added, never removed or re-pointed.
+ */
+export const ToolNameSnapshotSchema = z.object({
+  tools: z.record(z.string(), z.object({ effect: z.string() })),
+  aliases: z.record(z.string(), z.string()),
+});
+export type ToolNameSnapshot = z.infer<typeof ToolNameSnapshotSchema>;
+
+export function buildToolNameSnapshot({
+  tools,
+  aliases,
+}: {
+  tools: ReadonlyArray<{ name: string; effect: string }>;
+  aliases: ReadonlyMap<string, string>;
+}): ToolNameSnapshot {
+  const sortedTools = tools.toSorted((a, b) => a.name.localeCompare(b.name));
+  const sortedAliases = [...aliases].toSorted(([a], [b]) => a.localeCompare(b));
+  return {
+    tools: Object.fromEntries(
+      sortedTools.map((tool) => [tool.name, { effect: tool.effect }]),
+    ),
+    aliases: Object.fromEntries(sortedAliases),
+  };
+}
+
+/**
+ * Fail when a recorded tool disappeared or changed effect, or a recorded alias
+ * stopped resolving to the same tool. New tools and aliases are fine.
+ */
+export function checkToolNameStability({
+  baseline,
+  current,
+}: {
+  baseline: ToolNameSnapshot;
+  current: ToolNameSnapshot;
+}): SurfaceProblem[] {
+  const problems: SurfaceProblem[] = [];
+  for (const [name, { effect }] of Object.entries(baseline.tools)) {
+    const now = current.tools[name];
+    if (now === undefined) {
+      problems.push({
+        kind: "tool-name-stability",
+        subject: name,
+        message:
+          "tool existed in scripts/fixtures/ai-tool-names.json but is no longer registered; stored memories, skills and conversations may name it. Keep the name, or add a forward-only data migration and re-record with --update-tool-names",
+      });
+    } else if (now.effect !== effect) {
+      problems.push({
+        kind: "tool-name-stability",
+        subject: name,
+        message: `effect changed from ${effect} to ${now.effect}`,
+      });
+    }
+  }
+  for (const [alias, target] of Object.entries(baseline.aliases)) {
+    const now = current.aliases[alias];
+    if (now === undefined && current.tools[alias] !== undefined) continue;
+    if (now !== target) {
+      problems.push({
+        kind: "tool-name-stability",
+        subject: alias,
+        message:
+          now === undefined
+            ? `alias to "${target}" no longer resolves`
+            : `alias now resolves to "${now}" instead of "${target}"`,
+      });
     }
   }
   return problems;

@@ -125,12 +125,17 @@ import {
   checkInstructionsLength,
   checkSchemaDescriptions,
   checkToolSchemas,
+  checkToolNameStability,
+  buildToolNameSnapshot,
+  ToolNameSnapshotSchema,
   formatProblems,
   problemsFromSyncReport,
   type AliasExpectation,
   type SurfaceProblem,
   type SurfaceText,
 } from "./check-ai-surface.logic.ts";
+
+const TOOL_NAMES_FIXTURE = "scripts/fixtures/ai-tool-names.json";
 
 const CONTRACT_GLOBS = [
   "core/*-common/src/rpc-contract.ts",
@@ -440,6 +445,27 @@ async function main(): Promise<void> {
   const tools = registry.getTools();
   const toolNames = new Set(tools.map((tool) => tool.name));
   const resolveName = (name: string) => registry.resolveName(name);
+
+  // Tool names and aliases are stored in AI memories, skills and conversations,
+  // so none may disappear or change meaning. `--update-tool-names` re-records
+  // the baseline (additions only are expected; review any removal).
+  const snapshot = buildToolNameSnapshot({
+    tools,
+    aliases: registry.listAliases(),
+  });
+  if (process.argv.includes("--update-tool-names")) {
+    await Bun.write(TOOL_NAMES_FIXTURE, `${JSON.stringify(snapshot, null, 2)}\n`);
+    console.log(`Recorded ${Object.keys(snapshot.tools).length} tool names.`);
+  } else if (await Bun.file(TOOL_NAMES_FIXTURE).exists()) {
+    problems.push(
+      ...checkToolNameStability({
+        baseline: ToolNameSnapshotSchema.parse(
+          await Bun.file(TOOL_NAMES_FIXTURE).json(),
+        ),
+        current: snapshot,
+      }),
+    );
+  }
 
   // Settings descriptors name AI tools (`aiTools`); each must be real.
   const { pages: settingsPages, problems: settingsProblems } =
