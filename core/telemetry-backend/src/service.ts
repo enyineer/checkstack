@@ -494,7 +494,7 @@ export function createTelemetryService({
       });
 
       const id = crypto.randomUUID();
-      const secretFields = listSecretFields(type.configSchema);
+      const secretFields = listSecretFields(type.config.schema);
       const { configToStore, toStore } = partitionSecretsForWrite({
         incomingConfig: input.config,
         secretFields,
@@ -620,7 +620,7 @@ export function createTelemetryService({
       // Config: replace, but keep omitted secrets and clear explicit-null ones.
       let nextConfig = existing.config;
       if (body.config) {
-        const secretFields = listSecretFields(type.configSchema);
+        const secretFields = listSecretFields(type.config.schema);
         const { configToStore, toStore, toClear } = partitionSecretsForWrite({
           incomingConfig: body.config,
           storedConfig: existing.config,
@@ -935,7 +935,7 @@ export function createTelemetryService({
 
       let parsedConfig: unknown;
       try {
-        parsedConfig = type.configSchema.parse(effectiveConfig);
+        parsedConfig = type.config.validate(effectiveConfig);
       } catch (error) {
         return { supported: true, ok: false, message: safeMessage(error) };
       }
@@ -1027,7 +1027,7 @@ function parseConfig({
   type: RegisteredTelemetrySourceType;
   config: Record<string, unknown>;
 }): Record<string, unknown> {
-  const result = type.configSchema.safeParse(config);
+  const result = type.config.safeValidate(config);
   if (!result.success) {
     throw new ORPCError("BAD_REQUEST", {
       message: `Invalid source config: ${result.error.issues

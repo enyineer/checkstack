@@ -25,7 +25,7 @@ export async function captureBuiltins(): Promise<
   const sources: Array<{ id: string }> = [];
   registerBuiltinDeriveSourceTypes({
     point: {
-      registerSourceType: (definition: { id: string }) =>
+      register: (definition: { id: string }) =>
         sources.push(definition),
     } as never,
   });

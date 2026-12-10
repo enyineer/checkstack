@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 /**
  * Tracestream's PUSH telemetry source type (`tracestream.push`).
  *
@@ -42,13 +43,13 @@ export type TracestreamPushConfig = z.infer<typeof TracestreamPushConfigSchema>;
 export const tracestreamPushSourceType =
   defineTelemetrySourceType<TracestreamPushConfig>({
     id: TRACESTREAM_PUSH_LOCAL_ID,
-    displayName: "Push (OTLP / native)",
+    label: "Push (OTLP / native)",
     description:
       "Ship spans directly to a trace stream over OTLP/HTTP or the native " +
       "JSON endpoint, authenticated with a per-instance bearer token.",
     icon: "Waypoints",
     signals: ["traces"],
-    configSchema: TracestreamPushConfigSchema,
+    config: new Versioned({ version: 1, schema: TracestreamPushConfigSchema }),
     push: {
       tokenPrefix: TRACESTREAM_TOKEN_PREFIX,
       endpoints: [

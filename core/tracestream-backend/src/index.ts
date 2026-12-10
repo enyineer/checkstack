@@ -127,7 +127,7 @@ export default createBackendPlugin({
         // the platform's push-token verifier. Buffered, so load order is irrelevant.
         env
           .getExtensionPoint(telemetrySourceExtensionPoint)
-          .registerSourceType(tracestreamPushSourceType);
+          .register(tracestreamPushSourceType);
 
         // Settings > Organization > Telemetry (palette, findSettings).
         env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({

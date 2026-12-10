@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger } from "@checkstack/test-utils-backend";
@@ -23,10 +24,10 @@ function registryWithHooks(
   registry.register(
     defineTelemetrySourceType({
       id: "edge",
-      displayName: "Edge",
+      label: "Edge",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({ url: z.string() }),
+      config: new Versioned({ version: 1, schema: z.object({ url: z.string().max(500).describe("URL") }) }),
       supportsSatellite: true,
       pull: {
         defaultIntervalSeconds: 60,

@@ -142,7 +142,7 @@ export default createBackendPlugin({
         // order does not matter.
         env
           .getExtensionPoint(telemetrySourceExtensionPoint)
-          .registerSourceType(syslogSourceType);
+          .register(syslogSourceType);
 
         // Contribute the PUSH source type: shippers authenticate to the OTLP/native
         // ingest endpoints with a per-instance bearer token the PLATFORM mints. This
@@ -152,7 +152,7 @@ export default createBackendPlugin({
         // push-token verifier.
         env
           .getExtensionPoint(telemetrySourceExtensionPoint)
-          .registerSourceType(pushSourceType);
+          .register(pushSourceType);
         env.getExtensionPoint(telemetryDeriveTapExtensionPoint).connectTap(
           { signal: "logs", onReady: (dispatch) => deriveTap.connect(dispatch) },
         );

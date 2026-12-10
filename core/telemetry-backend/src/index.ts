@@ -100,14 +100,14 @@ export default createBackendPlugin({
 
     const sourceRegistry = createTelemetrySourceRegistry();
     env.registerExtensionPoint(telemetrySourceExtensionPoint, ({ plugin }) => ({
-      registerSourceType: (def) => sourceRegistry.register(def, plugin),
+      register: (def) => sourceRegistry.register(def, plugin),
     }));
 
     // Built-in signal-to-signal DERIVE source types (log-to-metric,
     // log-to-trace) - platform-generic, so the platform registers them itself.
     registerBuiltinDeriveSourceTypes({
       point: {
-        registerSourceType: (def) => sourceRegistry.register(def, pluginMetadata),
+        register: (def) => sourceRegistry.register(def, pluginMetadata),
       },
     });
 

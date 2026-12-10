@@ -229,7 +229,7 @@ export default createBackendPlugin({
         // endpoints and verifies presented tokens through the push verifier. The
         // qualified id `metricstream.push` matches the telemetry migration that
         // promoted the legacy token rows into push source instances.
-        telemetrySource.registerSourceType(
+        telemetrySource.register(
           createMetricstreamPushSourceType(),
         );
 
@@ -237,7 +237,7 @@ export default createBackendPlugin({
         // owns its scheduling (core reconciler) and satellite dispatch (generic
         // telemetry-pull capability); the execute closes over `secretResolver` so
         // a `${{ secrets.NAME }}` bearer reference resolves at run time.
-        telemetrySource.registerSourceType(
+        telemetrySource.register(
           createPrometheusScrapeSourceType({ secretResolver, recorder }),
         );
 

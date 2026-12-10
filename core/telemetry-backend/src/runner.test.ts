@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger } from "@checkstack/test-utils-backend";
@@ -45,10 +46,10 @@ function registryFor(
   const type: RegisteredTelemetrySourceType = {
     ...defineTelemetrySourceType({
       id: "poller",
-      displayName: "Poller",
+      label: "Poller",
       description: "",
       signals: ["logs"],
-      configSchema,
+      config: new Versioned({ version: 1, schema: configSchema }),
       pull: {
         defaultIntervalSeconds: 60,
         minIntervalSeconds: 30,

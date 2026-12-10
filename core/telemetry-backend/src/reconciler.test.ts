@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger, createMockQueueManager } from "@checkstack/test-utils-backend";
@@ -20,10 +21,10 @@ import {
 
 const pullType = defineTelemetrySourceType({
   id: "poller",
-  displayName: "Poller",
+  label: "Poller",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({}),
+  config: new Versioned({ version: 1, schema: z.object({}) }),
   pull: {
     defaultIntervalSeconds: 60,
     minIntervalSeconds: 30,
@@ -33,10 +34,10 @@ const pullType = defineTelemetrySourceType({
 
 const webhookType = defineTelemetrySourceType({
   id: "hook",
-  displayName: "Hook",
+  label: "Hook",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({}),
+  config: new Versioned({ version: 1, schema: z.object({}) }),
   webhook: { handle: async () => new Response(null) },
 });
 

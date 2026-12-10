@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger } from "@checkstack/test-utils-backend";
@@ -38,13 +39,13 @@ function registry(): TelemetrySourceRegistry {
   reg.register(
     defineTelemetrySourceType({
       id: "echo",
-      displayName: "Echo",
+      label: "Echo",
       description: "",
       signals: ["metrics"],
-      configSchema: z.object({
-        inputStreamId: z.string(),
-        shouldThrow: z.boolean().optional(),
-      }),
+      config: new Versioned({ version: 1, schema: z.object({
+        inputStreamId: z.string().max(100).describe("Input stream"),
+        shouldThrow: z.boolean().optional().describe("Fail"),
+      }) }),
       derive: {
         fromSignal: "logs",
         getInputStreamId: (c) => c.inputStreamId,

@@ -1,11 +1,12 @@
 import { z } from "zod";
 import {
   createExtensionPoint,
+  enforceConfigBounds,
   toJsonSchema,
   type AuthUser,
   type Logger,
 } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
+import type { PluginMetadata, RegistryDefinition } from "@checkstack/common";
 import type {
   PushEndpointDescriptor,
   SourceBinding,
@@ -340,16 +341,19 @@ export interface TelemetryDeriveContext<Config = unknown> {
  * The platform ALWAYS validates an instance's config with `configSchema`
  * before invoking a seam, so implementations may trust `ctx.config`'s shape.
  */
-export interface TelemetrySourceTypeDefinition<Config = unknown> {
+export interface TelemetrySourceTypeDefinition<Config = unknown>
+  extends RegistryDefinition<Config> {
   /** Local id, qualified with the registering plugin id ("prometheus"). */
   id: string;
-  displayName: string;
   description: string;
-  /** Lucide icon name for the source catalog grid. */
-  icon?: string;
+  /**
+   * `label`, `icon` (shown in the source catalog grid) and the versioned
+   * `config` come from {@link RegistryDefinition}. Stored instance configs
+   * carry no version of their own (they are read as version 1 and migrated
+   * forward), so the first `Versioned` of a type is always version 1.
+   */
   /** Signals the type can emit; instances bind a non-empty subset. */
   signals: TelemetrySignal[];
-  configSchema: z.ZodType<Config>;
   pull?: {
     defaultIntervalSeconds: number;
     minIntervalSeconds: number;
@@ -503,7 +507,7 @@ export interface TelemetryDeriveTapExtensionPoint {
 
 export const telemetryDeriveTapExtensionPoint =
   createExtensionPoint<TelemetryDeriveTapExtensionPoint>(
-    "telemetry.deriveTapExtensionPoint",
+    "telemetry.deriveTap",
   );
 
 /**
@@ -607,8 +611,12 @@ export function createTelemetrySourceRegistry(): TelemetrySourceRegistry {
       // HARD guard: every x-secret config field must be a top-level string that
       // accepts the internal-secret marker (so the persisted marker round-trips).
       assertConfigSecretFieldsValid({
-        schema: def.configSchema,
+        schema: def.config.schema,
         label: qualifiedId,
+      });
+      enforceConfigBounds({
+        label: `telemetry-source:${qualifiedId}`,
+        schema: def.config.schema,
       });
       sources.set(qualifiedId, {
         ...def,
@@ -627,7 +635,7 @@ export function createTelemetrySourceRegistry(): TelemetrySourceRegistry {
 
 /** Extension point: any plugin contributes a source type. */
 export interface TelemetrySourceExtensionPoint {
-  registerSourceType(def: TelemetrySourceTypeDefinition): void;
+  register(def: TelemetrySourceTypeDefinition): void;
 }
 
 export const telemetrySourceExtensionPoint =
@@ -650,12 +658,12 @@ export function toSourceTypeDescriptor(
   return {
     id: registered.qualifiedId,
     ownerPluginId: registered.ownerPluginId,
-    displayName: registered.displayName,
+    displayName: registered.label,
     description: registered.description,
     icon: registered.icon,
     signals: registered.signals,
     modes,
-    configSchema: toJsonSchema(registered.configSchema),
+    configSchema: toJsonSchema(registered.config.schema),
     pull: registered.pull
       ? {
           defaultIntervalSeconds: registered.pull.defaultIntervalSeconds,
