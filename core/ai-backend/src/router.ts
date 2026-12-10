@@ -468,10 +468,7 @@ export function createAiRouter({
         allowAnyOwner,
       });
       if (!updated) {
-        throw new ORPCError("NOT_FOUND", {
-          message:
-            "Skill not found, or you are not its author (builtin skills cannot be edited).",
-        });
+        throw notFound("Skill", { message: "Skill not found, or you are not its author (builtin skills cannot be edited)." });
       }
       return updated;
     }),

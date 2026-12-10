@@ -335,9 +335,7 @@ export function createExplainAccess({
       procedure: procedureName,
     });
     if (!procedure) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Unknown procedure "${name}". Use <plugin>.<procedure>, for example incident.resolveIncident.`,
-      });
+      throw notFound("Procedure", { message: `Unknown procedure "${name}". Use <plugin>.<procedure>, for example incident.resolveIncident.` });
     }
     const meta = procedure["~orpc"].meta as {
       access?: Array<{ pluginId: string; resource: string; level: AccessLevel; id: string; qualifiedId: string }>;
@@ -414,9 +412,7 @@ export function createExplainAccess({
     if ("capabilityId" in target) {
       const capability = getCapabilities().find((c) => c.id === target.capabilityId);
       if (!capability) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Unknown capability "${target.capabilityId}". List them with auth.getCapabilities.`,
-        });
+        throw notFound("Capability", { message: `Unknown capability "${target.capabilityId}". List them with auth.getCapabilities.` });
       }
       return explainCapability({
         principal,

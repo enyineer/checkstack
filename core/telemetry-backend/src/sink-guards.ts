@@ -16,6 +16,7 @@
 import { ORPCError } from "@orpc/server";
 import { isRuleGranted } from "@checkstack/common";
 import type { AuthService, AuthUser } from "@checkstack/backend-api";
+import { notFound } from "@checkstack/backend-api";
 
 /** A stream's identity, or null when it does not exist. */
 export type ResolveStream = (
@@ -98,9 +99,7 @@ export function createStreamBindAuthorizer({
     async assertBindable({ streamId, user }) {
       const stream = await resolveStream(streamId);
       if (!stream) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `${capitalize(noun)} not found.`,
-        });
+        throw notFound("Resource", { message: `${capitalize(noun)} not found.` });
       }
 
       // A trusted service-to-service call is not user-scoped; the platform has

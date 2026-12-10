@@ -2,8 +2,7 @@ import { ORPCError } from "@orpc/server";
 import {
   type Logger,
   type RpcContext,
-  implementContract,
-} from "@checkstack/backend-api";
+  implementContract, notFound } from "@checkstack/backend-api";
 import {
   computeSecretRotation,
   countSecretReferences,
@@ -304,9 +303,7 @@ export function createSecretsRouter({
   const assertExists = async (name: string): Promise<void> => {
     const existing = await admin.list();
     if (!existing.some((m) => m.name === name)) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Secret "${name}" does not exist.`,
-      });
+      throw notFound("Secret", { message: `Secret "${name}" does not exist.` });
     }
   };
 

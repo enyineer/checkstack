@@ -3343,9 +3343,7 @@ export const createAuthRouter = (
         .find((s) => s.id === strategyId);
 
       if (!strategy) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `No strategy found for plugin ${callerPluginId} (inferred strategy ID: ${strategyId})`,
-        });
+        throw notFound("Strategy", { message: `No strategy found for plugin ${callerPluginId} (inferred strategy ID: ${strategyId})` });
       }
 
       // Load full (non-redacted) config from ConfigService
@@ -3358,9 +3356,7 @@ export const createAuthRouter = (
       );
 
       if (!config) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Configuration not found for strategy ${strategyId}`,
-        });
+        throw notFound("Configuration", { message: `Configuration not found for strategy ${strategyId}` });
       }
 
       // The admin's enable toggle: strategies MUST refuse to mint sessions

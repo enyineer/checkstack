@@ -381,9 +381,7 @@ export const createGitOpsRouter = ({
         .getKinds()
         .map((definition) => definition.kind)
         .toSorted();
-      throw new ORPCError("NOT_FOUND", {
-        message: `Unknown kind "${input.kind}". Registered kinds: ${known.join(", ")}.`,
-      });
+      throw notFound("Kind", { message: `Unknown kind "${input.kind}". Registered kinds: ${known.join(", ")}.` });
     }
     return described;
   });
@@ -396,9 +394,7 @@ export const createGitOpsRouter = ({
         candidate.variantId === input.variantId,
     );
     if (!variant) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Kind "${input.kind}" has no variant "${input.variantId}" for field "${input.fieldPath}". List them with getKind.`,
-      });
+      throw notFound("Kind", { message: `Kind "${input.kind}" has no variant "${input.variantId}" for field "${input.fieldPath}". List them with getKind.` });
     }
     return variant;
   });

@@ -1,8 +1,6 @@
-import { ORPCError } from "@orpc/server";
 import {
   type ContractRegistry,
-  implementContract,
-} from "@checkstack/backend-api";
+  implementContract, notFound } from "@checkstack/backend-api";
 import {
   apiDocsContract,
   searchEndpointList,
@@ -101,9 +99,7 @@ export function createApiDocsRouter({ service }: { service: ApiDocsService }) {
     getEndpoint: os.getEndpoint.handler(({ input }) => {
       const detail = service.getEndpoint(input);
       if (!detail) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `No endpoint ${input.plugin}.${input.procedure}. Use searchEndpoints to find the exact plugin and procedure.`,
-        });
+        throw notFound("Endpoint", { message: `No endpoint ${input.plugin}.${input.procedure}. Use searchEndpoints to find the exact plugin and procedure.` });
       }
       return detail;
     }),

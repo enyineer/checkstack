@@ -140,9 +140,7 @@ async function assertTargetOwnedBy(opts: {
     .where(eq(schema.notificationTargets.targetTypeId, opts.targetTypeId))
     .limit(1);
   if (!target) {
-    throw new ORPCError("NOT_FOUND", {
-      message: `Notification target ${opts.targetTypeId} is not registered`,
-    });
+    throw notFound("Notification target", { message: `Notification target ${opts.targetTypeId} is not registered` });
   }
   if (target.ownerPlugin !== opts.callerPluginId) {
     throw new ORPCError("FORBIDDEN", {
@@ -629,9 +627,7 @@ export const createNotificationRouter = ({
         groupIds: [input.groupId],
       });
       if (!visible.has(input.groupId)) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Notification group '${input.groupId}' does not exist. It may not have been created yet.`,
-        });
+        throw notFound("Notification group", { message: `Notification group '${input.groupId}' does not exist. It may not have been created yet.` });
       }
       try {
         await subscribeToGroup(database, userId, input.groupId);
@@ -639,9 +635,7 @@ export const createNotificationRouter = ({
         // Convert group-not-found errors to proper ORPC errors
         const message = extractErrorMessage(error);
         if (message.includes("does not exist")) {
-          throw new ORPCError("NOT_FOUND", {
-            message: `Notification group '${input.groupId}' does not exist. It may not have been created yet.`,
-          });
+          throw notFound("Notification group", { message: `Notification group '${input.groupId}' does not exist. It may not have been created yet.` });
         }
         throw error;
       }
@@ -1111,7 +1105,7 @@ export const createNotificationRouter = ({
           await persistSubscriptionSpec({ database, input });
         } catch (error) {
           if (error instanceof SubscriptionTargetNotRegisteredError) {
-            throw new ORPCError("NOT_FOUND", { message: error.message });
+            throw notFound("Notification", { message: error.message });
           }
           throw error;
         }
@@ -1232,9 +1226,7 @@ export const createNotificationRouter = ({
           .where(eq(schema.subscriptionSpecs.specId, input.specId))
           .limit(1);
         if (!spec) {
-          throw new ORPCError("NOT_FOUND", {
-            message: `Subscription spec ${input.specId} is not registered`,
-          });
+          throw notFound("Subscription spec", { message: `Subscription spec ${input.specId} is not registered` });
         }
         // Authorization:
         // - SERVICE callers are trusted but may dispatch ONLY under their own
@@ -1273,9 +1265,7 @@ export const createNotificationRouter = ({
         const knownSet = new Set(known.map((k) => k.resourceKey));
         const missing = input.resourceKeys.filter((k) => !knownSet.has(k));
         if (missing.length > 0) {
-          throw new ORPCError("NOT_FOUND", {
-            message: `Resources not registered for target ${spec.targetTypeId}: ${missing.join(", ")}`,
-          });
+          throw notFound("Notification resources", { message: `Resources not registered for target ${spec.targetTypeId}: ${missing.join(", ")}` });
         }
 
         // External-audience fan-out (e.g. status-page email subscribers). Runs

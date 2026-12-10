@@ -254,7 +254,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
         };
       } catch (error) {
         if (error instanceof ConnectionNotFoundError) {
-          throw new ORPCError("NOT_FOUND", { message: error.message });
+          throw notFound("Connection", { message: error.message });
         }
         throw error;
       }
