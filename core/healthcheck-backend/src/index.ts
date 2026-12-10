@@ -488,7 +488,7 @@ export default createBackendPlugin({
           registry: healthCheckRegistry,
           collectorRegistry,
           logger,
-          queueManager,
+          registerWorker: env.registerWorker,
           signalService,
           catalogClient,
           maintenanceClient,
@@ -777,7 +777,7 @@ export default createBackendPlugin({
         // the bare `<systemId>` rollup entity (+ SYSTEM_STATUS_CHANGED). Needs
         // the cache/signal/lock resolved in init().
         await setupRollupConsumer({
-          queueManager,
+          registerWorker: env.registerWorker,
           onEntityChanged: entityPoint.onEntityChanged,
           service,
           advisoryLock,

@@ -133,3 +133,11 @@ export function resolveJobNames({
 export interface JobPayload {
   job: string;
 }
+
+/**
+ * The shape of `env.registerWorker`, for code that registers a worker but is
+ * handed the registrar (so a test can supply its own).
+ */
+export type WorkerRegistrar = <T>(
+  worker: WorkerDefinition<T>,
+) => WorkerHandle<T>;

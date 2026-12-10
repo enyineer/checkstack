@@ -1,5 +1,8 @@
 export { createMockLogger, createMockLoggerModule } from "./mock-logger";
-export { createMockQueueManager } from "./mock-queue-factory";
+export {
+  createMockQueueManager,
+  createWorkerRegistrar,
+} from "./mock-queue-factory";
 export {
   createMockDb,
   createMockDbModule,

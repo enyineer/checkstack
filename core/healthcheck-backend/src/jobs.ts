@@ -1,4 +1,4 @@
-import type { JobSpec } from "@checkstack/backend-api";
+import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
 
 /**
  * Daily retention: aggregates old raw runs into hourly buckets, rolls hourly
@@ -17,3 +17,28 @@ export const retentionJob = {
     jobId: "health-check-retention-daily",
   },
 } satisfies JobSpec;
+
+/**
+ * Runs one health check per queued job. The per-assignment recurring schedules
+ * are dynamic (one per configuration and system) and stay on `queueManager`;
+ * this worker is the single consumer of their queue. No retries: the next
+ * scheduled tick is the retry.
+ *
+ * Persisted strings are pinned: they predate the naming convention. Pinned by
+ * `scripts/persisted-ids.test.ts`.
+ */
+export const healthCheckExecutorWorker = {
+  id: "executor",
+  retries: 0,
+  names: { queue: "health-checks", group: "health-check-executor" },
+} satisfies WorkerSpec;
+
+/**
+ * Recomputes the bare-system rollup entity after a per-environment health
+ * change. Jobs are enqueued by the rollup debounce subscription with a
+ * per-window job id. The queue's default of 3 attempts applies.
+ */
+export const healthRollupWorker = {
+  id: "rollup",
+  names: { queue: "health-rollup", group: "health-rollup" },
+} satisfies WorkerSpec;

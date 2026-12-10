@@ -29,7 +29,11 @@ import {
 import { tracestreamMaintenanceJobs } from "../core/tracestream-backend/src/jobs";
 import { logstreamMaintenanceJobs } from "../core/logstream-backend/src/jobs";
 import { metricstreamMaintenanceJobs } from "../core/metricstream-backend/src/jobs";
-import { retentionJob } from "../core/healthcheck-backend/src/jobs";
+import {
+  healthCheckExecutorWorker,
+  healthRollupWorker,
+  retentionJob,
+} from "../core/healthcheck-backend/src/jobs";
 import { baselineAnalyzerJob } from "../core/anomaly-backend/src/jobs";
 import {
   builtinTriggerWorker,
@@ -265,6 +269,22 @@ const EXPECTED_JOBS: ExpectedJob[] = [
     group: "automation-builtin-triggers-worker",
     jobId: "automation-builtin-triggers",
     retries: 0,
+  },
+  {
+    pluginId: "healthcheck",
+    spec: healthCheckExecutorWorker,
+    queue: "health-checks",
+    group: "health-check-executor",
+    jobId: "health-checks",
+    retries: 0,
+  },
+  {
+    pluginId: "healthcheck",
+    spec: healthRollupWorker,
+    queue: "health-rollup",
+    group: "health-rollup",
+    jobId: "health-rollup",
+    retries: 3,
   },
   {
     pluginId: "gitops",

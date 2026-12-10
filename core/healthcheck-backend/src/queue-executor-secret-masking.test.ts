@@ -3,8 +3,7 @@ import {
   createMockLogger,
   createMockQueueManager,
   createMockDb,
-  createMockSignalService,
-} from "@checkstack/test-utils-backend";
+  createMockSignalService, createWorkerRegistrar } from "@checkstack/test-utils-backend";
 import {
   type HealthCheckRegistry,
   Versioned,
@@ -188,7 +187,10 @@ describe("executeHealthCheckJob - inflated config secret masking", () => {
       collectorRegistry:
         collectorRegistry as unknown as WorkerDeps["collectorRegistry"],
       logger: createMockLogger(),
-      queueManager: mockQueueManager,
+      registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
+        queueManager: mockQueueManager,
+      }),
       signalService: createMockSignalService(),
       catalogClient: {
         getSystem: mock(async () => ({ id: "system-1", name: "api-01" })),
