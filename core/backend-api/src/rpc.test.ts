@@ -3,7 +3,7 @@ import { call, implement, ORPCError } from "@orpc/server";
 import { z } from "zod";
 import { autoAuthMiddleware, isServiceAllowedByScope, RpcContext } from "./rpc";
 import { createMockRpcContext } from "./test-utils";
-import { defineAccessRule, accessPair, proc } from "@checkstack/common";
+import { defineAccessRule, defineResource, proc } from "@checkstack/common";
 
 // =============================================================================
 // TEST CONTRACT DEFINITIONS
@@ -33,14 +33,10 @@ const testContracts = {
     userType: "public",
     operationType: "query",
     access: [
-      accessPair(
-        "system",
-        {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
-        },
-        { pluginId: "test-plugin" },
-      ).read,
+        } }).rules.read,
     ],
     instanceAccess: { listKey: "systems" },
   }).output(
@@ -75,14 +71,10 @@ const testContracts = {
     userType: "public",
     operationType: "query",
     access: [
-      accessPair(
-        "system",
-        {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
-        },
-        { pluginId: "test-plugin" },
-      ).read,
+        } }).rules.read,
     ],
     instanceAccess: { idParam: "systemId" },
   })
@@ -119,14 +111,10 @@ const testContracts = {
     userType: "authenticated",
     operationType: "mutation",
     access: [
-      accessPair(
-        "system",
-        {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
           read: { description: "View systems" },
           manage: { description: "Manage systems" },
-        },
-        { pluginId: "test-plugin" },
-      ).manage,
+        } }).rules.manage,
     ],
     instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
   })
@@ -138,14 +126,10 @@ const testContracts = {
     userType: "authenticated",
     operationType: "mutation",
     access: [
-      accessPair(
-        "incident",
-        {
+      defineResource({ pluginId: "test-plugin" }, "incident", { label: "Incident", levels: {
           read: { description: "View" },
           manage: { description: "Manage" },
-        },
-        { pluginId: "test-plugin" },
-      ).manage,
+        } }).rules.manage,
     ],
     instanceAccess: {
       create: {
@@ -163,14 +147,10 @@ const testContracts = {
     userType: "authenticated",
     operationType: "mutation",
     access: [
-      accessPair(
-        "group",
-        {
+      defineResource({ pluginId: "test-plugin" }, "group", { label: "Group", levels: {
           read: { description: "View" },
           manage: { description: "Manage" },
-        },
-        { pluginId: "test-plugin" },
-      ).manage,
+        } }).rules.manage,
     ],
     instanceAccess: {
       create: {
@@ -189,14 +169,10 @@ const testContracts = {
     userType: "authenticated",
     operationType: "query",
     access: [
-      accessPair(
-        "widget",
-        {
+      defineResource({ pluginId: "test-plugin" }, "widget", { label: "Widget", levels: {
           read: { description: "View widgets" },
           manage: { description: "Manage widgets" },
-        },
-        { pluginId: "test-plugin" },
-      ).read,
+        } }).rules.read,
     ],
     instanceAccess: { typeScoped: {} },
   }).output(z.object({ items: z.array(z.string()) })),
@@ -206,14 +182,10 @@ const testContracts = {
     userType: "authenticated",
     operationType: "mutation",
     access: [
-      accessPair(
-        "widget",
-        {
+      defineResource({ pluginId: "test-plugin" }, "widget", { label: "Widget", levels: {
           read: { description: "View widgets" },
           manage: { description: "Manage widgets" },
-        },
-        { pluginId: "test-plugin" },
-      ).manage,
+        } }).rules.manage,
     ],
     instanceAccess: { typeScoped: { action: "manage" } },
   }).output(z.object({ ok: z.boolean() })),
@@ -226,14 +198,10 @@ const testContracts = {
     userType: "public",
     operationType: "query",
     access: [
-      accessPair(
-        "system",
-        {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
-        },
-        { pluginId: "test-plugin" },
-      ).read,
+        } }).rules.read,
     ],
     instanceAccess: { recordKey: "statuses" },
   })
@@ -267,14 +235,10 @@ const testContracts = {
     userType: "authenticated",
     operationType: "mutation",
     access: [
-      accessPair(
-        "system",
-        {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
           read: { description: "View systems" },
           manage: { description: "Manage systems" },
-        },
-        { pluginId: "test-plugin" },
-      ).manage,
+        } }).rules.manage,
     ],
     instanceAccess: { bulkManage: { idsParam: "ids" } },
   })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { defineAccessRule, accessPair, resourceType } from "./access-utils";
+import { defineAccessRule, defineResource } from "./access-utils";
 import type { InstanceAccessConfig } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import {
@@ -9,17 +9,9 @@ import {
 } from "./settings-gate-text";
 import type { ProcedureMetadata } from "./types";
 
-const secretAccess = accessPair(
-  "secret",
-  { read: { description: "read" }, manage: { description: "manage" } },
-  { pluginId: "secrets", label: "Secret" },
-);
-const queueAccess = accessPair(
-  "settings",
-  { read: { description: "read" }, manage: { description: "manage" } },
-  { pluginId: "queue" },
-);
-const SECRET_TYPE = resourceType({ pluginId: "secrets" }, "secret");
+const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const queueAccess = defineResource({ pluginId: "queue" }, "settings", { label: "Settings", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 
 function procedure({
   access,

@@ -1,11 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import {
-  presetForLevel,
-  qualifyAccessRuleId,
-  validateCapabilityRegistry,
-} from "@checkstack/common";
+import { presetForLevel, qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 import { catalogCapabilities } from "@checkstack/catalog-common";
-import { sloAccessRules } from "./access";
+import { sloAccess } from "./access";
 import { sloCapabilities } from "./capabilities";
 
 const all = [...Object.values(catalogCapabilities), ...Object.values(sloCapabilities)];
@@ -17,7 +13,7 @@ describe("slo capabilities", () => {
 
   test("every access rule is claimed by exactly one capability", () => {
     const claimed = Object.values(sloCapabilities).flatMap((c) => c.ruleIds);
-    const declared = sloAccessRules.map((rule) =>
+    const declared = flattenAccessRules(sloAccess).map((rule) =>
       qualifyAccessRuleId({ pluginId: "slo" }, rule),
     );
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());

@@ -1,11 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import {
-  presetForLevel,
-  qualifyAccessRuleId,
-  validateCapabilityRegistry,
-} from "@checkstack/common";
+import { presetForLevel, qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 import { catalogCapabilities } from "@checkstack/catalog-common";
-import { dependencyAccess, dependencyAccessRules } from "./access";
+import { dependencyAccess } from "./access";
 import { dependencyCapabilities } from "./capabilities";
 
 const all = [...Object.values(catalogCapabilities), ...Object.values(dependencyCapabilities)];
@@ -17,7 +13,7 @@ describe("dependency capabilities", () => {
 
   test("every access rule is claimed by exactly one capability", () => {
     const claimed = Object.values(dependencyCapabilities).flatMap((c) => c.ruleIds);
-    const declared = dependencyAccessRules.map((rule) =>
+    const declared = flattenAccessRules(dependencyAccess).map((rule) =>
       qualifyAccessRuleId({ pluginId: "dependency" }, rule),
     );
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());

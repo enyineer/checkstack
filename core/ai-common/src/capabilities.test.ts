@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { presetForLevel, validateCapabilityRegistry } from "@checkstack/common";
-import { aiAccess, aiAccessRules } from "./access";
+import { presetForLevel, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { aiAccess } from "./access";
 import { aiCapabilities } from "./capabilities";
 
 describe("aiCapabilities", () => {
@@ -13,7 +13,7 @@ describe("aiCapabilities", () => {
   it("claims every access rule of the plugin exactly once", () => {
     const claimed = capabilities.flatMap((capability) => capability.ruleIds);
     expect(new Set(claimed).size).toBe(claimed.length);
-    const defined = aiAccessRules.map((rule) => `${rule.pluginId}.${rule.id}`);
+    const defined = flattenAccessRules(aiAccess).map((rule) => `${rule.pluginId}.${rule.id}`);
     expect([...claimed].toSorted()).toEqual([...defined].toSorted());
   });
 
@@ -37,6 +37,6 @@ describe("aiCapabilities", () => {
   });
 
   it("keeps no verb in a rule's resource name", () => {
-    for (const rule of aiAccessRules) expect(rule.resource).not.toContain("-create");
+    for (const rule of flattenAccessRules(aiAccess)) expect(rule.resource).not.toContain("-create");
   });
 });

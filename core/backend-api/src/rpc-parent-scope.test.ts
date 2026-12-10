@@ -3,7 +3,7 @@ import { call, implement } from "@orpc/server";
 import { z } from "zod";
 import { autoAuthMiddleware, RpcContext } from "./rpc";
 import { createMockRpcContext } from "./test-utils";
-import { accessPair, proc } from "@checkstack/common";
+import { defineResource, proc } from "@checkstack/common";
 
 // =============================================================================
 // parentScope enforces the procedure's OWN rule
@@ -15,14 +15,10 @@ import { accessPair, proc } from "@checkstack/common";
 // that can manage S may do manage-level things on S's data. Anonymous callers
 // never hold team grants, so they need the rule in the Anonymous role.
 
-const incidentAccess = accessPair(
-  "incident",
-  {
+const incidentAccess = defineResource({ pluginId: "test-plugin" }, "incident", { label: "Incident", levels: {
     read: { description: "View incidents" },
     manage: { description: "Manage incidents" },
-  },
-  { pluginId: "test-plugin" },
-);
+  } }).rules;
 
 const contracts = {
   readForSystem: proc({

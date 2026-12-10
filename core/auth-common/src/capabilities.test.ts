@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { validateCapabilityRegistry } from "@checkstack/common";
-import { authAccessRules } from "./access";
+import { validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { authAccess } from "./access";
 import { authCapabilities } from "./capabilities";
 
 describe("authCapabilities", () => {
@@ -13,7 +13,7 @@ describe("authCapabilities", () => {
   it("claims every access rule of the plugin exactly once", () => {
     const claimed = capabilities.flatMap((capability) => capability.ruleIds);
     expect(new Set(claimed).size).toBe(claimed.length);
-    const defined = authAccessRules.map((rule) => `${rule.pluginId}.${rule.id}`);
+    const defined = flattenAccessRules(authAccess).map((rule) => `${rule.pluginId}.${rule.id}`);
     expect([...claimed].toSorted()).toEqual([...defined].toSorted());
   });
 
@@ -22,7 +22,7 @@ describe("authCapabilities", () => {
   });
 
   it("keeps verbs out of resource names (rule ids are <noun>.<level>)", () => {
-    for (const rule of authAccessRules) {
+    for (const rule of flattenAccessRules(authAccess)) {
       expect(rule.id).toMatch(/^[a-z]+\.(read|operate|manage)$/);
     }
   });

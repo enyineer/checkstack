@@ -1,10 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import {
-  qualifyAccessRuleId,
-  validateCapabilityRegistry,
-} from "@checkstack/common";
+import { qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
 
-import { gitopsAccessRules } from "./access";
+import { gitopsAccess } from "./access";
 import { gitopsCapabilities } from "./capabilities";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -23,14 +20,14 @@ describe("gitopsCapabilities", () => {
   it("claims every access rule of the plugin exactly once", () => {
     const claimed = own.flatMap((c) => c.ruleIds);
     expect(new Set(claimed).size).toBe(claimed.length);
-    for (const rule of gitopsAccessRules) {
+    for (const rule of flattenAccessRules(gitopsAccess)) {
       expect(claimed).toContain(qualifyAccessRuleId(pluginMetadata, rule));
     }
   });
 
   it("claims no rule the plugin does not register", () => {
     const registered = new Set(
-      gitopsAccessRules.map((rule) => qualifyAccessRuleId(pluginMetadata, rule)),
+      flattenAccessRules(gitopsAccess).map((rule) => qualifyAccessRuleId(pluginMetadata, rule)),
     );
     for (const capability of own) {
       for (const ruleId of capability.ruleIds) {

@@ -1,9 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-  qualifyAccessRuleId,
-  validateCapabilityRegistry,
-} from "@checkstack/common";
-import { statusPageAccessRules } from "./access";
+import { qualifyAccessRuleId, validateCapabilityRegistry, flattenAccessRules } from "@checkstack/common";
+import { statusPageAccess } from "./access";
 import { statusPageCapabilities } from "./capabilities";
 import { statusPageContract } from "./rpc-contract";
 
@@ -16,7 +13,7 @@ describe("status page capabilities", () => {
 
   test("every access rule is claimed by exactly one capability", () => {
     const claimed = all.flatMap((c) => c.ruleIds);
-    const declared = statusPageAccessRules.map((rule) =>
+    const declared = flattenAccessRules(statusPageAccess).map((rule) =>
       qualifyAccessRuleId({ pluginId: "statuspage" }, rule),
     );
     expect([...claimed].toSorted()).toEqual([...declared].toSorted());

@@ -1,11 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
-  IaNodes,
-  resourceType,
-  type AccessRule,
-  type IaPlacement,
-  type SettingsPageDescriptor,
-} from "@checkstack/common";
+import { IaNodes, defineResource, type AccessRule, type IaPlacement, type SettingsPageDescriptor } from "@checkstack/common";
 import { buildIaTree } from "@checkstack/frontend-api";
 import {
   IA_GROUP_ORDER,
@@ -171,7 +165,7 @@ describe("selectNavGroups", () => {
   });
 
   test("shows a manageCapability entry when the team set has its objectType, without the global rule", () => {
-    const objectType = resourceType({ pluginId: "p" }, "thing");
+    const objectType = defineResource({ pluginId: "p" }, "thing", { label: "Thing", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
     const groups = selectNavGroups({
       routes: [route("/mgmt", { accessRule: rule("x.manage"), manageCapability: { objectType } })],
       accessRules: [], // no global rule
@@ -183,8 +177,8 @@ describe("selectNavGroups", () => {
   });
 
   test("shows a manageCapability entry via its parentType (managing the parent unlocks it)", () => {
-    const objectType = resourceType({ pluginId: "p" }, "child");
-    const parentType = resourceType({ pluginId: "cat" }, "system");
+    const objectType = defineResource({ pluginId: "p" }, "child", { label: "Child", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
+    const parentType = defineResource({ pluginId: "cat" }, "system", { label: "System", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
     const groups = selectNavGroups({
       routes: [
         route("/child", {
@@ -201,7 +195,7 @@ describe("selectNavGroups", () => {
   });
 
   test("hides a manageCapability entry when the team set lacks the type and the rule is absent", () => {
-    const objectType = resourceType({ pluginId: "p" }, "thing");
+    const objectType = defineResource({ pluginId: "p" }, "thing", { label: "Thing", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
     const groups = selectNavGroups({
       routes: [route("/mgmt", { accessRule: rule("x.manage"), manageCapability: { objectType } })],
       accessRules: [],

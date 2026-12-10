@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { defineAccessRule, accessPair, isAccessRuleSatisfied } from "./access-utils";
+import { defineAccessRule, defineResource, isAccessRuleSatisfied } from "./access-utils";
 
 describe("isAccessRuleSatisfied - qualified ids", () => {
   // Granted ids are stored fully-qualified (`{pluginId}.{ruleId}`); rules carry
@@ -46,11 +46,7 @@ describe("isAccessRuleSatisfied - qualified ids", () => {
   });
 
   test("accessPair stamps pluginId on both levels", () => {
-    const pair = accessPair(
-      "system",
-      { read: { description: "" }, manage: { description: "" } },
-      { pluginId: "catalog" },
-    );
+    const pair = defineResource({ pluginId: "catalog" }, "system", { label: "System", levels: { read: { description: "" }, manage: { description: "" } } }).rules;
     expect(pair.read.pluginId).toBe("catalog");
     expect(pair.manage.pluginId).toBe("catalog");
     expect(isAccessRuleSatisfied(["catalog.system.read"], pair.read)).toBe(true);
@@ -140,15 +136,11 @@ describe("isRuleGranted - level implication", () => {
 
 describe("accessPair with operate", () => {
   test("adds an operate rule between read and manage", () => {
-    const pair = accessPair(
-      "widget",
-      {
+    const pair = defineResource({ pluginId: "foo" }, "widget", { label: "Widget", levels: {
         read: { description: "See widgets" },
         operate: { description: "Run widgets" },
         manage: { description: "Edit widgets" },
-      },
-      { pluginId: "foo" },
-    );
+      } }).rules;
     expect(pair.operate.id).toBe("widget.operate");
     expect(pair.operate.level).toBe("operate");
     expect(isRuleGranted({ granted: ["foo.widget.manage"], rule: pair.operate })).toBe(true);
@@ -157,7 +149,7 @@ describe("accessPair with operate", () => {
   });
 
   test("keeps the two-level shape without operate", () => {
-    const pair = accessPair("widget", { read: { description: "a" }, manage: { description: "b" } }, { pluginId: "foo" });
+    const pair = defineResource({ pluginId: "foo" }, "widget", { label: "Widget", levels: { read: { description: "a" }, manage: { description: "b" } } }).rules;
     expect(Object.keys(pair).toSorted()).toEqual(["manage", "read"]);
   });
 });

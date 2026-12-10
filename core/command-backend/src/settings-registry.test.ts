@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import {
-  accessPair,
-  defineSettingsPage,
-  defineSettingsSection,
-  resourceType,
-  type SettingsPrincipal,
-} from "@checkstack/common";
+import { defineResource, defineSettingsPage, defineSettingsSection, type SettingsPrincipal } from "@checkstack/common";
 import {
   clearSettingsRegistry,
   collectGateResourceTypes,
@@ -15,12 +9,8 @@ import {
   settingsSearchResults,
 } from "./settings-registry";
 
-const secretAccess = accessPair(
-  "secret",
-  { read: { description: "r" }, manage: { description: "m" } },
-  { pluginId: "secrets" },
-);
-const SECRET_TYPE = resourceType({ pluginId: "secrets" }, "secret");
+const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 
 const secretsPage = defineSettingsPage({
   pluginId: "secrets",

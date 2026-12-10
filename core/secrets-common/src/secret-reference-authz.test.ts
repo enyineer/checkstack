@@ -5,7 +5,7 @@ import {
   collectSecretReferenceNames,
   findAddedSecretReferences,
 } from "./secret-reference-authz";
-import { secretsAccessRules } from "./access";
+import { secretsAccess } from "./access";
 
 const teamUser = { type: "user", accessRules: ["healthcheck.healthcheck.read"] };
 const secretUser = { type: "user", accessRules: [SECRET_USE_ACCESS_RULE_ID] };
@@ -15,7 +15,7 @@ const service = { type: "service" };
 describe("SECRET_USE_ACCESS_RULE_ID", () => {
   it("is the qualified secrets.secret-reference.operate rule and is registered, not default", () => {
     expect(SECRET_USE_ACCESS_RULE_ID).toBe("secrets.secret-reference.operate");
-    const rule = secretsAccessRules.find(
+    const rule = flattenAccessRules(secretsAccess).find(
       (r) => r.id === "secret-reference.operate",
     );
     expect(rule).toBeDefined();

@@ -1,6 +1,6 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
-import { accessPair } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
 import { createMemoryTools, requiredSystemAction } from "./memory-tools";
 import type { AiMemoryStore } from "../memory-store";
 import type { AiMemoryRow } from "../schema";
@@ -48,14 +48,10 @@ function fakeStore(over: Partial<AiMemoryStore> = {}): AiMemoryStore {
 }
 
 /** Stand-in for the system access rules the owning plugin contributes. */
-const testSystemAccess = accessPair(
-  "system",
-  {
+const testSystemAccess = defineResource({ pluginId: "catalog" }, "system", { label: "System", levels: {
     read: { description: "View systems" },
     manage: { description: "Manage systems" },
-  },
-  { pluginId: "catalog" },
-);
+  } }).rules;
 const systemAccessRule = ({ action }: { action: "read" | "operate" | "manage" }) =>
   testSystemAccess[action === "read" ? "read" : "manage"];
 

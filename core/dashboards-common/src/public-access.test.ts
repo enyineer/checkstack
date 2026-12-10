@@ -1,26 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { accessPair, defineCapabilities } from "@checkstack/common";
+import { defineResource, defineCapabilities } from "@checkstack/common";
 import {
   describePublicAccessGap,
   findPublicAccessGaps,
   resolveDataSourceRequirement,
 } from "./public-access";
 
-const metrics = accessPair(
-  "stream",
-  { read: { description: "read" }, manage: { description: "manage" } },
-  { pluginId: "metricstream" },
-);
-const health = accessPair(
-  "status",
-  { read: { description: "read" }, manage: { description: "manage" } },
-  { pluginId: "healthcheck" },
-);
-const dash = accessPair(
-  "dashboard",
-  { read: { description: "read" }, manage: { description: "manage" } },
-  { pluginId: "dashboards" },
-);
+const metrics = defineResource({ pluginId: "metricstream" }, "stream", { label: "Stream", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const health = defineResource({ pluginId: "healthcheck" }, "status", { label: "Status", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const dash = defineResource({ pluginId: "dashboards" }, "dashboard", { label: "Dashboard", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
 
 const registry = [
   ...Object.values(

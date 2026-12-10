@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ProcedureMetadata } from "@checkstack/common";
-import { gitopsAccess, gitopsAccessRules } from "./access";
+import { gitopsAccess } from "./access";
 import { gitopsContract } from "./rpc-contract";
 
 function metaFor(procName: keyof typeof gitopsContract): ProcedureMetadata {
@@ -30,7 +30,7 @@ describe("gitops default-access policy", () => {
   });
 
   test("provenance.read is registered with the plugin system", () => {
-    expect(gitopsAccessRules).toContain(gitopsAccess.provenance.read);
+    expect(flattenAccessRules(gitopsAccess)).toContain(gitopsAccess.provenance.read);
   });
 
   for (const procName of ["getProvenance", "listProvenance"] as const) {

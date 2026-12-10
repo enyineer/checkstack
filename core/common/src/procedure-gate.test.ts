@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { accessPair } from "./access-utils";
+import { defineResource } from "./access-utils";
 import type { InstanceAccessConfig } from "./access-utils";
 import type { ProcedureMetadata } from "./types";
 import {
@@ -11,11 +11,7 @@ const PLUGIN_ID = "automation";
 
 // The `manage` rule for resource "automation" — its qualified type is
 // `automation.automation` (the value the backend keys team grants on).
-const automationAccess = accessPair(
-  "automation",
-  { read: { description: "read" }, manage: { description: "manage" } },
-  { pluginId: PLUGIN_ID },
-);
+const automationAccess = defineResource({ pluginId: PLUGIN_ID }, "automation", { label: "Automation", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
 
 /**
  * Build a minimal contract-procedure stand-in carrying the given metadata under
