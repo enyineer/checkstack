@@ -179,20 +179,16 @@ test("a team with automation-create rights gets the full create flow incl. servi
     // Add an Interval trigger via the Add-trigger picker, then fill its required
     // interval in the trigger sheet (mirrors the core automation create flow).
     await memberPage.getByRole("button", { name: "Add trigger" }).click();
-    const triggerPicker = memberPage.getByRole("dialog");
-    await expect(triggerPicker.getByText("Add trigger")).toBeVisible();
-    await triggerPicker.getByText("Interval", { exact: true }).click();
-    const triggerCard = memberPage.getByRole("button", { name: /Interval/ });
-    await expect(triggerCard.first()).toBeVisible();
-    await triggerCard.first().click();
-    const triggerSheet = memberPage.getByRole("dialog", { name: "Interval" });
+    const triggerPicker = memberPage.getByRole("dialog", { name: "Add trigger" });
+    await expect(triggerPicker).toBeVisible();
+    await triggerPicker.getByRole("tab", { name: "Advanced: events" }).click();
+    await triggerPicker.getByRole("option", { name: /Interval/ }).first().click();
+    const triggerSheet = memberPage.getByRole("complementary", { name: /Edit Interval/ });
+    await expect(triggerSheet).toBeVisible({ timeout: NAV });
     const intervalField = triggerSheet.getByLabel("Interval seconds");
     await expect(intervalField).toBeVisible({ timeout: NAV });
     await intervalField.fill("60");
-    // Close the trigger sheet via its Close button (Escape can miss when focus
-    // sits in the spinbutton), then wait for it to detach so the editor's Save
-    // control is no longer behind an aria-hidden overlay.
-    await triggerSheet.getByRole("button", { name: "Close" }).click();
+    await triggerSheet.getByRole("button", { name: "Close editor" }).click();
     await expect(triggerSheet).toBeHidden({ timeout: NAV });
 
     const save = memberPage.getByRole("button", { name: "Save" });

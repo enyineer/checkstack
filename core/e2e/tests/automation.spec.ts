@@ -117,32 +117,33 @@ test.describe("automations", () => {
       .getByRole("option", { name: SERVICE_ACCOUNT_NAME })
       .click();
 
-    // Add a trigger via the Add trigger picker.
+    // Add a trigger via the Add trigger dialog. It opens on Outcomes; the raw
+    // Interval trigger lives under "Advanced: events".
     await page.getByRole("button", { name: "Add trigger" }).click();
-    const triggerPicker = page.getByRole("dialog");
-    await expect(triggerPicker.getByText("Add trigger")).toBeVisible();
-    await triggerPicker.getByText("Interval", { exact: true }).click();
+    const triggerPicker = page.getByRole("dialog", { name: "Add trigger" });
+    await expect(triggerPicker).toBeVisible();
+    await triggerPicker.getByRole("tab", { name: "Advanced: events" }).click();
+    await triggerPicker.getByRole("option", { name: /Interval/ }).first().click();
 
-    // The trigger card appears. Open its sheet to fill the required interval.
-    const triggerCard = page.getByRole("button", { name: /Interval/ });
-    await expect(triggerCard.first()).toBeVisible();
-    await triggerCard.first().click();
-
-    // Trigger configuration form (DynamicForm) renders the required field,
-    // labelled with the humanized key (`intervalSeconds` -> "Interval seconds").
-    const intervalField = page.getByLabel("Interval seconds");
+    // Adding opens the item's editor panel; fill the required interval.
+    const triggerPanel = page.getByRole("complementary", { name: /Edit Interval/ });
+    await expect(triggerPanel).toBeVisible({ timeout: 15_000 });
+    const intervalField = triggerPanel.getByLabel("Interval seconds");
     await expect(intervalField).toBeVisible({ timeout: 15_000 });
     await intervalField.fill("60");
-    // Close the trigger sheet.
-    await page.keyboard.press("Escape");
+    await triggerPanel.getByRole("button", { name: "Close editor" }).click();
 
     // Add an action: a "Delay" building block (self-contained, no provider
-    // config needed) from the Blocks tab.
+    // config needed).
     await page.getByRole("button", { name: "Add step" }).click();
-    const actionDialog = page.getByRole("dialog");
-    await expect(actionDialog.getByText("Add action")).toBeVisible();
-    await actionDialog.getByRole("tab", { name: "Blocks" }).click();
-    await actionDialog.getByText("Delay", { exact: true }).click();
+    const actionDialog = page.getByRole("dialog", { name: "Add step" });
+    await expect(actionDialog).toBeVisible();
+    await actionDialog.getByRole("tab", { name: "Building blocks" }).click();
+    await actionDialog.getByRole("option", { name: /Delay/ }).first().click();
+    const delayPanel = page.getByRole("complementary", { name: /Edit Delay/ });
+    if (await delayPanel.isVisible()) {
+      await delayPanel.getByRole("button", { name: "Close editor" }).click();
+    }
 
     // The action card is present.
     await expect(

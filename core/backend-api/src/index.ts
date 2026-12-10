@@ -86,3 +86,4 @@ export * from "./unhandled-error-sink";
 export * from "./secrets-service";
 export * from "./settings-service";
 export * from "./settings-router";
+export * from "./migrations-folder";

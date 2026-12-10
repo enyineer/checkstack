@@ -1,7 +1,10 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import {
+  prepareRuntimeMigrationsFolder,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
 
 /**
  * A real-Postgres test database, isolated in a throwaway schema, for
@@ -107,16 +110,23 @@ export async function withTestDb<S extends Record<string, unknown>>(
   // The migrator must run with the schema present and the search_path pinned to
   // a single connection (Drizzle wraps all pending migrations in one
   // transaction), mirroring runPluginMigrations().
+  // The SAME prepared folder the runtime uses (`"public".` references
+  // stripped), so a migration that only works through the runtime's rewrite
+  // fails here too, and one that passes here passes at startup.
+  const prepared = prepareRuntimeMigrationsFolder({
+    migrationsFolder: options.migrationsFolder,
+  });
   const migrationClient = await pool.connect();
   try {
     await migrationClient.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
     await migrationClient.query(`SET search_path = "${schema}"`);
     await migrate(drizzle(migrationClient), {
-      migrationsFolder: options.migrationsFolder,
+      migrationsFolder: prepared.folder,
       migrationsSchema: schema,
     });
   } finally {
     migrationClient.release();
+    prepared.cleanup();
   }
 
   // `drizzle()` returns a NodePgDatabase<S>; SafeDatabase<S> is that minus the
