@@ -6,6 +6,7 @@ import {
   incidentSeverityLabel,
 } from "@checkstack/incident-common";
 import {
+  pluginMetadata as statusPagePluginMetadata,
   IncidentsConfigSchema,
   IncidentsDtoSchema,
   IncidentDtoItemSchema,
@@ -283,5 +284,9 @@ const incidents: WidgetTypeDefinition = {
 export function registerIncidentStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
-  ext.registerWidgetType(incidents);
+  // Persisted page configs reference `statuspage.incidents`.
+  ext.registerWidgetType({
+    ...incidents,
+    idNamespace: statusPagePluginMetadata.pluginId,
+  });
 }

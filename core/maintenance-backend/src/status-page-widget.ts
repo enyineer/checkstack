@@ -5,6 +5,7 @@ import {
   MAINTENANCE_MENTION_TYPE,
 } from "@checkstack/maintenance-common";
 import {
+  pluginMetadata as statusPagePluginMetadata,
   MaintenanceConfigSchema,
   MaintenanceDtoSchema,
   MaintenanceDtoItemSchema,
@@ -276,5 +277,9 @@ const maintenance: WidgetTypeDefinition = {
 export function registerMaintenanceStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
-  ext.registerWidgetType(maintenance);
+  // Persisted page configs reference `statuspage.maintenance`.
+  ext.registerWidgetType({
+    ...maintenance,
+    idNamespace: statusPagePluginMetadata.pluginId,
+  });
 }

@@ -29,6 +29,7 @@ import {
   anomalySystemSubscription,
   anomalyGroupSubscription,
   ANOMALY_STATE_CHANGED,
+  pluginMetadata,
 } from "@checkstack/anomaly-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
@@ -37,13 +38,8 @@ import {
   registerAnomalyGitOpsDocumentation,
 } from "./anomaly-gitops-kinds";
 
-import { definePluginMetadata } from "@checkstack/common";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { anomalyTourContribution } from "@checkstack/anomaly-common";
-
-const pluginMetadata = definePluginMetadata({
-  pluginId: "anomaly",
-});
 
 export const plugin = createBackendPlugin({
   metadata: pluginMetadata,

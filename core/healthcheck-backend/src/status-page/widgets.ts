@@ -1,6 +1,7 @@
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
+  pluginMetadata as statusPagePluginMetadata,
   BannerConfigSchema,
   BannerDtoSchema,
   SystemHealthConfigSchema,
@@ -491,6 +492,10 @@ export function registerHealthcheckStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
   for (const w of [banner, systemHealth, groupStatus, uptime]) {
-    ext.registerWidgetType(w);
+    // Persisted page configs reference `statuspage.<id>`.
+    ext.registerWidgetType({
+      ...w,
+      idNamespace: statusPagePluginMetadata.pluginId,
+    });
   }
 }

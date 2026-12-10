@@ -160,6 +160,14 @@ export interface WidgetTypeDefinition {
    * {@link resolveScopedSystems}.
    */
   subscriptionCategory?: SubscriptionCategory;
+  /**
+   * OPTIONAL: the namespace of the persisted widget type id
+   * (`<namespace>.<id>`). Defaults to the contributing plugin. Set it only for
+   * a widget whose id was saved in page configs under another namespace before
+   * its owning plugin contributed it (the status-page built-ins keep
+   * `statuspage.`), so existing pages keep resolving.
+   */
+  idNamespace?: string;
 }
 
 export interface RegisteredWidgetType extends WidgetTypeDefinition {
@@ -180,7 +188,7 @@ export function createWidgetTypeRegistry(): WidgetTypeRegistry {
   const types = new Map<string, RegisteredWidgetType>();
   return {
     register(definition, pluginMetadata) {
-      const qualifiedId = `${pluginMetadata.pluginId}.${definition.id}`;
+      const qualifiedId = `${definition.idNamespace ?? pluginMetadata.pluginId}.${definition.id}`;
       types.set(qualifiedId, {
         ...definition,
         qualifiedId,
