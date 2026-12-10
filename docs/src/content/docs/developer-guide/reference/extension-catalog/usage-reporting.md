@@ -1,0 +1,36 @@
+---
+title: "Extension catalog: usage-reporting"
+description: "Slots and extension points defined by the usage-reporting plugin: ids, contexts, interfaces and usage examples."
+---
+
+Slots and extension points owned by `@checkstack/usage-reporting-backend`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+
+## Backend extension points
+
+### `usage-reporting.metric`
+
+Contribute usage metrics (sizes, gauges, counters) to opt-in usage reporting.
+
+- Export: `usageMetricsExtensionPoint` from `@checkstack/usage-reporting-backend`
+- Defined in: `core/usage-reporting-backend/src/extension-point.ts`
+- Interface: `UsageMetricsExtensionPoint`
+
+Interface (`UsageMetricsExtensionPoint`):
+
+```ts
+/** A size metric: the exact current count, bucketed by the platform. */
+register(definition: { kind: "size" } & SizeMetricDefinition): void;
+/** A gauge: current counts by id label, read when a report is built. */
+register(definition: { kind: "gauge" } & FeatureGaugeDefinition): void;
+/** A counter. Returns the handle to call `increment` on at runtime. */
+register(definition: { kind: "counter" } & FeatureCounterDefinition): UsageCounter;
+```
+
+Usage:
+
+```ts
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+
+// in createBackendPlugin({ register(env) { ... } })
+env.getExtensionPoint(usageMetricsExtensionPoint).register(/* definition: { kind: "size" } & SizeMetricDefinition */);
+```

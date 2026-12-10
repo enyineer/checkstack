@@ -143,6 +143,10 @@ export interface AuthStrategyExtensionPoint {
   register(strategy: AuthStrategy<unknown>): void;
 }
 
+/**
+ * Register an authentication strategy (credential, OAuth, SAML, ...) with the
+ * better-auth instance.
+ */
 export const authStrategyExtensionPoint =
   createExtensionPoint<AuthStrategyExtensionPoint>(
     "auth.strategy",

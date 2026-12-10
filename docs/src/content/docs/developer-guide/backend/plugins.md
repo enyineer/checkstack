@@ -763,6 +763,10 @@ never silently returns `undefined`. Safe to call from `init` /
 > Prefer declaring static dependencies via `env.registerInit`'s `deps`.
 > Reach for `env.getService` only when the ref is not known until runtime.
 
+> [!TIP]
+> Every backend extension point, with its id, owning package, interface and a
+> usage example, is listed in the generated [extension catalog](/checkstack/developer-guide/reference/extension-catalog/).
+
 #### `env.registerExtensionPoint<T>(ref: ExtensionPoint<T>, impl: T)`
 
 Register an implementation for an extension point.

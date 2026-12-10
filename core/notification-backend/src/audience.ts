@@ -72,6 +72,10 @@ export function createNotificationAudienceRegistry(): NotificationAudienceRegist
   };
 }
 
+/**
+ * Register an audience sink that receives the resolved audience of a
+ * notification.
+ */
 export const notificationAudienceExtensionPoint =
   createExtensionPoint<NotificationAudienceExtensionPoint>(
     "notification.audience",

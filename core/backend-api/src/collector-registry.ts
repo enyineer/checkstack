@@ -47,6 +47,10 @@ export interface HealthCheckCollectorExtensionPoint {
   ): void;
 }
 
+/**
+ * Register a health-check collector, an extra metric probe that runs inside a
+ * check's transport.
+ */
 export const healthCheckCollectorExtensionPoint =
   createExtensionPoint<HealthCheckCollectorExtensionPoint>(
     "healthcheck.collector",

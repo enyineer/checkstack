@@ -44,6 +44,9 @@ export interface BlobStoreExtensionPoint {
   register(store: BlobStore): void;
 }
 
+/**
+ * Register a blob store backend that holds installed script package bytes.
+ */
 export const blobStoreExtensionPoint =
   createExtensionPoint<BlobStoreExtensionPoint>(
     "script-packages.blobStore",

@@ -1,0 +1,31 @@
+---
+title: "Extension catalog: auth"
+description: "Slots and extension points defined by the auth plugin: ids, contexts, interfaces and usage examples."
+---
+
+Slots and extension points owned by `@checkstack/auth-backend`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+
+## Backend extension points
+
+### `auth.strategy`
+
+Register an authentication strategy (credential, OAuth, SAML, ...) with the better-auth instance.
+
+- Export: `authStrategyExtensionPoint` from `@checkstack/auth-backend`
+- Defined in: `core/auth-backend/src/index.ts`
+- Interface: `AuthStrategyExtensionPoint`
+
+Interface (`AuthStrategyExtensionPoint`):
+
+```ts
+register(strategy: AuthStrategy<unknown>): void;
+```
+
+Usage:
+
+```ts
+import { authStrategyExtensionPoint } from "@checkstack/auth-backend";
+
+// in createBackendPlugin({ register(env) { ... } })
+env.getExtensionPoint(authStrategyExtensionPoint).register(/* strategy: AuthStrategy<unknown> */);
+```

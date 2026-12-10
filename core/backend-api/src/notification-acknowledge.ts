@@ -37,6 +37,10 @@ export interface NotificationAcknowledgeActionExtensionPoint {
   ): void;
 }
 
+/**
+ * Register an acknowledge action a notification can offer as a button,
+ * executed as the clicking user.
+ */
 export const notificationAcknowledgeActionExtensionPoint =
   createExtensionPoint<NotificationAcknowledgeActionExtensionPoint>(
     "notification.acknowledgeAction",

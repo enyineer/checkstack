@@ -67,6 +67,10 @@ export interface TriageIssuesExtensionPoint {
   register(source: TriageIssueSource): void;
 }
 
+/**
+ * Contribute a source of current issues to triage, read for all systems and
+ * gated per source.
+ */
 export const triageIssuesExtensionPoint =
   createExtensionPoint<TriageIssuesExtensionPoint>(
     "triage.issues",
@@ -148,6 +152,10 @@ export interface TriageScopeExtensionPoint {
   provideDirectory(directory: TriageSystemDirectory): void;
 }
 
+/**
+ * Supply the system scope and directory triage uses to resolve which systems
+ * a principal sees.
+ */
 export const triageScopeExtensionPoint =
   createExtensionPoint<TriageScopeExtensionPoint>("triage.scope");
 
@@ -193,6 +201,10 @@ export interface TriageTimelineExtensionPoint {
   register(provider: TriageTimelineProvider): void;
 }
 
+/**
+ * Contribute per-system status strips (run history, maintenance windows) to
+ * the triage wall screen.
+ */
 export const triageTimelineExtensionPoint =
   createExtensionPoint<TriageTimelineExtensionPoint>(
     "triage.timeline",
@@ -237,6 +249,9 @@ export interface TriageTasksExtensionPoint {
   register(source: TriageTaskSource): void;
 }
 
+/**
+ * Contribute a source of per-principal "My tasks" to triage.
+ */
 export const triageTasksExtensionPoint =
   createExtensionPoint<TriageTasksExtensionPoint>("triage.tasks");
 
@@ -322,6 +337,10 @@ export interface TriageWallViewExtensionPoint {
   register(provider: TriageWallViewProvider): void;
 }
 
+/**
+ * Contribute a wall-screen view that triage can render and share through a
+ * wall link.
+ */
 export const triageWallViewExtensionPoint =
   createExtensionPoint<TriageWallViewExtensionPoint>(
     "triage.wallView",

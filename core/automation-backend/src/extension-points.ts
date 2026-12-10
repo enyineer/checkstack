@@ -25,6 +25,10 @@ export interface AutomationTriggerExtensionPoint {
   ): void;
 }
 
+/**
+ * Register an automation trigger, an entry point that fires automations when
+ * its underlying event arrives.
+ */
 export const automationTriggerExtensionPoint =
   createExtensionPoint<AutomationTriggerExtensionPoint>(
     "automation.trigger",
@@ -40,6 +44,10 @@ export interface AutomationActionExtensionPoint {
   ): void;
 }
 
+/**
+ * Register an automation action, callable work the automation editor offers
+ * to operators.
+ */
 export const automationActionExtensionPoint =
   createExtensionPoint<AutomationActionExtensionPoint>(
     "automation.action",
@@ -53,6 +61,10 @@ export interface AutomationArtifactTypeExtensionPoint {
   register<T>(definition: ArtifactTypeDefinition<T>): void;
 }
 
+/**
+ * Register an artifact type, a typed payload that automation actions produce
+ * and consume.
+ */
 export const automationArtifactTypeExtensionPoint =
   createExtensionPoint<AutomationArtifactTypeExtensionPoint>(
     "automation.artifactType",
@@ -84,6 +96,10 @@ export interface AutomationFilterExtensionPoint {
   register(definition: FilterDefinition): void;
 }
 
+/**
+ * Register a pure template filter usable in automation templates and
+ * conditions.
+ */
 export const automationFilterExtensionPoint =
   createExtensionPoint<AutomationFilterExtensionPoint>(
     "automation.filter",
@@ -106,6 +122,9 @@ export interface AutomationTemplateExtensionPoint {
   register(template: AutomationTemplateInput): void;
 }
 
+/**
+ * Register a curated example-automation template operators can start from.
+ */
 export const automationTemplateExtensionPoint =
   createExtensionPoint<AutomationTemplateExtensionPoint>(
     "automation.template",

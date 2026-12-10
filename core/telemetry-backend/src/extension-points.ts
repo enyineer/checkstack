@@ -173,6 +173,10 @@ export interface TelemetrySinkExtensionPoint {
   register(contribution: TelemetrySinkContribution): void;
 }
 
+/**
+ * Register the sink a signal-owning plugin uses to store ingested telemetry
+ * records.
+ */
 export const telemetrySinkExtensionPoint =
   createExtensionPoint<TelemetrySinkExtensionPoint>("telemetry.sink");
 
@@ -509,6 +513,10 @@ export interface TelemetryDeriveTapExtensionPoint {
   }): void;
 }
 
+/**
+ * Connect a signal's post-flush record tap to the platform's derive
+ * dispatcher so derive sources can read it.
+ */
 export const telemetryDeriveTapExtensionPoint =
   createExtensionPoint<TelemetryDeriveTapExtensionPoint>(
     "telemetry.deriveTap",
@@ -642,6 +650,10 @@ export interface TelemetrySourceExtensionPoint {
   register(def: TelemetrySourceTypeDefinition): void;
 }
 
+/**
+ * Register a telemetry source type (a way to pull or receive telemetry from
+ * an external system).
+ */
 export const telemetrySourceExtensionPoint =
   createExtensionPoint<TelemetrySourceExtensionPoint>("telemetry.source");
 

@@ -244,7 +244,7 @@ export interface DashboardVisualizationMetadata {
 }
 
 /**
- * Panel visualizations. The slot COMPONENT renders the panel body; built-ins
+ * Contribute a panel visualization to dashboards. The slot COMPONENT renders the panel body; built-ins
  * (time series, stat, gauge, bar gauge, table, logs, status, text) are
  * registered by the dashboards frontend itself through this same slot.
  */

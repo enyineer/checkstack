@@ -66,6 +66,10 @@ export interface UsageMetricsExtensionPoint {
   register(definition: { kind: "counter" } & FeatureCounterDefinition): UsageCounter;
 }
 
+/**
+ * Contribute usage metrics (sizes, gauges, counters) to opt-in usage
+ * reporting.
+ */
 export const usageMetricsExtensionPoint =
   createExtensionPoint<UsageMetricsExtensionPoint>(
     "usage-reporting.metric",

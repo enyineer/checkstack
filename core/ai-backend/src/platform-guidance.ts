@@ -1,4 +1,5 @@
 import type { AiGuidanceSection } from "./guidance";
+import { EXTENDING_GUIDANCE } from "./extending-guidance";
 
 /**
  * Guidance for PLATFORM surfaces whose owning package cannot depend on
@@ -83,4 +84,5 @@ export const PLATFORM_GUIDANCE_SECTIONS: readonly AiGuidanceSection[] = [
   SETTINGS_GUIDANCE,
   SECRETS_GUIDANCE,
   USAGE_REPORTING_GUIDANCE,
+  EXTENDING_GUIDANCE,
 ];

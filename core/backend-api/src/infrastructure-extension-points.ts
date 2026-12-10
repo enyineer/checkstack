@@ -16,6 +16,10 @@ export interface QueueBackendExtensionPoint {
   register(plugin: QueuePlugin<unknown>): void;
 }
 
+/**
+ * Register a queue backend (in-memory, BullMQ, ...) that the queue manager
+ * can select.
+ */
 export const queueBackendExtensionPoint =
   createExtensionPoint<QueueBackendExtensionPoint>("queue.backend", {
     initBeforeConsumersOf: [coreServices.queueManager],
@@ -31,6 +35,10 @@ export interface CacheBackendExtensionPoint {
   register(plugin: CachePlugin<unknown>): void;
 }
 
+/**
+ * Register a cache backend (in-memory, Redis, ...) that the cache manager can
+ * select.
+ */
 export const cacheBackendExtensionPoint =
   createExtensionPoint<CacheBackendExtensionPoint>("cache.backend", {
     initBeforeConsumersOf: [coreServices.cacheManager],

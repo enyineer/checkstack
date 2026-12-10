@@ -11,5 +11,9 @@ export interface TourChapterExtensionPoint {
   register(contribution: TourContribution): void;
 }
 
+/**
+ * Contribute welcome-tour chapters so the assistant can list and explain
+ * them.
+ */
 export const tourChapterExtensionPoint =
   createExtensionPoint<TourChapterExtensionPoint>("tips.tourChapters");

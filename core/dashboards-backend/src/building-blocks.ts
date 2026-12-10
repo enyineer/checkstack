@@ -55,6 +55,10 @@ export interface DashboardBlockExtensionPoint {
   ): void;
 }
 
+/**
+ * Register a dashboard building block (a data source or widget) so AI agents
+ * can discover it and drafted dashboards are validated.
+ */
 export const dashboardBlockExtensionPoint =
   createExtensionPoint<DashboardBlockExtensionPoint>("dashboards.block");
 

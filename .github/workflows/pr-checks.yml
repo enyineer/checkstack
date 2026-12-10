@@ -158,6 +158,13 @@ jobs:
         if: success() || failure()
         run: bun run generate:sdk:check 2>&1 | tee -a "$OUT"
 
+      # The extension catalog (every frontend slot and backend extension point)
+      # is generated into docs/.../developer-guide/reference/. Run
+      # `bun run generate:extension-catalog`, then `bun run generate:docs-index`.
+      - name: Extension catalog is up to date
+        if: success() || failure()
+        run: bun run generate:extension-catalog:check 2>&1 | tee -a "$OUT"
+
       # The AI docs index (ai.searchDocs / ai.getDoc) is generated from
       # docs/src/content/docs/**. Run `bun run generate:docs-index`.
       - name: Bundled docs index is up to date
