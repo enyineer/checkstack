@@ -106,6 +106,7 @@ export default createBackendPlugin({
     }));
 
     env.registerInit({
+      clients: { auth: AuthApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -263,10 +264,9 @@ dashboardRegistration.linksChanged();
 
         logger.debug("✅ Dashboards backend initialized.");
       },
-      afterPluginsReady: async ({
+      afterPluginsReady: async ({ clients,
         database,
         logger,
-        rpcClient,
       }) => {
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
@@ -280,7 +280,7 @@ dashboardRegistration.linksChanged();
         // Viewer: dashboards that listed it follow. Idempotent on every boot; a
         // failed read is retried on the next boot, never fatal.
         try {
-          const replaced = await rpcClient.forPlugin(AuthApi).getReplacedRoles();
+          const replaced = await clients.auth.getReplacedRoles();
           for (const { fromRoleId, toRoleId } of replaced) {
             const rewritten = await service.replaceVisibleRole({
               fromRoleId,

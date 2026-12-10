@@ -141,14 +141,13 @@ export default createBackendPlugin({
     env.registerCapabilities(Object.values(healthcheckCapabilities));
 
     env.registerInit({
-      clients: { catalog: CatalogApi, gitOps: GitOpsApi, incident: IncidentApi, maintenance: MaintenanceApi, notification: NotificationApi },
+      clients: { catalog: CatalogApi, gitOps: GitOpsApi, incident: IncidentApi, maintenance: MaintenanceApi, notification: NotificationApi, satellite: SatelliteApi },
       schema,
       deps: {
         logger: coreServices.logger,
         healthCheckRegistry: coreServices.healthCheckRegistry,
         collectorRegistry: coreServices.collectorRegistry,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         queueManager: coreServices.queueManager,
         signalService: coreServices.signalService,
         cacheManager: coreServices.cacheManager,
@@ -158,13 +157,12 @@ export default createBackendPlugin({
         advisoryLock: coreServices.advisoryLock,
       },
       // Phase 2: Register router and setup worker
-      init: async ({ clients: { catalog: catalogClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient, gitOps: gitOpsClient },
+      init: async ({ clients: { satellite: satelliteClient, catalog: catalogClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient, gitOps: gitOpsClient },
         logger,
         database,
         healthCheckRegistry,
         collectorRegistry,
         rpc,
-        rpcClient,
         queueManager,
         signalService: rawSignalService,
         cacheManager,
@@ -438,7 +436,7 @@ export default createBackendPlugin({
           getCollectorRegistry: () => collectorRegistry,
           getQueueManager: () => queueManager,
           getDb: () => database,
-          getCatalogClient: () => rpcClient.forPlugin(CatalogApi),
+          getCatalogClient: () => catalogClient,
           getCache: () => cache,
         });
 
@@ -505,7 +503,6 @@ export default createBackendPlugin({
           // nothing and leaving its last status on screen forever. Resolved by
           // RPC so this plugin keeps no direct dependency on satellite-backend.
           getOnlineSatelliteIds: async () => {
-            const satelliteClient = rpcClient.forPlugin(SatelliteApi);
             const result = await satelliteClient.getOnlineSatelliteIds();
             return result.satelliteIds;
           },

@@ -451,11 +451,11 @@ export default createBackendPlugin({
     env.registerCleanup(stopAuthReconcile);
 
     env.registerInit({
+      clients: { notification: NotificationApi },
       schema,
       deps: {
         database: coreServices.database,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         logger: coreServices.logger,
         auth: coreServices.auth,
         config: coreServices.config,
@@ -464,10 +464,9 @@ export default createBackendPlugin({
         contractRegistry: coreServices.contractRegistry,
         advisoryLock: coreServices.advisoryLock,
       },
-      init: async ({
+      init: async ({ clients,
         database,
         rpc,
-        rpcClient,
         logger,
         auth: _auth,
         config,
@@ -841,7 +840,7 @@ export default createBackendPlugin({
               sendResetPassword: async ({ user, token }) => {
                 // Send password reset notification via all enabled strategies
                 // Using void to prevent timing attacks revealing email existence
-                const notificationClient = rpcClient.forPlugin(NotificationApi);
+                const notificationClient = clients.notification;
                 const resetUrl = `${baseUrl}/auth/reset-password?token=${encodeURIComponent(
                   token,
                 )}`;

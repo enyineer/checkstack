@@ -303,6 +303,7 @@ export default createBackendPlugin({
     );
 
     env.registerInit({
+      clients: { auth: AuthApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -313,7 +314,7 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
         advisoryLock: coreServices.advisoryLock,
       },
-      init: async ({
+      init: async ({ clients,
         logger,
         database,
         rpc,
@@ -547,8 +548,7 @@ export default createBackendPlugin({
           // the only authz point for integration actions, which resolve
           // credentials through a trusted service rather than the bounded client.
           resolveRunAsAccessRules: async (applicationId) => {
-            const enriched = await rpcClient
-              .forPlugin(AuthApi)
+            const enriched = await clients.auth
               .enrichApplicationPrincipal({ applicationId });
             return enriched?.accessRules ?? [];
           },

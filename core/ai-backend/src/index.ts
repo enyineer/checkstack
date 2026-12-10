@@ -180,6 +180,7 @@ export default createBackendPlugin({
     let contractSync: ContractToolSync | undefined;
 
     env.registerInit({
+      clients: { auth: AuthApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -189,7 +190,7 @@ export default createBackendPlugin({
         eventBus: coreServices.eventBus,
         contractRegistry: coreServices.contractRegistry,
       },
-      init: async ({
+      init: async ({ clients,
         logger,
         database,
         rpc,
@@ -402,8 +403,7 @@ export default createBackendPlugin({
           }),
           // The admin cap on write tools lives in auth-backend's shared config.
           getWriteToolsPolicy: async () => {
-            const { writeTools } = await rpcClient
-              .forPlugin(AuthApi)
+            const { writeTools } = await clients.auth
               .getMcpWriteToolsPolicy();
             return writeTools;
           },

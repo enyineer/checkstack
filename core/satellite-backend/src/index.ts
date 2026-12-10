@@ -91,12 +91,11 @@ export default createBackendPlugin({
     // Created once in init; reused by the WS handler + heartbeat monitor.
 
     env.registerInit({
-      clients: { notification: NotificationApi },
+      clients: { notification: NotificationApi, scriptPackages: ScriptPackagesApi },
       schema,
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
         cacheManager: coreServices.cacheManager,
         wsRegistry: coreServices.wsRegistry,
@@ -200,13 +199,12 @@ export default createBackendPlugin({
         logger.debug("✅ Satellite Backend initialized.");
         return { satelliteEntityHandle };
       },
-      afterPluginsReady: async ({ clients: { notification: notificationClient },
+      afterPluginsReady: async ({ clients: { notification: notificationClient, scriptPackages: scriptPackagesClient },
         initResult,
         database,
         logger,
         signalService,
         wsRegistry,
-        rpcClient,
         secretResolver,
         onHook,
         emitHook,
@@ -311,23 +309,19 @@ export default createBackendPlugin({
             // Satellites pull blobs from CORE (getManifest/downloadBlob),
             // never the registry.
             getDesiredLockfileHash: async () => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
-              const state = await spClient.getInstallState();
+              const state = await scriptPackagesClient.getInstallState();
               return state.lockfileHash;
             },
             reportSyncState: async (input) => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
-              await spClient.reportSatelliteSyncState(input);
+              await scriptPackagesClient.reportSatelliteSyncState(input);
             },
             getManifest: async ({ lockfileHash }) => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
-              const res = await spClient.getManifest({ lockfileHash });
+              const res = await scriptPackagesClient.getManifest({ lockfileHash });
               return res.entries;
             },
             getBlobBase64: async ({ integrity }) => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
               try {
-                const res = await spClient.downloadBlob({ integrity });
+                const res = await scriptPackagesClient.downloadBlob({ integrity });
                 return res.data;
               } catch {
                 return null;
@@ -360,8 +354,7 @@ export default createBackendPlugin({
             // FAIL-CLOSED (deny egress) until this first relay arrives, so a
             // read failure here can never loosen its sandbox.
             getCurrentPolicy: async () => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
-              return spClient.getSandboxPolicy();
+              return scriptPackagesClient.getSandboxPolicy();
             },
           },
           // Telemetry / capability routing: buffered handler registry from the
