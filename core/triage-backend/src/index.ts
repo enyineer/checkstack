@@ -39,16 +39,11 @@ import { createSystemAccessResolver } from "./gate";
 import { createTriageRouter } from "./router";
 import { buildTriageGuidance } from "./guidance";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { stateSweepJob } from "./jobs";
 import { triageTourContribution } from "@checkstack/triage-common";
 
 /** One `TRIAGE_ISSUES_CHANGED` per second at most, per pod. */
 const SIGNAL_DEBOUNCE_MS = 1000;
-
-/** Recurring housekeeping of expired / stale shared state. */
-const SWEEP_QUEUE = "triage-state-sweep";
-const SWEEP_JOB_ID = "triage-state-sweep";
-const SWEEP_WORKER_GROUP = "triage-state-sweep-worker";
-const SWEEP_CRON = "*/15 * * * *";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Triage platform plugin
@@ -122,7 +117,6 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         cacheManager: coreServices.cacheManager,
         signalService: coreServices.signalService,
-        queueManager: coreServices.queueManager,
       },
       init: async ({
         logger,
@@ -131,7 +125,6 @@ export default createBackendPlugin({
         rpcClient,
         cacheManager,
         signalService,
-        queueManager,
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(triageTourContribution);
@@ -157,7 +150,7 @@ export default createBackendPlugin({
               .broadcast(TRIAGE_ISSUES_CHANGED, payload)
               .catch((error: unknown) =>
                 logger.warn(
-                  `[triage] signal broadcast failed: ${extractErrorMessage(error)}`,
+                  `signal broadcast failed: ${extractErrorMessage(error)}`,
                 ),
               );
           },
@@ -212,32 +205,21 @@ export default createBackendPlugin({
 
         // Periodic cleanup of expired snoozes, stale acknowledgements and old
         // probe windows (previously only cleaned when someone read Home).
-        const sweepQueue = queueManager.getQueue<Record<string, never>>(SWEEP_QUEUE);
-        await sweepQueue.consume(
-          async () => {
-            try {
-              const swept = await runTriageSweep({
-                service,
-                probes,
-                now: new Date(),
-              });
-              if (swept.snoozes + swept.acks + swept.probes > 0) {
-                logger.debug(
-                  `[triage] sweep removed ${swept.snoozes} snooze(s), ${swept.acks} stale acknowledgement(s), ${swept.probes} probe window(s)`,
-                );
-              }
-            } catch (error) {
-              logger.warn(
-                `[triage] sweep failed: ${extractErrorMessage(error)}`,
+        env.registerJob({
+          ...stateSweepJob,
+          run: async ({ logger: jobLogger }) => {
+            const swept = await runTriageSweep({
+              service,
+              probes,
+              now: new Date(),
+            });
+            if (swept.snoozes + swept.acks + swept.probes > 0) {
+              jobLogger.debug(
+                `sweep removed ${swept.snoozes} snooze(s), ${swept.acks} stale acknowledgement(s), ${swept.probes} probe window(s)`,
               );
             }
           },
-          { consumerGroup: SWEEP_WORKER_GROUP, maxRetries: 0 },
-        );
-        await sweepQueue.scheduleRecurring(
-          {},
-          { jobId: SWEEP_JOB_ID, cronPattern: SWEEP_CRON },
-        );
+        });
 
         // The Acknowledge button on incident chat messages runs this as the
         // clicking user (so the procedure's own access rules apply).
@@ -284,7 +266,7 @@ export default createBackendPlugin({
         registry.directory?.onSystemDeleted?.(async ({ systemId }) => {
           await forgetSystem({ systemId });
           logger.debug(
-            `[triage] removed acknowledgement and snoozes of deleted system ${systemId}`,
+            `removed acknowledgement and snoozes of deleted system ${systemId}`,
           );
         });
       },

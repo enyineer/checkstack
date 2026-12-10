@@ -326,12 +326,12 @@ export default createBackendPlugin({
         logger.debug("✅ Logstream backend init complete.");
         return {
           removeSystemLinks,
-          startMaintenance: health.startMaintenance,
+          maintenanceJobs: health.maintenanceJobs,
         };
       },
 
       afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
-        const { removeSystemLinks, startMaintenance } = initResult;
+        const { removeSystemLinks, maintenanceJobs } = initResult;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const db = database as SafeDatabase<typeof schema>;
         // A deleted system takes its stream links with it. Work-queue delivery:
@@ -368,7 +368,7 @@ export default createBackendPlugin({
         );
         // Phase 3: every plugin's router is now registered, so the retention
         // pass's cross-plugin reference resolution cannot 404.
-        await startMaintenance();
+        for (const job of maintenanceJobs) env.registerJob(job);
       },
     });
   },

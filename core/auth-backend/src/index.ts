@@ -104,6 +104,7 @@ import { createEmailSignInThrottlePlugin } from "./email-sign-in-throttle";
 import { pruneExpiredOneTimeIds } from "./one-time-id-store";
 import { authHooks } from "./hooks";
 import { createOrphanSweepStore, sweepOrphanGrants } from "./orphan-grants";
+import { orphanGrantSweepJob, rateLimitPruneJob } from "./jobs";
 import { selfServiceUserCreationRefusal } from "./user-create-guard";
 
 // Periodic prune of expired `better_auth_rate_limit` rows. The limiter's
@@ -121,20 +122,6 @@ const OAUTH_DISCOVERY_WELL_KNOWN_PATHS = [
   "openid-configuration",
 ] as const;
 
-const RATE_LIMIT_PRUNE_QUEUE = "auth-rate-limit-prune";
-const RATE_LIMIT_PRUNE_JOB_ID = "auth-rate-limit-prune-sweep";
-const RATE_LIMIT_PRUNE_WORKER_GROUP = "auth-rate-limit-prune-worker";
-/** Run the prune sweep hourly (cron at minute 0). */
-const RATE_LIMIT_PRUNE_CRON = "0 * * * *";
-
-// Orphan grant sweep: removes team grants on objects their owning plugin says no
-// longer exist (see `orphan-grants.ts`). Runs once at boot and then every six
-// hours, on one pod at a time (advisory lock), so a delete that bypassed the
-// RPC (a cascade, a GitOps reconcile) never leaves grants behind for long.
-const ORPHAN_SWEEP_QUEUE = "auth-orphan-grant-sweep";
-const ORPHAN_SWEEP_JOB_ID = "auth-orphan-grant-sweep-job";
-const ORPHAN_SWEEP_WORKER_GROUP = "auth-orphan-grant-sweep-worker";
-const ORPHAN_SWEEP_CRON = "23 */6 * * *";
 const ORPHAN_SWEEP_LOCK_KEY = "auth.orphan-grant-sweep";
 
 /**
@@ -473,7 +460,6 @@ export default createBackendPlugin({
         auth: coreServices.auth,
         config: coreServices.config,
         resourceResolverRegistry: coreServices.resourceResolverRegistry,
-        queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
         contractRegistry: coreServices.contractRegistry,
         advisoryLock: coreServices.advisoryLock,
@@ -486,7 +472,6 @@ export default createBackendPlugin({
         auth: _auth,
         config,
         resourceResolverRegistry,
-        queueManager,
         cacheManager,
         contractRegistry,
         advisoryLock,
@@ -1182,16 +1167,11 @@ export default createBackendPlugin({
           ],
         });
 
-        // Periodically prune expired better-auth rate-limit rows so the shared
-        // `better_auth_rate_limit` table does not grow unbounded (the limiter's
-        // upsert never deletes). Uses the platform's recurring-queue mechanism;
-        // the work-queue consumer group means exactly one pod runs each fire,
-        // and the DELETE is idempotent regardless.
-        const pruneQueue = queueManager.getQueue<Record<string, never>>(
-          RATE_LIMIT_PRUNE_QUEUE,
-        );
-        await pruneQueue.consume(
-          async () => {
+        // Periodically prune expired better-auth rate-limit rows (see
+        // `rateLimitPruneJob`).
+        env.registerJob({
+          ...rateLimitPruneJob,
+          run: async ({ logger: jobLogger }) => {
             const sweepDb = database as SafeDatabase<typeof schema>;
             const { deletedCount: authLimitRows } =
               await pruneExpiredBetterAuthRateLimits({ db: sweepDb });
@@ -1201,23 +1181,12 @@ export default createBackendPlugin({
               await pruneExpiredOneTimeIds({ db: sweepDb });
             const deletedCount = authLimitRows + throttleRows + oneTimeIdRows;
             if (deletedCount > 0) {
-              logger.debug(
-                `[auth-backend] Pruned ${deletedCount} expired rate-limit row(s).`,
+              jobLogger.debug(
+                `Pruned ${deletedCount} expired rate-limit row(s).`,
               );
             }
           },
-          {
-            consumerGroup: RATE_LIMIT_PRUNE_WORKER_GROUP,
-            maxRetries: 0, // Idempotent sweep; next tick retries anyway.
-          },
-        );
-        await pruneQueue.scheduleRecurring(
-          {},
-          {
-            jobId: RATE_LIMIT_PRUNE_JOB_ID,
-            cronPattern: RATE_LIMIT_PRUNE_CRON,
-          },
-        );
+        });
 
         // Orphan grant sweep (see `orphan-grants.ts`): one pod at a time.
         const orphanSweepStore = createOrphanSweepStore({
@@ -1227,7 +1196,7 @@ export default createBackendPlugin({
           const lock = await advisoryLock.tryAcquire(ORPHAN_SWEEP_LOCK_KEY);
           if (!lock) {
             logger.debug(
-              "[auth-backend] Orphan grant sweep already running on another pod, skipping.",
+              "Orphan grant sweep already running on another pod, skipping.",
             );
             return;
           }
@@ -1245,22 +1214,12 @@ export default createBackendPlugin({
             await lock.release();
           }
         };
-        const orphanSweepQueue = queueManager.getQueue<Record<string, never>>(
-          ORPHAN_SWEEP_QUEUE,
-        );
-        await orphanSweepQueue.consume(
-          async () => {
+        env.registerJob({
+          ...orphanGrantSweepJob,
+          run: async () => {
             await runOrphanGrantSweep?.();
           },
-          {
-            consumerGroup: ORPHAN_SWEEP_WORKER_GROUP,
-            maxRetries: 0, // Idempotent; the next tick retries anyway.
-          },
-        );
-        await orphanSweepQueue.scheduleRecurring(
-          {},
-          { jobId: ORPHAN_SWEEP_JOB_ID, cronPattern: ORPHAN_SWEEP_CRON },
-        );
+        });
 
         logger.debug("✅ Auth Backend initialized.");
       },

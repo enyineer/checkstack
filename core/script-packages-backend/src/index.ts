@@ -21,6 +21,7 @@ import type { SandboxPolicy } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import { NotificationApi } from "@checkstack/notification-common";
 import { extractErrorMessage } from "@checkstack/common";
+import { auditJob, blobGcJob } from "./jobs";
 import { blobStoreExtensionPoint, type BlobStore } from "./blob-store";
 import { createBlobStoreRegistry } from "./blob-store-registry";
 import { resolveScriptPackagesDir, storePaths } from "./data-dir";
@@ -110,7 +111,6 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
         auth: coreServices.auth,
         advisoryLock: coreServices.advisoryLock,
-        queueManager: coreServices.queueManager,
         config: coreServices.config,
         internalSecrets: internalSecretsRef,
       },
@@ -473,7 +473,6 @@ export default createBackendPlugin({
         onHook,
         emitHook,
         advisoryLock,
-        queueManager,
         initResult,
       }) => {
         const { registryToken, triggerBlobGc, triggerInstall, triggerAudit } =
@@ -652,38 +651,21 @@ export default createBackendPlugin({
         // is mutually exclusive with installs / migrations. Runs daily; the
         // grace window (default 24h) makes a once-a-day cadence safe.
         if (triggerBlobGc) {
-          try {
-            const gcQueue = queueManager.getQueue<Record<string, never>>(
-              "script-packages-blob-gc",
-            );
-            await gcQueue.consume(
-              async () => {
-                const summary = await triggerBlobGc();
-                if (summary.ran) {
-                  logger.debug(
-                    `Scheduled blob GC: ${summary.deleted} deleted (${summary.bytesReclaimed} bytes), ${summary.keptWithinGrace} kept within grace.`,
-                  );
-                } else {
-                  logger.debug(
-                    `Scheduled blob GC skipped: ${summary.reason ?? "unknown"}.`,
-                  );
-                }
-              },
-              { consumerGroup: "script-packages-blob-gc-worker", maxRetries: 0 },
-            );
-            await gcQueue.scheduleRecurring(
-              {},
-              {
-                jobId: "script-packages-blob-gc-daily",
-                intervalSeconds: 24 * 60 * 60,
-              },
-            );
-            logger.debug("🧹 Script-packages blob GC scheduled (daily).");
-          } catch (error) {
-            logger.error(
-              `Failed to schedule blob GC: ${extractErrorMessage(error)}`,
-            );
-          }
+          env.registerJob({
+            ...blobGcJob,
+            run: async ({ logger: jobLogger }) => {
+              const summary = await triggerBlobGc();
+              if (summary.ran) {
+                jobLogger.debug(
+                  `Scheduled blob GC: ${summary.deleted} deleted (${summary.bytesReclaimed} bytes), ${summary.keptWithinGrace} kept within grace.`,
+                );
+              } else {
+                jobLogger.debug(
+                  `Scheduled blob GC skipped: ${summary.reason ?? "unknown"}.`,
+                );
+              }
+            },
+          });
         }
 
         // Scheduled recurring vulnerability audit: run `bun audit` against the
@@ -694,38 +676,21 @@ export default createBackendPlugin({
         // time and it is mutually exclusive with installs / migrations / GC.
         // Runs daily (an admin-configurable interval is a follow-up).
         if (triggerAudit) {
-          try {
-            const auditQueue = queueManager.getQueue<Record<string, never>>(
-              "script-packages-audit",
-            );
-            await auditQueue.consume(
-              async () => {
-                const summary = await triggerAudit();
-                if (summary.ran) {
-                  logger.debug(
-                    `Scheduled audit: ${summary.total} advisor(ies), ${summary.notified} notified.`,
-                  );
-                } else {
-                  logger.debug(
-                    `Scheduled audit skipped: ${summary.reason ?? "unknown"}.`,
-                  );
-                }
-              },
-              { consumerGroup: "script-packages-audit-worker", maxRetries: 0 },
-            );
-            await auditQueue.scheduleRecurring(
-              {},
-              {
-                jobId: "script-packages-audit-daily",
-                intervalSeconds: 24 * 60 * 60,
-              },
-            );
-            logger.debug("🛡️ Script-packages vulnerability audit scheduled (daily).");
-          } catch (error) {
-            logger.error(
-              `Failed to schedule vulnerability audit: ${extractErrorMessage(error)}`,
-            );
-          }
+          env.registerJob({
+            ...auditJob,
+            run: async ({ logger: jobLogger }) => {
+              const summary = await triggerAudit();
+              if (summary.ran) {
+                jobLogger.debug(
+                  `Scheduled audit: ${summary.total} advisor(ies), ${summary.notified} notified.`,
+                );
+              } else {
+                jobLogger.debug(
+                  `Scheduled audit skipped: ${summary.reason ?? "unknown"}.`,
+                );
+              }
+            },
+          });
         }
 
         logger.debug("✅ Script Packages Backend afterPluginsReady complete.");

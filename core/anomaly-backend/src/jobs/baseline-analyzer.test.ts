@@ -1,5 +1,5 @@
 import { describe, test, expect, mock } from "bun:test";
-import { setupBaselineAnalyzerJob } from "./baseline-analyzer";
+import { createBaselineAnalyzerJob } from "./baseline-analyzer";
 import * as schema from "../schema";
 import type { CollectorRegistry, RegisteredCollector } from "@checkstack/backend-api";
 import {
@@ -131,37 +131,28 @@ async function runAnalyzer({
   activeAssignments: unknown[];
 }) {
   const db = createAnalyzerDb();
-  let captured: ((job: unknown) => Promise<void>) | undefined;
-  const queue = {
-    consume: mock(async (fn: (job: unknown) => Promise<void>) => {
-      captured = fn;
-    }),
-    scheduleRecurring: mock(async () => {}),
-  };
-  const queueManager = { getQueue: mock(() => queue) };
   const healthCheckClient = {
     getRunsForAnalysis: mock(async () => activeAssignments),
   };
   const cache = { set: mock(async () => {}) };
 
-  await setupBaselineAnalyzerJob({
+  const logger = createMockLogger();
+  const job = createBaselineAnalyzerJob({
     db: db as never,
     cache: cache as never,
-    logger: createMockLogger() as never,
-    queueManager: queueManager as never,
+    logger: logger as never,
     healthCheckClient: healthCheckClient as never,
     catalogClient: {} as never,
     notificationClient: {} as never,
     collectorRegistry: createMockCollectorRegistry(),
   });
 
-  expect(captured).toBeDefined();
-  await captured?.({});
+  await job.run({ logger: logger as never });
 
   return { db, healthCheckClient };
 }
 
-describe("setupBaselineAnalyzerJob — query-shape batching", () => {
+describe("createBaselineAnalyzerJob — query-shape batching", () => {
   test("batches config reads and per-field baseline upserts, preloads drift rows once per env", async () => {
     // Two assignments, each one env-less field with 24 samples.
     const activeAssignments = [

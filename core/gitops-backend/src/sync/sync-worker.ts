@@ -1,4 +1,9 @@
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type {
+  Logger,
+  SafeDatabase,
+  WorkerDefinition,
+} from "@checkstack/backend-api";
+import { SYNC_QUEUE, syncWorker } from "../jobs";
 import { decrypt } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { InternalEntityKindRegistry } from "../kind-registry";
@@ -11,34 +16,28 @@ import { eq } from "drizzle-orm";
 
 type Db = SafeDatabase<typeof schema>;
 
-const SYNC_QUEUE = "gitops-sync";
-
-interface SyncJobPayload {
+export interface SyncJobPayload {
   providerId: string;
 }
 
 interface SyncWorkerDeps {
   db: Db;
   logger: Logger;
-  queueManager: QueueManager;
   kindRegistry: InternalEntityKindRegistry;
   secretStore: SecretStore;
 }
 
 /**
- * Sets up the GitOps sync worker:
- * 1. Registers a consumer on the `gitops-sync` queue
- * 2. Bootstraps recurring jobs for all existing providers
+ * The GitOps sync worker, for `env.registerWorker`. A failed sync is logged and
+ * the provider's next scheduled tick is the retry.
  */
-export async function setupSyncWorker(deps: SyncWorkerDeps): Promise<void> {
-  const { db, logger, queueManager, kindRegistry, secretStore } = deps;
-
-  const queue = queueManager.getQueue<SyncJobPayload>(SYNC_QUEUE);
-
-  // Register consumer
-  await queue.consume(
-    async (job) => {
-      const { providerId } = job.data;
+export function createSyncWorker(
+  deps: SyncWorkerDeps,
+): WorkerDefinition<SyncJobPayload> {
+  const { db, logger, kindRegistry, secretStore } = deps;
+  return {
+    ...syncWorker,
+    handler: async ({ providerId }) => {
       logger.info(`GitOps sync: starting sync for provider ${providerId}`);
 
       try {
@@ -61,10 +60,16 @@ export async function setupSyncWorker(deps: SyncWorkerDeps): Promise<void> {
         );
       }
     },
-    { consumerGroup: "gitops-sync-worker" },
-  );
+  };
+}
 
-  // Bootstrap: schedule recurring jobs for all existing providers
+/** Schedule the recurring sync job of every existing provider (idempotent). */
+export async function scheduleExistingProviders(deps: {
+  db: Db;
+  logger: Logger;
+  queueManager: QueueManager;
+}): Promise<void> {
+  const { db, logger, queueManager } = deps;
   const providers = await db.select().from(schema.providers);
 
   for (const provider of providers) {

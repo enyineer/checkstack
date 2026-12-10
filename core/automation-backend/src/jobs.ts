@@ -1,0 +1,42 @@
+import type { WorkerSpec } from "@checkstack/backend-api";
+
+/**
+ * The durable queues of the dispatch engine. The engine enqueues onto them (the
+ * `*_QUEUE_NAME` constants in `dispatch/`); these workers consume them, once
+ * per job across the cluster, with the queue's default of 3 attempts.
+ *
+ * Persisted strings are pinned: they predate the naming convention. Pinned by
+ * `scripts/persisted-ids.test.ts`, and checked against the engine's queue
+ * constants by `jobs.test.ts`.
+ */
+
+/** Resumes a run suspended by a `delay` action when its scheduled job pops. */
+export const delayResumeWorker = {
+  id: "delay-resume",
+  retries: 3,
+  names: { queue: "automation-delay", group: "automation-delay-resume" },
+} satisfies WorkerSpec;
+
+/** Fires a `for:` dwell when its scheduled job pops, after re-confirming state. */
+export const dwellFireWorker = {
+  id: "dwell-fire",
+  retries: 3,
+  names: { queue: "automation-dwell", group: "automation-dwell-fire" },
+} satisfies WorkerSpec;
+
+/** Applies the timeout policy of a reactive `wait_until` at its deadline. */
+export const waitTimeoutWorker = {
+  id: "wait-timeout",
+  retries: 3,
+  names: {
+    queue: "automation-wait-timeout",
+    group: "automation-wait-timeout",
+  },
+} satisfies WorkerSpec;
+
+/** Runs each Stage-2 dispatch job enqueued by Stage-1 routing. */
+export const dispatchRunWorker = {
+  id: "dispatch-run",
+  retries: 3,
+  names: { queue: "automation-dispatch", group: "automation-dispatch-run" },
+} satisfies WorkerSpec;

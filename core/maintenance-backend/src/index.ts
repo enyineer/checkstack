@@ -74,13 +74,9 @@ import {
   maintenanceEntityStateSchema,
   type MaintenanceEntityState,
 } from "./entity";
+import { statusTransitionJob } from "./jobs";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { maintenanceTourContribution } from "@checkstack/maintenance-common";
-
-// Queue and job constants
-const STATUS_TRANSITION_QUEUE = "maintenance-status-transitions";
-const STATUS_TRANSITION_JOB_ID = "maintenance-status-transition-check";
-const WORKER_GROUP = "maintenance-status-worker";
 
 // =============================================================================
 // Plugin Definition
@@ -111,7 +107,6 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
-        queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
       },
       init: async ({
@@ -356,7 +351,7 @@ export default createBackendPlugin({
           onAutomationWrite,
         };
       },
-      afterPluginsReady: async ({ queueManager, logger, initResult }) => {
+      afterPluginsReady: async ({ logger, initResult }) => {
         const {
           maintenanceEntityHandle,
           maintenanceService,
@@ -382,16 +377,10 @@ export default createBackendPlugin({
         // is platform-managed by notification-backend — maintenance just
         // declares the specs.
 
-        // Schedule the recurring status transition check job
-        const queue = queueManager.getQueue<Record<string, never>>(
-          STATUS_TRANSITION_QUEUE,
-        );
-
-        // Subscribe to process status transition check jobs
-        await queue.consume(
-          async () => {
-            logger.debug("⏰ Checking maintenance status transitions...");
-
+        // Starts and completes maintenance windows at their scheduled time.
+        env.registerJob({
+          ...statusTransitionJob,
+          run: async () => {
             // Get maintenances that need to start
             const toStart = await maintenanceService.getMaintenancesToStart();
             for (const maintenance of toStart) {
@@ -441,22 +430,8 @@ export default createBackendPlugin({
               );
             }
           },
-          {
-            consumerGroup: WORKER_GROUP,
-            maxRetries: 0, // Status checks should not retry
-          },
-        );
+        });
 
-        // Schedule to run every minute at second 0 (cron-based for precise timing)
-        await queue.scheduleRecurring(
-          {}, // Empty payload - the job just triggers a check
-          {
-            jobId: STATUS_TRANSITION_JOB_ID,
-            cronPattern: "* * * * *", // Every minute at :00 seconds
-          },
-        );
-
-        logger.debug("✅ Maintenance status transition job scheduled.");
       },
     });
   },

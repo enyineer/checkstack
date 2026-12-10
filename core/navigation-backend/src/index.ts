@@ -2,7 +2,6 @@ import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { triageScopeExtensionPoint } from "@checkstack/triage-backend";
-import { extractErrorMessage } from "@checkstack/common";
 import {
   findabilitySettingsPage,
   navigationCapabilities,
@@ -12,22 +11,13 @@ import * as schema from "./schema";
 import { createNavigationRouter } from "./router";
 import { createDbNavigationStore } from "./store";
 import { buildNavigationGuidance } from "./ai/guidance";
+import { findabilitySweepJob } from "./jobs";
 import { createStarredTriageScope } from "./triage-scope";
 import { createDbFindabilityStore } from "./findability/store";
 import {
   createConfigFindabilitySettingsStore,
   createFindabilityService,
 } from "./findability/service";
-
-/**
- * Hourly retention sweep for findability counters. A recurring queue job on a
- * work-queue consumer group: one pod runs each fire, and the DELETE is
- * idempotent anyway.
- */
-const FINDABILITY_SWEEP_QUEUE = "navigation-findability-sweep";
-const FINDABILITY_SWEEP_JOB_ID = "navigation-findability-sweep";
-const FINDABILITY_SWEEP_WORKER_GROUP = "navigation-findability-sweep-worker";
-const FINDABILITY_SWEEP_CRON = "17 * * * *";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -43,7 +33,6 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         logger: coreServices.logger,
         config: coreServices.config,
-        queueManager: coreServices.queueManager,
         resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
       init: async ({
@@ -51,7 +40,6 @@ export default createBackendPlugin({
         rpc,
         logger,
         config,
-        queueManager,
         resourceResolverRegistry,
       }) => {
         // How agents should use the user's Starred / Recent items.
@@ -89,38 +77,19 @@ export default createBackendPlugin({
           );
 
         // Delete findability counters older than the retention window.
-        const sweepQueue = queueManager.getQueue<Record<string, never>>(
-          FINDABILITY_SWEEP_QUEUE,
-        );
-        await sweepQueue.consume(
-          async () => {
-            try {
-              const deleted = await findability.sweep();
-              if (deleted > 0) {
-                logger.debug(
-                  `Pruned ${deleted} findability counter row(s) past retention.`,
-                );
-              }
-            } catch (error) {
-              logger.warn(
-                `Findability retention sweep failed: ${extractErrorMessage(error)}`,
+        env.registerJob({
+          ...findabilitySweepJob,
+          run: async ({ logger: jobLogger }) => {
+            const deleted = await findability.sweep();
+            if (deleted > 0) {
+              jobLogger.debug(
+                `Pruned ${deleted} findability counter row(s) past retention.`,
               );
             }
           },
-          {
-            consumerGroup: FINDABILITY_SWEEP_WORKER_GROUP,
-            maxRetries: 0, // Idempotent sweep; the next tick retries anyway.
-          },
-        );
-        await sweepQueue.scheduleRecurring(
-          {},
-          {
-            jobId: FINDABILITY_SWEEP_JOB_ID,
-            cronPattern: FINDABILITY_SWEEP_CRON,
-          },
-        );
+        });
       },
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger }) => {
         const store = createDbNavigationStore({ db: database });
 
         // Remove a deleted user's starred/recent items and preferences.

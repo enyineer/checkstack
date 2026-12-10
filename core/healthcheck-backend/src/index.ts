@@ -17,7 +17,7 @@ import {
 import { healthCheckHooks } from "./hooks";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import { SatelliteApi } from "@checkstack/satellite-common";
-import { setupRetentionJob } from "./retention-job";
+import { createRetentionJob } from "./retention-job";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
 import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
@@ -516,11 +516,7 @@ export default createBackendPlugin({
         });
 
         // Setup retention job for tiered storage (daily aggregation)
-        await setupRetentionJob({
-          db: database,
-          logger,
-          queueManager,
-        });
+        env.registerJob(createRetentionJob({ db: database }));
 
         // The hardcoded auto-incident open/close path was removed — auto-
         // incident behaviour is now built entirely by user automations

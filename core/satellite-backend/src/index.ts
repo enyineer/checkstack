@@ -7,7 +7,6 @@ import {
   satelliteRoutes,
   satelliteContract,
   pluginMetadata,
-  HEARTBEAT_INTERVAL_MS,
   satelliteSettingsPage,
 } from "@checkstack/satellite-common";
 import { resolveRoute } from "@checkstack/common";
@@ -61,11 +60,7 @@ import {
   satelliteCapabilityExtensionPoint,
 } from "./capability-registry";
 import { satelliteCapabilityConfigChangedHook } from "./hooks";
-
-// Queue and job constants
-const HEARTBEAT_QUEUE = "satellite-heartbeat";
-const HEARTBEAT_JOB_ID = "satellite-heartbeat-check";
-const HEARTBEAT_WORKER_GROUP = "satellite-heartbeat-worker";
+import { heartbeatCheckJob } from "./jobs";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -102,7 +97,6 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
-        queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
         wsRegistry: coreServices.wsRegistry,
         secretResolver: secretResolverRef,
@@ -208,7 +202,6 @@ export default createBackendPlugin({
       afterPluginsReady: async ({
         initResult,
         database,
-        queueManager,
         logger,
         signalService,
         wsRegistry,
@@ -472,34 +465,13 @@ export default createBackendPlugin({
           },
         );
 
-        const queue = queueManager.getQueue<Record<string, never>>(
-          HEARTBEAT_QUEUE,
-        );
-
-        // Subscribe to heartbeat check jobs
-        await queue.consume(
-          async () => {
+        // Check heartbeats at the same interval as the heartbeat itself.
+        env.registerJob({
+          ...heartbeatCheckJob,
+          run: async () => {
             await heartbeatMonitor.checkHeartbeats();
           },
-          {
-            consumerGroup: HEARTBEAT_WORKER_GROUP,
-            maxRetries: 0,
-          },
-        );
-
-        // Schedule heartbeat check at the same interval as the heartbeat itself
-        const intervalSeconds = Math.round(HEARTBEAT_INTERVAL_MS / 1000);
-        await queue.scheduleRecurring(
-          {},
-          {
-            jobId: HEARTBEAT_JOB_ID,
-            intervalSeconds,
-          },
-        );
-
-        logger.debug(
-          `✅ Satellite heartbeat monitor scheduled (every ${intervalSeconds}s).`,
-        );
+        });
 
         // Push config to connected satellites on assignment changes
         // (the health-check plugin calls `notifyAssignmentsChanged` when its

@@ -15,7 +15,7 @@ import { ANOMALY_HUB_SOURCE_ID, createAnomalyHubContributor } from "./system-hub
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { buildAnomalyGuidance } from "./ai/guidance";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend";
-import { setupBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
+import { createBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
 import { processCheckCompleted } from "./detector";
 import * as schema from "./schema";
 import { CatalogApi, SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
@@ -78,14 +78,13 @@ export const plugin = createBackendPlugin({
       deps: {
         db: coreServices.database,
         logger: coreServices.logger,
-        queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
         rpcClient: coreServices.rpcClient,
         rpc: coreServices.rpc,
         signalService: coreServices.signalService,
         collectorRegistry: coreServices.collectorRegistry,
       },
-      init: async ({ db, logger, queueManager, cacheManager, rpc, signalService: rawSignalService, rpcClient, collectorRegistry }) => {
+      init: async ({ db, logger, cacheManager, rpc, signalService: rawSignalService, rpcClient, collectorRegistry }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).registerChapters(anomalyTourContribution);
         // How to investigate and tune anomaly detection (discover -> read -> update).
@@ -116,18 +115,19 @@ export const plugin = createBackendPlugin({
         // spike detector does.
         const cacheForRouter = createAnomalyRouterCache({ cacheManager, logger });
 
-        await setupBaselineAnalyzerJob({
-          db: typedDb,
-          cache,
-          logger,
-          queueManager,
-          healthCheckClient,
-          signalService,
-          catalogClient,
-          notificationClient,
-          collectorRegistry,
-          routerCache: cacheForRouter,
-        });
+        env.registerJob(
+          createBaselineAnalyzerJob({
+            db: typedDb,
+            cache,
+            logger,
+            healthCheckClient,
+            signalService,
+            catalogClient,
+            notificationClient,
+            collectorRegistry,
+            routerCache: cacheForRouter,
+          }),
+        );
 
         const service = new AnomalyService(typedDb);
 

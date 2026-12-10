@@ -13,7 +13,8 @@
  *   4. Calls `resumeRun` — which takes the advisory lock so a
  *      concurrent sweeper / consumer can't double-fire.
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
+import { delayResumeWorker } from "../jobs";
 
 import type { AutomationStore } from "../automation-store";
 import {
@@ -29,21 +30,13 @@ export interface DelayQueueConsumerArgs {
   logger: Logger;
 }
 
-export interface DelayQueueConsumer {
-  /** Stop consuming. */
-  stop: () => Promise<void>;
-}
-
-export async function startDelayQueueConsumer(
+export function createDelayQueueWorker(
   args: DelayQueueConsumerArgs,
-): Promise<DelayQueueConsumer> {
-  const queue = args.deps.queueManager.getQueue<DelayResumeJob>(
-    DELAY_QUEUE_NAME,
-  );
-
-  await queue.consume(
-    async (job) => {
-      const { runId, waitLockId } = job.data;
+): WorkerDefinition<DelayResumeJob> {
+  return {
+    ...delayResumeWorker,
+    handler: async (data) => {
+      const { runId, waitLockId } = data;
       const lock = await args.deps.runStore.loadWaitLock(waitLockId);
       if (!lock) {
         args.logger.debug(
@@ -80,13 +73,6 @@ export async function startDelayQueueConsumer(
         },
         waitedAtPath: lock.actionPath,
       });
-    },
-    { consumerGroup: "automation-delay-resume", maxRetries: 3 },
-  );
-
-  return {
-    stop: async () => {
-      await queue.stop();
     },
   };
 }

@@ -18,7 +18,8 @@
  * Mirrors the delay / dwell consumer wiring. `consumerGroup:
  * "automation-dispatch-run"`, `maxRetries: 3`.
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
+import { dispatchRunWorker } from "../jobs";
 import {
   DispatchJobSchema,
   type DispatchJob,
@@ -46,10 +47,6 @@ export interface DispatchQueueConsumerArgs {
    */
   changeDerivers: ChangeDeriverRegistry;
   logger: Logger;
-}
-
-export interface DispatchQueueConsumer {
-  stop: () => Promise<void>;
 }
 
 /**
@@ -174,16 +171,13 @@ export async function handleDispatchJob(args: {
   });
 }
 
-export async function startDispatchQueueConsumer(
+export function createDispatchQueueWorker(
   args: DispatchQueueConsumerArgs,
-): Promise<DispatchQueueConsumer> {
-  const queue = args.deps.queueManager.getQueue<DispatchJob>(
-    DISPATCH_QUEUE_NAME,
-  );
-
-  await queue.consume(
-    async (rawJob) => {
-      const parsed = DispatchJobSchema.safeParse(rawJob.data);
+): WorkerDefinition<DispatchJob> {
+  return {
+    ...dispatchRunWorker,
+    handler: async (data) => {
+      const parsed = DispatchJobSchema.safeParse(data);
       if (!parsed.success) {
         args.logger.warn(
           `stage2: dropping malformed automation-dispatch job: ${parsed.error.message}`,
@@ -196,13 +190,6 @@ export async function startDispatchQueueConsumer(
         changeDerivers: args.changeDerivers,
         job: parsed.data,
       });
-    },
-    { consumerGroup: "automation-dispatch-run", maxRetries: 3 },
-  );
-
-  return {
-    stop: async () => {
-      await queue.stop();
     },
   };
 }

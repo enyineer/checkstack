@@ -17,7 +17,6 @@ import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
-import { extractErrorMessage } from "@checkstack/common";
 
 import * as schema from "./schema";
 import { createNotificationRouter } from "./router";
@@ -48,6 +47,7 @@ import {
   notificationTriggers,
 } from "./automations";
 import { notificationHooks } from "./hooks";
+import { digestFlushJob } from "./jobs";
 import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/backend-api";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import {
@@ -147,10 +147,6 @@ import { notificationTourContribution } from "@checkstack/notification-common";
 
 const getBaseUrl = (): string | undefined => process.env.BASE_URL;
 
-const DIGEST_FLUSH_QUEUE = "notification-digest-flush";
-const DIGEST_FLUSH_JOB_ID = "notification-digest-flush";
-const DIGEST_FLUSH_WORKER_GROUP = "notification-digest-flush-worker";
-
 export default createBackendPlugin({
   metadata: pluginMetadata,
 
@@ -212,7 +208,6 @@ export default createBackendPlugin({
         signalService: coreServices.signalService,
         cacheManager: coreServices.cacheManager,
         auth: coreServices.auth,
-        queueManager: coreServices.queueManager,
         rpcClientAsUser: coreServices.rpcClientAsUser,
       },
       init: async ({
@@ -224,7 +219,6 @@ export default createBackendPlugin({
         signalService,
         cacheManager,
         auth,
-        queueManager,
         rpcClientAsUser,
       }) => {
         // ─── Automation Platform: triggers + artifact type ─────────────────
@@ -328,42 +322,30 @@ export default createBackendPlugin({
         // due held notifications and delivers one digest per (user, channel).
         // Claims are row locks in Postgres, so even overlapping ticks never
         // deliver an item twice. See `flushDueDigests`.
-        const digestQueue =
-          queueManager.getQueue<Record<string, never>>(DIGEST_FLUSH_QUEUE);
-        await digestQueue.consume(
-          async () => {
+        env.registerJob({
+          ...digestFlushJob,
+          run: async ({ logger: jobLogger }) => {
             const now = new Date();
-            try {
-              const flushed = await flushDueDigests({
-                store: digestStore,
-                deliver: (args) => externalDelivery.deliverDigest(args),
-                logger,
-                now,
-                claimToken: randomUUID(),
-              });
-              if (flushed.claimed > 0) {
-                logger.debug(
-                  `[digest] flushed ${flushed.digestsDelivered} digest(s), dropped ${flushed.digestsDropped}, failed ${flushed.digestsFailed}`,
-                );
-              }
-              await pruneDeliveryState({
-                digests: digestStore,
-                interactions: interactionStore,
-                threads: threadStore,
-                now,
-              });
-            } catch (error) {
-              logger.warn(
-                `[digest] flush failed: ${extractErrorMessage(error)}`,
+            const flushed = await flushDueDigests({
+              store: digestStore,
+              deliver: (args) => externalDelivery.deliverDigest(args),
+              logger,
+              now,
+              claimToken: randomUUID(),
+            });
+            if (flushed.claimed > 0) {
+              jobLogger.debug(
+                `flushed ${flushed.digestsDelivered} digest(s), dropped ${flushed.digestsDropped}, failed ${flushed.digestsFailed}`,
               );
             }
+            await pruneDeliveryState({
+              digests: digestStore,
+              interactions: interactionStore,
+              threads: threadStore,
+              now,
+            });
           },
-          { consumerGroup: DIGEST_FLUSH_WORKER_GROUP, maxRetries: 0 },
-        );
-        await digestQueue.scheduleRecurring(
-          {},
-          { jobId: DIGEST_FLUSH_JOB_ID, cronPattern: "* * * * *" },
-        );
+        });
 
         const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildNotificationGuidance()) {

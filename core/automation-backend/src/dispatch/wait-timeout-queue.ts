@@ -13,7 +13,8 @@
  * resumed the run makes this a no-op (`loadWaitLock` finds nothing).
  * Mirrors the delay / dwell consumer wiring.
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
+import { waitTimeoutWorker } from "../jobs";
 
 import type { AutomationStore } from "../automation-store";
 import {
@@ -29,20 +30,13 @@ export interface WaitTimeoutQueueConsumerArgs {
   logger: Logger;
 }
 
-export interface WaitTimeoutQueueConsumer {
-  stop: () => Promise<void>;
-}
-
-export async function startWaitTimeoutQueueConsumer(
+export function createWaitTimeoutQueueWorker(
   args: WaitTimeoutQueueConsumerArgs,
-): Promise<WaitTimeoutQueueConsumer> {
-  const queue = args.deps.queueManager.getQueue<WaitTimeoutJob>(
-    WAIT_TIMEOUT_QUEUE_NAME,
-  );
-
-  await queue.consume(
-    async (job) => {
-      const { runId, waitLockId } = job.data;
+): WorkerDefinition<WaitTimeoutJob> {
+  return {
+    ...waitTimeoutWorker,
+    handler: async (data) => {
+      const { runId, waitLockId } = data;
       const lock = await args.deps.runStore.loadWaitLock(waitLockId);
       if (!lock || lock.kind !== "until") {
         args.logger.debug(
@@ -78,13 +72,6 @@ export async function startWaitTimeoutQueueConsumer(
           runAs: automation.runAs ?? null,
         },
       });
-    },
-    { consumerGroup: "automation-wait-timeout", maxRetries: 3 },
-  );
-
-  return {
-    stop: async () => {
-      await queue.stop();
     },
   };
 }
