@@ -16,7 +16,7 @@ import { resolveRoute } from "@checkstack/common";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createAnnouncementRouter } from "./router";
-import { createAnnouncementCache, type AnnouncementCache } from "./cache";
+import { createAnnouncementCache} from "./cache";
 import { authHooks } from "@checkstack/auth-backend";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
@@ -29,7 +29,6 @@ export default createBackendPlugin({
   register(env) {
     // Register access rules
     env.registerCapabilities(Object.values(announcementCapabilities));
-    let announcementCache: AnnouncementCache | undefined;
 
     env.registerInit({
       schema,
@@ -66,7 +65,6 @@ export default createBackendPlugin({
         const db = database as SafeDatabase<typeof schema>;
 
         const cache = createAnnouncementCache({ cacheManager, logger });
-        announcementCache = cache;
 
         // Create and register the announcement router
         const router = createAnnouncementRouter(db, signalService, cache);
@@ -97,8 +95,10 @@ export default createBackendPlugin({
             },
           ],
         });
+        return { announcementCache: cache };
       },
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+        const { announcementCache } = initResult;
         const db = database as SafeDatabase<typeof schema>;
 
         // Clean up dismissals when a user is deleted
@@ -111,7 +111,7 @@ export default createBackendPlugin({
             await db
               .delete(schema.announcementDismissals)
               .where(eq(schema.announcementDismissals.userId, userId));
-            await announcementCache?.invalidateUserActive(userId);
+            await announcementCache.invalidateUserActive(userId);
             logger.debug(
               `Cleaned up announcement dismissals for user: ${userId}`,
             );

@@ -158,10 +158,6 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Mutable DB ref — populated in init(), consumed by the GitOps
-    // reconcile/delete closures (only called during sync, after init).
-    let gitopsDb: SafeDatabase<typeof schema> | undefined;
-
     const triggerRegistry = createTriggerRegistry();
     const actionRegistry = createActionRegistry();
     const artifactTypeRegistry = createArtifactTypeRegistry();
@@ -214,8 +210,6 @@ export default createBackendPlugin({
     // state, so they are scale-safe (mirrors healthcheck-backend's
     // `storedEmitHook`). The registries above are already register-scope consts
     // and are referenced directly.
-    let automationStore: ReturnType<typeof createAutomationStore> | undefined;
-    let dispatchDeps: DispatchDeps | undefined;
     let triggerSubscriptions: TriggerSubscriptions | undefined;
     let stalledSweeper: StalledSweeper | undefined;
     let delayConsumer: DelayQueueConsumer | undefined;
@@ -283,21 +277,35 @@ export default createBackendPlugin({
       templateRegistry.register(template, pluginMetadata);
     }
 
-    // Filters registered by plugins in Phase 1 are collected here and
-    // applied (with collision-warning) in `init()` where a logger is
-    // available. Collecting first keeps `register()` logger-free.
+    // Plugin-contributed filters. A contributor may call in before this
+    // plugin's init (buffered by the extension point) or after it (during its
+    // own init), so filters that arrive before a logger exists wait in
+    // `pendingFilters` and are flushed by `init()`; later ones apply at once.
+    // A filter that would shadow an existing one is skipped with a warning.
     const pendingFilters: Array<{
       name: string;
       filter: Parameters<FilterRegistry["register"]>[1];
       pluginId: string;
     }> = [];
+    let filterLogger: { warn: (message: string) => void } | undefined;
+    const applyFilter = (pf: (typeof pendingFilters)[number]) => {
+      if (filterRegistry.has(pf.name)) {
+        filterLogger?.warn(
+          `Plugin ${pf.pluginId} tried to register filter "${pf.name}" which already exists; skipping.`,
+        );
+        return;
+      }
+      filterRegistry.register(pf.name, pf.filter);
+    };
     env.registerExtensionPoint(automationFilterExtensionPoint, ({ plugin }) => ({
       registerFilter: (definition) => {
-        pendingFilters.push({
+        const pf = {
           name: definition.name,
           filter: definition.filter,
           pluginId: plugin.pluginId,
-        });
+        };
+        if (filterLogger) applyFilter(pf);
+        else pendingFilters.push(pf);
       },
     }));
 
@@ -338,9 +346,9 @@ export default createBackendPlugin({
           .getExtensionPoint(usageMetricsExtensionPoint)
           .registerFeatureCounter({ name: "runs_started" });
 
-        // GitOps `Automation` kind. The DB isn't available until init(), so a
-        // mutable ref is populated there and read by the reconcile closures
-        // (only invoked during sync, well after init) — mirrors catalog-backend.
+        const typedDb = database as SafeDatabase<typeof schema>;
+
+        // GitOps `Automation` kind.
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
         kindRegistry.registerKind({
           apiVersion: CHECKSTACK_API_VERSION,
@@ -348,16 +356,14 @@ export default createBackendPlugin({
           specSchema: AutomationDefinitionSchema,
           docs: automationKindDocs,
           reconcile: async ({ entity, existingEntityId, context }) => {
-            if (!gitopsDb) throw new Error("Automation database not initialized");
-            return reconcileAutomation(gitopsDb, {
+            return reconcileAutomation(typedDb, {
               entity,
               existingEntityId,
               logger: context.logger,
             });
           },
           delete: async ({ entityId, context }) => {
-            if (!gitopsDb) throw new Error("Automation database not initialized");
-            await deleteAutomationEntity(gitopsDb, {
+            await deleteAutomationEntity(typedDb, {
               entityId,
               logger: context.logger,
             });
@@ -381,15 +387,10 @@ export default createBackendPlugin({
 
         logger.debug("⚙️  Initializing Automation Backend...");
 
-        // Populate the mutable DB ref the GitOps reconcile closures read.
-        gitopsDb = database as SafeDatabase<typeof schema>;
-
-        const typedDb = database as SafeDatabase<typeof schema>;
 
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
           createAutomationSecretReferenceContributor({ db: typedDb }),
-          pluginMetadata,
         );
 
         // Resolve/search automations by name for the Teams admin UI (team
@@ -455,7 +456,7 @@ export default createBackendPlugin({
         );
         const dwellStore = createDwellStore(database);
         const windowStore = createWindowStore(database);
-        automationStore = createAutomationStore(database);
+        const automationStore = createAutomationStore(database);
 
         // Bind the DB-backed transition store to the registry (the extension
         // point impl registered in `register()` forwards through it). Model B:
@@ -526,19 +527,11 @@ export default createBackendPlugin({
           aiGuidanceExt.contribute(section);
         }
 
-        // Apply plugin-contributed filters collected in register(),
-        // skipping any that would shadow a built-in (warn, don't clobber).
-        for (const pf of pendingFilters) {
-          if (filterRegistry.has(pf.name)) {
-            logger.warn(
-              `Plugin ${pf.pluginId} tried to register filter "${pf.name}" which already exists; skipping.`,
-            );
-            continue;
-          }
-          filterRegistry.register(pf.name, pf.filter);
-        }
+        // Flush the filters contributed before init; later ones apply directly.
+        filterLogger = logger;
+        for (const pf of pendingFilters.splice(0)) applyFilter(pf);
 
-        dispatchDeps = {
+        const dispatchDeps: DispatchDeps = {
           logger,
           filters: filterRegistry,
           registries: {
@@ -696,6 +689,7 @@ export default createBackendPlugin({
         env.registerCleanup(stopAutomation);
 
         logger.debug("✅ Automation Backend initialized.");
+        return { automationStore, dispatchDeps };
       },
 
       afterPluginsReady: async ({
@@ -704,16 +698,9 @@ export default createBackendPlugin({
         onHook,
         emitHook,
         rpcClient,
+        initResult,
       }) => {
-        // init() always runs before afterPluginsReady(), so these bridge
-        // holders are populated; assert + narrow once for the whole block.
-        if (!automationStore || !dispatchDeps) {
-          throw new Error(
-            "Automation backend: init() did not populate automationStore/dispatchDeps before afterPluginsReady().",
-          );
-        }
-        const store = automationStore;
-        const deps = dispatchDeps;
+        const { automationStore: store, dispatchDeps: deps } = initResult;
 
         const triggers = triggerRegistry.getTriggers();
         const actions = actionRegistry.getActions();

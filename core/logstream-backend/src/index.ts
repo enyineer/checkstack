@@ -82,19 +82,6 @@ export default createBackendPlugin({
     // the tap post-commit with each flushed batch so log-to-metric /
     // log-to-trace sources can consume it. One holder shared by both phases.
     const deriveTap = createLogDeriveTap();
-    // Bridges init() -> afterPluginsReady(): maintenance scheduling must wait
-    // until every plugin's router is registered, because the retention pass
-    // resolves healthcheck-referenced patterns over cross-plugin RPC (an
-    // overdue job firing mid-boot would 404 and skip its sweep). Repo
-    // precedent: notification-backend's module-scoped holder.
-    let startMaintenance: (() => Promise<void>) | null = null;
-
-    // Bridges init() -> afterPluginsReady(): a deleted catalog system takes its
-    // stream links with it (a stream must not keep inheriting through a system
-    // that no longer exists). Set once the API is registered.
-    let removeSystemLinks:
-      | ((args: { systemId: string }) => Promise<number>)
-      | null = null;
     env.registerInit({
       schema,
       deps: {
@@ -314,7 +301,7 @@ export default createBackendPlugin({
           }),
         );
 
-        ({ removeSystemLinks } = registerApi({
+        const { removeSystemLinks } = registerApi({
           rpc,
           db,
           storage,
@@ -326,7 +313,7 @@ export default createBackendPlugin({
           sourceLifecycle,
           eventBus,
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
-        }));
+        });
 
         // Mute / unmute a pattern for alerting (propose/apply, `mutate`).
         // Hand-authored (not a projection) so the model passes a relative
@@ -335,12 +322,16 @@ export default createBackendPlugin({
           .getExtensionPoint(aiToolExtensionPoint)
           .registerTool(createSetPatternMutedTool());
 
-        startMaintenance = health.startMaintenance;
 
         logger.debug("✅ Logstream backend init complete.");
+        return {
+          removeSystemLinks,
+          startMaintenance: health.startMaintenance,
+        };
       },
 
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+        const { removeSystemLinks, startMaintenance } = initResult;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const db = database as SafeDatabase<typeof schema>;
         // A deleted system takes its stream links with it. Work-queue delivery:
@@ -349,7 +340,7 @@ export default createBackendPlugin({
           kind: CATALOG_SYSTEM_ENTITY_KIND,
           handler: async (change) => {
             if (change.next !== null) return; // tombstones only
-            const removed = await removeSystemLinks?.({ systemId: change.id });
+            const removed = await removeSystemLinks({ systemId: change.id });
             if (removed) {
               logger.debug(
                 `logstream: removed ${removed} stream link(s) of deleted system ${change.id}`,
@@ -377,7 +368,7 @@ export default createBackendPlugin({
         );
         // Phase 3: every plugin's router is now registered, so the retention
         // pass's cross-plugin reference resolution cannot 404.
-        await startMaintenance?.();
+        await startMaintenance();
       },
     });
   },

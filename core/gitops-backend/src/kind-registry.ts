@@ -167,7 +167,20 @@ export function createEntityKindRegistry() {
     });
   };
 
-  const registry: EntityKindRegistry & {
+  const registry: Omit<
+    EntityKindRegistry,
+    "registerKind" | "registerKindExtension"
+  > & {
+    /** Register a kind; the owning plugin groups it on the kind's page. */
+    registerKind<TSpec>(
+      definition: EntityKindDefinition<TSpec>,
+      pluginMetadata?: PluginMetadata,
+    ): void;
+    /** Extend a kind; the extending plugin is credited on the kind's page. */
+    registerKindExtension<TExtensionSpec>(
+      definition: EntityKindExtensionDefinition<TExtensionSpec>,
+      pluginMetadata?: PluginMetadata,
+    ): void;
     /** Get a registered kind definition. */
     getKind: (params: {
       apiVersion: string;

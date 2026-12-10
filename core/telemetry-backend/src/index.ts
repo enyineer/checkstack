@@ -3,7 +3,6 @@ import {
   coreServices,
   createServiceRef,
   runOnce,
-  type ResourceInheritanceRegistry,
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import {
@@ -30,7 +29,7 @@ import {
 } from "./extension-points";
 import { createDeriveTapPoint } from "./derive";
 import { registerBuiltinDeriveSourceTypes } from "./derive-sources";
-import { registerTelemetry, type TelemetryTeardown } from "./setup";
+import { registerTelemetry} from "./setup";
 import type { PushTokenVerifier } from "./push-tokens";
 import type { TelemetrySourceLifecycle } from "./service";
 import { backfillPromotedSourceGrants } from "./grant-backfill";
@@ -152,11 +151,6 @@ export default createBackendPlugin({
         await sourceLifecycle.handleStreamDeleted(input);
       },
     });
-    // Captured in init() so afterPluginsReady() can run the initial reconcile
-    // once every plugin's source types / sinks are registered.
-    let telemetry: TelemetryTeardown | null = null;
-    // Captured in init() for the one-shot grant backfill in afterPluginsReady().
-    let inheritance: ResourceInheritanceRegistry | undefined;
 
     env.registerInit({
       schema,
@@ -199,7 +193,7 @@ export default createBackendPlugin({
           satelliteCapabilityExtensionPoint,
         );
 
-        inheritance = resourceResolverRegistry.inheritance;
+        const inheritance = resourceResolverRegistry.inheritance;
         // Settings > Organization > Telemetry (palette, findSettings).
         env.getExtensionPoint(searchProviderExtensionPoint).registerSearchProvider({
           settings: { pages: [telemetrySettingsPage] },
@@ -233,10 +227,9 @@ export default createBackendPlugin({
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
           createTelemetrySecretReferenceContributor({ db }),
-          pluginMetadata,
         );
 
-        telemetry = registerTelemetry({
+        const telemetry = registerTelemetry({
           rpc,
           rpcClient,
           db,
@@ -264,7 +257,7 @@ export default createBackendPlugin({
         // tracestream) run their final flush, so nothing arrives after it.
         // `quiesce` runs ahead of every `flush` hook regardless of dependency
         // order. Idempotent: the cleanup handler may fire as well.
-        const stopTelemetry = runOnce(() => telemetry?.stop() ?? Promise.resolve());
+        const stopTelemetry = runOnce(() => telemetry.stop());
         env.registerShutdownHook({
           name: "stop-telemetry-intake",
           phase: "quiesce",
@@ -276,6 +269,9 @@ export default createBackendPlugin({
         logger.debug(
           `Telemetry platform initialized (${sourceRegistry.list().length} source types, ${sinkRegistry.list().length} sinks at init)`,
         );
+        // afterPluginsReady converges pull schedules and runs the grant
+        // backfill once every plugin's source types / sinks are registered.
+        return { telemetry, inheritance };
       },
 
       // Once cross-plugin registration has settled: converge pull schedules and
@@ -287,16 +283,18 @@ export default createBackendPlugin({
         advisoryLock,
         internalSecrets,
         logger,
+        initResult,
       }) => {
+        const { telemetry, inheritance } = initResult;
         try {
-          await telemetry?.reconcileAll();
+          await telemetry.reconcileAll();
         } catch (error) {
           logger.warn(
             `telemetry: initial pull reconcile failed: ${String(error)}`,
           );
         }
         try {
-          await telemetry?.startListeners();
+          await telemetry.startListeners();
         } catch (error) {
           logger.warn(
             `telemetry: failed to start listeners: ${String(error)}`,

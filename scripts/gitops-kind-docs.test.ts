@@ -22,6 +22,12 @@ import { CoreHealthCheckRegistry } from "../core/backend/src/services/health-che
 import { CoreCollectorRegistry } from "../core/backend/src/services/collector-registry";
 import { HttpHealthCheckStrategy } from "../plugins/healthcheck-http-backend/src/strategy";
 import { RequestCollector } from "../plugins/healthcheck-http-backend/src/request-collector";
+import { pluginMetadata as healthcheckMetadata } from "../core/healthcheck-common/src";
+import { pluginMetadata as sloMetadata } from "../core/slo-common/src";
+import { pluginMetadata as satelliteMetadata } from "../core/satellite-common/src";
+import { pluginMetadata as dependencyMetadata } from "../core/dependency-common/src";
+import { pluginMetadata as anomalyMetadata } from "../core/anomaly-common/src";
+import type { PluginMetadata } from "../core/common/src";
 import { pluginMetadata as httpMetadata } from "../plugins/healthcheck-http-backend/src/plugin-metadata";
 
 /**
@@ -30,6 +36,24 @@ import { pluginMetadata as httpMetadata } from "../plugins/healthcheck-http-back
  * registry is assembled from each plugin's real kind builders with stubbed
  * services (nothing here reconciles anything).
  */
+type KindRegistry = ReturnType<typeof createEntityKindRegistry>;
+
+/** The handle the platform gives a plugin: every registration is credited to it. */
+function scopedTo({
+  registry,
+  plugin,
+}: {
+  registry: KindRegistry;
+  plugin: PluginMetadata;
+}): KindRegistry {
+  return {
+    ...registry,
+    registerKind: (definition) => registry.registerKind(definition, plugin),
+    registerKindExtension: (definition) =>
+      registry.registerKindExtension(definition, plugin),
+  };
+}
+
 function buildRegistry() {
   const kindRegistry = createEntityKindRegistry();
   const noop = async () => ({ entityId: "stub" });
@@ -76,7 +100,7 @@ function buildRegistry() {
     throw new Error("service is not available in the docs test");
   };
   registerHealthcheckGitOpsKinds({
-    kindRegistry,
+    kindRegistry: scopedTo({ registry: kindRegistry, plugin: healthcheckMetadata }),
     createService: unused,
     getHealthCheckRegistry: () => healthCheckRegistry as never,
     getCollectorRegistry: () => collectorRegistry as never,
@@ -85,10 +109,22 @@ function buildRegistry() {
     getCatalogClient: unused,
     getStatusCache: unused,
   } as never);
-  registerSloGitOpsKinds({ kindRegistry, getService: unused });
-  registerSatelliteGitOpsKinds({ kindRegistry, getService: unused });
-  registerDependencyGitOpsKinds({ kindRegistry, getService: unused });
-  registerAnomalyGitOpsKinds({ kindRegistry, getService: unused });
+  registerSloGitOpsKinds({
+    kindRegistry: scopedTo({ registry: kindRegistry, plugin: sloMetadata }),
+    getService: unused,
+  });
+  registerSatelliteGitOpsKinds({
+    kindRegistry: scopedTo({ registry: kindRegistry, plugin: satelliteMetadata }),
+    getService: unused,
+  });
+  registerDependencyGitOpsKinds({
+    kindRegistry: scopedTo({ registry: kindRegistry, plugin: dependencyMetadata }),
+    getService: unused,
+  });
+  registerAnomalyGitOpsKinds({
+    kindRegistry: scopedTo({ registry: kindRegistry, plugin: anomalyMetadata }),
+    getService: unused,
+  });
   return kindRegistry;
 }
 

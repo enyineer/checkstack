@@ -105,10 +105,6 @@ export default createBackendPlugin({
       registerWidgetSnapshotReader: (reader) => widgetReaders.register(reader),
     }));
 
-    // The `dashboard` view of triage's wall links. The provider is bound to
-    // the plugin's services at init (buffered registration cannot see them).
-    let wallView: TriageWallViewProvider | undefined;
-
     env.registerInit({
       schema,
       deps: {
@@ -131,22 +127,6 @@ export default createBackendPlugin({
         // Opt-in anonymous usage reporting: contribute bucketed sizes (see
         // usage-reporting-backend). Inert unless an admin opted in.
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
-        env.getExtensionPoint(triageWallViewExtensionPoint).registerWallView(
-          {
-            view: "dashboard",
-            authorizeCreate: (args) =>
-              wallView
-                ? wallView.authorizeCreate(args)
-                : Promise.resolve({
-                    ok: false as const,
-                    problems: ["Dashboards are still starting. Try again in a moment."],
-                  }),
-            read: (args) =>
-              wallView
-                ? wallView.read(args)
-                : Promise.resolve({ state: "unavailable" as const, revoke: false }),
-          },
-        );
 
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         aiToolExt.registerTool(
@@ -199,7 +179,7 @@ dashboardRegistration.linksChanged();
             logger.warn(`[dashboards] cache ${op} failed: ${String(error)}`),
         });
         const accessResolver = createSystemAccessResolver(rpcClient);
-        wallView = createDashboardWallView({
+        const wallView: TriageWallViewProvider = createDashboardWallView({
           getDashboard: ({ id }) => service.get({ id }),
           canViewDashboard: async ({ principal, dashboard }) => {
             const visible = await filterDashboardsForCaller({
@@ -244,6 +224,15 @@ dashboardRegistration.linksChanged();
               `[dashboards] wall snapshot reader ${dataSourceId} failed: ${String(error)}`,
             ),
         });
+        // The `dashboard` view of triage's wall links, bound to this
+        // plugin's services.
+        env
+          .getExtensionPoint(triageWallViewExtensionPoint)
+          .registerWallView({
+            view: "dashboard",
+            authorizeCreate: (args) => wallView.authorizeCreate(args),
+            read: (args) => wallView.read(args),
+          });
 
         // Lets the Teams admin UI render/search dashboard grants by title.
         dashboardRegistration.provide({

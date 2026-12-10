@@ -4,7 +4,6 @@ import { internalSecretsRef } from "@checkstack/secrets-backend";
 import {
   createRegistryTokenStore,
   migrateRegistryTokenToPlatform,
-  type RegistryTokenStore,
 } from "./registry-token";
 import {
   pluginMetadata,
@@ -14,8 +13,6 @@ import {
   scriptPackagesRoutes,
   scriptPackagesContract,
   SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL,
-  type AuditRunSummary,
-  type BlobGcSummary,
   scriptPackagesSettingsPage,
 } from "@checkstack/script-packages-common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
@@ -74,9 +71,10 @@ import {
 } from "@checkstack/sdk/editor-bundle";
 import * as schema from "./schema";
 
-// Module-scoped holders bridge register() -> init() -> afterPluginsReady().
-// They hold pod-local setup closures/handles, never queryable current state, so
-// they are scale-safe (mirrors healthcheck-backend's `storedEmitHook`).
+// Late-bound hook emitters. `emitHook` only exists from afterPluginsReady on,
+// while the installer / policy handler are wired earlier in init. Pod-local
+// closures, never queryable current state, so they are scale-safe (mirrors
+// healthcheck-backend's `storedEmitHook`).
 //
 // Set in `afterPluginsReady` (the only phase where `emitHook` exists) and
 // called by the installer (wired in `init`) after a successful install.
@@ -88,20 +86,6 @@ let storedEmitChanged: ((lockfileHash: string) => Promise<void>) | undefined;
 let storedEmitSandboxPolicyChanged:
   | ((policy: SandboxPolicy) => Promise<void>)
   | undefined;
-// Registry token store (internal secrets), set in `init`.
-let storedRegistryToken: RegistryTokenStore | undefined;
-// Blob-GC trigger built in `init` (wires stores + the installer lock). Reused
-// by the scheduled recurring job registered in `afterPluginsReady`.
-let storedTriggerBlobGc: (() => Promise<BlobGcSummary>) | undefined;
-// Installer trigger built in `init`; the startup reconcile uses it to
-// self-heal a stale manifest (blob hash mismatch) in `afterPluginsReady`.
-let storedTriggerInstall:
-  | (() => Promise<{ started: boolean; reason?: string }>)
-  | undefined;
-// Vulnerability-audit trigger built in `init` (wires the scanner, stores,
-// installer lock, and notification path). Reused by the scheduled recurring job
-// registered in `afterPluginsReady`.
-let storedTriggerAudit: (() => Promise<AuditRunSummary>) | undefined;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -148,7 +132,6 @@ export default createBackendPlugin({
         const registry = createRegistryConfigStore(database);
         const storage = createStorageConfigStore(database);
         const registryToken = createRegistryTokenStore({ internalSecrets });
-        storedRegistryToken = registryToken;
         const sizeCap = createSizeCapStore(database);
         const blobIndex = createBlobIndexStore(database);
         const lockfileHistory = createLockfileHistoryStore(database);
@@ -188,7 +171,6 @@ export default createBackendPlugin({
           recordRun: (r) => blobGcState.recordRun(r),
           logger,
         });
-        storedTriggerBlobGc = triggerBlobGc;
 
         // Vulnerability-audit trigger: shared by the admin `auditNow` RPC and
         // the scheduled recurring job. Holds the installer lock for the pass
@@ -271,7 +253,6 @@ export default createBackendPlugin({
           },
           logger,
         });
-        storedTriggerAudit = triggerAudit;
 
         // Build the install orchestration. The resolver + active blob store
         // are resolved lazily at install time so config/registry changes
@@ -339,7 +320,6 @@ export default createBackendPlugin({
         // while a migration is in flight via `isMigrationInFlight`; this
         // refuses while an install holds the lock). Returns immediately;
         // progress is polled via `getStorageMigrationState`.
-        storedTriggerInstall = triggerInstall;
         const triggerMigration = async ({ target }: { target: string }) => {
           const current = await storage.get();
           if (current.migrationStatus === "migrating") {
@@ -484,6 +464,7 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Script Packages Backend initialized.");
+        return { registryToken, triggerBlobGc, triggerInstall, triggerAudit };
       },
 
       afterPluginsReady: async ({
@@ -493,7 +474,10 @@ export default createBackendPlugin({
         emitHook,
         advisoryLock,
         queueManager,
+        initResult,
       }) => {
+        const { registryToken, triggerBlobGc, triggerInstall, triggerAudit } =
+          initResult;
         const storeRoot = resolveScriptPackagesDir();
         const installState = createInstallStateStore(database);
         const installerLock = createInstallerLock(advisoryLock);
@@ -505,7 +489,6 @@ export default createBackendPlugin({
         // internal secrets. No-op once migrated (column holds the marker)
         // or when no token is set. Never drops the legacy value until the
         // platform copy reads back identically.
-        const registryToken = storedRegistryToken;
         if (registryToken) {
           try {
             const registry = createRegistryConfigStore(database);
@@ -653,10 +636,7 @@ export default createBackendPlugin({
             },
             reconcile: reconcileFromState,
             reinstall: async () =>
-              (await storedTriggerInstall?.()) ?? {
-                started: false,
-                reason: "installer unavailable",
-              },
+              await triggerInstall(),
             logger,
           });
         } catch (error) {
@@ -671,7 +651,6 @@ export default createBackendPlugin({
         // advisory lock for the pass, so exactly one pod GCs at a time and it
         // is mutually exclusive with installs / migrations. Runs daily; the
         // grace window (default 24h) makes a once-a-day cadence safe.
-        const triggerBlobGc = storedTriggerBlobGc;
         if (triggerBlobGc) {
           try {
             const gcQueue = queueManager.getQueue<Record<string, never>>(
@@ -714,7 +693,6 @@ export default createBackendPlugin({
         // installer advisory lock for the pass, so exactly one pod audits at a
         // time and it is mutually exclusive with installs / migrations / GC.
         // Runs daily (an admin-configurable interval is a follow-up).
-        const triggerAudit = storedTriggerAudit;
         if (triggerAudit) {
           try {
             const auditQueue = queueManager.getQueue<Record<string, never>>(

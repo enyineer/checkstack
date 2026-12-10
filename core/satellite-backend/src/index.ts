@@ -94,10 +94,6 @@ export default createBackendPlugin({
     const checkBridge = new SatelliteCheckBridgeRegistryImpl();
     env.registerExtensionPoint(satelliteCheckBridgeExtensionPoint, () => checkBridge);
     // Created once in init; reused by the WS handler + heartbeat monitor.
-    let satelliteEntityHandle: EntityHandle<SatelliteConnectionState>;
-
-    // ─── GitOps Entity Kind Registration ─────────────────────────────
-    let gitopsService: SatelliteService | undefined;
 
     env.registerInit({
       schema,
@@ -153,21 +149,18 @@ export default createBackendPlugin({
           reason: "bookkeeping",
           note: "lastHeartbeatAt is the raw liveness timestamp; the satellite-connection entity's reactive status is computed from it on read.",
         });
-        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-        registerSatelliteGitOpsKinds({
-          kindRegistry,
-          getService: () => {
-            if (!gitopsService) throw new Error("SatelliteService not initialized");
-            return gitopsService;
-          },
-        });
-
         logger.debug("🛰️ Initializing Satellite Backend...");
 
         const service = new SatelliteService(
           database as SafeDatabase<typeof schema>,
         );
-        gitopsService = service;
+
+        // ─── GitOps Entity Kind Registration ─────────────────────────────
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+        registerSatelliteGitOpsKinds({
+          kindRegistry,
+          getService: () => service,
+        });
 
         // Declare the reactive `satellite-connection` entity once. PLUGIN-
         // BACKED, COMPUTE-ON-READ: `read` computes status from the durable
@@ -177,7 +170,8 @@ export default createBackendPlugin({
         // is the only typed path that drives connection-state changes (reactive
         // automation engine §4.2); it is reused by the WS handler + heartbeat
         // monitor wired in afterPluginsReady.
-        satelliteEntityHandle = entity.defineEntity({
+        const satelliteEntityHandle: EntityHandle<SatelliteConnectionState> =
+          entity.defineEntity({
           kind: SATELLITE_CONNECTION_ENTITY_KIND,
           state: satelliteConnectionStateSchema,
           read: createSatelliteConnectionRead(service),
@@ -209,8 +203,10 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Satellite Backend initialized.");
+        return { satelliteEntityHandle };
       },
       afterPluginsReady: async ({
+        initResult,
         database,
         queueManager,
         logger,
@@ -221,6 +217,7 @@ export default createBackendPlugin({
         onHook,
         emitHook,
       }) => {
+        const { satelliteEntityHandle } = initResult;
         const service = new SatelliteService(
           database as SafeDatabase<typeof schema>,
         );

@@ -68,6 +68,7 @@ function buildRegistry({ badDocs = false }: { badDocs?: boolean } = {}) {
         dependsOn: [],
       },
     },
+    pluginMetadata,
   );
   registry.registerKind(
     {
@@ -88,6 +89,7 @@ function buildRegistry({ badDocs = false }: { badDocs?: boolean } = {}) {
         ? { ...widgetDocs, minimalExample: widgetDocs.minimalExample.replace("size: 3", "size: 0") }
         : widgetDocs,
     },
+    pluginMetadata,
   );
   return registry;
 }

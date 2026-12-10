@@ -555,6 +555,102 @@ describe("PluginManager", () => {
 
       expect(initOrder).toEqual(["plugin-a", "plugin-b", "plugin-c"]);
     });
+
+    describe("one init phase", () => {
+      const router = {
+        route: mock(),
+        all: mock(),
+        newResponse: mock(),
+      } as never;
+
+      const registerCoreMocks = () => {
+        pluginManager.registerService(
+          coreServices.queueManager,
+          createMockQueueManager(),
+        );
+        pluginManager.registerService(coreServices.logger, createMockLogger());
+        pluginManager.registerService(
+          coreServices.database,
+          createMockDb() as never,
+        );
+      };
+
+      interface TestPoint {
+        add(item: string): void;
+      }
+      const testPoint = createExtensionPoint<TestPoint>("test.one-phase");
+
+      it("buffers extension use inside init until the owner is up, in any init order", async () => {
+        registerCoreMocks();
+        const received: Array<{ item: string; plugin: string }> = [];
+        const owner = createBackendPlugin({
+          metadata: { pluginId: "zz-owner" },
+          register(env) {
+            env.registerExtensionPoint(testPoint, ({ plugin }) => ({
+              add: (item) => received.push({ item, plugin: plugin.pluginId }),
+            }));
+            env.registerInit({ deps: {}, init: async () => {} });
+          },
+        });
+        const contributor = createBackendPlugin({
+          metadata: { pluginId: "aa-contributor" },
+          register(env) {
+            env.registerInit({
+              deps: {},
+              init: async () => {
+                env.getExtensionPoint(testPoint).add("from-init");
+              },
+            });
+          },
+        });
+
+        // The contributor sorts and inits first; its call lands on the owner.
+        await pluginManager.loadPlugins(router, [contributor, owner], {
+          skipDiscovery: true,
+        });
+
+        expect(received).toEqual([
+          { item: "from-init", plugin: "aa-contributor" },
+        ]);
+      });
+
+      it("hands the init return value to afterPluginsReady", async () => {
+        registerCoreMocks();
+        const seen: unknown[] = [];
+        const plugin = createBackendPlugin({
+          metadata: { pluginId: "init-result" },
+          register(env) {
+            env.registerInit({
+              deps: {},
+              init: async () => ({ answer: 42 }),
+              afterPluginsReady: async ({ initResult }) => {
+                seen.push(initResult.answer);
+              },
+            });
+          },
+        });
+
+        await pluginManager.loadPlugins(router, [plugin], {
+          skipDiscovery: true,
+        });
+
+        expect(seen).toEqual([42]);
+      });
+
+      it("rejects getExtensionPoint during register()", async () => {
+        registerCoreMocks();
+        const plugin = createBackendPlugin({
+          metadata: { pluginId: "early-getter" },
+          register(env) {
+            env.getExtensionPoint(testPoint);
+          },
+        });
+
+        await expect(
+          pluginManager.loadPlugins(router, [plugin], { skipDiscovery: true }),
+        ).rejects.toThrow(/register\(\) only declares/);
+      });
+    });
   });
 
   describe("registerCoreCapabilities", () => {

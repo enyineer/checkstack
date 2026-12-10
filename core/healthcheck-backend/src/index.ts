@@ -255,7 +255,6 @@ export default createBackendPlugin({
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
           createHealthCheckSecretReferenceContributor({ db: typedDb }),
-          pluginMetadata,
         );
 
         // Every broadcast of a status transition or a config/assignment change

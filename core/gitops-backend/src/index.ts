@@ -80,14 +80,14 @@ export default createBackendPlugin({
 
     // Register the Entity Kind Extension Point
     // Other plugins call this to register their entity kinds and extensions
-    env.registerExtensionPoint(entityKindExtensionPoint, () => ({
+    env.registerExtensionPoint(entityKindExtensionPoint, ({ plugin }) => ({
       registerKind<TSpec>(definition: EntityKindDefinition<TSpec>) {
-        kindRegistry.registerKind(definition);
+        kindRegistry.registerKind(definition, plugin);
       },
       registerKindExtension<TExtensionSpec>(
         definition: EntityKindExtensionDefinition<TExtensionSpec>,
       ) {
-        kindRegistry.registerKindExtension(definition);
+        kindRegistry.registerKindExtension(definition, plugin);
       },
       registerSpecSchemaDocumentation(params) {
         kindRegistry.registerSpecSchemaDocumentation(params);
@@ -131,7 +131,6 @@ export default createBackendPlugin({
           .getExtensionPoint(secretReferenceExtensionPoint)
           .contribute(
             createGitOpsSecretReferenceContributor({ getDb: () => db }),
-            pluginMetadata,
           );
 
         const router = createGitOpsRouter({

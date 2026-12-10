@@ -72,12 +72,6 @@ export default createBackendPlugin({
       inherits: { parent: catalogSystemResource.type, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(tracestreamCapabilities));
-    // Bridges init() -> afterPluginsReady(): a deleted catalog system takes its
-    // stream links with it (a stream must not keep inheriting through a system
-    // that no longer exists). Set once the API is registered.
-    let removeSystemLinks:
-      | ((args: { systemId: string }) => Promise<number>)
-      | null = null;
     env.registerInit({
       schema,
       deps: {
@@ -233,7 +227,7 @@ export default createBackendPlugin({
           }),
         );
 
-        ({ removeSystemLinks } = registerApi({
+        const { removeSystemLinks } = registerApi({
           db,
           storage,
           rpc,
@@ -244,7 +238,7 @@ export default createBackendPlugin({
           eventBus,
           logger,
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
-        }));
+        });
 
         const maintenance = registerMaintenance({
           queueManager,
@@ -257,9 +251,11 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Tracestream backend init complete.");
+        return { removeSystemLinks };
       },
 
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+        const { removeSystemLinks } = initResult;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
         const db = database as SafeDatabase<typeof schema>;
@@ -269,7 +265,7 @@ export default createBackendPlugin({
           kind: CATALOG_SYSTEM_ENTITY_KIND,
           handler: async (change) => {
             if (change.next !== null) return; // tombstones only
-            const removed = await removeSystemLinks?.({ systemId: change.id });
+            const removed = await removeSystemLinks({ systemId: change.id });
             if (removed) {
               logger.debug(
                 `tracestream: removed ${removed} stream link(s) of deleted system ${change.id}`,

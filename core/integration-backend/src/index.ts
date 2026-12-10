@@ -67,12 +67,6 @@ export const integrationProviderExtensionPoint =
 // Plugin Definition
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-// Set in `init`, called by `afterPluginsReady` for the credential migration.
-// Module-scoped holder bridges init() -> afterPluginsReady() (mirrors
-// healthcheck-backend's `storedEmitHook`). Pod-local setup closure, not
-// queryable current state, so it is scale-safe.
-let runCredentialMigration: (() => Promise<void>) | undefined;
-
 export default createBackendPlugin({
   metadata: pluginMetadata,
 
@@ -117,10 +111,6 @@ export default createBackendPlugin({
           credentials: { secretResolver, internalSecrets },
         });
         env.registerService(connectionStoreRef, connectionStore);
-        // Stash the migration for afterPluginsReady (all providers + their
-        // connectionSchemas are registered only by then).
-        runCredentialMigration = () =>
-          connectionStore.runCredentialMigration();
 
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).contribute(
@@ -128,7 +118,6 @@ export default createBackendPlugin({
             listRawConnectionConfigs: () =>
               connectionStore.listRawConnectionConfigs(),
           }),
-          pluginMetadata,
         );
 
         const router = createIntegrationRouter({
@@ -157,14 +146,20 @@ export default createBackendPlugin({
         logger.debug(
           `📡 Integration Backend init complete with ${providerRegistry.getProviders().length} providers`,
         );
+
+        // Handed to afterPluginsReady: all providers + their connectionSchemas
+        // are registered only by then.
+        return {
+          runCredentialMigration: () => connectionStore.runCredentialMigration(),
+        };
       },
 
       // Consolidate legacy inline connection credentials onto the secrets
       // platform once every provider (and its connectionSchema) is
       // registered. Idempotent + parity-verified + reversible (backup).
-      afterPluginsReady: async ({ logger }) => {
+      afterPluginsReady: async ({ logger, initResult }) => {
         try {
-          await runCredentialMigration?.();
+          await initResult.runCredentialMigration();
         } catch (error) {
           logger.error(
             `Connection credential migration failed: ${String(error)}`,

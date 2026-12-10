@@ -92,8 +92,6 @@ export default createBackendPlugin({
     let onSourceChanged:
       | ((args: { sourceId: string; systemIds?: string[] }) => void)
       | undefined;
-    // Set in init, used by afterPluginsReady (system deletion cleanup).
-    let forgetSystem: ((args: { systemId: string }) => Promise<void>) | undefined;
 
     env.registerExtensionPoint(triageIssuesExtensionPoint, ({ plugin }) => ({
       contribute: (source) => {
@@ -187,7 +185,8 @@ export default createBackendPlugin({
           void service.notifyChanged(args);
         };
 
-        forgetSystem = (args) => service.forgetSystem(args);
+        const forgetSystem = (args: { systemId: string }) =>
+          service.forgetSystem(args);
 
         const probes = createWallLinkProbeStore({ db });
         const authClient = rpcClient.forPlugin(AuthApi);
@@ -258,8 +257,10 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Triage backend initialized");
+        return { forgetSystem };
       },
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+        const { forgetSystem } = initResult;
         const typedDb = database as SafeDatabase<typeof schema>;
         const store = createTriageAckStore({ db: typedDb });
         const wallLinks = createWallLinkStore({ db: typedDb });
@@ -283,7 +284,7 @@ export default createBackendPlugin({
         // it. The catalog (the directory's owner) delivers the deletion once
         // per cluster; triage imports no catalog package.
         registry.directory?.onSystemDeleted?.(async ({ systemId }) => {
-          await forgetSystem?.({ systemId });
+          await forgetSystem({ systemId });
           logger.debug(
             `[triage] removed acknowledgement and snoozes of deleted system ${systemId}`,
           );

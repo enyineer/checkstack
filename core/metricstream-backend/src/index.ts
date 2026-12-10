@@ -86,24 +86,6 @@ export default createBackendPlugin({
     });
     env.registerCapabilities(Object.values(metricstreamCapabilities));
 
-    // Bridges init() -> afterPluginsReady(): maintenance scheduling waits until
-    // every plugin's router is registered - the retention pass resolves
-    // healthcheck-referenced metric names over cross-plugin RPC, and an overdue
-    // job firing mid-boot would 404 and skip its sweep.
-    let startMaintenance: (() => void) | null = null;
-
-    // Bridges init() -> afterPluginsReady(): the migrated-scrape-bearer re-key
-    // re-stores secrets through telemetry's PUBLIC update RPC, which is only
-    // routable once every plugin's router is registered.
-    let runScrapeBearerRekey: (() => Promise<void>) | null = null;
-
-    // Bridges init() -> afterPluginsReady(): a deleted catalog system takes its
-    // stream links with it (a stream must not keep inheriting through a system
-    // that no longer exists). Set once the API is registered.
-    let removeSystemLinks:
-      | ((args: { systemId: string }) => Promise<number>)
-      | null = null;
-
     env.registerInit({
       schema,
       deps: {
@@ -265,7 +247,7 @@ export default createBackendPlugin({
         // One-shot: re-key any MIGRATED scrape-target bearer (a metricstream
         // inline-secret marker) into telemetry's own secret store. Deferred to
         // afterPluginsReady since it re-stores via telemetry's update RPC.
-        runScrapeBearerRekey = async () => {
+        const runScrapeBearerRekey = async () => {
           if (!rpcClient) {
             logger.warn(
               "metricstream: rpcClient unavailable; skipping migrated scrape-bearer re-key",
@@ -361,7 +343,7 @@ export default createBackendPlugin({
         // pass); the cleanup hook is registered immediately with a late-bound
         // handle so shutdown always works.
         let maintenance: ReturnType<typeof registerMaintenance> | null = null;
-        startMaintenance = () => {
+        const startMaintenance = () => {
           maintenance = registerMaintenance({
             queueManager,
             db,
@@ -377,7 +359,7 @@ export default createBackendPlugin({
           await maintenance?.stop();
         });
 
-        ({ removeSystemLinks } = registerApi({
+        const { removeSystemLinks } = registerApi({
           rpc,
           db,
           storage,
@@ -388,15 +370,18 @@ export default createBackendPlugin({
           // Caller-scoped system-links readability gate re-enters the router over
           // the internal URL (same convention as status-page's publish gate).
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
-        }));
+        });
 
 
 
 
         logger.debug("✅ Metricstream backend init complete.");
+        return { removeSystemLinks, startMaintenance, runScrapeBearerRekey };
       },
 
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+        const { removeSystemLinks, startMaintenance, runScrapeBearerRekey } =
+          initResult;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
 
         const db = database as SafeDatabase<typeof schema>;
@@ -420,7 +405,7 @@ export default createBackendPlugin({
           kind: CATALOG_SYSTEM_ENTITY_KIND,
           handler: async (change) => {
             if (change.next !== null) return; // tombstones only
-            const removed = await removeSystemLinks?.({ systemId: change.id });
+            const removed = await removeSystemLinks({ systemId: change.id });
             if (removed) {
               logger.debug(
                 `metricstream: removed ${removed} stream link(s) of deleted system ${change.id}`,
@@ -435,8 +420,8 @@ export default createBackendPlugin({
         // Phase 3: cross-plugin RPC is now routable; start the recurring
         // rollup/retention/silence jobs, then re-key any migrated scrape bearers
         // (both need the router up).
-        startMaintenance?.();
-        await runScrapeBearerRekey?.();
+        startMaintenance();
+        await runScrapeBearerRekey();
       },
     });
   },

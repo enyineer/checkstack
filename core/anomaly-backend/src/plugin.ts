@@ -22,7 +22,7 @@ import { CatalogApi, SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common
 import { NotificationApi } from "@checkstack/notification-common";
 import { AnomalyService } from "./service";
 import { createRouter } from "./router";
-import { createAnomalyRouterCache, type AnomalyRouterCache } from "./router-cache";
+import { createAnomalyRouterCache} from "./router-cache";
 import {
   anomalyContract,
   anomalyCapabilities,
@@ -77,13 +77,6 @@ export const plugin = createBackendPlugin({
     // owner of catalogSystemTarget / catalogGroupTarget) before its
     // own init + afterPluginsReady runs.
 
-    let routerCache: AnomalyRouterCache | undefined;
-
-    // ─── GitOps Entity Kind Registration ─────────────────────────────
-    // Mutable ref populated during init(); the reconciler closure pulls
-    // the service via the lazy accessor at sync time.
-    let gitopsService: AnomalyService | undefined;
-
     env.registerInit({
       schema,
       deps: {
@@ -104,16 +97,6 @@ export const plugin = createBackendPlugin({
         for (const section of buildAnomalyGuidance()) {
           aiGuidance.contribute(section);
         }
-
-        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-        registerAnomalyGitOpsKinds({
-          kindRegistry,
-          getService: () => {
-            if (!gitopsService)
-              throw new Error("AnomalyService not initialized");
-            return gitopsService;
-          },
-        });
 
         // Declare the notification subscription specs this plugin owns (the
         // platform persists them once every target is registered).
@@ -136,7 +119,6 @@ export const plugin = createBackendPlugin({
         // cached anomaly lists on every row write, the same way the inline
         // spike detector does.
         const cacheForRouter = createAnomalyRouterCache({ cacheManager, logger });
-        routerCache = cacheForRouter;
 
         await setupBaselineAnalyzerJob({
           db: typedDb,
@@ -152,7 +134,13 @@ export const plugin = createBackendPlugin({
         });
 
         const service = new AnomalyService(typedDb);
-        gitopsService = service;
+
+        // ─── GitOps Entity Kind Registration ─────────────────────────────
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+        registerAnomalyGitOpsKinds({
+          kindRegistry,
+          getService: () => service,
+        });
 
         // Contribute active anomalies to triage (Home + the AI
         // `system.issues` tool), read globally from shared Postgres. Triage
@@ -189,8 +177,10 @@ export const plugin = createBackendPlugin({
         rpc.registerRouter(router, anomalyContract);
 
         logger.debug("Anomaly Detection Backend initialized.");
+        return { routerCache: cacheForRouter };
       },
-      afterPluginsReady: async ({ onHook, db, logger, cacheManager, rpcClient, collectorRegistry, signalService: rawSignalService }) => {
+      afterPluginsReady: async ({ onHook, db, logger, cacheManager, rpcClient, collectorRegistry, signalService: rawSignalService, initResult }) => {
+        const { routerCache } = initResult;
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
 
         const signalService = notifyingSignals(rawSignalService);
