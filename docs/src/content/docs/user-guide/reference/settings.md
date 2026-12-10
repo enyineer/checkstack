@@ -17,17 +17,18 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 
 | Page | Address | What it controls |
 | --- | --- | --- |
-| Profile | `/settings/profile` | Your name, email and password, sessions and connected apps |
+| Profile | `/settings/profile` | Your name, email and password, sessions and connected apps, how to connect an AI agent, and the teams you belong to |
+| Notifications | `/settings/notifications` | Your delivery channels, delivery schedule, linked chat accounts and what you are subscribed to |
+| Appearance | `/settings/appearance` | Theme (light, dark, system), density, time zone, Reduce motion, and restoring dismissed tips |
 | API tokens | `/settings/api-tokens` | [Personal access tokens](/checkstack/user-guide/reference/personal-access-tokens/) that act as you |
-| Notifications | `/settings/notifications` | Your delivery channels and what you are subscribed to |
-| Appearance | `/settings/appearance` | Theme (light, dark, system), density, time zone, reduced motion, and resetting dismissed tips |
+| Developer tools | `/settings/developer` | The REST API reference and the GitOps kind registry |
 
 ## Organization
 
 | Page | Address | What it controls |
 | --- | --- | --- |
-| Teams and access | `/settings/access` | Teams, users, roles and API keys (External applications) |
-| Sign-in | `/settings/sign-in` | Sign-in strategies, self-registration and the MCP server |
+| Teams and access | `/settings/access` | Teams, users, roles, guest access, applications (API keys) and an access checker |
+| Sign-in | `/settings/sign-in` | Sign-in strategies, registration and the MCP server |
 | Announcements | `/settings/announcements` | Banners shown to every signed-in user |
 | Secrets | `/settings/secrets` | Every secret with its owner, last rotation and where it is used, filter chips with counts, and a one-line storage status with a Change storage drawer |
 | Integrations | `/settings/integrations` | Connections to Jira, Slack, webhooks and other providers |
@@ -45,13 +46,14 @@ On **Secrets**, the **Used by** column names the health checks, automations, int
 
 | Page | Address | What it controls |
 | --- | --- | --- |
+| Queue and cache | `/settings/queue-and-cache` | Job queue and shared cache backends with their live state |
 | Plugins | `/settings/plugins` | Installed plugins, installing new ones and the plugin event log |
 | Satellites | `/settings/satellites` | Remote agents that run health checks from other networks |
 | Script packages | `/settings/script-packages` | npm packages scripts may import, and the script sandbox policy |
-| Queue and cache | `/settings/queue-and-cache` | Job queue and shared cache backends with their live state |
-| Developer tools | `/settings/developer` | The REST API reference and the GitOps kind registry |
 | Findability | `/settings/findability` | Opt-in, aggregate findability telemetry and its report (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)) |
-| About | `/settings/about` | Version and build information (linked from the bottom of the Settings navigation) |
+| Usage reporting | `/settings/usage-reporting` | What anonymous usage data this instance shares, and a preview of the next report (see [Usage reporting](/checkstack/user-guide/reference/usage-reporting/)) |
+
+**About Checkstack** (`/settings/about`) shows the release and core versions and every loaded plugin. Open it from the link under the settings navigation or from **About** in the account menu.
 
 ## Old addresses
 

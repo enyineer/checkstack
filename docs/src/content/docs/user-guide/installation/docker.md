@@ -10,7 +10,7 @@ This guide walks you through deploying Checkstack using Docker.
 - Docker installed and running
 - PostgreSQL database (or use a managed service like Supabase, Neon, etc.)
 
-## Required Environment Variables
+## Required environment variables
 
 Checkstack requires four environment variables to run:
 
@@ -21,7 +21,7 @@ Checkstack requires four environment variables to run:
 | `BETTER_AUTH_SECRET` | Signs session cookies and OAuth states | Minimum 32 characters |
 | `BASE_URL` | Exact URL used to access Checkstack in the browser | e.g. `http://192.168.1.123:3000` or `https://status.example.com` |
 
-## Generating Secrets
+## Generating secrets
 
 ### ENCRYPTION_MASTER_KEY
 
@@ -49,7 +49,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 openssl rand -base64 32
 ```
 
-## Quick Start
+## Quick start
 
 ```bash
 # Pull the latest image
@@ -66,7 +66,7 @@ docker run -d \
   ghcr.io/enyineer/checkstack:latest
 ```
 
-## Docker Compose (Recommended)
+## Docker Compose (recommended)
 
 The Checkstack repository includes a ready-to-use `docker-compose.yml` in the project root that runs both Checkstack and PostgreSQL:
 
@@ -89,7 +89,7 @@ EOF
 docker compose up -d
 ```
 
-### Updating the Checkstack Image
+### Updating the Checkstack image
 
 To update to a newer version:
 
@@ -107,7 +107,7 @@ docker compose up -d
 > image: ghcr.io/enyineer/checkstack:<version>
 > ```
 
-## Quick Start (Single Container)
+## Quick start (single container)
 
 If you already have a PostgreSQL database, you can run Checkstack as a single container:
 
@@ -122,7 +122,7 @@ docker run -d \
   ghcr.io/enyineer/checkstack:latest
 ```
 
-## Optional Environment Variables
+## Optional environment variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -137,7 +137,7 @@ docker run -d \
 >
 > Upon opening the page eg. at `http://localhost:3000` you'll be greeted with a signup form.
 
-## Health Check
+## Health check
 
 Verify Checkstack is running:
 
@@ -189,7 +189,7 @@ docker compose up -d --force-recreate
 - Ensure PostgreSQL is running and accepting connections
 - Check firewall rules allow connections between containers
 
-## Next Steps
+## Next steps
 
 - [Configure authentication strategies](/checkstack/user-guide/reference/authentication-strategies/)
 - [Set up notification channels](/checkstack/developer-guide/backend/notifications/strategies/)

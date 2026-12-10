@@ -26,7 +26,7 @@ The link is valid for 15 minutes. Linked accounts are listed under **Linked chat
 
 ## Administrator setup
 
-Open **Settings > Notification routing**, choose the channel and fill in the extra fields. All of them are optional: without them the channel still delivers messages, only without buttons.
+Open **Settings > Organization > Notification routing**, choose the channel and fill in the extra fields. All of them are optional: without them the channel still delivers messages, only without buttons.
 
 ### Slack
 

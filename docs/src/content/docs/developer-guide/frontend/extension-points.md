@@ -787,8 +787,9 @@ export const myPlugin = createFrontendPlugin({
 > [!NOTE]
 > Primary **navigation** is NOT a user-menu extension. The account menu is
 > account-only (profile, preferences, help, sign out); to add a page to the left sidebar, give
-> its route `nav` metadata - see
-> [Frontend Routing](/checkstack/developer-guide/frontend/routing/#sidebar-navigation).
+> its route an `ia` placement (the sidebar node and label) and `nav` presentation (icon and
+> visibility) - see
+> [Frontend routing](/checkstack/developer-guide/frontend/routing/#sidebar-navigation).
 
 **To a plugin-defined slot:**
 ```typescript
@@ -854,7 +855,7 @@ export const MySystemAction: React.FC<Props> = ({ systemId, systemName }) => {
 Every extension provides exactly one of `component` or `load`:
 
 - `component` (eager) - bundled with the plugin and registered at load. Use for
-  LIGHT, always-rendered contributions (navbar items, user-menu links, status
+  LIGHT, always-rendered contributions (top bar items, user-menu links, status
   badges) where code-splitting would only add a load flash.
 - `load` (lazy) - a `() => import(...).then((m) => ({ default: m.X }))` thunk.
   The framework renders it through `React.lazy` inside a Suspense boundary and a

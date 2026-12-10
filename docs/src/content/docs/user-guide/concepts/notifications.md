@@ -9,7 +9,7 @@ Notifications are how Checkstack tells humans that something changed. Every stat
 
 Checkstack delivers every notification in up to two places:
 
-1. **In-app.** A bell icon in the navigation bar shows unread notifications. Each notification has a title, a body (supports Markdown), an importance level (`info`, `warning`, `critical`), an optional primary action button, and a list of "subjects" (chips that link back to the affected entities).
+1. **In-app.** A bell icon in the top bar shows unread notifications. Each notification has a title, a body (supports Markdown), an importance level (`info`, `warning`, `critical`), an optional primary action button, and a list of "subjects" (chips that link back to the affected entities).
 2. **External strategies.** If the recipient has configured an external delivery channel (Slack DM, Discord, email, Telegram, Pushover, ...), the notification is also shipped there. Each external delivery is logged so admins can see whether it succeeded.
 
 In-app is always on. External delivery is opt-in per user, per strategy.
@@ -92,7 +92,7 @@ Messages never ping @everyone or @channel from user-written text, and links are 
 web addresses. Very long messages are shortened to fit each service's limit, keeping the
 title, facts and link.
 
-Each user configures the strategies they want to receive via, under their notification preferences. Authentication details (Slack OAuth tokens, SMTP passwords, ...) are encrypted at rest. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
+Admins turn channels on under **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`). Each user then links the channels they want to receive on under **Settings > Personal > Notifications**. Authentication details (Slack OAuth tokens, SMTP passwords, ...) are encrypted at rest. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
 
 External delivery is per-attempt. Each `send()` call writes a row to a delivery attempt log with success/failure status, duration, and an error message if the send failed. Admins can audit failures from the UI to spot a misconfigured webhook or a dead channel.
 
@@ -155,8 +155,9 @@ Silencing checks happen before subscriber resolution; if a system is silenced, t
 | **Bell icon** (top bar) | Read in-app notifications, dismiss, jump to subjects. Updates about the same thing are grouped into one thread with a `+N updates` toggle; the count shows the unread number. |
 | **Settings > Personal > Notifications** (`/settings/notifications`, or **Notification preferences** in the account menu) | Link your delivery channels (Slack, email, ...) and manage what you are subscribed to. |
 | **Settings > Personal > Notifications > Subscriptions** (`/settings/notifications/subscriptions`) | Subscribe to systems, groups, and event families. |
-| **Systems page, Grouped view -> bell** | Subscribe directly from the Systems page (`/systems?view=grouped`): a bell on each group header covers every system in the group, and a bell on each system row subscribes to that one system (showing when it is already inherited from a group). |
-| **System page -> Settings tab -> Notifications** | Subscribe to all notification families for one system in one click. |
+| **Systems page, Grouped view > bell** | Subscribe directly from the Systems page (`/systems?view=grouped`): a bell on each group header covers every system in the group, and a bell on each system row subscribes to that one system (showing when it is already inherited from a group). |
+| **System page > Settings tab > Notifications** | Subscribe to all notification families for one system in one click. |
+| **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`) | Admin setup of which external channels are available, plus the **Retention** section. |
 | **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) | Admin view of every external delivery attempt. |
 
 ## Where to go next

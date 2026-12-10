@@ -10,13 +10,9 @@ plugin frontend ends up reinventing. Reach for these before rolling
 your own - they encode the project's accessibility, performance, and
 copy conventions in one place.
 
-The current page sweeps that retrofit existing screens onto these
-primitives are tracked in Phases 5 - 7 of the v1 polishing plan.
-
-> [!NOTE]
-> Every helper on this page is additive - adopting them is opt-in and
-> doesn't change the rendering of any existing screen. The page sweeps
-> in Phases 5 - 7 will migrate consumers one plugin at a time.
+All of them are token-driven (opaque surfaces, status tokens, no
+gradients or blur), so a screen built from them already follows the
+Porcelain look.
 
 ## `ListEmptyState`
 
@@ -65,10 +61,10 @@ if (error) {
 
 ## `Skeleton`
 
-Pulsing placeholder block for loading states. Honours
-`usePerformance().isLowPower`: when reduce motion is on (the user's
-preference or the OS setting) the pulse animation is dropped and a static
-`bg-muted` block is rendered.
+Pulsing placeholder block for loading states (a `bg-surface-inset` block).
+Honours `usePerformance().isLowPower`: when reduce motion is on (the user's
+preference or the OS setting) the pulse animation is dropped and the block is
+static.
 
 ```tsx
 import { Skeleton } from "@checkstack/ui";
@@ -197,7 +193,7 @@ Notes:
 
 ## Respecting reduce motion
 
-Decorative motion and blur effects should drop to a static state when
+Decorative motion should drop to a static state when
 `usePerformance().isLowPower` is true. Use the hook directly with an
 inline ternary (or `cn` for cleaner composition) - there is no helper
 hook, the flag is the API.
@@ -215,14 +211,14 @@ const { isLowPower } = usePerformance();
 // `cn` form — preferred when there are several class fragments
 <div
   className={cn(
-    "rounded-lg border bg-card shadow-sm",
+    "rounded-lg border bg-card",
     !isLowPower && "transition-all duration-200",
   )}
 />;
 ```
 
 Apply this to: `animate-*` (except `Skeleton`'s own pulse, which is
-already gated), `backdrop-blur-*`, `hover:scale-*`, decorative
+already gated), `hover:scale-*`, decorative
 `transition-all` / `transition-transform` / `transition-opacity` /
 `transition-shadow`, and entry animations like `animate-in fade-in`.
 
@@ -237,16 +233,10 @@ Don't wrap:
   reduce-motion mode. If you see raw `animate-pulse` on loading placeholders
   it's a candidate for migration to `Skeleton`, not for gating.
 
-For `backdrop-blur`, swap to a solid background when low-power:
-
-```tsx
-<div
-  className={cn(
-    "border border-border rounded-lg p-3 shadow-lg",
-    isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm",
-  )}
-/>;
-```
+Porcelain has no backdrop blur, glow or gradient to fall back from: overlay
+scrims are a plain `bg-ink/40` and surfaces are opaque. Do not add a blurred
+panel and a "low-power" solid variant; use the solid surface everywhere (see the
+[theming rules](/checkstack/developer-guide/frontend/theming/#visual-rules)).
 
 ## Toast voice convention
 

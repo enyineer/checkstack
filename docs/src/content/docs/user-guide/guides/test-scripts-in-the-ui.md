@@ -10,7 +10,7 @@ This walkthrough tests an automation action; health-check collectors work the sa
 ## Run a script against a sample context
 
 1. Open an automation and add (or edit) a **Run script (TypeScript)** or **Run shell script** action.
-2. Write your script in the editor. Below it, the **Test script** panel shows an editable **Sample context** auto-seeded from the action's context shape.
+2. Write your script in the editor. Below it, the **Test script** panel shows an editable sample context (JSON) auto-seeded from the action's context shape.
 3. Edit the sample JSON if you want different inputs, then click **Run**.
 4. The result expands below: success or failure, return value, stdout / stderr, exit code (for shell), and how long it took.
 
@@ -62,7 +62,7 @@ reading `undefined` at run time.
 
 ## Map secrets to environment variables
 
-A **Run Script** / **Run shell script** action can expose secrets to the script as environment variables through its **secret → env mapping**. Each row maps an environment-variable name to a secret. The secret field is a **searchable dropdown**: start typing to filter the secret names from your backend, then pick one with the mouse or arrow keys plus Enter. You can also free-type a name that does not exist yet (a secret you plan to create later) - it still saves. Checkstack stores each entry as a `${{ secrets.NAME }}` template behind the scenes, so you only ever deal with the bare name in the editor. You can also author the mapping by name in YAML (`secretEnv: { API_TOKEN: jira_token }`).
+A **Run script (TypeScript)** / **Run shell script** action can expose secrets to the script as environment variables through its **secret → env mapping**. Each row maps an environment-variable name to a secret. The secret field is a **searchable dropdown**: start typing to filter the secret names from your backend, then pick one with the mouse or arrow keys plus Enter. You can also free-type a name that does not exist yet (a secret you plan to create later) - it still saves. Checkstack stores each entry as a `${{ secrets.NAME }}` template behind the scenes, so you only ever deal with the bare name in the editor. You can also author the mapping by name in YAML (`secretEnv: { API_TOKEN: jira_token }`).
 
 > [!NOTE]
 > If a row references a secret name that your backend does not currently have, the row shows a non-blocking warning ("No secret named X - it may have been deleted or renamed"). This is a hint, not a block: the secret might be created later, or the list might be momentarily stale, so the action still saves.
@@ -79,7 +79,7 @@ export default async function () {
 When you test a script that has a mapping, the test panel **never** resolves your real secret values. Instead:
 
 1. By default, each mapped env var is injected as a named placeholder - `process.env.API_TOKEN === "__SECRET_jira_token__"` - so your script's code paths that read the variable still run.
-2. For a more realistic run, fill in a **Secret test override** for any referenced secret. The panel shows one optional input per distinct secret name. Whatever you type is a test value only: it is masked out of the captured output and is never sent as, or compared against, your real secret.
+2. For a more realistic run, fill in a **Secret test overrides** value for any referenced secret. The panel shows one optional input per distinct secret name. Whatever you type is a test value only: it is masked out of the captured output and is never sent as, or compared against, your real secret.
 
 ```ts
 export default async function () {
@@ -92,7 +92,7 @@ export default async function () {
 
 For automation scripts you can seed the sample from an actual run instead of editing JSON by hand:
 
-1. In the **Sample context** header, open the **Load from run** dropdown.
+1. In the sample context header, open the **Load from run** dropdown.
 2. Pick a recent run. Its trigger payload and artifacts populate the sample context.
 3. Click **Run** to replay your script against that run's data.
 

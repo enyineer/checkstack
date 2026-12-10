@@ -42,7 +42,7 @@ While init is in flight, the response is `{ "ready": false, "reason":
 If init failed permanently (the process is about to exit), it returns
 `{ "ready": false, "error": "<message>" }`.
 
-## Plugin-Contributed Probes
+## Plugin-contributed probes
 
 Plugins register readiness probes via the
 `coreServices.readinessRegistry` service. Probes registered during
@@ -127,7 +127,7 @@ spec:
           value: "35000"
 ```
 
-## Init Lifecycle
+## Init lifecycle
 
 The backend starts answering `/.checkstack/health` and `/.checkstack/ready` immediately at
 process start, but holds all other requests until plugin init is

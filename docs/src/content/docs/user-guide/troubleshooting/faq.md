@@ -60,16 +60,16 @@ Start the container with the same `ENCRYPTION_MASTER_KEY` and `BETTER_AUTH_SECRE
 
 ## What happens to my data if I uninstall a plugin?
 
-By default, **nothing destructive**. The uninstall preview screen shows two opt-in toggles:
+By default, **nothing destructive**. The uninstall dialog shows two opt-in checkboxes:
 
-- **Delete schema** - drops the plugin's Postgres schema (`plugin_<id>`) and all its tables. Off by default.
-- **Delete configs** - removes the plugin's rows from `plugin_configs`. Off by default.
+- **Drop Postgres schema(s)** - drops the plugin's Postgres schema (`plugin_<id>`) and all its tables. Off by default.
+- **Delete plugin configurations** - removes the plugin's rows from `plugin_configs`. Off by default.
 
 If you leave both off, you can re-install the same plugin later and pick up where you left off.
 
-If you tick "Delete schema", the data is gone (`DROP SCHEMA ... CASCADE`). Take a Postgres backup first.
+If you tick **Drop Postgres schema(s)**, the data is gone (`DROP SCHEMA ... CASCADE`). Take a Postgres backup first.
 
-Plugins that other installed plugins depend on cannot be uninstalled in isolation. The preview screen shows dependents and asks you whether to cascade the uninstall. See [Plugin troubleshooting](/checkstack/user-guide/troubleshooting/plugins/#uninstall-behaviour).
+Plugins that other installed plugins depend on cannot be uninstalled in isolation. The uninstall dialog lists dependents and asks you whether to cascade the uninstall. See [Plugin troubleshooting](/checkstack/user-guide/troubleshooting/plugins/#uninstall-behaviour).
 
 ## Where are my secrets stored?
 
@@ -92,7 +92,7 @@ For a forgotten admin password where you're the only admin: if you have the cred
 1. Open **Settings > Organization > Teams and access > Users** (`/settings/access/users`).
 2. Find the user and use the **Delete user** action. Deleting removes their access rules everywhere and invalidates their sessions.
 
-If you only want to lock them out temporarily without losing their team memberships, remove them from every team they belong to (in the Teams tab). They keep the row but lose all access.
+If you only want to lock them out temporarily without losing their team memberships, remove them from every team they belong to (**Settings > Organization > Teams and access > Teams**). They keep the row but lose all access.
 
 Either way, rotate `BETTER_AUTH_SECRET` if you suspect their session cookie was lifted - rotating the secret invalidates every cookie in flight, not just theirs.
 
@@ -114,7 +114,7 @@ The platform itself does not phone home. The only outbound calls are made by:
 - **Integration connections** - when an automation action calls out (Jira, Teams, Webex, webhooks, ...).
 - **Notification plugins** - when a notification fires.
 
-Everything else is purely internal. You can run a fully offline install by pre-loading plugin tarballs via the **Tarball upload** tab in the Plugin Manager.
+Everything else is purely internal. You can run a fully offline install by pre-loading plugin tarballs via the **Tarball upload** tab of **Settings > Platform > Plugins > Install plugin**.
 
 ## Do I need TLS in front of Checkstack?
 

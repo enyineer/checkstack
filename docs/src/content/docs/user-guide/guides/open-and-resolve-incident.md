@@ -29,7 +29,7 @@ The incident lands with status `investigating` and appears in the list.
 
 While the incident is open, health-state changes on the affected systems will keep firing notifications by default. Two flips per minute on a flapping HTTP endpoint quickly drowns the on-call channel.
 
-In the **Suppress notifications** section of the incident editor, toggle the flag **on** if:
+In the incident editor, tick **Suppress notifications** if:
 
 - The affected systems are likely to keep flipping during the incident, and
 - You do not want each flip to go out to subscribers as a separate alert.
@@ -50,7 +50,7 @@ Once you have started investigating, post your first update:
 2. In the **Status updates** section, click **Add Update**.
 3. Fill in:
    - **Update message** - what you have learned so far, for example "Saw a spike in 502s starting 14:02. Looking at the load balancer logs."
-   - **Change status** - leave on `Keep Current` for the first note (still investigating), or transition to a more advanced state as your understanding firms up.
+   - **Change status (optional)** - leave on `Keep Current` for the first note (still investigating), or transition to a more advanced state as your understanding firms up.
 4. Click **Post update**.
 
 The update lands in the timeline with a timestamp.
@@ -94,12 +94,12 @@ Posting an update with status `resolved` closes the incident:
 By default, anyone with the global `incident.incident.read` rule (the **View incidents** capability) can see this incident, except one that is linked only to private systems they cannot read. Declaring, updating and resolving an incident needs the **Respond to incidents** capability (`incident.incident.operate`); scheduling nothing here changes, editing or deleting an incident needs **Manage incidents** (`incident.incident.manage`). Internal updates are visible to holders of **View internal incident updates** (`incident-internal.read`) and to managers. If the incident contains sensitive context (security disclosures, customer-identifying details), restrict it:
 
 1. Open the incident's page.
-2. Scroll to **Team access**.
-3. Click **Add team grant** and pick the team that should see it.
-4. The incident becomes invisible to users who lack both a global role and a team grant.
+2. Scroll to the **Who can change this** editor.
+3. Use **Add a team that can change this** to pick the team and its role, and turn on **Private** to hide the incident from everyone outside its teams.
+4. With **Private** on, the incident is invisible to users who lack both a global role and a team grant.
 
 > [!TIP]
-> The same Team access editor is on every resource's page. See [Create your first team](/checkstack/user-guide/guides/create-a-team/) for the team management workflow.
+> The same "Who can change this" editor is on every resource's page. See [Create your first team](/checkstack/user-guide/guides/create-a-team/) for the team management workflow.
 
 ## See also
 

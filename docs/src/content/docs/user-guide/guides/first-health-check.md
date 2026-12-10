@@ -35,47 +35,49 @@ The new system appears in the Systems table with the status **No data**. It stay
 1. Open **Monitors > Health checks** in the sidebar (`/health-checks`).
 2. Click **Create check** in the page header. The address changes to `/health-checks/new`.
 
-You land on the Strategy Picker, a grid of every strategy installed on this instance grouped by category (Network, HTTP, Database, Script, and so on). Hover any card to see its description; use the search box if the list is long.
+You land on the **Create health check** page, a grid of every strategy installed on this instance grouped by category (Network, HTTP, Database, Script, and so on). Hover any card to see its description; use the **Search strategies** box if the list is long.
+
+> [!TIP]
+> For a plain URL check you can skip the manual steps below: click **Quick start** next to **Create check** and the dialog creates (or picks) the system, the HTTP check and its assignment in one pass.
 
 > [!TIP]
 > The strategies in the picker come from installed plugins. If you do not see a strategy you need, install the corresponding plugin from **Settings > Platform > Plugins** (see [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/)) and refresh.
 
 ## 4. Pick the HTTP strategy
 
-Click the **HTTP Health Check** card. The platform navigates to the Health Check editor with the HTTP strategy preselected.
+Click the **HTTP/HTTPS Health Check** card. The platform navigates to the health check editor with the HTTP strategy preselected.
 
 ## 5. Configure the check
 
-The editor is a split-pane IDE. The left tree lists the editable sections (General, Strategy, Collectors). Walk through each one:
+The editor is a split-pane IDE. The left tree lists the editable sections: **General**, your **Check items**, and (while you create the check) **Assignment > Systems**. Walk through each one:
 
 ### General
 
 - **Name** - a friendly label, for example `Payments API root`.
 - **Interval (seconds)** - how often the check runs. `60` is a sensible starting value; the platform enforces a minimum.
 
-### Strategy
+Below those fields, the **Strategy configuration** block holds settings that apply to every request of this strategy. The HTTP strategy itself only needs global request defaults; the actual URL lives on a check item. Leave the defaults unless you have specific timeout requirements.
 
-The HTTP strategy itself only requires global request defaults; the actual URL lives on a collector. Leave the defaults unless you have specific timeout requirements.
-
-If the endpoint requires authentication, pick a scheme in the **Authentication** dropdown:
+If the endpoint requires authentication, pick a scheme in the **Auth type** dropdown:
 
 - **none** (default) - no `Authorization` header is sent.
 - **basic** - enter a username and password; requests carry `Authorization: Basic <base64(username:password)>`.
 - **token** - enter a token; requests carry `Authorization: Bearer <token>`.
 
-Passwords and tokens are secret fields: they are stored encrypted and redacted in the UI. A collector that sets its own `Authorization` header takes precedence over the strategy-level setting.
+Passwords and tokens are secret fields: they are stored encrypted and redacted in the UI. A check item that sets its own `Authorization` header takes precedence over the strategy-level setting.
 
-### Collectors
+### Check items
 
-The HTTP strategy ships with a built-in **Request collector**. Add it from the **Add Collector** menu, then configure:
+A check item is one probe the check runs. The HTTP strategy ships with a built-in **HTTP request** item (a "collector" in the developer docs). Select **Add check item...** in the tree if it is not there yet, then configure:
 
 - **URL** - the endpoint to call, for example `https://api.example.com/healthz`.
 - **Method** - `GET` for most health checks.
-- **Expected status** - `200` (or a list, for example `200, 204`).
-- **Timeout** - the HTTP timeout. Defaults work for most cases.
+- **Timeout** - the HTTP timeout in milliseconds. Defaults work for most cases.
+
+Then add an assertion in the item's **Assertions** section that says what healthy looks like, for example **Status code** equals `200`. A request that completes always counts as a successful probe; the assertions decide whether the system is healthy.
 
 > [!NOTE]
-> The collector exposes additional fields (headers, body, expected response body) that are useful for protected endpoints or strict contract checks. See the in-editor help text for each field.
+> The check item exposes additional fields (headers, body) that are useful for protected endpoints. See the in-editor help text for each field.
 
 ## 6. Attach the check to your system
 
@@ -94,7 +96,7 @@ The editor tree shows an **Assignment** section with a **Systems** node listing 
 
 ```mermaid
 flowchart LR
-    C["Check configuration<br/>(strategy + collectors)"]
+    C["Check configuration<br/>(strategy + check items)"]
     C -->|"assign to a system"| A{{"Assignment"}}
     A -->|"schedules runs"| S["System · Payments API"]
     S -->|"one run per environment"| R1["Run · production"]
@@ -102,10 +104,10 @@ flowchart LR
     S --> R3["Run · no environment"]
 ```
 
-1. Select the **Systems** node in the tree.
+1. Select the **Systems** node under **Assignment** in the tree.
 2. Tick the `Payments API` system you created in step 2.
 
-Per-system settings (state thresholds, environment fan-out, notifications, retention) are tuned after saving, in the saved check's **Assignment** section. The threshold defaults are 1 failure to mark degraded, 3 failures to mark unhealthy.
+Per-system settings (state thresholds, environment fan-out, notifications, retention) are tuned after saving, in the saved check's **Assignment** section (one node per assigned system). The threshold defaults are 1 failure to mark degraded, 3 failures to mark unhealthy.
 
 ## 7. Save
 
@@ -117,15 +119,15 @@ The first execution kicks off within a few seconds:
 
 1. Open **Systems** and click the `Payments API` system. Its page opens at `/systems/<id>`.
 2. Open the **Checks** tab (`/systems/<id>/checks`). It lists the new health check, which shows a result once the first run completes. The tab's count turns red ("1/1") while the check fails.
-3. Click the check name to see the run history, a latency chart, and per-collector charts (`/systems/<id>/health-checks/<configId>`).
+3. Click the check name to see the run history, a latency chart, and per-check-item charts (`/systems/<id>/health-checks/<configId>`).
 
-If the result is unhealthy, the detail panel surfaces the error message returned by the collector (HTTP status, timeout, connection refused, and so on).
+If the result is unhealthy, the detail panel surfaces the error message returned by the check item (HTTP status, timeout, connection refused, and so on).
 
 ## 9. Iterate
 
 From here you can:
 
-- Add more collectors to the same check to assert response body content, certificate expiry, or custom headers.
+- Add more check items to the same check to assert response body content, certificate expiry, or custom headers.
 - Add more checks to the system - for example a Postgres connectivity check from the same plugin family.
 - Run the check from a remote location by attaching a satellite. See [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/).
 - Suppress notifications for known disruptions. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).

@@ -11,7 +11,7 @@ For the underlying model, see [Maintenances](/checkstack/user-guide/concepts/mai
 
 ## 1. Open the Maintenance page
 
-In the sidebar, open **Incidents > Maintenance** (`/maintenance`). The page lists every scheduled, in-progress, and completed maintenance with title, time range, and affected systems.
+In the sidebar, open **Incidents**, then **Maintenance** (`/maintenance`). The page lists every scheduled, in-progress, and completed maintenance with title, time range, and affected systems.
 
 ## 2. Create the maintenance
 
@@ -34,7 +34,7 @@ For the worked example:
 
 While the maintenance is `in_progress` (between the start and end times), the affected systems are likely to flip into `degraded` or `unhealthy`. Each flip would normally fire a notification.
 
-In the **Suppress notifications** section, toggle the flag **on** if you do not want subscribers to receive a separate alert for every flip during the window.
+Tick **Suppress notifications** if you do not want subscribers to receive a separate alert for every flip during the window.
 
 > [!NOTE]
 > Suppression kicks in only when the maintenance is `in_progress`. Maintenances in `scheduled` (waiting to start) or `completed` (already ended) do not silence anything. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/) for the full silencing contract.
@@ -98,7 +98,7 @@ The window now shows as completed on each affected system's **Incidents** tab.
 
 ## 9. Manage access
 
-By default, anyone with `maintenance.maintenance.read` (**View maintenance**) can see this window, except one that is linked only to private systems they cannot read. Closing a window and posting updates needs **Respond to maintenance** (`maintenance.maintenance.operate`); scheduling, editing and deleting needs **Manage maintenance** (`maintenance.maintenance.manage`). Internal updates are visible to holders of `maintenance-internal.read` and to managers. Restrict it via the **Team access** editor on the maintenance's page if it should only be visible to a specific team.
+By default, anyone with `maintenance.maintenance.read` (**View maintenance**) can see this window, except one that is linked only to private systems they cannot read. Closing a window and posting updates needs **Respond to maintenance** (`maintenance.maintenance.operate`); scheduling, editing and deleting needs **Manage maintenance** (`maintenance.maintenance.manage`). Internal updates are visible to holders of `maintenance-internal.read` and to managers. Restrict it via the **Who can change this** editor (with **Private** on) on the maintenance's page if it should only be visible to a specific team.
 
 ## See also
 

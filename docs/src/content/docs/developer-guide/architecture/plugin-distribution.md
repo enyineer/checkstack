@@ -11,7 +11,7 @@ release workflow patterns for npm, GitHub, and direct tarball delivery.
 
 If you only want to *consume* a plugin as a platform operator, see
 [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/) for
-the Plugin Manager UI walkthrough.
+the plugins page walkthrough (**Settings > Platform > Plugins**, `/settings/plugins`).
 
 > **Looking for the dev loop?** This doc covers the *distribution
 > mechanics* (packing, bundles, channels). For local development - add

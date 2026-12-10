@@ -1,5 +1,5 @@
 ---
-title: "Script Health Checks"
+title: "Script health checks"
 description: "Run shell scripts and inline TypeScript/JavaScript modules as health checks. Both execute on the satellite, with editor IntelliSense, ESM imports, and a hardened isolation model."
 ---
 

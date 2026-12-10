@@ -23,9 +23,9 @@ Settings has three sections, chosen by audience:
 
 | Node | Section | Audience |
 |------|---------|----------|
-| `settings.personal` | Personal | You (profile, API tokens, notifications, appearance) |
+| `settings.personal` | Personal | You (profile, API tokens, notifications, appearance, developer tools) |
 | `settings.organization` | Organization | Managers (teams and access, sign-in, announcements, notification routing, secrets, integrations, GitOps, telemetry, wall links) |
-| `settings.platform` | Platform | Admins (queue and cache, plugins, satellites, script packages, developer tools, findability) |
+| `settings.platform` | Platform | Admins (queue and cache, plugins, satellites, script packages, usage reporting, findability) |
 
 Each settings page is also described by a settings descriptor that drives the settings navigation, search and agent tools; see [Settings descriptors](/checkstack/developer-guide/frontend/settings/).
 

@@ -202,13 +202,13 @@ A few patterns that show up often:
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Settings > Teams and access > Users** (`/settings/access/users`) | Add users (credential auth, Viewer preselected), assign roles, deactivate, and open a person's access summary. (Admin.) |
-| **Settings > Teams and access > Roles** (`/settings/access/roles`) | Duplicate presets, create and edit custom roles with the capability matrix and a diff review. (Admin.) |
-| **Settings > Teams and access > Guest access** (`/settings/access/guests`) | Apply a guest preset or choose guest-safe capabilities, with a diff review. (Admin.) |
-| **Settings > Teams and access > Access checker** (`/settings/access/checker`) | Ask why a user, application, team, role or guest can or cannot do something. |
-| **Settings > Teams and access > Teams** (`/settings/access/teams`) | The first tab of Teams and access, shown to people who can change teams: `auth.teams.manage` holders and managers of at least one team. A plain team member does not see the page; **Settings > Personal > Profile** lists their teams and their role in each instead. The tab lists the teams you can see - every team with `auth.teams.read`, otherwise just the ones you manage - with the number of members and of systems each one looks after (sortable). Create teams (admin) and open one to see its page (see [The team page](#the-team-page)). |
-| **Settings > Teams and access > Applications** (`/settings/access/applications`) | Issue API keys, assign them roles and team memberships. (Admin.) |
-| **A system's page -> Settings -> Access** | See which teams look after the system and their roles, add or remove teams, change a role and mark the system private. Owners of the system and admins can edit; everyone else sees the grants and who to ask. |
+| **Settings > Organization > Teams and access > Users** (`/settings/access/users`) | Add users (credential auth, Viewer preselected), assign roles, deactivate, and open a person's access summary. (Admin.) |
+| **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`) | Duplicate presets, create and edit custom roles with the capability matrix and a diff review. (Admin.) |
+| **Settings > Organization > Teams and access > Guest access** (`/settings/access/guests`) | Apply a guest preset or choose guest-safe capabilities, with a diff review. (Admin.) |
+| **Settings > Organization > Teams and access > Access checker** (`/settings/access/checker`) | Ask why a user, application, team, role or guest can or cannot do something. |
+| **Settings > Organization > Teams and access > Teams** (`/settings/access/teams`) | The first tab of Teams and access, shown to people who can change teams: `auth.teams.manage` holders and managers of at least one team. A plain team member does not see the page; **Settings > Personal > Profile** lists their teams and their role in each instead. The tab lists the teams you can see - every team with `auth.teams.read`, otherwise just the ones you manage - with the number of members and of systems each one looks after (sortable). Create teams (admin) and open one to see its page (see [The team page](#the-team-page)). |
+| **Settings > Organization > Teams and access > Applications** (`/settings/access/applications`) | Issue API keys, assign them roles and team memberships. (Admin.) |
+| **A system's page > Settings tab > Access** | See which teams look after the system and their roles, add or remove teams, change a role and mark the system private. Owners of the system and admins can edit; everyone else sees the grants and who to ask. |
 | **A resource's page -> Who can change this** | See who can change a resource (and the people by name), and (with the Owner role or admin) grant a team access to it. The same editor appears on health-check configurations, incidents and maintenances. |
 
 ## The team page
@@ -226,7 +226,7 @@ Open a team from the list (the address becomes `/settings/access/teams?team=<id>
 
 ## A system's Access section
 
-Open a system, choose **Edit system** from its menu, then open the **Access** section. It lists the teams that look after the system with their roles (the system header says "Looked after by Payments (Editor)", and "Owned by" only for a team that holds the Owner role), marks whether the system is **Private**, and explains that attached things (incidents, checks, SLOs, streams, dashboards, status pages) follow these teams using the any and every rules above. Owners and admins can add or remove teams, change roles and toggle Private. If you can view the system but not edit it, the section says so and names who to ask, for example: "You can view this system but not edit it (needs the Editor role): ask an Owner of team Payments."
+Open a system, then its **Settings** tab and the **Access** section. It lists the teams that look after the system with their roles (the system header says "Looked after by Payments (Editor)", and "Owned by" only for a team that holds the Owner role), marks whether the system is **Private**, and explains that attached things (incidents, checks, SLOs, streams, dashboards, status pages) follow these teams using the any and every rules above. Owners and admins can add or remove teams, change roles and toggle Private. If you can view the system but not edit it, the section says so and names who to ask, for example: "You can view this system but not edit it (needs the Editor role): ask an Owner of team Payments."
 
 ## Managed by, on attached things
 

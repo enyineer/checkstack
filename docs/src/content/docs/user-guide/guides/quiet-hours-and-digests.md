@@ -19,8 +19,8 @@ The schedule belongs to you. It only changes how you are reached on your own cha
 
 ## Set it up
 
-1. Open **Settings**, then **Personal**, then **Notifications**.
-2. In **Delivery schedule**, turn on **Quiet hours**.
+1. Open **Settings > Personal > Notifications** (`/settings/notifications`) and choose the **Delivery schedule** tab.
+2. Turn on **Quiet hours**.
 3. Pick **From** and **Until** (24 hour time) and your **Time zone**. An end earlier than the start means the window crosses midnight, for example 22:00 to 07:00.
 4. Leave **Always deliver critical notifications** on unless you want critical ones held too.
 5. For each channel choose **Instantly**, **Hourly digest** or **Daily digest**. For a daily digest pick the time it should arrive. For an instant channel you can turn off **Hold during quiet hours** to exempt it.
@@ -34,7 +34,7 @@ Quiet hours and the daily digest time are evaluated in the time zone you choose,
 
 ## What is held, and for how long
 
-A held notification is stored until its release time and delivered by a background job that runs every minute. The job is safe to run on several servers at once, so a digest is never sent twice. If a channel is unreachable the digest is retried with a growing delay and given up on after three attempts. The failure appears in **Settings > Notification routing > Delivery attempts** for administrators.
+A held notification is stored until its release time and delivered by a background job that runs every minute. The job is safe to run on several servers at once, so a digest is never sent twice. If a channel is unreachable the digest is retried with a growing delay and given up on after three attempts. The failure appears in **Settings > Organization > Notification routing > Delivery attempts** for administrators.
 
 If you disable a channel, remove your contact details, or an administrator turns the channel off while notifications are held, the held notifications for that channel are dropped when the digest comes due. They remain in your inbox.
 

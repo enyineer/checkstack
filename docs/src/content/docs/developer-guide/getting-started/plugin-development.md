@@ -203,7 +203,7 @@ Open `http://localhost:5173` to see the frontend list page.
 > };
 > ```
 
-Open the URL. The Plugin Manager UI shows your plugin loaded; any
+Open the URL. The plugins page (**Settings > Platform > Plugins**) shows your plugin loaded; any
 procedures it exposes are reachable at `/api/<pluginId>/*`.
 
 ## Core plugin dependencies are co-loaded
@@ -356,7 +356,7 @@ lifecycle events, and any RPC error stack traces.
 
 Migrations run against the live Postgres on every boot. The `plugins`
 table tracks your plugin (the dev server also passes through the install
-event recorder), so you can hit Plugin Manager → Events to see
+event recorder), so you can open the plugin events page (`/settings/plugins/events`) to see
 register/init traces.
 
 To wipe state and start fresh, drop and recreate the database:
@@ -378,7 +378,7 @@ happy with what you've built:
 bunx @checkstack/scripts@latest plugin-pack --validate-only
 ```
 
-For a final smoke test, pack and install via the Plugin Manager UI of a
+For a final smoke test, pack and install via the plugins page of a
 real Checkstack deployment (or the same dev server's UI). The dev server
 loads your plugin via `manualPlugins`; the install path loads it from a
 tarball. They exercise the same `register()` / `init()` hooks but not

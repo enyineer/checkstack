@@ -42,7 +42,7 @@ carries:
 > [Per-environment fan-out](/checkstack/user-guide/concepts/environments/#per-environment-fan-out).
 
 You manage assignments in the **check editor's Assignment section**: open a
-check from the Health Checks list and the section lists every system it runs
+check from the Health checks list and the section lists every system it runs
 against, each with its own General / Thresholds / Execution / Notifications
 panels, plus an **Assign to system...** picker. From the system side, the
 system page's **Checks** tab lists the checks assigned to it, and **Add health
@@ -70,7 +70,7 @@ You may see two related terms in the UI: strategies and collectors.
 For most checks you only ever see strategies. Collectors come into play when a single transport (typically SSH) is used to gather many independent metrics. You configure which collectors run on the same form as the strategy.
 
 > [!NOTE]
-> Strategies and collectors are both implemented as plugins. If you do not see the strategy you need (for example, gRPC or RCON), check the Plugin Manager for an off-the-shelf plugin before writing a custom one.
+> Strategies and collectors are both implemented as plugins. If you do not see the strategy you need (for example, gRPC or RCON), check **Settings > Platform > Plugins** for an off-the-shelf plugin before writing a custom one.
 
 ### HTTP egress safety
 

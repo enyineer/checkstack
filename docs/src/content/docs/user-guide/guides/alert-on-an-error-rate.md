@@ -7,8 +7,8 @@ Absolute thresholds on counters need retuning whenever traffic changes: 3 errors
 
 ## Create the check
 
-1. Open the system the check belongs to and add a health check of type **Metric stream**. Pick your stream under **General**.
-2. Add a **Metric window** check item.
+1. Open the system the check belongs to, open the menu in its header and choose **Add health check** (or open **Monitors > Health checks** and click **Create check**), then pick the **Metric stream** strategy. Pick your stream under **Strategy configuration** in **General**.
+2. Select **Add check item...** and choose **Metric window**.
 3. Set the **numerator**, the requests you count as failures:
    - **Metric name**: `traefik_service_requests_total`
    - **Label filters**: `code` = `502` (add more check items for `500` and `504`, or filter on another label your exporter sets for the status class)

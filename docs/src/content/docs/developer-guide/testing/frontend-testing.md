@@ -23,17 +23,17 @@ export default createPlaywrightConfig({
 
 #### 2. Create E2E Tests
 
-Create an `e2e/` directory and add test files with `.e2e.ts` extension:
+Create an `e2e/` directory and add Playwright test files named `*.spec.ts`:
 
-> **Important:** Use `.e2e.ts` extension (not `.spec.ts` or `.test.ts`) to ensure E2E tests are **not** picked up by `bun test` when running unit tests from the monorepo root. The `.e2e.ts` pattern is specifically excluded from Bun's default test discovery.
+> **Important:** Never name an E2E file `*.test.ts`: `bun run test` would pick it up as a unit test. `bun run test` also excludes `core/e2e`, so the platform's own `*.spec.ts` files never run in the unit lane.
 
 ```typescript
-// e2e/login.e2e.ts
+// e2e/login.spec.ts
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 
 test.describe("Login Page", () => {
   test("should display the login page", async ({ page }) => {
-    await page.goto("/login");
+    await page.goto("/auth/login");
     await expect(page.locator("h1")).toBeVisible();
   });
 });
@@ -48,6 +48,16 @@ test.describe("Login Page", () => {
   }
 }
 ```
+
+### The platform suite
+
+The platform's own end-to-end suite lives in `core/e2e` (`@checkstack/e2e`) and runs against the real app with an admin session. CI runs it sharded; run it locally with:
+
+```bash
+bun run --filter @checkstack/e2e test:e2e
+```
+
+Its specs use the real Porcelain UI: assert on page titles, roles and accessible names (sentence-case labels such as "Health checks"), and navigate with current paths (`/systems`, `/health-checks`, `/settings/...`). Old paths still redirect, but a spec should not depend on that.
 
 ### Running E2E Tests
 

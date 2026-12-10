@@ -21,7 +21,7 @@ The number next to a tab name is what that tab shows in the selected time range:
 | Metrics | Metric series that reported (one metric name with one set of labels) | None |
 | Traces | Traces that started | Traces that contain an error |
 
-Counts follow the time range and environment in the top bar and the **System** and **Stream** chips; they ignore text, level and the other chips. They cover every stream you can read in that selection, not only the first 20 the tab body reads. The active tab is counted first and the other tabs follow, so a count can appear a moment after the tab does. On a low-power device only the active tab is counted. Log counts come from the severity aggregates, so on a long range the first partial hour counts whole.
+Counts follow the time range and environment in the top bar and the **System** and **Stream** chips; they ignore text, level and the other chips. They cover every stream you can read in that selection, not only the first 20 the tab body reads. The active tab is counted first and the other tabs follow, so a count can appear a moment after the tab does. With **Reduce motion** on (see **Settings > Personal > Appearance**), or when your system asks for reduced motion, only the active tab is counted. Log counts come from the severity aggregates, so on a long range the first partial hour counts whole.
 
 Each tab shows which streams it covered, for example "Across 4 streams". If a selection covers more than 20 streams, the explorer reads the first 20 and tells you to narrow the selection with a system or stream filter. If you picked a stream you cannot read, it is left out and the explorer says so.
 

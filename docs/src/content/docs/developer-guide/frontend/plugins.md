@@ -90,7 +90,7 @@ export const myFeatureApiRef = createApiRef<MyFeatureApi>("myfeature-api");
 import { useEffect, useState } from "react";
 import { useApi } from "@checkstack/frontend-api";
 import { myFeatureApiRef, type MyItem } from "../api";
-import { Button, Card } from "@checkstack/ui";
+import { Card, PageLayout } from "@checkstack/ui";
 
 export const MyFeaturePage = () => {
   const api = useApi(myFeatureApiRef);
@@ -101,8 +101,7 @@ export const MyFeaturePage = () => {
   }, [api]);
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-4">My Features</h1>
+    <PageLayout title="My features">
       <div className="grid gap-4">
         {items.map((item) => (
           <Card key={item.id} className="p-4">
@@ -110,7 +109,7 @@ export const MyFeaturePage = () => {
           </Card>
         ))}
       </div>
-    </div>
+    </PageLayout>
   );
 };
 ```
@@ -802,7 +801,7 @@ export const ItemForm = () => {
       <div>
         <Label htmlFor="name">Name</Label>
         <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
-        {errors.name && <span className="text-red-500">{errors.name}</span>}
+        {errors.name && <span className="text-status-down-text">{errors.name}</span>}
       </div>
     </form>
   );
@@ -832,12 +831,14 @@ export const ItemListPage = () => {
   };
 
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-4">
-        <h1 className="text-2xl font-bold">Items</h1>
-        <Button onClick={() => navigate("/items/new")}>Create Item</Button>
-      </div>
-      
+    <PageLayout
+      title="Items"
+      actions={
+        <Button onClick={() => navigate(resolveRoute(myPluginRoutes.routes.create))}>
+          Create item
+        </Button>
+      }
+    >
       <Table>
         <TableHeader>
           <TableRow>
@@ -852,7 +853,12 @@ export const ItemListPage = () => {
               <TableCell>{item.name}</TableCell>
               <TableCell>{item.description}</TableCell>
               <TableCell>
-                <Button onClick={() => navigate(`/items/${item.id}`)}>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    navigate(resolveRoute(myPluginRoutes.routes.detail, { id: item.id }))
+                  }
+                >
                   View
                 </Button>
                 <Button onClick={() => handleDelete(item.id)} variant="destructive">
@@ -863,10 +869,12 @@ export const ItemListPage = () => {
           ))}
         </TableBody>
       </Table>
-    </div>
+    </PageLayout>
   );
 };
 ```
+
+`PageLayout` (from `@checkstack/ui`) renders the page title, actions and loading and access states inside the app shell; the breadcrumbs come from the route's `ia` placement, so the page does not draw its own heading chrome. Paths come from the route definitions in your common package (`myPluginRoutes`), never from string literals.
 
 ### Detail Page
 
@@ -885,10 +893,9 @@ export const ItemDetailPage = () => {
   if (!item) return <LoadingSpinner />;
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold">{item.name}</h1>
+    <PageLayout title={item.name}>
       <p>{item.description}</p>
-    </div>
+    </PageLayout>
   );
 };
 ```
@@ -914,16 +921,13 @@ export const ItemEditPage = () => {
     } else {
       await api.createItem(data);
     }
-    navigate("/items");
+    navigate(resolveRoute(myPluginRoutes.routes.home));
   };
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold">
-        {id ? "Edit Item" : "Create Item"}
-      </h1>
+    <PageLayout title={id ? "Edit item" : "Create item"}>
       <ItemForm initialData={item} onSubmit={handleSubmit} />
-    </div>
+    </PageLayout>
   );
 };
 ```

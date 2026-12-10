@@ -29,9 +29,9 @@ In Slack, mint an incoming webhook for the channel that should receive notificat
 Each user configures their own webhook from their notification settings:
 
 1. Open the account menu (your avatar at the right of the top bar) and click **Notification preferences**. This opens **Settings > Personal > Notifications** (`/settings/notifications`).
-2. On the **Your channels** tab, find **Slack** and click **Configure**.
-3. Paste the webhook URL into the **Slack Incoming Webhook URL** field.
-4. Click **Save**.
+2. On the **Your channels** tab, find the **Slack** card (it shows a **Setup required** badge until your webhook is saved) and expand it with the chevron button at its right.
+3. Paste the webhook URL into the **Webhook URL** field.
+4. Click **Save settings**.
 
 Checkstack validates that the URL is well-formed and stores it encrypted at rest.
 
@@ -41,7 +41,7 @@ Slack is a delivery channel, not a subscription: once your webhook is saved, eve
 
 1. Open the system you want notifications for from **Systems**.
 2. Switch to its **Settings** tab (`/systems/<id>/settings`). In the **Notifications** section, click the bell button (**Manage notifications for <system>**). A dialog titled **Notifications for <system>** opens.
-3. Click **Subscribe to all** to opt in to every notification type, or use the **Subscribe** button on a single row to pick only some. The rows are the types that apply to a system: **Health Status**, **Incidents**, **Maintenance**, **Anomaly Detection** and **Dependency Impact**, plus any a plugin adds.
+3. Click **Subscribe to all** to opt in to every notification type, or use the **Subscribe** button on a single row to pick only some. The rows are the types that apply to a system: **Health status**, **Incidents**, **Maintenance**, **Anomaly detection** and **Dependency impact**, plus any a plugin adds.
 4. Click **Done**.
 
 Subscriptions save as you toggle them; there is no separate save step. There is no channel choice in the dialog: Slack and your other configured channels receive every notification you subscribe to.
@@ -59,7 +59,7 @@ Send a test message to verify the wiring before you rely on it:
 
 If nothing arrives:
 
-- Re-open **Settings > Personal > Notifications** and confirm the webhook URL is correct.
+- Re-open **Settings > Personal > Notifications**, expand the **Slack** card and confirm the webhook URL is correct.
 - Ask an admin to open **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) and look for a row matching the test attempt. The log records every dispatch, including failures with the response body Slack returned.
 - Confirm the Slack app is still installed in your workspace and the webhook has not been revoked.
 

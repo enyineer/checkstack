@@ -10,7 +10,7 @@ When something is broken, the last thing on-call needs is twenty pages of duplic
 Silencing is a read-path filter. The flagged record (incident or maintenance) is consulted by a fixed set of dispatch loops before they send. If the record is active and silencing is on, the dispatcher logs the suppression in the delivery log and returns without sending the notification.
 
 > [!IMPORTANT]
-> Silenced notifications still appear in the delivery log. They do not go out to external channels, but the audit trail is preserved. Use the delivery log to confirm a notification was silenced (and why) rather than lost.
+> Silenced notifications still appear in the delivery log (**Settings > Organization > Notification routing > Delivery attempts**). They do not go out to external channels, but the audit trail is preserved. Use the delivery log to confirm a notification was silenced (and why) rather than lost.
 
 There are three options for silencing today:
 
@@ -22,9 +22,9 @@ There are three options for silencing today:
 
 Use this when something is broken right now and you want to stop the noise immediately.
 
-1. Open the **Incidents** page and click **New incident** (or open the existing incident if one is already open).
+1. Open the **Incidents** page and click **Report incident** (or open the existing incident if one is already open and edit it).
 2. In the dialog, tick the **Affected systems** that should fall silent.
-3. Toggle **Suppress notifications** on.
+3. Tick **Suppress notifications**.
 4. Click **Create** (or **Update**).
 
 The suppression is active as long as the incident is active - any status that is NOT `resolved` qualifies (`investigating`, `identified`, `fixing`, `monitoring`). Resolving the incident lifts the suppression immediately; the next health-state change after that fires normally.
@@ -45,9 +45,9 @@ The full operator walkthrough is [Open and resolve an incident](/checkstack/user
 
 Use this when you know a disruption is coming and want to pre-arm the silencing.
 
-1. Open the **Maintenances** page and click **New maintenance**.
+1. Open the **Maintenance** page and click **Create maintenance**.
 2. Set the start and end times, attach the affected systems.
-3. Toggle **Suppress notifications** on.
+3. Tick **Suppress notifications**.
 4. Click **Create**.
 
 > [!NOTE]
@@ -63,9 +63,9 @@ The full operator walkthrough is [Schedule a maintenance window](/checkstack/use
 
 The two flags above silence at the system level, for everyone subscribed. If only one person's pager is being noisy:
 
-1. From the account menu, open **Notification preferences**.
+1. From the account menu, open **Notification preferences** and choose the **Subscriptions** tab.
 2. Find the subscription that is firing too much.
-3. Toggle it off, or narrow it to a higher importance threshold (e.g. only `critical`).
+3. Click **Unsubscribe**. If the subscription has a **Details** button, open it first to narrow what it notifies you about instead.
 
 This is per-user; it does not affect anyone else's deliveries on the same system.
 
@@ -82,11 +82,11 @@ This is per-user; it does not affect anyone else's deliveries on the same system
 
 Silencing is intentionally narrow. The following dispatch paths bypass the silencing check by design:
 
-- **Manual or ad-hoc notifications** triggered outside the health-check and dependency-cascade loops. If an operator hits "Send test notification" on a subscription, that always sends.
+- **Manual or ad-hoc notifications** triggered outside the health-check and dependency-cascade loops. If you click **Send test notification** on one of your channels, that always sends.
 - **Direct dispatches from third-party plugins** that bypass the platform's silencing check.
 - **Notifications about resources not attached to the silencing record** - silencing is per-system. If an incident silences System A and System B starts failing, System B's notifications still fire.
 
-If you flag a record as silenced and a notification keeps firing through what should be a silenced channel, check the [delivery log](/checkstack/user-guide/reference/public-rest-api/) for the row and look at the dispatch source. The dispatcher for that channel probably does not consult the silencing check; the engineering side of the contract is documented in [Alert silencing (developer)](/checkstack/developer-guide/architecture/alert-silencing/).
+If you flag a record as silenced and a notification keeps firing through what should be a silenced channel, check the delivery log (**Delivery attempts**) for the row and look at the dispatch source. The dispatcher for that channel probably does not consult the silencing check; the engineering side of the contract is documented in [Alert silencing (developer)](/checkstack/developer-guide/architecture/alert-silencing/).
 
 ## See also
 

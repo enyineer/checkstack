@@ -3,7 +3,7 @@ title: Home
 description: Home lists what needs attention right now, grouped by system and worst first, with Acknowledge, Snooze, a strip of your follow-ups, maintenance and on-call, and a dashboard view.
 ---
 
-Home (`/`) answers one question: what needs attention right now? It collects every current problem you can see - failing health checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, log, metric and trace spikes and failed automation runs - and groups them by system, worst first. Systems that are fine fold into a single line at the bottom.
+Home (`/`, titled **Needs attention**) answers one question: what needs attention right now? It collects every current problem you can see - failing health checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, log, metric and trace spikes and failed automation runs - and groups them by system, worst first. Systems that are fine fold into a single line at the bottom.
 
 ## Reading the list
 

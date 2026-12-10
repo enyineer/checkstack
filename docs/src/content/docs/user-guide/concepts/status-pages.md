@@ -21,7 +21,7 @@ The builder lists the page's blocks in order. Add a block from **Add a block**, 
 | **Announcements** | Active announcements visible to everyone (not the signed-in-only ones). |
 | **Text**, **Heading**, **Links**, **Image / logo**, **Divider** | Static content. |
 
-Announcements are written in **Settings > Announcements** (`/settings/announcements`), not in the builder. The announcements block links there with **Manage announcements**.
+Announcements are written in **Settings > Organization > Announcements** (`/settings/announcements`), not in the builder. The announcements block links there with **Manage announcements**.
 
 Saving keeps a draft; **Publish** makes the current draft live. You can limit a published page to some environments, require sign-in, and let visitors subscribe to updates by email.
 

@@ -22,7 +22,7 @@ Saving applies to every replica of a multi-pod deployment, no restart needed.
 
 ## Connect your agent
 
-You do not need to be an admin to connect your own agent. Once the server is enabled, open your **Profile** in Checkstack and find the **Connect an AI agent** card. It shows your instance's endpoint and the exact setup for each client below, ready to copy. The examples here use `https://checkstack.example.com/api/ai/mcp`; replace it with your endpoint.
+You do not need to be an admin to connect your own agent. Once the server is enabled, open your **Profile** in Checkstack (**Settings > Personal > Profile**) and find the **Connect an AI agent** section. It shows your instance's endpoint and the exact setup for each client below, ready to copy. The examples here use `https://checkstack.example.com/api/ai/mcp`; replace it with your endpoint.
 
 Every client signs in the same way. When it first connects, it opens a browser window:
 
@@ -96,7 +96,7 @@ https://checkstack.example.com/api/ai/mcp?toolset=compact
 
 The compact toolset lists only a few core tools. The agent finds the rest with `ai_findTools` and calls them through `ai_callTool` (reads) or `ai_callWriteTool` (changes), so it can still do everything, with the same access and approvals. Your client asks you to approve `ai_callWriteTool` calls like any other change.
 
-Claude Code loads tool definitions only when it needs them, so it works best with the plain endpoint. Use the compact toolset for Claude on the web and desktop, opencode, Codex, VS Code, and any other client whose context fills up as soon as you connect Checkstack. The **Connect an AI agent** card on your Profile already gives each client the right URL, and the **MCP Server** settings tab shows both endpoints.
+Claude Code loads tool definitions only when it needs them, so it works best with the plain endpoint. Use the compact toolset for Claude on the web and desktop, opencode, Codex, VS Code, and any other client whose context fills up as soon as you connect Checkstack. The **Connect an AI agent** section on your Profile already gives each client the right URL, and the **MCP server** settings tab shows both endpoints.
 
 ## What the client can access
 
@@ -111,12 +111,12 @@ A client holds a short-lived access token and a refresh token. By default the ac
 
 A client that requested `offline_access` keeps its refresh token after you sign out of the browser you approved it in. Without `offline_access`, the client's tokens end with that browser session.
 
-To change the lifetimes, set **Access token lifetime (minutes)** (5 to 1440) and **Refresh token lifetime (days)** (up to 365) on the **MCP Server** tab and click **Save**. New lifetimes apply to tokens issued after saving.
+To change the lifetimes, set **Access token lifetime (minutes)** (5 to 1440) and **Refresh token lifetime (days)** (up to 365) on the **MCP server** tab and click **Save**. New lifetimes apply to tokens issued after saving.
 
 ## Disconnect a client
 
-- **Yourself:** open your **Profile**, find the client under **Sessions & connected apps**, and click **Revoke**. Its access and refresh tokens stop working immediately.
-- **For everyone (admins):** delete the client in the **Connected clients** table on the **MCP Server** tab.
+- **Yourself:** open your **Profile**, find the client under **Sessions and connected apps**, and click **Revoke**. Its access and refresh tokens stop working immediately.
+- **For everyone (admins):** delete the client in the **Connected clients** table on the **MCP server** tab.
 
 See [Manage sessions and connected apps](/checkstack/user-guide/guides/manage-sessions-and-connected-apps/) for details.
 

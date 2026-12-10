@@ -13,13 +13,12 @@ What to look for:
 
 | What the log says | What it means | Where to go next |
 |-------------------|---------------|------------------|
-| No row for the event | The platform never tried to send. | Step 2 (subscriptions) and step 4 (silencing). |
-| Row with status `delivered` | The platform sent it successfully. | Check the receiving end (inbox, Slack channel, ...). Use the timestamp and target shown. |
-| Row with status `failed` | The strategy returned an error. | Inspect the error column and go to step 3 (integration health). |
-| Row with status `skipped` | A maintenance window or open incident suppressed the notification. | Step 4 (silencing). |
+| No row for the event | The platform never tried to send, for example because nobody is subscribed or a maintenance window or incident suppressed it. | Step 2 (subscriptions) and step 4 (silencing). |
+| Row with status **Success** | The platform sent it successfully. | Check the receiving end (inbox, Slack channel, ...). Use the timestamp and target shown. |
+| Row with status **Failure** | The strategy returned an error. | Inspect the **Error** column and go to step 3 (integration health). |
 
 > [!TIP]
-> The Notifications page (bell) shows only what was *delivered to you*. The Delivery Attempts page shows what the platform *tried* across all targets - reach for that one when diagnosing missing messages.
+> The notifications inbox (the bell, `/notifications`) shows only what was *delivered to you*. The Delivery attempts page shows what the platform *tried* across all targets - reach for that one when diagnosing missing messages.
 
 ## Step 2: check subscriptions
 
@@ -35,11 +34,11 @@ For the concept overview see [Notifications](/checkstack/user-guide/concepts/not
 
 ## Step 3: check integration health
 
-If Delivery Attempts shows `failed`, the target strategy could not deliver. Most of the time this is a credential or connectivity problem at the destination.
+If Delivery attempts shows **Failure**, the target strategy could not deliver. Most of the time this is a credential or connectivity problem at the destination.
 
-1. Go to **Integrations -> Integrations** and click the affected provider (Slack, Teams, webhook, ...).
+1. Go to **Settings > Organization > Integrations** (`/settings/integrations`) and open the affected provider (Slack, Teams, webhook, ...).
 2. Use the **Test connection** action. If the test fails, the credentials or URL are wrong.
-3. Open the **Delivery Logs** page and read the error column for the failing rows. Common patterns:
+3. Open **Delivery attempts** (**Settings > Organization > Notification routing**) and read the **Error** column for the failing rows. Common patterns:
    - `401 Unauthorized` - token expired or revoked at the destination. Regenerate at the destination, update in Checkstack.
    - `connection refused` / `ETIMEDOUT` - target URL is unreachable from the Checkstack container.
    - `429 Too Many Requests` - the destination is rate-limiting you. Reduce subscription cadence or batch.
@@ -53,20 +52,20 @@ Two distinct mechanisms can silence a notification *deliberately*:
 
 ### Active maintenance window
 
-A maintenance window with `suppressNotifications = true` silences notifications for every system it covers, for as long as it is active.
+A maintenance window with **Suppress notifications** switched on silences notifications for every system it covers, for as long as it is active.
 
-1. Open **Maintenances** and look for a window that overlaps the dispatch time *and* covers the affected system.
-2. The window must be in the `active` status. Windows in `scheduled` or `completed` do not silence.
+1. Open **Incidents > Maintenance** (`/maintenance`) and look for a window that overlaps the dispatch time *and* covers the affected system.
+2. The window must be in progress. Windows that are scheduled, completed or cancelled do not silence.
 
-If you find an unexpectedly active window, you can edit its `suppressNotifications` toggle to allow alerts again without changing the window dates.
+If you find an unexpectedly active window, you can switch off its **Suppress notifications** toggle to allow alerts again without changing the window dates.
 
 ### Active incident
 
-An incident with `suppressNotifications = true` silences downstream alerts for its affected systems while it is open.
+An incident with **Suppress notifications** switched on silences downstream alerts for its affected systems while it is open.
 
-1. Open **Incidents** and filter by status `open`.
+1. Open **Incidents** (`/incidents`); the list shows unresolved incidents by default.
 2. Look for an incident whose affected systems include the one you expected an alert about.
-3. If the incident exists and is silencing, either resolve it or toggle off `suppressNotifications` on the incident's page (`/incidents/<id>`).
+3. If the incident exists and is silencing, either resolve it or switch off **Suppress notifications** on the incident (`/incidents/<id>`).
 
 For the full silencing contract (which read sites honour it and which don't) see [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
@@ -74,12 +73,12 @@ For the full silencing contract (which read sites honour it and which don't) see
 
 If steps 1-4 all look fine and you still got nothing, sanity-check that the event actually happened.
 
-- Open the affected system's health check history. Was there a status transition in the expected window? A check that was already unhealthy and stays unhealthy does not fire a new notification.
+- Open the affected system's **Checks** tab and the check's run history. Was there a status transition in the expected window? A check that was already unhealthy and stays unhealthy does not fire a new notification.
 - For incident-based notifications, check that the incident transitioned to a status that triggers your subscription (some subscriptions only fire on creation, not on every update).
 
 ## Step 6: duplicate notifications
 
-If you're getting *too many*, the most common cause is overlapping subscriptions - the same user is subscribed at both the system and the system-group level, and each subscription dispatches independently. Open **Notification settings** and prune.
+If you're getting *too many*, the most common cause is overlapping subscriptions - the same user is subscribed at both the system and the system-group level, and each subscription dispatches independently. Open **Settings > Personal > Notifications** (the **Subscriptions** section) and prune.
 
 Each notification strategy (Slack, Teams, etc.) also de-duplicates within a short window, but cross-target duplicates (one Slack + one email for the same event) are by design - that is what subscribing to two targets does.
 

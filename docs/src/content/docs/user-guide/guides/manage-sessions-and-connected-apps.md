@@ -8,9 +8,9 @@ Every way your Checkstack account is signed in is listed in one place: browser s
 ## Review your own sessions
 
 1. Open your profile: click your avatar at the right of the top bar, then **Profile** (`/settings/profile`).
-2. Open the **Sessions and connected apps** tab (`/settings/profile/sessions`).
+2. Find the **Sessions and connected apps** section (`/settings/profile/sessions` scrolls straight to it).
 
-The card shows two groups:
+The section shows two groups:
 
 - **Browser sessions**: one entry per signed-in browser, labelled by browser and operating system (for example `Firefox on macOS`), with its IP address, when it was last active, and when it expires. The browser you are using is marked **This browser**.
 - **Connected apps**: one entry per OAuth or MCP client you approved, with the scopes it holds and how long it stays signed in. An app marked **Offline access** holds a refresh token that keeps working after you sign out of the browser you approved it in.

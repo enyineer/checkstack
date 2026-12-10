@@ -105,15 +105,15 @@ Checkstack uses a strict package type system to maintain clean architecture:
 
 ### Dependency Rules
 
-These rules are **automatically enforced** by the dependency linter:
+These rules are **automatically enforced** by the `checkstack/enforce-architecture-deps` ESLint rule (`bun run lint`):
 
-- ✅ **Common** → Common only
+- ✅ **Common** → Common only (plus `@checkstack/frontend-api` for slot and route definitions)
 - ✅ **Frontend** → Frontend or Common
 - ✅ **Backend** → Backend or Common
 - ❌ **Common** → Backend or Frontend (FORBIDDEN)
 - ❌ **Frontend** → Backend (FORBIDDEN)
 
-See [dependency-linter.md](/checkstack/developer-guide/tooling/dependency-linter/) for details.
+See [Dependency Architecture Linter](/checkstack/developer-guide/tooling/dependency-linter/) for details.
 
 ## Dependency Direction and Extension Points
 
@@ -408,26 +408,9 @@ All plugins run in a single process:
 bun run dev
 ```
 
-### Microservices
+### Scaling out
 
-Each plugin can run independently:
-```bash
-# Terminal 1
-bun run dev:backend --plugins=catalog-backend
-
-# Terminal 2
-bun run dev:backend --plugins=auth-backend
-
-# Terminal 3
-bun run dev:frontend
-```
-
-### Hybrid
-
-Mix and match based on scaling needs:
-- Core + frequently-used plugins in monolith
-- Resource-intensive plugins as separate services
-- Geographic distribution for compliance
+Run several identical pods against one database. Plugins are not split into separate services by a flag; state and work are shared through Postgres, the queue and the cache (see [Parallel instances](/checkstack/developer-guide/architecture/parallel-instances/) and the horizontal-scale rules in the contributing guide).
 
 ## Next Steps
 

@@ -58,10 +58,10 @@ Read [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) n
 
 ## Plugins, in one paragraph
 
-Almost every capability in Checkstack ships as a plugin. The platform itself is a thin host that loads plugins at runtime. That includes authentication strategies (LDAP, SAML, GitHub OAuth, credential), health check strategies (HTTP, SSH, Postgres, ...), notification strategies (Slack, Discord, SMTP, ...), and integration providers. You can install or remove plugins from the UI without restarting the container in most cases. If you want to extend Checkstack with your own check or notification type, see the [Developer Guide](/checkstack/developer-guide/).
+Almost every capability in Checkstack ships as a plugin. The platform itself is a thin host that loads plugins at runtime. That includes authentication strategies (LDAP, SAML, GitHub OAuth, credential), health check strategies (HTTP, SSH, Postgres, ...), notification strategies (Slack, Discord, SMTP, ...), and integration providers. You can install or remove plugins under **Settings > Platform > Plugins** without restarting the container in most cases. If you want to extend Checkstack with your own check or notification type, see the [Developer Guide](/checkstack/developer-guide/).
 
 > [!TIP]
-> If a feature you want is missing, check the Plugin Manager in the UI first. There is a good chance a plugin already exists for it.
+> If a feature you want is missing, check **Settings > Platform > Plugins** in the UI first. There is a good chance a plugin already exists for it.
 
 ## What you bring vs what Checkstack brings
 

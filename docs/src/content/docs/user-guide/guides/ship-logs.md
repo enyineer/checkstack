@@ -7,7 +7,7 @@ This guide takes you from nothing to logs flowing into a Checkstack log stream. 
 
 ## 1. Create a stream
 
-Sign in as a user who can manage log streams (the `logstream.stream.manage` access rule, held by team owners of the stream and by global stream managers). Open **Settings > Organization > Telemetry > Log streams** (`/settings/telemetry/log-streams`) and create a stream. Give it a name; you can leave the sampling and retention settings on their defaults and change them later.
+Sign in as a user who can manage log streams (the `logstream.stream.manage` access rule, held by team owners of the stream and by global stream managers). Open **Settings > Organization > Telemetry > Log streams** (`/settings/telemetry/log-streams`) and click **New stream**. Give it a name; you can leave the sampling and retention settings on their defaults and change them later.
 
 ## 2. Add a push source
 

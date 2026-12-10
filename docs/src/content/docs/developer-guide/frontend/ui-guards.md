@@ -8,9 +8,9 @@ The Porcelain redesign comes with a set of automated guards so the UI stays flat
 | Guard | Command | CI job |
 |---|---|---|
 | Porcelain visual rules | `bun run lint` (rule `checkstack/porcelain-visual-rules`) | Lint |
-| Story coverage | `bun run check:story-coverage` | Typecheck |
+| Story coverage | `bun run check:story-coverage` | Repository checks |
 | Storybook render and accessibility | `bun run storybook:test` in `core/ui` | Storybook |
-| Docs UI locations | `bun run check:docs-ui-paths` | Typecheck |
+| Docs UI locations | `bun run check:docs-ui-paths` | Repository checks |
 
 ## Porcelain visual rules
 
@@ -129,4 +129,4 @@ When you move or rename a page, update the docs that name its path in the same p
 ## Related pages
 
 - [Theming](/checkstack/developer-guide/frontend/theming/) for the design tokens the rules point to.
-- [Performance degradation](/checkstack/developer-guide/frontend/performance/) for the `isLowPower` motion guard.
+- [Performance degradation](/checkstack/developer-guide/frontend/performance/) for the Reduce motion guard (`usePerformance().isLowPower`).

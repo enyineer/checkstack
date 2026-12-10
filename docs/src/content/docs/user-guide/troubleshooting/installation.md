@@ -196,7 +196,7 @@ The satellite agent is a separate container that connects back to the core over 
 
 One of the three required satellite env vars is missing.
 
-**Fix** - set `CHECKSTACK_CORE_URL`, `CHECKSTACK_SATELLITE_CLIENT_ID`, and `CHECKSTACK_SATELLITE_TOKEN` on the satellite container. The id and token come from the Register button on the Satellites page in the UI.
+**Fix** - set `CHECKSTACK_CORE_URL`, `CHECKSTACK_SATELLITE_CLIENT_ID`, and `CHECKSTACK_SATELLITE_TOKEN` on the satellite container. The id and token are shown once when you click **Create satellite** on **Settings > Platform > Satellites**.
 
 ### Symptom: satellite connects but immediately disconnects
 
@@ -206,7 +206,7 @@ The handshake reached the core but auth was rejected.
 
 **Fix** - the most common causes:
 
-1. The token doesn't match what the core has on file. Regenerate one from the Satellites page and update the satellite container.
+1. The token doesn't match what the core has on file. Rotate it from **Settings > Platform > Satellites** (the **Reset token** action on the satellite's row) and update the satellite container.
 2. The client id was already taken. Pick a unique id when registering.
 3. The satellite version is far older than the core. Pull a newer image.
 

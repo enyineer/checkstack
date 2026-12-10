@@ -10,14 +10,14 @@ Tests run in two lanes. The default lane uses fakes and runs on every change; it
 The unit lane is the bulk of coverage: entity diff/emit/no-op behavior, wake-index reference extraction (every grammar shape plus the wildcard fallback), wake-index intersection lookups, Stage-1 routing, Stage-2 fan-out, condition evaluation, scope projection, secret masking, and each domain's change-deriver mapping. It uses fakes (no real database, queue, or network) so it runs anywhere with no services.
 
 ```bash
-# Run the whole fast lane.
-bun test
+# Run the whole fast lane (always through the harness, never bare `bun test`).
+bun run test
 
 # Run one package's unit tests.
-bun test core/automation-backend
+bun run test core/automation-backend
 ```
 
-The default `bun test` never touches a real service. Integration suites are wrapped in `describe.skipIf(!process.env.CHECKSTACK_IT)(...)`, so they are skipped unless the env flag is set.
+The default `bun run test` never touches a real service. Integration suites are wrapped in `describe.skipIf(!process.env.CHECKSTACK_IT)(...)`, so they are skipped unless the env flag is set.
 
 ## Integration lane (env-gated, real services)
 

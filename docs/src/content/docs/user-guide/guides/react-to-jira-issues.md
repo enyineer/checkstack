@@ -7,7 +7,7 @@ The Jira integration can do more than file tickets: it can also watch a Jira pro
 
 ## Before you start
 
-- A Jira connection under **Settings > Integrations** (Jira Cloud or Data Center). The connection's account needs **Browse projects** permission on every project you want to watch.
+- A Jira connection under **Settings > Organization > Integrations** (Jira Cloud or Data Center). The connection's account needs **Browse projects** permission on every project you want to watch.
 - An automation service account (`runAs`) with the permissions for the actions you run, for example creating, updating and resolving incidents.
 
 ## Quick start: the "Mirror Jira issues as incidents" template
@@ -28,12 +28,12 @@ From then on, each matching Jira issue gets exactly one incident:
 
 ## What happens, step by step
 
-Here is one ticket's life with the template running (project `OPS`, label `checkstack`, **Exclude Done** on):
+Here is one ticket's life with the template running (project `OPS`, label `checkstack`, **Exclude done issues** on):
 
 1. Someone creates **OPS-42** "Checkout returns 502" with the label `checkstack`. Within a minute, Checkstack sees the new issue. The **Jira issue lifecycle** trigger fires with `trigger.payload.lifecycle` = `opened`. The run takes the `opened` branch, and the step `open_incident` creates the incident "OPS-42: Checkout returns 502".
 2. Someone moves OPS-42 to **In progress** and edits the summary. The next poll sees the change. The trigger fires with `lifecycle` = `updated`, and `trigger.payload.changes.fields` lists `status, summary`. The run takes the `updated` branch. `artifacts.open_incident.incident.incidentId` is the incident from step 1, so the update lands on it.
 3. Someone adds a comment. Comments are not a tracked field, so nothing happens.
-4. Someone closes OPS-42. With **Exclude Done**, a closed issue no longer matches, so the trigger fires with `lifecycle` = `closed`. The run resolves the incident from step 1.
+4. Someone closes OPS-42. With **Exclude done issues**, a closed issue no longer matches, so the trigger fires with `lifecycle` = `closed`. The run resolves the incident from step 1.
 
 Each run is listed under the automation's **Runs**, with the trigger payload (including `lifecycle` and `changes`) and every step's result.
 
@@ -49,29 +49,29 @@ Checkstack **polls** Jira. Nothing has to be configured on the Jira side, and it
 
 ## The triggers
 
-All triggers live in the **Jira** category of the trigger picker and share the same filter:
+All triggers (named **Jira issue created**, **Jira issue lifecycle** and so on) live in the **Jira** category of the trigger picker and share the same filter:
 
 | Field | Meaning |
 |-------|---------|
 | Jira connection | The connection to watch through. |
-| Jira project | The project to watch. |
+| Project | The project to watch. |
 | Components | Optional. The issue must have at least one of these components. |
 | Labels | Optional. The issue must carry these labels ("Stichwörter"). Matching ignores case. |
 | Label match | With several labels: `any` (default) or `all` of them. |
-| Exclude Done | Optional. Treat issues in a Done status as not matching, so closing an issue counts as it stopping to match. |
+| Exclude done issues | Optional. Treat issues in a Done status as not matching, so closing an issue counts as it stopping to match. |
 
 | Trigger | Fires when |
 |---------|-----------|
 | `integration-jira.issue_lifecycle` | **One trigger for the whole lifecycle.** Fires whenever one of the next three would, and tells the run which through `trigger.payload.lifecycle`: `opened` (started matching), `updated` (changed while matching) or `closed` (stopped matching). Configure the filter once and branch on the phase. |
 | `integration-jira.issue_created` | A new issue is created that matches the filter. |
-| `integration-jira.issue_matched` | An issue **starts** matching: it was created matching, a label or component was added, or (with **Exclude Done**) it was reopened. |
+| `integration-jira.issue_matched` | An issue **starts** matching: it was created matching, a label or component was added, or (with **Exclude done issues**) it was reopened. |
 | `integration-jira.issue_updated` | A tracked field changes on an issue that matched before **and** still matches. Optionally only for one field (for example `status`). |
-| `integration-jira.issue_unmatched` | An issue **stops** matching: a label or component was removed, it was closed (with **Exclude Done**), it moved to another project, or it was deleted. |
+| `integration-jira.issue_unmatched` | An issue **stops** matching: a label or component was removed, it was closed (with **Exclude done issues**), it moved to another project, or it was deleted. |
 | `integration-jira.issue_status_changed` | A matching issue moves to another status. Optionally only into a status category (`new`, `indeterminate`, `done`) or an exact status name. |
 | `integration-jira.issue_deleted` | A matching issue was deleted. |
 
 > [!TIP]
-> **Started Matching**, **Updated** and **Stopped Matching** never fire for the same change. The edit that adds the label opens the incident; it does not also post an "updated" message. **Jira issue lifecycle** combines the three into one trigger, which is the easiest way to model an issue's lifecycle.
+> **Jira issue started matching**, **Jira issue updated** and **Jira issue stopped matching** never fire for the same change. The edit that adds the label opens the incident; it does not also post an "updated" message. **Jira issue lifecycle** combines the three into one trigger, which is the easiest way to model an issue's lifecycle.
 
 ## Reference the incident an earlier run created
 

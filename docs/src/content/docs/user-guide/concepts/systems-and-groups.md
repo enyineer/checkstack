@@ -111,7 +111,7 @@ A dependency can also be marked **transitive** to let it cascade further down th
 > [!IMPORTANT]
 > Dependencies do not auto-open incidents. They affect derived health state and which alerts get suppressed in cascades, nothing more. See [Incidents](/checkstack/user-guide/concepts/incidents/) for the human workflow.
 
-The dependency map lives under **Systems > Dependency map** (`/systems/map`). Node positions are saved per user, so your layout follows you across devices. Each edge line is colored end-to-end by its impact type - sky for informational, amber for degraded, red for critical - matching the legend, so you can read an edge's impact from any point along the line and not just its arrowhead. Selecting an edge turns the whole line the primary color.
+The dependency map lives under **Systems > Dependency map** (`/systems/map`). Node positions are saved per user, so your layout follows you across devices. Each edge line is colored end-to-end by its impact type - muted grey for informational, the degraded status colour for degraded, the down status colour for critical - matching the legend, so you can read an edge's impact from any point along the line and not just its arrowhead. Selecting an edge turns the whole line the link blue.
 
 The map arranges any box you have not placed yourself with an automatic layered layout: upstream systems sit to the right of the systems that depend on them, columns are ordered to minimise crossing edges, and systems with no dependencies are parked to the side. Boxes you have already positioned never move - new systems drop into the free space below your saved layout. Two toolbar controls build on this:
 
@@ -184,9 +184,9 @@ Read-only viewers see none of these buttons. To get edit access to a team's syst
 | Where to go | What you do there |
 |-------------|-------------------|
 | **Systems** | Browse, search, and preview every system, worst first. Managers switch to **Configure** to create, edit, clone and delete systems. |
-| **Systems -> Groups** | Create groups, drag systems in and out. |
-| **Systems -> Environments** | Create environments and their custom fields. |
-| **Systems -> Dependency map** | Visual graph editor. Click a system to connect it to another. |
+| **Systems > Groups** | Create groups, drag systems in and out. |
+| **Systems > Environments** | Create environments and their custom fields. |
+| **Systems > Dependency map** | Visual graph editor. Click a system to connect it to another. |
 | **System page** | See the system's status, what is failing and who owns it; work through its tabs; managers edit everything on the **Settings** and **Dependencies** tabs. |
 
 ## Where this maps in the data model

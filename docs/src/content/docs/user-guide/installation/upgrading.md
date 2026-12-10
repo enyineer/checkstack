@@ -94,7 +94,7 @@ With `strategy.type: Recreate` (recommended for single-replica deployments), Kub
 
 ## Runtime-installed plugins after a restart
 
-Plugins installed at runtime (via the Plugin Manager UI from npm, GitHub, or uploaded tarballs) are persisted in Postgres as `bytea` blobs in the `plugin_artifacts` table. On boot, the platform loads every plugin from that table.
+Plugins installed at runtime (from **Settings > Platform > Plugins** via npm, GitHub, or uploaded tarballs) are persisted in Postgres as `bytea` blobs in the `plugin_artifacts` table. On boot, the platform loads every plugin from that table.
 
 That means:
 
@@ -150,7 +150,7 @@ The full list is on [Navigation changes](/checkstack/user-guide/reference/naviga
 Rollback is the same flow in reverse: change the image tag back, restart the container. There are two caveats:
 
 - **Database migrations are not auto-reversed.** Most Checkstack migrations are additive (new columns with defaults, new tables); those are safe to leave behind when running an older image. Destructive migrations are the exception; if the release notes flag one, plan to restore the database from backup as part of the rollback rather than just changing the tag.
-- **Runtime plugins built against the new core may not load against the old core.** If you upgraded plugin versions through the Plugin Manager during the same window, downgrade them as well or be ready to remove the incompatible ones from the UI.
+- **Runtime plugins built against the new core may not load against the old core.** If you upgraded plugin versions on **Settings > Platform > Plugins** during the same window, downgrade them as well or be ready to remove the incompatible ones from the UI.
 
 For anything more complex than a quick patch-version revert, restoring from your Postgres backup is the cleanest path.
 

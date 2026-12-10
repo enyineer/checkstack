@@ -17,11 +17,11 @@ The sidebar has six areas and **Settings** at the bottom. Settings has three sec
 | **Incidents** | Incidents, Maintenance, Status pages |
 | **Explore** | Dashboards, Signals |
 | **Automations** | Automations, Assistant memory, Assistant skills |
-| **Settings > Personal** | Profile, Notifications, API tokens, Appearance |
+| **Settings > Personal** | Profile, Notifications, Appearance, API tokens, Developer tools |
 | **Settings > Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry, Wall links |
-| **Settings > Platform** | Queue and cache, Plugins, Satellites, Script packages, Developer tools, Findability |
+| **Settings > Platform** | Queue and cache, Plugins, Satellites, Script packages, Findability, Usage reporting |
 
-The assistant is not a sidebar entry: open it from the top bar (`Ctrl+J` / `Cmd+J`) or go to `/assistant`. **About** is in the account menu and at `/settings/about`. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/) for the top bar, Starred and Recent.
+The assistant is not a sidebar entry: open it from the top bar (`Ctrl+J` / `Cmd+J`) or go to `/assistant`. **About** is in the account menu and at `/settings/about`. The user guide opens from **Help > Documentation** in the account menu. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/) for the top bar, Starred and Recent.
 
 ## Old sidebar groups
 
@@ -46,7 +46,7 @@ The old sidebar had the groups **Workspace**, **Reliability**, **Automation**, *
 | Settings: Secrets | **Settings > Organization > Secrets** |
 | Platform: GitOps, Integrations | **Settings > Organization > GitOps** and **Integrations** |
 | Platform: Plugin Manager, Infrastructure | **Settings > Platform > Plugins** and **Queue and cache** |
-| Developer: Script packages, Script sandbox, API docs | **Settings > Platform > Script packages**, and **Settings > Personal > Developer tools** (API reference and Kind registry) |
+| Developer: Script packages, Script sandbox, API docs | **Settings > Platform > Script packages** (with its Sandbox section), and **Settings > Personal > Developer tools** (API reference and Kind registry) |
 | User menu: Profile, Theme | **Settings > Personal** (the account menu links to them) |
 
 ## Systems
@@ -57,10 +57,11 @@ The old sidebar had the groups **Workspace**, **Reliability**, **Automation**, *
 /catalog/config?tab=groups                                   ->  /systems/groups
 /catalog/config?tab=environments                             ->  /systems/environments
 /catalog/config?action=create                                ->  /systems?configure=1&action=create
-/catalog/system/<id>, /dependency/system/<id>                ->  /systems/<id>
+/catalog/system/<id>                                         ->  /systems/<id>
 /incident/system/<id>/incidents                              ->  /systems/<id>/incidents
 /maintenance/system/<id>/history, /systems/<id>/maintenance  ->  /systems/<id>/incidents?kind=maintenance
 /dependency/map                                              ->  /systems/map
+/dependency/system/<id>                                      ->  /systems/<id>/dependencies
 ```
 
 The old system detail page is now the system page with tabs (Overview, Checks, SLOs, Incidents, Anomalies, Signals, Dependencies, Dashboards, Settings). See [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/#the-system-page).
@@ -69,12 +70,14 @@ The old system detail page is now the system page with tabs (Overview, Checks, S
 
 ```text
 /healthcheck/config                                 ->  /health-checks
+/healthcheck/config?action=create                   ->  /health-checks?action=create
 /healthcheck/config/create                          ->  /health-checks/new
 /healthcheck/config/<configId>/edit                 ->  /health-checks/<configId>
 /healthcheck/history                                ->  /health-checks/runs
 /healthcheck/history/<systemId>/<configId>          ->  /systems/<systemId>/health-checks/<configId>
 /healthcheck/history/<systemId>/<configId>/<runId>  ->  /systems/<systemId>/health-checks/<configId>/runs/<runId>
 /slo, /slo/config, /slos/config                     ->  /slos
+/slo/config?action=create (also /slos/config)       ->  /slos?action=create
 /slo/<id>, /slo/config/<id>                         ->  /slos/<id>
 ```
 
@@ -86,6 +89,7 @@ The old system detail page is now the system page with tabs (Overview, Checks, S
 /incident, /incident/config, /incidents/config  ->  /incidents
 /incident/<id>                                  ->  /incidents/<id>
 /maintenance/config                             ->  /maintenance
+/maintenance/config?action=create                ->  /maintenance?action=create
 /statuspage                                     ->  /status-pages
 /statuspage/<id>                                ->  /status-pages/<id>
 ```

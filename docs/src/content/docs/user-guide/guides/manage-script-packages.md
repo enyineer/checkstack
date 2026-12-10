@@ -72,7 +72,7 @@ When a finding appears, bump the affected package to a fixed version (or toggle 
 
 ## Reclaim storage
 
-As you change the allowlist over time, blobs from superseded package sets pile up in the store and old package trees accumulate on each host's disk. Cleanup runs automatically once a day, but you can trigger it from **Advanced -> Storage cleanup**:
+As you change the allowlist over time, blobs from superseded package sets pile up in the store and old package trees accumulate on each host's disk. Cleanup runs automatically once a day, but you can trigger it from **Storage cleanup** (under **Advanced**):
 
 - Unreferenced blobs are kept for the current package set plus the most recent previous set (for rollback), and only deleted after a 24-hour grace period so an in-flight sync is never disrupted.
 - The panel shows the last run (blobs deleted, storage reclaimed) and the total reclaimed to date.

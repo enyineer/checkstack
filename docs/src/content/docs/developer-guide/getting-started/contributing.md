@@ -47,6 +47,8 @@ Ensure your project follows the shared standards for TypeScript and package scri
 bun run core/scripts/src/sync.ts
 ```
 
+See [Monorepo tooling](/checkstack/developer-guide/getting-started/monorepo-tooling/) for what it changes.
+
 ### Set Up Database
 
 ```bash
@@ -61,9 +63,11 @@ cp .env.example .env
 ### Run Development Server
 
 ```bash
-# Start backend and frontend
+# Start the developer cockpit (dev deps, backend and frontend)
 bun run dev
 ```
+
+`bun run dev` opens the developer cockpit. Press `1` to start the dev instance, or `2` for PR preview (see [Cockpit and PR preview](/checkstack/developer-guide/tooling/cockpit-pr-preview/)). To run the dev instance without the cockpit, use `bun run dev:plain`.
 
 The application will be available at:
 - Frontend: http://localhost:5173
@@ -99,22 +103,19 @@ checkstack/
 
 ```bash
 # Development
-bun run dev              # Start dev servers
-bun run dev:backend      # Backend only
-bun run dev:frontend     # Frontend only
+bun run dev              # Developer cockpit (dev instance + PR preview)
+bun run dev:plain        # Dev deps + backend + frontend, no cockpit
+bun run --filter '@checkstack/backend' dev     # Backend only
+bun run --filter '@checkstack/frontend' dev    # Frontend only
 
-# Building
-bun run build            # Build all packages
-bun run build:backend    # Backend only
-bun run build:frontend   # Frontend only
+# Testing (always through the harness, never bare `bun test`)
+bun run test                      # Run the unit suite
+bun run test path/to/file.test.ts # A single file or name pattern
 
-# Testing
-bun test                 # Run all tests
-bun test:watch           # Watch mode
-
-# Tooling (Standardized via @checkstack/scripts)
-bun run sync             # Synchronize project configurations
-bun run lint             # Run all linters
+# Scaffolding and tooling (core/scripts)
+bun run create           # Scaffold a new package or plugin
+bun run core/scripts/src/sync.ts   # Synchronize project configurations
+bun run lint             # ESLint, including the architecture and Porcelain rules
 bun run deps:check       # Verify unified external deps share one range
                          # (syncpack; CI runs this as the "Deps" check)
 bun run deps:fix         # Auto-align mismatched ranges, then `bun install`
@@ -128,11 +129,17 @@ bun run typecheck:references:generate  # Refresh references after editing
 bun run typecheck:references:check     # Dry-run; CI runs this to detect drift
 bun run typecheck:clean                # Wipe `.tsbuild/` + tsbuildinfo
 
-# Database
-bun run db:generate      # Generate migrations
-bun run db:migrate       # Run migrations
-bun run db:studio        # Open Drizzle Studio
+# Repository guards (CI runs these; see "Submitting changes")
+bun run check:ia                    # every route has an IA placement
+bun run check:manage-capabilities   # management gates match the backend
+bun run check:docs-ui-paths         # docs name real app paths and breadcrumbs
+bun run generate:docs-index         # regenerate the AI docs index after a docs edit
+
+# Database: each backend package owns its migrations
+bun run --filter '@checkstack/<pkg>-backend' generate
 ```
+
+Migrations are append-only and applied automatically on startup. See [Drizzle schema isolation](/checkstack/developer-guide/backend/drizzle-schema/).
 
 ## Creating a Plugin
 
@@ -156,17 +163,18 @@ mkdir -p plugins/myplugin-common/src
 
 ### 3. Initialize Packages
 
-Create `package.json` for each package. Then run the sync tool to apply shared configurations:
+Prefer `bun run create`, which scaffolds the packages and refreshes the TypeScript references. If you create `package.json` files by hand, run the sync tool and the references generator:
 
 ```bash
-bun run sync
+bun run core/scripts/src/sync.ts
+bun run typecheck:references:generate
 ```
 
 See:
 - [Backend Plugin Guide](/checkstack/developer-guide/backend/plugins/)
 - [Frontend Plugin Guide](/checkstack/developer-guide/frontend/plugins/)
 - [Common Plugin Guidelines](/checkstack/developer-guide/common/plugins/)
-- Monorepo Tooling Guide
+- [Monorepo tooling](/checkstack/developer-guide/getting-started/monorepo-tooling/)
 
 ### 4. Implement Plugin
 
@@ -178,10 +186,10 @@ Write tests for your plugin:
 
 ```bash
 # Unit tests
-bun test plugins/myplugin-backend/src/**/*.test.ts
+bun run test plugins/myplugin-backend
 
-# Integration tests
-bun test plugins/myplugin-backend/src/**/*.integration.test.ts
+# Integration lane (needs Postgres and Redis; files named *.it.test.ts)
+CHECKSTACK_IT=1 bun test plugins/myplugin-backend/src/foo.it.test.ts
 ```
 
 ### 6. Document Your Plugin
@@ -379,11 +387,13 @@ Use prefixes:
 - Ensure configurations are synchronized
 
 ```bash
-bun run sync
+bun run core/scripts/src/sync.ts
 bun run lint
 bun run typecheck
-bun test
+bun run test
 ```
+
+For a UI or route change also run the guards that apply: `bun run check:ia`, `bun run check:manage-capabilities` and `bun run check:docs-ui-paths`. After editing any page under `docs/src/content/docs/`, run `bun run generate:docs-index` and add a patch changeset for `@checkstack/ai-backend`.
 
 ### 3. Commit Changes
 
@@ -441,7 +451,7 @@ Adds a new HTTP health check plugin that supports custom headers and retry logic
 
 ## Screenshots
 
-![Health check configuration](./assets/screenshots/config.png)
+Attach before and after screenshots in light and dark mode.
 
 ## Breaking Changes
 
@@ -465,13 +475,13 @@ None
 ### Frontend Plugins
 
 - ✅ Use React hooks
-- ✅ Use ShadCN components
+- ✅ Use `@checkstack/ui` components and Porcelain tokens (no gradients, glow or hard-coded colours)
 - ✅ Implement access checks
 - ✅ Handle loading states
 - ✅ Handle error states
 - ✅ Use TypeScript
 - ❌ Don't use inline styles
-- ❌ Don't hardcode API URLs
+- ❌ Don't hardcode API URLs or app paths (use `resolveRoute`)
 - ❌ Don't skip accessibility
 
 ### Common Plugins
@@ -503,7 +513,7 @@ These are **automatically enforced** by the linter:
 - Frontend plugins → Frontend or Common
 - Backend plugins → Backend or Common
 
-See [dependency-linter.md](/checkstack/developer-guide/tooling/dependency-linter/) for details.
+See [Dependency Architecture Linter](/checkstack/developer-guide/tooling/dependency-linter/) and [Dependency direction](/checkstack/developer-guide/architecture/dependency-direction/) for details.
 
 ### Database Isolation
 

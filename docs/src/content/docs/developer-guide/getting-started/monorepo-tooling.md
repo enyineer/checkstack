@@ -37,7 +37,7 @@ To avoid redundant script definitions in `package.json`, we use the `@checkstack
 
 The following scripts should be consistent across all plugins:
 
-- `typecheck`: Runs `tsc --noEmit` using the shared configuration.
+- `typecheck`: Runs `tsgo -b` using the shared configuration (the root `bun run typecheck` builds the whole project-reference graph).
 - `lint`: Runs our standard code linting suite.
 - `lint:code`: Runs ESLint with predefined rules and strict error reporting.
 
@@ -64,7 +64,7 @@ Use the interactive CLI to create new packages or plugins:
 
 ```bash
 # From the root of the monorepo
-bun run cli create
+bun run create
 ```
 
 The CLI will guide you through:
@@ -93,6 +93,7 @@ If the CLI doesn't work in your environment:
    ```bash
    bun run core/scripts/src/sync.ts
    ```
-4. Run `bun install` to link the new dependencies.
+4. Run `bun run typecheck:references:generate` so the new package joins the typecheck graph.
+5. Run `bun install` to link the new dependencies.
 
 This ensures your new package immediately follows all Checkstack architecture and code style rules.

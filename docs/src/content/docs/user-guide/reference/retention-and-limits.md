@@ -54,7 +54,7 @@ The timeout applies to both shell and inline collectors. The platform kills the 
 
 ## Plugin install limits
 
-Plugin tarballs uploaded through the Plugin Manager (or fetched from npm/GitHub) are size-capped:
+Plugin tarballs uploaded on **Settings > Platform > Plugins > Install plugin** (or fetched from npm/GitHub) are size-capped:
 
 | Limit | Value |
 |-------|-------|
@@ -80,7 +80,7 @@ The following ceilings are hardcoded in the platform and there is no env var or 
 | Logging verbosity | `LOG_LEVEL` env var (see [Configuration reference](/checkstack/user-guide/reference/configuration/)) |
 | Queue backend (in-memory vs BullMQ) | **Settings > Platform > Queue and cache** (`/settings/queue-and-cache`) |
 | Cache backend | **Settings > Platform > Queue and cache** (`/settings/queue-and-cache/cache`) |
-| Auth strategies | Authentication settings UI |
+| Sign-in strategies | **Settings > Organization > Sign-in** (`/settings/sign-in/strategies`) |
 | Per-check schedule cadence | Health check editor per assignment |
 | Per-check retention | Health check editor per assignment (see above) |
 

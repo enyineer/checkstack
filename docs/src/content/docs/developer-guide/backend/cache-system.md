@@ -11,7 +11,7 @@ The cache system provides pluggable, scoped, TTL-based key-value storage for plu
 core/cache-api         → CacheProvider interface, CachePlugin contract, CacheManager, scoped cache factory
 core/cache-common      → DTOs, RPC contract, access rules
 core/cache-backend     → RPC router for configuration endpoints
-core/cache-frontend    → Configuration tab (registered in Infrastructure Settings)
+core/cache-frontend    → Configuration tab (registered in Settings > Platform > Queue and cache)
 plugins/cache-memory-backend  → Default in-memory implementation (per-pod)
 plugins/cache-memory-common   → Access rules for the memory plugin
 plugins/cache-redis-backend   → Distributed Redis implementation (shared across pods)

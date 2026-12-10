@@ -39,15 +39,15 @@ registerSearchProvider({
       subtitle: "Create a new item",
       iconName: "Plus", // Lucide icon name
       shortcuts: ["meta+shift+n", "ctrl+shift+n"],
-      route: resolveRoute(myRoutes.routes.config) + "?action=create",
+      route: resolveRoute(myRoutes.routes.overview) + "?action=create",
       requiredAccessRules: [access.myAccess],
     },
     {
       id: "manage",
-      title: "Manage Items",
-      subtitle: "View and manage all items",
+      title: "Items",
+      subtitle: "View all items",
       iconName: "List",
-      route: resolveRoute(myRoutes.routes.config),
+      route: resolveRoute(myRoutes.routes.overview),
       // No requiredAccessRules = visible to every signed-in user, never to guests
     },
   ],
@@ -243,7 +243,7 @@ export default createBackendPlugin({
               subtitle: "Report a new incident affecting systems",
               iconName: "AlertCircle",
               shortcuts: ["meta+shift+i", "ctrl+shift+i"],
-              route: resolveRoute(incidentRoutes.routes.config) + "?action=create",
+              route: resolveRoute(incidentRoutes.routes.overview) + "?action=create",
               requiredAccessRules: [access.incidentManage],
             },
           ],

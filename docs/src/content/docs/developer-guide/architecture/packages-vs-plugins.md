@@ -116,14 +116,14 @@ export default createBackendPlugin({
 
 ## CLI Scaffolding
 
-When using the CLI to create new code:
+When using the CLI to create new code (it prompts for each choice):
 
 ```bash
 # Create a core package
-bun run cli create package auth-oauth
+bun run create   # then choose core/, package type and name (e.g. auth-oauth)
 
 # Create a replaceable plugin
-bun run cli create plugin auth-okta-backend
+bun run create   # then choose plugins/, package type and name (e.g. auth-okta-backend)
 ```
 
 The CLI will prompt for confirmation if creating in the "wrong" directory based on naming patterns.

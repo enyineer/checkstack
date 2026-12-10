@@ -19,15 +19,17 @@ The sidebar has six areas and **Settings** at the bottom. The area you are in ex
 | **Incidents** | Incidents, Maintenance, Status pages | `/incidents`, `/maintenance`, `/status-pages` |
 | **Explore** | Dashboards, Signals | `/dashboards`, `/signals` |
 | **Automations** | Automations (tabs: Automations, Runs, Templates, Playground), Assistant memory, Assistant skills | `/automations`, `/automations/runs`, `/automations/templates`, `/automations/playground`, `/automations/assistant/memory`, `/automations/assistant/skills` |
-| **Settings: Personal** | Profile, Notifications, API tokens, Appearance | `/settings/profile`, `/settings/notifications`, `/settings/api-tokens`, `/settings/appearance` |
+| **Settings: Personal** | Profile, Notifications, Appearance, API tokens, Developer tools | `/settings/profile`, `/settings/notifications`, `/settings/appearance`, `/settings/api-tokens`, `/settings/developer` |
 | **Settings: Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry (sources and log, metric and trace streams), Wall links | `/settings/...` |
-| **Settings: Platform** | Queue and cache, Plugins, Satellites, Script packages, Developer tools, Findability | `/settings/...` |
+| **Settings: Platform** | Queue and cache, Plugins, Satellites, Script packages, Findability, Usage reporting | `/settings/...` |
 
 **Monitors**, **Explore** and **Settings** also have a landing page (`/monitors`, `/explore`, `/settings`) that lists their pages with a count where one helps, such as how many checks are failing.
 
-**Settings: Platform** starts collapsed; click a section heading to expand or collapse it, and Checkstack remembers your choice in this browser. Every settings page also shows a settings navigation with a search box that lists each settings page you can change something on; Organization and Platform pages you can only read are hidden (see [Settings pages](/checkstack/user-guide/reference/settings/)). Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The section holding the page you are on opens automatically. The **Docs** link at the bottom opens this user guide in a new tab, and the search box (`Cmd/Ctrl+K`) jumps to any page or command.
+The sidebar is either docked (a list with the open area expanded) or a labelled rail; the **Collapse** / **Expand** button at the bottom, or the `[` key, switches between them. In the rail, hover or focus an area to see its pages in a flyout. The area holding the page you are on is always open. **Settings** appears only if there is at least one settings page you can change something on.
 
-**Starred** and **Recent** sit at the top of the sidebar; systems show their current status before the name, and you can reorder Starred by dragging a row by its handle (or focus the handle, press Space and use the arrow keys). Recent also leads the search palette when you open it. Items you can no longer read disappear from both lists. The top bar holds search, the freshness marker, the **Environment** picker, the time range (on pages that show data over time), the Assistant toggle (only if you may use the assistant; on narrow screens it opens as a sheet), the notification bell and the account menu. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/).
+Open **Settings** and the left column shows **Search settings** and the three sections (**Personal**, **Organization**, **Platform**, each labelled with who it is for: you, managers, admins), listing every settings page you can change something on. Organization and Platform pages you can only read are hidden (see [Settings pages](/checkstack/user-guide/reference/settings/)). An **About Checkstack** link sits below the list. Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The search box in the top bar (`Cmd/Ctrl+K`) jumps to any page or command. The user guide opens from **Help > Documentation** in the account menu.
+
+**Starred** and **Recent** sit at the top of the sidebar; systems show their current status before the name, and you can reorder Starred by dragging a row by its handle (or focus the handle, press Space and use the arrow keys). Recent also leads the search palette when you open it. Items you can no longer read disappear from both lists. The top bar holds search, the freshness marker, the **Environment** picker, the time range (on pages that show data over time), the Assistant toggle (only if you may use the assistant; on narrow screens it opens as a sheet), the notification bell and the account menu (Profile, Notification preferences, Appearance, Help, About, Sign out). See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/).
 
 Each feature has a single entry and a single page. **Systems**, **Incidents**, **Maintenance** and **SLOs** list everything you may read and add the management controls (create, edit, resolve, bulk actions) when you are allowed to manage them.
 
@@ -152,7 +154,7 @@ Settings collects everything you configure rather than operate, in three section
 
 ### Profile
 
-**Settings > Personal > Profile** (`/settings/profile`): change your name, email and password, configure 2FA (if the strategy supports it), and review sessions and connected apps.
+**Settings > Personal > Profile** (`/settings/profile`): change your display name, email and password, review sessions and connected apps, get the instructions to connect an AI agent (MCP client), and see the teams you belong to.
 
 ### API tokens
 
@@ -160,7 +162,7 @@ Settings collects everything you configure rather than operate, in three section
 
 ### Appearance
 
-**Settings > Personal > Appearance** (`/settings/appearance`): theme (light, dark, system), density, time zone and reduced motion.
+**Settings > Personal > Appearance** (`/settings/appearance`): theme (light, dark, system), density, time zone, **Reduce motion**, and restoring dismissed tips.
 
 ### Teams and access, Sign-in
 
@@ -185,6 +187,10 @@ Settings collects everything you configure rather than operate, in three section
 ### Satellites
 
 **Settings > Platform > Satellites** (`/settings/satellites`): every registered satellite agent with whether it is connected, its last heartbeat and its capabilities. **Create satellite** issues a new client id and token pair that you paste into a satellite container's `CHECKSTACK_SATELLITE_CLIENT_ID` and `CHECKSTACK_SATELLITE_TOKEN` env vars.
+
+### Usage reporting and Findability
+
+**Settings > Platform > Usage reporting** (`/settings/usage-reporting`): choose what anonymous usage data this instance shares (`off`, `basic`, `usage` or `errors`) and preview exactly what the next report would contain. See [Usage reporting](/checkstack/user-guide/reference/usage-reporting/). **Settings > Platform > Findability** (`/settings/findability`) is the opt-in, aggregate counter of how people find pages; it stays on this instance (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)).
 
 ### About
 

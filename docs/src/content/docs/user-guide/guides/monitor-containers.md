@@ -11,7 +11,7 @@ Checkstack never talks to the raw container socket. The container socket (`/var/
 
 ## What you can assert on
 
-The check ships two collectors, both of which only issue read (GET) requests so they work against a read-only proxy:
+The check ships two check items (collectors), both of which only issue read (GET) requests so they work against a read-only proxy:
 
 - **Container status** - `exists`, `running`, `state` (`running`, `exited`, ...), `health` (`healthy`, `unhealthy`, `starting`, `none`), `exitCode`, `restartCount`, `oomKilled`.
 - **Container stats** - `cpuPercent`, `memoryPercent`, `memoryUsageBytes`, `memoryLimitBytes`.
@@ -68,7 +68,7 @@ services:
       - checkstack-internal # reach the read-only proxy
 ```
 
-The `CHECKSTACK_SATELLITE_CLIENT_ID` / `CHECKSTACK_SATELLITE_TOKEN` come from **Satellites -> Create** in the core UI; see [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/).
+The `CHECKSTACK_SATELLITE_CLIENT_ID` / `CHECKSTACK_SATELLITE_TOKEN` come from **Settings > Platform > Satellites** (**Create satellite**) in the core UI; see [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/).
 
 > [!NOTE]
 > `include:` requires Docker Compose v2.20 or newer. On older Compose, copy the `socket-proxy` service and the `checkstack-internal` network out of the canonical file into your compose directly.
@@ -88,12 +88,12 @@ Then either point the check straight at that socket (`unix:///run/user/<uid>/pod
 
 ## 3. Create the check
 
-1. Go to **Health Checks -> Configurations** and create a check with the **Container** strategy. The editor shows a **Setup guide** callout that repeats the essentials above.
+1. Open **Monitors > Health checks**, click **Create check** and pick the **Container** strategy. The editor shows a **Setup guide** callout that repeats the essentials above.
 2. Set:
    - **Endpoint** - `http://socket-proxy:2375` (the default), or your Podman socket path.
    - **Container** - the container name or ID to watch.
-3. Add the **Container status** and/or **Container stats** collectors and any assertions (for example `running isTrue`, or `cpuPercent lessThan 90`).
-4. Choose where it runs: leave **Run locally** on to execute on core, and/or assign it to a satellite on the target host.
+3. Add the **Container status** and/or **Container stats** check items and any assertions (for example `running isTrue`, or `cpuPercent lessThan 90`).
+4. Choose where it runs: after saving, open the check's assignment to the system and its **Execution** panel. Leave **Run locally** on to execute on core, and/or enable a satellite on the target host under **Assigned satellites**.
 
 > [!IMPORTANT]
 > If your core runs as several pods across different hosts, a core-local container check runs on whichever pod picks up the job. Point the endpoint at a proxy that resolves to one specific host, or assign the check to a satellite, so it always inspects the host you mean.

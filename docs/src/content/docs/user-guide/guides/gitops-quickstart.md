@@ -51,9 +51,9 @@ Stay on the **Providers** tab.
    - **Path pattern** - leave the default `.checkstack/**/*.yaml`.
    - **Base URL** - leave empty for github.com or gitlab.com; set it to your enterprise instance's API URL otherwise.
    - **Auth Token** - paste the token you minted in step 2.
-   - **Sync Interval** - how often the reconciler polls for changes. `300` (5 minutes) is a sensible default.
+   - **Sync interval (seconds)** - how often the reconciler polls for changes. `300` (5 minutes) is a sensible default.
    - **Deletion policy** - `orphan` keeps the entity in Checkstack if its YAML file is deleted (safe default). `auto` deletes it.
-3. Click **Save**.
+3. Click **Add provider**.
 
 Checkstack immediately attempts a first sync. The provider row updates with a green "synced" indicator if the auth and pattern check out, or a red error indicator with the failure reason otherwise.
 
@@ -95,7 +95,7 @@ git push origin main
 
 ## 7. Watch the reconcile log
 
-Back in Checkstack, open the **Sync status** tab on the GitOps page. Wait for the next sync cycle (up to the sync interval you configured in step 4) - or click **Sync now** on the provider row to force one.
+Back in Checkstack, open the **Sync status** tab on the GitOps page. Wait for the next sync cycle (up to the sync interval you configured in step 4) - or use the **Trigger sync** action on the provider row to force one.
 
 After the sync, the log shows a new entry for `payments-api`:
 
