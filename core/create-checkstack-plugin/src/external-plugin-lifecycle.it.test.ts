@@ -340,6 +340,22 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       expect(resolves("@checkstack/dev-server")).toBe(true);
     }, 600_000);
 
+    it("compat finds every @checkstack import in the installed host's export snapshots", () => {
+      // --strict: a published package without its exports-snapshot.json fails,
+      // so this also proves the snapshots ship in the tarballs.
+      const compat = run({
+        command: "bun",
+        args: ["x", "checkstack-scripts", "compat", "--strict"],
+        cwd: workspaceDir,
+        env: {
+          NPM_CONFIG_USERCONFIG: npmrcPath,
+          BUN_CONFIG_REGISTRY: registryUrl,
+          BUN_INSTALL_CACHE_DIR: cacheDir,
+        },
+      });
+      expect(compat.status, `${compat.stdout}\n${compat.stderr}`).toBe(0);
+    });
+
     it("validates, packs, and bundles (workspace rewrite is a no-op for @checkstack deps)", () => {
       const packEnv = {
         NPM_CONFIG_USERCONFIG: npmrcPath,

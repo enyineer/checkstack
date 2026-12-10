@@ -166,6 +166,18 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       expect(install.status, `${install.stdout}\n${install.stderr}`).toBe(0);
     }, 600_000);
 
+    it("compat finds every @checkstack import in the installed host's export snapshots", () => {
+      // --strict: a published package without its exports-snapshot.json fails,
+      // so this also proves the snapshots ship in the tarballs.
+      const compat = run({
+        command: "bun",
+        args: ["x", "checkstack-scripts", "compat", "--strict"],
+        cwd: workspaceDir,
+        env: env(),
+      });
+      expect(compat.status, `${compat.stdout}\n${compat.stderr}`).toBe(0);
+    });
+
     it("packs ONE tarball (doctor, typecheck, lint, remote build) holding all three parts", () => {
       const pack = run({ command: "bun", args: ["run", "pack"], cwd: pluginDir, env: env() });
       expect(pack.status, `${pack.stdout}\n${pack.stderr}`).toBe(0);
