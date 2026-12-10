@@ -23,7 +23,6 @@ import {
 } from "@checkstack/backend-api";
 import {
   pluginMetadata,
-  authAccessRules,
   authCapabilities,
   authAccess,
   authContract,
@@ -82,11 +81,7 @@ import {
   pruneExpiredBetterAuthRateLimits,
 } from "./better-auth-rate-limit-store";
 import { registerSearchProvider } from "@checkstack/command-backend";
-import {
-  resolveRoute,
-  extractErrorMessage,
-  type ProcedureWithMeta,
-} from "@checkstack/common";
+import { resolveRoute, extractErrorMessage, type ProcedureWithMeta, flattenAccessRules } from "@checkstack/common";
 import {
   CLIENT_IP_HEADER,
   resolveClientIp,
@@ -231,7 +226,7 @@ export default createBackendPlugin({
       getCapabilities,
     };
 
-    env.registerAccessRules(authAccessRules);
+    env.registerAccessRules(flattenAccessRules(authAccess));
     env.registerCapabilities(Object.values(authCapabilities));
 
     env.registerExtensionPoint(betterAuthExtensionPoint, {

@@ -1,11 +1,12 @@
+import { flattenAccessRules } from "@checkstack/common";
 import fs from "node:fs";
 import { createBackendPlugin, coreServices, onUnhandledError } from "@checkstack/backend-api";
 import {
   pluginMetadata,
   REPORT_SEND_TIME_UTC,
-  usageReportingAccessRules,
   usageReportingCapabilities,
   usageReportingContract,
+  usageReportingAccess,
 } from "@checkstack/usage-reporting-common";
 import * as schema from "./schema";
 import { parseUsageReportingEnv } from "./env";
@@ -53,7 +54,7 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    env.registerAccessRules(usageReportingAccessRules);
+    env.registerAccessRules(flattenAccessRules(usageReportingAccess));
     env.registerCapabilities(Object.values(usageReportingCapabilities));
 
     // Domain plugins contribute sizes, gauges and counters through this point;

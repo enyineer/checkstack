@@ -34,7 +34,6 @@ import {
 export const webexAccess = {
   postMessage: defineAccessRule(pluginMetadata, { resource: "post_message", level: "manage", description: "Post Webex messages from an automation" }),
 };
-export const webexAccessRules = Object.values(webexAccess);
 
 const WEBEX_API_BASE = "https://webexapis.com/v1";
 

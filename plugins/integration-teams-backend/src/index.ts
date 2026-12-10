@@ -1,3 +1,4 @@
+import { flattenAccessRules } from "@checkstack/common";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { providerExtensionPoint } from "@checkstack/integration-backend";
 import {
@@ -8,7 +9,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import { teamsProvider } from "./provider";
 import {
   createTeamsActions,
-  teamsAccessRules,
+  teamsAccess,
   teamsMessageArtifactType,
 } from "./automations";
 
@@ -16,7 +17,7 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     // A runAs service account must hold this rule to post Teams messages.
-    env.registerAccessRules(teamsAccessRules);
+    env.registerAccessRules(flattenAccessRules(teamsAccess));
     env
       .getExtensionPoint(providerExtensionPoint)
       .addProvider(teamsProvider, pluginMetadata);

@@ -13,6 +13,7 @@ import {
   ResourceInheritanceRegistry,
   type SafeDatabase,
 } from "@checkstack/backend-api";
+import { defineResource } from "@checkstack/common";
 import * as schema from "./schema";
 import { RelationTupleStore } from "./relation-tuple-store";
 
@@ -22,7 +23,10 @@ const PG_URL =
 const SCHEMA = "rts_it_inheritance";
 
 const SYSTEM = "catalog.system";
-const INCIDENT = "incident.incident";
+const INCIDENT = defineResource({ pluginId: "incident" }, "incident", {
+  label: "Incident",
+  levels: { read: { description: "read" }, manage: { description: "manage" } },
+}).type;
 const TEAM = "team-1";
 
 let admin: Pool;

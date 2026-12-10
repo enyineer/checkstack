@@ -1,3 +1,4 @@
+import { flattenAccessRules } from "@checkstack/common";
 import {
   createBackendPlugin,
   coreServices,
@@ -15,7 +16,7 @@ import {
   automationTriggerExtensionPoint,
   entityExtensionPoint,
 } from "@checkstack/automation-backend";
-import { pluginMetadata, jiraAccessRules, jiraCapabilities } from "@checkstack/integration-jira-common";
+import { pluginMetadata, jiraCapabilities, jiraAccess } from "@checkstack/integration-jira-common";
 import { createJiraProvider } from "./provider";
 import {
   createJiraActions,
@@ -35,7 +36,7 @@ export const jiraPlugin = createBackendPlugin({
     // Per-action access rules: a runAs service account must hold the matching
     // rule for the dispatch engine to run that Jira action. Registered so they
     // appear in the access catalog and can be granted to roles.
-    env.registerAccessRules(jiraAccessRules);
+    env.registerAccessRules(flattenAccessRules(jiraAccess));
     env.registerCapabilities(Object.values(jiraCapabilities));
 
     // Register the jira.issue artifact type early so downstream

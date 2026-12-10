@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { flattenAccessRules } from "@checkstack/common";
 
 import { pluginManagerAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";

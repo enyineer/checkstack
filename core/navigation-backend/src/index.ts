@@ -3,13 +3,13 @@ import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { authHooks } from "@checkstack/auth-backend";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import { triageScopeExtensionPoint } from "@checkstack/triage-backend";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, flattenAccessRules } from "@checkstack/common";
 import {
   findabilitySettingsPage,
-  navigationAccessRules,
   navigationCapabilities,
   navigationContract,
   pluginMetadata,
+  navigationAccess,
 } from "@checkstack/navigation-common";
 import * as schema from "./schema";
 import { createNavigationRouter } from "./router";
@@ -37,7 +37,7 @@ export default createBackendPlugin({
 
   register(env) {
     // Findability telemetry settings and report (admins only by default).
-    env.registerAccessRules(navigationAccessRules);
+    env.registerAccessRules(flattenAccessRules(navigationAccess));
     env.registerCapabilities(Object.values(navigationCapabilities));
 
     // How agents should use the user's Starred / Recent items.

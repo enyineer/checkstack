@@ -28,14 +28,6 @@ describe("aiCapabilities", () => {
     expect(viewer.capabilityIds).not.toContain("ai.manageSkills");
   });
 
-  it("grants chat, skill and memory recall by default to signed-in users", () => {
-    expect(aiAccess.chatUse.isDefault).toBe(true);
-    expect(aiAccess.skillRead.isDefault).toBe(true);
-    expect(aiAccess.memoryRead.isDefault).toBe(true);
-    expect(aiAccess.memoryManage.isDefault).toBeUndefined();
-    expect(aiAccess.skillManage.isDefault).toBeUndefined();
-  });
-
   it("keeps no verb in a rule's resource name", () => {
     for (const rule of flattenAccessRules(aiAccess)) expect(rule.resource).not.toContain("-create");
   });

@@ -38,7 +38,6 @@ import {
 export const teamsAccess = {
   postMessage: defineAccessRule(pluginMetadata, { resource: "post_message", level: "manage", description: "Post Microsoft Teams messages from an automation" }),
 };
-export const teamsAccessRules = Object.values(teamsAccess);
 
 const GRAPH_API_BASE = "https://graph.microsoft.com/v1.0";
 

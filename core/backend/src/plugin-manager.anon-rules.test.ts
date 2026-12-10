@@ -4,7 +4,7 @@ import { collectAnonymousUsableRuleIds } from "./plugin-manager";
 
 // A fake contract is just a record of procedures; each procedure carries its
 // metadata under `~orpc.meta`, exactly like a real oRPC contract procedure.
-const proc = (userType: string, access_: ReturnType<typeof access>[]) => ({
+const proc = (userType: string, access_: ReturnType<typeof defineAccessRule>[]) => ({
   ["~orpc"]: { meta: { userType, access: access_ } },
 });
 

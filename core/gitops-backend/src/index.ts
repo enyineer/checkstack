@@ -6,7 +6,6 @@ import {
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   pluginMetadata,
-  gitopsAccessRules,
   gitopsCapabilities,
   gitopsAccess,
   gitopsRoutes,
@@ -14,7 +13,7 @@ import {
   gitopsSettingsPage,
   gitopsKindRegistrySection,
 } from "@checkstack/gitops-common";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, flattenAccessRules } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import { registerSearchProvider } from "@checkstack/command-backend";
 import type {
@@ -87,7 +86,7 @@ export default createBackendPlugin({
     }
 
     // Register access rules
-    env.registerAccessRules(gitopsAccessRules);
+    env.registerAccessRules(flattenAccessRules(gitopsAccess));
     env.registerCapabilities(Object.values(gitopsCapabilities));
 
     // Register the Entity Kind Extension Point

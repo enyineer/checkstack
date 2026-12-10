@@ -32,6 +32,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
+  flattenAccessRules,
   isRuleGranted,
   stripApiVersionFromPath,
 } from "@checkstack/common";
@@ -54,7 +55,6 @@ import { DefaultPluginInstallerRegistry } from "./services/plugin-installers/ins
 import { PluginEventRecorder } from "./services/plugin-event-recorder";
 import { createPluginManagerRouter } from "./services/plugin-manager-router";
 import {
-  pluginManagerAccessRules,
   pluginmanagerCapabilities,
   pluginMetadata as pluginManagerMetadata,
   pluginManagerAccess,
@@ -1163,7 +1163,7 @@ const init = async () => {
   // for operators. The ids land prefixed as e.g. `pluginmanager.plugin.manage`.
   pluginManager.registerCoreAccessRules(
     pluginManagerMetadata.pluginId,
-    pluginManagerAccessRules,
+    flattenAccessRules(pluginManagerAccess),
   );
   pluginManager.registerCorePluginMetadata(pluginManagerMetadata);
   // Its capabilities likewise (roles and presets are built from the
