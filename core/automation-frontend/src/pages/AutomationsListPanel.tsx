@@ -35,7 +35,6 @@ import {
   RowActions,
   RowAction,
   LoadingSpinner,
-  QueryErrorState,
   useConfirm,
   Accordion,
   AccordionItem,
@@ -43,6 +42,7 @@ import {
   AccordionContent,
   cn,
   Button,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
@@ -548,22 +548,18 @@ const AutomationListContent: React.FC = () => {
           </div>
         )}
         <CardContent className="p-0">
-          {query.isLoading ? (
-            <div className="p-6">
+          <QueryBoundary
+            query={query}
+            loading={<div className="p-6">
               <LoadingSpinner />
-            </div>
-          ) : query.isError ? (
-            <QueryErrorState
-              error={query.error}
-              onRetry={() => query.refetch()}
-            />
-          ) : isEmpty ? (
-            <AutomationsEmptyState
+            </div>}
+            empty={<AutomationsEmptyState
               systemFilter={Boolean(systemFilter)}
               canCreate={canCreate}
-            />
-          ) : (
-            <Accordion
+            />}
+            isEmpty={() => isEmpty}
+          >
+            {() => (<Accordion
               // Re-key on the group set so newly-appearing sections (after a
               // status-filter change) start expanded rather than collapsed.
               key={allGroupKeys.join("|")}
@@ -619,8 +615,8 @@ const AutomationListContent: React.FC = () => {
                   </AccordionContent>
                 </AccordionItem>
               ))}
-            </Accordion>
-          )}
+            </Accordion>)}
+          </QueryBoundary>
         </CardContent>
       </Card>
     </>

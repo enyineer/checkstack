@@ -8,7 +8,7 @@ import {
 import { resolveRoute } from "@checkstack/common";
 import { SystemTabsSlot } from "@checkstack/catalog-common";
 import { AutomationApi, automationRoutes } from "@checkstack/automation-common";
-import { LoadingSpinner, QueryErrorState } from "@checkstack/ui";
+import { LoadingSpinner, QueryBoundary } from "@checkstack/ui";
 import { RunStatusPill, formatDuration } from "@checkstack/automation-frontend";
 import {
   summarizeSystemRuns,
@@ -30,23 +30,18 @@ export const SystemAutomationsTab: React.FC<Props> = ({ system }) => {
   const query = client.listRunsForSystem.useQuery(
     systemRunsQueryInput({ systemId: system.id }),
   );
-  if (query.isLoading) {
-    return (
-      <div className="flex justify-center py-8">
-        <LoadingSpinner />
-      </div>
-    );
-  }
-  if (query.error) {
-    return (
-      <QueryErrorState
-        error={query.error}
-        onRetry={() => void query.refetch()}
-      />
-    );
-  }
-  const groups = summarizeSystemRuns({ automations: query.data?.automations });
   return (
+    <QueryBoundary
+      query={query}
+      loading={
+        <div className="flex justify-center py-8">
+          <LoadingSpinner />
+        </div>
+      }
+    >
+      {(data) => {
+        const groups = summarizeSystemRuns({ automations: data.automations });
+        return (
     <div className="space-y-4" data-testid="system-automations-tab">
       {groups.map((group) => (
         <section
@@ -114,5 +109,8 @@ export const SystemAutomationsTab: React.FC<Props> = ({ system }) => {
         </section>
       ))}
     </div>
+        );
+      }}
+    </QueryBoundary>
   );
 };

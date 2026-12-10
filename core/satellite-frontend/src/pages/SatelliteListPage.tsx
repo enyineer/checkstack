@@ -17,7 +17,6 @@ import {
   LoadingSpinner,
   EmptyState,
   ListEmptyState,
-  QueryErrorState,
   DataTable,
   type DataTableColumn,
   RowActions,
@@ -26,6 +25,7 @@ import {
   SettingsPageLayout,
   SettingsSection,
   formatRelativeTime,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { Plus, Satellite, Trash2, MapPin, KeyRound, Pencil } from "lucide-react";
 import { SatelliteStatusBadge } from "../components/SatelliteStatusBadge";
@@ -239,18 +239,13 @@ const SatelliteListPageContent: React.FC = () => {
         )}
 
         <div>
-          {isLoading ? (
-            <div className="p-12 flex justify-center">
+          <QueryBoundary
+            query={satellitesQuery}
+            resource="satellites"
+            loading={<div className="p-12 flex justify-center">
               <LoadingSpinner />
-            </div>
-          ) : satellitesQuery.isError ? (
-            <QueryErrorState
-              error={satellitesQuery.error}
-              onRetry={() => void satellitesQuery.refetch()}
-              resource="satellites"
-            />
-          ) : satelliteList.length === 0 ? (
-            <EmptyState
+            </div>}
+            empty={<EmptyState
               icon={<Satellite className="size-10" />}
               title="No satellites yet"
               description="A satellite is a small Checkstack agent you run somewhere else - another region, another VPC, a customer site - that executes health checks and reports results back to this server. You only need them if you want checks to run from a vantage point this server can't reach itself."
@@ -260,9 +255,10 @@ const SatelliteListPageContent: React.FC = () => {
                 "Once it's online, assign health checks to it on a per-check basis - TCP, HTTP, ping etc. all support satellite execution.",
               ]}
               actions={canManage ? createAction : undefined}
-            />
-          ) : (
-            <DataTable
+            />}
+            isEmpty={() => satelliteList.length === 0}
+          >
+            {() => (<DataTable
               data={satelliteList}
               columns={columns}
               getRowId={(sat) => sat.id}
@@ -285,8 +281,8 @@ const SatelliteListPageContent: React.FC = () => {
                   onDelete={canManage ? (sat) => void handleDelete(sat) : undefined}
                 />
               )}
-            />
-          )}
+            />)}
+          </QueryBoundary>
         </div>
       </SettingsSection>
 

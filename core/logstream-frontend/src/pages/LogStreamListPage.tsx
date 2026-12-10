@@ -11,10 +11,10 @@ import {
   DataTable,
   Button,
   Skeleton,
-  QueryErrorState,
   formatRelativeTime,
   cn,
   type DataTableColumn,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { ScrollText, Plus } from "lucide-react";
 import {
@@ -177,20 +177,15 @@ export function LogStreamListPage() {
 
       actions={streams.length > 0 ? createButton : undefined}
     >
-      {isLoading ? (
-        <div className="space-y-2" aria-busy="true">
+      <QueryBoundary
+        query={{ data, isLoading, isError, error, refetch }}
+        resource="streams"
+        loading={<div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
-        </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="streams"
-          onRetry={() => void refetch()}
-        />
-      ) : streams.length === 0 ? (
-        <EmptyState
+        </div>}
+        empty={<EmptyState
           icon={<ScrollText className="h-8 w-8" />}
           title="Turn your logs into health"
           description="Stream logs into Checkstack over OTLP, native JSON or syslog. We group them into patterns, keep windowed aggregates, and let you assert on log-derived metrics - like 'more than 5 errors in 5 minutes' or 'no logs for 10 minutes' - right alongside your other health checks."
@@ -200,9 +195,10 @@ export function LogStreamListPage() {
             "Add a Log Stream health check and assert on the metrics.",
           ]}
           actions={createButton}
-        />
-      ) : (
-        <DataTable
+        />}
+        isEmpty={() => streams.length === 0}
+      >
+        {() => (<DataTable
           data={streams}
           columns={columns}
           getRowId={(s) => s.id}
@@ -214,8 +210,8 @@ export function LogStreamListPage() {
               resolveRoute(logstreamRoutes.routes.detail, { streamId: s.id }),
             )
           }
-        />
-      )}
+        />)}
+      </QueryBoundary>
 
       <CreateStreamDialog open={createOpen} onOpenChange={setCreateOpen} />
     </SettingsPageLayout>

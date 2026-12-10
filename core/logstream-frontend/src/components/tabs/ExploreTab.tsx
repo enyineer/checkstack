@@ -12,9 +12,9 @@ import {
   VirtualList,
   Skeleton,
   EmptyState,
-  QueryErrorState,
   cn,
   type DateRange,
+  QueryBoundary,
 } from "@checkstack/ui";
 import {
   LogstreamApi,
@@ -331,26 +331,22 @@ export function ExploreTab({
       )}
 
       {/* Results */}
-      {isLoading ? (
-        <div className="space-y-2" aria-busy="true">
+      <QueryBoundary
+        query={{ data: firstPage, isLoading, isError, error, refetch }}
+        resource="logs"
+        loading={<div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
-        </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="logs"
-          onRetry={() => void refetch()}
-        />
-      ) : events.length === 0 ? (
-        <EmptyState
+        </div>}
+        empty={<EmptyState
           icon={<Search className="h-8 w-8" />}
           title="No matching logs"
           description="No log lines match these filters in the selected range. Loosen a filter or widen the time range."
-        />
-      ) : (
-        <>
+        />}
+        isEmpty={() => events.length === 0}
+      >
+        {() => (<>
           <div
             className={cn(
               "overflow-hidden rounded-lg border bg-card",
@@ -399,8 +395,8 @@ export function ExploreTab({
               </span>
             )}
           </div>
-        </>
-      )}
+        </>)}
+      </QueryBoundary>
 
       <PatternBuilderDialog
         streamId={streamId}

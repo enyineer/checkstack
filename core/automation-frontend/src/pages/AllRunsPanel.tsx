@@ -19,8 +19,8 @@ import {
   RowActions,
   RowAction,
   LoadingSpinner,
-  QueryErrorState,
   EmptyState,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
@@ -159,17 +159,13 @@ export const AllRunsPanel: React.FC = () => {
   return (
     <Card>
       <CardContent className="p-0">
-        {runsQuery.isLoading ? (
-          <div className="p-6">
+        <QueryBoundary
+          query={runsQuery}
+          loading={<div className="p-6">
             <LoadingSpinner />
-          </div>
-        ) : runsQuery.isError ? (
-          <QueryErrorState
-            error={runsQuery.error}
-            onRetry={() => runsQuery.refetch()}
-          />
-        ) : (
-          <DataTable
+          </div>}
+        >
+          {() => (<DataTable
             data={runs}
             columns={columns}
             getRowId={(run) => run.id}
@@ -230,8 +226,8 @@ export const AllRunsPanel: React.FC = () => {
                 </div>
               </div>
             )}
-          />
-        )}
+          />)}
+        </QueryBoundary>
         {more === undefined ? null : (
           <div className="flex items-center justify-between gap-2 border-t border-border p-3 text-xs text-muted-foreground">
             <span>

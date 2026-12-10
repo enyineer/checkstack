@@ -38,7 +38,6 @@ import {
   Button,
   LoadingSpinner,
   EmptyState,
-  QueryErrorState,
   DataTable,
   type DataTableColumn,
   RowActions,
@@ -60,6 +59,7 @@ import {
   Label,
   MarkdownEditor,
   useSeedFormOnOpen,
+  QueryBoundary,
 } from "@checkstack/ui";
 import {
   Plus,
@@ -738,18 +738,13 @@ const AnnouncementManageContent: React.FC = () => {
         title="Announcements"
         description="Create, schedule, order and remove announcements. The order here is the order users see."
       >
-        {isLoading ? (
-          <div className="p-12 flex justify-center">
+        <QueryBoundary
+          query={announcementsQuery}
+          resource="announcements"
+          loading={<div className="p-12 flex justify-center">
             <LoadingSpinner />
-          </div>
-        ) : announcementsQuery.isError ? (
-          <QueryErrorState
-            error={announcementsQuery.error}
-            onRetry={() => void announcementsQuery.refetch()}
-            resource="announcements"
-          />
-        ) : announcements.length === 0 ? (
-          <EmptyState
+          </div>}
+          empty={<EmptyState
             icon={<Megaphone className="size-10" />}
             title="No announcements yet"
             description="Announcements appear at the top of the portal and let you broadcast information to anyone using Checkstack - planned downtime, new features, or status updates that don't fit the incident model."
@@ -759,9 +754,10 @@ const AnnouncementManageContent: React.FC = () => {
               "Choose visibility (everyone, or signed-in users only) and where it shows (banner, dashboard or both).",
             ]}
             actions={createAction}
-          />
-        ) : (
-          <DataTable
+          />}
+          isEmpty={() => announcements.length === 0}
+        >
+          {() => (<DataTable
             data={listedAnnouncements}
             columns={columns}
             getRowId={(a) => a.id}
@@ -840,8 +836,8 @@ const AnnouncementManageContent: React.FC = () => {
                 </div>
               );
             }}
-          />
-        )}
+          />)}
+        </QueryBoundary>
       </SettingsSection>
 
       <AnnouncementEditor
