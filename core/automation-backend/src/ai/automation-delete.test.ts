@@ -1,6 +1,8 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createAutomationDeleteTool } from "./automation-delete";
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { AutomationApi } from "@checkstack/automation-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -17,9 +19,7 @@ function fakeRpcClient({
   getAutomation: ReturnType<typeof mock>;
   deleteAutomation: ReturnType<typeof mock>;
 }): RpcClient {
-  return {
-    forPlugin: () => ({ getAutomation, deleteAutomation }),
-  } as unknown as RpcClient;
+  return createMockRpcClient([mockApi(AutomationApi, { getAutomation, deleteAutomation })]);
 }
 
 describe("automation.delete tool", () => {

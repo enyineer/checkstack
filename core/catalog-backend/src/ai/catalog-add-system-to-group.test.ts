@@ -1,6 +1,8 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createCatalogAddSystemToGroupTool } from "./catalog-add-system-to-group";
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { CatalogApi } from "@checkstack/catalog-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -13,9 +15,7 @@ function fakeRpcClient({
 }: {
   addSystemToGroup: ReturnType<typeof mock>;
 }): RpcClient {
-  return {
-    forPlugin: () => ({ addSystemToGroup }),
-  } as unknown as RpcClient;
+  return createMockRpcClient([mockApi(CatalogApi, { addSystemToGroup })]);
 }
 
 describe("catalog.addSystemToGroup tool", () => {

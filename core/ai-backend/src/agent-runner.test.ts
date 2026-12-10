@@ -10,6 +10,7 @@ import { buildProjectedTool } from "./projection";
 import { defineAccessRule, proc } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
 import type { RegisteredAiTool } from "./tool-registry";
+import { createMockRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * Unit coverage for the headless agent runner. The model is injected, so this
@@ -31,7 +32,7 @@ const principal: AuthUser = {
   teamIds: [],
 };
 
-const rpcClient = { forPlugin: () => ({}) } as unknown as RpcClient;
+const rpcClient = createMockRpcClient();
 
 function readTool(name: string, exec: () => Promise<unknown>): RegisteredAiTool {
   return {

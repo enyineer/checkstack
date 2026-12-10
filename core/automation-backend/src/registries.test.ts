@@ -20,6 +20,7 @@ import type {
   ArtifactTypeDefinition,
   TriggerDefinition,
 } from "./action-types";
+import { createMockRpcClient } from "@checkstack/test-utils-backend";
 
 const testPlugin = { pluginId: "test-plugin" } as const;
 const otherPlugin = { pluginId: "other-plugin" } as const;
@@ -300,7 +301,7 @@ describe("ActionRegistry", () => {
       getService: async () => {
         throw new Error("no service in test");
       },
-      rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+      rpcClient: createMockRpcClient(),
     });
 
     expect(result?.success).toBe(true);

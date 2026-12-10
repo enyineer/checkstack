@@ -13,7 +13,7 @@ import type {
   EntityHandle,
   EntityMutationOpts,
 } from "@checkstack/automation-backend";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   createMaintenanceActions,
@@ -32,7 +32,7 @@ const ctxBase = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 interface RecordedMutate {

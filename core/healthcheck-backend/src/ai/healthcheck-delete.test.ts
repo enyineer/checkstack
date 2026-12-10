@@ -1,6 +1,8 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createHealthcheckDeleteTool } from "./healthcheck-delete";
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -26,9 +28,7 @@ function fakeRpcClient({
   getConfiguration: ReturnType<typeof mock>;
   deleteConfiguration: ReturnType<typeof mock>;
 }): RpcClient {
-  return {
-    forPlugin: () => ({ getConfiguration, deleteConfiguration }),
-  } as unknown as RpcClient;
+  return createMockRpcClient([mockApi(HealthCheckApi, { getConfiguration, deleteConfiguration })]);
 }
 
 describe("healthcheck.delete tool", () => {

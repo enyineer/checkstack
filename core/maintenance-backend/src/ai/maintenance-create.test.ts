@@ -1,6 +1,8 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createMaintenanceCreateTool } from "./maintenance-create";
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { MaintenanceApi } from "@checkstack/maintenance-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -13,9 +15,7 @@ function fakeRpcClient({
 }: {
   createMaintenance: ReturnType<typeof mock>;
 }): RpcClient {
-  return {
-    forPlugin: () => ({ createMaintenance }),
-  } as unknown as RpcClient;
+  return createMockRpcClient([mockApi(MaintenanceApi, { createMaintenance })]);
 }
 
 const isoStart = "2026-07-01T10:00:00.000Z";

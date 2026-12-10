@@ -7,6 +7,7 @@ import type { ActionDefinition } from "../action-types";
 import { dispatchTrigger } from "./engine";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import type { DispatchDeps, LoadedAutomation } from "./types";
+import { createMockRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * The automation `runAs` service-account threading.
@@ -110,7 +111,7 @@ describe("automation runs as its `runAs` service account", () => {
       ...deps,
       rpcClientForApplication: async () => {
         factoryCalled = true;
-        return { forPlugin: () => ({}) } as unknown as RpcClient;
+        return createMockRpcClient();
       },
     };
 
@@ -171,7 +172,7 @@ describe("action requiredAccessRules enforced against runAs", () => {
     return {
       ...deps,
       rpcClientForApplication: async () =>
-        ({ forPlugin: () => ({}) }) as unknown as RpcClient,
+        createMockRpcClient(),
       resolveRunAsAccessRules,
     };
   }

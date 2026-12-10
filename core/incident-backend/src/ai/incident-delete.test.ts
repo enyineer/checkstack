@@ -1,6 +1,8 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createIncidentDeleteTool } from "./incident-delete";
+import { createMockRpcClient, mockApi } from "@checkstack/test-utils-backend";
+import { IncidentApi } from "@checkstack/incident-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -29,9 +31,7 @@ function fakeRpcClient({
   getIncident: ReturnType<typeof mock>;
   deleteIncident: ReturnType<typeof mock>;
 }): RpcClient {
-  return {
-    forPlugin: () => ({ getIncident, deleteIncident }),
-  } as unknown as RpcClient;
+  return createMockRpcClient([mockApi(IncidentApi, { getIncident, deleteIncident })]);
 }
 
 describe("incident.delete tool", () => {
