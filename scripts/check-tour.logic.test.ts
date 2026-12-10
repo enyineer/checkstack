@@ -35,7 +35,7 @@ const routes = createRoutes("demo", {
 const gate = proc({
   operationType: "query",
   userType: "user",
-  access: [{ id: "thing.read", pluginId: "demo", level: "read", description: "r", isDefault: false, isPublic: false } as never],
+  access: [{ id: "thing.read", pluginId: "demo", level: "read", description: "r", isPublic: false } as never],
 })
   .input(z.object({}))
   .output(z.object({}));

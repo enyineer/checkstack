@@ -338,7 +338,6 @@ export const createAuthRouter = (
     getAccessRules: () => {
       id: string;
       description?: string;
-      isDefault?: boolean;
       isPublic?: boolean;
       /** Whether an anonymous caller can actually use this rule (a public RPC requires it). */
       anonymousUsable?: boolean;

@@ -107,7 +107,7 @@ export interface RoleConversionInput {
   roles: ConversionRoleInput[];
   /** `disabled_default_access_rule`: defaults an admin removed from the old Users role. */
   disabledDefaultRuleIds: string[];
-  /** Registered rules that are `isDefault` (the old Users role defaults). */
+  /** Registered rules that were defaults of the old Users role (`LEGACY_DEFAULT_RULE_IDS`). */
   defaultRuleIds: string[];
   /** The rules the Viewer preset grants on this instance (computed from the registry). */
   viewerRuleIds: string[];

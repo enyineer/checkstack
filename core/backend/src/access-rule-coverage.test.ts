@@ -5,17 +5,20 @@ import path from "node:path";
 /**
  * Repo-wide access-rule consistency guard.
  *
- * Access rules only reach the role editor, the default-role grants and the
+ * Access rules only reach the role editor, the capabilities and the
  * boot-time orphan sweep if they are REGISTERED (backend plugin
- * `registerAccessRules` / host `registerCoreAccessRules`). A rules array
- * that is defined and exported but never registered fails silently: the
+ * `registerResource` / `registerAccessRules` / host `registerCoreAccessRules`).
+ * A rule that is defined and exported but never registered fails silently: the
  * rule shows up for nobody, is not grantable, and hand-inserted DB rows are
  * deleted on the next boot. This exact gap shipped for `api-docs.read`.
  *
  * These tests fail when:
- * 1. an exported `*AccessRules` array has no registering consumer, or
- * 2. two rules in one access.ts share the same local id
- *    (`resource.level`), which collapses them into one grantable rule.
+ * 1. an exported `defineResource(...)` has no `registerResource(<it>)`,
+ * 2. an exported `defineAccessRule(...)` rule is never passed to
+ *    `registerAccessRules`, or a record of plain rules is never flattened
+ *    into it (`flattenAccessRules(<record>)`), or
+ * 3. two distinct rules share one qualified id, which collapses them into one
+ *    grantable rule.
  */
 
 const REPO_ROOT = path.resolve(import.meta.dir, "../../..");
@@ -71,8 +74,8 @@ function packageRootOf(file: string): string {
   return path.dirname(path.dirname(file));
 }
 
-const ACCESS_RULES_ARRAY_RE = /export const (\w*AccessRules)\b/g;
-const ACCESS_CALL_ARGS_RE = /access\(\s*["']([^"']+)["']\s*,\s*["']([^"']+)["']/g;
+const EXPORT_CONST_RE = /export const (\w+)\s*=\s*(defineResource|defineAccessRule)\(/g;
+const EXPORT_RECORD_RE = /export const (\w+Access)\s*=\s*\{/g;
 
 const allSrcFiles = repoScopeDirs().flatMap((d) => walkSrcFiles(d));
 const accessDefFiles = findAccessDefinitionFiles();
@@ -80,51 +83,109 @@ const contentsByFile = new Map<string, string>(
   allSrcFiles.map((f) => [f, readFileSync(f, "utf8")]),
 );
 
+/** Source of every file outside `pkgRoot` (the registering backends). */
+function consumersOutside(pkgRoot: string): string[] {
+  return allSrcFiles
+    .filter((file) => !file.startsWith(pkgRoot + path.sep))
+    .map((file) => contentsByFile.get(file) ?? "");
+}
+
+/** The body of `export const <name> = { ... };` (balanced braces). */
+function recordBody({ content, name }: { content: string; name: string }): string {
+  const start = content.indexOf(`export const ${name}`);
+  const open = content.indexOf("{", start);
+  let depth = 0;
+  for (let index = open; index < content.length; index++) {
+    if (content[index] === "{") depth++;
+    if (content[index] === "}" && --depth === 0) return content.slice(open, index);
+  }
+  return "";
+}
+
 describe("access rule definitions", () => {
   it("discovers the repo's access.ts files (layout guard)", () => {
     expect(accessDefFiles.length).toBeGreaterThanOrEqual(25);
   });
 
-  it("every exported *AccessRules array has a registering consumer", () => {
-    const unconsumed: string[] = [];
+  it("every exported resource is registered with env.registerResource", () => {
+    const unregistered: string[] = [];
     for (const defFile of accessDefFiles) {
       const content = contentsByFile.get(defFile) ?? "";
-      const arrayNames = [...content.matchAll(ACCESS_RULES_ARRAY_RE)].map(
-        (m) => m[1],
-      );
-      const pkgRoot = packageRootOf(defFile);
-      for (const name of arrayNames) {
-        const hasConsumer = allSrcFiles.some((file) => {
-          if (file === defFile) return false;
-          const fileContent = contentsByFile.get(file) ?? "";
-          if (!fileContent.includes(name)) return false;
-          const outsideDefiningPackage = !file.startsWith(pkgRoot + path.sep);
-          const isRegistrationSite =
-            fileContent.includes("registerAccessRules(") ||
-            fileContent.includes("registerCoreAccessRules(");
-          return outsideDefiningPackage || isRegistrationSite;
-        });
-        if (!hasConsumer) unconsumed.push(`${path.relative(REPO_ROOT, defFile)}: ${name}`);
+      const consumers = consumersOutside(packageRootOf(defFile));
+      for (const match of content.matchAll(EXPORT_CONST_RE)) {
+        if (match[2] !== "defineResource") continue;
+        const name = match[1];
+        const registered = consumers.some((source) =>
+          new RegExp(`registerResource\\(\\s*${name}\\b`).test(source),
+        );
+        if (!registered) unregistered.push(`${path.relative(REPO_ROOT, defFile)}: ${name}`);
       }
     }
-    expect(unconsumed).toEqual([]);
+    expect(unregistered).toEqual([]);
   });
 
-  it("no two rules in one access.ts share a local id (resource.level)", () => {
-    const duplicates: string[] = [];
+  it("every exported standalone rule or plain rule record is registered", () => {
+    const unregistered: string[] = [];
     for (const defFile of accessDefFiles) {
       const content = contentsByFile.get(defFile) ?? "";
-      const seen = new Map<string, number>();
-      for (const match of content.matchAll(ACCESS_CALL_ARGS_RE)) {
-        const localId = `${match[1]}.${match[2]}`;
-        seen.set(localId, (seen.get(localId) ?? 0) + 1);
-      }
-      for (const [localId, count] of seen) {
-        if (count > 1) {
-          duplicates.push(`${path.relative(REPO_ROOT, defFile)}: ${localId} x${count}`);
+      const consumers = consumersOutside(packageRootOf(defFile));
+      const registers = (name: string, pattern: (name: string) => RegExp): boolean =>
+        consumers.some((source) => pattern(name).test(source));
+      for (const match of content.matchAll(EXPORT_CONST_RE)) {
+        if (match[2] !== "defineAccessRule") continue;
+        const name = match[1];
+        // Registered directly, or through a record that is flattened.
+        const direct = registers(
+          name,
+          (n) => new RegExp(`registerAccessRules\\([^)]*\\b${n}\\b`),
+        );
+        if (!direct) {
+          // Allowed when a `*Access` record of this file that contains it is flattened.
+          const records = [...content.matchAll(EXPORT_RECORD_RE)].map((m) => m[1]);
+          const viaRecord = records.some(
+            (record) =>
+              recordBody({ content, name: record }).includes(name) &&
+              registers(record, (n) => new RegExp(`flattenAccessRules\\(\\s*${n}\\s*\\)`)),
+          );
+          if (!viaRecord) unregistered.push(`${path.relative(REPO_ROOT, defFile)}: ${name}`);
         }
       }
+      for (const match of content.matchAll(EXPORT_RECORD_RE)) {
+        const name = match[1];
+        if (!recordBody({ content, name }).includes("defineAccessRule(")) continue;
+        const flattened = registers(
+          name,
+          (n) => new RegExp(`flattenAccessRules\\(\\s*${n}\\s*\\)`),
+        );
+        if (!flattened) unregistered.push(`${path.relative(REPO_ROOT, defFile)}: ${name}`);
+      }
     }
+    expect(unregistered).toEqual([]);
+  });
+
+  it("no two distinct rules share a qualified id", async () => {
+    const byId = new Map<string, object>();
+    const duplicates: string[] = [];
+    const seen = new Set<object>();
+    const visit = (value: unknown): void => {
+      if (typeof value !== "object" || value === null || seen.has(value)) return;
+      seen.add(value);
+      const record = value as Record<string, unknown>;
+      if (
+        typeof record["id"] === "string" &&
+        typeof record["pluginId"] === "string" &&
+        typeof record["resource"] === "string" &&
+        typeof record["level"] === "string"
+      ) {
+        const id = `${record["pluginId"]}.${record["id"]}`;
+        const existing = byId.get(id);
+        if (existing && existing !== value) duplicates.push(id);
+        byId.set(id, value);
+        return;
+      }
+      for (const child of Object.values(record)) visit(child);
+    };
+    for (const defFile of accessDefFiles) visit(await import(defFile));
     expect(duplicates).toEqual([]);
   });
 });

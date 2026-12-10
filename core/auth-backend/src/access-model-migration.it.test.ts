@@ -38,7 +38,7 @@ const blog = defineCapabilities(
 const registry = {
   capabilities: Object.values(blog),
   accessRules: [
-    { id: "blog.post.read", isDefault: true },
+    { id: "blog.post.read" },
     { id: "blog.post.manage" },
     { id: "other.thing.read" },
   ],

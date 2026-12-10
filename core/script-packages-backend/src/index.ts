@@ -110,7 +110,10 @@ export default createBackendPlugin({
   register(env) {
     const blobStores = createBlobStoreRegistry();
 
-    env.registerAccessRules(flattenAccessRules(scriptPackagesAccess));
+    env.registerAccessRules([
+      ...flattenAccessRules(scriptPackagesAccess),
+      ...flattenAccessRules(scriptSandboxAccess),
+    ]);
     env.registerCapabilities(Object.values(scriptPackagesCapabilities));
 
     env.registerExtensionPoint(blobStoreExtensionPoint, {
