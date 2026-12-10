@@ -5,7 +5,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Theme switcher (cross-cutting appearance).
  *
  * For a signed-in user the theme control lives on Settings > Appearance
- * (`/settings/appearance`), linked from the account menu's "Appearance" item.
+ * (`/settings/appearance`), reached through the account menu's "Settings" item.
  * Its Theme section renders `ThemeModeSelector`: a `role="radiogroup"`
  * labelled "Theme" holding three `role="radio"` options - Light, Dark and
  * Auto. Auto persists `system`, which follows the OS preference rather than
@@ -73,15 +73,17 @@ async function chooseTheme(page: Page, name: "Light" | "Dark" | "Auto") {
 }
 
 test.describe("theme switcher", () => {
-  test("the account menu links to Appearance, whose theme selector reflects the applied theme", async ({
+  test("the account menu leads to Appearance, whose theme selector reflects the applied theme", async ({
     page,
   }) => {
     await page.goto("/");
 
-    // The account menu carries an "Appearance" item that opens the settings
-    // page holding the theme selector.
+    // The account menu's "Settings" item opens Settings; Appearance is a page
+    // in its Personal section and holds the theme selector.
     await page.getByRole("button", { name: ADMIN_NAME }).click();
-    await page.getByRole("menuitem", { name: "Appearance" }).click();
+    await page.getByRole("menuitem", { name: "Settings" }).click();
+    await expect(page).toHaveURL(/\/settings(\/|$)/, { timeout: NAV_TIMEOUT });
+    await page.getByRole("link", { name: "Appearance", exact: true }).click();
     await expect(page).toHaveURL(/\/settings\/appearance$/, {
       timeout: NAV_TIMEOUT,
     });
