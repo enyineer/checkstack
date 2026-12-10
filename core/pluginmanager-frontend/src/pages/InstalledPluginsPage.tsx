@@ -36,6 +36,7 @@ import {
 } from "../components/pluginDisplay.logic";
 import { PluginStatusPill } from "../components/PluginStatusPill";
 import { pluginManagerContract } from "@checkstack/pluginmanager-common";
+import { initialUninstallChoices } from "../components/uninstallChoices.logic";
 
 const InstalledPluginsPageContent: React.FC = () => {
   const client = usePluginClient(PluginManagerApi);
@@ -47,9 +48,19 @@ const InstalledPluginsPageContent: React.FC = () => {
   const { data, isLoading } = client.list.useQuery();
 
   const [target, setTarget] = useState<InstalledPlugin | undefined>();
-  const [deleteSchema, setDeleteSchema] = useState(true);
-  const [deleteConfigs, setDeleteConfigs] = useState(true);
-  const [cascade, setCascade] = useState(false);
+  const [choices, setChoices] = useState(initialUninstallChoices);
+  const { deleteSchema, deleteConfigs, cascade } = choices;
+  const setDeleteSchema = (value: boolean) =>
+    setChoices((prev) => ({ ...prev, deleteSchema: value }));
+  const setDeleteConfigs = (value: boolean) =>
+    setChoices((prev) => ({ ...prev, deleteConfigs: value }));
+  const setCascade = (value: boolean) =>
+    setChoices((prev) => ({ ...prev, cascade: value }));
+  // Every dialog starts from the safe defaults (keep the data).
+  const openUninstall = (plugin: InstalledPlugin) => {
+    setChoices(initialUninstallChoices());
+    setTarget(plugin);
+  };
 
   const previewQuery = client.previewUninstall.useQuery(
     { pluginName: target?.name ?? "" },
@@ -174,7 +185,7 @@ const InstalledPluginsPageContent: React.FC = () => {
               icon={Trash2}
               tone="destructive"
               label={`Uninstall ${p.name}`}
-              onClick={() => setTarget(p)}
+              onClick={() => openUninstall(p)}
             />
           </RowActions>
         ) : null,
@@ -246,7 +257,7 @@ const InstalledPluginsPageContent: React.FC = () => {
                         icon={Trash2}
                         tone="destructive"
                         label={`Uninstall ${p.name}`}
-                        onClick={() => setTarget(p)}
+                        onClick={() => openUninstall(p)}
                       />
                     </RowActions>
                   </div>
