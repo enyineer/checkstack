@@ -18,7 +18,6 @@ import { delayResumeWorker } from "../jobs";
 
 import type { AutomationStore } from "../automation-store";
 import {
-  DELAY_QUEUE_NAME,
   resumeRun,
   type DelayResumeJob,
 } from "./engine";

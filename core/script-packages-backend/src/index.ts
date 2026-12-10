@@ -103,22 +103,21 @@ export default createBackendPlugin({
     }));
 
     env.registerInit({
+      clients: { auth: AuthApi, notification: NotificationApi },
       schema,
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
         auth: coreServices.auth,
         advisoryLock: coreServices.advisoryLock,
         config: coreServices.config,
         internalSecrets: internalSecretsRef,
       },
-      init: async ({
+      init: async ({ clients: { auth: authClient, notification: notificationClient },
         logger,
         database,
         rpc,
-        rpcClient,
         signalService,
         auth,
         advisoryLock,
@@ -179,8 +178,6 @@ export default createBackendPlugin({
         // drift, and records advisories to the plugin's own Postgres tables
         // (cluster-wide source of truth; the on-disk tree is pod-local).
         const auditStore = createAuditStore(database);
-        const authClient = rpcClient.forPlugin(AuthApi);
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
         const triggerAudit = createAuditRunner({
           installerLock,
           auditStore,

@@ -96,7 +96,7 @@ export default createBackendPlugin({
         });
         return { announcementCache: cache };
       },
-      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+      afterPluginsReady: async ({ database, logger, initResult }) => {
         const { announcementCache } = initResult;
         const db = database as SafeDatabase<typeof schema>;
 

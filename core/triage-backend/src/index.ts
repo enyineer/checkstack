@@ -110,6 +110,7 @@ export default createBackendPlugin({
     }));
 
     env.registerInit({
+      clients: { auth: AuthApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -118,7 +119,7 @@ export default createBackendPlugin({
         cacheManager: coreServices.cacheManager,
         signalService: coreServices.signalService,
       },
-      init: async ({
+      init: async ({ clients: { auth: authClient },
         logger,
         database,
         rpc,
@@ -181,7 +182,6 @@ export default createBackendPlugin({
           service.forgetSystem(args);
 
         const probes = createWallLinkProbeStore({ db });
-        const authClient = rpcClient.forPlugin(AuthApi);
         const resolveCreatorView = createCreatorViewResolver({
           authClient,
           readableSystemIds: (args) => service.readableSystemIds(args),
@@ -240,7 +240,7 @@ export default createBackendPlugin({
         logger.debug("✅ Triage backend initialized");
         return { forgetSystem };
       },
-      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+      afterPluginsReady: async ({ database, logger, initResult }) => {
         const { forgetSystem } = initResult;
         const typedDb = database as SafeDatabase<typeof schema>;
         const store = createTriageAckStore({ db: typedDb });

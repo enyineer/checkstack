@@ -49,16 +49,15 @@ export default createBackendPlugin({
     }));
 
     env.registerInit({
+      clients: { auth: AuthApi },
       deps: {
         rpc: coreServices.rpc,
         logger: coreServices.logger,
-        rpcClient: coreServices.rpcClient,
       },
-      init: async ({ rpc, logger, rpcClient }) => {
+      init: async ({ clients: { auth: authClient }, rpc, logger }) => {
         logger.debug("Initializing Command Backend...");
 
         // Register oRPC router
-        const authClient = rpcClient.forPlugin(AuthApi);
         const commandRouter = createCommandRouter({
           logger,
           isTeamManager: async ({ userId }) => {

@@ -164,6 +164,7 @@ export default createBackendPlugin({
       });
 
     env.registerInit({
+      clients: { dependency: DependencyApi, healthCheck: HealthCheckApi, incident: IncidentApi, maintenance: MaintenanceApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -390,11 +391,10 @@ export default createBackendPlugin({
         return { sloEntity, sharedEngine: engine };
       },
 
-      afterPluginsReady: async ({
+      afterPluginsReady: async ({ clients: { dependency: dependencyClient, healthCheck: healthCheckClient, maintenance: maintenanceClient, incident: incidentClient },
         database,
         logger,
         emitHook,
-        rpcClient,
         signalService: rawSignalService,
         eventBus,
         advisoryLock,
@@ -412,10 +412,6 @@ export default createBackendPlugin({
           advisoryLock,
         });
 
-        const dependencyClient = rpcClient.forPlugin(DependencyApi);
-        const healthCheckClient = rpcClient.forPlugin(HealthCheckApi);
-        const maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
-        const incidentClient = rpcClient.forPlugin(IncidentApi);
 
         /**
          * Resolve a system's planned maintenance windows for SLO error-budget

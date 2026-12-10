@@ -19,7 +19,6 @@ import { waitTimeoutWorker } from "../jobs";
 import type { AutomationStore } from "../automation-store";
 import {
   checkWaitUntil,
-  WAIT_TIMEOUT_QUEUE_NAME,
   type WaitTimeoutJob,
 } from "./engine";
 import type { DispatchDeps } from "./types";

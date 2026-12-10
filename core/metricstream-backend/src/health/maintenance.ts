@@ -12,7 +12,6 @@ import type {
 import { MetricStreamConfigSchema } from "@checkstack/metricstream-common";
 import * as schema from "../schema";
 import { metricStreams } from "../schema";
-import type { Storage } from "../storage";
 import type { ImportantEventRecorder } from "../events/recorder";
 import type { GetReferencedMetricNames } from "./metric-references";
 import {

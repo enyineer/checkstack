@@ -91,6 +91,7 @@ export default createBackendPlugin({
     // Created once in init; reused by the WS handler + heartbeat monitor.
 
     env.registerInit({
+      clients: { notification: NotificationApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -199,7 +200,7 @@ export default createBackendPlugin({
         logger.debug("✅ Satellite Backend initialized.");
         return { satelliteEntityHandle };
       },
-      afterPluginsReady: async ({
+      afterPluginsReady: async ({ clients: { notification: notificationClient },
         initResult,
         database,
         logger,
@@ -226,7 +227,6 @@ export default createBackendPlugin({
         // on recovery. The closure only runs after a connection, so ordering is
         // not a correctness issue - but reading a `const` declared 150 lines
         // below the closure that captures it is needlessly hard to verify.
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
 
         const wsHandler = new SatelliteWsHandler(
           service,

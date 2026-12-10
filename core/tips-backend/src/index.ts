@@ -78,7 +78,7 @@ export default createBackendPlugin({
           settings: { sections: [tipsAppearanceSection] },
         });
       },
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger }) => {
         // Clean up dismissal records when a user is deleted, so a recycled
         // user_id never inherits another user's dismissed tips.
         env.onUserDeleted(

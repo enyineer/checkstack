@@ -456,9 +456,14 @@ export async function loadPlugins({
   const providedBy = new Map<string, string>();
   // The queue manager `env.registerJob` / `env.registerWorker` run on (a core
   // service, registered before any plugin loads).
-  const queueManager = await deps.registry
-    .get(coreServices.queueManager, { pluginId: "core" })
-    .catch(() => undefined);
+  let queueManager: QueueManager | undefined;
+  try {
+    queueManager = await deps.registry.get(coreServices.queueManager, {
+      pluginId: "core",
+    });
+  } catch {
+    // A registry without a queue manager (some tests): jobs cannot be started.
+  }
 
   for (const plugin of allPlugins) {
     rootLogger.debug(`🔌 Loading module ${plugin.name}...`);

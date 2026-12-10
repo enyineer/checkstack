@@ -33,7 +33,7 @@ export default createBackendPlugin({
           settings: { pages: [appearanceSettingsPage] },
         });
       },
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger }) => {
         const db = database;
 
         // Subscribe to user deletion to clean up theme preferences

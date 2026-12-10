@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@checkstack/common";
 import type { ProcedureEmission } from "@checkstack/common";
 import type { Signal } from "@checkstack/signal-common";
 import type { Logger } from "./types";
@@ -67,7 +68,7 @@ export function resolveProcedureEmissions({
     } catch (error) {
       problems.push(
         `could not build the payload of '${signalRef.id}': ${
-          error instanceof Error ? error.message : String(error)
+          extractErrorMessage(error)
         }`,
       );
     }

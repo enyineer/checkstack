@@ -37,7 +37,7 @@ function withUnmockedProcedures({
         return Reflect.get(target, property, receiver);
       }
       // `then` must stay undefined so awaiting the client does not call it.
-      if (property === "then") return undefined;
+      if (property === "then") return Reflect.get(target, property);
       return () => {
         throw new Error(
           `The test did not mock ${pluginId}.${property}. Add it to mockApi(...).`,

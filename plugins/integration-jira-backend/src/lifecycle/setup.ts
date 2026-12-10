@@ -6,7 +6,6 @@ import type {
   AdvisoryLockService,
   EmitHookFn,
   JobDefinition,
-  Logger,
 } from "@checkstack/backend-api";
 import type { AutomationTriggerConfigReader } from "@checkstack/automation-backend";
 import type { ConnectionStore } from "@checkstack/integration-backend";

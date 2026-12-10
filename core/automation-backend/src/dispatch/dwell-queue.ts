@@ -17,7 +17,7 @@ import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
 import { dwellFireWorker } from "../jobs";
 
 import type { AutomationStore } from "../automation-store";
-import { DWELL_QUEUE_NAME, fireDwell, type DwellFireJob } from "./dwell";
+import { fireDwell, type DwellFireJob } from "./dwell";
 import { startRunRespectingMode } from "./trigger-subscriber";
 import type { DispatchDeps } from "./types";
 

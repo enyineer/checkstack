@@ -67,6 +67,26 @@ function hasJobKey(data: unknown): data is JobPayload {
   );
 }
 
+async function runJobSafely({
+  entry,
+  logger,
+}: {
+  entry: JobEntry;
+  logger: Logger;
+}) {
+  try {
+    await entry.definition.run({ logger });
+  } catch (error) {
+    logger.error(
+      `Job '${entry.definition.id}' failed: ${extractErrorMessage(error)}`,
+      error,
+    );
+    // With retries the queue needs the failure to retry; without, the next
+    // tick is the retry and the failure stays in the log.
+    if ((entry.definition.retries ?? 0) > 0) throw error;
+  }
+}
+
 export function createPluginJobs({
   pluginId,
   queueManager,
@@ -190,26 +210,6 @@ export function createPluginJobs({
         return queueOf();
       },
     };
-  };
-
-  const runJobSafely = async ({
-    entry,
-    logger,
-  }: {
-    entry: JobEntry;
-    logger: Logger;
-  }) => {
-    try {
-      await entry.definition.run({ logger });
-    } catch (error) {
-      logger.error(
-        `Job '${entry.definition.id}' failed: ${extractErrorMessage(error)}`,
-        error,
-      );
-      // With retries the queue needs the failure to retry; without, the next
-      // tick is the retry and the failure stays in the log.
-      if ((entry.definition.retries ?? 0) > 0) throw error;
-    }
   };
 
   const consumerFor = ({

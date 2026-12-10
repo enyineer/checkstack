@@ -141,6 +141,7 @@ export default createBackendPlugin({
     env.registerCapabilities(Object.values(healthcheckCapabilities));
 
     env.registerInit({
+      clients: { catalog: CatalogApi, gitOps: GitOpsApi, incident: IncidentApi, maintenance: MaintenanceApi, notification: NotificationApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -157,7 +158,7 @@ export default createBackendPlugin({
         advisoryLock: coreServices.advisoryLock,
       },
       // Phase 2: Register router and setup worker
-      init: async ({
+      init: async ({ clients: { catalog: catalogClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient, gitOps: gitOpsClient },
         logger,
         database,
         healthCheckRegistry,
@@ -472,19 +473,14 @@ export default createBackendPlugin({
         );
 
         // Create catalog client for notification delegation
-        const catalogClient = rpcClient.forPlugin(CatalogApi);
 
         // Create maintenance client for notification suppression checks
-        const maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
 
         // Create incident client for notification suppression checks
-        const incidentClient = rpcClient.forPlugin(IncidentApi);
 
         // Notification client for spec-bound dispatch
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
 
         // Create gitops client for provenance lock checks
-        const gitOpsClient = rpcClient.forPlugin(GitOpsApi);
 
         // Setup queue-based health check worker
         await setupHealthCheckWorker({
@@ -686,13 +682,12 @@ export default createBackendPlugin({
           kindRegistry,
         };
       },
-      afterPluginsReady: async ({
+      afterPluginsReady: async ({ clients: { catalog: reconcileCatalogClient },
         database,
         queueManager,
         logger,
         onHook,
         emitHook,
-        rpcClient,
         healthCheckRegistry,
         collectorRegistry,
         initResult,
@@ -743,7 +738,6 @@ export default createBackendPlugin({
         // desired (config, system, env) jobs, cancel orphans incl. old-format
         // ones). The periodic reconcile below keeps it converged as catalog
         // membership changes.
-        const reconcileCatalogClient = rpcClient.forPlugin(CatalogApi);
         await reconcileHealthCheckJobs({
           db: database,
           queueManager,
