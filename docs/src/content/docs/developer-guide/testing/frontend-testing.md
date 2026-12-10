@@ -1,6 +1,6 @@
 ---
 title: "Frontend testing"
-description: "Render frontend plugin pages as a persona with renderPlugin, plus Playwright end-to-end setup, fixtures, and how to run the suite."
+description: "Render frontend plugin pages as a persona, pin which persona may open which page, and run Playwright end-to-end tests signed in as each dev persona."
 ---
 
 Frontend plugins render pages in unit tests with `renderPlugin` (see the last section) and use Playwright for end-to-end testing through the shared `@checkstack/test-utils-frontend` package. This page covers configuration, writing tests, and running them against your local dev servers.
@@ -23,12 +23,12 @@ export default createPlaywrightConfig({
 
 #### 2. Create E2E Tests
 
-Create an `e2e/` directory and add Playwright test files named `*.spec.ts`:
+Create an `e2e/` directory and add Playwright test files named `*.e2e.ts` (the scaffold's convention; `createPlaywrightConfig` also matches `*.spec.ts`):
 
-> **Important:** Never name an E2E file `*.test.ts`: `bun run test` would pick it up as a unit test. `bun run test` also excludes `core/e2e`, so the platform's own `*.spec.ts` files never run in the unit lane.
+> **Important:** Never name a plugin's E2E file `*.test.ts` or `*.spec.ts`: `bun test` would pick it up as a unit test. `*.e2e.ts` is skipped by `bun test`, the linter and the typechecker. `bun run test` also excludes `core/e2e`, so the platform's own `*.spec.ts` files never run in the unit lane.
 
 ```typescript
-// e2e/login.spec.ts
+// e2e/login.e2e.ts
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 
 test.describe("Login Page", () => {
@@ -102,6 +102,142 @@ createPlaywrightConfig({
 2. **Test user workflows** - Focus on complete user journeys rather than individual elements
 3. **Keep tests independent** - Each test should be able to run in isolation
 4. **Use page objects** - For complex pages, extract common interactions into helpers
+
+## Persona testing
+
+`checkstack-dev --as <persona>` runs your plugin as one of four identities, each evaluated through the real authorization path (a seeded user with real role and team rows, never a mock). The same four personas back the tests below, so a unit test, a Playwright run and a manual session agree on who each persona is.
+
+| Persona | Who it is |
+| --- | --- |
+| `admin` | Every access rule (the default) |
+| `editor` | The Viewer role plus a team grant to create and edit, no global manage rule |
+| `viewer` | Read-only global rules, no team |
+| `guest` | Anonymous, signed out |
+
+Three tools cover three levels. Use the cheapest one that can fail for the bug you fear.
+
+| Level | Tool | Needs |
+| --- | --- | --- |
+| Which persona may open which page | `expectGateMatrix` | Nothing (a unit test) |
+| One page as a persona, with mocked data | `renderPlugin({ as })` | A DOM (a unit test) |
+| The real app signed in as a persona | `test.use({ persona })`, `asPersona`, `expectRoutePersonas` | A running dev server and Playwright |
+
+### Pin the gate matrix without a browser
+
+Every route, sidebar entry and settings section is guarded by one serializable `Gate`. `expectGateMatrix` resolves the routes of your plugin (its own routes and the ones synthesized from its settings pages and sections), evaluates each gate with `evaluateGate` for the caller facts each persona is seeded with (`devPersonaPrincipal`, built from the same seed the dev server writes), and compares the result with what you expect.
+
+```tsx
+// src/gates.test.tsx
+import "@checkstack/test-utils-frontend/setup";
+import { describe, it } from "bun:test";
+import { expectGateMatrix } from "@checkstack/test-utils-frontend";
+import { widgetsRoutes } from "@acme/widgets-common";
+import widgetsPlugin from "./index";
+
+describe("widgets gates", () => {
+  it("pins who may open each page", () => {
+    expectGateMatrix({
+      plugin: widgetsPlugin,
+      expected: {
+        [widgetsRoutes.routes.home.id]: ["admin", "editor", "viewer"],
+        // The editor has no global manage rule, only a team creator grant.
+        [widgetsRoutes.routes.create.id]: ["admin", "editor"],
+        [widgetsRoutes.routes.settings.id]: ["admin"],
+        [widgetsRoutes.routes.status.id]: "everyone",
+      },
+      // Optional: the sidebar entries (listed routes) each persona sees.
+      nav: { viewer: [widgetsRoutes.routes.home.id], guest: [] },
+    });
+  });
+});
+```
+
+An audience is a list of personas or one of `"everyone"`, `"signed-in"` and `"nobody"`. Every route of the plugin must be listed (pass `exhaustive: false` to pin only some), so a new page cannot ship without a decision about who sees it. A mismatch reports every difference at once with the actual matrix:
+
+```text
+Gate matrix mismatch (1):
+  - widgets.settings (/widgets/settings): viewer is denied, expected allowed
+
+Actual matrix:
+  route            admin  editor  viewer  guest
+  widgets.home     yes    yes     yes     no
+  widgets.create   yes    yes     no      no
+  widgets.settings yes    no      no      no
+```
+
+The Viewer role of an instance is its `view` capability preset. With the default capabilities of `defineResource` that is every `read` rule, which is what the matrix assumes. A plugin that declares its own capabilities passes `viewerRules: [...]` (qualified rule ids) to say exactly what its Viewer preset holds. `guestRules` does the same for the Anonymous role (default: the rules marked `isPublic`), and `createCapableTypes` sets the resource types the editor's team may create (default: every team-scoped type your gates touch).
+
+`buildGateMatrix` returns the same data without asserting (`rows[].verdicts[persona]`), and `diffGateMatrix` returns the difference lines, if you want your own assertion.
+
+### Playwright fixtures
+
+`@checkstack/test-utils-frontend/playwright` extends Playwright's `test` with a `persona` option (default `admin`). The browser context is signed in as that persona before the first navigation by setting the dev persona cookie, the one the dev server's persona switcher sets, so the request is authorized by the real backend. Playwright is an optional peer dependency and lives in this separate entry point, so unit tests never load it.
+
+```typescript
+// e2e/personas.e2e.ts
+import {
+  asPersona,
+  expect,
+  expectRoutePersonas,
+  test,
+} from "@checkstack/test-utils-frontend/playwright";
+import { resolveRoute } from "@checkstack/common";
+import { widgetsRoutes } from "@acme/widgets-common";
+
+test.describe("as a viewer", () => {
+  test.use({ persona: "viewer" });
+
+  test("opens the page, then is turned away once signed out", async ({ page }) => {
+    await page.goto(resolveRoute(widgetsRoutes.routes.home));
+    await expect(page.getByRole("heading", { name: "Widgets" })).toBeVisible();
+
+    // Switch mid-test: sets the cookie and reloads the page.
+    await asPersona({ page, persona: "guest" });
+    await expect(page.getByText("Access denied", { exact: true })).toBeVisible();
+  });
+});
+```
+
+`expectRoutePersonas` visits each route as each persona and asserts visible versus forbidden (the app's access-denied page, or a redirect away from the route), driven by an object shaped like the `expected` of `expectGateMatrix`. Keep that object in one module and import it from both the unit test and the e2e test, so the two layers cannot drift:
+
+```typescript
+// src/route-audiences.ts
+import type { GateMatrixExpectation } from "@checkstack/test-utils-frontend";
+import { widgetsRoutes } from "@acme/widgets-common";
+
+export const routeAudiences = {
+  [widgetsRoutes.routes.home.id]: ["admin", "editor", "viewer"],
+  [widgetsRoutes.routes.create.id]: ["admin", "editor"],
+} as const satisfies GateMatrixExpectation;
+```
+
+```typescript
+// e2e/audiences.e2e.ts
+import { expectRoutePersonas, test } from "@checkstack/test-utils-frontend/playwright";
+import { widgetsRoutes } from "@acme/widgets-common";
+import { routeAudiences } from "../src/route-audiences";
+
+test("every persona sees the pages route-audiences.ts says it does", async ({ page }) => {
+  await expectRoutePersonas({
+    page,
+    routes: [
+      {
+        route: widgetsRoutes.routes.home,
+        ready: (p) => p.getByRole("heading", { name: "Widgets" }),
+      },
+      { route: widgetsRoutes.routes.create },
+    ],
+    expected: routeAudiences,
+  });
+});
+```
+
+`ready` names what proves the page rendered for a persona that may open it. Without it a page counts as visible once the network is idle and the app showed no access-denied page. A route with `:params` takes `params: { widgetId: "w1" }`.
+
+Run the dev server first (`bun run dev` serves the app on `http://localhost:5173`), then `bun run test:e2e`. Dev auth is refused in production, so these tests only ever run against a dev server.
+
+> [!TIP]
+> Backend procedures have the matching tool: `callRouter` runs a procedure through the real middleware chain as a principal you choose. See [Backend utilities](/checkstack/developer-guide/testing/backend-utilities/).
 
 ## Component and page tests with renderPlugin
 
