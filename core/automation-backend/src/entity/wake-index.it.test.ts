@@ -65,6 +65,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
             trigger_event_id text NOT NULL,
             trigger_payload jsonb NOT NULL,
             context_key text,
+            subject jsonb,
             status text NOT NULL DEFAULT 'running',
             error_message text,
             started_at timestamp NOT NULL DEFAULT now(),
