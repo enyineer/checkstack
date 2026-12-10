@@ -59,6 +59,10 @@ in well under a second for a single plugin, so the loop stays tight.
 
 ## Bootstrap a new plugin repo
 
+Working inside the Checkstack monorepo instead? Run
+`bun run create <name> --kind full --location plugins --yes` to scaffold the
+same trio into `plugins/`. This section covers the standalone bootstrapper.
+
 Use `create-checkstack-plugin` to scaffold a complete standalone workspace
 (a `common` contract package, a `backend` implementing it, and a `frontend`
 consuming it) in one command:

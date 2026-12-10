@@ -16,14 +16,14 @@ Frontend plugins consume **oRPC contracts** defined in `-common` packages, enabl
 The fastest way to create a frontend plugin is using the CLI:
 
 ```bash
-bun run create
+# Whole plugin (common + backend + frontend), no prompts
+bun run create myfeature --kind full --location plugins --yes
+
+# Only the frontend package
+bun run create myfeature --kind frontend --location plugins --yes
 ```
 
-**Interactive prompts:**
-1. Select `frontend` as the plugin type
-2. Enter your plugin name (e.g., `myfeature`)
-3. Provide a description (optional)
-4. Confirm to generate
+Run `bun run create` without flags to be prompted for the kind, location, name and description. The command also writes one root changeset and refreshes the TypeScript references.
 
 This will create a complete plugin structure with:
 - ✅ Package configuration with React, router, and UI dependencies

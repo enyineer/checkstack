@@ -9,6 +9,14 @@ export {
 export { createWorkspaceMapResolver } from "./resolve-versions";
 export {
   scaffoldPlugin,
+  scaffoldPluginSet,
+  writeMonorepoChangeset,
+  renderInitialChangeset,
+  PACKAGE_TYPES,
+  FULL_PLUGIN_TYPES,
+  type PackageType,
+  type ScaffoldPluginSetOptions,
+  type ScaffoldPluginSetResult,
   scaffoldStandaloneRoot,
   refreshMonorepoReferences,
   resolveTargetDir,

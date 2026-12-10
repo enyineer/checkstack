@@ -25,6 +25,13 @@ export interface TemplateData {
    * which the {@link scopedPackageName} helper handles.
    */
   packageScope: string;
+  /**
+   * Full (scoped) package names of the siblings a backend plugin bundles
+   * into its distributable (`checkstack.bundle`). Only siblings that exist
+   * or are created in the same run are listed, so a lone backend never
+   * claims a frontend it does not ship.
+   */
+  bundledPackages: string[];
 }
 
 /**
@@ -67,6 +74,11 @@ export function registerHelpers() {
   Handlebars.registerHelper("year", () => {
     return new Date().getFullYear();
   });
+
+  // `{{{json value}}}` -> compact JSON, for arrays/objects inside JSON templates.
+  Handlebars.registerHelper("json", (value: unknown) =>
+    JSON.stringify(value),
+  );
 
   // `{{scoped "widget-common"}}` -> `@<packageScope>/widget-common`, or
   // just `widget-common` when packageScope is empty. The scope is read from
@@ -163,10 +175,16 @@ export function prepareTemplateData({
   pluginType,
   description,
   packageScope = "checkstack",
+  bundledTypes = [],
 }: {
   baseName: string;
   pluginType: string;
   description: string;
+  /**
+   * Sibling package types (`common`, `frontend`) bundled with this package
+   * in its distributable. Only meaningful for the `backend` type.
+   */
+  bundledTypes?: readonly string[];
   /**
    * npm scope (without `@`) for the generated packages. Defaults to
    * `checkstack` (the monorepo scope); pass `""` for an unscoped trio.
@@ -192,5 +210,8 @@ export function prepareTemplateData({
     pluginType,
     currentYear: new Date().getFullYear(),
     packageScope,
+    bundledPackages: bundledTypes.map((type) =>
+      scopedPackageName({ packageScope, name: `${baseName}-${type}` }),
+    ),
   };
 }
