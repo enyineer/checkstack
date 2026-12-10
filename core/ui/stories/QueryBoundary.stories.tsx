@@ -75,3 +75,39 @@ export const WithData: Story = {
     </QueryBoundary>
   ),
 };
+
+export const Disabled: Story = {
+  render: () => (
+    <QueryBoundary
+      query={{ ...settled, data: undefined, fetchStatus: "idle" }}
+      resource="runs"
+      idle={<p className="text-sm text-muted-foreground">Select a run.</p>}
+    >
+      {(items) => <Body items={items} />}
+    </QueryBoundary>
+  ),
+};
+
+export const CombinedQueries: Story = {
+  render: () => (
+    <QueryBoundary
+      query={{ ...settled, data: ["API"] }}
+      queries={[{ ...settled, data: undefined, isLoading: true }]}
+      resource="checks"
+    >
+      {(items) => <Body items={items} />}
+    </QueryBoundary>
+  ),
+};
+
+export const Missing: Story = {
+  render: () => (
+    <QueryBoundary
+      query={{ ...settled, data: [] }}
+      isMissing={(items) => items.length === 0}
+      missing={<p className="text-sm">This record no longer exists.</p>}
+    >
+      {(items) => <Body items={items} />}
+    </QueryBoundary>
+  ),
+};
