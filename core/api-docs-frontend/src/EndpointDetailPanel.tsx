@@ -7,7 +7,7 @@ import {
   AlertTitle,
   Badge,
   Button,
-  ConfirmationModal,
+  useConfirm,
   CopyableValue,
   Markdown,
   MarkdownBlock,
@@ -149,7 +149,7 @@ function TryIt({
   availability: Availability | undefined;
   inputText: string;
 }) {
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const confirm = useConfirm();
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<
     { status: number; ms: number; body: string; truncated: boolean } | { error: string }
@@ -177,9 +177,17 @@ function TryIt({
     }
   };
 
-  const onClick = () => {
-    if (plan.requiresConfirmation) setConfirmOpen(true);
-    else void send();
+  const onClick = async () => {
+    if (plan.requiresConfirmation && plan.confirmation) {
+      const confirmed = await confirm({
+        title: plan.confirmation.title,
+        description: plan.confirmation.message,
+        confirmLabel: "Send",
+        variant: plan.confirmation.variant,
+      });
+      if (!confirmed) return;
+    }
+    void send();
   };
 
   return (
@@ -201,7 +209,7 @@ function TryIt({
         <Button
           variant={detail.effect === "read" ? "outline" : "primary"}
           size="sm"
-          onClick={onClick}
+          onClick={() => void onClick()}
           disabled={sending || !plan.canSend}
         >
           <Play className="mr-1.5 size-3.5" />
@@ -226,20 +234,6 @@ function TryIt({
           </div>
           <CopyableValue value={result.body} label="Response" multiline />
         </div>
-      )}
-      {plan.confirmation && (
-        <ConfirmationModal
-          isOpen={confirmOpen}
-          onClose={() => setConfirmOpen(false)}
-          onConfirm={() => {
-            setConfirmOpen(false);
-            void send();
-          }}
-          title={plan.confirmation.title}
-          message={plan.confirmation.message}
-          confirmText="Send"
-          variant={plan.confirmation.variant}
-        />
       )}
     </Section>
   );

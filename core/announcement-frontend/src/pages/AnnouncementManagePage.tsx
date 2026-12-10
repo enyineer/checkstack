@@ -49,7 +49,7 @@ import {
   SelectContent,
   SelectItem,
   useDataTableFilters,
-  ConfirmationModal,
+  useConfirm,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -501,7 +501,7 @@ const AnnouncementManageContent: React.FC = () => {
   const [editingAnnouncement, setEditingAnnouncement] = useState<
     Announcement | undefined
   >();
-  const [deleteId, setDeleteId] = useState<string | undefined>();
+  const confirm = useConfirm();
 
   const announcementsQuery = announcementClient.listAllAnnouncements.useQuery();
   const { data: announcementsData, isLoading, refetch } = announcementsQuery;
@@ -510,7 +510,6 @@ const AnnouncementManageContent: React.FC = () => {
     toast: { ok: "Announcement deleted", fail: "Failed to delete announcement" },
     onSuccess: () => {
       void refetch();
-      setDeleteId(undefined);
     },
   });
 
@@ -569,9 +568,15 @@ const AnnouncementManageContent: React.FC = () => {
     setEditorOpen(true);
   };
 
-  const handleDelete = () => {
-    if (!deleteId) return;
-    deleteMutation.mutate({ id: deleteId });
+  const handleDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete announcement",
+      description:
+        "Are you sure you want to delete this announcement? This action cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
   };
 
   const handleSave = () => {
@@ -684,7 +689,7 @@ const AnnouncementManageContent: React.FC = () => {
             icon={Trash2}
             label="Delete announcement"
             tone="destructive"
-            onClick={() => setDeleteId(a.id)}
+            onClick={() => void handleDelete(a.id)}
           />
         </RowActions>
       ),
@@ -828,7 +833,7 @@ const AnnouncementManageContent: React.FC = () => {
                         icon={Trash2}
                         label="Delete announcement"
                         tone="destructive"
-                        onClick={() => setDeleteId(a.id)}
+                        onClick={() => void handleDelete(a.id)}
                       />
                     </RowActions>
                   </div>
@@ -844,17 +849,6 @@ const AnnouncementManageContent: React.FC = () => {
         onOpenChange={setEditorOpen}
         announcement={editingAnnouncement}
         onSave={handleSave}
-      />
-
-      <ConfirmationModal
-        isOpen={!!deleteId}
-        onClose={() => setDeleteId(undefined)}
-        title="Delete announcement"
-        message="Are you sure you want to delete this announcement? This action cannot be undone."
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={handleDelete}
-        isLoading={deleteMutation.isPending}
       />
     </SettingsPageLayout>
   );
