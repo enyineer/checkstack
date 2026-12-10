@@ -154,4 +154,43 @@ describe("useEditorForm", () => {
     act(() => result.current.setForm({ name: "New", tags: [] }));
     expect(result.current.dirty).toBe(true);
   });
+  it("markSaved re-baselines the current form", () => {
+    const { result } = renderHook(() =>
+      useEditorForm<Config, Form>({
+        data: { id: "a", name: "A", tags: [] },
+        key: (c) => c.id,
+        toForm,
+        initial: { name: "", tags: [] },
+      }),
+    );
+    act(() => result.current.patch({ name: "B" }));
+    expect(result.current.dirty).toBe(true);
+    expect(result.current.baseline.name).toBe("A");
+    act(() => result.current.markSaved());
+    expect(result.current.dirty).toBe(false);
+    expect(result.current.baseline.name).toBe("B");
+  });
+
+  it("re-seeds when the key meta (dataUpdatedAt) changes", () => {
+    let updatedAt = 1;
+    let name = "First";
+    const { result, rerender } = renderHook(() =>
+      useEditorForm<Config, Form>({
+        useLoader: () => ({
+          ...loaded({ id: "a", name, tags: [] }),
+          dataUpdatedAt: updatedAt,
+        }),
+        key: (_c, { dataUpdatedAt }) => dataUpdatedAt,
+        toForm,
+        initial: { name: "", tags: [] },
+      }),
+    );
+    expect(result.current.form.name).toBe("First");
+    name = "Second";
+    rerender();
+    expect(result.current.form.name).toBe("First");
+    updatedAt = 2;
+    rerender();
+    expect(result.current.form.name).toBe("Second");
+  });
 });

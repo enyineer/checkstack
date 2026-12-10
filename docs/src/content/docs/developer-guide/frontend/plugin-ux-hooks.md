@@ -40,7 +40,7 @@ const onDelete = async (item: Item) => {
 };
 ```
 
-`confirmPhrase` gates the button behind a typed phrase for high blast radius actions. Keep `<ConfirmationModal>` only when the dialog body holds live inputs or when a router blocker drives it (`useUnsavedChanges`).
+`confirmPhrase` gates the button behind a typed phrase for high blast radius actions. Keep `<ConfirmationModal>` only when the dialog body holds live inputs. For unsaved edits use `useUnsavedChangesGuard` (below).
 
 ## Editors
 
@@ -67,8 +67,24 @@ const save = client.updateConfiguration.useMutation({
 ```
 
 - `key: (record) => id` re-seeds when another record opens; a background refetch of the same record never wipes edits.
-- Pass `data` instead of `useLoader` when the record is a prop.
+- `key: (record, { dataUpdatedAt }) => ...` may also read `dataUpdatedAt`, so a singleton settings object re-seeds after each save while ignoring unrelated refetches.
+- Pass `data` instead of `useLoader` when the record is a prop or a query you already own. Pass `undefined` to hold seeding off until the data is fresh (for example only after `isFetchedAfterMount`).
+- A multi-section form is one `useEditorForm` per section, each with its own `data` and `key`.
+- `markSaved()` re-baselines the current form for saves that use a plain `mutate`; `baseline` is the value `dirty` compares against.
 - The saving mutation needs no `refetch()`; it already invalidates its plugin's queries (see [Query invalidation](/checkstack/developer-guide/frontend/query-invalidation/)).
+
+## Unsaved changes
+
+`useUnsavedChangesGuard({ dirty, prompt? })` asks before a dirty editor is left. It arms the native `beforeunload` prompt and resolves router blockers through the shared confirm. `confirmDiscard()` is for your own Cancel or close button: it resolves `true` at once when clean, otherwise after the user confirms.
+
+```tsx
+const guard = useUnsavedChangesGuard({ dirty: editor.dirty });
+const close = async () => {
+  if (await guard.confirmDiscard()) onOpenChange(false);
+};
+```
+
+Override the copy with `prompt: { title, description, confirmLabel, cancelLabel, variant }`. The editor must render inside a `ConfirmProvider`.
 
 ## Query states
 
