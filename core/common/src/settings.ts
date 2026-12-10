@@ -246,11 +246,12 @@ function validateSection({
 
 /**
  * Declare a settings page. Validates ids, gates and the shared section /
- * sub-route namespace, and returns the descriptor unchanged.
+ * sub-route namespace, and returns the descriptor unchanged (with its literal
+ * type, so `settingsRouteMap` can type the route keys and their params).
  */
-export function defineSettingsPage(
-  page: SettingsPageDescriptor,
-): SettingsPageDescriptor {
+export function defineSettingsPage<const P extends SettingsPageDescriptor>(
+  page: P,
+): P {
   assertId({ value: page.id, what: "page" });
   settingsGroupSchema.parse(page.group);
   const segments = new Set<string>();

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigationType, useSearchParams } from "react-router";
 import { X } from "lucide-react";
+import { PUBLIC_GATE } from "@checkstack/common";
 import {
   ExtensionComponent,
   ShellRightPanelSlot,
@@ -39,7 +40,7 @@ let nextAccessApiKey = 0;
  * A stable number per AccessApi instance. The shell mounts before the auth
  * plugin registers, so the AccessApi starts as a hook-free stub and is later
  * replaced by the real one (which calls hooks). Components that call
- * `useRouteAccess` must remount when that happens, or React sees a different
+ * `useGateAccess` must remount when that happens, or React sees a different
  * hook count and the whole shell crashes. Use this in their `key`.
  */
 export function useAccessApiKey(): number {
@@ -62,9 +63,10 @@ export function accessApiKeyFor({ accessApi }: { accessApi: object }): number {
  */
 export function usePanelAllowed({ panel }: { panel: PanelEntry }): boolean {
   const accessApi = useApi(accessApiRef);
-  const { allowed, loading } = accessApi.useRouteAccess({
-    accessRule: panel.metadata?.accessRule,
-  });
+  const rule = panel.metadata?.accessRule;
+  const { allowed, loading } = accessApi.useGateAccess(
+    rule === undefined ? PUBLIC_GATE : { anyRule: [rule] },
+  );
   return allowed && !loading;
 }
 

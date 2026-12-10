@@ -1,6 +1,5 @@
 import { defineSettingsPage } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
-import { secretsAccess, secretsResourceTypes } from "./access";
 import { secretsContract } from "./rpc-contract";
 
 /**
@@ -14,7 +13,11 @@ export const secretsSettingsPage = defineSettingsPage({
   label: "Secrets",
   description:
     "One list for health checks, automations, integrations and GitOps providers.",
-  iconName: "KeyRound",
+  icon: "KeyRound",
+  routes: { page: "home", legacy: ["/secrets"] },
+  // One secret: metadata, rotation state and every place it is used. The value
+  // is never shown. `:name` is the secret name (letters, digits, `_` and `-`).
+  subRoutes: [{ path: "/:name", label: "Secret", key: "detail" }],
   keywords: [
     "vault",
     "credentials",
@@ -34,11 +37,9 @@ export const secretsSettingsPage = defineSettingsPage({
       keywords: ["used by", "owner", "overdue", "due"],
       // Change-level: `secrets.read` is a default rule every signed-in user
       // holds (secret pickers still read names), so it must NOT reveal the
-      // page. Global manage, or an owner/editor/creator team grant.
-      gate: {
-        accessRule: secretsAccess.secret.manage,
-        manageCapability: { objectType: secretsResourceTypes.secret },
-      },
+      // page. Global manage, or an owner/editor/creator team grant: both come
+      // from the contract procedure that creates a secret.
+      gate: { procedure: secretsContract.createSecret },
       fields: [
         { id: "rotate-every-days", label: "Rotate every (days)" },
         { id: "owner-team", label: "Owner team" },

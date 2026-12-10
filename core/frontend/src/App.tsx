@@ -17,9 +17,10 @@ import { AlertTriangle } from "lucide-react";
 import {
   IA_SETTINGS,
   IaNodes,
-  describeWhoCanChangeRoute,
+  auditChangeLevelGate,
+  describeWhoCanChange,
   iaNodeLanding,
-  type AccessRule,
+  type Gate,
 } from "@checkstack/common";
 import {
   ApiProvider,
@@ -46,7 +47,6 @@ import {
   useRuntimeConfigContext,
   OrpcQueryProvider,
   readBootstrap,
-  type ManageCapability,
 } from "@checkstack/frontend-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -273,19 +273,15 @@ function GlobalShortcuts() {
 
 const RouteGuard: React.FC<{
   children: React.ReactNode;
-  accessRule?: AccessRule;
-  manageCapability?: ManageCapability;
-}> = ({ children, accessRule, manageCapability }) => {
+  gate: Gate;
+}> = ({ children, gate }) => {
   const accessApi = useApi(accessApiRef);
-  // A management route can declare a `manageCapability`: then a team-scoped user
-  // who can create/manage the type (or its parent) is allowed even without the
-  // global rule. `useRouteAccess` handles both (global rule OR capability) with a
-  // CONSTANT hook count - RouteGuard is reconciled in place as the URL changes,
-  // so branching the hook calls here would trip the rules of hooks.
-  const { allowed, loading } = accessApi.useRouteAccess({
-    accessRule,
-    manageCapability,
-  });
+  // ONE evaluator for every route: the gate is data (rule, procedure, signed
+  // in, team manager, ...), the same value that decides the sidebar entry and
+  // the palette result. `useGateAccess` calls a CONSTANT set of hooks - the
+  // guard is reconciled in place as the URL changes, so branching the hook
+  // calls here would trip the rules of hooks.
+  const { allowed, loading } = accessApi.useGateAccess(gate);
 
   if (loading) {
     return <PageSkeleton />;
@@ -293,10 +289,10 @@ const RouteGuard: React.FC<{
 
   if (!allowed) {
     // Say who CAN get in, derived from the same gate that just refused them.
-    // Only for change-level guards: a read rule has no "change" to describe.
+    // Only for change-level gates: a read gate has no "change" to describe.
     const hint =
-      accessRule && accessRule.level !== "read"
-        ? describeWhoCanChangeRoute({ accessRule, manageCapability })
+      auditChangeLevelGate({ gate }).length === 0
+        ? describeWhoCanChange({ gate })
         : undefined;
     return <AccessDenied hint={hint} />;
   }
@@ -554,8 +550,7 @@ function AppContent() {
             path={route.path}
             element={
               <RouteGuard
-                accessRule={route.accessRule}
-                manageCapability={route.manageCapability}
+                gate={route.gate}
               >
                 {routeElement(route, { standalone: true })}
               </RouteGuard>
@@ -588,8 +583,7 @@ function AppContent() {
               path={route.path}
               element={
                 <RouteGuard
-                  accessRule={route.accessRule}
-                  manageCapability={route.manageCapability}
+                  gate={route.gate}
                 >
                   {routeElement(route)}
                 </RouteGuard>
@@ -645,7 +639,17 @@ function AppWithApis() {
         useCanAccessType: () => ({ loading: false, allowed: true }),
         useSurfaceAccess: () => ({ loading: false, allowed: true }),
           useUsableAccess: () => ({ loading: false, allowed: true }),
-        useRouteAccess: () => ({ loading: false, allowed: true }),
+        useGateAccess: () => ({ loading: false, allowed: true }),
+        useGatePrincipal: () => ({
+          loading: false,
+          principal: {
+            isAuthenticated: true,
+            accessRules: ["*"],
+            isInAnyTeam: true,
+            managesAnyTeam: true,
+            manageableTypes: new Set<string>(),
+          },
+        }),
         useResourceAccess: () => ({
           loading: false,
           hasGlobal: true,

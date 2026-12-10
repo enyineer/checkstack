@@ -1,10 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
-import {
-  iaTrail,
-  isNavEntryVisible,
-  pluginRegistry,
-} from "@checkstack/frontend-api";
-import { useAccessRules, useManageableTypes } from "@checkstack/auth-frontend";
+import { evaluateGate } from "@checkstack/common";
+import { iaTrail, pluginRegistry } from "@checkstack/frontend-api";
+import { useGatePrincipal } from "@checkstack/auth-frontend";
 import type { SearchResult } from "@checkstack/command-common";
 import {
   buildPageIndex,
@@ -18,32 +15,19 @@ const getRoutes = () => pluginRegistry.getAllRoutes();
 /**
  * The palette's page index for the current user: every page they can open
  * from the sidebar or settings (plus param-less child pages and sections),
- * gated exactly like the sidebar.
+ * gated by the same `evaluateGate` verdict as the route guard and the sidebar.
  */
 export function usePageIndex(): PageIndexEntry[] {
   const routes = useSyncExternalStore(subscribe, getRoutes);
-  const { accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam } =
-    useAccessRules();
-  const { types } = useManageableTypes();
+  const { principal } = useGatePrincipal();
   return useMemo(() => {
     const tree = pluginRegistry.getIaTree();
-    const manageableTypes = new Set(types);
+    const byId = new Map(routes.map((route) => [route.id, route]));
     return buildPageIndex({
       routes: routes.filter((route) => route.chrome !== "none"),
       isVisible: (indexable) => {
-        const route = routes.find((candidate) => candidate.id === indexable.id);
-        if (!route) return false;
-        return isNavEntryVisible({
-          nav: route.nav ?? {
-            accessRule: route.accessRule,
-            manageCapability: route.manageCapability,
-          },
-          accessRules,
-          isAuthenticated,
-          isInAnyTeam,
-          managesAnyTeam,
-          manageableTypes,
-        });
+        const route = byId.get(indexable.id);
+        return route !== undefined && evaluateGate({ gate: route.gate, principal });
       },
       contextOf: (route) => {
         const trail = iaTrail({ tree, routeId: route.id });
@@ -51,7 +35,7 @@ export function usePageIndex(): PageIndexEntry[] {
         return context.length > 0 ? context.join(" > ") : undefined;
       },
     });
-  }, [routes, accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam, types]);
+  }, [routes, principal]);
 }
 
 /** Page results for a palette query. */

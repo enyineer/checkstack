@@ -1,6 +1,8 @@
 import type { Gate } from "./gate";
 import {
   buildRouteDefinition,
+  type ExtractParams,
+  type PluginRoutes,
   type RouteDefinition,
   type RouteSpec,
 } from "./routes";
@@ -164,4 +166,71 @@ export function settingsPageGate({
 }): Gate {
   const gates = [...page.sections, ...contributed].map(({ gate }) => gate);
   return gates.length === 1 ? gates[0] : { any: gates };
+}
+
+// ─── Typed route map ────────────────────────────────────────────────────────
+
+/** `access-control` -> `accessControl` (the default route key of a page id). */
+type CamelCase<S extends string> = S extends `${infer A}-${infer B}`
+  ? `${A}${Capitalize<CamelCase<B>>}`
+  : S;
+
+type PageKey<P> = P extends { routes: { page: infer K extends string } }
+  ? K
+  : P extends { id: infer I extends string }
+    ? CamelCase<I>
+    : never;
+
+type SectionKey<P> = P extends { routes: { section: infer K extends string } }
+  ? K
+  : `${PageKey<P>}Section`;
+
+type DedicatedSectionRoutes<P> = P extends {
+  sections: readonly (infer S)[];
+}
+  ? {
+      [X in Extract<S, { route: { key: string } }> as X["route"]["key"]]: RouteDefinition<never>;
+    }
+  : Record<never, never>;
+
+type SubRouteRoutes<P> = P extends { subRoutes: readonly (infer S)[] }
+  ? {
+      [X in Extract<S, { key: string; path: string }> as X["key"]]: RouteDefinition<
+        ExtractParams<X["path"]>
+      >;
+    }
+  : Record<never, never>;
+
+/** The route map of a settings page, keyed by route key with typed params. */
+export type SettingsRouteMap<P> = {
+  [K in PageKey<P>]: RouteDefinition<never>;
+} & {
+  [K in SectionKey<P>]: RouteDefinition<"section">;
+} & DedicatedSectionRoutes<P> &
+  SubRouteRoutes<P>;
+
+/**
+ * The routes of a settings page as a `PluginRoutes` object, keyed by the route
+ * keys the descriptor declares (`routes.page`, the section routes, the
+ * sub-routes), so callers keep writing
+ * `resolveRoute(secretsRoutes.routes.detail, { name })` with checked params.
+ * Combine with a plugin's other routes through `mergeRoutes`.
+ *
+ * @example
+ * ```ts
+ * export const secretsRoutes = settingsRouteMap(secretsSettingsPage);
+ * ```
+ */
+export function settingsRouteMap<const P extends SettingsPageDescriptor>(
+  page: P,
+): PluginRoutes<SettingsRouteMap<P>> {
+  const set = settingsRoutes(page);
+  const routes: Record<string, RouteDefinition<string>> = {};
+  for (const route of set.all) {
+    routes[route.id.slice(page.pluginId.length + 1)] = route;
+  }
+  return {
+    pluginId: page.pluginId,
+    routes,
+  } as unknown as PluginRoutes<SettingsRouteMap<P>>;
 }

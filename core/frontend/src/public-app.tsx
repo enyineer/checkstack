@@ -127,7 +127,17 @@ function PublicRoot() {
           useCanAccessType: () => ({ loading: false, allowed: true }),
           useSurfaceAccess: () => ({ loading: false, allowed: true }),
           useUsableAccess: () => ({ loading: false, allowed: true }),
-          useRouteAccess: () => ({ loading: false, allowed: true }),
+          useGateAccess: () => ({ loading: false, allowed: true }),
+          useGatePrincipal: () => ({
+            loading: false,
+            principal: {
+              isAuthenticated: false,
+              accessRules: [],
+              isInAnyTeam: false,
+              managesAnyTeam: false,
+              manageableTypes: new Set<string>(),
+            },
+          }),
           useResourceAccess: () => ({
             loading: false,
             hasGlobal: true,

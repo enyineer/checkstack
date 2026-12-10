@@ -7,7 +7,7 @@ import {
   useRegisteredSettings,
   type SettingsSectionLayout,
 } from "@checkstack/frontend-api";
-import { useAccessRules, useManageableTypes } from "@checkstack/auth-frontend";
+import { useGatePrincipal } from "@checkstack/auth-frontend";
 import { resolveRegisteredPages } from "./settings-route.logic";
 
 export interface SettingsModel {
@@ -25,36 +25,24 @@ export interface SettingsModel {
 /**
  * The settings registry filtered for the current caller: ONE access-rules
  * query and ONE manageable-types query (shared with the sidebar), evaluated
- * through the same `evaluateSettingsGate` the palette and agents use.
+ * through the same `evaluateGate` the palette and agents use.
  */
 export function useSettingsModel(): SettingsModel {
   const settings = useRegisteredSettings();
-  const { accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam, loading } =
-    useAccessRules();
-  const { types, loading: typesLoading } = useManageableTypes();
+  const { principal, loading } = useGatePrincipal();
   const registered = useMemo(
     () => resolveRegisteredPages({ settings }),
     [settings],
   );
   const visiblePages = useMemo(
-    () =>
-      filterVisibleSettings({
-        pages: registered.pages,
-        principal: {
-          accessRules,
-          isAuthenticated,
-          isInAnyTeam,
-          managesAnyTeam,
-          manageableTypes: new Set(types),
-        },
-      }),
-    [registered, accessRules, isAuthenticated, isInAnyTeam, managesAnyTeam, types],
+    () => filterVisibleSettings({ pages: registered.pages, principal }),
+    [registered, principal],
   );
   return {
     allPages: registered.pages,
     visiblePages,
     layouts: registered.layouts,
-    loading: loading || (isAuthenticated && typesLoading),
-    isAuthenticated,
+    loading,
+    isAuthenticated: principal.isAuthenticated,
   };
 }

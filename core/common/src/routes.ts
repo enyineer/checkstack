@@ -67,7 +67,7 @@ export interface PluginRoutes<
  * Extract parameter names from a path string.
  * E.g., "/detail/:id" -> ["id"]
  */
-type ExtractParams<T extends string> =
+export type ExtractParams<T extends string> =
   T extends `${string}:${infer Param}/${infer Rest}`
     ? Param | ExtractParams<Rest>
     : T extends `${string}:${infer Param}`
